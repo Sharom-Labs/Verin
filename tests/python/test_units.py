@@ -164,3 +164,21 @@ def test_fahrenheit_uses_the_absolute_offset_only_for_readings():
     display = freezing.convert_units(units.us_customary)
     assert str(display) == "32 °F"
     assert eval(repr(display), {"units": units, "Rational": Rational}) == display
+
+
+@pytest.mark.parametrize(("name", "magnitude", "unit"), [
+    ("solar_radius", 695700000, "m"),
+    ("solar_irradiance", 1361, "kg/s^3"),
+    ("solar_luminosity", 382800000000000000000000000, "kg*m^2/s^3"),
+    ("solar_effective_temperature", 5772, "K"),
+    ("solar_mass_parameter", 132712440000000000000, "m^3/s^2"),
+    ("earth_equatorial_radius", 6378100, "m"),
+    ("earth_polar_radius", 6356800, "m"),
+    ("earth_mass_parameter", 398600400000000, "m^3/s^2"),
+    ("jupiter_equatorial_radius", 71492000, "m"),
+    ("jupiter_polar_radius", 66854000, "m"),
+    ("jupiter_mass_parameter", 126686530000000000, "m^3/s^2"),
+])
+def test_iau_nominal_quantities_are_exact_coherent_si(name, magnitude, unit):
+    value = getattr(units.nominal, name)
+    assert value == Expression.parse(f"{magnitude}[{unit}]")

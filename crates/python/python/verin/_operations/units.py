@@ -73,6 +73,16 @@ class UnitsOffsetScaleMethods:
 OFFSETSCALE_METHODS = (UnitsOffsetScaleMethods,)
 
 
+def nominal(name: str, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Return an exact nominal solar or planetary quantity in coherent SI units. A mass parameter is GM, not a mass.
+
+    Args:
+        name: The full lowercase IAU name, such as `solar_mass_parameter` or `earth_polar_radius`.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("nominal", name, budget=budget)
+
+
 def unit(name: str, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
     """Returns the SI unit (or unit accepted for use with the SI) with this exact symbol, prefixes included.
 
@@ -101,4 +111,4 @@ def unit_catalogue(*, budget: timedelta | dict[str, int | timedelta] | None = No
     """
     return _verin.call("unit_catalogue", budget=budget)
 
-__all__ = ["UnitsMethods", "UnitsOffsetScaleMethods", "unit", "quantity_kind", "unit_catalogue"]
+__all__ = ["UnitsMethods", "UnitsOffsetScaleMethods", "nominal", "unit", "quantity_kind", "unit_catalogue"]

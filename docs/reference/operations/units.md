@@ -4,6 +4,19 @@
 
 [All areas](index.md) · Implemented by `verin-units`.
 
+## `nominal`
+
+Return an exact nominal solar or planetary quantity in coherent SI units. A mass parameter is GM, not a mass.
+
+- Python: `nominal(…)`
+- Rust: `ctx.nominal(…)`
+- C: `verin_nominal(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | `text` | Required | The full lowercase IAU name, such as `solar_mass_parameter` or `earth_polar_radius`. |
+
 ## `unit`
 
 Returns the SI unit (or unit accepted for use with the SI) with this exact symbol, prefixes included.

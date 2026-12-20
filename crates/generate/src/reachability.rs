@@ -251,6 +251,7 @@ fn example(operation: &Operation) -> Option<Example> {
             "ComplexInterval(Interval(1,2,false,false),Interval(3,4,false,false))",
         ),
         "operator.apply" => (&[E("Operator((f ↦ f))"), E("sin")], "sin"),
+        "nominal" => (&[T("earth_mass_parameter")], "398600400000000[m^3/s^2]"),
         "unit" => (&[T("m")], "[m]"),
         "convert_units" => (&[E("1[km]"), E("[m]")], "1000[m]"),
         "parse" => (&[T("2*x+x")], "3*x"),

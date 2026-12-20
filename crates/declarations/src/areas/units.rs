@@ -2,6 +2,26 @@ use crate::*;
 
 pub const OPERATIONS: &[Operation] = &[
     Operation {
+        name: "nominal",
+        area: Area::Units,
+        style: CallStyle::Function,
+        parameters: &[Parameter::required(
+            "name",
+            Type::Text,
+            "The full lowercase IAU name, such as `solar_mass_parameter` or `earth_polar_radius`.",
+        )],
+        result: Type::Expression,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "Returns the exact convention recorded in IAU 2015 Resolution B3.",
+        },
+        certificate: Certification::None {
+            reason: "The catalogue does not assert a physical measurement.",
+        },
+        documentation: "Return an exact nominal solar or planetary quantity in coherent SI units. A mass parameter is GM, not a mass.",
+    },
+    Operation {
         name: "unit",
         area: Area::Units,
         style: CallStyle::Function,

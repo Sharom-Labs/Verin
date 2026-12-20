@@ -19,7 +19,7 @@ contain no symbols, so they mean the same in every workspace.
 from verin._verin import Expression
 from verin._operations.units import quantity_kind, unit
 
-from verin.units import astronomical, cgs, imperial, si, us_customary
+from verin.units import astronomical, cgs, imperial, nominal, si, us_customary
 
 from ._system import catalogue
 
@@ -81,4 +81,4 @@ for _qualified, _ in catalogue():
 _KINDS = _kinds()
 globals().update(_KINDS)
 
-__all__ = ["QuantityKind", "unit", *_SYSTEMS, *_KINDS]
+__all__ = ["QuantityKind", "unit", "nominal", *_SYSTEMS, *_KINDS]

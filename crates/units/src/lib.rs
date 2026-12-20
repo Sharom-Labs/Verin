@@ -37,6 +37,7 @@ pub use offset::{temperature_at, temperature_difference};
 /// The operations this crate implements, by exact name.
 pub const OPERATIONS: &[&str] = &[
     "unit",
+    "nominal",
     "quantity_kind",
     "unit_catalogue",
     "convert_units",

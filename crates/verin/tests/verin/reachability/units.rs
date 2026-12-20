@@ -6,6 +6,16 @@ use crate::support::with_ctx;
 
 #[test]
 #[rustfmt::skip]
+fn nominal_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let observed = ctx.nominal("earth_mass_parameter", Default::default())?;
+        assert_eq!(observed, ctx.parse("398600400000000[m^3/s^2]", Default::default())?);
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn unit_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let observed = ctx.unit("m", Default::default())?;

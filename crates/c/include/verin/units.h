@@ -11,6 +11,20 @@ extern "C" {
 #endif
 
 /*
+ * nominal: Return an exact nominal solar or planetary quantity in coherent SI units. A mass parameter is GM, not a mass.
+ *   name (text): The full lowercase IAU name, such as `solar_mass_parameter` or `earth_polar_radius`.
+ * Result (expression): an expression.
+ * No claim: Returns the exact convention recorded in IAU 2015 Resolution B3.
+ * No certificate: The catalogue does not assert a physical measurement.
+ */
+typedef struct verin_nominal_options {
+    size_t size; /* sizeof(verin_nominal_options), set by verin_nominal_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_nominal_options;
+void verin_nominal_options_init(verin_nominal_options* options);
+verin_status verin_nominal(verin_context* ctx, const char* name, size_t name_length, const verin_nominal_options* options, verin_expression* result);
+
+/*
  * unit: Returns the SI unit (or unit accepted for use with the SI) with this exact symbol, prefixes included.
  *   name (text): The exact unit symbol, such as `km`, `μs`, or `kg`.
  * Result (expression): an expression.

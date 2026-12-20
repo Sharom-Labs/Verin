@@ -7,13 +7,14 @@ use verin_kernel::{Ctx, Error, Expr, Value};
 use crate::{CallBudget, OperationCache, TypedCall, into_expression, into_list, into_text};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["unit", "quantity_kind", "unit_catalogue", "convert_units", "as_kind", "temperature_at", "temperature_difference"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["nominal", "unit", "quantity_kind", "unit_catalogue", "convert_units", "as_kind", "temperature_at", "temperature_difference"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
+    crate::OperationSignature { name: "nominal", parameters: &[crate::ParameterType::Text], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "unit", parameters: &[crate::ParameterType::Text], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "quantity_kind", parameters: &[crate::ParameterType::Text], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "unit_catalogue", parameters: &[], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
@@ -22,6 +23,8 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "temperature_at", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "temperature_difference", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
+
+static NOMINAL: OperationCache = OperationCache::new("nominal");
 
 static UNIT: OperationCache = OperationCache::new("unit");
 
@@ -36,6 +39,21 @@ static AS_KIND: OperationCache = OperationCache::new("as_kind");
 static TEMPERATURE_AT: OperationCache = OperationCache::new("temperature_at");
 
 static TEMPERATURE_DIFFERENCE: OperationCache = OperationCache::new("temperature_difference");
+
+/// Options for `nominal`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NominalOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for NominalOptions {
+    fn default() -> NominalOptions {
+        NominalOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
 
 /// Options for `unit`.
 #[derive(Clone, Debug, PartialEq)]
@@ -144,6 +162,14 @@ impl Default for TemperatureDifferenceOptions {
 
 /// Operations owned by `verin-units`, as methods on [`Ctx`].
 pub trait UnitsOperations {
+    /// Return an exact nominal solar or planetary quantity in coherent SI units. A mass parameter is GM, not a mass.
+    ///
+    /// - `name`: The full lowercase IAU name, such as `solar_mass_parameter` or `earth_polar_radius`.
+    ///
+    /// No claim: Returns the exact convention recorded in IAU 2015 Resolution B3.
+    /// No certificate: The catalogue does not assert a physical measurement.
+    fn nominal(&self, name: &str, options: NominalOptions) -> Result<Expr, Error>;
+
     /// Returns the SI unit (or unit accepted for use with the SI) with this exact symbol, prefixes included.
     ///
     /// - `name`: The exact unit symbol, such as `km`, `μs`, or `kg`.
@@ -204,6 +230,12 @@ pub trait UnitsOperations {
 }
 
 macro_rules! methods { () => {
+    fn nominal(&self, name: &str, options: NominalOptions) -> Result<Expr, Error> {
+        let NominalOptions { budget } = options;
+        let result = self.typed_call(&NOMINAL, &[Value::Text(name.to_owned())], budget, crate::CallResultKind::Expression)?;
+        into_expression("nominal", result)
+    }
+
     fn unit(&self, name: &str, options: UnitOptions) -> Result<Expr, Error> {
         let UnitOptions { budget } = options;
         let result = self.typed_call(&UNIT, &[Value::Text(name.to_owned())], budget, crate::CallResultKind::Expression)?;
