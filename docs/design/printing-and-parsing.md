@@ -22,6 +22,8 @@ Approved 2026-12-16 unless noted.
 - `e.to_latex()`: LaTeX source.
 - `e.print(form)`: prints and returns `e` unchanged, so it fits anywhere in a
   chain. Forms: the one-line form (default), `"pretty"` (2-D layout),
+  `"pretty_ascii"` (the same layout in ASCII only, approved 2026-12-19; chosen
+  explicitly, never by automatic fallback; display only, no parser),
   `"latex"`, and `"code"`.
 - marimo shows typeset math.
 - Piecewise values print with `otherwise=`:
