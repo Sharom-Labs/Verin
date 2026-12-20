@@ -1,9 +1,9 @@
-"""Comparing Mathematica's answer with Cedar's, in the kernel, after the
+"""Comparing Mathematica's answer with Verin's, in the kernel, after the
 measured calls. Each check is Wolfram code that reads the measured result
 `r` and sets `ok` (True, False) and `detail` (text).
 
 - fingerprint: both results evaluated exactly at the same rational point
-  must be identical (Cedar evaluates its own result in its process).
+  must be identical (Verin evaluates its own result in its process).
 - fingerprint_unit: the same up to a sign (gcds).
 - factors: the same multiset of (total degree, multiplicity) of the
   non-constant factors, and the products agree at the point.
@@ -13,13 +13,13 @@ measured calls. Each check is Wolfram code that reads the measured result
   constant.
 - series: the same polynomial part.
 - solutions: the same number of solutions, each of Mathematica's
-  numerically equal to one of Cedar's.
+  numerically equal to one of Verin's.
 - equal: the same value (limits).
 """
 
 import json
 
-from mathematica_cedar import to_wolfram
+from mathematica_verin import to_wolfram
 
 
 def _quote(text: str) -> str:
@@ -38,26 +38,26 @@ def _finite_set(result: str) -> str:
     raise ValueError("unbalanced solution")
 
 
-def check_code(kind: str, item: dict, cedar: dict) -> str:
+def check_code(kind: str, item: dict, verin: dict) -> str:
     """Wolfram code setting `ok` and `detail` for measured result `r`."""
-    if cedar.get("error"):
-        return 'ok = Missing["cedar failed"]; detail = "Cedar did not answer";'
+    if verin.get("error"):
+        return 'ok = Missing["verin failed"]; detail = "Verin did not answer";'
     point = item.get("point") or {}
     rules = "{" + ", ".join(f"{k} -> {v}" for k, v in point.items()) + "}"
     try:
         if kind in ("fingerprint", "fingerprint_unit"):
-            fc = to_wolfram(cedar["fingerprint"])
+            fc = to_wolfram(verin["fingerprint"])
             same = "MemberQ[{1, -1}, Together[fm / fc]]" if kind == "fingerprint_unit" else "fm === fc"
             return (f"fm = Expand[r /. {rules}]; fc = Expand[ToExpression[{_quote(fc)}]]; "
                     f"ok = TrueQ[{same}]; "
                     f"detail = If[ok, \"equal at the point\", \"differs at the point\"];")
         if kind == "solutions":
-            listed = to_wolfram(_finite_set(cedar["result"]))
+            listed = to_wolfram(_finite_set(verin["result"]))
             return (f"cs = N[ToExpression[{_quote(listed)}], 30]; ms = N[vs /. r, 30]; "
                     "ok = Length[cs] == Length[ms] && AllTrue[ms, Function[s, "
                     "AnyTrue[cs, Norm[s - #] < 10^-20 &]]]; "
                     "detail = ToString[{Length[ms], Length[cs]}];")
-        c = to_wolfram(cedar["result"])
+        c = to_wolfram(verin["result"])
         if kind == "factors":
             return (f"c = ToExpression[{_quote(c)}]; "
                     "degT[b_] := Exponent[Expand[b /. Thread[Variables[b] -> tt*Variables[b]]], tt]; "
@@ -73,9 +73,9 @@ def check_code(kind: str, item: dict, cedar: dict) -> str:
         if kind == "antiderivative":
             return (f"c = ToExpression[{_quote(c)}]; "
                     "valid[g_] := FreeQ[g, Integrate] && AllTrue[{7/3, 29/7}, "
-                    "cedarNumericZero[(D[g, x] - f) /. x -> #] &]; "
+                    "verinNumericZero[(D[g, x] - f) /. x -> #] &]; "
                     "{okm, okc} = {valid[r], valid[c]}; ok = okm && okc; "
-                    "detail = \"mathematica valid: \" <> ToString[okm] <> \", cedar valid: \" <> ToString[okc];")
+                    "detail = \"mathematica valid: \" <> ToString[okm] <> \", verin valid: \" <> ToString[okc];")
         if kind == "series":
             return (f"c = ToExpression[{_quote(c)}]; ok = Expand[Normal[r] - c] === 0; "
                     "detail = If[ok, \"same terms\", \"different terms\"];")

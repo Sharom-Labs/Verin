@@ -1,9 +1,9 @@
-"""Markdown tables of the stored Cedar-against-Mathematica results
+"""Markdown tables of the stored Verin-against-Mathematica results
 (`benchmarks/mathematica/sweeps.json`), for
 docs/design/mathematica-comparison.md.
 
 Verdicts are by retired instructions, as "N× faster" or "N× slower" for
-Cedar. A wall-time verdict that disagrees is flagged. Mathematica's
+Verin. A wall-time verdict that disagrees is flagged. Mathematica's
 cycles per second above 4 GHz mean it ran on more than one core.
 """
 
@@ -24,18 +24,18 @@ def seconds(value) -> str:
     return f"{value * 1e6:,.0f} µs"
 
 
-def verdict(cedar, mathematica) -> str:
-    if not cedar or not mathematica:
+def verdict(verin, mathematica) -> str:
+    if not verin or not mathematica:
         return "–"
-    ratio = mathematica / cedar
+    ratio = mathematica / verin
     if 0.9 <= ratio <= 1.1:
         return "parity"
-    return f"Cedar {ratio:,.1f}× faster" if ratio > 1 else f"Cedar {1 / ratio:,.1f}× slower"
+    return f"Verin {ratio:,.1f}× faster" if ratio > 1 else f"Verin {1 / ratio:,.1f}× slower"
 
 
 def _flags(row: dict) -> str:
     flags = []
-    c, m = row.get("cedar", {}), row.get("mathematica", {})
+    c, m = row.get("verin", {}), row.get("mathematica", {})
     by_instructions = (m.get("instructions") or 0) > (c.get("instructions") or 0)
     if c.get("seconds") and m.get("seconds"):
         by_wall = m["seconds"] > c["seconds"]
@@ -43,8 +43,8 @@ def _flags(row: dict) -> str:
             flags.append("wall disagrees")
     if m.get("cycles") and m.get("seconds") and m["cycles"] / m["seconds"] > 4e9:
         flags.append(f"Mathematica ~{m['cycles'] / m['seconds'] / 3.0e9:.1f} cores")
-    if row.get("cedar_error"):
-        flags.append("Cedar: " + row["cedar_error"][:60].replace("|", "/"))
+    if row.get("verin_error"):
+        flags.append("Verin: " + row["verin_error"][:60].replace("|", "/"))
     if row.get("mathematica_timeout"):
         flags.append("Mathematica timed out")
     check = row.get("check")
@@ -57,14 +57,14 @@ def sweep_tables(store: dict) -> str:
     out = []
     for name, sweep in store.get("sweeps", {}).items():
         out.append(f"#### {name}: {sweep['title']}\n")
-        out.append("| n | Cedar instructions | Cedar time | Mathematica instructions | Mathematica time | Verdict | Notes |")
+        out.append("| n | Verin instructions | Verin time | Mathematica instructions | Mathematica time | Verdict | Notes |")
         out.append("|---:|---:|---:|---:|---:|---|---|")
         for row in sweep["rows"]:
-            c, m = row.get("cedar", {}), row.get("mathematica", {})
+            c, m = row.get("verin", {}), row.get("mathematica", {})
             out.append(
                 f"| {row['n']} | {thousands(c.get('instructions'))} | {seconds(c.get('seconds'))} | "
                 f"{thousands(m.get('instructions'))} | {seconds(m.get('seconds'))} | "
-                f"{verdict(c.get('instructions'), m.get('instructions'))} | {_flags(row)} |"
+                f"{verdict(c.get('instructions'), m.get('instructions')) if row.get('check') is True else '–'} | {_flags(row)} |"
             )
         out.append("")
     return "\n".join(out)
@@ -72,15 +72,15 @@ def sweep_tables(store: dict) -> str:
 
 def workload_table(store: dict) -> str:
     rows = store.get("workloads", {})
-    measured = {k: v for k, v in rows.items() if "cedar" in v}
+    measured = {k: v for k, v in rows.items() if "verin" in v}
     def slowest(item):
         row = item[1]
-        return -max(row["cedar"].get("seconds") or 0, row["mathematica"].get("seconds") or 0)
-    out = ["| Workload | Cedar instructions | Cedar time | Mathematica instructions | Mathematica time | Verdict | Check | Notes |",
+        return -max(row["verin"].get("seconds") or 0, row["mathematica"].get("seconds") or 0)
+    out = ["| Workload | Verin instructions | Verin time | Mathematica instructions | Mathematica time | Verdict | Check | Notes |",
            "|---|---:|---:|---:|---:|---|---|---|"]
     heavy_c = heavy_m = 0
     for key, row in sorted(measured.items(), key=slowest):
-        c, m = row["cedar"], row["mathematica"]
+        c, m = row["verin"], row["mathematica"]
         heavy = max(c.get("seconds") or 0, m.get("seconds") or 0) >= HEAVY_SECONDS
         if heavy and row.get("check") is True:
             heavy_c += c.get("instructions") or 0
@@ -89,14 +89,14 @@ def workload_table(store: dict) -> str:
         out.append(
             f"| {'**' if heavy else ''}{short}{'**' if heavy else ''} | {thousands(c.get('instructions'))} | "
             f"{seconds(c.get('seconds'))} | {thousands(m.get('instructions'))} | {seconds(m.get('seconds'))} | "
-            f"{verdict(c.get('instructions'), m.get('instructions'))} | {row.get('check')} | "
+            f"{verdict(c.get('instructions'), m.get('instructions')) if row.get('check') is True else '–'} | {row.get('check')} | "
             f"{(row.get('notes') or '')[:80]} {str(row.get('check_detail') or '')[:60] if row.get('check') is not True else ''} |"
         )
     untranslated = {}
     for key, row in rows.items():
         if "untranslated" in row:
             untranslated.setdefault(row["untranslated"], []).append(key)
-    summary = [f"Heavy items (either side ≥ {HEAVY_SECONDS:g} s, checked equal): Cedar {thousands(heavy_c)} "
+    summary = [f"Heavy items (either side ≥ {HEAVY_SECONDS:g} s, checked equal): Verin {thousands(heavy_c)} "
                f"instructions, Mathematica {thousands(heavy_m)}: {verdict(heavy_c, heavy_m)}.", ""]
     summary.append("| Not translated | Workloads |")
     summary.append("|---|---:|")

@@ -1,10 +1,10 @@
 //! One operation on inputs given as text, measured like a workload: the
-//! Cedar side of `just bench-mathematica` (size sweeps and per-call
+//! Verin side of `just bench-mathematica` (size sweeps and per-call
 //! overhead). Not a workload: nothing is stored or judged here.
 //!
-//! `cargo run --release -p cedar-benchmarks --example sweep -- REQUEST.json`
+//! `cargo run --release -p verin-benchmarks --example sweep -- REQUEST.json`
 //!
-//! The request names an `operation` and its inputs as Cedar text
+//! The request names an `operation` and its inputs as Verin text
 //! (`expressions`, `variables`, `matrix` rows, `order`, `at`, `up_to`,
 //! `to`; `expand_inputs` expands them in setup), how many measured `repeats` to run after one unmeasured warm-up,
 //! and optionally a `point` (symbol name to value text) at which every
@@ -15,9 +15,9 @@
 
 use std::cell::RefCell;
 
-use cedar::*;
-use cedar_benchmarks::session::{self, Session};
 use serde_json::{Value, json};
+use verin::*;
+use verin_benchmarks::session::{self, Session};
 
 thread_local! {
     static REQUEST: RefCell<Value> = const { RefCell::new(Value::Null) };
@@ -64,6 +64,7 @@ fn code(ctx: &Ctx<'_>, e: Expr) -> Result<String, Error> {
         e,
         ToTextOptions {
             form: Some(ToTextForm::Code),
+            ..Default::default()
         },
     )
 }
@@ -121,7 +122,7 @@ fn small_calls(session: &Session<'_, '_>, count: usize, cancel: bool) -> Result<
                     ExpandOptions::default(),
                 )?
             };
-            last = std::hint::black_box(result);
+            last = std::hint::black_box(ctx.force(result)?);
         }
         Ok::<_, Error>(vec![last])
     })
@@ -213,9 +214,7 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
                 .map(|&e| ctx.construct_builtin(BuiltinFunction::Equal, &[e, zero]))
                 .collect::<Result<Vec<_>, _>>()?;
             let system = ctx.construct_builtin(BuiltinFunction::And, &parts)?;
-            session.measure(|| {
-                one(ctx.force(ctx.solve(system, &variables, SolveOptions::default())?)?)
-            })
+            session.measure(|| one(ctx.solve(system, &variables, SolveOptions::default())?))
         }
         "series" => {
             let (e, x) = (first()?, variable()?);
@@ -224,7 +223,7 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
                 up_to: optional("up_to")?,
                 ..Default::default()
             };
-            session.measure(|| one(ctx.force(ctx.series_expansion(e, x, options)?)?))
+            session.measure(|| one(ctx.series_expansion(e, x, options)?))
         }
         "limit" => {
             let (e, x) = (first()?, variable()?);
@@ -236,11 +235,12 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
             let options = LimitOptions {
                 to: optional("to")?,
                 side,
+                ..Default::default()
             };
-            session.measure(|| one(ctx.force(ctx.limit(e, x, options)?)?))
+            session.measure(|| one(ctx.limit(e, x, options)?))
         }
         // Not a measurement: the inputs in code form, for translating
-        // Cedar's one-line results into Wolfram Language.
+        // Verin's one-line results into Wolfram Language.
         "code" => session.measure(|| Ok(expressions.clone())),
         "small_calls" => {
             let count = request.get("count").and_then(Value::as_u64).unwrap_or(1000);

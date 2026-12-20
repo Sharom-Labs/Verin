@@ -1,4 +1,4 @@
-"""Inputs of the size sweeps, generated as text both systems read: Cedar's
+"""Inputs of the size sweeps, generated as text both systems read: Verin's
 parser takes `**`, the Wolfram kernel `^` (see `wolfram`). Pseudo-random
 coefficients come from a fixed linear congruential generator, so every run
 and both systems see the same inputs.
@@ -147,5 +147,5 @@ def wolfram_matrix(rows: list[list[str]]) -> str:
 
 
 def wolfram_name(name: str) -> str:
-    """Cedar symbol names with underscores, as Wolfram symbols."""
+    """Verin symbol names with underscores, as Wolfram symbols."""
     return name.replace("_", "U")

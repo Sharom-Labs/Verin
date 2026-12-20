@@ -13,11 +13,12 @@ The kernel prints one `@@`-prefixed JSON line per measured item.
 
 import json
 import os
-import platform
 import shutil
 import subprocess
 import sys
 import time
+import re
+import tempfile
 from pathlib import Path
 
 DEFAULT_KERNELS = [
@@ -29,37 +30,37 @@ DEFAULT_KERNELS = [
 # Counters: proc_pid_rusage(pid, RUSAGE_INFO_V4) fills rusage_info_v4, whose
 # ri_instructions and ri_cycles are the 32nd and 33rd 64-bit words.
 PRELUDE = r"""
-$cedarRusage = Quiet @ ForeignFunctionLoad["/usr/lib/system/libsystem_kernel.dylib",
+$verinRusage = Quiet @ ForeignFunctionLoad["/usr/lib/system/libsystem_kernel.dylib",
   "proc_pid_rusage", {"CInt", "CInt", "RawPointer"::["UnsignedInteger64"]} -> "CInt"];
-$cedarBuffer = Quiet @ RawMemoryAllocate["UnsignedInteger64", 64];
-cedarCounters[] := If[Head[$cedarRusage] === ForeignFunction,
-  $cedarRusage[$ProcessID, 4, $cedarBuffer];
-  {RawMemoryRead[$cedarBuffer, 31], RawMemoryRead[$cedarBuffer, 32]}, {0, 0}];
-cedarEmit[assoc_] := (WriteString["stdout", "@@" <> ExportString[assoc, "RawJSON", "Compact" -> True] <> "\n"]);
-SetAttributes[cedarOnce, HoldFirst];
-cedarOnce[body_, limit_] := Module[{a, b, t, r},
+$verinBuffer = Quiet @ RawMemoryAllocate["UnsignedInteger64", 64];
+verinCounters[] := If[Head[$verinRusage] === ForeignFunction,
+  $verinRusage[$ProcessID, 4, $verinBuffer];
+  {RawMemoryRead[$verinBuffer, 31], RawMemoryRead[$verinBuffer, 32]}, {0, 0}];
+verinEmit[assoc_] := (WriteString["stdout", "\n@@" <> ExportString[assoc, "RawJSON", "Compact" -> True] <> "\n"]);
+SetAttributes[verinOnce, HoldFirst];
+verinOnce[body_, limit_] := Module[{a, b, t, r},
   ClearSystemCache[];
-  a = cedarCounters[];
+  a = verinCounters[];
   {t, r} = AbsoluteTiming[TimeConstrained[body, limit, $Aborted]];
-  b = cedarCounters[];
+  b = verinCounters[];
   {b - a, t, r}];
-$cedarFloor = Module[{rows = Table[cedarOnce[Null, 10], {9}]},
+$verinFloor = Module[{rows = Table[verinOnce[Null, 10], {9}]},
   Median /@ Transpose[rows[[All, 1]]]];
-SetAttributes[cedarMeasure, HoldFirst];
+SetAttributes[verinMeasure, HoldFirst];
 (* Runs body warm times unmeasured, then up to reps measured times; stops
    early after a run longer than stop seconds. Returns {samples, result}. *)
-cedarMeasure[body_, reps_, warm_, limit_, stop_] := Module[{rows = {}, one, r = Null},
-  Do[cedarOnce[body, limit], {warm}];
+verinMeasure[body_, reps_, warm_, limit_, stop_] := Module[{rows = {}, one, r = Null},
+  Do[verinOnce[body, limit], {warm}];
   Do[
-    one = cedarOnce[body, limit];
+    one = verinOnce[body, limit];
     r = one[[3]];
-    AppendTo[rows, <|"instructions" -> Max[0, one[[1, 1]] - $cedarFloor[[1]]],
-      "cycles" -> Max[0, one[[1, 2]] - $cedarFloor[[2]]], "seconds" -> one[[2]],
+    AppendTo[rows, <|"instructions" -> Max[0, one[[1, 1]] - $verinFloor[[1]]],
+      "cycles" -> Max[0, one[[1, 2]] - $verinFloor[[2]]], "seconds" -> one[[2]],
       "aborted" -> (r === $Aborted)|>];
     If[r === $Aborted || one[[2]] > stop, Break[]],
     {reps}];
   {rows, r}];
-cedarNumericZero[e_] := Module[{v = Quiet[N[e, 40]]},
+verinNumericZero[e_] := Module[{v = Quiet[N[e, 40]]},
   If[NumericQ[v], Abs[v] < 10^-25, If[ListQ[v] && VectorQ[Flatten[v], NumericQ],
     Max[Abs[Flatten[v]]] < 10^-25, False]]];
 """
@@ -80,60 +81,60 @@ def kernel_path() -> str:
     sys.exit("no Wolfram kernel found; set WOLFRAM_KERNEL")
 
 
+PRIORITY = "nice -n 10; load-governor exemption on the Wolfram kernel only"
+
+
 def low_priority(command: list[str]) -> list[str]:
-    """Background priority: `nice -n 19`, and on macOS `taskpolicy -b`
-    (skipped for short trial runs with `CEDAR_MATHEMATICA_NICE_ONLY=1`)."""
-    if platform.system() == "Darwin" and not os.environ.get("CEDAR_MATHEMATICA_NICE_ONLY"):
-        return ["taskpolicy", "-b", "nice", "-n", "19", *command]
-    if os.name == "posix":
-        return ["nice", "-n", "19", *command]
-    return command
+    return ["nice", "-n", "10", *command] if os.name == "posix" else command
 
 
-def busy_reason(threshold: float) -> str | None:
-    """Why the machine is too busy to add CPU load now, if it is."""
-    if hasattr(os, "getloadavg"):
+def kernel_command(*args: str) -> list[str]:
+    return low_priority(["env", "GOVERNOR_EXEMPT=1", kernel_path(), *args])
+
+
+def bench_environment() -> dict[str, str]:
+    """Do not export the kernel's exemption to either Verin or Cargo."""
+    return {key: value for key, value in os.environ.items() if key != "GOVERNOR_EXEMPT"}
+
+
+def busy_reason(threshold: float | None) -> str | None:
+    """A gate always takes precedence; load matters only for wall timing."""
+    listing = subprocess.check_output(["ps", "-axo", "args="], text=True)
+    for line in listing.splitlines():
+        if re.search(r"(?:^|[ /])gate\.py(?: |$)", line) and not line.startswith(("bash ", "/bin/bash ")):
+            return "a gate is running"
+    if threshold is not None and hasattr(os, "getloadavg"):
         load = os.getloadavg()[0]
         if load > threshold:
             return f"load {load:.1f} > {threshold:g}"
-    try:
-        listing = subprocess.run(
-            ["ps", "-axo", "pid=,command="], capture_output=True, text=True, check=False
-        ).stdout
-    except OSError:
-        return None
-    me = os.getpid()
-    for line in listing.splitlines():
-        pid, _, command = line.strip().partition(" ")
-        if "just/gate.py" in command and pid.isdigit() and int(pid) != me:
-            return "a gate is running"
     return None
 
 
-def wait_until_quiet(threshold: float, poll: float = 60.0, patience: float | None = None) -> None:
+def wait_until_quiet(threshold: float | None = None, poll: float = 15.0) -> None:
     """Waits while the machine is busy (see `busy_reason`)."""
-    started = time.monotonic()
     while (reason := busy_reason(threshold)) is not None:
-        if patience is not None and time.monotonic() - started > patience:
-            print(f"  still busy ({reason}); going on", flush=True)
-            return
         print(f"  waiting: {reason}", flush=True)
         time.sleep(poll)
 
 
 def kernel_version() -> str:
-    output = run_script('cedarEmit[<|"version" -> $Version, "processors" -> $ProcessorCount|>]', 900)
-    return output[0].get("version", "unknown") if output else "unknown"
+    output = run_script('verinEmit[<|"version" -> $Version, "processors" -> $ProcessorCount|>]', 900)
+    if len(output) != 1 or not output[0].get("version"):
+        raise RuntimeError(f"Wolfram kernel did not report its version: {output}")
+    return output[0]["version"]
 
 
 def run_script(body: str, timeout: float) -> list[dict]:
     """Runs PRELUDE + body in a fresh kernel; returns the emitted objects."""
     script = PRELUDE + "\n" + body + "\nExit[0];\n"
-    path = Path(os.environ.get("TMPDIR", "/tmp")) / f"cedar-mathematica-{os.getpid()}.wl"
-    path.write_text(script, encoding="utf-8")
+    wait_until_quiet()
+    with tempfile.NamedTemporaryFile("w", suffix=".wl", delete=False, encoding="utf-8") as handle:
+        handle.write(script)
+        path = Path(handle.name)
     try:
         completed = subprocess.run(
-            low_priority([kernel_path(), "-noprompt", "-script", str(path)]),
+            kernel_command("-noprompt", "-script", str(path)),
+            env=bench_environment(),
             capture_output=True,
             text=True,
             timeout=timeout,
@@ -156,7 +157,7 @@ def run_script(body: str, timeout: float) -> list[dict]:
 
 class Session:
     """One kernel kept running across many measurements (one per sweep), so
-    paired rounds can alternate Cedar processes and kernel calls without a
+    paired rounds can alternate Verin processes and kernel calls without a
     kernel start each time. Each `run` sends one line of code and reads the
     emitted objects up to a sentinel; a hung call kills and restarts it."""
 
@@ -169,7 +170,8 @@ class Session:
         import threading
 
         self.process = subprocess.Popen(
-            low_priority([kernel_path(), "-noprompt"]),
+            kernel_command("-noprompt"),
+            env=bench_environment(),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
         )
         self.lines = queue.Queue()
@@ -188,8 +190,9 @@ class Session:
         if self.process is None or self.process.poll() is not None:
             self.close()
             self._start()
+        wait_until_quiet()
         line = " ".join(code.split("\n"))
-        self.process.stdin.write(f"({line}); WriteString[\"stdout\", \"@@DONE\\n\"];\n")
+        self.process.stdin.write(f"({line}); WriteString[\"stdout\", \"\\n@@DONE\\n\"];\n")
         self.process.stdin.flush()
         rows, deadline = [], time.monotonic() + timeout
         while True:
@@ -207,6 +210,12 @@ class Session:
                 return rows
             if text.startswith("@@"):
                 rows.append(json.loads(text[2:]))
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.close()
 
     def close(self):
         if self.process is not None:

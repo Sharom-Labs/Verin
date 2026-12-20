@@ -1,10 +1,10 @@
-"""Wolfram translations of Cedar's benchmark workloads (`benchmarks/
+"""Wolfram translations of Verin's benchmark workloads (`benchmarks/
 workloads/`), keyed by the workload's program function, for the workload
 table of `just bench-mathematica workloads`.
 
 A translation is the same question asked with the closest built-in:
 setup code (not measured), the measured body, and how the answer is
-checked (`cedar`: equal to Cedar's result, entry by entry, after
+checked (`verin`: equal to Verin's result, entry by entry, after
 `Together`; `antiderivative`: differentiates back to each integrand;
 `groebner`: the same reduced basis; `null_space`: the same space).
 Inputs come from the Rust programs themselves (their constant tables are
@@ -12,6 +12,7 @@ read from `crates/benchmarks/src/programs/`), so they cannot drift.
 Functions without a translation are listed in `UNTRANSLATED` with why.
 """
 
+from ast import literal_eval
 import re
 from pathlib import Path
 
@@ -28,11 +29,11 @@ def rust_table(file: str, name: str) -> list:
             quoted = not quoted
         text.append({"(": "[", ")": "]"}.get(ch, ch) if not quoted else ch)
     body = re.sub(r",\s*([\]])", r"\1", "".join(text))
-    return eval(body)  # literal tables of strings and integers only
+    return literal_eval(body)
 
 
 def wl(text: str) -> str:
-    return text.replace("**", "^").replace("I", "I")
+    return text.replace("**", "^")
 
 
 def matrix(rows) -> str:
@@ -57,7 +58,7 @@ def suite_matrix(n: int, symbols: int) -> list:
     return [["x" if (i, j) in chosen else str(big[i][j]) for j in range(n)] for i in range(n)]
 
 
-def item(setup: str, body: str, check: str = "cedar", notes: str = "") -> dict:
+def item(setup: str, body: str, check: str = "verin", notes: str = "") -> dict:
     return {"setup": setup, "body": body, "check": check, "notes": notes}
 
 
@@ -65,9 +66,9 @@ def linear_algebra(operation: str, letter: str) -> dict:
     if operation in ("inverse", "solve"):
         m = f"m = {matrix(four(letter))};"
         if operation == "inverse":
-            return item(m, "Inverse[m]", notes="generic inverse; Cedar adds det != 0 as a condition")
+            return item(m, "Inverse[m]", notes="generic inverse; Verin adds det != 0 as a condition")
         return item(m + " o4 = {1, 1, 1, 1};", "LinearSolve[m, o4]",
-                    notes="generic solution; Cedar adds det != 0 as a condition")
+                    notes="generic solution; Verin adds det != 0 as a condition")
     m = f"m = {matrix(six(letter))};"
     bodies = {
         "determinant": ("Det[m]", ""),
@@ -83,7 +84,7 @@ def linear_algebra(operation: str, letter: str) -> dict:
                          "no built-in: m^n == 0 tested"),
     }
     body, notes = bodies[operation]
-    check = {"null_space": "null_space"}.get(operation, "cedar")
+    check = {"null_space": "null_space"}.get(operation, "verin")
     return item(m, body, check, notes)
 
 
@@ -95,10 +96,10 @@ def matrix_power(name: str) -> dict:
         else:
             rows = [[f"n + {8 * i + j if k == 2 else 1}" for j in range(8)] for i in range(8)]
         return item(f"m = {matrix(rows)};", "Expand[MatrixPower[m, 4]]",
-                    notes="Expand: Cedar's entries are expanded polynomials")
+                    notes="Expand: Verin's entries are expanded polynomials")
     exponent = 4 if name.startswith("fourth") else 16
     return item(f"m = {matrix(six(name[-1]))};", f"Expand[MatrixPower[m, {exponent}]]",
-                notes="Expand: Cedar's entries are expanded polynomials")
+                notes="Expand: Verin's entries are expanded polynomials")
 
 
 def matrix_solve(name: str) -> dict:
@@ -108,12 +109,51 @@ def matrix_solve(name: str) -> dict:
         body = {"rank": "MatrixRank[m]", "row_reduce": "RowReduce[m]", "determinant": "Det[m]",
                 "multiply": "Expand[m . m]", "add": "m + m"}[operation]
         return item(f"m = {matrix(suite_matrix(n, k))};", body,
-                    "rank" if operation == "rank" else "cedar",
+                    "rank" if operation == "rank" else "verin",
                     "pivots not compared" if operation == "row_reduce" else "")
+    if name not in ("solve", "solve_symmetric"):
+        return None
     symmetric = name == "solve_symmetric"
     rows = [[f"a{min(i, j)}{max(i, j)}" if symmetric else f"a{i}{j}" for j in range(3)] for i in range(3)]
     return item(f"m = {matrix(rows)}; b = {{b00, b10, b20}};", "LinearSolve[m, b]",
-                notes="generic solution; Cedar adds det != 0 as a condition")
+                notes="generic solution; Verin adds det != 0 as a condition")
+
+
+def pydy(name: str) -> dict | None:
+    """The pendulum mass matrix and force vector from programs/pydy.rs."""
+    n = dict(solve_one_link=1, solve_two_links=2, solve_three_links=3).get(name)
+    if n is None:
+        return None
+    def tail(i):
+        return "(" + "+".join(f"m{k}" for k in range(i, n + 1)) + ")"
+    def sin(i):
+        return f"Sin[q{i}[t]]"
+    def cos(i):
+        return f"Cos[q{i}[t]]"
+    rows = [[tail(0)] + [f"-l{j-1}*{sin(j)}*{tail(j)}" for j in range(1, n + 1)]]
+    rhs = ["F[t]" + "".join(f"+l{i-1}*u{i}[t]^2*{cos(i)}*{tail(i)}" for i in range(1, n + 1))]
+    for i in range(1, n + 1):
+        rows.append([rows[0][i]] + [
+            f"l{i-1}^2*{tail(i)}" if i == j else
+            f"l{i-1}*l{j-1}*({sin(i)}*{sin(j)}+{cos(i)}*{cos(j)})*{tail(max(i,j))}"
+            for j in range(1, n + 1)
+        ])
+        rhs.append(f"-g*l{i-1}*{cos(i)}*{tail(i)}" + "".join(
+            f"+l{i-1}*l{j-1}*({sin(j)}*{cos(i)}-{sin(i)}*{cos(j)})*u{j}[t]^2*{tail(max(i,j))}"
+            for j in range(1, n + 1) if j != i
+        ))
+    # Rational points on the unit circle preserve the sine/cosine relation.
+    points = []
+    for shift in (1, 4, 8):
+        rules = [f"m{i}->{shift+i+3}" for i in range(n + 1)] + ["F[t]->5", "g->11"]
+        for i in range(1, n + 1):
+            k = shift + i
+            rules += [f"l{i-1}->{i+2}", f"u{i}[t]->{k+1}",
+                      f"{sin(i)}->{2*k}/{1+k*k}", f"{cos(i)}->{1-k*k}/{1+k*k}"]
+        points.append("{" + ",".join(rules) + "}")
+    return item(f"m = {matrix(rows)}; b = {{{','.join(rhs)}}}; ps = {{{','.join(points)}}};",
+                "LinearSolve[m, b]", "sampled_linear_solve",
+                "generic solution; checked at three exact nonsingular real specializations")
 
 
 def groebner(name: str) -> dict:
@@ -213,7 +253,7 @@ def transcendental(name: str) -> dict:
     return item(f"fs = {{{', '.join(integrands)}}};", "Integrate[#, x] & /@ fs", "antiderivative", notes)
 
 
-def integration(name: str) -> dict:
+def integration(name: str) -> dict | None:
     if name.startswith("polynomial_degree_"):
         n = int(name.rsplit("_", 1)[1])
         return item(f"f = Sum[(k + 1)*x^k, {{k, 0, {n - 1}}}] + (x + 3)^5*(2*x - 1)^4;",
@@ -222,15 +262,17 @@ def integration(name: str) -> dict:
         return item("f = Log[Exp[0*x]];", "{Integrate[f, x]}", "antiderivative_single")
     if name == "risch_powers_of_logarithm_one":
         return item("f = 1;", "{Integrate[f, x]}", "antiderivative_single")
-    return item("f = 1/(a + b*x^2);", "{Integrate[f, x]}", "antiderivative_single",
-                "Mathematica answers the generic case only; Cedar splits a = 0 and b = 0")
+    if name == "rational_quadratic":
+        return item("f = 1/(a + b*x^2);", "{Integrate[f, x]}", "antiderivative_single",
+                    "Mathematica answers the generic case only; Verin splits a = 0 and b = 0")
+    return None
 
 
 def series(name: str) -> dict:
     if name == "ring_series_test":
         items = rust_table("series.rs", "EXPANSIONS")
         calls = ", ".join(f"Normal[Series[{_wolfram_calls(e)}, {{a, 0, {n}}}]]" for e, n in items)
-        return item("", "{" + calls + "}", "cedar", "Puiseux items: Series to the same inclusive order")
+        return item("", "{" + calls + "}", "verin", "Puiseux items: Series to the same inclusive order")
     return None
 
 
@@ -283,7 +325,7 @@ def minimal(name: str) -> dict:
     body = " ".join(body.split()).replace("**", "^")
     return item("p = 4000000*x^3 - 239960000*x^2 + 4782399900*x - 31663998001; "
                 f"e = ({body}) /. {{r1 -> Root[Function[x, p], 1], r2 -> Root[Function[x, p], 2]}};",
-                "MinimalPolynomial[e, x]", "cedar",
+                "MinimalPolynomial[e, x]", "verin",
                 "roots 1 and 2 of the cubic in Mathematica's order (smallest real first)")
 
 
@@ -293,6 +335,7 @@ TRANSLATORS = {
         ("echelon", "row_space", "column_space")) else None,
     "matrix_power": matrix_power,
     "matrix_solve": matrix_solve,
+    "pydy": pydy,
     "groebner": groebner,
     "algebra": algebra,
     "polys": lambda name: algebra(name) if name.startswith("gcd_") else None,
@@ -315,10 +358,9 @@ UNTRANSLATED = {
     "matrix_entries": "Python container access",
     "large_expressions": "inputs from a non-redistributable data file",
     "gait": "inputs from a non-redistributable data file",
-    "pydy": "the PyDy matrices with undefined functions of t; not translated in this pass",
     "calculus": "Griewank examples; not translated in this pass",
     "solving::cubic_fit": "real-symbol assumptions; not translated in this pass",
-    "solving::rational_symbol": "Cedar's complete case split (y = 0) has no Solve counterpart; Reduce differs in form",
+    "solving::rational_symbol": "Verin's complete case split (y = 0) has no Solve counterpart; Reduce differs in form",
     "series": "single series items besides ring_series_test: not translated in this pass",
 }
 

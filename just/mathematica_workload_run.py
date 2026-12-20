@@ -1,27 +1,27 @@
-"""The workload table of `just bench-mathematica workloads`: Cedar's
+"""The workload table of `just bench-mathematica workloads`: Verin's
 benchmark workloads that translate faithfully (`mathematica_workloads`),
 measured on both sides and checked against each other.
 
-Cedar runs in the harness's own child mode (`cedar-benchmarks child`,
+Verin runs in the harness's own child mode (`verin-benchmarks child`,
 release): the same measured region, floor, and warm-up as `just bench`.
-Mathematica runs one kernel per program module; every item is set up,
+Mathematica runs one persistent kernel; every item is set up,
 warmed up once, then measured after `ClearSystemCache[]` each time.
 Workloads sharing a program share one measurement.
 """
 
 import json
-import os
 import re
 import subprocess
+import statistics
 from pathlib import Path
 
-import mathematica_cedar as cedar
+import mathematica_verin as verin
 import mathematica_kernel as kernel
 from mathematica_checks import _finite_set, _quote
 from mathematica_workloads import translate, why_untranslated
 
 ROOT = Path(__file__).resolve().parent.parent
-HARNESS = ROOT / "target" / "release" / "cedar-benchmarks"
+HARNESS = ROOT / "target" / "release" / "verin-benchmarks"
 
 
 def definitions() -> list[dict]:
@@ -33,19 +33,23 @@ def definitions() -> list[dict]:
     return workloads
 
 
-def run_cedar(ids: list[str], repeats: int) -> dict:
+def run_verin(ids: list[str], repeats: int) -> dict:
     """Per id: instructions and seconds (medians, floor subtracted), result."""
+    kernel.wait_until_quiet()
     completed = subprocess.run(
         kernel.low_priority([str(HARNESS), "child", str(repeats), *ids]),
-        capture_output=True, text=True, check=False, env=dict(os.environ, CEDAR_CACHE="off"),
+        capture_output=True, text=True, check=True,
+        env=dict(kernel.bench_environment(), VERIN_CACHE="off", VERIN_BENCH_THREADS="1"),
     )
     lines = [json.loads(line) for line in completed.stdout.splitlines() if line.strip()]
     floor = lines[0]["floor"]
-    floor_instructions = sorted(s["instructions"] for s in floor)[len(floor) // 2]
+    floor_counts = [s["instructions"] for s in floor if s["instructions"] is not None]
+    floor_instructions = statistics.median(floor_counts) if floor_counts else None
     results = {}
     for line in lines[1:]:
         samples = line.get("samples") or []
-        instructions = sorted(max(0, s["instructions"] - floor_instructions) for s in samples)
+        instructions = sorted(max(0, s["instructions"] - floor_instructions) for s in samples
+                              if s["instructions"] is not None and floor_instructions is not None)
         walls = sorted(s["wall_nanoseconds"] / 1e9 for s in samples)
         results[line["id"]] = {
             "instructions": instructions[len(instructions) // 2] if instructions else None,
@@ -70,25 +74,21 @@ def result_parts(text: str) -> list[str]:
 
 
 def to_code(parts: list[str]) -> list[str]:
-    reply = cedar.run({"operation": "code", "expressions": parts, "repeats": 1, "warm_up": False}, 120)
+    reply = verin.run({"operation": "code", "expressions": parts, "repeats": 1, "warm_up": False}, 120)
     if reply.get("error"):
         raise ValueError(str(reply["error"])[:200])
     return [p for p in result_parts(reply["result"])]
 
 
-def check_code(kind: str, cedar_result: str | None) -> str:
+def check_code(kind: str, verin_result: str | None) -> str:
     valid = ("valid[f_, g_] := FreeQ[g, Integrate] && AllTrue[{7/3, 29/7}, "
-             "cedarNumericZero[(D[g, x] - f) /. {a -> 3/7, b -> 5/11, x -> #}] &];")
-    if kind == "antiderivative":
-        return valid + " ok = AllTrue[Transpose[{fs, r}], valid @@ # &]; detail = ToString[Length[r]];"
-    if kind == "antiderivative_single":
-        return valid + " ok = valid[f, First[r]]; detail = ToString[First[r], InputForm];"
-    if cedar_result is None:
-        return 'ok = Missing["no Cedar result"]; detail = "";'
+             "verinNumericZero[(D[g, x] - f) /. {a -> 3/7, b -> 5/11, x -> #}] &];")
+    if verin_result is None:
+        return 'ok = Missing["no Verin result"]; detail = "";'
     try:
-        parts = [cedar.to_wolfram(p) for p in to_code(result_parts(cedar_result))]
+        parts = [verin.to_wolfram(p) for p in to_code(result_parts(verin_result))]
         if kind == "solutions":
-            listed = cedar.to_wolfram(_finite_set(to_code([cedar_result])[0]))
+            listed = verin.to_wolfram(_finite_set(to_code([verin_result])[0]))
             return (f"cs = N[ToExpression[{_quote(listed)}], 30]; ms = N[vs /. r, 30]; "
                     "ok = Length[cs] == Length[ms] && AllTrue[ms, Function[s, "
                     "AnyTrue[cs, Norm[s - #] < 10^-20 &]]]; detail = ToString[{Length[ms], Length[cs]}];")
@@ -96,15 +96,30 @@ def check_code(kind: str, cedar_result: str | None) -> str:
         return f'ok = Missing["untranslated"]; detail = {_quote(str(error))};'
     c = parts[0] if len(parts) == 1 else "{" + ", ".join(parts) + "}"
     load = f"c = ToExpression[{_quote(c)}]; "
+    if kind == "antiderivative":
+        return load + valid + ("cs = Flatten[{c}]; "
+                               "ok = Length[fs] == Length[r] == Length[cs] && "
+                               "AllTrue[Transpose[{fs, r}], valid @@ # &] && "
+                               "AllTrue[Transpose[{fs, cs}], valid @@ # &]; "
+                               "detail = ToString[{Length[fs], Length[r], Length[cs]}];")
+    if kind == "antiderivative_single":
+        return load + valid + ("ok = valid[f, First[r]] && valid[f, c]; "
+                               "detail = ToString[{First[r], c}, InputForm];")
+    if kind == "sampled_linear_solve":
+        return load + ("ok = AllTrue[ps, Function[rules, With[{a = m /. rules, rhs = b /. rules, "
+                       "vc = Flatten[c /. rules], mc = Flatten[r /. rules]}, "
+                       "Det[a] != 0 && Together[vc - mc] === ConstantArray[0, Length[b]] && "
+                       "Together[a . vc - rhs] === ConstantArray[0, Length[b]]]]]; "
+                       "detail = If[ok, \"agree and solve the equations at all three exact points\", \"sample mismatch\"];")
     if kind == "unit":
-        return load + ("q = Together[r / c]; ok = MemberQ[{1, -1, I, -I}, q]; "
+        return load + ("q = Together[r / c]; ok = r === c || MemberQ[{1, -1, I, -I}, q]; "
                        "detail = ToString[q, InputForm];")
     if kind == "groebner":
         return load + ("c = Flatten[{c}]; nb[b_] := Sort[Expand[# / CoefficientRules[#, vs, ord][[1, 2]]] & /@ b]; "
                        "ok = nb[r] === nb[c]; detail = ToString[{Length[r], Length[c]}];")
     if kind == "null_space":
         return load + ("cv = Flatten /@ If[Length[Dimensions[c]] == 2, {c}, c]; "
-                       "ok = Length[cv] == Length[r] && MatrixRank[Join[r, cv]] == Length[r]; "
+                       "ok = Length[cv] == Length[r] && MatrixRank[cv] == Length[r] && MatrixRank[Join[r, cv]] == Length[r]; "
                        "detail = ToString[{Length[r], Length[cv]}];")
     if kind == "rank":
         return load + "ok = r === c; detail = ToString[{r, c}];"
@@ -114,14 +129,14 @@ def check_code(kind: str, cedar_result: str | None) -> str:
 
 def wolfram_batch(items: list[tuple[str, dict, str | None]], repeats: int) -> str:
     lines = []
-    for key, translation, cedar_result in items:
+    for key, translation, verin_result in items:
         lines.append(
             f"Block[{{fs, f, m, o4, b, ps, vs, ord, eqs, p, e, r, c, ok, detail, samples}}, "
             f"{translation['setup']} "
-            f"{{samples, r}} = cedarMeasure[{translation['body']}, {repeats}, 1, 60, 30]; "
+            f"{{samples, r}} = verinMeasure[{translation['body']}, {repeats}, 1, 60, 30]; "
             f"If[r === $Aborted, ok = Missing[\"timeout\"]; detail = \"\", "
-            f"{check_code(translation['check'], cedar_result)}]; "
-            f"cedarEmit[<|\"key\" -> {_quote(key)}, \"samples\" -> samples, "
+            f"{check_code(translation['check'], verin_result)}]; "
+            f"verinEmit[<|\"key\" -> {_quote(key)}, \"samples\" -> samples, "
             f"\"ok\" -> If[MissingQ[ok], ToString[ok], ok], \"detail\" -> StringTake[ToString[detail], UpTo[300]]|>]];"
         )
     return "\n".join(lines)
@@ -135,27 +150,28 @@ def run(options) -> dict:
         by_function.setdefault(w["program"]["function"], []).append(w)
     translated = {f: translate(f) for f in by_function}
     representatives = {f: ws[0]["id"] for f, ws in by_function.items() if translated[f]}
-    cedar_rounds, wolfram_rounds = [], []
-    session = kernel.Session()
-    for _ in range(options.rounds):
-        if not options.no_wait:
-            kernel.wait_until_quiet(options.load)
-        cedar_numbers = run_cedar(list(representatives.values()), options.repeats)
-        cedar_rounds.append(cedar_numbers)
-        modules: dict[str, list] = {}
-        for function, representative in representatives.items():
-            result = cedar_numbers.get(representative, {}).get("result")
-            modules.setdefault(function.split("::")[0], []).append((function, translated[function], result))
-        numbers = {}
-        for module, items in modules.items():
-            print(f"  mathematica: {module} ({len(items)} programs)", flush=True)
-            for row in session.run(wolfram_batch(items, options.repeats), timeout=3600):
-                if "key" in row:
-                    numbers[row["key"]] = row
-                else:
-                    print("   kernel:", str(row)[:300], flush=True)
-        wolfram_rounds.append(numbers)
-    session.close()
+    verin_rounds, wolfram_rounds = [], []
+    if not representatives:
+        return {w["id"]: {"function": f, "untranslated": why_untranslated(f)}
+                for f, ws in by_function.items() for w in ws}
+    with kernel.Session() as session:
+        for _ in range(options.rounds):
+            kernel.wait_until_quiet(None if options.no_wait else options.load)
+            verin_numbers = run_verin(list(representatives.values()), options.repeats)
+            verin_rounds.append(verin_numbers)
+            modules: dict[str, list] = {}
+            for function, representative in representatives.items():
+                result = verin_numbers.get(representative, {}).get("result")
+                modules.setdefault(function.split("::")[0], []).append((function, translated[function], result))
+            numbers = {}
+            for module, items in modules.items():
+                print(f"  mathematica: {module} ({len(items)} programs)", flush=True)
+                for row in session.run(wolfram_batch(items, options.repeats), timeout=3600):
+                    if "key" in row:
+                        numbers[row["key"]] = row
+                    else:
+                        print("   kernel:", str(row)[:300], flush=True)
+            wolfram_rounds.append(numbers)
     rows = {}
     for function, ws in by_function.items():
         for w in ws:
@@ -164,14 +180,19 @@ def run(options) -> dict:
                 row["untranslated"] = why_untranslated(function)
             else:
                 representative = representatives[function]
-                cedar_values = [r.get(representative, {}) for r in cedar_rounds]
+                verin_values = [r.get(representative, {}) for r in verin_rounds]
                 wolfram_values = [r.get(function, {}) for r in wolfram_rounds]
-                samples = [s for v in wolfram_values for s in v.get("samples", [])]
+                samples = [s for v in wolfram_values for s in v.get("samples", []) if not s["aborted"]]
                 row["notes"] = translated[function]["notes"]
-                row["cedar"] = _summary([{"instructions": v.get("instructions"), "seconds": v.get("seconds")} for v in cedar_values])
+                row["verin"] = _summary([{"instructions": v.get("instructions"), "seconds": v.get("seconds")} for v in verin_values])
                 row["mathematica"] = _summary(samples)
-                row["check"] = wolfram_values[-1].get("ok") if wolfram_values else None
-                row["check_detail"] = wolfram_values[-1].get("detail") if wolfram_values else None
+                failures = [v for v in wolfram_values if v.get("ok") is not True
+                            or any(s["aborted"] for s in v.get("samples", []))]
+                row["check"] = not failures
+                row["check_detail"] = (failures[0] if failures else wolfram_values[-1]).get("detail")
+                if not all(v.get("instructions") is not None and not v.get("error") for v in verin_values):
+                    row["check"] = False
+                    row["verin_error"] = next((v["error"] for v in verin_values if v.get("error")), "no counters")
             rows[w["id"]] = row
     return rows
 
@@ -179,7 +200,7 @@ def run(options) -> dict:
 def _summary(samples: list[dict]) -> dict:
     def median(key):
         values = sorted(s[key] for s in samples if s.get(key) is not None)
-        return values[len(values) // 2] if values else None
+        return statistics.median(values) if values else None
     counts = [s["instructions"] for s in samples if s.get("instructions")]
     middle = median("instructions")
     spread = (max(counts) - min(counts)) / middle if len(counts) > 1 and middle else None

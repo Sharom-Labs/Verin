@@ -30,8 +30,8 @@ def store_references(rows: dict, key: str, run: dict) -> None:
             "set up, warmed up once, then measured after ClearSystemCache[]; retired instructions and "
             "cycles of the whole kernel process (all threads) read in the kernel with proc_pid_rusage "
             "through ForeignFunctionLoad around the call, floor subtracted; median over the samples of "
-            f"every round. Machine: {run['machine']}; {run['priority']}. Cedar commit {run['cedar_commit'][:12]}. "
-            "Only workloads whose answer was checked equal to Cedar's carry a reference; see "
+            f"every round. Machine: {run['machine']}; {run['priority']}. Verin commit {run['verin_commit'][:12]}. "
+            "Only workloads whose answer was checked equal to Verin's carry a reference; see "
             "docs/design/mathematica-comparison.md for the translations."
         ),
     }

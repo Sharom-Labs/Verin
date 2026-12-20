@@ -1,8 +1,8 @@
 """The size sweeps of `just bench-mathematica`: heavy kernels at growing
 sizes, the same input text and the same question on both sides.
 
-Each sweep gives, for a size `n`: the Cedar request (see the `sweep`
-example of `cedar-benchmarks`), Wolfram setup code defining the inputs
+Each sweep gives, for a size `n`: the Verin request (see the `sweep`
+example of `verin-benchmarks`), Wolfram setup code defining the inputs
 (not measured), the measured Wolfram body, and how the answers are
 compared (`check`, see `mathematica_checks.py`).
 """
@@ -23,7 +23,7 @@ def _set(name: str, text: str) -> str:
 def expand_dense(n):
     source = f"(x + y + z + 1)**{n}"
     return dict(
-        cedar={"operation": "expand", "expressions": [source], "print": False, "point": XYZ},
+        verin={"operation": "expand", "expressions": [source], "print": False, "point": XYZ},
         setup=_set("f", source), body="Expand[f]", check="fingerprint", point=XYZ,
     )
 
@@ -31,7 +31,7 @@ def expand_dense(n):
 def expand_fateman(n):
     p = f"(1 + x + y + z + t)**{n}"
     return dict(
-        cedar={"operation": "multiply_expand", "expressions": [p, f"{p} + 1"],
+        verin={"operation": "multiply_expand", "expressions": [p, f"{p} + 1"],
                "expand_inputs": True, "print": False, "point": XYZ},
         setup=_set("p", p) + " p = Expand[p]; q = p + 1;",
         body="Expand[p*q]", check="fingerprint", point=XYZ,
@@ -42,7 +42,7 @@ def expand_sparse(n):
     f = f"(1 + x + y + 2*z**2 + 3*t**3 + 5*u**5)**{n}"
     g = f"(1 + u + t + 2*z**2 + 3*y**3 + 5*x**5)**{n}"
     return dict(
-        cedar={"operation": "multiply_expand", "expressions": [f, g],
+        verin={"operation": "multiply_expand", "expressions": [f, g],
                "expand_inputs": True, "print": False, "point": XYZ},
         setup=_set("f", f) + _set("g", g) + " f = Expand[f]; g = Expand[g];",
         body="Expand[f*g]", check="fingerprint", point=XYZ,
@@ -54,7 +54,7 @@ def factor_univariate(n):
     product = multiply(multiply(random_dense(rng, n), random_dense(rng, n)), random_dense(rng, n // 2 or 1))
     source = univariate(product)
     return dict(
-        cedar={"operation": "factor", "expressions": [source]},
+        verin={"operation": "factor", "expressions": [source]},
         setup=_set("f", source), body="Factor[f]", check="factors", point=XYZ,
     )
 
@@ -62,7 +62,7 @@ def factor_univariate(n):
 def factor_swinnerton_dyer(k):
     source = univariate(swinnerton_dyer(k))
     return dict(
-        cedar={"operation": "factor", "expressions": [source]},
+        verin={"operation": "factor", "expressions": [source]},
         setup=_set("f", source), body="Factor[f]", check="factors", point=XYZ,
     )
 
@@ -70,7 +70,7 @@ def factor_swinnerton_dyer(k):
 def factor_multivariate(n):
     source = f"((1 + x + y + z)**{n} + 1)*((1 + x + y + z)**{n} + 2)"
     return dict(
-        cedar={"operation": "factor", "expressions": [source], "expand_inputs": True},
+        verin={"operation": "factor", "expressions": [source], "expand_inputs": True},
         setup=_set("f", source) + " f = Expand[f];", body="Factor[f]", check="factors", point=XYZ,
     )
 
@@ -80,7 +80,7 @@ def gcd_univariate(n):
     g, a, b = random_dense(rng, n), random_dense(rng, n), random_dense(rng, n)
     f1, f2 = univariate(multiply(g, a)), univariate(multiply(g, b))
     return dict(
-        cedar={"operation": "gcd", "expressions": [f1, f2], "print": False, "point": XYZ},
+        verin={"operation": "gcd", "expressions": [f1, f2], "print": False, "point": XYZ},
         setup=_set("f1", f1) + _set("f2", f2), body="PolynomialGCD[f1, f2]",
         check="fingerprint_unit", point=XYZ,
     )
@@ -90,7 +90,7 @@ def gcd_multivariate(n):
     g = f"(1 + x + y + z)**{n} + 1"
     f1, f2 = f"({g})*({g} + 1)", f"({g})*({g} + 2)"
     return dict(
-        cedar={"operation": "gcd", "expressions": [f1, f2], "expand_inputs": True,
+        verin={"operation": "gcd", "expressions": [f1, f2], "expand_inputs": True,
                "print": False, "point": XYZ},
         setup=_set("f1", f1) + _set("f2", f2) + " f1 = Expand[f1]; f2 = Expand[f2];",
         body="PolynomialGCD[f1, f2]", check="fingerprint_unit", point=XYZ,
@@ -103,7 +103,7 @@ ORDERS = {"graded_reverse_lexicographic": "DegreeReverseLexicographic",
 
 def _groebner(polynomials, variables, order):
     return dict(
-        cedar={"operation": "groebner_basis", "expressions": polynomials,
+        verin={"operation": "groebner_basis", "expressions": polynomials,
                "variables": variables, "order": order},
         setup=f"ps = {{{', '.join(wolfram(p) for p in polynomials)}}}; vs = {{{', '.join(variables)}}};",
         body=f"GroebnerBasis[ps, vs, MonomialOrder -> {ORDERS[order]}]",
@@ -126,7 +126,7 @@ def groebner_katsura_lex(n):
 def _matrix_item(operation, rows, names, body):
     pt = point(names)
     return dict(
-        cedar={"operation": operation, "matrix": rows, "print": False, "point": pt},
+        verin={"operation": operation, "matrix": rows, "print": False, "point": pt},
         setup=f"m = {wolfram_matrix(rows)};", body=body, check="fingerprint",
         point={wolfram_name(k): v for k, v in pt.items()},
     )
@@ -155,7 +155,7 @@ def inverse_polynomial(n):
 
 def _integrate(source):
     return dict(
-        cedar={"operation": "integrate", "expressions": [source], "variables": ["x"]},
+        verin={"operation": "integrate", "expressions": [source], "variables": ["x"]},
         setup=_set("f", source), body="Integrate[f, x]", check="antiderivative", point=XYZ,
     )
 
@@ -186,7 +186,7 @@ def solve_circles(n):
         equations += [f"x{i}**2 + y{i}**2 - 1", f"x{i} + y{i} - 2"]
         unknowns += [f"x{i}", f"y{i}"]
     return dict(
-        cedar={"operation": "solve", "expressions": equations, "variables": unknowns},
+        verin={"operation": "solve", "expressions": equations, "variables": unknowns},
         setup=f"eqs = {{{', '.join(wolfram(e) + ' == 0' for e in equations)}}}; vs = {{{', '.join(unknowns)}}};",
         body="Solve[eqs, vs]", check="solutions", point=XYZ,
     )
@@ -195,7 +195,7 @@ def solve_circles(n):
 def solve_katsura(n):
     polynomials, variables = katsura(n)
     item = solve_circles(0)
-    item["cedar"] = {"operation": "solve", "expressions": polynomials, "variables": variables}
+    item["verin"] = {"operation": "solve", "expressions": polynomials, "variables": variables}
     item["setup"] = (f"eqs = {{{', '.join(wolfram(p) + ' == 0' for p in polynomials)}}}; "
                      f"vs = {{{', '.join(variables)}}};")
     return item
@@ -203,7 +203,7 @@ def solve_katsura(n):
 
 def _series(source, n):
     return dict(
-        cedar={"operation": "series", "expressions": [source], "variables": ["x"], "up_to": str(n)},
+        verin={"operation": "series", "expressions": [source], "variables": ["x"], "up_to": str(n)},
         setup=_set("f", source), body=f"Series[f, {{x, 0, {n}}}]", check="series", point=XYZ,
     )
 
@@ -248,7 +248,7 @@ SWEEPS = {
     "series_log_quotient": (series_log_quotient, [10, 20, 40, 80, 160, 320, 640], "series of log(1+x)/(1-x-x^2) at 0 to x^n"),
 }
 
-# Gruntz's thesis evaluation examples Cedar decides (crates/calculus/tests/
+# Gruntz's thesis evaluation examples Verin decides (crates/calculus/tests/
 # calculus/limit/gruntz.rs), limits at +infinity, by item number.
 GRUNTZ = [
     ("8.1", "exp(x)*(exp(1/x - exp(-x)) - exp(1/x))"),
@@ -297,7 +297,7 @@ def _wolfram_call_syntax(text: str) -> str:
 def limit_gruntz(index):
     _, source = GRUNTZ[index]
     return dict(
-        cedar={"operation": "limit", "expressions": [source], "variables": ["x"], "to": "infinity"},
+        verin={"operation": "limit", "expressions": [source], "variables": ["x"], "to": "infinity"},
         setup=f"f = {_wolfram_call_syntax(source)};", body="Limit[f, x -> Infinity]",
         check="equal", point=XYZ,
     )
@@ -305,7 +305,7 @@ def limit_gruntz(index):
 
 def overhead_expand(count):
     return dict(
-        cedar={"operation": "small_calls", "count": count},
+        verin={"operation": "small_calls", "count": count},
         setup="", body=f"Module[{{last}}, Do[last = Expand[(x + k)*(y + k)], {{k, {count}}}]; last]",
         check="equal", point=XYZ,
     )
@@ -313,7 +313,7 @@ def overhead_expand(count):
 
 def overhead_cancel(count):
     return dict(
-        cedar={"operation": "small_calls", "count": count, "cancel": True},
+        verin={"operation": "small_calls", "count": count, "cancel": True},
         setup="", body=f"Module[{{last}}, Do[last = Cancel[(x^2 - k^2)/(x - k)], {{k, {count}}}]; last]",
         check="equal", point=XYZ,
     )
