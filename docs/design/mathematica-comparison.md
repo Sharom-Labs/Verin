@@ -80,8 +80,9 @@ to the closest built-in: `expand` → `Expand`, `factor` → `Factor`, `gcd` →
 → `Series` (the same inclusive order), `limit` → `Limit`. Semantic
 differences are recorded per item: Verin attaches conditions (`det ≠ 0`,
 branch-cut guards on antiderivatives) where Mathematica answers the generic
-case; Verin's `integrate` of `1/(a + b x²)` splits `a = 0` and `b = 0`, which
-`Integrate` does not. Structural comparisons without a corresponding
+case. The `1/(a + b x²)` comparison explicitly asks `Integrate` for the two
+singular coefficient branches as well as the generic primitive and checks
+all three derivatives; it does not treat the generic answer as complete. Structural comparisons without a corresponding
 built-in (such as common-subexpression lifting and the polynomial
 subresultant sequence) identify their Wolfram Language implementation in
 the workload notes. The two data-backed Jacobians require the same local
@@ -95,9 +96,17 @@ gcds agree up to a unit, factorizations have the same multiset of (degree,
 multiplicity) and the same product, Gröbner bases are equal once made monic,
 antiderivatives differentiate back to the integrand on both sides (40 digits
 at two points for the original sweeps, or exactly on the stated domain for
-the logarithm-power sweep and the workload primitive checks), series have the same terms,
-solution sets the same size with every Mathematica solution numerically equal
-to one of Verin's, and limits are equal.
+the logarithm-power sweep and the workload primitive checks). Series also
+compare the order when both programs return it; fractional orders use an
+integer coordinate on the positive real germ. Finite solution sets use
+exact algebraic equality where supported, and cardinality plus numerical
+matching in the older sweeps. Parameterized solutions compare conditions
+including singular cases; the cubic fit comparison keeps the data values
+symbolic at 13 exact abscissa pairs. The Gait2D Jacobian compares all 756
+entries at three exact real points, not by a global identity proof.
+High-precision numerical comparisons check the requested digits and compare
+an independently evaluated Wolfram value with the exact Verin enclosure
+endpoints. Limits are checked against the same exact values.
 
 **Verdicts** are "Verin N× faster" or "N× slower" by instructions.
 Failed checks and timeouts have no verdict. Very small measurements can be
