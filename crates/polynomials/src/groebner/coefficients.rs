@@ -64,6 +64,17 @@ pub(crate) trait Coefficients {
         y: &Self::Value,
     ) -> Result<Self::Value, PolynomialError>;
 
+    /// Combine a left coefficient whose storage is no longer needed.
+    fn scaled_sum_owned(
+        &self,
+        s: Option<&Self::Value>,
+        x: &mut Self::Value,
+        t: &Self::Value,
+        y: &Self::Value,
+    ) -> Result<Self::Value, PolynomialError> {
+        self.scaled_sum(s, x, t, y)
+    }
+
     /// The factor that normalizes a polynomial with these coefficients
     /// (leading first): the inverse of the leading coefficient over a
     /// field; over the integers `None`, see [`divisor`](Self::divisor).
@@ -325,6 +336,21 @@ impl Coefficients for Integers<'_> {
             None => x.add(&right),
             Some(s) => s.multiply(x, self.run)?.add(&right),
         })
+    }
+
+    fn scaled_sum_owned(
+        &self,
+        s: Option<&Integer>,
+        x: &mut Integer,
+        t: &Integer,
+        y: &Integer,
+    ) -> Result<Integer, PolynomialError> {
+        if x.to_i64().is_some() && y.to_i64().is_some() {
+            return self.scaled_sum(s, x, t, y);
+        }
+        let right = t.multiply(y, self.run)?;
+        let left = self.scale_owned(s, x)?;
+        Ok(left.add_owned(right))
     }
 
     fn normalizer(&self, _: &[Integer]) -> Result<Option<Integer>, PolynomialError> {

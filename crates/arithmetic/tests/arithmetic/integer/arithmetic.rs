@@ -24,6 +24,7 @@ fn check_against_i128(generator: &mut Generator) {
     let right = generator.i128_value();
     let (a, b) = (integer(left), integer(right));
     assert_eq!(a.add(&b).to_i128(), Some(left + right), "{left} + {right}");
+    assert_eq!(a.clone().add_owned(b.clone()).to_i128(), Some(left + right));
     assert_eq!(
         a.subtract(&b).to_i128(),
         Some(left - right),
@@ -100,6 +101,16 @@ fn big_results_shrink_back_to_small() {
     let (quotient, remainder) = big.divide_floor(&integer(1 << 69), &run).unwrap();
     assert_eq!(quotient, Integer::from_i64(2));
     assert_eq!(remainder, Integer::from_i64(0));
+}
+
+#[test]
+fn owned_addition_keeps_carries_borrows_and_cancellation() {
+    let power = Integer::ONE.shift_left(192);
+    let below = from_limbs(false, &[u64::MAX; 3]);
+    assert_eq!(below.clone().add_owned(Integer::ONE), power);
+    assert_eq!(Integer::from_i64(-1).add_owned(power.clone()), below);
+    assert_eq!(power.negate().add_owned(below), Integer::from_i64(-1));
+    assert_eq!(power.clone().add_owned(power.negate()), Integer::ZERO);
 }
 
 #[test]

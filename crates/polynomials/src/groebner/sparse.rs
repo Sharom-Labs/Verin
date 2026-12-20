@@ -291,8 +291,7 @@ pub(crate) fn combine_into<R: Coefficients>(
                 }
             }
             Ordering::Equal => {
-                let coefficient =
-                    ring.scaled_sum(s, coefficients.get(i), &negative, &g.coefficients[j])?;
+                let coefficient = coefficients.sum(ring, s, i, &negative, &g.coefficients[j])?;
                 if !ring.is_zero(&coefficient) {
                     result.push(product, coefficient);
                 }
@@ -357,7 +356,14 @@ impl LeftRows<'_> {
 }
 
 pub(crate) trait MergeCoefficients<R: Coefficients> {
-    fn get(&self, index: usize) -> &R::Value;
+    fn sum(
+        &mut self,
+        ring: &R,
+        scale: Option<&R::Value>,
+        index: usize,
+        multiplier: &R::Value,
+        other: &R::Value,
+    ) -> Result<R::Value, PolynomialError>;
     fn append(
         &mut self,
         ring: &R,
@@ -368,8 +374,15 @@ pub(crate) trait MergeCoefficients<R: Coefficients> {
 }
 
 impl<R: Coefficients> MergeCoefficients<R> for &[R::Value] {
-    fn get(&self, index: usize) -> &R::Value {
-        &self[index]
+    fn sum(
+        &mut self,
+        ring: &R,
+        scale: Option<&R::Value>,
+        index: usize,
+        multiplier: &R::Value,
+        other: &R::Value,
+    ) -> Result<R::Value, PolynomialError> {
+        ring.scaled_sum(scale, &self[index], multiplier, other)
     }
     fn append(
         &mut self,
@@ -391,8 +404,15 @@ impl<R: Coefficients> MergeCoefficients<R> for &[R::Value] {
 }
 
 impl<R: Coefficients> MergeCoefficients<R> for &mut [R::Value] {
-    fn get(&self, index: usize) -> &R::Value {
-        &self[index]
+    fn sum(
+        &mut self,
+        ring: &R,
+        scale: Option<&R::Value>,
+        index: usize,
+        multiplier: &R::Value,
+        other: &R::Value,
+    ) -> Result<R::Value, PolynomialError> {
+        ring.scaled_sum_owned(scale, &mut self[index], multiplier, other)
     }
     fn append(
         &mut self,

@@ -23,6 +23,67 @@ impl Integer {
         }
         Ok(())
     }
+
+    /// Add two owned integers, reusing the larger magnitude's buffer.
+    pub fn add_owned(mut self, mut other: Self) -> Self {
+        if let (Representation::Small(a), Representation::Small(b)) =
+            (&self.representation, &other.representation)
+        {
+            return Self::from_i128(i128::from(*a) + i128::from(*b));
+        }
+        let mut a = [0];
+        let mut b = [0];
+        if magnitude::is_less(magnitude::compare(self.words(&mut a), other.words(&mut b))) {
+            std::mem::swap(&mut self, &mut other);
+        }
+        let other_negative = other.is_negative();
+        let Representation::Big {
+            negative,
+            mut limbs,
+        } = self.representation
+        else {
+            return self.add(&other);
+        };
+        let words = other.words(&mut b);
+        if negative == other_negative {
+            let mut carry = false;
+            for (slot, word) in limbs.iter_mut().zip(words) {
+                let (sum, c1) = slot.overflowing_add(*word);
+                let (sum, c2) = sum.overflowing_add(u64::from(carry));
+                *slot = sum;
+                carry = c1 || c2;
+            }
+            if carry {
+                for slot in &mut limbs[words.len()..] {
+                    (*slot, carry) = slot.overflowing_add(1);
+                    if !carry {
+                        break;
+                    }
+                }
+                if carry {
+                    limbs.push(1);
+                }
+            }
+        } else {
+            let mut borrow = false;
+            for (slot, word) in limbs.iter_mut().zip(words) {
+                let (diff, b1) = slot.overflowing_sub(*word);
+                let (diff, b2) = diff.overflowing_sub(u64::from(borrow));
+                *slot = diff;
+                borrow = b1 || b2;
+            }
+            if borrow {
+                for slot in &mut limbs[words.len()..] {
+                    (*slot, borrow) = slot.overflowing_sub(1);
+                    if !borrow {
+                        break;
+                    }
+                }
+                debug_assert!(!borrow);
+            }
+        }
+        Self::from_sign_magnitude(negative, limbs)
+    }
 }
 
 /// Repeated exact division by the same integer. The odd part and the inverse
