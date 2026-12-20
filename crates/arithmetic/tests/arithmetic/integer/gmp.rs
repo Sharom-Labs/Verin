@@ -2,7 +2,7 @@
 
 use verin_arithmetic::Integer;
 
-use crate::support::{Generator, assert_canonical, run, unexpired_run};
+use crate::support::{CASES, Generator, assert_canonical, run, unexpired_run};
 
 #[test]
 fn wide_integer_products_and_floor_division_agree_with_the_portable_backend() {
@@ -11,13 +11,19 @@ fn wide_integer_products_and_floor_division_agree_with_the_portable_backend() {
     // clock during computation. This fake clock never advances.
     let portable = unexpired_run();
     let mut rng = Generator::new(0x102f_17ae);
-    for (case, (m, n)) in [(127, 192), (128, 191), (128, 192), (137, 258), (132, 136)]
-        .into_iter()
-        .enumerate()
-    {
+    let boundary = [(127, 192), (128, 191), (128, 192), (137, 258), (132, 136)];
+    for case in 0..CASES {
+        let (m, n) = boundary.get(case).copied().unwrap_or_else(|| {
+            let m = 128 + rng.below(97) as usize;
+            (m, m + 64 + rng.below(129) as usize)
+        });
         let mut value = |width, negative| {
             let mut words: Vec<_> = (0..width).map(|_| rng.limb()).collect();
-            words[width - 1] |= if case % 2 == 0 { 1 << 63 } else { 1 };
+            if case % 2 == 0 {
+                words[width - 1] |= 1 << 63;
+            } else {
+                words[width - 1] = 1;
+            }
             Integer::from_sign_and_limbs(negative, words)
         };
         let a = value(n, case % 2 == 0);

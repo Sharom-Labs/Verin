@@ -16,8 +16,9 @@ On other targets, including WebAssembly and cross builds, the feature
 leaves the Rust implementation in use. No build downloads or bundles GMP.
 Use `PKG_CONFIG_PATH` if the installation is not on the usual search path.
 
-The library is dynamically linked, so the installed GMP shared library
-can be updated or replaced independently subject to its ABI and license.
+The build links only the shared GMP library, never the static archive.
+GMP is available under the LGPL; the installed shared library can be
+updated or replaced independently subject to its ABI and license.
 The build checks that GMP uses 64-bit limbs with no nail bits. Rust passes
 borrowed input limbs and supplies both output buffers; Rust still owns
 normalization, sign handling and floor rounding. Nothing in the public
@@ -29,3 +30,5 @@ operations, calls outside the checked operand-size range and calls with
 an engine, memory, or time limit stay on Rust. Cancellation is checked
 before and after a bounded GMP call; the library does not offer a
 checkpoint within it. This does not change the separate GCD algorithm.
+The [paired measurements](../measurements/2026-12-20-gmp-numerics.md)
+compare the default and GMP builds on the same numeric workloads.
