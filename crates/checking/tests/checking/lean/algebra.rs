@@ -105,6 +105,28 @@ fn deterministic(ctx: &Ctx<'_>, c: &Certificate, expected: &str) -> Result<(), E
     Ok(())
 }
 #[test]
+fn dimensionality_checker_does_not_refute_the_point_in_zero_variables() {
+    with_ctx(|ctx| {
+        let certificate = operation(ctx, "zero_dimensional", |ctx| {
+            ctx.is_zero_dimensional(&[], &[], Default::default())
+        })?;
+        verin_checking::check_certificate(ctx, &certificate)?;
+        let mut false_certificate = certificate;
+        let false_value = ctx.claim_call(BuiltinFunction::False, &[])?;
+        false_certificate.claim = ctx.claim_call(
+            BuiltinFunction::Tuple,
+            &[
+                false_certificate.payload[0],
+                false_certificate.payload[1],
+                false_value,
+            ],
+        )?;
+        let error = verin_checking::check_certificate(ctx, &false_certificate).unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::ClaimRefuted { .. }));
+        Ok(())
+    });
+}
+#[test]
 fn basis_statement() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x");
