@@ -8,9 +8,11 @@
 //! subresultant benchmarks (2026-12-17), sorting was 1 to 12% fewer
 //! instructions than the heap and up to 2.4x faster in wall time at these
 //! sizes (the heap's branches mispredict). Coefficient sums stay in `i128`
-//! until a product or a sum leaves it.
+//! until a product or a sum leaves it. Bounded key ranges can instead use
+//! direct accumulation, either over the whole range or in disjoint bands
+//! of low exponent fields.
 //!
-//! From [`PARALLEL_MINIMUM_PRODUCTS`] term products, the rows of the left
+//! Otherwise, from [`PARALLEL_MINIMUM_PRODUCTS`] term products, the rows of the left
 //! factor are split into chunks of about [`SORTED_PRODUCTS`] products each
 //! (by the factors' sizes alone, never by the thread count), the chunks are
 //! multiplied by sorting, in parallel when the run has threads
@@ -21,6 +23,7 @@
 //! share of its monomials, against one heap entry per row.
 
 mod accumulate;
+mod bands;
 
 use std::collections::BinaryHeap;
 
@@ -71,6 +74,9 @@ pub(crate) fn multiply_packed(
     fill_keys(right_keys, right, packing);
     let (left_keys, right_keys) = (&*left_keys, &*right_keys);
     if let Some(terms) = accumulate::multiply(left, right, left_keys, right_keys, packing, run)? {
+        return Ok(terms);
+    }
+    if let Some(terms) = bands::multiply(left, right, left_keys, right_keys, packing, run)? {
         return Ok(terms);
     }
     let products = left.len().saturating_mul(right.len());

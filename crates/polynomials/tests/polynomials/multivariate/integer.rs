@@ -315,8 +315,29 @@ fn large_products_are_identical_on_any_number_of_threads() {
             .collect();
         MultivariateIntegerPolynomial::new(2, LEX, terms).unwrap()
     };
+    // Gaps along the leading axis make the full packed range much wider
+    // than a grid, while many pairs still contribute to the same term.
+    let spaced = |polynomial: MultivariateIntegerPolynomial| {
+        MultivariateIntegerPolynomial::new(
+            2,
+            LEX,
+            polynomial
+                .terms()
+                .iter()
+                .map(|(m, c)| {
+                    let e = m.exponents();
+                    (Monomial::from_slice(&[16_384 * e[0], e[1]]), c.clone())
+                })
+                .collect(),
+        )
+        .unwrap()
+    };
     let cases = [
         (p.clone(), q),
+        (
+            spaced(grid(&mut generator, 25, 23, 1)),
+            spaced(grid(&mut generator, 31, 17, 1)),
+        ),
         (
             grid(&mut generator, 23, 23, 1),
             grid(&mut generator, 31, 17, 1),

@@ -95,7 +95,7 @@ fn small_terms(terms: &[(Monomial, Integer)], keys: &[u64], first: u64) -> Optio
     Some((result, bits))
 }
 
-struct Account<'a>(&'a EngineMemory, u64);
+pub(super) struct Account<'a>(pub(super) &'a EngineMemory, pub(super) u64);
 
 impl Drop for Account<'_> {
     fn drop(&mut self) {
