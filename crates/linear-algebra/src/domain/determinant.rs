@@ -5,7 +5,10 @@
 
 use std::collections::{HashMap, hash_map::Entry};
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, Rational};
+use verin_kernel::{
+    BuiltinFunction, CanonicalPolynomialCalls, Ctx, Error, ErrorKind, Expr, FactBits, Integer,
+    NodeKind, Rational,
+};
 
 use super::read::include_denominators;
 use super::read::{Reader, Terms};
@@ -18,6 +21,7 @@ const MAX_SUBSETS: usize = 1 << 10;
 const MAX_PRODUCTS: usize = 2_000_000;
 
 type Polynomial = HashMap<u128, Gaussian>;
+type EntryPolynomial = Vec<(u128, Gaussian)>;
 
 pub(super) fn wide(
     ctx: &Ctx<'_>,
@@ -31,11 +35,23 @@ pub(super) fn wide(
         reader,
         terms: entries,
     } = read;
-    let Some(layout) = Layout::new(&entries, n, reader.variables.len()) else {
+    let Some(mut layout) = Layout::new(&entries, n, reader.variables.len()) else {
         return Ok(None);
     };
     let Some(work) = product_bounds(&entries, n) else {
         return Ok(None);
+    };
+    let all = work.len() - 1;
+    let canonical = if work[all] >= 1024
+        && reader.imaginary.is_none()
+        && layout.widths.iter().all(|&width| width == 1)
+        && let Some(calls) = ctx.canonical_polynomial_calls()
+        && finite_symbols(ctx, &reader.variables)?
+    {
+        layout.order_symbols(ctx, &reader.variables);
+        Some(calls)
+    } else {
+        None
     };
     let mut scale = Integer::ONE;
     let mut polynomials = Vec::with_capacity(entries.len());
@@ -65,8 +81,243 @@ pub(super) fn wide(
             polynomials.push(encoded);
         }
     }
-    let result = minors(ctx, n, &polynomials, &work)?;
-    Ok(Some(write(ctx, reader, layout, result, &scale)?))
+    if scale == Integer::ONE
+        && let Some(calls) = &canonical
+        && let Some(value) = unit_determinant(ctx, calls, &reader, &layout, &polynomials, n, &work)?
+    {
+        return Ok(Some(value));
+    }
+    let mut writer = Writer::new(ctx, reader, layout, &scale, canonical);
+    if work[all] >= 1024 && disjoint_products(&polynomials, &writer.layout) {
+        writer.terms.reserve(work[all]);
+        let choices = suffix_choices(n, &polynomials, work.len());
+        stream(
+            ctx,
+            n,
+            (&polynomials, &choices),
+            all,
+            0,
+            Gaussian::ONE,
+            &mut |key, coefficient| writer.term(key, coefficient),
+        )?;
+    } else {
+        let result = minors(ctx, n, &polynomials, &work)?;
+        let mut ordered: Vec<_> = result.into_iter().collect();
+        ordered.sort_unstable_by_key(|(key, _)| *key);
+        writer.terms.reserve(ordered.len());
+        for (key, coefficient) in ordered {
+            writer.term(key, coefficient)?;
+        }
+    }
+    Ok(Some(writer.finish()?))
+}
+
+/// For signed square-free monomials with private factors, the coefficients
+/// come only from permutation and entry signs. With uniform degree within
+/// each row, the expanded result is homogeneous.
+/// Collect only its supports, ordered by their bits rather than by traversing
+/// a stored expression. The output is still the ordinary expanded sum.
+fn unit_determinant(
+    ctx: &Ctx<'_>,
+    calls: &CanonicalPolynomialCalls<'_, '_>,
+    reader: &Reader<'_, '_>,
+    layout: &Layout,
+    entries: &[EntryPolynomial],
+    n: usize,
+    work: &[usize],
+) -> Result<Option<Expr>, Error> {
+    let mut used = 0u128;
+    let mut shared = 0u128;
+    let mut degree = 0;
+    let mut factors = Vec::with_capacity(entries.len());
+    for row in entries.chunks_exact(n) {
+        let mut row_degree = None;
+        for terms in row {
+            match terms.as_slice() {
+                [] => factors.push((0, false)),
+                [(key, coefficient)] if *key != 0 && coefficient.is_real() => {
+                    let d = key.count_ones();
+                    if *row_degree.get_or_insert(d) != d {
+                        return Ok(None);
+                    }
+                    let negative = match coefficient.re {
+                        Wide::Small(1) => false,
+                        Wide::Small(-1) => true,
+                        _ => return Ok(None),
+                    };
+                    shared |= used & key;
+                    used |= key;
+                    factors.push((key.reverse_bits(), negative));
+                }
+                _ => return Ok(None),
+            }
+        }
+        degree += row_degree.unwrap_or(0);
+    }
+    // At least one factor belongs to this entry only. Each resulting
+    // support then records exactly which entries were selected.
+    if factors
+        .iter()
+        .any(|&(bits, _)| bits != 0 && bits & !shared.reverse_bits() == 0)
+    {
+        return Ok(None);
+    }
+    let variables: Vec<_> = layout.variable_at_bit[..reader.variables.len()]
+        .iter()
+        .map(|&variable| reader.variables[variable])
+        .collect();
+    let Some(products) = calls.unit_products(&variables, degree)? else {
+        return Ok(None);
+    };
+    let all = work.len() - 1;
+    let choices = suffix_choices(n, entries, work.len());
+    let mut supports = [
+        Vec::with_capacity(work[all] / 2),
+        Vec::with_capacity(work[all] / 2),
+    ];
+    let mut visited = 0;
+    signed_matchings(
+        ctx,
+        n,
+        (&factors, &choices),
+        all,
+        (0, false),
+        &mut visited,
+        &mut supports,
+    )?;
+    for keys in &mut supports {
+        keys.sort_unstable();
+    }
+    Ok(Some(products.sum(&supports[1], &supports[0])?))
+}
+
+fn signed_matchings(
+    ctx: &Ctx<'_>,
+    n: usize,
+    (factors, choices): (&[(u128, bool)], &[usize]),
+    available: usize,
+    (support, negative): (u128, bool),
+    visited: &mut usize,
+    output: &mut [Vec<u128>; 2],
+) -> Result<(), Error> {
+    if available == 0 {
+        *visited += 1;
+        if (*visited).is_multiple_of(256) {
+            ctx.check()?;
+        }
+        output[usize::from(negative)].push(support);
+        return Ok(());
+    }
+    let row = (n - available.count_ones() as usize) * n;
+    for (column, bit) in columns(choices[available]) {
+        let (factor, sign) = factors[row + column];
+        let odd = (available & (bit - 1)).count_ones() & 1 != 0;
+        signed_matchings(
+            ctx,
+            n,
+            (factors, choices),
+            available ^ bit,
+            (support | factor, negative ^ sign ^ odd),
+            visited,
+            output,
+        )?;
+    }
+    Ok(())
+}
+
+/// The raw construction capability is only valid for the standard rules
+/// on ordinary finite scalars, with no power or other call as a factor.
+fn finite_symbols(ctx: &Ctx<'_>, variables: &[Expr]) -> Result<bool, Error> {
+    for &symbol in variables {
+        let facts = ctx.facts(symbol)?;
+        if ctx.node_kind(symbol)? != NodeKind::Symbol
+            || !facts.is_finite_scalar()
+            || facts
+                .bits
+                .contains(FactBits::ZERO | FactBits::HAS_PATTERN_VARIABLE)
+        {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// If each nonzero entry is a single monomial with a private variable,
+/// the exponent vector identifies every selected entry. There can be no
+/// repeated monomials to merge in any minor.
+fn disjoint_products(entries: &[EntryPolynomial], layout: &Layout) -> bool {
+    let mut used = 0u128;
+    let mut shared = 0u128;
+    let mut supports = Vec::with_capacity(entries.len());
+    for entry in entries {
+        let [(key, _)] = entry.as_slice() else {
+            if entry.is_empty() {
+                continue;
+            }
+            return false;
+        };
+        let support = layout
+            .factors(*key)
+            .fold(0u128, |set, (var, _)| set | (1u128 << var));
+        shared |= used & support;
+        used |= support;
+        supports.push(support);
+    }
+    supports.into_iter().all(|support| support & !shared != 0)
+}
+
+/// Viable first columns for every suffix. Skipping dead ends gives an
+/// output-sensitive traversal even when zeros forbid many matchings.
+fn suffix_choices(n: usize, entries: &[EntryPolynomial], subsets: usize) -> Vec<usize> {
+    let mut choices = vec![0; subsets];
+    for available in 1..subsets {
+        let row = (n - available.count_ones() as usize) * n;
+        let mut viable = 0;
+        for (column, bit) in columns(available) {
+            let tail = available ^ bit;
+            if !entries[row + column].is_empty() && (tail == 0 || choices[tail] != 0) {
+                viable |= bit;
+            }
+        }
+        choices[available] = viable;
+    }
+    choices
+}
+
+/// The cofactor expansion along successive rows, retaining only this
+/// branch's monomial. No table of intermediate or final coefficients.
+fn stream(
+    ctx: &Ctx<'_>,
+    n: usize,
+    (entries, choices): (&[EntryPolynomial], &[usize]),
+    available: usize,
+    key: u128,
+    coefficient: Gaussian,
+    emit: &mut impl FnMut(u128, Gaussian) -> Result<(), Error>,
+) -> Result<(), Error> {
+    if available == 0 {
+        return emit(key, coefficient);
+    }
+    let row = (n - available.count_ones() as usize) * n;
+    for (column, bit) in columns(choices[available]) {
+        if let [(factor_key, factor)] = entries[row + column].as_slice() {
+            ctx.check()?;
+            let mut product = coefficient.multiply(factor, ctx.run())?;
+            if !(available & (bit - 1)).count_ones().is_multiple_of(2) {
+                product = product.negate();
+            }
+            stream(
+                ctx,
+                n,
+                (entries, choices),
+                available ^ bit,
+                key + factor_key,
+                product,
+                emit,
+            )?;
+        }
+    }
+    Ok(())
 }
 
 /// Number of unreduced monomials at each subset, counted by the same
@@ -107,7 +358,7 @@ fn columns(mut subset: usize) -> impl Iterator<Item = (usize, usize)> {
 fn minors(
     ctx: &Ctx<'_>,
     n: usize,
-    entries: &[Vec<(u128, Gaussian)>],
+    entries: &[EntryPolynomial],
     work: &[usize],
 ) -> Result<Polynomial, Error> {
     let mut previous = vec![Polynomial::new(); work.len()];
@@ -184,6 +435,16 @@ impl Layout {
         Some(layout)
     }
 
+    /// For single-bit fields, the trailing-zero scan directly gives
+    /// the order of distinct factors in the canonical product.
+    fn order_symbols(&mut self, ctx: &Ctx<'_>, variables: &[Expr]) {
+        let ordered = &mut self.variable_at_bit[..variables.len()];
+        ordered.sort_unstable_by(|&a, &b| ctx.compare(variables[a], variables[b]));
+        for (rank, &variable) in ordered.iter().enumerate() {
+            self.positions[variable] = rank as u32;
+        }
+    }
+
     fn factors(&self, mut key: u128) -> impl Iterator<Item = (usize, u64)> + '_ {
         std::iter::from_fn(move || {
             if key == 0 {
@@ -199,48 +460,86 @@ impl Layout {
     }
 }
 
-fn write(
-    ctx: &Ctx<'_>,
-    reader: Reader<'_, '_>,
+struct Writer<'c, 'r, 'd> {
+    ctx: &'c Ctx<'r>,
+    reader: Reader<'c, 'r>,
     layout: Layout,
-    polynomial: Polynomial,
-    denominator: &Integer,
-) -> Result<Expr, Error> {
-    let scale = CoefficientScale::new(denominator);
-    let mut terms = Vec::with_capacity(polynomial.len());
-    let mut factors = Vec::new();
-    let mut ordered: Vec<_> = polynomial.into_iter().collect();
-    ordered.sort_unstable_by_key(|(key, _)| *key);
-    for (key, coefficient) in ordered {
+    scale: CoefficientScale<'d>,
+    canonical: Option<CanonicalPolynomialCalls<'c, 'r>>,
+    factors: Vec<Expr>,
+    terms: Vec<Expr>,
+}
+
+impl<'c, 'r, 'd> Writer<'c, 'r, 'd> {
+    fn new(
+        ctx: &'c Ctx<'r>,
+        reader: Reader<'c, 'r>,
+        layout: Layout,
+        denominator: &'d Integer,
+        canonical: Option<CanonicalPolynomialCalls<'c, 'r>>,
+    ) -> Self {
+        Self {
+            ctx,
+            reader,
+            layout,
+            scale: CoefficientScale::new(denominator),
+            canonical,
+            factors: Vec::new(),
+            terms: Vec::new(),
+        }
+    }
+
+    fn term(&mut self, key: u128, coefficient: Gaussian) -> Result<(), Error> {
+        let ctx = self.ctx;
         ctx.check()?;
         for (part, imaginary) in [(&coefficient.re, false), (&coefficient.im, true)] {
             if part.is_zero() {
                 continue;
             }
-            factors.clear();
-            let value = scale.apply(part.to_integer(), ctx.run())?;
+            self.factors.clear();
+            let value = self.scale.apply(part.to_integer(), ctx.run())?;
             if value != Rational::ONE {
-                factors.push(rational_expression(ctx, value)?);
+                self.factors.push(rational_expression(ctx, value)?);
             }
             if imaginary {
                 // Only input containing i can produce an imaginary coefficient.
-                factors.push(reader.imaginary.ok_or_else(|| {
+                self.factors.push(self.reader.imaginary.ok_or_else(|| {
                     Error::new(
                         ErrorKind::Internal,
                         "determinant produced an imaginary coefficient without an imaginary entry",
                     )
                 })?);
             }
-            for (variable, exponent) in layout.factors(key) {
-                let base = reader.variables[variable];
-                factors.push(if exponent == 1 {
-                    base
-                } else {
-                    ctx.power(base, ctx.integer(Integer::from_u64(exponent))?)?
-                });
+            if let Some(calls) = &self.canonical {
+                debug_assert!(!imaginary);
+                let mut remaining = key;
+                while remaining != 0 {
+                    let variable = self.layout.variable_at_bit[remaining.trailing_zeros() as usize];
+                    self.factors.push(self.reader.variables[variable]);
+                    remaining &= remaining - 1;
+                }
+                if self.factors.len() >= 2 {
+                    self.terms
+                        .push(calls.call(BuiltinFunction::Multiply, &self.factors)?);
+                    continue;
+                }
+            } else {
+                for (variable, exponent) in self.layout.factors(key) {
+                    let base = self.reader.variables[variable];
+                    self.factors.push(if exponent == 1 {
+                        base
+                    } else {
+                        ctx.power(base, ctx.integer(Integer::from_u64(exponent))?)?
+                    });
+                }
             }
-            terms.push(combine(ctx, BuiltinFunction::Multiply, &factors, 1)?);
+            self.terms
+                .push(combine(ctx, BuiltinFunction::Multiply, &self.factors, 1)?);
         }
+        Ok(())
     }
-    combine(ctx, BuiltinFunction::Add, &terms, 0)
+
+    fn finish(self) -> Result<Expr, Error> {
+        combine(self.ctx, BuiltinFunction::Add, &self.terms, 0)
+    }
 }

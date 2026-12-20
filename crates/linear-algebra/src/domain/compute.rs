@@ -34,7 +34,26 @@ pub(crate) fn determinant(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Expr>, 
     let Some(layout) = read.packed_layout(n, n, Reach::Minors) else {
         return super::determinant::wide(ctx, read, n);
     };
+    let degree = (n >= 10
+        && read.reader.variables.len() == 1
+        && read.reader.imaginary.is_none()
+        && read.terms.iter().filter(|terms| !terms.is_empty()).count() >= dense.entries.len() / 2
+        && read.terms.iter().all(|terms| super::degree(terms, 0) <= 1))
+    .then(|| super::minor_degree(&read.terms, n, n, 0))
+    .and_then(|degree| usize::try_from(degree).ok())
+    .filter(|degree| (8..=super::interpolate_determinant::MAX_DEGREE).contains(degree));
     let (mut domain, entries, multipliers) = read.pack(n, n, layout).by_rows(ctx)?;
+    if let Some(degree) = degree
+        && let Some(polynomial) =
+            super::interpolate_determinant::Evaluation::new(n, &entries, ctx.run())?
+                .determinant(degree, ctx.run())?
+    {
+        return Ok(Some(domain.expression(
+            ctx,
+            &polynomial,
+            &product(ctx, &multipliers)?,
+        )?));
+    }
     let elimination = eliminate(&mut domain.arithmetic, n, n, entries, n, false)?;
     Ok(Some(determinant_expression(
         ctx,
@@ -294,7 +313,19 @@ pub(crate) fn solve_square(
     let Some(read) = read_matrix(ctx, n, total, &joined, Reach::Minors)? else {
         return Ok(Square::Outside);
     };
-    let (mut domain, entries, multipliers) = read.by_rows(ctx)?;
+    let (domain, entries, multipliers) = read.by_rows(ctx)?;
+    solve_packed(ctx, n, width, domain, entries, &multipliers)
+}
+
+fn solve_packed(
+    ctx: &Ctx<'_>,
+    n: usize,
+    width: usize,
+    mut domain: Domain<'_>,
+    entries: Vec<Polynomial>,
+    multipliers: &[Integer],
+) -> Result<Square, Error> {
+    let total = n + width;
     // For a small sparse polynomial system with one right-hand side,
     // share the column-subset minors rather than multiplying pairs of
     // minors and dividing the resulting expanded polynomials again.
@@ -303,7 +334,7 @@ pub(crate) fn solve_square(
         if denominator.is_zero() {
             return Ok(Square::Singular);
         }
-        let determinant = domain.expression(ctx, &denominator, &product(ctx, &multipliers)?)?;
+        let determinant = domain.expression(ctx, &denominator, &product(ctx, multipliers)?)?;
         if is_zero(ctx, determinant)? {
             return Ok(Square::Outside);
         }
@@ -360,7 +391,7 @@ pub(crate) fn solve_square(
             solution.push(quotient(ctx, &mut domain, entry, &last, &mut ring)?);
         }
     }
-    let determinant = determinant_expression(ctx, &domain, &elimination, &multipliers)?;
+    let determinant = determinant_expression(ctx, &domain, &elimination, multipliers)?;
     if is_zero(ctx, determinant)? {
         // Generators are independent in the domain; construction may
         // still know a relation between them that makes the matrix
@@ -427,14 +458,88 @@ fn shared_solve_minors(
 /// domain; a singular matrix raises `SingularMatrix`.
 pub(crate) fn inverse(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Guarded>, Error> {
     let n = dense.rows;
-    let (zero, one) = (ctx.integer(Integer::ZERO)?, ctx.integer(Integer::ONE)?);
-    let mut identity = vec![zero; n * n];
-    for index in 0..n {
-        identity[index * n + index] = one;
-    }
-    match solve_square(ctx, dense, &identity, n)? {
+    let Some(read) = super::read_entries(ctx, &dense.entries)? else {
+        return Ok(None);
+    };
+    let degree = if n >= 8
+        && read.reader.variables.len() == 1
+        && read.reader.imaginary.is_none()
+        && read.terms.iter().filter(|terms| !terms.is_empty()).count() >= dense.entries.len() / 2
+    {
+        super::minor_degree(&read.terms, n, n, 0)
+    } else {
+        0
+    };
+    let Some(layout) = read.packed_layout(n, n, Reach::Minors) else {
+        return Ok(None);
+    };
+    let (mut domain, entries, multipliers) = read.pack(n, n, layout).by_rows(ctx)?;
+    let result = if (5..=super::interpolate_determinant::MAX_DEGREE as u64).contains(&degree)
+        && let Some(result) =
+            univariate_inverse(ctx, &mut domain, n, degree as usize, &entries, &multipliers)?
+    {
+        result
+    } else {
+        // The right-hand side is the identity, scaled by the same row
+        // denominators as the left. Its constants do not enlarge the layout.
+        let mut joined = Vec::with_capacity(2 * entries.len());
+        let mut entries = entries.into_iter();
+        for (i, scale) in multipliers.iter().enumerate() {
+            joined.extend(entries.by_ref().take(n));
+            let start = joined.len();
+            joined.resize_with(start + n, Polynomial::zero);
+            joined[start + i].terms.push((
+                0,
+                Gaussian {
+                    re: super::Wide::from_integer(scale),
+                    im: super::Wide::ZERO,
+                },
+            ));
+        }
+        solve_packed(ctx, n, n, domain, joined, &multipliers)?
+    };
+    match result {
         Square::Outside => Ok(None),
         Square::Singular => Err(singular()),
         Square::Solved(result) => Ok(Some(result)),
     }
+}
+
+/// Dense univariate inverse via an adjugate reconstructed over integer
+/// coefficients. If S clears row denominators, A⁻¹ = (SA)⁻¹S, so each
+/// column of the adjugate is multiplied by its corresponding row scale.
+fn univariate_inverse(
+    ctx: &Ctx<'_>,
+    domain: &mut Domain<'_>,
+    n: usize,
+    degree: usize,
+    entries: &[Polynomial],
+    multipliers: &[Integer],
+) -> Result<Option<Square>, Error> {
+    let Some((adjugate, determinant)) =
+        super::interpolate_inverse::adjugate(n, degree, entries, ctx.run())?
+    else {
+        return Ok(None);
+    };
+    if determinant.is_zero() {
+        return Ok(Some(Square::Singular));
+    }
+    let value = domain.expression(ctx, &determinant, &product(ctx, multipliers)?)?;
+    if is_zero(ctx, value)? {
+        return Ok(Some(Square::Outside));
+    }
+    let multipliers: Vec<_> = multipliers.iter().map(super::Wide::from_integer).collect();
+    let mut ring = None;
+    let mut inverse = Vec::with_capacity(adjugate.len());
+    for (index, mut entry) in adjugate.into_iter().enumerate() {
+        let multiplier = &multipliers[index % n];
+        if !multiplier.is_one() {
+            for (_, coefficient) in &mut entry.terms {
+                coefficient.re = coefficient.re.multiply(multiplier, ctx.run())?;
+            }
+        }
+        inverse.push(quotient(ctx, domain, &entry, &determinant, &mut ring)?);
+    }
+    let guards = nonzero_condition(ctx, value)?.into_iter().collect();
+    Ok(Some(Square::Solved((inverse, guards))))
 }

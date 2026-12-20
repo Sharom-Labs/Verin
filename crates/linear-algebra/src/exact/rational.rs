@@ -5,7 +5,7 @@
 //! loops, every inner loop in its own helper with no early exit, at most one
 //! fallible loop per function.
 
-use verin_execution::Run;
+use verin_execution::{Run, map_in_order};
 use verin_kernel::{Error, Integer, Rational};
 
 /// A dense matrix of rationals, row-major.
@@ -198,13 +198,73 @@ pub const MULTIMODULAR_RANK_MINIMUM_SIZE: usize = 6;
 /// The inverse of a square matrix, or `None` if it is singular.
 pub fn inverse(matrix: &RationalMatrix, run: &Run) -> Result<Option<RationalMatrix>, Error> {
     if matrix.rows == matrix.columns && matrix.rows >= MULTIMODULAR_INVERSE_MINIMUM_SIZE {
-        return solve_multimodular(matrix, &RationalMatrix::identity(matrix.rows), run);
+        return inverse_multimodular(matrix, run);
     }
     let reduction = row_reduce(matrix, true, run)?;
     if reduction.pivots.len() < matrix.rows {
         return Ok(None);
     }
     Ok(reduction.transform)
+}
+
+/// After row clearing A becomes S·A. The inverse of A is the inverse
+/// of S·A with column j multiplied by the j-th diagonal entry of S.
+fn inverse_multimodular(
+    matrix: &RationalMatrix,
+    run: &Run,
+) -> Result<Option<RationalMatrix>, Error> {
+    let size = matrix.rows;
+    let mut integers = Vec::with_capacity(matrix.entries.len());
+    let mut scales = Vec::with_capacity(size);
+    for row in 0..size {
+        run.check()?;
+        let scale = row_denominator(matrix, row, run)?;
+        scale_integer_row(matrix, row, &scale, &mut integers, run)?;
+        scales.push(scale);
+    }
+    let Some((numerators, det)) = super::multimodular::inverse(size, &integers, run)? else {
+        return Ok(None);
+    };
+    const BATCH: usize = 32;
+    let apply_scale = |index: usize, numerator: Integer| -> Result<Integer, Error> {
+        let scale = &scales[index % size];
+        if *scale == Integer::ONE {
+            Ok(numerator)
+        } else {
+            Ok(numerator.multiply(scale, run)?)
+        }
+    };
+    let work = (numerators.len() as u64).saturating_mul(det.bit_length());
+    let entries = if run.threads() > 1 && work >= 1 << 18 {
+        let chunks: Vec<_> = numerators.chunks(BATCH).collect();
+        map_in_order(run, &chunks, |i, chunk| -> Result<Vec<Rational>, Error> {
+            let scaled = chunk
+                .iter()
+                .enumerate()
+                .map(|(j, value)| apply_scale(i * BATCH + j, value.clone()))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(Rational::with_common_denominator(scaled, &det, run)?)
+        })?
+        .into_iter()
+        .flatten()
+        .collect()
+    } else {
+        let mut entries = Vec::with_capacity(numerators.len());
+        let mut scaled = numerators
+            .into_iter()
+            .enumerate()
+            .map(|(i, value)| apply_scale(i, value));
+        while scaled.len() != 0 {
+            let batch = scaled.by_ref().take(BATCH).collect::<Result<Vec<_>, _>>()?;
+            entries.extend(Rational::with_common_denominator(batch, &det, run)?);
+        }
+        entries
+    };
+    Ok(Some(RationalMatrix {
+        rows: size,
+        columns: size,
+        entries,
+    }))
 }
 
 /// Solve a square, numbers-only system `A X = B` via modular images.
@@ -221,10 +281,24 @@ pub fn solve_multimodular(
     else {
         return Ok(None);
     };
-    let entries = numerators
+    let work = (numerators.len() as u64).saturating_mul(determinant.bit_length());
+    let entries = if run.threads() > 1 && work >= 1 << 18 {
+        let chunks: Vec<_> = numerators.chunks(32).collect();
+        map_in_order(run, &chunks, |_, chunk| {
+            chunk
+                .iter()
+                .map(|numerator| Rational::new(numerator.clone(), determinant.clone(), run))
+                .collect::<Result<Vec<_>, _>>()
+        })?
         .into_iter()
-        .map(|numerator| Rational::new(numerator, determinant.clone(), run))
-        .collect::<Result<Vec<_>, _>>()?;
+        .flatten()
+        .collect()
+    } else {
+        numerators
+            .into_iter()
+            .map(|numerator| Rational::new(numerator, determinant.clone(), run))
+            .collect::<Result<Vec<_>, _>>()?
+    };
     Ok(Some(RationalMatrix {
         rows: size,
         columns: width,
@@ -359,7 +433,10 @@ pub const MULTIMODULAR_MINIMUM_SIZE: usize = 24;
 /// multi-modular method for large matrices).
 pub fn determinant(matrix: &RationalMatrix, run: &Run) -> Result<Rational, Error> {
     let (integers, scale) = clear_denominators(matrix, run)?;
-    let integer = if matrix.rows >= MULTIMODULAR_MINIMUM_SIZE {
+    // Row denominator clearing inflates the entries when scales are
+    // substantial, moving the Bareiss/CRT crossover earlier.
+    let scaled = matrix.rows >= 20 && scale.bit_length() > matrix.rows as u64;
+    let integer = if scaled || matrix.rows >= MULTIMODULAR_MINIMUM_SIZE {
         super::multimodular::determinant(matrix.rows, &integers, run)?
     } else {
         super::integer::determinant(matrix.rows, integers, run)?
