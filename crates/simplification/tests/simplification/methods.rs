@@ -253,6 +253,30 @@ fn closed_quadratic_radicals_preserve_the_principal_branch_and_decline_unknown_s
 }
 
 #[test]
+fn rational_three_radical_square_denests_only_when_the_coefficients_match() {
+    with_ctx(|ctx| {
+        let options = SimplifyOptions {
+            method: methods(&["radicals"]),
+            checked: true,
+            ..Default::default()
+        };
+        let input = parse(
+            ctx,
+            "sqrt(2 + 6*sqrt(2)/11 + 6*sqrt(11)/11 + 2*sqrt(22)/11)",
+        );
+        let expected = parse(ctx, "1 + sqrt(1 + 6*sqrt(2)/11)");
+        let got = ctx.simplify(input, options.clone())?;
+        assert_eq!(got, expected, "{}", text(ctx, got));
+        let near_miss = parse(
+            ctx,
+            "sqrt(3 + 6*sqrt(2)/11 + 6*sqrt(11)/11 + 2*sqrt(22)/11)",
+        );
+        assert_eq!(ctx.simplify(near_miss, options)?, near_miss);
+        Ok(())
+    });
+}
+
+#[test]
 fn kronecker_delta_is_idempotent_but_cannot_drop_a_partial_argument() {
     with_ctx(|ctx| {
         let delta = parse(ctx, "kronecker_delta(x, y)");
