@@ -115,7 +115,7 @@ pub(crate) fn check_limit(
         _ => return Ok(EvidenceLevel::Unsupported),
     };
     let side_code = ctx.integer(verin_kernel::Integer::from_i64(i64::from(side)))?;
-    let claim = ctx.construct_builtin(
+    let claim = ctx.claim_call(
         BuiltinFunction::Tuple,
         &[*expression, *variable, *to, side_code, *result],
     )?;

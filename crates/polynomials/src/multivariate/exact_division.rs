@@ -60,6 +60,20 @@ pub(crate) fn divide_exactly(
     divisor: &MultivariateIntegerPolynomial,
     run: &Run,
 ) -> Result<Option<MultivariateIntegerPolynomial>, PolynomialError> {
+    match divide_heap(dividend, divisor, run) {
+        // If a quotient exists, its coordinatewise degrees plus the
+        // divisor's are the dividend's. None of their term products can
+        // overflow. An overflow in the tentative quotient proves inexactness.
+        Err(PolynomialError::ExponentOverflow) => Ok(None),
+        result => result,
+    }
+}
+
+fn divide_heap(
+    dividend: &MultivariateIntegerPolynomial,
+    divisor: &MultivariateIntegerPolynomial,
+    run: &Run,
+) -> Result<Option<MultivariateIntegerPolynomial>, PolynomialError> {
     if dividend.variable_count() != divisor.variable_count() || dividend.order() != divisor.order()
     {
         return Err(PolynomialError::DifferentRings);

@@ -130,12 +130,12 @@ pub(super) fn statement(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Resu
                         _ => None,
                     })
                     .collect();
-                ctx.construct_builtin(BuiltinFunction::Tuple, &elements)?
+                ctx.claim_call(BuiltinFunction::Tuple, &elements)?
             }
             _ => continue,
         });
     }
-    ctx.construct_builtin(BuiltinFunction::Tuple, &items)
+    ctx.claim_call(BuiltinFunction::Tuple, &items)
 }
 
 /// Checks a `derivative` certificate's payload.

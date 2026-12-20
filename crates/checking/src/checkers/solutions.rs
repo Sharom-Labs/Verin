@@ -55,7 +55,7 @@ pub(crate) fn check_solve(
         };
         items.push(*e);
     }
-    let unknowns = ctx.construct_builtin(BuiltinFunction::Tuple, &items)?;
+    let unknowns = ctx.claim_call(BuiltinFunction::Tuple, &items)?;
     check_payload(ctx, &[*equations, unknowns, *result])
 }
 

@@ -5,6 +5,31 @@ use verin_execution::Run;
 use super::ModularPolynomial;
 use crate::PolynomialError;
 
+// Inverse 0 is the sentinel for nonunits, including for composite moduli.
+const fn small_inverses() -> [[u8; 64]; 64] {
+    let mut table = [[0; 64]; 64];
+    let mut modulus = 2;
+    while modulus < 64 {
+        let mut a = 1;
+        while a < modulus {
+            let mut b = a;
+            while b < modulus {
+                if (a * b) % modulus == 1 {
+                    table[modulus][a] = b as u8;
+                    table[modulus][b] = a as u8;
+                    break;
+                }
+                b += 1;
+            }
+            a += 1;
+        }
+        modulus += 1;
+    }
+    table
+}
+
+static SMALL_INVERSES: [[u8; 64]; 64] = small_inverses();
+
 impl ModularPolynomial {
     /// `(g, self / g, other / g)` with `g` the monic greatest common
     /// divisor, so a checker multiplies back. When both are zero, `g` and
@@ -32,6 +57,12 @@ impl ModularPolynomial {
         other: &ModularPolynomial,
         run: &Run,
     ) -> Result<ModularPolynomial, PolynomialError> {
+        self.check_modulus(other)?;
+        if self.modulus.value() <= (1 << 26)
+            && self.coefficients().len().max(other.coefficients().len()) <= 4096
+        {
+            return self.gcd_delayed(other, run);
+        }
         let mut larger = self.clone();
         let mut smaller = other.clone();
         if larger.degree() < smaller.degree() {
@@ -44,6 +75,69 @@ impl ModularPolynomial {
             smaller = remainder;
         }
         larger.make_monic()
+    }
+
+    // Each slot accumulates at most 4096 products below modulus²,
+    // starting with one residue, so nothing reaches 2^64. Pop the leading
+    // slot as it is reduced: Euclid doesn't need the quotient.
+    fn gcd_delayed(
+        &self,
+        other: &ModularPolynomial,
+        run: &Run,
+    ) -> Result<ModularPolynomial, PolynomialError> {
+        let modulus = self.modulus;
+        let m = modulus.value();
+        let mut a = self.coefficients().to_vec();
+        let mut b = other.coefficients().to_vec();
+        if a.len() < b.len() {
+            std::mem::swap(&mut a, &mut b);
+        }
+        let inverses = SMALL_INVERSES.get(m as usize);
+        while let Some(&leading) = b.last() {
+            run.check()?;
+            let inverse = if let Some(inverses) = inverses {
+                u64::from(inverses[leading as usize])
+            } else {
+                modulus.inverse(leading).unwrap_or(0)
+            };
+            if inverse == 0 {
+                return Err(PolynomialError::NotInvertible);
+            }
+            if b.len() == 1 {
+                return Ok(ModularPolynomial::constant(modulus, 1));
+            }
+            let row = &b[..b.len() - 1];
+            while a.len() >= b.len() {
+                run.check()?;
+                let top = a.pop().expect("nonempty dividend") % m;
+                if top != 0 {
+                    let offset = a.len() - row.len();
+                    let factor = m - (top * inverse) % m;
+                    for (slot, &c) in a[offset..].iter_mut().zip(row) {
+                        *slot += factor * c;
+                    }
+                }
+            }
+            for slot in &mut a {
+                *slot %= m;
+            }
+            a.truncate(super::normalized_length(&a));
+            std::mem::swap(&mut a, &mut b);
+        }
+        if let Some(&leading) = a.last()
+            && leading != 1
+            && let Some(inverses) = inverses
+        {
+            let inverse = u64::from(inverses[leading as usize]);
+            if inverse == 0 {
+                return Err(PolynomialError::NotInvertible);
+            }
+            for coefficient in &mut a {
+                *coefficient = (*coefficient * inverse) % m;
+            }
+            return Ok(ModularPolynomial::from_normalized(modulus, a));
+        }
+        ModularPolynomial::from_normalized(modulus, a).make_monic()
     }
 
     /// `(g, s, t)` with `g` the monic gcd and `s * self + t * other = g`

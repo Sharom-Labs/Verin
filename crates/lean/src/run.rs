@@ -152,7 +152,7 @@ fn run_batch(
         text.push_str(&format!("import {module}\n"));
     }
     text.push_str(&format!(
-        "\nset_option linter.unusedSimpArgs false\nopen scoped ComplexOrder\n\nnamespace {NAMESPACE}\n"
+        "\nset_option linter.unusedSimpArgs false\nopen scoped ComplexOrder Classical\n\nnamespace {NAMESPACE}\n"
     ));
     let mut ranges = Vec::new();
     let mut names = Vec::new();

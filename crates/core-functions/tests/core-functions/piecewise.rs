@@ -345,3 +345,96 @@ fn canonicalization_preserves_values_at_sample_points() {
         Ok(())
     });
 }
+
+#[test]
+fn lambda_piecewise_does_not_evaluate_a_dead_reciprocal() {
+    let _test = verin_test_support::start();
+    with_context(|ctx| {
+        let x = ctx.slot(0)?;
+        let (zero, two, seven) = (integer(ctx, 0), integer(ctx, 2), integer(ctx, 7));
+        let inverse = ctx.power(x, integer(ctx, -1))?;
+        let nonzero = relation(ctx, BuiltinFunction::NotEqual, x, zero);
+        let truth = constant(ctx, BuiltinFunction::True);
+        let f = ctx.lambda(1, piecewise(ctx, &[inverse, nonzero, seven, truth])?)?;
+        assert_eq!(ctx.apply(f, &[zero])?, seven);
+        assert_eq!(ctx.apply(f, &[two])?, fraction(ctx, 1, 2));
+        Ok(())
+    });
+}
+
+#[test]
+fn a_reflexive_condition_does_not_erase_a_pole() {
+    let _test = verin_test_support::start();
+    with_context(|ctx| {
+        let x = ctx.slot(0)?;
+        let (zero, two, seven, nine) = (
+            integer(ctx, 0),
+            integer(ctx, 2),
+            integer(ctx, 7),
+            integer(ctx, 9),
+        );
+        let inverse = ctx.power(x, integer(ctx, -1))?;
+        let equal = relation(ctx, BuiltinFunction::Equal, inverse, inverse);
+        let truth = constant(ctx, BuiltinFunction::True);
+        let f = ctx.lambda(1, piecewise(ctx, &[seven, equal, nine, truth])?)?;
+        assert_eq!(ctx.apply(f, &[two])?, seven);
+        assert!(matches!(
+            ctx.apply(f, &[zero]).unwrap_err().kind,
+            ErrorKind::Undefined { .. }
+        ));
+        Ok(())
+    });
+}
+
+#[test]
+fn a_false_partial_test_only_restricts_the_tail_that_reaches_it() {
+    let _test = verin_test_support::start();
+    with_context(|ctx| {
+        let (x, s) = (ctx.slot(0)?, ctx.slot(1)?);
+        let (zero, one, two, seven, nine) = (
+            integer(ctx, 0),
+            integer(ctx, 1),
+            integer(ctx, 2),
+            integer(ctx, 7),
+            integer(ctx, 9),
+        );
+        let first = relation(ctx, BuiltinFunction::Equal, x, one);
+        let product = ctx.multiply(x, ctx.add(x, integer(ctx, -1))?)?;
+        let second = ctx.guarded(
+            relation(ctx, BuiltinFunction::Equal, s, one),
+            &[relation(ctx, BuiltinFunction::NotEqual, product, zero)],
+        )?;
+        let truth = constant(ctx, BuiltinFunction::True);
+        let f = ctx.lambda(
+            2,
+            piecewise(ctx, &[seven, first, two, second, nine, truth])?,
+        )?;
+        let partial = ctx.lambda(1, ctx.apply(f, &[x, zero])?)?;
+        assert_eq!(ctx.apply(partial, &[one])?, seven);
+        let reached = ctx.apply(partial, &[two])?;
+        match ctx.view(reached)? {
+            NodeView::Guarded { value, conditions } => {
+                assert_eq!(value, nine);
+                for &condition in conditions {
+                    assert_eq!(verin_core_functions::decide(ctx, condition)?, Truth::True);
+                }
+            }
+            _ => assert_eq!(reached, nine),
+        }
+        // The false test is reached here, but its guard does not hold.
+        match ctx.apply(partial, &[zero]) {
+            Err(error) => assert!(matches!(error.kind, ErrorKind::Undefined { .. })),
+            Ok(result) => {
+                let NodeView::Guarded { conditions, .. } = ctx.view(result)? else {
+                    panic!("the fallback must not be defined when the test has a false guard");
+                };
+                let decisions = conditions
+                    .iter()
+                    .map(|&condition| verin_core_functions::decide(ctx, condition))
+                    .collect::<Result<Vec<_>, _>>()?;
+                assert!(decisions.contains(&Truth::False), "{decisions:?}");
+            }
+        }
+        Ok(())
+    });
+}

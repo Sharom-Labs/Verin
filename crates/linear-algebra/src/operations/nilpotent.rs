@@ -51,7 +51,7 @@ pub(crate) fn is_nilpotent_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
         arguments,
         &output,
         "is_nilpotent",
-        || Ok(vec![matrix, condition]),
+        || Ok(vec![matrix, result]),
     )?;
     Ok(output)
 }

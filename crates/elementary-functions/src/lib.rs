@@ -253,6 +253,7 @@ fn register_named(
     total: verin_kernel::PropertyKey,
 ) -> Result<(), RegistrationError> {
     use names::Named;
+    let total_on_reals = builder.property_key(verin_core_functions::TOTAL_ON_REALS);
     type Entry = (Named, ConstructRule, FactsRule, Implementation);
     let entries: [Entry; 10] = [
         (
@@ -335,6 +336,9 @@ fn register_named(
         }
         if named.is_total() {
             builder.function_property(id, total, PropertyValue::Flag(true))?;
+        } else if named == Named::Arctan {
+            // Verin.Rules.arctanReal; the complex function has poles at ±i.
+            builder.function_property(id, total_on_reals, PropertyValue::Flag(true))?;
         }
     }
     Ok(())

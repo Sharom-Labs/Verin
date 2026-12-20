@@ -3,6 +3,8 @@
 
 mod trace;
 
+pub use trace::check_operation_step;
+
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex, Weak};
 
