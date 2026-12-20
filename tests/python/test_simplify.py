@@ -691,7 +691,7 @@ def test_radical_angle_corpus_input_reduces_without_filling_poles(strategy):
 @pytest.mark.parametrize(("source", "target", "point", "poles"), [
     ("sin(2*x)/(sin(x)*cos(x))", "2", "pi/4", ["0", "pi/2"]),
     ("sin(2*x)**2/(sin(x)**3*cos(x)**2)", "4/sin(x)", "pi/2 - pi/6", ["0", "pi/2"]),
-    ("sinh(2*x)/(sinh(x)*cosh(x))", "2", "1", ["0"]),
+    ("sinh(2*x)/(sinh(x)*cosh(x))", "2", "1", ["0", "I*pi/2"]),
 ])
 def test_passes_cancel_double_angles_without_filling_either_pole(source, target, point, poles):
     from verin import Symbol, Undefined
