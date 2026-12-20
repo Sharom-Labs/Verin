@@ -367,11 +367,11 @@ fn a_serialized_operation_step_only_certifies_its_own_answer() {
 #[test]
 fn certification_keeps_the_producing_claim_after_unchanged_calls() {
     use verin_api::{AlgebraOperations, AlgebraicNumbersOperations};
-    with_ctx(|ctx| {
-        let x = symbol(ctx, "x");
-        let y = symbol(ctx, "y");
-        let input = ctx.power(ctx.add(x, y)?, int(ctx, 2))?;
-        for operation in ["expand", "cancel", "all_roots"] {
+    for operation in ["expand", "cancel", "all_roots"] {
+        with_ctx(|ctx| {
+            let x = symbol(ctx, "x");
+            let y = symbol(ctx, "y");
+            let input = ctx.power(ctx.add(x, y)?, int(ctx, 2))?;
             let (result, recording) = record(ctx, |ctx| {
                 let output = ctx.force(ctx.expand(input, Default::default())?)?;
                 match operation {
@@ -386,16 +386,18 @@ fn certification_keeps_the_producing_claim_after_unchanged_calls() {
                 Ok::<_, Error>(output)
             });
             let output = result?;
-            let (c, level) = recording.certify(ctx, output)?;
+            let (c, level) = recording
+                .certify(ctx, output)
+                .unwrap_or_else(|error| panic!("certifying after {operation}: {error}"));
             assert_eq!(
                 c.claim,
                 ctx.claim_call(BuiltinFunction::Equal, &[input, output])?,
                 "after {operation}"
             );
             assert_eq!(level, EvidenceLevel::VerinProved);
-        }
-        Ok(())
-    });
+            Ok(())
+        });
+    }
 }
 
 #[test]
