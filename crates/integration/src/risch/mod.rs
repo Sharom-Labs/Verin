@@ -240,7 +240,7 @@ pub(crate) fn integrate(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<Expr>,
                 return Ok(Some(v));
             }
         }
-        match constants::polynomial_exponential(&b, normalized.unwrap_or(e))? {
+        match constants::exponential(&b, normalized.unwrap_or(e))? {
             tower::Decision::Elementary(v) => Ok(Some(v)),
             tower::Decision::NonElementary(_) => Ok(None),
             tower::Decision::Unsupported => linear_log::integrate(i, &b, e),
@@ -310,7 +310,7 @@ pub(crate) fn attempts(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Erro
                 return Ok(normalized_decision);
             }
         }
-        constants::polynomial_exponential(&builder, normalized.unwrap_or(*e))
+        constants::exponential(&builder, normalized.unwrap_or(*e))
     })();
     match decision {
         Ok(tower::Decision::NonElementary(reason)) => Ok(Value::List(vec![Value::List(vec![

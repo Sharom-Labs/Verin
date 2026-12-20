@@ -286,6 +286,7 @@ def test_risch_descends_a_fractional_logarithmic_rate_through_exponentials():
     ("x*exp(exp(x))", "Risch differential equation"),
     ("2^(x^2)", "Risch differential equation"),
     ("exp(pi*x^2)", "Risch differential equation"),
+    ("exp(pi/x)", "Risch differential equation"),
     ("exp(2^(1/3)*x^2)", "Risch differential equation"),
     ("(1+x^128*(129*(1+x^2)^2-2*x^2)/(1+x^2)^2)*exp(1/(1+x^2))", "Risch differential equation"),
     ("((2+exp(x^2))^14+(2+exp(x^2))-28*x*(x+1)*exp(x^2))/(2+exp(x^2))^15", "normal-pole residue"),
@@ -315,6 +316,18 @@ def test_risch_reduces_algebraic_constant_coefficients_before_bounding_degree():
     answer = source.integrate(x, method="risch")
     assert answer.is_complete()
     assert answer.derivative(x).expand() == source.expand()
+
+
+def test_risch_keeps_the_constant_mode_when_an_exact_rate_decays_at_infinity():
+    # The primitive's rational coefficient tends to 1, even though it
+    # cannot be determined by the leading degree of its derivative.
+    source = Expression.parse(
+        "exp(sqrt(2)/(1+x^2))*(1-x^2-2*sqrt(2)*x*(1+x+x^2)/(1+x^2))/(1+x^2)^2"
+    )
+    answer = source.integrate(x, method="risch")
+    assert answer.is_complete()
+    reference = Expression.parse("exp(sqrt(2)/(1+x^2))*(1+x+x^2)/(1+x^2)")
+    assert answer.derivative(x) == reference.derivative(x)
 
 
 def test_risch_decides_a_polynomial_rate_over_a_selected_algebraic_root():

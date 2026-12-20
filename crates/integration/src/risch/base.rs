@@ -81,22 +81,23 @@ pub(crate) fn reduce<C: Field>(
 /// except at the at most one integer j where the leading coefficient
 /// vanishes. Eliminate that column once, then reduce any right side
 /// against these distinct pivots without building the polynomial image.
-struct Image<'a> {
-    v: &'a Polynomial<Rational>,
-    m: &'a Polynomial<Rational>,
+struct Image<'a, C: Field> {
+    v: &'a Polynomial<C::Element>,
+    m: &'a Polynomial<C::Element>,
     shift: usize,
-    derivative: Rational,
-    multiplier: Rational,
+    derivative: C::Element,
+    multiplier: C::Element,
     limit: usize,
-    exceptional: Option<Pair<Rational>>,
+    exceptional: Option<Pair<C::Element>>,
 }
 
-impl<'a> Image<'a> {
+impl<'a, C: Field> Image<'a, C> {
     fn new(
-        q: &RationalField<'_, '_>,
-        v: &'a Polynomial<Rational>,
-        m: &'a Polynomial<Rational>,
+        q: &C,
+        v: &'a Polynomial<C::Element>,
+        m: &'a Polynomial<C::Element>,
         limit: usize,
+        resonance: impl FnOnce(&C, &C::Element, &C::Element) -> Result<Option<usize>, Error>,
     ) -> Result<Self, Error> {
         let derivative_degree = v.degree_or_zero().checked_sub(1);
         let shift = derivative_degree.max(m.degree()).unwrap_or(0);
@@ -113,24 +114,18 @@ impl<'a> Image<'a> {
             limit,
             exceptional: None,
         };
-        if !image.derivative.is_zero() {
-            let index = q.divide(&image.multiplier.negate(), &image.derivative)?;
-            if index.is_integer()
-                && let Some(j) = index
-                    .numerator()
-                    .to_i64()
-                    .and_then(|j| usize::try_from(j).ok())
-                    .filter(|&j| j <= limit)
-            {
-                let mut rhs = Vec::new();
-                image.add_image(q, &mut rhs, j, &q.one())?;
-                let (known, reduced) = image.project(q, &Polynomial::new(q, rhs))?;
-                if !reduced.is_zero() {
-                    image.exceptional = Some((
-                        p::subtract(q, &Polynomial::monomial(q, q.one(), j), &known)?,
-                        reduced,
-                    ));
-                }
+        if !q.is_zero(&image.derivative)
+            && let Some(j) =
+                resonance(q, &image.multiplier, &image.derivative)?.filter(|&j| j <= limit)
+        {
+            let mut rhs = Vec::new();
+            image.add_image(q, &mut rhs, j, &q.one())?;
+            let (known, reduced) = image.project(q, &Polynomial::new(q, rhs))?;
+            if !reduced.is_zero() {
+                image.exceptional = Some((
+                    p::subtract(q, &Polynomial::monomial(q, q.one(), j), &known)?,
+                    reduced,
+                ));
             }
         }
         Ok(image)
@@ -138,10 +133,10 @@ impl<'a> Image<'a> {
 
     fn add_image(
         &self,
-        q: &RationalField<'_, '_>,
-        coefficients: &mut Vec<Rational>,
+        q: &C,
+        coefficients: &mut Vec<C::Element>,
         j: usize,
-        c: &Rational,
+        c: &C::Element,
     ) -> Result<(), Error> {
         Self::add_scaled(q, coefficients, self.m, j, c)?;
         if j != 0 {
@@ -157,17 +152,17 @@ impl<'a> Image<'a> {
     }
 
     fn add_scaled(
-        q: &RationalField<'_, '_>,
-        coefficients: &mut Vec<Rational>,
-        poly: &Polynomial<Rational>,
+        q: &C,
+        coefficients: &mut Vec<C::Element>,
+        poly: &Polynomial<C::Element>,
         shift: usize,
-        c: &Rational,
+        c: &C::Element,
     ) -> Result<(), Error> {
         for (i, a) in poly
             .coefficients()
             .iter()
             .enumerate()
-            .filter(|(_, a)| !a.is_zero())
+            .filter(|(_, a)| !q.is_zero(a))
         {
             let j = i + shift;
             if j >= coefficients.len() {
@@ -180,11 +175,7 @@ impl<'a> Image<'a> {
 
     /// Return both a preimage and a canonical remainder, so affine
     /// right sides can be compared in the quotient by the image.
-    fn project(
-        &self,
-        q: &RationalField<'_, '_>,
-        rhs: &Polynomial<Rational>,
-    ) -> Result<Pair<Rational>, Error> {
+    fn project(&self, q: &C, rhs: &Polynomial<C::Element>) -> Result<Pair<C::Element>, Error> {
         if self.v.degree() == Some(0) && self.m.is_zero() {
             return Ok((
                 p::scale(
@@ -201,7 +192,7 @@ impl<'a> Image<'a> {
         while let Some(n) = rhs.len().checked_sub(1) {
             q.check()?;
             let c = rhs[n].clone();
-            if c.is_zero() {
+            if q.is_zero(&c) {
                 rhs.pop();
                 continue;
             }
@@ -209,7 +200,7 @@ impl<'a> Image<'a> {
                 && image.degree() == Some(n)
             {
                 let c = q.divide(&c, &image.leading_coefficient(q))?;
-                Self::add_scaled(q, &mut rhs, image, 0, &c.negate())?;
+                Self::add_scaled(q, &mut rhs, image, 0, &q.negate(&c)?)?;
                 Self::add_scaled(q, &mut preimage, x, 0, &c)?;
                 continue;
             }
@@ -218,10 +209,10 @@ impl<'a> Image<'a> {
                     &self.multiplier,
                     &q.multiply(&self.derivative, &q.integer(j as i64)?)?,
                 )?;
-                if !leading.is_zero() {
+                if !q.is_zero(&leading) {
                     let c = q.divide(&c, &leading)?;
                     Self::add_scaled(q, &mut preimage, &Polynomial::constant(q, q.one()), j, &c)?;
-                    self.add_image(q, &mut rhs, j, &c.negate())?;
+                    self.add_image(q, &mut rhs, j, &q.negate(&c)?)?;
                     continue;
                 }
             }
@@ -233,6 +224,49 @@ impl<'a> Image<'a> {
         }
         Ok((Polynomial::new(q, preimage), Polynomial::new(q, remainder)))
     }
+}
+
+fn rational_resonance(
+    q: &RationalField<'_, '_>,
+    multiplier: &Rational,
+    derivative: &Rational,
+) -> Result<Option<usize>, Error> {
+    let index = q.divide(&multiplier.negate(), derivative)?;
+    Ok(if index.is_integer() {
+        index
+            .numerator()
+            .to_i64()
+            .and_then(|j| usize::try_from(j).ok())
+    } else {
+        None
+    })
+}
+
+/// Solve y' + (u/v)' y = a/d over an exact constant field. The
+/// caller has already differentiated and reduced the nonconstant u/v.
+/// An exact derivative has no simple poles, so a pole of y always
+/// gives a strictly higher pole of the right side. Thus d clears y.
+pub(super) fn exact_exponential<C: Field>(
+    k: &C,
+    [h, den]: [&Polynomial<C::Element>; 2],
+    [a, d]: [&Polynomial<C::Element>; 2],
+) -> Result<Pair<C::Element>, Error> {
+    if den.degree() == Some(0) {
+        return reduce(k, h, a, d);
+    }
+    // For y=b/d the equation is V b' + M b = a V. At infinity
+    // h/den either has a polynomial part or vanishes at least as
+    // x^-2. In the first case all leading degrees are distinct; in
+    // the second the only canceled leading mode is n=deg(d).
+    let v = p::multiply(k, den, d)?;
+    let m = p::subtract(
+        k,
+        &p::multiply(k, h, d)?,
+        &p::multiply(k, den, &p::derivative(k, d)?)?,
+    )?;
+    let limit = a.degree_or_zero().saturating_add(1).max(d.degree_or_zero());
+    let image = Image::new(k, &v, &m, limit, |_, _, _| Ok(Some(d.degree_or_zero())))?;
+    image.project(k, &p::multiply(k, a, &v)?)
 }
 
 /// At a simple pole of H, a rational y can have a pole larger than
@@ -331,7 +365,8 @@ pub(super) fn exponential(k: &K<'_, '_>, h: &F, f: &F) -> Result<Option<Result<F
             &p::multiply(q, &h, &d)?,
             &p::multiply(q, &den, &p::derivative(q, &d)?)?,
         )?;
-        let (b, r) = Image::new(q, &v, &m, limit)?.project(q, &p::multiply(q, &a, &v)?)?;
+        let (b, r) = Image::new(q, &v, &m, limit, rational_resonance)?
+            .project(q, &p::multiply(q, &a, &v)?)?;
         (b, r, d)
     };
     if let Some(degree) = r.degree() {
@@ -380,7 +415,7 @@ pub(super) fn exponential_columns(
         &p::multiply(q, &h, &d)?,
         &p::multiply(q, &den, &p::derivative(q, &d)?)?,
     )?;
-    let image = Image::new(q, &v, &m, limit)?;
+    let image = Image::new(q, &v, &m, limit, rational_resonance)?;
     let divisor = lift(k, &d)?;
     let reduce = |a| {
         let (b, r) = image.project(q, &p::multiply(q, &a, &v)?)?;
@@ -434,7 +469,7 @@ pub(super) fn exponential_affine(
         &p::multiply(q, &h, &d)?,
         &p::multiply(q, &den, &p::derivative(q, &d)?)?,
     )?;
-    let image = Image::new(q, &v, &m, limit)?;
+    let image = Image::new(q, &v, &m, limit, rational_resonance)?;
     let (b0, r0) = image.project(q, &p::multiply(q, &a0, &v)?)?;
     let (b1, r1) = image.project(q, &p::multiply(q, &a1, &v)?)?;
     let constraint = if r1.is_zero() {

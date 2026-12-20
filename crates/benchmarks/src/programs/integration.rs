@@ -231,12 +231,18 @@ fn power_with_polynomial_rate(session: &Session<'_, '_>) -> Result<String, Error
     )
 }
 
-fn algebraic_constant_exponential(session: &Session<'_, '_>) -> Result<String, Error> {
+fn algebraic_constant_exponential<const RATIONAL: bool>(
+    session: &Session<'_, '_>,
+) -> Result<String, Error> {
     let x = declared(session.ctx(), "x", "Reals")?;
     checked_primitive_with(
         session,
         x,
-        "(1+2*sqrt(2)*x^2+((1+sqrt(2))^2-3-2*sqrt(2))*x^7)*exp(sqrt(2)*x^2)",
+        if RATIONAL {
+            "exp(sqrt(2)/(1+x^2))*(1-x^2-2*sqrt(2)*x*(1+x+x^2)/(1+x^2))/(1+x^2)^2"
+        } else {
+            "(1+2*sqrt(2)*x^2+((1+sqrt(2))^2-3-2*sqrt(2))*x^7)*exp(sqrt(2)*x^2)"
+        },
         IntegrateOptions {
             method: IntegrateMethod::Risch,
             ..Default::default()
@@ -911,7 +917,14 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         (
             "risch-power-with-polynomial-rate",
             power_with_polynomial_rate,
-            algebraic_constant_exponential,
+        ),
+        (
+            "risch-algebraic-constant-exponential",
+            algebraic_constant_exponential::<false>,
+        ),
+        (
+            "risch-algebraic-constant-rational-exponent",
+            algebraic_constant_exponential::<true>,
         ),
         ("risch-high-order-normal-pole", high_order_risch_pole),
         (

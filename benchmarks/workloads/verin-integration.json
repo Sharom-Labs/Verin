@@ -445,9 +445,27 @@
     },
     "program": {
      "language": "rust",
-     "function": "integration::algebraic_constant_exponential"
+     "function": "integration::algebraic_constant_exponential::<false>"
     },
     "translation": "Reduce the polynomial coefficients modulo the constant's defining relation, then check the primitive by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-algebraic-constant-rational-exponent",
+    "title": "Risch integration with a rational exponent over an algebraic constant field",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::algebraic_constant_exponential::<true>"
+    },
+    "translation": "Solve the rational coefficient equation including the constant mode at infinity, then differentiate the primitive.",
     "expected": {
      "text": "complete, checked derivative"
     }

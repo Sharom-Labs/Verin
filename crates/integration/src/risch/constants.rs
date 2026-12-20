@@ -1,4 +1,4 @@
-//! Polynomial exponential RDEs over exactly presented constant extensions.
+//! Exact-rate exponential RDEs over exactly presented constant extensions.
 use super::*;
 use crate::{
     build::Expressible,
@@ -126,10 +126,7 @@ fn minimal(
     Ok(None)
 }
 
-pub(super) fn polynomial_exponential(
-    b: &Builder<'_, '_>,
-    e: Expr,
-) -> Result<Decision<Expr>, Error> {
+pub(super) fn exponential(b: &Builder<'_, '_>, e: Expr) -> Result<Decision<Expr>, Error> {
     let ctx = b.ctx;
     let x = b.variable;
     let mut dep = Dependence::new(x);
@@ -230,19 +227,25 @@ fn solve<C: Field>(
     (a, d): Pair<C::Element>,
     write: impl Fn(&C::Element) -> Result<Expr, Error>,
 ) -> Result<Decision<Expr>, Error> {
-    let (argument, denominator) = rational::lowest_terms(k, &un, &ud)?;
-    if denominator.degree() != Some(0) {
-        return Ok(Decision::Unsupported);
-    }
-    // Lowest terms gives a monic denominator. The logarithmic derivative
-    // of any rational function in x vanishes at infinity, so no nonzero
-    // integral multiple of a nonzero polynomial h can be one.
-    let h = p::derivative(k, &argument)?;
+    let (u, v) = rational::lowest_terms(k, &un, &ud)?;
+    let du = p::derivative(k, &u)?;
+    let (h, den) = if v.degree() == Some(0) {
+        (du, v)
+    } else {
+        let n = p::subtract(
+            k,
+            &p::multiply(k, &du, &v)?,
+            &p::multiply(k, &u, &p::derivative(k, &v)?)?,
+        )?;
+        rational::lowest_terms(k, &n, &p::multiply(k, &v, &v)?)?
+    };
+    // A nonzero rational derivative cannot be a rational logarithmic
+    // derivative: it has a multiple pole or a nonzero polynomial part.
     if h.is_zero() {
         return Ok(Decision::Unsupported);
     }
     let (a, d) = rational::lowest_terms(k, &a, &d)?;
-    let (y, remainder) = base::reduce(k, &h, &a, &d)?;
+    let (y, remainder) = base::exact_exponential(k, [&h, &den], [&a, &d])?;
     if let Some(degree) = remainder.degree() {
         return Ok(Decision::NonElementary(Obstruction::ExponentialRde {
             power: 1,
@@ -257,6 +260,7 @@ fn solve<C: Field>(
             .collect::<Result<Vec<_>, _>>()?;
         b.polynomial_at(&coefficients, b.variable)
     };
+    let (y, d) = rational::lowest_terms(k, &y, &d)?;
     b.divide(b.multiply(&[t, at(&y)?])?, at(&d)?)
         .map(Decision::Elementary)
 }
