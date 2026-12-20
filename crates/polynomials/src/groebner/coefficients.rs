@@ -44,6 +44,15 @@ pub(crate) trait Coefficients {
         x: &Self::Value,
     ) -> Result<Self::Value, PolynomialError>;
 
+    /// Scale a coefficient whose storage is no longer needed on the left.
+    fn scale_owned(
+        &self,
+        s: Option<&Self::Value>,
+        x: &mut Self::Value,
+    ) -> Result<Self::Value, PolynomialError> {
+        self.scale(s, x)
+    }
+
     fn negate(&self, value: &Self::Value) -> Self::Value;
 
     /// `s * x + t * y`.
@@ -276,6 +285,17 @@ impl Coefficients for Integers<'_> {
             None => x.clone(),
             Some(s) => s.multiply(x, self.run)?,
         })
+    }
+
+    fn scale_owned(
+        &self,
+        s: Option<&Integer>,
+        x: &mut Integer,
+    ) -> Result<Integer, PolynomialError> {
+        if let Some(s) = s {
+            x.multiply_assign(s, self.run)?;
+        }
+        Ok(std::mem::replace(x, Integer::ZERO))
     }
 
     fn negate(&self, value: &Integer) -> Integer {

@@ -102,6 +102,24 @@ fn big_results_shrink_back_to_small() {
     assert_eq!(remainder, Integer::from_i64(0));
 }
 
+#[test]
+fn multiplying_in_place_keeps_the_exact_sign_and_carry() {
+    let run = run();
+    let wide = (1_i128 << 94) + u64::MAX as i128;
+    for (left, right) in [
+        (1_i128 << 63, -1),
+        (-wide, 0),
+        (wide, -(1 << 31) + 1),
+        (-wide, u32::MAX as i128),
+        (1 << 64, (1 << 63) - 1),
+        (3, (1 << 65) + 1),
+    ] {
+        let mut value = integer(left);
+        value.multiply_assign(&integer(right), &run).unwrap();
+        assert_eq!(value, integer(left * right));
+    }
+}
+
 fn check_ring_laws(generator: &mut Generator, max_limbs: usize) {
     let run = run();
     let a = generator.integer(max_limbs);

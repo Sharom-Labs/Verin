@@ -44,6 +44,24 @@ impl Integer {
         self.multiply_checked(other, Some(run))
     }
 
+    /// Multiply by `other`, reusing an owned magnitude for a one-limb factor.
+    pub fn multiply_assign(&mut self, other: &Integer, run: &Run) -> Result<(), Interrupt> {
+        let mut word = [0];
+        if let &[factor] = other.words(&mut word)
+            && let Representation::Big { negative, limbs } = &mut self.representation
+        {
+            let sign = *negative != other.is_negative();
+            if factor != 1 {
+                magnitude::multiply_add_limb(limbs, factor, 0);
+            }
+            self.representation =
+                Integer::from_sign_magnitude(sign, std::mem::take(limbs)).representation;
+        } else {
+            *self = self.multiply(other, run)?;
+        }
+        Ok(())
+    }
+
     /// Quotient rounded toward negative infinity and the matching remainder,
     /// which is zero or has the sign of the divisor, so
     /// `quotient * divisor + remainder == self` and `|remainder| < |divisor|`.

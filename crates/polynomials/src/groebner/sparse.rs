@@ -220,7 +220,8 @@ pub(crate) fn combine<R: Coefficients>(
         ring,
         order,
         s,
-        p,
+        &p.exponents,
+        &p.coefficients[..],
         start,
         cancels,
         t,
@@ -238,7 +239,8 @@ pub(crate) fn combine_into<R: Coefficients>(
     ring: &R,
     order: MonomialOrder,
     s: Option<&R::Value>,
-    p: &Sparse<R::Value>,
+    left: &[u32],
+    mut coefficients: impl MergeCoefficients<R>,
     start: usize,
     cancels: bool,
     t: &R::Value,
@@ -247,33 +249,37 @@ pub(crate) fn combine_into<R: Coefficients>(
     result: &mut Sparse<R::Value>,
     product: &mut [u32],
 ) -> Result<(), PolynomialError> {
-    let width = p.width;
+    let width = g.width;
+    let left = LeftRows {
+        exponents: left,
+        width,
+    };
     result.exponents.clear();
     result.coefficients.clear();
-    let capacity = p.len() + g.len();
+    let capacity = left.len() + g.len();
     result.exponents.reserve(capacity * width);
     result.coefficients.reserve(capacity);
-    append_left(ring, s, p, 0..start, result)?;
+    append_left(ring, s, &left, &mut coefficients, 0..start, result)?;
     let (mut i, mut j) = if cancels { (start + 1, 1) } else { (start, 0) };
     if j == g.len() {
-        return append_left(ring, s, p, i..p.len(), result);
+        return append_left(ring, s, &left, &mut coefficients, i..left.len(), result);
     }
     // Apply the minus sign to the multiplier once, not to each product.
     let negative = ring.negate(t);
     product_into(monomial, g.row(j), product)?;
-    while i < p.len() && j < g.len() {
-        match compare(order, p.row(i), product) {
+    while i < left.len() && j < g.len() {
+        match compare(order, left.row(i), product) {
             Ordering::Greater => {
                 // The left terms between two consecutive shifted right
                 // terms can be copied as a block. Probe a short distance
                 // first to keep an interleaved merge linear.
                 let mut end = i + 1;
-                if let Some(probe) = i.checked_add(8).filter(|&probe| probe < p.len())
-                    && compare(order, p.row(probe), product) == Ordering::Greater
+                if let Some(probe) = i.checked_add(8).filter(|&probe| probe < left.len())
+                    && compare(order, left.row(probe), product) == Ordering::Greater
                 {
-                    end = left_run_end(order, p, probe, product);
+                    end = left_run_end(order, &left, probe, product);
                 }
-                append_left(ring, s, p, i..end, result)?;
+                append_left(ring, s, &left, &mut coefficients, i..end, result)?;
                 i = end;
             }
             Ordering::Less => {
@@ -286,7 +292,7 @@ pub(crate) fn combine_into<R: Coefficients>(
             }
             Ordering::Equal => {
                 let coefficient =
-                    ring.scaled_sum(s, &p.coefficients[i], &negative, &g.coefficients[j])?;
+                    ring.scaled_sum(s, coefficients.get(i), &negative, &g.coefficients[j])?;
                 if !ring.is_zero(&coefficient) {
                     result.push(product, coefficient);
                 }
@@ -298,7 +304,7 @@ pub(crate) fn combine_into<R: Coefficients>(
             }
         }
     }
-    append_left(ring, s, p, i..p.len(), result)?;
+    append_left(ring, s, &left, &mut coefficients, i..left.len(), result)?;
     if j < g.len() {
         result.push(product, ring.scale(Some(&negative), &g.coefficients[j])?);
         for index in (j + 1)..g.len() {
@@ -312,12 +318,7 @@ pub(crate) fn combine_into<R: Coefficients>(
     Ok(())
 }
 
-fn left_run_end<V: Clone>(
-    order: MonomialOrder,
-    left: &Sparse<V>,
-    start: usize,
-    key: &[u32],
-) -> usize {
+fn left_run_end(order: MonomialOrder, left: &LeftRows<'_>, start: usize, key: &[u32]) -> usize {
     let mut low = start + 1;
     let mut high = left.len();
     let mut stride = 16;
@@ -340,26 +341,86 @@ fn left_run_end<V: Clone>(
     low
 }
 
+struct LeftRows<'a> {
+    exponents: &'a [u32],
+    width: usize,
+}
+
+impl LeftRows<'_> {
+    fn len(&self) -> usize {
+        self.exponents.len() / self.width
+    }
+
+    fn row(&self, index: usize) -> &[u32] {
+        &self.exponents[index * self.width..][..self.width]
+    }
+}
+
+pub(crate) trait MergeCoefficients<R: Coefficients> {
+    fn get(&self, index: usize) -> &R::Value;
+    fn append(
+        &mut self,
+        ring: &R,
+        scale: Option<&R::Value>,
+        indices: std::ops::Range<usize>,
+        output: &mut Vec<R::Value>,
+    ) -> Result<(), PolynomialError>;
+}
+
+impl<R: Coefficients> MergeCoefficients<R> for &[R::Value] {
+    fn get(&self, index: usize) -> &R::Value {
+        &self[index]
+    }
+    fn append(
+        &mut self,
+        ring: &R,
+        scale: Option<&R::Value>,
+        indices: std::ops::Range<usize>,
+        output: &mut Vec<R::Value>,
+    ) -> Result<(), PolynomialError> {
+        let coefficients = &self[indices];
+        if scale.is_some() {
+            for coefficient in coefficients {
+                output.push(ring.scale(scale, coefficient)?);
+            }
+        } else {
+            output.extend_from_slice(coefficients);
+        }
+        Ok(())
+    }
+}
+
+impl<R: Coefficients> MergeCoefficients<R> for &mut [R::Value] {
+    fn get(&self, index: usize) -> &R::Value {
+        &self[index]
+    }
+    fn append(
+        &mut self,
+        ring: &R,
+        scale: Option<&R::Value>,
+        indices: std::ops::Range<usize>,
+        output: &mut Vec<R::Value>,
+    ) -> Result<(), PolynomialError> {
+        for coefficient in &mut self[indices] {
+            output.push(ring.scale_owned(scale, coefficient)?);
+        }
+        Ok(())
+    }
+}
+
 /// A contiguous run from the left input never needs per-term monomial work.
 fn append_left<R: Coefficients>(
     ring: &R,
     scale: Option<&R::Value>,
-    left: &Sparse<R::Value>,
+    left: &LeftRows<'_>,
+    coefficients: &mut impl MergeCoefficients<R>,
     indices: std::ops::Range<usize>,
     output: &mut Sparse<R::Value>,
 ) -> Result<(), PolynomialError> {
     output
         .exponents
         .extend_from_slice(&left.exponents[indices.start * left.width..indices.end * left.width]);
-    let coefficients = &left.coefficients[indices];
-    if scale.is_some() {
-        for coefficient in coefficients {
-            output.coefficients.push(ring.scale(scale, coefficient)?);
-        }
-    } else {
-        output.coefficients.extend_from_slice(coefficients);
-    }
-    Ok(())
+    coefficients.append(ring, scale, indices, &mut output.coefficients)
 }
 
 /// `p` with every coefficient multiplied by `factor`.
