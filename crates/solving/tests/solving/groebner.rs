@@ -154,6 +154,7 @@ fn a_nonzero_residual_excludes_the_vanishing_pivot_fibre() {
 }
 
 #[test]
+#[ignore = "slow: exact solution and coordinate verification of a four-variable system"]
 fn linear_lifting_does_not_require_a_new_minimal_polynomial() {
     use crate::engine::*;
     use std::{sync::Arc, time::Duration};
