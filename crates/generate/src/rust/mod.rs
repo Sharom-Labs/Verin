@@ -112,6 +112,21 @@ fn module_file(areas: &[(Area, Vec<&Operation>)]) -> String {
         writeln!(out, "    {}::OPERATION_SIGNATURES,", area.module_name()).unwrap();
     }
     out.push_str("];\n");
+    out.push_str("\n/// The option whose presence defers a declared call, if any.\n");
+    out.push_str(
+        "pub(crate) fn deferring_option(name: &str) -> Option<usize> {\n    match name {\n",
+    );
+    for operation in areas.iter().flat_map(|(_, operations)| operations) {
+        if let LazyForm::DeferredWithOption(parameter) = operation.lazy {
+            let index = operation
+                .parameters
+                .iter()
+                .position(|p| p.name == parameter)
+                .expect("deferring option must be a declared parameter");
+            writeln!(out, "        {:?} => Some({index}),", operation.name).unwrap();
+        }
+    }
+    out.push_str("        _ => None,\n    }\n}\n");
     out
 }
 
@@ -184,16 +199,6 @@ fn area_file(area: Area, operations: &[&Operation]) -> String {
         writeln!(out, "    {} {{", signature(operation)).unwrap();
         destructure_options(&mut out, operation);
         let arguments = arguments(operation);
-        if let LazyForm::DeferredWithOption(parameter) = operation.lazy {
-            writeln!(
-                out,
-                "        if {}.is_some() {{ return lazy_call(self, &{}, vec!{arguments}, {}); }}",
-                crate::names::rust_parameter(parameter),
-                cache_static(operation),
-                budget(operation)
-            )
-            .unwrap();
-        }
         if operation.lazy == LazyForm::DeferredByDefault {
             writeln!(
                 out,
