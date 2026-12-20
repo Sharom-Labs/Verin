@@ -622,7 +622,7 @@ impl<'w> Ctx<'w> {
     }
 
     #[inline]
-    fn intern_application(&self, head: Expr, arguments: Handles) -> Result<Expr, Error> {
+    fn intern_application(&self, head: Expr, arguments: Vec<Expr>) -> Result<Expr, Error> {
         let node = Node::Apply {
             head,
             arguments: arguments.into_boxed_slice(),
