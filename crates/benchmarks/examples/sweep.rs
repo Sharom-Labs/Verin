@@ -139,7 +139,7 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
     let expressions = if request.get("expand_inputs").and_then(Value::as_bool) == Some(true) {
         expressions
             .into_iter()
-            .map(|e| ctx.expand(e, ExpandOptions::default()))
+            .map(|e| ctx.force(ctx.expand(e, ExpandOptions::default())?))
             .collect::<Result<Vec<_>, _>>()?
     } else {
         expressions
@@ -267,8 +267,13 @@ fn fingerprint(ctx: &Ctx<'_>, request: &Value, results: &[Expr]) -> Result<Optio
     let mut values = Vec::with_capacity(results.len());
     for &result in results {
         let value = ctx.substitute(result, &replacements, SubstituteOptions::default())?;
-        // Matrices of numbers need no expansion (and refuse it).
-        let value = ctx.expand(value, ExpandOptions::default()).unwrap_or(value);
+        // The matrix entries are already evaluated by substitution. Expand
+        // is deferred and applying it to the matrix would fail during printing.
+        let value = if request["operation"] == "inverse" {
+            ctx.force(value)?
+        } else {
+            ctx.force(ctx.expand(value, ExpandOptions::default())?)?
+        };
         values.push(code(ctx, value)?);
     }
     Ok(Some(values.join("; ")))

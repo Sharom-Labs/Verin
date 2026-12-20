@@ -27,6 +27,7 @@ def _quote(text: str) -> str:
 
 
 def _finite_set(result: str) -> str:
+    result = result.replace('Expression.parse("FiniteSet")(', "FiniteSet(")
     start = result.find("FiniteSet(")
     if start < 0:
         raise ValueError("no FiniteSet in the solution")
@@ -47,7 +48,7 @@ def check_code(kind: str, item: dict, verin: dict) -> str:
     try:
         if kind in ("fingerprint", "fingerprint_unit"):
             fc = to_wolfram(verin["fingerprint"])
-            same = "MemberQ[{1, -1}, Together[fm / fc]]" if kind == "fingerprint_unit" else "fm === fc"
+            same = "fm === fc || MemberQ[{-1}, Together[fm / fc]]" if kind == "fingerprint_unit" else "fm === fc"
             return (f"fm = Expand[r /. {rules}]; fc = Expand[ToExpression[{_quote(fc)}]]; "
                     f"ok = TrueQ[{same}]; "
                     f"detail = If[ok, \"equal at the point\", \"differs at the point\"];")
