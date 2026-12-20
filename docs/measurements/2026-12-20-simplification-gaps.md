@@ -223,3 +223,24 @@ The factored cubic baseline wall-time loss did not reproduce in the
 three-arm measurement, but the candidate still used 8.5× fewer instructions
 than the baseline. The quartic clock loss did reproduce and closed, with
 4.5× fewer instructions than the baseline.
+
+## Seventh batch: cancellation without filling poles
+
+The passes now reduce `sin(2*x)/(sin(x)*cos(x))` to `2` with two
+nonzero conditions. The hyperbolic identity works the same way, including
+at complex arguments. With integer powers, a surviving denominator still
+excludes its own zeros; only factors removed from the denominator need
+explicit guards. The public regression tests check both original poles
+and the value at a regular point, including a case with a surviving
+reciprocal and the complex zero of `cosh`.
+
+Both strategies can now absorb an exact scalar into a two-term numerator
+when both terms already have explicit coefficients. This saves a multiply
+for the oscillatory denominator without changing its pole at zero. It is
+not a general distribution pass: it does not duplicate a symbolic factor,
+and the existing cost check still has to favor the result.
+
+The unrestricted factorial workloads are not rewritten as Gamma: that
+would change the exact-factorial domain. The two factored bilinear forms
+still tie under the engine's operation count; their one-leaf difference
+alone does not justify changing the global cost model.
