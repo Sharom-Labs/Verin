@@ -517,6 +517,9 @@ run_cmd do
     `verin_arithmetic.Isize.Insts.CoreHashHash.hash,
     `verin_arithmetic.I64.Insts.CoreHashHash.hash,
     `verin_arithmetic.Bool.Insts.CoreHashHash.hash,
+    -- Machine-ratio conversion is not used by the verified theorems.
+    `verin_arithmetic.I128.Insts.CoreConvertTryFromU128TryFromIntError.try_from,
+    `verin_arithmetic.core.num.I128.unsigned_abs,
     `verin_arithmetic.core.mem.maybe_uninit.MaybeUninit,
     `verin_arithmetic.core.time.Duration,
     `verin_arithmetic.alloc.vec.Vec.Insts.CoreHashHash.hash,

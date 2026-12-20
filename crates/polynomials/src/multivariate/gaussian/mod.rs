@@ -195,6 +195,12 @@ impl MultivariateGaussianPolynomial {
         )
     }
 
+    /// The unit associate with positive real and nonnegative imaginary part
+    /// in its leading coefficient; zero stays zero.
+    pub fn normalized(&self) -> MultivariateGaussianPolynomial {
+        self.rotate(self.leading_coefficient().normalizing_power())
+    }
+
     /// `self * i^k`.
     pub(crate) fn rotate(&self, k: u32) -> MultivariateGaussianPolynomial {
         let mut value = self.clone();

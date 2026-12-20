@@ -11,7 +11,7 @@
 //! univariate factorizer in one variable, its Wang-style evaluation and
 //! Hensel lifting in several. Both multiply back before returning.
 
-use verin_kernel::{Ctx, Error, Expr, Integer, Rational, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Rational, Value};
 use verin_polynomials::FactorProgress;
 
 use super::guarded_operation;
@@ -34,6 +34,11 @@ pub(crate) fn factor_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
 
 fn factor(ctx: &Ctx<'_>, e: Expr, input_guards: &[Expr]) -> Result<(Expr, Vec<Expr>), Error> {
     let generators = Generators::of(ctx, &[e], Mode::Fraction)?;
+    if ctx.run().limits().time_limit.is_none()
+        && let Some(result) = factor_integer_product(ctx, &generators, e)?
+    {
+        return Ok((result, Vec::new()));
+    }
     let expanded = expanded_integer_sum(ctx, &generators, e)?;
     let flat = expanded.is_some();
     let ((numerator_content, numerator), (denominator_content, denominator), nonzero) =
@@ -133,6 +138,55 @@ fn factor(ctx: &Ctx<'_>, e: Expr, input_guards: &[Expr]) -> Result<(Expr, Vec<Ex
         None => fraction_guards(ctx, &generators, &nonzero, &denominator)?,
     };
     Ok((product(ctx, &parts)?, guards))
+}
+
+/// The irreducible factors of a product are the union of those of its
+/// factors. Use this only for flat integer polynomial sums: this proves
+/// that nothing would go into the denominator or the removed guards.
+/// The bounded path still uses the common fraction checkpoint machinery.
+fn factor_integer_product(
+    ctx: &Ctx<'_>,
+    generators: &Generators,
+    e: Expr,
+) -> Result<Option<Expr>, Error> {
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(e)?
+    else {
+        return Ok(None);
+    };
+    if function != BuiltinFunction::Multiply.id() {
+        return Ok(None);
+    }
+    let mut scale = Integer::ONE;
+    let mut polynomials = Vec::with_capacity(arguments.len());
+    for &argument in arguments {
+        if let NodeView::Integer(value) = ctx.view(argument)? {
+            scale = scale.multiply(value, ctx.run())?;
+        } else if let Some(polynomial) = expanded_integer_sum(ctx, generators, argument)? {
+            polynomials.push(polynomial);
+        } else {
+            return Ok(None);
+        }
+    }
+    let mut parts = Vec::with_capacity(polynomials.len() + 1);
+    for polynomial in &polynomials {
+        let (unit, factors) = factor_polynomial(ctx, polynomial)?;
+        scale = scale.multiply(&unit, ctx.run())?;
+        for (factor, multiplicity) in &factors {
+            parts.push(factor_power(
+                ctx,
+                generators,
+                factor,
+                i64::from(*multiplicity),
+            )?);
+        }
+    }
+    if scale != Integer::ONE {
+        parts.push(ctx.integer(scale)?);
+    }
+    product(ctx, &parts).map(Some)
 }
 
 fn fraction_guards(

@@ -27,6 +27,26 @@ fn construction_reduces_to_lowest_terms() {
 }
 
 #[test]
+fn machine_ratio_reduces_at_signed_boundaries() {
+    let run = run();
+    for (top, bottom) in [
+        (0, -7),
+        (6, -4),
+        (i128::MIN, -1),
+        (1, i128::MIN),
+        (i128::MIN, i128::MIN),
+        (i128::MAX - 1, i128::MAX - 3),
+    ] {
+        let expected = Rational::new(integer(top), integer(bottom), &run).unwrap();
+        assert_eq!(Rational::from_i128_ratio(top, bottom).unwrap(), expected);
+    }
+    assert_eq!(
+        Rational::from_i128_ratio(1, 0),
+        Err(ArithmeticError::DivisionByZero)
+    );
+}
+
+#[test]
 fn batches_reduce_each_fraction_independently() {
     let run = run();
     let wide_factor = Integer::ONE.shift_left(257).add(&Integer::ONE);

@@ -141,3 +141,69 @@ def ranked_gaps(store: dict) -> str:
     for rank, (ratio, label, ct, mt, vrun, mrun) in enumerate(sorted(ranked, key=lambda r: (-r[0], r[1])), 1):
         out.append(f"| {rank} | `{label}` | {ct:,.4g} | {mt:,.4g} | {ratio:,.4g}× | `{vrun}` | `{mrun}` |")
     return "\n".join(out) + "\n"
+
+
+# Ignore sub-resolution gaps and gaps that could plausibly be timing overhead.
+WALL_FLOOR = 2e-6
+WALL_RELATIVE_FLOOR = .02
+
+
+def wall_gaps(store: dict) -> str:
+    """Rank checked losses by elapsed time; don't deduplicate workloads."""
+    workloads = store.get("workloads", {})
+    sweeps = [(f"{name}[{row['n']}]", row)
+              for name, sweep in store.get("sweeps", {}).items() for row in sweep["rows"]]
+    ranked = []
+    unrankable = []
+    not_slower = 0
+    within_noise = 0
+    for label, row in [*workloads.items(), *sweeps]:
+        errors = [f"{k.replace('_', ' ')}: {row[k]}"
+                  for k in ("verin_error", "verin_timeout", "mathematica_error", "mathematica_timeout") if k in row]
+        if row.get("check") is not True or errors:
+            if errors:
+                detail = "; ".join(errors)
+            elif row.get("untranslated"):
+                detail = str(row["untranslated"])
+            elif row.get("check_detail"):
+                detail = f"not all answer checks passed; recorded detail: {row['check_detail']}"
+            else:
+                detail = "no checked result"
+            unrankable.append((label, detail))
+            continue
+        v, m = row.get("verin", {}), row.get("mathematica", {})
+        vt, mt = v.get("seconds"), m.get("seconds")
+        if vt is None or mt is None:
+            unrankable.append((label, "missing wall time"))
+            continue
+        vr, mr = v.get("wall_range"), m.get("wall_range")
+        if vr is None or mr is None:
+            unrankable.append((label, "no repeated wall times"))
+            continue
+        if vt <= mt:
+            not_slower += 1
+            continue
+        margin = max(WALL_FLOOR, WALL_RELATIVE_FLOOR * mt)
+        if vr[0] - mr[1] <= margin:
+            within_noise += 1
+            continue
+        vi, mi = v.get("instructions"), m.get("instructions")
+        ratio = f"{vi / mi:,.4g}×" if vi and mi and vi > 0 and mi > 0 else "–"
+        ranked.append((vt - mt, label, vt, mt, ratio, vr[0] - mr[1]))
+
+    out = [f"Screened **{len(workloads)} workloads** and **{len(sweeps)} sweep sizes**. "
+           f"{len(ranked)} above-noise gaps; {not_slower} not slower; "
+           f"{within_noise} positive gaps within noise; {len(unrankable)} unrankable.", "",
+           "A gap ranks only if the fastest Verin sample is slower than the slowest Mathematica sample "
+           "by more than 2 µs and 2% of the Mathematica median. Rows are sorted by the median difference.", "",
+           "| Rank | Case | Verin ms | Mathematica ms | Lost ms | Instructions V/M | Smallest separation ms |",
+           "|---:|---|---:|---:|---:|---:|---:|"]
+    for rank, (gap, label, vt, mt, ratio, separation) in enumerate(sorted(ranked, key=lambda r: (-r[0], r[1])), 1):
+        out.append(f"| {rank} | `{label}` | {vt*1000:,.4f} | {mt*1000:,.4f} | {gap*1000:,.4f} | "
+                   f"{ratio} | {separation*1000:,.4f} |")
+    if unrankable:
+        out += ["", "### Unrankable cases", "", "| Case | Reason |", "|---|---|"]
+        for label, reason in sorted(unrankable):
+            reason = " ".join(reason.split()).replace("|", "/")[:160]
+            out.append(f"| `{label}` | {reason} |")
+    return "\n".join(out) + "\n"

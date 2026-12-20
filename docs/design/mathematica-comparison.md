@@ -82,7 +82,11 @@ differences are recorded per item: Verin attaches conditions (`det ≠ 0`,
 branch-cut guards on antiderivatives) where Mathematica answers the generic
 case. The `1/(a + b x²)` comparison explicitly asks `Integrate` for the two
 singular coefficient branches as well as the generic primitive and checks
-all three derivatives; it does not treat the generic answer as complete. Structural comparisons without a corresponding
+all three derivatives; it does not treat the generic answer as complete.
+The generic exact matrix inverse and linear-solve workloads check the
+determinant condition, compare the entries at their expected shape, and
+verify the original matrix equations.
+Structural comparisons without a corresponding
 built-in (such as common-subexpression lifting and the polynomial
 subresultant sequence) identify their Wolfram Language implementation in
 the workload notes. The two data-backed Jacobians require the same local
@@ -130,3 +134,14 @@ Among the new pairs, the 30,000-digit real cube root is a clear performance gap:
 Complex power, logarithm and arcsine at the same precision also take more
 instructions in Verin. The very short arithmetic calls in the ranking should
 not be interpreted as comparable optimization priorities.
+
+### Concurrent comparisons
+
+The machine lock is released between paired rounds of a sweep point,
+workload, or simplification, so another comparison can run without
+waiting for the full sweep. Both engines in a pair still run alone.
+Loading the current results, merging completed rows, and atomically
+replacing the JSON use a separate short-lived lock. Different sweep sizes
+and workload IDs coexist; a repeat replaces only its own row. Concurrent
+simplification comparisons can share an output when their measurement
+settings agree; otherwise, use distinct `--output` paths.

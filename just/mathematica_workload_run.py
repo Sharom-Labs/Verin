@@ -148,6 +148,37 @@ def _conditional_solutions(verin_result: str, *, cubic_fit: bool = False) -> str
             f'detail = If[ok, "{success}", "solution conditions not equivalent"]];')
 
 
+def _matrix_answer(kind: str, text: str) -> str:
+    # Do not use result_parts: it drops the condition, which is part of the
+    # answer for a symbolic inverse or solve. These fixtures use det != 0.
+    matrix, separator, guard = text.partition("  (")
+    parts = [matrix]
+    if separator:
+        if not guard.endswith(" ≠ 0)"):
+            raise ValueError("expected a nonzero determinant condition")
+        parts.append(guard.removesuffix(" ≠ 0)"))
+    lowered = [verin.to_wolfram(part) for part in to_code(parts)]
+    if len(lowered) != len(parts):
+        raise ValueError("expected one matrix and, if present, one determinant")
+    condition = (f"zero[ToExpression[{_quote(lowered[1])}] - det]" if separator
+                 else "NumberQ[det] && det =!= 0")
+    if kind == "matrix_inverse":
+        equations = ("Dimensions[cv] === Dimensions[r] === Dimensions[m] && zero[cv - r] && "
+                     "zero[m . cv - IdentityMatrix[Length[m]]] && "
+                     "zero[cv . m - IdentityMatrix[Length[m]]]")
+    else:
+        # Verin returns a one-column matrix; LinearSolve with a vector RHS
+        # returns a vector. Check shape before comparing and multiplying.
+        equations = ("Dimensions[cv] === {Length[b], 1} && "
+                     "Dimensions[r] === {Length[b]} && "
+                     "zero[Flatten[cv] - r] && zero[m . Flatten[cv] - b]")
+    return (f'Module[{{cv = ToExpression[{_quote(lowered[0])}], det = Det[m], zero}}, '
+            'zero[e_] := AllTrue[Flatten[{e}], Together[#] === 0 &]; '
+            f'ok = MatrixQ[cv] && ({condition}) && {equations}; '
+            'detail = If[ok, "exact entries, equations, and determinant condition agree", '
+            '"matrix shape, entries, equations, or determinant condition differ"]];')
+
+
 def check_code(kind: str, verin_result: str | None) -> str:
     valid = ("valid[f_, g_] := FreeQ[g, Integrate] && "
              "TrueQ[FullSimplify[D[g,x] - f, Element[x, Reals]] === 0];")
@@ -207,6 +238,11 @@ def check_code(kind: str, verin_result: str | None) -> str:
                 'detail = If[ok, "both checked against the shared derivative", "exact derivative check did not pass"];')
     if verin_result is None:
         return 'ok = Missing["no Verin result"]; detail = "";'
+    if kind in ("matrix_inverse", "matrix_linear_solve"):
+        try:
+            return _matrix_answer(kind, verin_result)
+        except ValueError as error:
+            return f'ok = False; detail = {_quote(str(error))};'
     if kind in ("conditional_solutions", "cubic_fit_solutions", "series_value", "puiseux_series_value", "guarded_series_value", "limit_values"):
         try:
             if kind in ("conditional_solutions", "cubic_fit_solutions"):
@@ -401,6 +437,12 @@ def check_code(kind: str, verin_result: str | None) -> str:
         return f'ok = Missing["untranslated"]; detail = {_quote(str(error))};'
     c = parts[0] if len(parts) == 1 else "{" + ", ".join(parts) + "}"
     load = f"verinWorkloadAnswer = ToExpression[{_quote(c)}]; "
+    if kind == "matrix_polynomial":
+        # Det and CharacteristicPolynomial may return a rational expression
+        # whose denominator cancels. Compare to Verin's polynomial exactly.
+        return load + ("ok = !ListQ[r] && !ListQ[verinWorkloadAnswer] && "
+                       "Together[Expand[r - verinWorkloadAnswer]] === 0; "
+                       'detail = If[ok, "same exact polynomial", "polynomials differ"];')
     if kind == "constant_identity":
         return load + ("ok = TrueQ[FullSimplify[r == verinWorkloadAnswer && r == f]]; "
                        'detail = If[ok, "both preserve the exact constant", "symbolic comparison did not finish"];')
@@ -478,23 +520,23 @@ def run(options) -> dict:
     if not representatives:
         return {w["id"]: {"function": f, "untranslated": why_untranslated(f)}
                 for f, ws in by_function.items() for w in ws}
+    threshold = None if options.no_wait else options.load
     with kernel.Session() as session:
         for _ in range(options.rounds):
-            kernel.wait_until_quiet(None if options.no_wait else options.load)
-            verin_numbers = run_verin(list(representatives.values()), options.repeats)
-            verin_rounds.append(verin_numbers)
-            modules: dict[str, list] = {}
+            verin_numbers, numbers = {}, {}
             for function, representative in representatives.items():
-                result = verin_numbers.get(representative, {}).get("result")
-                modules.setdefault(function.split("::")[0], []).append((function, translated[function], result))
-            numbers = {}
-            for module, items in modules.items():
-                print(f"  mathematica: {module} ({len(items)} programs)", flush=True)
-                for row in session.run(wolfram_batch(items, options.repeats), timeout=3600):
-                    if "key" in row:
-                        numbers[row["key"]] = row
-                    else:
-                        print("   kernel:", str(row)[:300], flush=True)
+                print(f"  mathematica: {function}", flush=True)
+                with kernel.measurement(threshold):
+                    values = run_verin([representative], options.repeats)
+                    verin_numbers.update(values)
+                    result = values.get(representative, {}).get("result")
+                    script = wolfram_batch([(function, translated[function], result)], options.repeats)
+                    for row in session.run(script, timeout=3600):
+                        if "key" in row:
+                            numbers[row["key"]] = row
+                        else:
+                            print("   kernel:", str(row)[:300], flush=True)
+            verin_rounds.append(verin_numbers)
             wolfram_rounds.append(numbers)
     rows = {}
     for function, ws in by_function.items():
@@ -530,4 +572,6 @@ def _summary(samples: list[dict]) -> dict:
     counts = [s["instructions"] for s in samples if s.get("instructions")]
     middle = median("instructions")
     spread = (max(counts) - min(counts)) / middle if len(counts) > 1 and middle else None
-    return {"instructions": middle, "seconds": median("seconds"), "samples": len(samples), "spread": spread}
+    seconds = [s["seconds"] for s in samples if s.get("seconds") is not None]
+    return {"instructions": middle, "seconds": median("seconds"), "samples": len(samples), "spread": spread,
+            "wall_range": [min(seconds), max(seconds)] if len(seconds) > 1 else None}

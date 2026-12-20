@@ -6,7 +6,9 @@ use verin_kernel::{
 };
 
 use super::Tools;
-use crate::rewrite::{Rewrite, arguments_of, integer, small_integer};
+use crate::rewrite::{
+    Rewrite, arguments_of, factor_slice, integer, power_parts, product, sign, small_integer,
+};
 
 pub(super) fn applies(tools: &Tools<'_, '_>, _: FunctionId, args: &[Expr]) -> Result<bool, Error> {
     let [_, exponent] = args else {
@@ -29,7 +31,7 @@ pub(super) fn denest(
         return Ok(None);
     };
     let Some((a, b, c)) = surd(ctx, base)? else {
-        return Ok(None);
+        return denest_three_radicals(tools, node, base, exponent);
     };
     if a <= 0 {
         return Ok(None);
@@ -63,6 +65,86 @@ pub(super) fn denest(
             &["Verin.Rules.simplifyRadicalPositiveSquare"],
         )],
     )
+}
+
+/// Look for `(sqrt(A) + sqrt(B))²` in a rational constant plus three
+/// positive simple radicals. If `p+q` is the cross term and `t` is the
+/// radical in `B`, comparing `(p+q)² = 4 A B` gives `A = pq/(2t)` and
+/// `4A(constant-A) = p²+q²`. Try all three choices for `t`.
+fn denest_three_radicals(
+    tools: &mut Tools<'_, '_>,
+    node: Expr,
+    base: Expr,
+    half: Expr,
+) -> Result<Option<Rewrite>, Error> {
+    let ctx = tools.ctx;
+    let Some(terms @ &[_, _, _, _]) = arguments_of(ctx, base, B::Add.id())? else {
+        return Ok(None);
+    };
+    let two = integer(ctx, 2)?;
+    let mut constant = None;
+    let mut radicals = Vec::with_capacity(3);
+    let rational = |e| -> Result<bool, Error> {
+        Ok(matches!(
+            ctx.view(e)?,
+            NodeView::Integer(_) | NodeView::Rational(_)
+        ))
+    };
+    for &term in terms {
+        if !sign(ctx, term)?.positive {
+            return Ok(None);
+        }
+        if rational(term)? {
+            if constant.replace(term).is_some() {
+                return Ok(None);
+            }
+        } else {
+            let (coefficient, root) = match *factor_slice(ctx, &term)? {
+                [root] => (integer(ctx, 1)?, root),
+                [a, b] if rational(a)? => (a, b),
+                [a, b] if rational(b)? => (b, a),
+                _ => return Ok(None),
+            };
+            let (radicand, exp) = power_parts(ctx, root)?;
+            if exp != Some(half) || !rational(radicand)? || !sign(ctx, radicand)?.positive {
+                return Ok(None);
+            }
+            let squared = ctx.multiply(ctx.power(coefficient, two)?, radicand)?;
+            radicals.push((term, squared));
+        }
+    }
+    let (Some(constant), &[_, _, _]) = (constant, radicals.as_slice()) else {
+        return Ok(None);
+    };
+    let minus_one = integer(ctx, -1)?;
+    let four = integer(ctx, 4)?;
+    let mut candidates = Vec::new();
+    for (i, &(t, tt)) in radicals.iter().enumerate() {
+        let (_, pp) = radicals[(i + 1) % 3];
+        let (_, qq) = radicals[(i + 2) % 3];
+        let denominator = ctx.multiply(four, tt)?;
+        let squares = ctx.multiply(pp, qq)?;
+        let a = ctx.power(
+            ctx.multiply(squares, ctx.power(denominator, minus_one)?)?,
+            half,
+        )?;
+        if !rational(a)? || !sign(ctx, a)?.positive {
+            continue;
+        }
+        let b0 = ctx.add(constant, ctx.multiply(minus_one, a)?)?;
+        if product(ctx, &[four, a, b0])? != ctx.add(pp, qq)? {
+            continue;
+        }
+        // b0 is positive by the verified equality, and t is positive
+        // by construction. The cross term is the positive square root.
+        let b = ctx.add(b0, t)?;
+        let output = ctx.add(ctx.power(a, half)?, ctx.power(b, half)?)?;
+        candidates.push(Rewrite::new(
+            output,
+            &["Verin.Rules.simplifyRadicalPositiveSquare"],
+        ));
+    }
+    tools.best(node, candidates)
 }
 
 pub(super) fn reciprocal(

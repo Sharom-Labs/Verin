@@ -5,6 +5,7 @@
 """Python binding tasks in this worktree's .venv.
 
     python.py test [pytest options]   build (debug) and run tests/python
+    python.py surfaces                build and run cross-language contract tests
     python.py measure                 build (release) and count instructions
                                       per call on each Python call path
 """
@@ -75,12 +76,16 @@ def main() -> None:
             "-m", "not slow", *arguments,
             VERIN_CACHE="off",
         )
+    elif task == "surfaces":
+        build()
+        run(BIN / "python", "-m", "pytest", "-q", ROOT / "tests" / "cross_surface",
+            *arguments, VERIN_CACHE="off")
     elif task == "measure":
         build("--release")
         # Every timing harness runs with the disk cache off.
         run(BIN / "python", ROOT / "just" / "measure_python_calls.py", *arguments, VERIN_CACHE="off")
     else:
-        sys.exit(f"unknown task '{task}'; the tasks are 'test' and 'measure'")
+        sys.exit(f"unknown task '{task}'; the tasks are 'test', 'surfaces' and 'measure'")
 
 
 if __name__ == "__main__":

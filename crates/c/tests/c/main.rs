@@ -13,4 +13,6 @@ mod context;
 mod exports;
 mod generated;
 mod header;
+mod integration;
+
 mod program;

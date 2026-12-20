@@ -24,6 +24,8 @@ pub(crate) struct Ring {
     /// The last denominator tested for irreducibility, and the answer
     /// (results of one elimination share their denominator).
     irreducible: Option<(Polynomial, bool)>,
+    /// Verified irreducible factors of the primitive inverse denominator.
+    factors: Vec<MultivariateIntegerPolynomial>,
     /// The last denominator split into its monomial and the rest (domains
     /// without `ⅈ`).
     pub(crate) denominator: Option<Denominator>,
@@ -54,8 +56,51 @@ impl Domain<'_> {
         Ok(Ring {
             generators,
             irreducible: None,
+            factors: Vec::new(),
             denominator: None,
         })
+    }
+
+    /// A small sparse inverse often has affine diagonal entries that are
+    /// factors of the determinant. Verify each division in the output ring
+    /// (where `ⅈ` is an indeterminate), then certify the remaining factor.
+    pub(crate) fn inverse_ring(
+        &self,
+        ctx: &Ctx<'_>,
+        entries: &[Polynomial],
+        denominator: &Polynomial,
+        n: usize,
+    ) -> Result<Option<Ring>, Error> {
+        if self.imaginary.is_none() || denominator.constant_value().is_some() {
+            return Ok(None);
+        }
+        let mut ring = self.ring(ctx)?;
+        let content = self.arithmetic.content(denominator)?;
+        let mut rest = self.to_ring(&ring, denominator, &content)?;
+        for entry in entries.iter().step_by(n + 1) {
+            if entry.terms.len() != 2 {
+                continue;
+            }
+            let content = self.arithmetic.content(entry)?;
+            let factor = self.to_ring(&ring, entry, &content)?;
+            if factor.total_degree() != Some(1) {
+                continue;
+            }
+            if let Some(quotient) = exact_quotient(&rest, &factor, ctx.run())? {
+                ring.factors.push(factor);
+                rest = quotient;
+            }
+        }
+        if !ring.factors.is_empty() {
+            if rest.total_degree() == Some(0) {
+                // The last quotient is a unit, since the determinant was primitive.
+            } else if is_irreducible(&rest, ctx.run())? {
+                ring.factors.push(rest);
+            } else {
+                ring.factors.clear();
+            }
+        }
+        Ok(Some(ring))
     }
 
     /// `polynomial / content` over the ring.
@@ -129,8 +174,17 @@ impl Domain<'_> {
         let run = ctx.run();
         let top_content = self.arithmetic.content(numerator)?;
         let bottom_content = self.arithmetic.content(denominator)?;
-        let top = self.to_ring(ring, numerator, &top_content)?;
-        let bottom = self.to_ring(ring, denominator, &bottom_content)?;
+        let mut top = self.to_ring(ring, numerator, &top_content)?;
+        let mut bottom = self.to_ring(ring, denominator, &bottom_content)?;
+        if !ring.factors.is_empty() {
+            for factor in &ring.factors {
+                if let Some(quotient) = exact_quotient(&top, factor, run)? {
+                    top = quotient;
+                    bottom = bottom.divide_exact(factor, run).map_err(from_polynomial)?;
+                }
+            }
+            return write_quotient(ctx, ring, (top, &top_content), (bottom, &bottom_content));
+        }
         let known = match &ring.irreducible {
             Some((tested, answer)) if tested == denominator => *answer,
             // In few variables the gcd is cheap, and the test costs more
@@ -151,6 +205,18 @@ impl Domain<'_> {
             (top, bottom)
         };
         write_quotient(ctx, ring, (top, &top_content), (bottom, &bottom_content))
+    }
+}
+
+fn exact_quotient(
+    dividend: &MultivariateIntegerPolynomial,
+    divisor: &MultivariateIntegerPolynomial,
+    run: &verin_execution::Run,
+) -> Result<Option<MultivariateIntegerPolynomial>, Error> {
+    match dividend.divide_exact(divisor, run) {
+        Ok(value) => Ok(Some(value)),
+        Err(PolynomialError::NotDivisible) => Ok(None),
+        Err(error) => Err(from_polynomial(error)),
     }
 }
 

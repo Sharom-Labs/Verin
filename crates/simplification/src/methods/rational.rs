@@ -3,7 +3,7 @@
 //! kept as a guard) where the tree divides, `factor` where it is a sum
 //! without division. The smaller result is proposed.
 
-use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView, Value};
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, NodeView, Value};
 
 use super::Tools;
 use crate::rewrite::Rewrite;
@@ -86,9 +86,18 @@ fn primitive_affine_sum(ctx: &Ctx<'_>, terms: &[Expr]) -> Result<bool, Error> {
 
 fn operation(tools: &Tools<'_, '_>, name: &str, e: Expr) -> Result<Expr, Error> {
     let ctx = tools.ctx;
-    match ctx.call_named(name, &[Value::Expr(e)])? {
-        Value::Expr(result) => ctx.force(result),
-        _ => Ok(e),
+    let result = ctx
+        .call_named(name, &[Value::Expr(e)])
+        .and_then(|value| match value {
+            Value::Expr(result) => ctx.force(result),
+            _ => Ok(e),
+        });
+    match result {
+        // An arithmetic tree can contain atoms the polynomial reader does
+        // not admit (for example Gamma at an argument that might be a pole).
+        // This proposal is optional; other methods can still simplify it.
+        Err(error) if error.kind == ErrorKind::NotPolynomial => Ok(e),
+        result => result,
     }
 }
 

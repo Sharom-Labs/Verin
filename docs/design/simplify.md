@@ -340,6 +340,48 @@ The remaining items in `benchmarks/blocked.json` are unchanged:
 simplify); `stackoverflow:q79910194` is pure-Python polynomial arithmetic
 (degree 131,072), not CAS work.
 
+For circular identities, a total finite composite angle can be substituted
+for a formal Euler coordinate. For example, the checker can prove the sine
+double-angle identity at `x*y` by assigning one coordinate to that product
+and reusing it in `2*x*y`. It does not make opaque coordinates out of
+arguments with possible poles, nor use this substitution for derivative
+or exponential checks.
+
+### SymPy-source comparisons with Mathematica
+
+`benchmarks/mathematica/simplify.json` transcribes scalar inputs and stored
+answers from the pinned SymPy tests. Specialized tests (for example
+`sqrtdenest` or `trigsimp`) supply expressions and expected values, not
+performance expectations for the generic simplify operation. The existing
+closed logarithmic-power benchmark supplies its input, answer and stored
+SymPy timeout; the runner never imports SymPy or refreshes a reference.
+
+```sh
+cargo build --release --locked -p verin-benchmarks --example sweep
+uv run just/mathematica_simplify.py --output target/simplify-comparison.json
+```
+
+Each case has two rows: the default Verin passes against `Simplify`, and
+Verin `search` with all built-in families against `FullSimplify`. The
+latter two use the fixture's same wall budget, with an explicit
+`TimeConstraint` on `FullSimplify` and a separate outer watchdog. The
+runner alternates which side goes first, compares warmed uncached calls,
+and uses the shared Mathematica lock and load threshold. Raw per-round
+samples and a Markdown gap list stay in `target/`; both are updated as
+each pairing completes.
+
+Equivalence to the stored answer is checked outside the timed region.
+Regular complex inputs and selected poles are checked separately:
+Mathematica sometimes removes a hole that Verin must retain. The report
+distinguishes counterexamples, inconclusive checks and observed differences
+in definedness. Finite probes do not prove that two domains coincide.
+Comparable output values use Wolfram `LeafCount` as a common size measure
+(guards are reported separately); larger results are ranked before positive
+wall gaps. A smaller Mathematica value that fills a hole is a quality target
+only on the original domain, not a reason to remove the guard. Unchecked
+results, sampled domain differences, and larger Verin values are excluded
+from the wall ranking.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when

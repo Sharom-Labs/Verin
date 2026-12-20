@@ -1,20 +1,12 @@
 //! Decode the source without invoking the differentiator. The candidate
 //! uses the ordinary Euler reader, including its disequality guards.
-use super::{B, Coordinates, Input, MAX_DEPTH, finite_symbol, reading, split};
+use super::{B, Coordinates, Input, MAX_DEPTH, Slot, finite_symbol, reading, split};
 use crate::core::derivative::{self, Input as Source, Needs, Oscillation};
 use crate::core::gaussian::Gaussian;
 use verin_arithmetic::ArithmeticError;
 use verin_kernel::{Ctx, Error, Expr, FactBits, NodeView, StandardDomain};
 
 impl Coordinates {
-    fn slot(&mut self, e: Expr) -> usize {
-        if let Some(i) = self.symbols.iter().position(|x| *x == e) {
-            return i + 1;
-        }
-        self.symbols.push(e);
-        self.symbols.len()
-    }
-
     fn source(&mut self, ctx: &Ctx<'_>, e: Expr, depth: usize) -> Result<Option<Source>, Error> {
         if !self.visit(depth) {
             return Ok(None);
@@ -73,7 +65,7 @@ impl Coordinates {
                 let Some(a) = self.source(ctx, arg, depth + 1)? else {
                     return Ok(None);
                 };
-                let slot = self.slot(e);
+                let slot = self.slot(Slot::Expression(e));
                 Ok(Some(Source::Log(slot, Box::new(a))))
             }
             NodeView::Call {
@@ -89,13 +81,17 @@ impl Coordinates {
                 } else {
                     return Ok(None);
                 };
-                if let Some(x) = self.linear(ctx, arg, depth + 1)? {
+                if let Some(x) = self.linear(ctx, arg, depth + 1, false)? {
                     return Ok(self.propose(&x, 1).then_some(Source::Wave(f, x)));
                 }
                 let Some(a) = self.source(ctx, arg, depth + 1)? else {
                     return Ok(None);
                 };
-                Ok(Some(Source::Chain(f, self.slot(arg), Box::new(a))))
+                Ok(Some(Source::Chain(
+                    f,
+                    self.slot(Slot::Expression(arg)),
+                    Box::new(a),
+                )))
             }
             _ => Ok(None),
         }
@@ -110,7 +106,7 @@ impl Coordinates {
                 Ok(self.discharge(ctx, guards, a)? && self.discharge(ctx, guards, b)?)
             }
             Needs::Slit(i, tail) => {
-                let Some(&slot) = self.symbols.get(i.wrapping_sub(1)) else {
+                let Some(&Slot::Expression(slot)) = self.symbols.get(i.wrapping_sub(1)) else {
                     return Ok(false);
                 };
                 let NodeView::Call {
@@ -197,7 +193,7 @@ pub(in crate::checkers) fn exact(
         return Ok(false);
     }
     let mut c = Coordinates::new(ctx);
-    c.symbols.push(variable);
+    c.symbols.push(Slot::Expression(variable));
     let (a, ag) = split(ctx, source)?;
     let (b, bg) = split(ctx, answer)?;
     let Some(input) = c.source(ctx, a, 0)? else {
@@ -252,7 +248,7 @@ pub(in crate::checkers) fn partial(
         return Ok(None);
     }
     let mut c = Coordinates::new(ctx);
-    c.symbols.push(variable);
+    c.symbols.push(Slot::Expression(variable));
     let Some(source) = c.source(ctx, source, 0)? else {
         return Ok(None);
     };

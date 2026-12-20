@@ -46,13 +46,13 @@ def test_numeric_work_budgets_are_rejected(budget, error):
     ("3*sin(x)^2 + 3*cos(x)^2 + y", "y + 3"),
     ("a*x + b*x + c", "x*(a+b) + c"),
     ("cos(x)*cos(y) + sin(x)*sin(y)", "cos(x - y)"),
-    ("2^((pi + 2*I*log(-1 + sqrt(1 - 2*I) + I))^2/4)", None),  # issue_17141_slow
+    ("2^((pi + 2*I*log(-1 + sqrt(1 - 2*I) + I))^2/4)", "2^arccos(1+I)^2"),
 ])
 def test_existing_workloads_finish_without_a_budget(strategy, source, expected):
     expression = Expression.parse(source)
     report = expression.simplify.report(strategy=strategy)
     assert report.result == expression.simplify(strategy=strategy)
-    assert report.result == (expression if expected is None else Expression.parse(expected))
+    assert report.result == Expression.parse(expected)
     assert not report.budget_exhausted
 
 
