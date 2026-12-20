@@ -318,6 +318,21 @@ def test_risch_reduces_algebraic_constant_coefficients_before_bounding_degree():
     assert answer.derivative(x).expand() == source.expand()
 
 
+@pytest.mark.parametrize(("source", "value_at_zero"), [
+    ("(1+exp(r))/sqrt(r+exp(r))", "2"),
+    ("(1+exp(r))/(r+exp(r))^(2/3)", "2"),
+    ("(1+exp(r))/(sqrt(r+exp(r))*(1+sqrt(r+exp(r))))", "1"),
+])
+def test_risch_pulls_back_rational_differentials_in_a_transcendental_radical(source, value_at_zero):
+    from verin import exact
+
+    result = Expression.parse(source).integrate(r, method="risch")
+    assert result.is_complete()
+    # At zero the radicand is one and its derivative is two.
+    actual = result.derivative(r).substitute({r: 0}).numeric(bits=32).enclosure
+    assert exact(value_at_zero).element_of(actual).always()
+
+
 def test_risch_keeps_the_constant_mode_when_an_exact_rate_decays_at_infinity():
     # The primitive's rational coefficient tends to 1, even though it
     # cannot be determined by the leading degree of its derivative.
