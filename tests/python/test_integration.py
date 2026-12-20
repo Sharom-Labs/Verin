@@ -644,6 +644,20 @@ def test_rational_logarithm_contour_agrees_with_original_integrand_quadrature(so
     assert not (expected + exact("0.000001")).element_of(enclosure).sometimes()
 
 
+@pytest.mark.parametrize("source, expected", [
+    pytest.param("cos(2*r-2*ray_start)/(1+(2*r-2*ray_start)^2)", "exp(-1)*pi/4", marks=pytest.mark.slow),
+    ("exp(ray_start-r)*(r-ray_start+2)/(r-ray_start+1)^2", "1"),
+    pytest.param("log(r-ray_start)^2/(1+(r-ray_start)^2)", "pi^3/8", marks=pytest.mark.slow),
+])
+def test_weighted_rays_can_be_centered_on_an_unknown_real_endpoint(source, expected):
+    from verin import infinity
+
+    start = Symbol("ray_start", domain=Reals)
+    result = Expression.parse(source).integrate(r, over=(start, infinity))
+    assert result.is_complete()
+    assert result.evaluate() == Expression.parse(expected)
+
+
 def test_half_line_fourier_with_positive_frequency():
     from verin import PositiveReals, exact, infinity
 

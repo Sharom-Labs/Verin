@@ -939,6 +939,24 @@
     }
    },
    {
+    "id": "verin:integrate:fourier-ray-variable-origin",
+    "title": "Fourier residue on a half-line with a moving origin",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<28>"
+    },
+    "translation": "Translate both the phase and rational density to a real symbolic endpoint before reflection.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
     "id": "verin:integrate:rational-keyhole-variable-origin",
     "title": "Rational keyhole with a symbolic real origin",
     "source": {

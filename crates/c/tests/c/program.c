@@ -881,6 +881,14 @@ int main(void) {
     CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
     verin_value_free(over);
 
+    over = verin_value_new_expression(parse(ctx, "(ray_endpoint, ∞)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "cos(2*t-2*ray_endpoint)/(1+(2*t-2*ray_endpoint)^2)"), t,
+                          &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(definite == parse(ctx, "exp(-1)*pi/4"));
+    verin_value_free(over);
+
     /* The enclosure of ∫₀¹ sinh(t) dt contains cosh(1) − 1. */
     over = verin_value_new_expression(parse(ctx, "(0, 1)"));
     integration.over = over;

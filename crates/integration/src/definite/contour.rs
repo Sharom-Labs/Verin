@@ -1,7 +1,10 @@
 //! Exact real-axis semicircles and positive-axis keyholes. A convergent
 //! improper integral is not a principal value: an indentation is allowed
 //! only after proving that the requested real component is removable.
-use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView, Rational, StandardDomain};
+use verin_kernel::{
+    BuiltinFunction as B, Ctx, Error, Expr, NodeView, Rational, StandardDomain, SymbolOptions,
+    Value,
+};
 
 use super::path::{Path, infinity, rational as endpoint};
 use crate::{
@@ -254,6 +257,76 @@ fn strip_factor(b: &Builder<'_, '_>, e: Expr, common: Expr) -> Result<Option<Exp
     Ok(None)
 }
 
+fn expand_shift(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    let Some(expand) = ctx.operation("expand") else {
+        return Ok(e);
+    };
+    match ctx.call(expand, &[Value::Expr(e)])? {
+        Value::Expr(value) => ctx.force(value),
+        _ => Ok(e),
+    }
+}
+
+fn density(
+    b: &Builder<'_, '_>,
+    k: &RationalField<'_, '_>,
+    e: Expr,
+    shifted: bool,
+) -> Result<Option<(Weight, Q, Q)>, Error> {
+    let ctx = b.ctx;
+    let input = match ctx.view(e)? {
+        NodeView::Guarded { value, conditions } => {
+            // A nonzero rational exclusion removes at most finitely many
+            // points. The contour must still prove ordinary convergence
+            // there from the reduced integrand, not take a principal value.
+            let zero = b.integer(0)?;
+            for &condition in conditions {
+                let NodeView::Call {
+                    function,
+                    arguments: [left, right],
+                } = ctx.view(condition)?
+                else {
+                    return Ok(None);
+                };
+                if function != B::NotEqual.id() {
+                    return Ok(None);
+                }
+                let difference = if *right == zero {
+                    *left
+                } else {
+                    b.add(&[*left, b.multiply(&[b.integer(-1)?, *right])?])?
+                };
+                let mut exclusion = read(k, b.variable, difference)?;
+                if shifted && exclusion.is_none() {
+                    exclusion = read(k, b.variable, expand_shift(ctx, difference)?)?;
+                }
+                if !exclusion.is_some_and(|(a, _)| !a.is_zero()) {
+                    return Ok(None);
+                }
+            }
+            value
+        }
+        _ => e,
+    };
+    let (mut weight, r) = peel(b, input)?;
+    let mut fraction = read(k, b.variable, r)?;
+    if shifted {
+        if fraction.is_none() {
+            fraction = read(k, b.variable, expand_shift(ctx, r)?)?;
+        }
+        // Expand the weight's argument, not the weighted product. This
+        // collects terms such as a - (a + t) without turning one weighted
+        // rational function into a sum of separate contour requests.
+        match &mut weight {
+            Weight::Log { argument, .. } | Weight::Fourier { argument, .. } => {
+                *argument = expand_shift(ctx, *argument)?;
+            }
+            Weight::Unit => {}
+        }
+    }
+    Ok(fraction.map(|(a, d)| (weight, a, d)))
+}
+
 pub(super) fn integrate(
     ctx: &Ctx<'_>,
     e: Expr,
@@ -299,42 +372,46 @@ pub(super) fn integrate(
     };
     let untranslated = origin.filter(|_| half.is_none());
     let k = &RationalField { ctx };
-    let input = match ctx.view(e)? {
-        NodeView::Guarded { value, conditions } => {
-            // A nonzero rational exclusion removes at most finitely many
-            // points. The contour must still prove ordinary convergence
-            // there from the reduced integrand, not take a principal value.
-            for &condition in conditions {
-                let NodeView::Call {
-                    function,
-                    arguments: [left, right],
-                } = ctx.view(condition)?
-                else {
-                    return Ok(None);
-                };
-                if function != B::NotEqual.id() {
-                    return Ok(None);
-                }
-                let difference = if *right == zero {
-                    *left
-                } else {
-                    b.add(&[*left, b.multiply(&[b.integer(-1)?, *right])?])?
-                };
-                if !read(k, x, difference)?.is_some_and(|(a, _)| !a.is_zero()) {
-                    return Ok(None);
-                }
-            }
-            value
-        }
-        _ => e,
-    };
-    let (weight, r) = peel(&b, input)?;
-    if untranslated.is_some() && (!matches!(weight, Weight::Unit) || !path.real(ctx)?) {
+    if untranslated.is_some() && !path.real(ctx)? {
         return Ok(None);
     }
-    let Some((a, d)) = read(k, x, r)? else {
-        return Ok(None);
+    let original = density(&b, &k, e, false)?;
+    // An unweighted density over Q can use the variable-endpoint
+    // primitive directly. Otherwise try translating the integrand and
+    // all its guards to a real coordinate centered on the endpoint.
+    let mut half = half;
+    let mut untranslated = untranslated;
+    let (b, weight, a, d) = match (original, untranslated) {
+        (Some((weight @ Weight::Unit, a, d)), _) | (Some((weight, a, d)), None) => {
+            (b, weight, a, d)
+        }
+        (_, Some((origin, direction))) => {
+            let Some(reals) = ctx.registry().function("Reals") else {
+                return Ok(None);
+            };
+            let coordinate = ctx.fresh_symbol(
+                2,
+                SymbolOptions {
+                    domain: Some(ctx.construct(reals, &[])?),
+                    ..Default::default()
+                },
+            )?;
+            let translated =
+                verin_rewriting::substitute_exact(ctx, e, &[(x, b.add(&[coordinate, origin])?)])?;
+            let b = Builder {
+                variable: coordinate,
+                ..b
+            };
+            let Some((weight, a, d)) = density(&b, &k, translated, true)? else {
+                return Ok(None);
+            };
+            half = Some((Rational::ZERO, direction));
+            untranslated = None;
+            (b, weight, a, d)
+        }
+        _ => return Ok(None),
     };
+    let x = b.variable;
     if a.is_zero() {
         return Ok(Some(zero));
     }

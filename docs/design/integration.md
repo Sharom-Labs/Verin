@@ -124,7 +124,10 @@ including its bounds, so the call can be retried.
 
 If the fundamental theorem route cannot decide an automatic integral,
 a residue fallback handles rational functions over `ℚ` on the whole
-real line and on either half-line with a rational finite endpoint.
+real line and on either half-line. A proved real symbolic endpoint can
+be used if translating the density and its weight to that endpoint
+puts them in a supported contour class. This does not relax any of
+that contour's pole, branch, or tail conditions.
 Denominators are reduced
 before checking their poles; the routine does not assume a parameter sign
 or return an unmarked principal value.

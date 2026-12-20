@@ -66,6 +66,52 @@ fn residues_agree_with_independent_real_quadrature() {
 }
 
 #[test]
+#[ignore = "slow: certified real panels for a moving weighted ray"]
+fn weighted_rays_at_symbolic_endpoints_match_quadrature() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
+        let x = parse(ctx, "x");
+        let a = parse(ctx, "a");
+        let f = parse(ctx, "cos(2*x-2*a)/(1+(2*x-2*a)^2)^2");
+        let right = definite(ctx, f, "(a,∞)")?;
+        let left = definite(ctx, f, "(-∞,a)")?;
+        let reverse = definite(ctx, f, "(∞,a)")?;
+        for result in [right, left, reverse] {
+            assert!(
+                ctx.is_complete(result, Default::default())?,
+                "{}",
+                text(ctx, result)
+            );
+        }
+        let rat = |n| Rational::from_integer(Integer::from_i64(n));
+        // After translation the absolute density is at most 1/(16 t^4)
+        // beyond |t|=4, so each omitted tail contributes at most 1/3072.
+        let tail = rat(3072).reciprocal()?;
+        for origin in [-2, 3] {
+            let shifts = &[(a, parse(ctx, &origin.to_string()))];
+            let at = |e| ctx.substitute(e, shifts, Default::default());
+            let lambda = verin_rewriting::binder::abstract_body(ctx, at(f)?, &[x])?;
+            let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
+                unreachable!()
+            };
+            let r = enclosed(ctx, at(right)?)?;
+            assert!(r.add(&enclosed(ctx, at(reverse)?)?, 44)?.contains_zero());
+            for (answer, start, end) in [(right, origin, origin + 4), (left, origin - 4, origin)] {
+                let mut area = Ball::from_integer(&Integer::ZERO, 44)?;
+                for panel in start..end {
+                    let piece = integrate_real(ctx, body, &rat(panel), &rat(panel + 1), 30)?
+                        .expect("certified finite panel");
+                    area = area.add(&piece, 44)?;
+                }
+                let diff = area.subtract(&enclosed(ctx, at(answer)?)?, 44)?;
+                assert!(diff.enclosure().0 <= tail && diff.enclosure().1 >= tail.negate());
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: root isolation and certified panels for varying ray origins"]
 fn rational_keyholes_with_varying_endpoints_match_quadrature() {
     with_plain_ctx(|ctx| {
