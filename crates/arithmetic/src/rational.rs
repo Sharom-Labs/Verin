@@ -47,6 +47,36 @@ impl Rational {
         Ok(reduce(numerator, denominator, run)?)
     }
 
+    /// Reduces machine-sized parts before constructing any big integers.
+    /// A nonzero denominator may have either sign.
+    pub fn from_i128_ratio(
+        numerator: i128,
+        denominator: i128,
+    ) -> Result<Rational, ArithmeticError> {
+        if denominator == 0 {
+            return Err(ArithmeticError::DivisionByZero);
+        }
+        if numerator == 0 {
+            return Ok(Rational::ZERO);
+        }
+        let common =
+            crate::integer::binary_gcd(numerator.unsigned_abs(), denominator.unsigned_abs());
+        let top = numerator.unsigned_abs() / common;
+        let bottom = denominator.unsigned_abs() / common;
+        let numerator_negative = (numerator < 0) != (denominator < 0);
+        let integer = |negative: bool, value: u128| {
+            if let Ok(signed) = i128::try_from(value) {
+                Integer::from_i128(if negative { -signed } else { signed })
+            } else {
+                Integer::from_sign_magnitude(negative, crate::magnitude::from_u128(value))
+            }
+        };
+        Ok(Rational {
+            numerator: integer(numerator_negative, top),
+            denominator: integer(false, bottom),
+        })
+    }
+
     /// Builds a rational from parts already in lowest terms with a positive
     /// denominator.
     pub(crate) fn from_reduced_parts(numerator: Integer, denominator: Integer) -> Rational {

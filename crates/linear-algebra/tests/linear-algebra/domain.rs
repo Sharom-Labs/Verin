@@ -630,3 +630,31 @@ fn determinant_and_inverse_preserve_input_entry_domains() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: sparse symbolic inverse and independent cofactor check"]
+fn sparse_inverse_cancels_factors_but_keeps_the_full_determinant_guard() {
+    with_plain_ctx(|ctx| {
+        for expressions in [
+            [["1/2", "I", "0"], ["x", "2", "0"], ["0", "1", "(z+1)/3"]],
+            [["x+1", "I", "0"], ["0", "x+1", "0"], ["y", "1", "z+1"]],
+        ] {
+            let expressions = expressions.map(|row| row.map(str::to_owned).to_vec());
+            let (matrix, rows) = build(ctx, &expressions)?;
+            let result = inverse(ctx, matrix)?;
+            let det = expand(ctx, cofactor_determinant(ctx, &rows)?)?;
+            let NodeView::Guarded { conditions, .. } = ctx.view(result)? else {
+                panic!("symbolic inverse has no determinant guard");
+            };
+            assert_eq!(
+                conditions,
+                &[ctx.construct_builtin(BuiltinFunction::NotEqual, &[det, integer(ctx, 0)])?]
+            );
+            let identity: Vec<Vec<Expr>> = (0..3)
+                .map(|i| (0..3).map(|j| integer(ctx, i64::from(i == j))).collect())
+                .collect();
+            check_product(ctx, &rows, &entries(ctx, result)?, &identity, det)?;
+        }
+        Ok(())
+    });
+}
