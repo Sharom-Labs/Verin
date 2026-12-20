@@ -17,7 +17,8 @@ Expression
 ├── Condition                  relations, logic, quantifiers, Condition.true/false
 ├── SetExpression              any set: Reals, Interval, FiniteSet, ...
 │   ├── Interval               (approved 2026-12-19)
-│   └── FiniteSet              (approved 2026-12-19)
+│   ├── FiniteSet              (approved 2026-12-19)
+│   └── ImageSet               (approved 2026-12-19)
 ├── SequenceExpression         integer-indexed sequences
 ├── Matrix
 ├── Rule                       a pure rewrite rule
@@ -102,7 +103,7 @@ with the names Python's own sets use: `A.union(B)`, `A.intersection(B)`,
 `A.difference(B)`. An unevaluated result prints with a lowercase head,
 `union(A, B)`, like `sin(x)`; Python has no builtin of that name. No operators
 (`|`, `&`, `-`) on sets for now: `|` and `&` already mean "or" and "and" on
-conditions. `ImageSet` (and its bound-variable syntax) is still open.
+conditions. `ImageSet(element, t, where=condition)` is in [solving](solving.md).
 
 Finite sets can be read as `Expression.parse("FiniteSet(1, 2)")`. Membership
 proves inclusion when any member equals the candidate, and exclusion only
