@@ -211,6 +211,20 @@ fn gamma_recurrence_leaves_unproved_poles_alone() {
         assert_eq!(ctx.simplify(input, options.clone())?, parse(ctx, "1/3"));
         let unknown = parse(ctx, "gamma(x+1)/gamma(x)");
         assert_eq!(ctx.simplify(unknown, options)?, unknown);
+        // Selecting all methods must not turn an inapplicable rational
+        // normalization into an error or remove Gamma's potential poles.
+        for strategy in [SimplifyStrategy::Passes, SimplifyStrategy::Search] {
+            assert_eq!(
+                ctx.simplify(
+                    unknown,
+                    SimplifyOptions {
+                        strategy,
+                        ..Default::default()
+                    }
+                )?,
+                unknown,
+            );
+        }
         Ok(())
     });
 }
