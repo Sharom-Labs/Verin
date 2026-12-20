@@ -332,8 +332,25 @@ fn large_products_are_identical_on_any_number_of_threads() {
         )
         .unwrap()
     };
+    let wide = |alternating: bool| {
+        let terms = (0..24)
+            .flat_map(|x| (0..24).map(move |y| (x, y)))
+            .map(|(x, y)| {
+                let coefficient = if alternating && y % 2 != 0 {
+                    -i64::MAX
+                } else {
+                    i64::MAX
+                };
+                term(&[16_384 * x, y], coefficient)
+            })
+            .collect();
+        MultivariateIntegerPolynomial::new(2, LEX, terms).unwrap()
+    };
     let cases = [
         (p.clone(), q),
+        // Coefficients at the two edges exceed i128 with opposite signs;
+        // many intermediate coefficients cancel to zero.
+        (wide(false), wide(true)),
         (
             spaced(grid(&mut generator, 25, 23, 1)),
             spaced(grid(&mut generator, 31, 17, 1)),
