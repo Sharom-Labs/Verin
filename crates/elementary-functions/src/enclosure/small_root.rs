@@ -1,4 +1,4 @@
-//! Newton lifts for small odd roots of positive exact rationals.
+//! Newton lifts for small roots of positive exact rationals.
 
 use verin_arithmetic::{ArithmeticError, Ball, Integer};
 use verin_execution::Run;
@@ -51,13 +51,18 @@ fn split(root_bits: u64, degree: u32) -> u64 {
 }
 
 fn floor_root(n: &Integer, degree: u32, run: &Run) -> Result<Integer> {
-    if n.bit_length() <= 64 {
+    let length = n.bit_length();
+    let root_bits = length.div_ceil(u64::from(degree));
+    // A degree-16 prefix can still fit on the stack after k reaches
+    // zero. Do not recurse on the unchanged radicand in that case.
+    if length <= 64 || root_bits <= u64::from((degree - 2).ilog2() + 2) {
         let limbs = n.magnitude_limbs();
-        let word = *limbs.first().unwrap_or(&0);
-        let (mut lo, mut hi) = (0, 1u64 << n.bit_length().div_ceil(u64::from(degree)));
+        let word = u128::from(limbs.first().copied().unwrap_or(0))
+            | (u128::from(limbs.get(1).copied().unwrap_or(0)) << 64);
+        let (mut lo, mut hi) = (0, 1u64 << root_bits);
         while hi - lo > 1 {
             let m = (lo + hi) / 2;
-            if u128::from(m).pow(degree) <= u128::from(word) {
+            if u128::from(m).pow(degree) <= word {
                 lo = m;
             } else {
                 hi = m;
@@ -66,7 +71,7 @@ fn floor_root(n: &Integer, degree: u32, run: &Run) -> Result<Integer> {
         return Ok(Integer::from_u64(lo));
     }
     run.check()?;
-    let k = split(n.bit_length().div_ceil(u64::from(degree)), degree);
+    let k = split(root_bits, degree);
     let prefix = floor_root(
         &n.shift_right_toward_zero(u64::from(degree) * k),
         degree,
@@ -127,11 +132,15 @@ pub(crate) fn rational_power(ctx: &Ctx<'_>, args: &[Value]) -> std::result::Resu
         ));
     };
     let bits = super::precision(Some(bits))?;
-    let (Some(p), Some(q @ (3 | 5 | 7))) = (p.to_i64(), q.to_i64()) else {
+    let (Some(p), Some(q @ (3 | 4 | 5 | 7 | 8 | 16))) = (p.to_i64(), q.to_i64()) else {
         return Err(ArithmeticError::NotDetermined.into());
     };
+    // At moderate precision, taking one even root of the exact rational
+    // avoids several box operations. At higher precision the square-root
+    // chain is cheaper than lifting an entire degree-four or higher power.
     if !(512..=1 << 20).contains(&bits)
-        || !(1..=7).contains(&p.unsigned_abs())
+        || (q % 2 == 0 && bits > 1_024)
+        || !(1..=if q % 2 == 0 { 15 } else { 7 }).contains(&p.unsigned_abs())
         || n.signum() != 1
         || d.signum() != 1
         || n.bit_length().max(d.bit_length()) > 4096

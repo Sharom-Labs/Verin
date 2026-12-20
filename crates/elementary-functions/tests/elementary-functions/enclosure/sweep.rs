@@ -904,6 +904,9 @@ fn positive_binary_fractional_powers_bracket_the_exact_rational_power() {
         for (bits, p, q) in [
             (200, 3, 8),
             (850, -3, 8),
+            (850, 3, 8),
+            (850, 1, 4),
+            (850, 5, 16),
             (8_448, 3, 8),
             (8_448, -3, 8),
             (8_448, 1, 4),
