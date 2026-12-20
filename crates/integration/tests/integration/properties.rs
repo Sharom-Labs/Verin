@@ -1552,3 +1552,34 @@ fn real_logarithmic_modes_keep_the_absolute_branch() {
         Ok(())
     });
 }
+
+/// Several levels at each of two coprime factors must survive recombination.
+/// Both terms have rational primitives, independently of residue handling.
+#[test]
+#[ignore = "slow: exact differentiation at several pole multiplicities"]
+fn mixed_high_multiplicity_poles_differentiate_back() {
+    use crate::engine::*;
+    let mut random = Generator(0x82611);
+    with_plain_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        for (m, n) in [(3, 4), (4, 6), (6, 7)] {
+            let p = random.polynomial(2);
+            let q = random.polynomial(2);
+            let known = parse(ctx, &format!("({p})/(x^2+1)^{m} + ({q})/(x-2)^{n}"));
+            let input = ctx.force(ctx.derivative(known, x, Default::default())?)?;
+            let actual = integrate_with(ctx, input, "x", "hermite")?;
+            assert!(ctx.is_complete(actual, Default::default())?, "{m}, {n}");
+            let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+            assert_eq!(
+                check(
+                    ctx,
+                    &[Value::Expr(input), Value::Expr(x)],
+                    &Value::Expr(actual)
+                )?,
+                EvidenceLevel::VerinProved,
+                "{m}, {n}",
+            );
+        }
+        Ok(())
+    });
+}

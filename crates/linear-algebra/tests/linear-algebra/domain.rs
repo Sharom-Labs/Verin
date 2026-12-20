@@ -448,3 +448,57 @@ fn a_symbolic_cofactor_matrix_matches_individual_minors() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: specialize wide symbolic determinants at several exact points"]
+fn many_variable_determinants_commute_with_specialization() {
+    with_plain_ctx(|ctx| {
+        let n = 7;
+        let symbols: Vec<Vec<_>> = (0..n)
+            .map(|i| (0..n).map(|j| parse(ctx, &format!("d{i}_{j}"))).collect())
+            .collect();
+        let i = parse(ctx, "I");
+        let half = parse(ctx, "1/2");
+        let mut rows = symbols.clone();
+        // Non-uniform denominators, an imaginary coefficient and a variable
+        // occurring in two rows and columns all enter the expanded answer.
+        rows[0][0] = ctx.multiply(rows[0][0], half)?;
+        rows[2][4] = ctx.multiply(rows[2][4], i)?;
+        rows[4][5] = ctx.add(rows[4][5], symbols[3][2])?;
+        let symbolic = determinant(ctx, ctx.matrix(&rows, MatrixOptions::default())?)?;
+        let mut swapped = rows.clone();
+        swapped.swap(1, 4);
+        let reversed = determinant(ctx, ctx.matrix(&swapped, MatrixOptions::default())?)?;
+        assert_eq!(
+            residual(ctx, reversed, ctx.multiply(integer(ctx, -1), symbolic)?)?,
+            "0"
+        );
+        swapped[4] = swapped[1].clone();
+        let with_duplicate = determinant(ctx, ctx.matrix(&swapped, MatrixOptions::default())?)?;
+        assert_eq!(with_duplicate, integer(ctx, 0));
+        let mut random = Random(0xcafe_f00d);
+        for _ in 0..3 {
+            let point: Vec<_> = symbols
+                .iter()
+                .flatten()
+                .map(|&symbol| (symbol, integer(ctx, random.small())))
+                .collect();
+            let specialize = |e| {
+                ctx.force(ctx.substitute_exact(e, &point, SubstituteExactOptions::default())?)
+            };
+            let concrete = rows
+                .iter()
+                .map(|row| {
+                    row.iter()
+                        .map(|&entry| specialize(entry))
+                        .collect::<Result<Vec<_>, _>>()
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            // The concrete matrix fits the small exact domain and uses
+            // fraction-free elimination, not the wide polynomial route.
+            let expected = determinant(ctx, ctx.matrix(&concrete, MatrixOptions::default())?)?;
+            assert_eq!(residual(ctx, specialize(symbolic)?, expected)?, "0");
+        }
+        Ok(())
+    })
+}
