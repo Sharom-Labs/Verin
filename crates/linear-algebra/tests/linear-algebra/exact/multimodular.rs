@@ -352,3 +352,27 @@ fn solve_inverse_and_rank_observe_cancellation() {
         }
     }
 }
+
+#[test]
+#[ignore = "slow: exact large dense determinants and a singular first modular image"]
+fn dense_determinants_preserve_the_quotient_and_lifting_fallback() {
+    let run = run();
+    let n = 128;
+    for (diagonal, common) in [(12345_i64, 1_i64), (89, 1_048_575)] {
+        // A = diagonal*I + common*J. Its eigenvalues are diagonal
+        // (multiplicity n−1) and diagonal + n*common. In the second case
+        // the latter equals the lifting prime, but det(A) is nonzero.
+        let mut entries = vec![Integer::from_i64(common); n * n];
+        for i in 0..n {
+            entries[i * n + i] = Integer::from_i64(diagonal + common);
+        }
+        let (first, rest) = entries.split_at_mut(n);
+        first.swap_with_slice(&mut rest[..n]);
+        let diagonal_factor = Integer::from_i64(diagonal);
+        let mut expected = Integer::from_i64(-(diagonal + n as i64 * common));
+        for _ in 1..n {
+            expected = expected.multiply(&diagonal_factor, &run).unwrap();
+        }
+        assert_eq!(determinant(n, &entries, &run).unwrap(), expected);
+    }
+}

@@ -13,12 +13,13 @@
 
 use verin_execution::{Interrupt, Run, map_in_order};
 use verin_kernel::{Error, Integer};
-use verin_number_theory::{Modulus, is_prime_u64};
+use verin_number_theory::{Modulus, is_prime_u64, remainder_u64};
 
 use super::modular::ModularMatrix;
 
 mod blocked;
 mod crt;
+mod divisor;
 pub(crate) mod garner;
 pub(crate) mod pencil;
 mod rank;
@@ -45,9 +46,9 @@ const PRIME_BITS: u64 = 62;
 /// The determinant estimate is `primes · size³ / 3`.
 pub const PARALLEL_MINIMUM_MULTIPLICATIONS: u64 = 1 << 15;
 
-/// The number of primes the determinant of this matrix needs: their product
-/// exceeds twice Hadamard's bound `∏ ‖row‖₂`, so the symmetric residue is
-/// the determinant.
+/// An upper bound on the number of determinant primes: their product
+/// exceeds twice Hadamard's bound `∏ ‖row‖₂`. Finding a divisor of the
+/// determinant can lower the actual number needed.
 pub fn primes_needed(size: usize, entries: &[Integer], run: &Run) -> Result<usize, Error> {
     Ok(determinant_bound_bits(size, entries, run)?
         .div_ceil(determinant_prime_bits(size, entries))
@@ -143,7 +144,15 @@ pub fn determinant_with_threshold(
 ) -> Result<Integer, Error> {
     let prime_bits = determinant_prime_bits(size, entries);
     let use_panels = prime_bits == blocked::PRIME_BITS;
-    let bits = determinant_bound_bits(size, entries, run)?;
+    let mut bits = determinant_bound_bits(size, entries, run)?;
+    let divisor = if use_panels {
+        divisor::determinant_divisor(size, entries, bits - 1, run)?.unwrap_or(Integer::ONE)
+    } else {
+        Integer::ONE
+    };
+    // d >= 2^(bit_length(d) - 1), so |det/d| needs this many fewer bits.
+    bits -= divisor.bit_length() - 1;
+    let usable = |p| divisor == Integer::ONE || remainder_u64(&divisor, p) != 0;
     let primes = if use_panels {
         let count = bits.div_ceil(blocked::PRIME_BITS).max(1) as usize;
         let mut primes = Vec::with_capacity(count);
@@ -152,7 +161,7 @@ pub fn determinant_with_threshold(
             .step_by(2)
         {
             run.check()?;
-            if is_prime_u64(p) {
+            if is_prime_u64(p) && usable(p) {
                 primes.push(p);
                 if primes.len() == count {
                     break;
@@ -166,7 +175,7 @@ pub fn determinant_with_threshold(
         );
         primes
     } else {
-        select_primes(bits.div_ceil(PRIME_BITS).max(1) as usize, |_| true, run)?
+        select_primes(bits.div_ceil(PRIME_BITS).max(1) as usize, usable, run)?
     };
     let task = |_: usize, prime: &u64| {
         if use_panels {
@@ -182,7 +191,23 @@ pub fn determinant_with_threshold(
         map_in_order(run, &primes, task)?
     };
     let garner = Garner::new(&primes, run)?;
-    Ok(garner.reconstruct(|index| residues[index], run)?)
+    if divisor == Integer::ONE {
+        return Ok(garner.reconstruct(|index| residues[index], run)?);
+    }
+    let quotient_residues: Vec<_> = primes
+        .iter()
+        .zip(residues)
+        .map(|(&p, r)| {
+            let modulus = Modulus::new(p).expect("prime modulus");
+            let inverse = modulus
+                .inverse(remainder_u64(&divisor, p))
+                .expect("avoided primes dividing the divisor");
+            modulus.multiply(r, inverse)
+        })
+        .collect();
+    Ok(garner
+        .reconstruct(|index| quotient_residues[index], run)?
+        .multiply(&divisor, run)?)
 }
 
 fn sequentially(

@@ -433,7 +433,10 @@ pub const MULTIMODULAR_MINIMUM_SIZE: usize = 24;
 /// multi-modular method for large matrices).
 pub fn determinant(matrix: &RationalMatrix, run: &Run) -> Result<Rational, Error> {
     let (integers, scale) = clear_denominators(matrix, run)?;
-    let integer = if matrix.rows >= MULTIMODULAR_MINIMUM_SIZE {
+    // Row denominator clearing inflates the entries when scales are
+    // substantial, moving the Bareiss/CRT crossover earlier.
+    let scaled = matrix.rows >= 20 && scale.bit_length() > matrix.rows as u64;
+    let integer = if scaled || matrix.rows >= MULTIMODULAR_MINIMUM_SIZE {
         super::multimodular::determinant(matrix.rows, &integers, run)?
     } else {
         super::integer::determinant(matrix.rows, integers, run)?
