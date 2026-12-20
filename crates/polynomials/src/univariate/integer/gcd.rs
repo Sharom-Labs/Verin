@@ -47,10 +47,15 @@ impl IntegerPolynomial {
         let right = other.divide_coefficients(&right_content, run)?;
         let left_scale = exact_quotient(&left_content, &content, run)?;
         let right_scale = exact_quotient(&right_content, &content, run)?;
-        let primitive_gcd = primitive_gcd(&left, &right, run)?;
-        // self = content * left_scale * left and left = gcd * left_cofactor.
-        let left_cofactor = left.divide_exact(&primitive_gcd, run)?;
-        let right_cofactor = right.divide_exact(&primitive_gcd, run)?;
+        let (primitive_gcd, left_cofactor, right_cofactor) =
+            if let Some(answer) = super::packed_gcd::try_gcd(&left, &right, run)? {
+                answer
+            } else {
+                let gcd = primitive_gcd(&left, &right, run)?;
+                let left_cofactor = left.divide_exact(&gcd, run)?;
+                let right_cofactor = right.divide_exact(&gcd, run)?;
+                (gcd, left_cofactor, right_cofactor)
+            };
         Ok((
             primitive_gcd.scale(&content, run)?,
             left_cofactor.scale(&left_scale, run)?,

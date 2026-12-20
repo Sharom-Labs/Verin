@@ -12,6 +12,7 @@
 
 mod brown;
 mod coprime;
+mod dense_division;
 mod heuristic;
 pub(crate) mod modular;
 mod sparse;
@@ -281,6 +282,13 @@ fn primitive_gcd(
     // a proof from univariate images modulo a prime that the two are
     // coprime.
     let (used, grid) = size(left, right);
+    // A cheap fraction-free first step can settle dense inputs before
+    // paying for evaluation, interpolation, or sparse heap division.
+    if grid >= 1024
+        && let Some(result) = leading_cancellation(left, right, run)?
+    {
+        return Ok(result);
+    }
     if used >= MANY_VARIABLES || grid >= LARGE_GRID {
         let one = || {
             MultivariateIntegerPolynomial::constant(
@@ -303,6 +311,34 @@ fn primitive_gcd(
         return Ok(result);
     }
     brown::brown_gcd(left, right, run)
+}
+
+/// Try the first fraction-free remainder when the leading terms match.
+/// Every common divisor divides the difference. If its primitive part
+/// divides one input, it also divides the other and is necessarily maximal.
+fn leading_cancellation(
+    left: &MultivariateIntegerPolynomial,
+    right: &MultivariateIntegerPolynomial,
+    run: &Run,
+) -> Result<Option<Triple>, PolynomialError> {
+    if left.leading_term() != right.leading_term() {
+        return Ok(None);
+    }
+    let difference = left.subtract(right)?;
+    if difference.is_zero()
+        || difference.total_degree() >= left.total_degree().min(right.total_degree())
+    {
+        return Ok(None);
+    }
+    let content = difference.content(run)?;
+    let divisor = divide_coefficients(&difference, &content, run)?;
+    let Some(left_quotient) = dense_division::quotient(left, &divisor, run)? else {
+        return Ok(None);
+    };
+    let constant =
+        MultivariateIntegerPolynomial::constant(left.variable_count(), left.order(), content);
+    let right_quotient = left_quotient.subtract(&constant)?;
+    Ok(Some((divisor, left_quotient, right_quotient)))
 }
 
 /// The number of variables the inputs use and the size of the dense grid

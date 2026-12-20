@@ -394,3 +394,19 @@ fn modular_images_observe_host_cancellation() {
         );
     });
 }
+
+#[test]
+#[ignore = "slow: dense product and cofactor verification"]
+fn dense_gcd_keeps_both_cofactors_after_leading_cancellation() {
+    let run = run();
+    let sum = sparse(3, "2*x - 3*y + z - 1");
+    let mut common = Polynomial::constant(3, MonomialOrder::Lexicographic, Integer::ONE);
+    for _ in 0..7 {
+        common = common.multiply(&sum, &run).unwrap();
+    }
+    let a = common.add(&sparse(3, "z^3 - y + 5")).unwrap();
+    let b = a.add(&sparse(3, "-3")).unwrap();
+    let f = common.multiply(&a, &run).unwrap();
+    let g = common.multiply(&b, &run).unwrap();
+    assert_eq!(assert_gcd(&f, &g), (common, a, b));
+}
