@@ -965,6 +965,12 @@ not change ordinary rational powers or assume an unknown base is positive.
 A pulled-back exponential differential may have a constant multiplier
 outside the rational coefficient field, as in `2^log(x)/x` with multiplier
 `1/log(2)` and the usual domain of `log(x)`.
+For a mode with a polynomial exponent, the coefficient field may also
+contain a single `log(q)` with positive rational `q ≠ 1`: it is
+transcendental by Hermite–Lindemann. This makes the Risch image and any
+remainder exact without assuming algebraic independence of several
+constant logarithms. The leading degree and finite-pole arguments are
+unchanged after extending the constants.
 
 ### Non-elementarity
 

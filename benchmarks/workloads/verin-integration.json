@@ -417,6 +417,24 @@
     }
    },
    {
+    "id": "verin:integrate:risch-power-with-polynomial-rate",
+    "title": "A rational exponential mode over a constant logarithm",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::power_with_polynomial_rate"
+    },
+    "translation": "Clear the coefficient denominator and differentiate the recovered primitive.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:risch-sparse-rational-equation",
     "title": "Sparse high-degree Risch differential equation for a rational exponent",
     "source": {

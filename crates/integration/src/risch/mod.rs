@@ -4,6 +4,7 @@
 mod base;
 pub(crate) use base::reduce as reduce_exponential;
 mod change;
+mod constants;
 mod exponentials;
 mod negative;
 pub(crate) use negative::obstruction;
@@ -226,12 +227,18 @@ pub(crate) fn integrate(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<Expr>,
         if let Some(v) = solve(&b, e)? {
             return Ok(Some(v));
         }
-        match powers::normalize(&b, e)? {
-            Some(normalized) => match solve(&b, normalized)? {
-                Some(v) => Ok(Some(v)),
-                None => change::exponential_differential(&b, normalized),
-            },
-            None => Ok(None),
+        let normalized = powers::normalize(&b, e)?;
+        if let Some(normalized) = normalized {
+            if let Some(v) = solve(&b, normalized)? {
+                return Ok(Some(v));
+            }
+            if let Some(v) = change::exponential_differential(&b, normalized)? {
+                return Ok(Some(v));
+            }
+        }
+        match constants::polynomial_exponential(&b, normalized.unwrap_or(e))? {
+            tower::Decision::Elementary(v) => Ok(Some(v)),
+            _ => Ok(None),
         }
     };
     match solve_power() {
@@ -277,12 +284,19 @@ pub(crate) fn attempts(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Erro
             _ => nested::decide(&builder, e, &heads),
         }
     };
-    let decision = (|| match decide(*e)? {
-        tower::Decision::Unsupported => match powers::normalize(&builder, *e)? {
-            Some(normalized) => decide(normalized),
-            None => Ok(tower::Decision::Unsupported),
-        },
-        outcome => Ok(outcome),
+    let decision = (|| {
+        let direct = decide(*e)?;
+        if !matches!(direct, tower::Decision::Unsupported) {
+            return Ok(direct);
+        }
+        let normalized = powers::normalize(&builder, *e)?;
+        if let Some(normalized) = normalized {
+            let normalized_decision = decide(normalized)?;
+            if !matches!(normalized_decision, tower::Decision::Unsupported) {
+                return Ok(normalized_decision);
+            }
+        }
+        constants::polynomial_exponential(&builder, normalized.unwrap_or(*e))
     })();
     match decision {
         Ok(tower::Decision::NonElementary(reason)) => Ok(Value::List(vec![Value::List(vec![

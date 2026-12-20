@@ -218,6 +218,19 @@ fn power_in_logarithmic_coordinate(session: &Session<'_, '_>) -> Result<String, 
     )
 }
 
+fn power_with_polynomial_rate(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "Reals")?;
+    checked_primitive_with(
+        session,
+        x,
+        "(2*x*log(2)*(1+x^2)-2*x)*2^(x^2)/(1+x^2)^2",
+        IntegrateOptions {
+            method: IntegrateMethod::Risch,
+            ..Default::default()
+        },
+    )
+}
+
 fn sparse_rational_risch_equation(session: &Session<'_, '_>) -> Result<String, Error> {
     let x = declared(session.ctx(), "x", "Reals")?;
     checked_primitive_with(
@@ -862,6 +875,10 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         (
             "risch-power-in-logarithmic-coordinate",
             power_in_logarithmic_coordinate,
+        ),
+        (
+            "risch-power-with-polynomial-rate",
+            power_with_polynomial_rate,
         ),
         ("risch-high-order-normal-pole", high_order_risch_pole),
         (

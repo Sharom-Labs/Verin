@@ -515,7 +515,7 @@ int main(void) {
     /* A proof of non-elementarity is a search record on the held part. */
     verin_integrate_options_init(&integration);
     integration.method = VERIN_INTEGRATE_METHOD_RISCH;
-    const char* obstructions[] = {"x*exp(exp(x))", "1/(1+log(x)^13)"};
+    const char* obstructions[] = {"x*exp(exp(x))", "1/(1+log(x)^13)", "2^(x^2)"};
     for (size_t i = 0; i < sizeof(obstructions) / sizeof(obstructions[0]); ++i) {
         CHECK(verin_integrate(ctx, parse(ctx, obstructions[i]), x, &integration, &primitive) == VERIN_OK);
         verin_value* diagnostics = NULL;

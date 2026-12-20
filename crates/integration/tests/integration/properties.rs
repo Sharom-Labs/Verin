@@ -1484,6 +1484,10 @@ fn positive_variable_power_towers_differentiate_back() {
                 sources.push(format!("x^{}*{base}^(x^{degree})", degree - 1));
             }
             sources.push(format!("{base}^log(x+1)/(x+1)"));
+            sources.push(format!("(1+2*log({base})*x^2)*{base}^(x^2)"));
+            sources.push(format!(
+                "(2*x*log({base})*(1+x^2)-2*x)*{base}^(x^2)/(1+x^2)^2"
+            ));
         }
         for source in sources {
             let f = parse(ctx, &source);
