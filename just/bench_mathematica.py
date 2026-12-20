@@ -55,7 +55,8 @@ def wolfram_script(item: dict, warm: dict | None, verin_result: dict, reps: int,
     reference = ""
     if item.get("store_reference"):
         value = "Normal[r]" if item["check"] == "series" else "r"
-        reference = (f', "reference" -> If[TrueQ[ok], '
+        # Keep the independent answer even if Verin could not match it.
+        reference = (f', "reference" -> If[r =!= $Aborted && r =!= $Failed, '
                      f'ToString[{value}, InputForm, PageWidth -> Infinity], Null]')
     lines.append('verinEmit[<|"samples" -> samples, "ok" -> If[MissingQ[ok], ToString[ok], TrueQ[ok]], '
                  '"detail" -> StringTake[ToString[detail], UpTo[400]], "leaf_count" -> LeafCount[r]'
@@ -260,6 +261,49 @@ def workloads(options) -> None:
             store_references(rows, key, record)
 
 
+def real_workloads(options) -> None:
+    from mathematica_real_workloads import CASES, build_item
+
+    cases = [case for case in CASES if not options.only
+             or any(pattern in case["name"] or pattern == case["operation"] for pattern in options.only)]
+    if not cases:
+        raise SystemExit("no real workloads selected")
+    references = (json.loads(options.references.read_text(encoding="utf-8"))["answers"]
+                  if options.references else {})
+    if references and any(case["name"] not in references for case in cases):
+        raise SystemExit("a selected workload has no stored answer")
+    if options.executable:
+        with kernel.measurement(None if options.no_wait else options.load):
+            record = run_record(kernel.kernel_version())
+        record["verin_commit"] = options.revision
+    else:
+        _, record = comparison_setup("real-workloads")
+    plan = {"rounds": options.rounds, "reps": options.repeats, "warm": True}
+    rows = {}
+    with kernel.Session() as session:
+        for case in cases:
+            name = case["name"]
+            item = dict(build_item(case), store_reference=True)
+            row = run_pair(item, item, plan, options, session, executable=options.executable)
+            row.update(operation=case["operation"], source=case["source"])
+            if references:
+                # InputForm is intentionally a strict fixture comparison;
+                # the in-kernel check still compares mathematical answers.
+                row["stored_answer_matches"] = references[name] == row.get("mathematica_reference")
+                row["check"] = row["check"] is True and row["stored_answer_matches"]
+            if row["check"] is True:
+                row["ms_lost"] = (row["verin"]["seconds"] - row["mathematica"]["seconds"]) * 1000
+            rows[name] = row
+            options.output.write_text(json.dumps({"run": record, "workloads": rows}, indent=2) + "\n",
+                                      encoding="utf-8")
+            print(name, row.get("ms_lost", row["check_detail"] if "check_detail" in row else row["check"]),
+                  flush=True)
+    print("Checked ranking (Verin minus Mathematica, ms):")
+    for name, row in sorted(rows.items(), key=lambda entry: -entry[1].get("ms_lost", -float("inf"))):
+        if "ms_lost" in row:
+            print(f"{row['ms_lost']:+10.3f}  {name}")
+
+
 def main() -> None:
     global STORE
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -284,6 +328,19 @@ def main() -> None:
     table.add_argument("--store", type=Path, default=None, help="write here instead of the default store")
     table.add_argument("--store-references", action="store_true",
                        help="also write mathematica references into benchmarks/workloads/")
+    real = commands.add_parser("real-workloads", help="paired cases from the SymPy and Verin test suites")
+    real.add_argument("--output", type=Path, required=True, help="write local paired results here")
+    real.add_argument("--references", type=Path, help="check against stored Mathematica answers too")
+    real.add_argument("--only", action="append", default=[], help="match workload name or exact operation")
+    real.add_argument("--rounds", type=int, default=3)
+    real.add_argument("--repeats", type=int, default=5)
+    real.add_argument("--limit", type=float, default=60.0)
+    real.add_argument("--stop", type=float, default=60.0)
+    real.add_argument("--load", type=float, default=8.0)
+    real.add_argument("--no-wait", action="store_true")
+    real.add_argument("--verin-timeout", type=float, default=150.0)
+    real.add_argument("--executable", type=Path, help="compare a pinned sweep build")
+    real.add_argument("--revision", help="Verin revision of a pinned build")
     wall = commands.add_parser("wall-report", help="rank checked wall losses outside observed noise")
     wall.add_argument("--store", type=Path, help="results file with repeated wall samples")
     validate = commands.add_parser("validate", help="check the counters and timing boundary")
@@ -314,6 +371,12 @@ def main() -> None:
         print(json.dumps(result, indent=1))
     elif options.command == "workloads":
         workloads(options)
+    elif options.command == "real-workloads":
+        if bool(options.executable) != bool(options.revision):
+            parser.error("--executable and --revision must be supplied together")
+        if min(options.rounds, options.repeats) < 1:
+            parser.error("--rounds and --repeats must be positive")
+        real_workloads(options)
     else:
         sweeps(options)
 

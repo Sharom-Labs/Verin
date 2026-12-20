@@ -35,6 +35,19 @@ def basis(name, source, equations, variables, order="lexicographic"):
     return case(name, source, "groebner_basis", equations, variables.split(), order=order)
 
 
+def coloring(name, contradictory):
+    vertices = [f"x{i}" for i in range(1, 13)]
+    edges = [(1, 2), (2, 3), (1, 4), (1, 6), (1, 12), (2, 5), (2, 7), (3, 8), (3, 10),
+             (4, 11), (4, 9), (5, 6), (6, 7), (7, 8), (8, 9), (9, 10), (10, 11),
+             (11, 12), (5, 12), (5, 9), (6, 10), (7, 11), (8, 12)]
+    if contradictory:
+        edges.append((3, 4))
+    constraints = [f"{v}^3-1" for v in vertices]
+    constraints += [f"x{i}^2+x{i}*x{j}+x{j}^2" for i, j in edges]
+    return basis(name, "SymPy polys/tests/test_groebnertools.py::test_benchmark_coloring",
+                 constraints, " ".join(vertices))
+
+
 CASES = (
     series("exponential-of-cosine", f"{SERIES_TESTS}::test_exp2", "exp(cos(x))", 5),
     series("cosine-at-one", f"{SERIES_TESTS}::test_issue_5223", "cos(x)", 5, "1"),
@@ -44,6 +57,10 @@ CASES = (
     series("laurent-cosecant", f"{CORPUS}: calculus/series/functions.rs::laurent_series", "1/sin(x)", 3),
     series("logarithm-of-cosine", f"{CORPUS}: calculus/series/functions.rs::compositions", "log(cos(x))", 4),
     series("sine-of-sine", f"{CORPUS}: calculus/series/functions.rs::compositions", "sin(sin(x))", 3),
+    series("logarithm-of-cosine-160", f"{CORPUS}: calculus/series/functions.rs::compositions (raised order)",
+           "log(cos(x))", 160),
+    series("eighth-root-rational-160", f"{SERIES_TESTS}::test_issue_12578 (raised order)",
+           "(1-1/(x/2-1/(2*x))^4)^(1/8)", 160),
     limit("gruntz-8-4", f"{LIMIT_TESTS}::test_gruntz_evaluation_slow",
           "exp(exp(exp(x)/(1-1/x)))-exp(exp(exp(x)/(1-1/x-log(x)^(-log(x)))))"),
     limit("gruntz-8-18", f"{LIMIT_TESTS}::test_gruntz_evaluation_slow",
@@ -77,6 +94,11 @@ CASES = (
           ["x^2-1", "y^2-4"], "x y"),
     solve("inconsistent-fibre", f"{CORPUS}: solving/groebner.rs::an_inconsistent_system_has_no_solution",
           ["x*y-1", "x"], "x y"),
+    solve("degree-six-linear-lift", f"{CORPUS}: solving/groebner.rs::linear_lifting_does_not_require_a_new_minimal_polynomial",
+          ["a+2*b+2*c+2*d-1", "2*(b^2+c^2+d^2)+a^2-a", "2*(c*d+b*c+a*b)+b^2-b",
+           "2*(b*d+a*c)+b^2-c"], "a b c d"),
+    solve("minimal-polynomial-fibres", "SymPy polys/tests/test_groebnertools.py::_do_test_benchmark_minpoly (solve)",
+          ["x^3+x+1", "y^2+y+1", "(x+y)*z-(x^2+y)"], "x y z"),
     basis("eighth-degree-fglm", f"{GROEBNER_TESTS}::test_fglm", [
         "9*x^8+36*x^7-32*x^6-252*x^5-78*x^4+468*x^3+288*x^2-108*x+9",
         "-72*t*x^7-252*t*x^6+192*t*x^5+1260*t*x^4+312*t*x^3-404*t*x^2-576*t*x+108*t"
@@ -95,6 +117,10 @@ CASES = (
           ["x^4-x-1", "x^3*y-1"], "x y", "graded_reverse_lexicographic"),
     basis("rational-nonmonic", f"{CORPUS}: algebra/operations/groebner.rs::bases_in_each_order",
           ["x/2-y/3", "y^2-1"], "x y"),
+    basis("minimal-polynomial-lex", "SymPy polys/tests/test_groebnertools.py::_do_test_benchmark_minpoly",
+          ["x^3+x+1", "y^2+y+1", "(x+y)*z-(x^2+y)"], "x y z"),
+    coloring("graph-coloring-lex", False),
+    coloring("graph-coloring-contradiction", True),
 )
 
 ORDERS = {"lexicographic": "Lexicographic", "graded_lexicographic": "DegreeLexicographic",

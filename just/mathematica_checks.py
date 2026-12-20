@@ -19,6 +19,7 @@ measured calls. Each check is Wolfram code that reads the measured result
 - equal: the same value (limits).
 """
 
+import ast
 import json
 import re
 
@@ -77,15 +78,16 @@ def _quote(text: str) -> str:
 
 def _finite_set(result: str) -> str:
     result = result.replace('Expression.parse("FiniteSet")(', "FiniteSet(")
-    start = result.find("FiniteSet(")
-    if start < 0:
-        raise ValueError("no FiniteSet in the solution")
-    depth = 0
-    for index in range(start + len("FiniteSet"), len(result)):
-        depth += {"(": 1, ")": -1}.get(result[index], 0)
-        if depth == 0:
-            return result[start:index + 1]
-    raise ValueError("unbalanced solution")
+    try:
+        node = ast.parse(result, mode="eval").body
+    except SyntaxError as error:
+        raise ValueError("invalid solution code") from error
+    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+            and node.func.id == "solution" and len(node.args) == 3):
+        node = node.args[2]
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "FiniteSet":
+        return ast.get_source_segment(result, node)
+    raise ValueError("not a complete finite solution set")
 
 
 def check_code(kind: str, item: dict, verin: dict) -> str:
@@ -107,7 +109,7 @@ def check_code(kind: str, item: dict, verin: dict) -> str:
             listed = _solution_code(verin["result"])
             root_order = _VERIN_ROOT_ORDER if "verinIndexedRoot[" in listed else ""
             return (root_order + f"cs = Catch[ToExpression[{_quote(listed)}], verinRootOrderFailure]; "
-                    "ms = vs /. r; "
+                    "ms = (vs /. # &) /@ r; "
                     "ok = ListQ[cs] && ListQ[ms] && Dimensions[cs] === Dimensions[ms] && "
                     "AllTrue[Join[cs, ms], VectorQ[#, NumericQ] && Length[#] === Length[vs] &] && "
                     "Sort[Map[RootReduce, cs, {2}]] === Sort[Map[RootReduce, ms, {2}]]; "
