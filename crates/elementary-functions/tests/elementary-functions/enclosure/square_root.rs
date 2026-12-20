@@ -76,6 +76,24 @@ fn check_short_exact_square(bits: u64) {
     });
 }
 
+#[test]
+fn wide_real_root_is_exact_at_a_square_and_encloses_its_neighbors() {
+    with_ctx(|ctx| {
+        let mantissa = Integer::ONE.shift_left(159).add(&Integer::from_u64(35));
+        let root = Dyadic::from_parts(mantissa, -157)?;
+        let square = root.multiply(&root, ctx.run())?;
+        let id = ctx.registry().function("sqrt").unwrap();
+        let input = Region::real(Ball::from_dyadic(square.clone()));
+        let image = enclose(ctx, id, &[input], BITS)?;
+        assert_eq!(image.real, Ball::from_dyadic(root));
+        let gap = Dyadic::power_of_two(-320);
+        for x in [square.subtract(&gap)?, square.add(&gap)?] {
+            reference_real_root_at(ctx, x, Dyadic::ZERO, BITS)?;
+        }
+        Ok(())
+    });
+}
+
 fn check_complex_square_root(bits: u64, a: i64, b: i64) {
     with_ctx(|ctx| {
         let input = Region::exact(ctx, &rational(ctx, a, 4), &rational(ctx, b, 8));

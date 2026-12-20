@@ -11,51 +11,48 @@ use super::intervals::{is_real, lower, positive, root_input, square, upper};
 
 pub(super) const THRESHOLD: u64 = 2_048;
 
-/// Floor sqrt and exactness. Seed from the upper half of the radicand, then
-/// use one full-size Newton correction and (at most) one decrement.
+/// Floor sqrt and exactness, obtained from the exact remainder.
 pub(super) fn floor_root(n: &Integer, run: &Run) -> Result<(Integer, bool)> {
+    let (root, remainder) = root_remainder(n, run)?;
+    Ok((root, remainder.is_zero()))
+}
+
+/// Keep the low `bits` of a nonnegative radicand without constructing
+/// and subtracting a copy of the complementary high part.
+fn low_bits(n: &Integer, bits: u64) -> Integer {
+    let limbs = n.magnitude_limbs();
+    let full = (bits / 64) as usize;
+    let top = bits % 64;
+    let mut low = limbs[..full].to_vec();
+    if top != 0 {
+        low.push(limbs[full] & ((1 << top) - 1));
+    }
+    Integer::from_sign_and_limbs(false, low)
+}
+
+fn root_remainder(n: &Integer, run: &Run) -> Result<(Integer, Integer)> {
     let length = n.bit_length();
     if length <= 128 {
-        let root = if let Some(word) = n.to_i64() {
-            let root = word.isqrt();
-            return Ok((Integer::from_i64(root), root * root == word));
-        } else {
-            let limbs = n.magnitude_limbs();
-            let value = u128::from(limbs[0]) | (u128::from(*limbs.get(1).unwrap_or(&0)) << 64);
-            let root = value.isqrt();
-            (Integer::from_u64(root as u64), root * root == value)
-        };
-        return Ok(root);
+        let limbs = n.magnitude_limbs();
+        let value = u128::from(limbs.first().copied().unwrap_or(0))
+            | (u128::from(limbs.get(1).copied().unwrap_or(0)) << 64);
+        let root = value.isqrt();
+        return Ok((
+            Integer::from_u64(root as u64),
+            Integer::from_i128((value - root * root) as i128),
+        ));
     }
     run.check()?;
-    let root_bits = length.div_ceil(2);
-    let k = root_bits / 2;
-    let high = n.shift_right_toward_zero(2 * k);
-    let (seed, _) = floor_root(&high, run)?;
-    let high = seed.add(&Integer::ONE);
-    let x = high.shift_left(k);
-    // sqrt(n) < x <= sqrt(n) + 2^k. The exact Newton iterate has
-    // excess (x - sqrt(n))²/(2x) < 1 since 2x > 2^root_bits >= 2^(2k).
-    // Computing x + floor((n-x²)/(2x)) is its exact floor, and only
-    // divides a correction with at most about 1.5*root_bits bits.
-    // 2x has a known power-of-two factor. Strip it from both operands
-    // before dividing; the low bits of n are part of the remainder.
-    let shift = k + 1;
-    let upper = n.shift_right_toward_zero(shift);
-    let lower = n.subtract(&upper.shift_left(shift));
-    let deficit = upper.subtract(&high.multiply(&high, run)?.shift_left(k - 1));
-    let (correction, remainder) = deficit.divide_floor(&high, run)?;
-    let remainder = remainder.shift_left(shift).add(&lower);
-    let y = x.add(&correction);
-    // Since deficit = 2x*correction + remainder, n - y² is just
-    // remainder - correction². Square only the short correction.
-    let correction_square = correction.multiply(&correction, run)?;
-    if correction_square > remainder {
-        let exact = remainder.add(&y.shift_left(1)) == correction_square.add(&Integer::ONE);
-        Ok((y.subtract(&Integer::ONE), exact))
-    } else {
-        Ok((y, correction_square == remainder))
-    }
+    let k = lift_bits(length);
+    let (s, r) = root_remainder(&n.shift_right_toward_zero(2 * k), run)?;
+    // For B=2^k, n=(s²+r)B²+low. Reuse r instead of rebuilding s².
+    // For the Newton lift from sB, the quotient divides rB²+low by
+    // 2sB. Strip the power of two; discarded bits belong to the remainder.
+    let low = low_bits(n, 2 * k);
+    let dividend = r.shift_left(k - 1).add(&low.shift_right_toward_zero(k + 1));
+    let (q, rem) = dividend.divide_floor(&s, run)?;
+    let residual = rem.shift_left(k + 1).add(&low_bits(n, k + 1));
+    finish_lift(&s, q, residual, k, run)
 }
 
 /// One stack lift beyond the native square root. Splitting a radicand
@@ -104,8 +101,20 @@ fn shifted_root(word: u64, shift: u64, run: &Run) -> Result<(Integer, Integer)> 
     // overestimates sqrt(n) by <1. The single possible excess is
     // detected by n-y² = 2B·rem - q², where rem = (rB/2) mod s.
     let (q, rem) = r.shift_left(k - 1).divide_floor(&s, run)?;
-    let y = append_correction(&s, &q, k);
-    let residual = rem.shift_left(k + 1).subtract(&q.multiply(&q, run)?);
+    finish_lift(&s, q, rem.shift_left(k + 1), k, run)
+}
+
+/// The Newton iterate from sB exceeds sqrt(n) by less than one unit:
+/// sqrt(n)-sB < B and 2sB >= B². Flooring can overshoot by only one.
+fn finish_lift(
+    seed: &Integer,
+    q: Integer,
+    residual: Integer,
+    k: u64,
+    run: &Run,
+) -> Result<(Integer, Integer)> {
+    let y = append_correction(seed, &q, k);
+    let residual = residual.subtract(&q.multiply(&q, run)?);
     if residual.is_negative() {
         let remainder = residual.add(&y.shift_left(1)).subtract(&Integer::ONE);
         Ok((y.subtract(&Integer::ONE), remainder))
