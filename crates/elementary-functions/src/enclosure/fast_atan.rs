@@ -182,7 +182,11 @@ fn slope(n: &Ball, d: &Ball, precision: u64, run: &Run) -> Result<Ball> {
     {
         return Ok(angle);
     }
-    atan(&n.divide(d, precision, run)?, precision, run)
+    atan(
+        &super::fast_quotient::divide_ball(n, d, precision, run)?,
+        precision,
+        run,
+    )
 }
 
 pub(super) fn angle(y: &Ball, x: &Ball, precision: u64, run: &Run) -> Result<Ball> {

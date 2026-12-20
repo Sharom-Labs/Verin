@@ -232,6 +232,32 @@ impl<'c, 'w> Enclosures<'c, 'w> {
         Some(hook(self.ctx, &[bits, a, b, c, d]).and_then(decode_result))
     }
 
+    /// Try the runtime small-degree root on a positive exact rational.
+    pub(crate) fn rational_power(
+        &self,
+        base: &Rational,
+        exponent: &Rational,
+        precision: u64,
+    ) -> Option<Result<ComplexBox, Error>> {
+        let key = self
+            .ctx
+            .registry()
+            .property_key("rational_power_enclosure")?;
+        let PropertyValue::Native(hook) = self.ctx.property(BuiltinFunction::Power.id(), key)?
+        else {
+            return None;
+        };
+        let bits = Value::Integer(Integer::from_u64(precision));
+        let [n, d, p, q] = [
+            base.numerator(),
+            base.denominator(),
+            exponent.numerator(),
+            exponent.denominator(),
+        ]
+        .map(|x| Value::Integer(x.clone()));
+        Some(hook(self.ctx, &[bits, n, d, p, q]).and_then(decode_result))
+    }
+
     /// `function(arguments)` on boxes through its hook.
     pub(crate) fn call(
         &self,

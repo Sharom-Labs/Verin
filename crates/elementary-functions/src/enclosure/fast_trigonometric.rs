@@ -66,15 +66,24 @@ pub(super) fn evaluate(x: &Ball, precision: u64, run: &Run) -> Result<(Ball, Bal
 pub(super) fn burst_pair(t: &Integer, scale: u64, run: &Run) -> Result<(Integer, Integer, u64)> {
     const EXTRA: u64 = 12;
     let work = scale + EXTRA;
-    let (mut sin, mut cos) = (Integer::ZERO, power_of_two(work));
+    let unit = power_of_two(work);
+    let (mut sin, mut cos) = (Integer::ZERO, unit.clone());
     let mut error = 0u64;
     for (p, d) in super::dyadic_series::Chunks::new(&t.abs(), scale) {
         let (s, c) = split_pair(&p, d, work, run)?;
-        let a = cos.multiply(&c, run)?;
-        let b = sin.multiply(&s, run)?;
-        let cross = cos.add(&sin).multiply(&c.add(&s), run)?;
-        sin = shift_right(&cross.subtract(&a).subtract(&b), work);
-        cos = shift_right(&a.subtract(&b), work);
+        if error == 0 {
+            (sin, cos) = (s, c);
+        } else {
+            // Rotate by 1 + (c - 1) + i*s. Multiply only by the small
+            // components that differ from the identity. Translating by an
+            // exact grid point does not enlarge either truncation bound.
+            let delta = c.subtract(&unit);
+            let a = cos.multiply(&delta, run)?;
+            let b = sin.multiply(&s, run)?;
+            let cross = cos.add(&sin).multiply(&delta.add(&s), run)?;
+            sin = sin.add(&shift_right(&cross.subtract(&a).subtract(&b), work));
+            cos = cos.add(&shift_right(&a.subtract(&b), work));
+        }
         // An exact rotation preserves Euclidean error. The rounded
         // rotation has Euclidean error < 3 units, applied to a vector
         // of norm < 2 (the accumulated error is < 8*18 units).

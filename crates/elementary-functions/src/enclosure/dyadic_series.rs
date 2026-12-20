@@ -24,7 +24,12 @@ struct Series<'a, F> {
 }
 
 impl<F> Series<'_, F> {
-    fn split<const N: usize>(&self, a: u64, b: u64, run: &Run) -> Result<Split<N>>
+    fn split<const N: usize, const PRODUCT: bool>(
+        &self,
+        a: u64,
+        b: u64,
+        run: &Run,
+    ) -> Result<Split<N>>
     where
         F: Fn(u64) -> (u64, [u64; N]),
     {
@@ -39,15 +44,21 @@ impl<F> Series<'_, F> {
                 }
             });
             return Ok(Split {
-                p: self.numerator.clone(),
+                p: if PRODUCT {
+                    self.numerator.clone()
+                } else {
+                    Integer::ZERO
+                },
                 q,
                 sums,
             });
         }
         run.check()?;
         let mid = a + (b - a) / 2;
-        let left = self.split(a, mid, run)?;
-        let right = self.split(mid, b, run)?;
+        // p is needed to extend a split as a left child, but at the
+        // root and down its right spine only the sums and q are used.
+        let left = self.split::<N, true>(a, mid, run)?;
+        let right = self.split::<N, PRODUCT>(mid, b, run)?;
         let mut sums = std::array::from_fn(|_| Integer::ZERO);
         for (i, sum) in sums.iter_mut().enumerate() {
             *sum = left.sums[i]
@@ -56,7 +67,11 @@ impl<F> Series<'_, F> {
                 .add(&left.p.multiply(&right.sums[i], run)?);
         }
         Ok(Split {
-            p: left.p.multiply(&right.p, run)?,
+            p: if PRODUCT {
+                left.p.multiply(&right.p, run)?
+            } else {
+                Integer::ZERO
+            },
             q: left.q.multiply(&right.q, run)?,
             sums,
         })
@@ -80,7 +95,7 @@ pub(super) fn sums<const N: usize>(
         denominator_bits: ratio.1,
         factors,
     };
-    let value = series.split(0, terms, run)?;
+    let value = series.split::<N, false>(0, terms, run)?;
     let mut sums = std::array::from_fn(|_| Integer::ZERO);
     for ((sum, numerator), (lead, shift)) in sums.iter_mut().zip(value.sums).zip(leads) {
         let sh = terms * ratio.1 + shift;

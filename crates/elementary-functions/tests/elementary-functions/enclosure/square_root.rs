@@ -57,8 +57,15 @@ fn wide_square_root_of_a_short_dyadic_square_is_exact() {
         let root = Dyadic::from_parts(Integer::from_i64((1 << 27) + 1), -34)?;
         let square = root.multiply(&root, ctx.run())?;
         let id = ctx.registry().function("sqrt").unwrap();
-        let image = enclose(ctx, id, &[Region::real(Ball::from_dyadic(square))], 3340)?;
-        assert_eq!(image.real, Ball::from_dyadic(root));
+        for bits in [3_340, 36_000] {
+            let image = enclose(
+                ctx,
+                id,
+                &[Region::real(Ball::from_dyadic(square.clone()))],
+                bits,
+            )?;
+            assert_eq!(image.real, Ball::from_dyadic(root.clone()));
+        }
         Ok(())
     });
 }
@@ -106,4 +113,9 @@ fn short_complex_square_root_encloses_both_principal_components() {
     for (a, b) in [(-5, -3), (-5, 3), (0, -3), (5, -3), (5, 3), (6, 12)] {
         check_complex_square_root(61, a, b);
     }
+}
+
+#[test]
+fn very_wide_complex_square_root_bounds_both_components() {
+    check_complex_square_root(36_000, 5, 3);
 }

@@ -105,13 +105,22 @@ fn point(m: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
 pub(super) fn burst(t: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)> {
     const GUARD: u64 = 12;
     let work = scale + GUARD;
-    let mut product = power_of_two(work);
+    let unit = power_of_two(work);
+    let mut product = unit.clone();
     let mut error = 0u64;
     for (p, d) in super::dyadic_series::Chunks::new(t, scale) {
         let terms = taylor_length(d - bits(&p), work + 1);
         let factor =
             super::dyadic_series::sum(terms, (&p, d), (&Integer::ONE, 0), |j| j + 1, work, run)?;
-        product = shift_right(&product.multiply(&factor, run)?, work);
+        // A later factor is 1 plus a small correction. Strip the exact
+        // identity before multiplying (also for factors just below one,
+        // whose raw mantissas start with a long run of ones).
+        if error == 0 {
+            product = factor;
+        } else {
+            let delta = factor.subtract(&unit);
+            product = product.add(&shift_right(&product.multiply(&delta, run)?, work));
+        }
         // The factor's tail and truncation together cost <= 2 units.
         // Exact prefix exponentials are < e, and the approximate ones
         // stay < 4: the bound below stays below 512 units in at most 18

@@ -138,6 +138,12 @@ fn construct_notation(
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     let key = builder.property_key(ENCLOSURE);
     let point = builder.property_key(POINT_ENCLOSURE);
+    let rational_power = builder.property_key("rational_power_enclosure");
+    builder.function_property(
+        BuiltinFunction::Power.id(),
+        rational_power,
+        PropertyValue::Native(enclosure::small_root::rational_power),
+    )?;
     let total = builder.property_key(TOTAL);
     let constant = builder.property_key("constant_enclosure");
     type Entry = (
