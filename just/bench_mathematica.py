@@ -133,7 +133,9 @@ def load_store() -> dict:
 
 def save_store(store: dict) -> None:
     STORE.parent.mkdir(parents=True, exist_ok=True)
-    STORE.write_text(json.dumps(store, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    pending = STORE.with_name(STORE.name + ".tmp")
+    pending.write_text(json.dumps(store, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    pending.replace(STORE)
 
 
 def machine() -> str:
@@ -269,7 +271,7 @@ def main() -> None:
     STORE = getattr(options, "store", None) or STORE
     if options.command == "report":
         from mathematica_report import ranked_gaps, report
-        print((ranked_gaps if options.ranked else report)(load_store()))
+        print((ranked_gaps if options.ranked else report)(load_store()), end="")
         return
     # The lock covers the entire run, even across different worktrees.
     with machine_lock("mathematica"):
