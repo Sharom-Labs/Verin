@@ -6,6 +6,7 @@ mod division;
 mod evaluation;
 mod gcd;
 mod kronecker;
+mod packed_gcd;
 mod rows;
 mod square_free;
 

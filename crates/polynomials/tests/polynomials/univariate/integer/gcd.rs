@@ -124,3 +124,27 @@ fn sweep_gcds() {
         }
     }
 }
+
+#[test]
+fn dense_gcd_rejects_extra_common_factors_in_a_prime_image() {
+    let _test = verin_test_support::start();
+    let run = run();
+    let mut generator = Generator::new(192);
+    let common = generator.small_polynomial_of_degree(37, 12);
+    let a = generator.small_polynomial_of_degree(44, 6);
+    // The cofactors are coprime in Q[x], but coincide in the small prime image.
+    let b = a.add(&polynomial(&[8191]));
+    let f = common.multiply(&a, &run).unwrap();
+    let g = common.multiply(&b, &run).unwrap();
+    let (divisor, left, right) = f.gcd(&g, &run).unwrap();
+    assert_eq!(divisor.multiply(&left, &run).unwrap(), f);
+    assert_eq!(divisor.multiply(&right, &run).unwrap(), g);
+    assert_eq!(
+        divisor.primitive_part(&run).unwrap(),
+        if common.leading_coefficient().is_negative() {
+            common.primitive_part(&run).unwrap().negate()
+        } else {
+            common.primitive_part(&run).unwrap()
+        }
+    );
+}

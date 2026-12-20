@@ -10,6 +10,7 @@
 pub(crate) mod binomial;
 mod factoring;
 pub(crate) mod hermite;
+mod linear_poles;
 pub(crate) mod logarithm;
 pub(crate) mod quadratic;
 

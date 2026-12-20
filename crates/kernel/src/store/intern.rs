@@ -76,6 +76,40 @@ impl InternTable {
         find_in(shard.get(&key)?, &matches)
     }
 
+    /// Searches and publishes under a single shard lock. `insert` must not
+    /// call back into the intern table.
+    pub(crate) fn find_or_insert<E>(
+        &self,
+        key: u64,
+        matches: impl Fn(u32) -> bool,
+        insert: impl FnOnce() -> Result<u32, E>,
+    ) -> Result<u32, E> {
+        use std::collections::hash_map::Entry;
+        match self.shard(key).entry(key) {
+            Entry::Vacant(entry) => {
+                let index = insert()?;
+                entry.insert(Bucket::One(index));
+                Ok(index)
+            }
+            Entry::Occupied(mut entry) => {
+                if let Some(found) = find_in(entry.get(), &matches) {
+                    return Ok(found);
+                }
+                let index = insert()?;
+                match entry.get_mut() {
+                    bucket @ Bucket::One(_) => {
+                        let Bucket::One(existing) = *bucket else {
+                            unreachable!()
+                        };
+                        *bucket = Bucket::Many(vec![existing, index]);
+                    }
+                    Bucket::Many(indices) => indices.push(index),
+                }
+                Ok(index)
+            }
+        }
+    }
+
     /// The matching index, or a vacant entry that keeps the shard locked
     /// until the caller stores the node and records its index.
     pub(crate) fn entry(&self, key: u64, matches: impl Fn(u32) -> bool) -> Entry<'_> {
