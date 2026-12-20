@@ -476,21 +476,24 @@ fn solve_numbers(
                 entries.swap(k * columns + c, found * columns + c);
             }
         }
-        let pivot = entries[k * columns + k].clone();
+        let (earlier, rest) = entries.split_at_mut(k * columns);
+        let (pivot_row, later) = rest.split_at_mut(columns);
+        let pivot = pivot_row[k].clone();
         let divide = !previous.is_one();
         let unit_pivot = pivot.is_one();
+        let unchanged_scale = pivot == previous;
         let mut division = Division::new(&previous);
-        for row in 0..n {
-            if row == k {
-                continue;
-            }
+        for row in earlier
+            .chunks_exact_mut(columns)
+            .chain(later.chunks_exact_mut(columns))
+        {
             run.check()?;
-            let left = entries[row * columns + k].clone();
-            for c in (k + 1)..columns {
-                let above = &entries[k * columns + c];
-                let entry = &entries[row * columns + c];
-                let subtract = !left.is_zero() && !above.is_zero();
-                if !subtract && (entry.is_zero() || pivot == previous) {
+            let (prefix, tail) = row.split_at_mut(k + 1);
+            let left = &prefix[k];
+            let left_nonzero = !left.is_zero();
+            for (entry, above) in tail.iter_mut().zip(&pivot_row[k + 1..]) {
+                let subtract = left_nonzero && !above.is_zero();
+                if !subtract && (entry.is_zero() || unchanged_scale) {
                     continue;
                 }
                 let top = if unit_pivot {
@@ -503,7 +506,7 @@ fn solve_numbers(
                 } else {
                     top
                 };
-                entries[row * columns + c] = if divide {
+                *entry = if divide {
                     division.divide_exact(&top, run)?.ok_or_else(not_exact)?
                 } else {
                     top

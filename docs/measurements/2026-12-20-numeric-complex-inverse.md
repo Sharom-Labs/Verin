@@ -34,3 +34,10 @@ exactly on inverse A–D. Relative to `d93477d5`, inverse C went from
 used 269,976 instructions and 28.00 µs. The remaining instruction
 difference is +0.31%; the A, B and D instruction controls changed by less
 than 0.5%.
+
+Traversing the numeric pivot and destination row tails as slices removes
+per-entry indexing and repeated tests on the same pivots. A fresh A/B with
+the same three-round protocol measured inverse C at 270,877 → 269,375
+instructions (Mathematica: 270,085) and 18.67 → 18.69 µs (Mathematica:
+25.00 µs). This is instruction parity within the run-to-run spread, not
+strong evidence of an instruction lead. All inverse answers remained exact.
