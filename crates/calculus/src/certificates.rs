@@ -142,7 +142,7 @@ fn record(
     ) else {
         return Ok(());
     };
-    let claim = ctx.construct_builtin(BuiltinFunction::Tuple, &payload)?;
+    let claim = ctx.claim_call(BuiltinFunction::Tuple, &payload)?;
     ctx.record(|| Step {
         operation,
         inputs: inputs.to_vec(),

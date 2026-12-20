@@ -51,8 +51,8 @@ pub(crate) use variable::refuted_exactly;
 
 use super::{Checks, DEGREE_COUNT, POLYNOMIAL_IDENTITY, SYLVESTER_DETERMINANTS};
 use crate::certificate::{
-    DEGREE, DISCRIMINANT, EXPANSION, FACTORIZATION, GCD_COFACTORS, PSEUDO_DIVISION, RESULTANT,
-    SUBRESULTANT_SEQUENCE,
+    CANCELLATION, DEGREE, DISCRIMINANT, EXPANSION, FACTORIZATION, GCD_COFACTORS, PSEUDO_DIVISION,
+    RESULTANT, SUBRESULTANT_SEQUENCE,
 };
 
 /// The extracted order check; the adapter attests actual coefficient nonvanishing.
@@ -94,6 +94,7 @@ pub(crate) const CHECKS: Checks = Checks {
             Some(|ctx, c| check_discriminant_payload(ctx, &c.payload)),
         ),
         (EXPANSION, Some(check_identity_certificate)),
+        (CANCELLATION, Some(check_identity_certificate)),
         (FACTORIZATION, Some(check_factorization_certificate)),
         (
             GCD_COFACTORS,

@@ -69,7 +69,7 @@ fn compose(ctx: &Ctx<'_>, args: &[Value], variable: Option<Expr>) -> Result<Valu
         for g in lifts {
             payload.push(lambda_of(ctx, &g)?);
         }
-        let claim = ctx.construct_builtin(BuiltinFunction::Tuple, &payload)?;
+        let claim = ctx.claim_call(BuiltinFunction::Tuple, &payload)?;
         let mut cites = vec![RuleTheorem(
             "Verin.Rules.minimalPolynomialCertificate".into(),
         )];

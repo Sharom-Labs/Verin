@@ -130,7 +130,7 @@ fn record(
         }
         payload.push(tuple(&tuples)?);
     }
-    let claim = tuple(&[polynomials, variables, basis])?;
+    let claim = ctx.claim_call(BuiltinFunction::Tuple, &[polynomials, variables, basis])?;
     crate::certificates::record_step(
         ctx,
         OPERATION,

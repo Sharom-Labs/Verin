@@ -8,7 +8,7 @@ use crate::checkers::polynomial::groebner::{
     terms::{Order, Terms, coprime, divides, s_polynomial},
 };
 use std::fmt::Write;
-use verin_kernel::{Certificate, Ctx, Error, Expr, NodeView, Rational};
+use verin_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, NodeView, Rational};
 use verin_lean::LeanClaim;
 
 fn exponent(d: &[u32]) -> String {
@@ -275,7 +275,8 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
         [p, f, v, o, g, rows, r, q]
             if kind(crate::checkers::polynomial::groebner::IDEAL_MEMBERSHIP) =>
         {
-            binds(ctx, c, &[p, f, v, r])?;
+            // The boolean is checked against the independently read remainder
+            // below, before stating membership or nonmembership in Lean.
             (f, v, o, g, Some(rows), Some((p, r, q)))
         }
         _ => {
@@ -419,7 +420,17 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
         sc.basis(&fs, &rows)?;
     }
     if let Some((p, r, q)) = div {
-        let (p, r, q) = (read(p)?, read(r)?, many(q)?);
+        let remainder = read(r)?;
+        if rows.is_some() {
+            let head = if remainder.is_zero() {
+                BuiltinFunction::True
+            } else {
+                BuiltinFunction::False
+            };
+            let answer = ctx.construct_builtin(head, &[])?;
+            binds(ctx, c, &[p, f, v, r, answer])?;
+        }
+        let (p, r, q) = (read(p)?, remainder, many(q)?);
         if q.len() != sc.basis.len() {
             return Err(unsupported("wrong quotient count"));
         }

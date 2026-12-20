@@ -7,8 +7,8 @@
 //! each `log x` needs `x ≠ 0`, each `tan x` needs `cos x ≠ 0`, and
 //! every guard must hold. Two statement forms:
 //!
-//! - **Identity** (`expansion`, `factorization`, `simplify`: the two sides are equal
-//!   partial values): `(L ↔ R) ∧ (L₁ → … → Lₙ → left = right)`, where `L`
+//! - **Identity** (`expansion`, `factorization`, `cancellation`, and rewrite
+//!   chains: the two sides are equal partial values): `(L ↔ R) ∧ (L₁ → … → Lₙ → left = right)`, where `L`
 //!   and `R` are the conjunctions of the sides' definedness conditions;
 //!   just `left = right` when neither side has any.
 //! - **Claim** (a certificate's claim `G ⊢ left = right`, as
@@ -69,7 +69,8 @@ pub(crate) fn identity_tactic() -> String {
 pub(crate) fn conditions_tactic() -> String {
     format!(
         "first | assumption | (simp_all only [mul_ne_zero_iff, Complex.ofReal_ne_zero]; first | done | grind) \
-         | grind | (simp only [{POWERS}, {REAL_CASTS}] at *; grind) \
+         | grind | (simp_all [Verin.Rules.PowerDefined]; done) \
+         | (simp only [{POWERS}, {REAL_CASTS}] at *; grind) \
          | (norm_num at *; grind)"
     )
 }

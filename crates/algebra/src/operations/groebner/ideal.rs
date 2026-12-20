@@ -156,17 +156,22 @@ pub(crate) fn is_zero_dimensional_operation(
             tuple(&elements)?,
             cofactors,
         ];
-        // The payload proves the basis; the answer read from it is not
-        // part of what the certificate checker checks, so the claim is the
-        // basis (B9 in docs/design/checker-extraction.md).
-        let claim = tuple(&[payload[0], payload[1], payload[4]])?;
+        let result = ctx.construct_builtin(
+            if answer {
+                BuiltinFunction::True
+            } else {
+                BuiltinFunction::False
+            },
+            &[],
+        )?;
+        let claim = ctx.claim_call(BuiltinFunction::Tuple, &[payload[0], payload[1], result])?;
         crate::certificates::record_step(
             ctx,
             OPERATION,
             arguments.to_vec(),
             Value::Bool(answer),
             claim,
-            "groebner_basis",
+            "zero_dimensional",
             payload,
         )?;
     }
@@ -238,7 +243,18 @@ fn record_membership(
         remainder,
         tuple(&built)?,
     ];
-    let claim = tuple(&[expression, polynomials, variables, remainder])?;
+    let result = ctx.construct_builtin(
+        if member {
+            BuiltinFunction::True
+        } else {
+            BuiltinFunction::False
+        },
+        &[],
+    )?;
+    let claim = ctx.claim_call(
+        BuiltinFunction::Tuple,
+        &[expression, polynomials, variables, remainder, result],
+    )?;
     crate::certificates::record_step(
         ctx,
         "is_in_ideal",

@@ -39,6 +39,44 @@ pub fn preserve(
     let Some(&first) = expressions.first() else {
         return Ok(true);
     };
+    let Some(Domain {
+        requirements,
+        applications,
+        logarithms,
+    }) = domain(ctx, first, expressions)?
+    else {
+        return Ok(false);
+    };
+    if !requirements.is_empty() {
+        construction.cite("Verin.Rules.nonpositiveDomain");
+    }
+    if applications {
+        construction.cite("Verin.Rules.applicationDomain");
+    }
+    if logarithms {
+        construction.cite("Verin.Rules.logDomain");
+    }
+    // D(t) composes the local domain steps over the erased trees.
+    construction.cite("Verin.Rules.binaryDomain");
+    construction.cite("Verin.Rules.powerDomain");
+    for base in requirements {
+        require_nonzero(construction, base)?;
+    }
+    Ok(true)
+}
+
+/// Whether dropping this value needs no additional definedness conditions.
+pub(crate) fn defined(ctx: &Ctx<'_>, expression: Expr) -> Result<bool, Error> {
+    Ok(domain(ctx, expression, &[expression])?.is_some_and(|d| d.requirements.is_empty()))
+}
+
+struct Domain {
+    requirements: Vec<Expr>,
+    applications: bool,
+    logarithms: bool,
+}
+
+fn domain(ctx: &Ctx<'_>, first: Expr, expressions: &[Expr]) -> Result<Option<Domain>, Error> {
     let mut pending: Buffer<Expr, 16> = Buffer::new(first);
     pending.extend_from_slice(expressions);
     let mut seen = IdSet::default();
@@ -73,7 +111,7 @@ pub fn preserve(
                     let exponent = ctx.facts(arguments[1])?.bits;
                     if !facts::nonzero(ctx.facts(base)?.bits) && !facts::nonnegative(exponent) {
                         if !exponent.contains(FactBits::NEGATIVE) {
-                            return Ok(false);
+                            return Ok(None);
                         }
                         requirements.push(base);
                     }
@@ -95,7 +133,7 @@ pub fn preserve(
                             .standard
                             .contains(StandardDomain::COMPLEXES)
                     {
-                        return Ok(false);
+                        return Ok(None);
                     }
                     applications = true;
                 }
@@ -114,25 +152,14 @@ pub fn preserve(
                 applications = true;
                 pending.extend_from_slice(arguments);
             }
-            _ => return Ok(false),
+            _ => return Ok(None),
         }
     }
-    if !requirements.is_empty() {
-        construction.cite("Verin.Rules.nonpositiveDomain");
-    }
-    if applications {
-        construction.cite("Verin.Rules.applicationDomain");
-    }
-    if logarithms {
-        construction.cite("Verin.Rules.logDomain");
-    }
-    // D(t) composes the local domain steps over the erased trees.
-    construction.cite("Verin.Rules.binaryDomain");
-    construction.cite("Verin.Rules.powerDomain");
-    for base in requirements {
-        require_nonzero(construction, base)?;
-    }
-    Ok(true)
+    Ok(Some(Domain {
+        requirements,
+        applications,
+        logarithms,
+    }))
 }
 
 /// Whether `function` carries the [`TOTAL`](crate::TOTAL) property. The

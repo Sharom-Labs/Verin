@@ -8,6 +8,7 @@ mod leaves;
 mod operators;
 mod order;
 mod pending;
+mod piecewise;
 
 use std::cmp::Ordering;
 use std::sync::Arc;

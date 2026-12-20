@@ -398,3 +398,39 @@ fn polynomial_replay_does_not_bind_infinite_or_nonscalar_symbols_as_complex() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: runs Lean"]
+fn lean_does_not_assume_away_a_wrong_rewrite_domain() {
+    let claims = with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let one = int(ctx, 1);
+        let positive = relation(ctx, BuiltinFunction::Greater, x, int(ctx, 0));
+        let above_one = relation(ctx, BuiltinFunction::Greater, x, one);
+        let inputs = [Value::Expr(x), Value::Expr(positive)];
+        [
+            ctx.guarded(x, &[positive])?,
+            ctx.guarded(ctx.add(x, one)?, &[positive])?,
+            x,
+            ctx.guarded(x, &[above_one])?,
+        ]
+        .into_iter()
+        .map(|output| {
+            let claim =
+                verin_checking::certificate::claim(ctx, "assume", &inputs, &Value::Expr(output))?;
+            lean_claim(ctx, &rewrite_chain(ctx, claim, &[])?)
+        })
+        .collect::<Result<Vec<_>, _>>()
+    });
+    // Check the emitted theorems directly, without the Rust refutation that
+    // would normally stop bad certificates before submission to Lean.
+    let checked = verin_lean::check(&lean_project(), &claims, None).unwrap();
+    assert_eq!(checked.verdicts[0], Verdict::Accepted);
+    assert!(
+        checked.verdicts[1..]
+            .iter()
+            .all(|v| matches!(v, Verdict::Rejected(_))),
+        "{:?}",
+        checked.verdicts
+    );
+}

@@ -345,3 +345,43 @@ fn canonicalization_preserves_values_at_sample_points() {
         Ok(())
     });
 }
+
+#[test]
+fn lambda_piecewise_does_not_evaluate_a_dead_reciprocal() {
+    let _test = verin_test_support::start();
+    with_context(|ctx| {
+        let x = ctx.slot(0)?;
+        let (zero, two, seven) = (integer(ctx, 0), integer(ctx, 2), integer(ctx, 7));
+        let inverse = ctx.power(x, integer(ctx, -1))?;
+        let nonzero = relation(ctx, BuiltinFunction::NotEqual, x, zero);
+        let truth = constant(ctx, BuiltinFunction::True);
+        let f = ctx.lambda(1, piecewise(ctx, &[inverse, nonzero, seven, truth])?)?;
+        assert_eq!(ctx.apply(f, &[zero])?, seven);
+        assert_eq!(ctx.apply(f, &[two])?, fraction(ctx, 1, 2));
+        Ok(())
+    });
+}
+
+#[test]
+fn a_reflexive_condition_does_not_erase_a_pole() {
+    let _test = verin_test_support::start();
+    with_context(|ctx| {
+        let x = ctx.slot(0)?;
+        let (zero, two, seven, nine) = (
+            integer(ctx, 0),
+            integer(ctx, 2),
+            integer(ctx, 7),
+            integer(ctx, 9),
+        );
+        let inverse = ctx.power(x, integer(ctx, -1))?;
+        let equal = relation(ctx, BuiltinFunction::Equal, inverse, inverse);
+        let truth = constant(ctx, BuiltinFunction::True);
+        let f = ctx.lambda(1, piecewise(ctx, &[seven, equal, nine, truth])?)?;
+        assert_eq!(ctx.apply(f, &[two])?, seven);
+        assert!(matches!(
+            ctx.apply(f, &[zero]).unwrap_err().kind,
+            ErrorKind::Undefined { .. }
+        ));
+        Ok(())
+    });
+}

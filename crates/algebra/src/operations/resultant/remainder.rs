@@ -138,13 +138,13 @@ pub(crate) fn subresultants_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Res
             }
         }
         payload.extend_from_slice(&elements);
-        let claim = ctx.construct_builtin(
+        let claim = ctx.claim_call(
             verin_kernel::BuiltinFunction::Tuple,
             &[
                 a,
                 b,
                 variable,
-                ctx.construct_builtin(verin_kernel::BuiltinFunction::Tuple, &elements)?,
+                ctx.claim_call(verin_kernel::BuiltinFunction::Tuple, &elements)?,
             ],
         )?;
         let inputs = vec![Value::Expr(a), Value::Expr(b), Value::Expr(variable)];

@@ -80,8 +80,10 @@ its save date, given the same registry, ordered items, and carried cache
 entries. Versions 1 and 2 remain readable but only restore symbols reached
 by their expression table.
 
-The `rewrite_chain` payload (version 1) is one tuple per step; see
-`crates/checking/src/certificate/mod.rs`.
+The `rewrite_chain` payload (version 2) is one tuple per step, after an
+optional identity header. Statement and payload calls with guarded operands
+use a literal-call node tag so reading does not turn operands into premises.
+See `crates/checking/src/certificate/mod.rs`.
 
 ## Alternatives rejected
 

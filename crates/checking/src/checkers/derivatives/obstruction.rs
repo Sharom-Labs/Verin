@@ -101,10 +101,22 @@ pub(crate) fn check(ctx: &Ctx<'_>, cert: &Certificate) -> Result<Level, Error> {
     else {
         return Ok(Level::Failed);
     };
+    let NodeView::Call {
+        function: head,
+        arguments: &[input, variable, result],
+    } = ctx.view(cert.claim)?
+    else {
+        return Ok(Level::Failed);
+    };
+    let integral = matches!(ctx.view(result)?, NodeView::Call { function, arguments }
+        if Some(function) == ctx.registry().function("integral") && arguments == [f, x]);
     let exp = function == B::Exp.id();
     if (!exp && function != B::Log.id())
         || !matches!(ctx.view(x)?, NodeView::Symbol(_))
-        || ctx.construct_builtin(B::Tuple, &[f, x])? != cert.claim
+        || head != B::Tuple.id()
+        || input != f
+        || variable != x
+        || !integral
         || !cert.cites.is_empty()
         || !(4..=6).contains(&tail.len())
     {

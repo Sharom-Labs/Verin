@@ -12,7 +12,7 @@
 //!   the payload's identity with equal domains, by `ring` or `field_simp`.
 //! - `rewrite_chain`: `simplify` checks equal domains and replays every
 //!   step; `assume` and `replace_matching` check the conditional claim.
-//! - Other kinds whose claim is an equation (`cancel`'s `gcd_cofactors`):
+//! - Other kinds whose claim is an equation:
 //!   the claim, proved from scratch.
 //!
 //! - `gcd`, basis, reduction and membership claims: polynomials over ℚ.
@@ -46,7 +46,7 @@ use verin_kernel::{
 use verin_lean::LeanClaim;
 
 use crate::certificate::{
-    EXPANSION, FACTORIZATION, REWRITE_CHAIN, chain_payload, rewrite_chain_steps,
+    CANCELLATION, EXPANSION, FACTORIZATION, REWRITE_CHAIN, chain_payload, rewrite_chain_steps,
 };
 use statement::{
     POWERS, REAL_CASTS, anonymous, conditions_tactic, conjunction, identity_tactic, names,
@@ -127,6 +127,7 @@ pub(crate) fn theorem(
             gb::POLYNOMIAL_REDUCTION,
             gb::IDEAL_MEMBERSHIP,
             EXPANSION,
+            CANCELLATION,
             FACTORIZATION,
         ]
         .into_iter()
@@ -170,7 +171,7 @@ pub(crate) fn theorem(
     if gcd_tuple {
         return whole(polynomial::gcd(ctx, certificate)?);
     }
-    if kind(EXPANSION) || kind(FACTORIZATION) {
+    if kind(EXPANSION) || kind(CANCELLATION) || kind(FACTORIZATION) {
         // Bound above: the claim is `input = result`.
         let &[input, result] = certificate.payload.as_slice() else {
             return Err(unsupported("its payload is not [input, result]"));
@@ -293,8 +294,9 @@ fn equation_claim(
     };
     let left = terms.side(left)?;
     let right = terms.side(right)?;
+    let same_domain = steps.is_some() || identity.is_some();
     let mut hypotheses = hypotheses;
-    if identity.is_none() {
+    if !same_domain {
         hypotheses.extend(left.defined.iter().cloned());
     }
     let equation = format!("{} = {}", left.term, right.term);
@@ -323,35 +325,34 @@ fn equation_claim(
     }
 
     let mut proof = String::new();
-    let proposition =
-        if identity.is_some() && !(left.defined.is_empty() && right.defined.is_empty()) {
-            let (l, r) = (conjunction(&left.defined), conjunction(&right.defined));
-            proof.push_str(&format!("  have verin_domain : {l} ↔ {r} := by\n"));
-            proof.push_str("    constructor <;> intro verin_defined\n");
-            proof.push_str(&format!("    all_goals ({})\n", conditions_tactic()));
-            proof.push_str("  refine ⟨verin_domain, ?_⟩\n");
-            let left_names = names("left", left.defined.len());
-            if !left_names.is_empty() {
-                proof.push_str(&format!("  intro {}\n", left_names.join(" ")));
-            }
-            let premises: String = left.defined.iter().map(|c| format!("{c} → ")).collect();
-            format!("({l} ↔ {r}) ∧ ({premises}{equation})")
-        } else if right.defined.is_empty() {
-            equation
-        } else {
-            let r = conjunction(&right.defined);
-            proof.push_str(&format!("  have verin_right : {r} := by\n"));
-            proof.push_str(&format!("    {}\n", conditions_tactic()));
-            proof.push_str("  refine ⟨verin_right, ?_⟩\n");
-            let derived = names("right", right.defined.len());
-            if derived.len() > 1 {
-                proof.push_str(&format!(
-                    "  obtain {} := verin_right\n",
-                    anonymous(&derived)
-                ));
-            }
-            format!("{r} ∧ {equation}")
-        };
+    let proposition = if same_domain && !(left.defined.is_empty() && right.defined.is_empty()) {
+        let (l, r) = (conjunction(&left.defined), conjunction(&right.defined));
+        proof.push_str(&format!("  have verin_domain : {l} ↔ {r} := by\n"));
+        proof.push_str("    constructor <;> intro verin_defined\n");
+        proof.push_str(&format!("    all_goals ({})\n", conditions_tactic()));
+        proof.push_str("  refine ⟨verin_domain, ?_⟩\n");
+        let left_names = names("left", left.defined.len());
+        if !left_names.is_empty() {
+            proof.push_str(&format!("  intro {}\n", left_names.join(" ")));
+        }
+        let premises: String = left.defined.iter().map(|c| format!("{c} → ")).collect();
+        format!("({l} ↔ {r}) ∧ ({premises}{equation})")
+    } else if right.defined.is_empty() {
+        equation
+    } else {
+        let r = conjunction(&right.defined);
+        proof.push_str(&format!("  have verin_right : {r} := by\n"));
+        proof.push_str(&format!("    {}\n", conditions_tactic()));
+        proof.push_str("  refine ⟨verin_right, ?_⟩\n");
+        let derived = names("right", right.defined.len());
+        if derived.len() > 1 {
+            proof.push_str(&format!(
+                "  obtain {} := verin_right\n",
+                anonymous(&derived)
+            ));
+        }
+        format!("{r} ∧ {equation}")
+    };
     for lemma in &lemmas {
         proof.push_str(lemma);
     }

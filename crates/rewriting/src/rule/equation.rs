@@ -60,9 +60,9 @@ pub fn as_equation(ctx: &Ctx<'_>, rule: Expr) -> Result<Expr, Error> {
         })?;
     }
     let [pattern, becomes, condition] = sides;
-    let mut statement = ctx.construct_builtin(BuiltinFunction::Equal, &[pattern, becomes])?;
+    let mut statement = ctx.claim_call(BuiltinFunction::Equal, &[pattern, becomes])?;
     if condition != ctx.construct_builtin(BuiltinFunction::True, &[])? {
-        statement = ctx.construct_builtin(BuiltinFunction::Implies, &[condition, statement])?;
+        statement = ctx.claim_call(BuiltinFunction::Implies, &[condition, statement])?;
     }
     if symbols.is_empty() {
         return Ok(statement);

@@ -22,7 +22,9 @@
 
 pub(crate) mod terms;
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Integer, NodeView, Value};
+use verin_kernel::{
+    BuiltinFunction, Certificate, Ctx, Error, EvidenceLevel, Expr, Integer, NodeView, Value,
+};
 
 use super::super::Checks;
 use super::reading::Atoms;
@@ -46,6 +48,7 @@ pub const POLYNOMIAL_REDUCTION: &str = "polynomial_reduction";
 /// tuple(variables), order code, tuple(basis), tuple(tuple(cofactors)...),
 /// remainder, tuple(quotients)]` (version 1).
 pub const IDEAL_MEMBERSHIP: &str = "ideal_membership";
+pub(crate) const ZERO_DIMENSIONAL: &str = "zero_dimensional";
 
 /// The Gröbner basis operations and certificate kinds.
 pub(crate) const CHECKS: Checks = Checks {
@@ -73,10 +76,8 @@ pub(crate) const CHECKS: Checks = Checks {
             GROEBNER_BASIS,
             Some(|ctx, c| check_groebner_payload(ctx, &c.payload)),
         ),
-        (
-            IDEAL_MEMBERSHIP,
-            Some(|ctx, c| check_membership_payload(ctx, &c.payload)),
-        ),
+        (IDEAL_MEMBERSHIP, Some(check_membership_payload)),
+        (ZERO_DIMENSIONAL, Some(check_dimension_payload)),
         (
             POLYNOMIAL_REDUCTION,
             Some(|ctx, c| check_reduction_payload(ctx, &c.payload)),
@@ -529,10 +530,11 @@ fn check_division(
 /// An `ideal_membership` payload: the basis is a reduced Gröbner basis of
 /// the polynomials (with cofactors) and the expression divides by it with
 /// the given remainder; membership is the remainder being zero.
-pub(crate) fn check_membership_payload(
+fn check_membership_payload(
     ctx: &Ctx<'_>,
-    payload: &[Expr],
+    certificate: &Certificate,
 ) -> Result<EvidenceLevel, Error> {
+    let payload = &certificate.payload;
     let &[
         expression,
         polynomials,
@@ -542,7 +544,7 @@ pub(crate) fn check_membership_payload(
         cofactors,
         result,
         quotients,
-    ] = payload
+    ] = payload.as_slice()
     else {
         return Ok(EvidenceLevel::Failed);
     };
@@ -566,7 +568,86 @@ pub(crate) fn check_membership_payload(
         return Ok(EvidenceLevel::Unsupported);
     };
     check_division(ctx, reader.order, &f, &basis, &quotients, &r, &describe)?;
-    Ok(EvidenceLevel::Inconclusive)
+    check_boolean_claim(
+        ctx,
+        certificate,
+        &[expression, polynomials, variables, result],
+        r.is_zero(),
+        "ideal membership",
+    )
+}
+
+fn check_dimension_payload(
+    ctx: &Ctx<'_>,
+    certificate: &Certificate,
+) -> Result<EvidenceLevel, Error> {
+    let payload = &certificate.payload;
+    let Some(claim) = basis_claim(ctx, payload)? else {
+        return Ok(EvidenceLevel::Failed);
+    };
+    let Some((reader, basis)) = decide_basis(ctx, &claim, true, &|| Ok(certificate.claim))? else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let mut covered = vec![false; reader.columns.len()];
+    let mut proper = !basis.is_empty();
+    for polynomial in &basis {
+        let Some((monomial, _)) = polynomial.leading() else {
+            return Ok(EvidenceLevel::Failed);
+        };
+        let mut support = monomial.iter().enumerate().filter(|&(_, &exp)| exp != 0);
+        match (support.next(), support.next()) {
+            (None, _) => proper = false,
+            (Some((index, _)), None) => covered[index] = true,
+            _ => {}
+        }
+    }
+    let actual = proper && covered.into_iter().all(|c| c);
+    check_boolean_claim(
+        ctx,
+        certificate,
+        &payload[..2],
+        actual,
+        "zero-dimensionality",
+    )
+}
+
+fn check_boolean_claim(
+    ctx: &Ctx<'_>,
+    certificate: &Certificate,
+    fields: &[Expr],
+    actual: bool,
+    what: &str,
+) -> Result<EvidenceLevel, Error> {
+    let Some(items) = tuple_items(ctx, certificate.claim)? else {
+        return Ok(EvidenceLevel::Failed);
+    };
+    let Some((&answer, prefix)) = items.split_last() else {
+        return Ok(EvidenceLevel::Failed);
+    };
+    if prefix != fields {
+        return Ok(EvidenceLevel::Failed);
+    }
+    let expected = if actual {
+        BuiltinFunction::True
+    } else {
+        BuiltinFunction::False
+    };
+    let opposite = if actual {
+        BuiltinFunction::False
+    } else {
+        BuiltinFunction::True
+    };
+    match ctx.view(answer)? {
+        NodeView::Call {
+            function,
+            arguments: &[],
+        } if function == expected.id() => Ok(EvidenceLevel::Inconclusive),
+        NodeView::Call {
+            function,
+            arguments: &[],
+        } if function == opposite.id() => Err(refuted_exactly(certificate.claim, what)),
+        _ => Ok(EvidenceLevel::Failed),
+    }
 }
 
 /// The expressions of a list value.

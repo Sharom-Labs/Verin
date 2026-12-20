@@ -6,8 +6,6 @@
 //! construction, so the cost is one visit per distinct node plus one
 //! construction per changed node.
 
-mod piecewise;
-
 use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, IdSet, NodeView};
 
 use super::Heads;
@@ -130,7 +128,10 @@ impl Rebuild<'_, '_> {
             NodeView::Call {
                 function,
                 arguments,
-            } if function == BuiltinFunction::Piecewise.id() => self.piecewise(e, arguments)?,
+            } if function == BuiltinFunction::Piecewise.id() => {
+                self.ctx
+                    .rebuild_piecewise(e, arguments, |item| self.run(item))?
+            }
             NodeView::Call {
                 function,
                 arguments,

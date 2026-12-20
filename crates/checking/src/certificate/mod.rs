@@ -1,14 +1,14 @@
 //! The `rewrite_chain` certificate kind: the steps a result was built by,
 //! optionally citing local Lean theorems or recognized external rules.
 //!
-//! Payload layout (format version 1), one expression per step:
+//! Payload layout (format version 2), one expression per step:
 //! `tuple(function, tuple(arguments...), output, tuple(conditions...),
 //! tuple(theorem indices...))`, where `function` is the function as a
 //! value, the indices point into the certificate's `cites` (sorted, without
 //! duplicates), and the step's input `function(arguments)` is never built:
 //! it need not be canonical. Facts a step assumed (inside `.assume`) are
-//! written as conditions (`x ∈ Reals`, `x ≥ 0`). Guards on `output` float up to the step's
-//! tuple; reading a step returns them as conditions.
+//! written as conditions (`x ∈ Reals`, `x ≥ 0`). Output guards stay on the
+//! output; the condition tuple contains only premises.
 //! An identity (from `simplify`) starts with `tuple(input, result, input guards, result guards)`,
 //! so any guards on either side survive equation construction.
 
@@ -28,10 +28,12 @@ pub use claims::claim;
 /// The kind's exact name, as the declarations spell it.
 pub const REWRITE_CHAIN: &str = "rewrite_chain";
 /// The version of the payload layout above.
-pub const REWRITE_CHAIN_VERSION: u32 = 1;
+pub const REWRITE_CHAIN_VERSION: u32 = 2;
 
 /// An identity: payload `[input, result]` (format version 1).
 pub const EXPANSION: &str = "expansion";
+/// Cancellation as an identity with equal domains: `[input, result]` (version 1).
+pub const CANCELLATION: &str = "cancellation";
 /// A product that multiplies back: payload `[input, product]` (version 1).
 pub const FACTORIZATION: &str = "factorization";
 /// A gcd and its cofactors: payload `[a, b, g, a / g, b / g]`, optionally
@@ -97,7 +99,7 @@ pub fn rewrite_chain(
         .collect();
     cites.sort();
     cites.dedup();
-    let tuple = |items: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, items);
+    let tuple = |items: &[Expr]| ctx.claim_call(BuiltinFunction::Tuple, items);
     let mut payload = Vec::with_capacity(steps.len());
     for step in steps {
         let mut indices = Vec::with_capacity(step.theorems.len());
@@ -148,7 +150,7 @@ pub(crate) fn chain_payload<'a>(
     {
         let left = ctx.guarded(left, tuple_items(ctx, left_guards)?)?;
         let right = ctx.guarded(right, tuple_items(ctx, right_guards)?)?;
-        if ctx.construct_builtin(BuiltinFunction::Equal, &[left, right])? != certificate.claim {
+        if ctx.claim_call(BuiltinFunction::Equal, &[left, right])? != certificate.claim {
             return Err(malformed("the identity does not match its claim"));
         }
         Ok((Some([left, right]), steps))
@@ -168,17 +170,13 @@ fn tuple_items<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<&'w [Expr], Error> {
 }
 
 fn read_step(ctx: &Ctx<'_>, entry: Expr, cites: &[RuleTheorem]) -> Result<ConstructionStep, Error> {
-    let (entry, mut conditions) = match ctx.view(entry)? {
-        NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
-        _ => (entry, Vec::new()),
-    };
     let [function, arguments, output, own_conditions, indices] = tuple_items(ctx, entry)? else {
         return Err(malformed("a step does not have five parts"));
     };
     let NodeView::Function(function) = ctx.view(*function)? else {
         return Err(malformed("a step's first part is not a function"));
     };
-    conditions.extend_from_slice(tuple_items(ctx, *own_conditions)?);
+    let conditions = tuple_items(ctx, *own_conditions)?.to_vec();
     let mut theorems = Vec::new();
     for &index in tuple_items(ctx, *indices)? {
         let NodeView::Integer(index) = ctx.view(index)? else {

@@ -78,7 +78,10 @@ pub(crate) fn reduce_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
             output,
             tuple(&quotients)?,
         ];
-        let claim = tuple(&[*expression, polynomials, variables, output])?;
+        let claim = ctx.claim_call(
+            BuiltinFunction::Tuple,
+            &[*expression, polynomials, variables, output],
+        )?;
         crate::certificates::record_step(
             ctx,
             OPERATION,

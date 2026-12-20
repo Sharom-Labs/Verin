@@ -148,9 +148,9 @@ stating the result's own claim, generated from its certificate
 | Certificate | Operations | Lean statement | Proof |
 |---|---|---|---|
 | `expansion`, `factorization` | `expand`, `factor`, `together` | equal partial values: `(L ↔ R) ∧ (L₁ → … → left = right)`, or `left = right` when neither side can be undefined | `ring1`, `field_simp` (nonzero factors by `grind`) |
-| `gcd_cofactors` with an equation claim | `cancel` | the claim: where its guards hold and the left side is defined, the right side is defined and equal | the same |
+| `cancellation` | `cancel` | equal values on exactly the same domain, including the original poles | `ring1`, `field_simp` and domain equivalence |
 | `rewrite_chain` | `simplify` | equal partial values, with the original guards on each side | prove each step using its citations or algebra, then use the steps to prove the equality |
-| `rewrite_chain` | `assume`, `replace_matching` | the guarded claim, as above | cited rules and algebra (the final claim can be proved without a step lemma) |
+| `rewrite_chain` | `assume`, `replace_matching` | equal partial values (the input of `assume` is restricted by its condition; `replace_matching` assumes the user rules) | cited rules and algebra (the final claim can be proved without a step lemma) |
 | `gcd_cofactors` with a tuple claim | `gcd` | polynomial divisibility and a Bézout identity or greatest divisibility | cofactor identities, disjoint leading terms |
 | `groebner_basis` | `groebner_basis` | equal spans, reduced Gröbner basis, presentation | `groebnerBasisCertificate` |
 | `polynomial_reduction` | `reduce` | multiply-back and normal remainder | sparse support |
