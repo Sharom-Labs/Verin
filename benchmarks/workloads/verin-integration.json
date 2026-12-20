@@ -975,6 +975,24 @@
     }
    },
    {
+    "id": "verin:integrate:projective-logarithmic-tail-decay",
+    "title": "Evaluate a projective logarithmic weight that provides all the tail decay",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<27>"
+    },
+    "translation": "Use a logarithm squared to remove the projective Jacobian pole at the original infinities.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
     "id": "verin:integrate:projective-logarithmic-keyhole",
     "title": "Whole-line logarithmic moment with two finite branch points",
     "source": {

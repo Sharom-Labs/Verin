@@ -134,16 +134,24 @@ pub(super) fn projective(
         }
         Ok(value)
     };
-    // The original degree gap >=2 cancels the Jacobian's two powers
-    // of t-1, so at the original infinities the density stays bounded.
-    let gap = d.degree_or_zero() - a.degree_or_zero();
-    let a = p::multiply(
-        k,
-        &transform(a)?,
-        &p::power(k, &denominator, (gap - 2) as u32)?,
-    )?;
+    // Each original infinity maps to t=1. A degree gap below two
+    // leaves a pole from the Jacobian there. Only a unit limiting
+    // argument gives a vanishing logarithm, with a simple zero at 1.
+    let gap = d.degree_or_zero() as i64 - a.degree_or_zero() as i64;
+    if gap < 2
+        && (scale.abs() != k.one() || !absolute && scale.signum() < 0 || power < (2 - gap) as usize)
+    {
+        return Ok(None);
+    }
+    let mut a = transform(a)?;
+    let mut d = transform(d)?;
+    if gap >= 2 {
+        a = p::multiply(k, &a, &p::power(k, &denominator, (gap - 2) as u32)?)?;
+    } else {
+        d = p::multiply(k, &d, &p::power(k, &denominator, (2 - gap) as u32)?)?;
+    }
     let a = p::scale(k, &a, &k.subtract(&zero, &pole)?.abs())?;
-    let (a, d) = rational::lowest_terms(k, &a, &transform(d)?)?;
+    let (a, d) = rational::lowest_terms(k, &a, &d)?;
     // The new infinite endpoint now tests the original pole of the log
     // argument. The keyhole tests the finite branch point and any
     // surviving rational pole, independently on the two real rays.

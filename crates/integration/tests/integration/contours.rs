@@ -508,6 +508,59 @@ fn projective_logarithmic_moments_agree_with_quadrature() {
 }
 
 #[test]
+#[ignore = "slow: certified panels for a logarithmic weight supplying tail decay"]
+fn projective_logarithmic_weights_can_supply_all_tail_decay() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        for a in [1, 3] {
+            let f = parse(ctx, &format!("log(abs((x-{a})/(x+{a})))^2"));
+            let exact = enclosed(ctx, definite(ctx, f, "(0,∞)")?)?;
+            let reference = enclosed(ctx, parse(ctx, &format!("{a}*pi^2")))?;
+            assert!(exact.subtract(&reference, 44)?.contains_zero());
+            let whole = enclosed(ctx, definite(ctx, f, "(-∞,∞)")?)?;
+            assert!(whole.subtract(&exact.add(&exact, 44)?, 44)?.contains_zero());
+            let body = |numerator: &str| -> Result<Expr, Error> {
+                let smooth = parse(ctx, &format!("log(({numerator})/(x+{a}))^2"));
+                let lambda = verin_rewriting::binder::abstract_body(ctx, smooth, &[x])?;
+                let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
+                    unreachable!()
+                };
+                Ok(body)
+            };
+            let q = |n, d| Rational::new(Integer::from_i64(a * n), Integer::from_i64(d), ctx.run());
+            let left = body(&format!("{a}-x"))?;
+            let right = body(&format!("x-{a}"))?;
+            let mut area = Ball::from_integer(&Integer::ZERO, 44)?;
+            let mut panel = |body, lo: Rational, hi: Rational| -> Result<(), Error> {
+                let value =
+                    integrate_real(ctx, body, &lo, &hi, 25)?.expect("certified smooth panel");
+                area = area.add(&value, 44)?;
+                Ok(())
+            };
+            panel(left, q(0, 1)?, q(1, 2)?)?;
+            for j in 1..16 {
+                let d = 1 << j;
+                panel(left, q(d - 1, d)?, q(2 * d - 1, 2 * d)?)?;
+                panel(right, q(2 * d + 1, 2 * d)?, q(d + 1, d)?)?;
+            }
+            panel(right, q(3, 2)?, q(2, 1)?)?;
+            for j in 1..8 {
+                panel(right, q(1 << j, 1)?, q(2 << j, 1)?)?;
+            }
+            // In y=x/a the tail past 256 is bounded by 16/y².
+            // In the two strips within 2^-16 of y=1, the integrand
+            // is at most (2-log|y-1|)^2; their total is below 1/128.
+            let (lo, hi) = exact.subtract(&area, 44)?.enclosure();
+            assert!(lo <= q(1, 8)? && hi >= Rational::ZERO);
+        }
+        let wrong_limit = parse(ctx, "log(abs(2*(x-1)/(x+1)))^2");
+        assert!(!ctx.is_complete(definite(ctx, wrong_limit, "(-∞,∞)")?, Default::default())?);
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: certified panels for rays with a logarithmic endpoint"]
 fn branch_endpoint_projective_rays_agree_with_quadrature() {
     with_plain_ctx(|ctx| {

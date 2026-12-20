@@ -563,15 +563,16 @@ def test_principal_rational_logarithm_uses_signed_branch_cuts(argument, over_lef
         assert exact(expected).element_of(interval).always()
 
 
-@pytest.mark.parametrize("argument, over_whole_line, reference", [
-    ("abs((r-1)/(r+1))", True, "7.751569170074955"),
-    ("abs((r-1)/(r+1))", False, "3.8757845850374775"),
-    ("(2*(r-1)/(r+1))^2", True, "37.0438273159818"),
+@pytest.mark.parametrize("argument, density, over_whole_line, reference", [
+    ("abs((r-1)/(r+1))", "1/(1+r^2)", True, "7.751569170074955"),
+    ("abs((r-1)/(r+1))", "1/(1+r^2)", False, "3.8757845850374775"),
+    ("(2*(r-1)/(r+1))^2", "1/(1+r^2)", True, "37.0438273159818"),
+    ("abs((r-1)/(r+1))", "1", True, "19.739208802178717"),
 ])
-def test_projective_keyhole_logarithmic_moments(argument, over_whole_line, reference):
+def test_projective_keyhole_logarithmic_moments(argument, density, over_whole_line, reference):
     from verin import exact, infinity
 
-    source = Expression.parse(f"log({argument})^2/(1+r^2)")
+    source = Expression.parse(f"({density})*log({argument})^2")
     answer = source.integrate(r, over=(-infinity if over_whole_line else 0, infinity))
     assert answer.is_complete()
     assert exact(reference).element_of(answer.evaluate().numeric(bits=26).enclosure).always()

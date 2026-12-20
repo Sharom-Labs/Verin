@@ -475,6 +475,19 @@ pub(super) fn integrate(
                 value
             }
         }
+        Weight::Log {
+            absolute,
+            power,
+            argument,
+        } if power >= 2 => log_moments::projective(
+            &contour,
+            x,
+            argument,
+            [&a, &d],
+            half.as_ref(),
+            absolute,
+            power,
+        )?,
         Weight::Fourier { mode, argument } => {
             let (argument, turn) = if mode == B::Exp {
                 let Some(real) = strip_factor(&b, argument, i)? else {

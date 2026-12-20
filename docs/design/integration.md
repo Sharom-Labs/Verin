@@ -145,6 +145,14 @@ one-sided primitive limit. Opposite infinities cannot cancel on the full
 line. The test does not imply convergence at the decaying end or at a
 finite pole on the path.
 
+For a projective logarithm of a power of a ratio of real linear factors,
+the argument can tend to a unit value at the original infinities. A log
+power then cancels the projective Jacobian pole: if the rational density
+has signed degree gap $g$, require the log power to be at least $2-g$.
+The limiting argument must be $+1$ for the principal logarithm or have
+absolute value $1$ for the absolute-value argument. The branch points and
+all remaining poles still require independent convergence checks.
+
 A rational ray may have a symbolic real endpoint $c$. Keep the poles in
 original coordinates and use the branch weight $\operatorname{Log}(-s(z-c))$
 for direction $s=1$ or $-1$. Every real pole of the reduced rational factor

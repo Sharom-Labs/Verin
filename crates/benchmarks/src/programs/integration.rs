@@ -523,6 +523,7 @@ fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
             "(9-7*sqrt(7)/2)*pi",
         ),
         ("sin(x)*(1/x+(1-8*x^2-x^4)/(1+x^2)^3)", "(0,∞)", "pi/2-1"),
+        ("log(abs((x-1)/(x+1)))^2", "(-∞,∞)", "2*pi^2"),
     ][I];
     let f = parse(ctx, input)?;
     let over = Some(Value::Expr(parse(ctx, bounds)?));
@@ -902,6 +903,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("rational-logarithm-removable-poles", contour::<17>),
         ("reciprocal-logarithmic-ray", contour::<18>),
         ("projective-logarithmic-keyhole", contour::<19>),
+        ("projective-logarithmic-tail-decay", contour::<27>),
         ("fourier-ray-endpoint-and-residues", contour::<20>),
         ("logarithmic-decay-ray", contour::<21>),
         ("branch-endpoint-projective-keyhole", contour::<22>),
