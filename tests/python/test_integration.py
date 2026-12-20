@@ -305,6 +305,24 @@ def test_risch_obstruction_is_reachable_from_the_incomplete_part(source, reason)
     assert reason in attempt.reason
 
 
+def test_risch_integrates_a_constant_base_raised_to_a_logarithm():
+    source = Expression.parse("2^log(r)/r")
+    answer = source.integrate(r, method="risch")
+    assert answer.is_complete()
+    assert answer.derivative(r).evaluate() == Expression.parse("exp(log(2)*log(r))/r")
+
+
+def test_risch_explains_a_non_elementary_positive_variable_power():
+    from verin import PositiveReals
+
+    t = Symbol("risch_positive_power", domain=PositiveReals)
+    result = (t**t).integrate(t, method="risch")
+    (part,) = result.incomplete_parts()
+    (attempt,) = part.attempts
+    assert (attempt.method, attempt.outcome) == ("risch", "not elementary")
+    assert "Risch differential equation" in attempt.reason
+
+
 def test_transcendental_method():
     e = Expression.parse("x * exp(x)")
     assert e.integrate(x, method="risch") == Expression.parse("(x - 1)*exp(x)")

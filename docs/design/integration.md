@@ -959,10 +959,17 @@ integer multiples, use `C²=1+j²S²`, and retry in Euler coordinates. No sample
 promoted to exact evidence. The new workloads require both a complete result and an exact
 check after timing, since a held integral also differentiates back.
 
+A power with a variable exponent and a proved positive base also admits
+`b^w = exp(w log(b))` as a tower coordinate. This is a fallback: it does
+not change ordinary rational powers or assume an unknown base is positive.
+A pulled-back exponential differential may have a constant multiplier
+outside the rational coefficient field, as in `2^log(x)/x` with multiplier
+`1/log(2)` and the usual domain of `log(x)`.
+
 ### Non-elementarity
 
-An unevaluated result says nothing by itself. On the supported one-generator
-extension, a nonconstant residue polynomial, a failed limited integral, or a
+An unevaluated result says nothing by itself. On supported tower extensions,
+a nonconstant residue polynomial, a failed limited integral, or a
 nonzero remainder in the bounded Risch differential equation provides an exact
 obstruction. In Python inspect `result.incomplete_parts()[0].attempts` for an
 `Attempt` with `method == "risch"`, `outcome == "not elementary"`, and the

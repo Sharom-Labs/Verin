@@ -1469,3 +1469,42 @@ fn affine_logarithmic_modes_preserve_constraints_below_an_exponential() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: certified differentiation of generated positive power towers"]
+fn positive_variable_power_towers_differentiate_back() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "PositiveReals")]);
+        let x = parse(ctx, "x");
+        let mut sources = vec!["(1+log(x))*exp(x^x)*x^(2*x)".to_owned()];
+        for base in [2, 3, 5] {
+            for degree in [2, 3, 4] {
+                sources.push(format!("x^{}*{base}^(x^{degree})", degree - 1));
+            }
+            sources.push(format!("{base}^log(x+1)/(x+1)"));
+        }
+        for source in sources {
+            let f = parse(ctx, &source);
+            let primitive = integrate_with(ctx, f, "x", "risch")?;
+            assert!(ctx.is_complete(primitive, Default::default())?, "{source}");
+            let back = ctx.force(ctx.derivative(primitive, x, DerivativeOptions::default())?)?;
+            for point in ["1/2", "3/2"] {
+                let at = |e| ctx.substitute(e, &[(x, parse(ctx, point))], Default::default());
+                let diff = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(f)?)?)?;
+                assert!(
+                    match evaluate_closed(ctx, diff, 44)? {
+                        ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                        ClosedEvaluation::Real(RealComponent::Enclosed(ball)) =>
+                            ball.contains_zero(),
+                        _ => false,
+                    },
+                    "{source} at {point}: {}",
+                    text(ctx, diff)
+                );
+            }
+        }
+        Ok(())
+    });
+}

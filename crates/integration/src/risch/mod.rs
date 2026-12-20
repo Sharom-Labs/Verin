@@ -9,6 +9,7 @@ mod negative;
 pub(crate) use negative::obstruction;
 mod modes;
 mod nested;
+mod powers;
 mod tower;
 mod trig;
 
@@ -220,7 +221,20 @@ fn extension(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
     }
 }
 pub(crate) fn integrate(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
-    match solve(&i.builder(vec![])?, e) {
+    let b = i.builder(vec![])?;
+    let solve_power = || {
+        if let Some(v) = solve(&b, e)? {
+            return Ok(Some(v));
+        }
+        match powers::normalize(&b, e)? {
+            Some(normalized) => match solve(&b, normalized)? {
+                Some(v) => Ok(Some(v)),
+                None => change::exponential_differential(&b, normalized),
+            },
+            None => Ok(None),
+        }
+    };
+    match solve_power() {
         Ok(Some(answer)) => i.with_derivative_guards(answer).map(Some),
         Err(error) if crate::field::is_not_a_field(&error) => Ok(None),
         other => other,
@@ -246,21 +260,30 @@ pub(crate) fn attempts(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Erro
     {
         return empty();
     }
-    let mut heads = Vec::new();
-    collect(ctx, &mut Dependence::new(*x), *e, &mut heads)?;
     let builder = Builder {
         ctx,
         variable: *x,
         parameters: vec![],
         real: false,
     };
-    let decision = match heads.as_slice() {
-        &[(t, u, exp)] => match tower::decide(&builder, *e, t, u, exp) {
-            Ok(tower::Decision::Unsupported) => nested::decide(&builder, *e, &heads),
-            outcome => outcome,
-        },
-        _ => nested::decide(&builder, *e, &heads),
+    let decide = |e| {
+        let mut heads = Vec::new();
+        collect(ctx, &mut Dependence::new(*x), e, &mut heads)?;
+        match heads.as_slice() {
+            &[(t, u, exp)] => match tower::decide(&builder, e, t, u, exp) {
+                Ok(tower::Decision::Unsupported) => nested::decide(&builder, e, &heads),
+                outcome => outcome,
+            },
+            _ => nested::decide(&builder, e, &heads),
+        }
     };
+    let decision = (|| match decide(*e)? {
+        tower::Decision::Unsupported => match powers::normalize(&builder, *e)? {
+            Some(normalized) => decide(normalized),
+            None => Ok(tower::Decision::Unsupported),
+        },
+        outcome => Ok(outcome),
+    })();
     match decision {
         Ok(tower::Decision::NonElementary(reason)) => Ok(Value::List(vec![Value::List(vec![
             Value::Text("risch".into()),

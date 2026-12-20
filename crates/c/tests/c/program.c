@@ -531,6 +531,11 @@ int main(void) {
         verin_value_free(diagnostics);
     }
 
+    /* A constant-base variable power can supply an exponential differential. */
+    CHECK(verin_integrate(ctx, parse(ctx, "x*2^(x^2)"), x, &integration, &primitive) == VERIN_OK);
+    CHECK(verin_derivative(ctx, primitive, x, NULL, &back) == VERIN_OK);
+    CHECK(back == parse(ctx, "x*exp(log(2)*x^2)"));
+
     /* Repeated normal poles are reduced before the residue search. */
     CHECK(verin_integrate(ctx, parse(ctx, "((2+exp(x^2))-28*x*(x+1)*exp(x^2))/(2+exp(x^2))^15"), x,
                           &integration, &primitive) == VERIN_OK);
