@@ -513,6 +513,12 @@ impl Solver<'_, '_> {
             return Ok(cases);
         }
         if let ([form], [unknown]) = (forms, unknowns)
+            && self.allows(Method::Inverse)
+            && let Some(cases) = crate::lambert::solve(self, *form, *unknown)?
+        {
+            return Ok(cases);
+        }
+        if let ([form], [unknown]) = (forms, unknowns)
             && let Some(cases) = crate::products::solve(self, *form, *unknown, depth)?
         {
             return Ok(cases);

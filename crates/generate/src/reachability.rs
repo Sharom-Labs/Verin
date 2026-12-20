@@ -224,6 +224,7 @@ fn example(operation: &Operation) -> Option<Example> {
         "less_than" => (&[E("x"), E("3")], "x<3"),
         "pi" => (&[], "pi"),
         "arctan_xy" => (&[E("1"), E("1")], "pi/4"),
+        "lambert_w" => (&[E("E"), E("0")], "1"),
         "integrate" => (&[E("x"), E("x")], "x^2/2"),
         "determinant" => (&[E("matrix((1,2),(3,4))")], "-2"),
         "exact" => (&[T("1e-1")], "1/10"),

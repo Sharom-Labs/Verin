@@ -62,6 +62,8 @@ pub struct Parameter {
     pub kind: Type,
     /// `None` for a required parameter; `Some` makes it an option.
     pub default: Option<DefaultValue>,
+    /// Default supplied only by the Python signature, not by native calls.
+    pub python_default: Option<DefaultValue>,
     /// In Python, the option can only be passed by keyword.
     pub keyword_only: bool,
     /// Python collects positional arguments into this list parameter.
@@ -81,10 +83,18 @@ impl Parameter {
             name,
             kind,
             default: None,
+            python_default: None,
             keyword_only: false,
             python_variadic: false,
             documentation,
         }
+    }
+
+    /// Supplies a default only in Python: the other APIs still take this
+    /// parameter directly.
+    pub const fn with_python_default(mut self, value: DefaultValue) -> Self {
+        self.python_default = Some(value);
+        self
     }
 
     /// A list in Rust and C; zero or more positional arguments in Python.
@@ -122,6 +132,7 @@ impl Parameter {
             name,
             kind,
             default: Some(default),
+            python_default: None,
             keyword_only: false,
             python_variadic: false,
             documentation,
@@ -139,6 +150,7 @@ impl Parameter {
             name,
             kind,
             default: Some(default),
+            python_default: None,
             keyword_only: true,
             python_variadic: false,
             documentation,

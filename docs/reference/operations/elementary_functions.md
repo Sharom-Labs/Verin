@@ -4,6 +4,20 @@
 
 [All areas](index.md) · Implemented by `verin-elementary-functions`.
 
+## `lambert_w`
+
+Returns the selected branch of the Lambert W function.
+
+- Python: `lambert_w(…)`
+- Rust: `ctx.lambert_w(…)`
+- C: `verin_lambert_w(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | The argument of the inverse of `w*exp(w)`. |
+| `branch` | `expression` | Required | An integer or a symbol declared in Integers (Python default: 0). |
+
 ## `log`
 
 Returns the principal natural logarithm (undefined at zero).

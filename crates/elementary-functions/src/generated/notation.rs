@@ -2,9 +2,10 @@
 use verin_kernel::{RegistrationError, RegistryBuilder};
 
 /// The elementary operations for a registry built from a subset of crates.
-pub const OPERATIONS: &[&str] = &["log", "sin", "cos", "tan", "sqrt", "arcsin", "arccos", "arctan", "arctan_xy", "sinh", "cosh", "tanh", "arsinh", "arcosh", "artanh", "sec", "csc", "cot", "sech", "csch", "coth", "pi", "e", "i", "magnitude", "conjugate", "real_part", "imaginary_part", "sign", "phase"];
+pub const OPERATIONS: &[&str] = &["lambert_w", "log", "sin", "cos", "tan", "sqrt", "arcsin", "arccos", "arctan", "arctan_xy", "sinh", "cosh", "tanh", "arsinh", "arcosh", "artanh", "sec", "csc", "cot", "sech", "csch", "coth", "pi", "e", "i", "magnitude", "conjugate", "real_part", "imaginary_part", "sign", "phase"];
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    builder.operation("lambert_w", |ctx, args| super::construct_notation(ctx, "lambert_w", 2, args))?;
     builder.operation("log", |ctx, args| super::construct_notation(ctx, "log", 1, args))?;
     builder.operation("sin", |ctx, args| super::construct_notation(ctx, "sin", 1, args))?;
     builder.operation("cos", |ctx, args| super::construct_notation(ctx, "cos", 1, args))?;

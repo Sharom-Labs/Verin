@@ -11,6 +11,21 @@ extern "C" {
 #endif
 
 /*
+ * lambert_w: Returns the selected branch of the Lambert W function.
+ *   z (expression): The argument of the inverse of `w*exp(w)`.
+ *   branch (expression): An integer or a symbol declared in Integers (Python default: 0).
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_lambert_w_options {
+    size_t size; /* sizeof(verin_lambert_w_options), set by verin_lambert_w_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_lambert_w_options;
+void verin_lambert_w_options_init(verin_lambert_w_options* options);
+verin_status verin_lambert_w(verin_context* ctx, verin_expression z, verin_expression branch, const verin_lambert_w_options* options, verin_expression* result);
+
+/*
  * log: Returns the principal natural logarithm (undefined at zero).
  *   expression (expression): A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
  * Result (expression): an expression.

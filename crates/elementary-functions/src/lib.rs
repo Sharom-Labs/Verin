@@ -33,6 +33,7 @@ mod guards;
 mod hyperbolic;
 mod infinite;
 mod inverse;
+mod lambert;
 mod logarithm;
 mod named_facts;
 mod names;
@@ -235,6 +236,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     uncommon::register(builder, total)?;
     gamma::register(builder)?;
     bessel::register(builder)?;
+    lambert::register(builder)?;
     complex_parts::register(builder, key, total)?;
     notation::register(builder)
 }

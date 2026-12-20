@@ -550,7 +550,7 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
         }
         if operation.name == "solve" && parameter.name == "method_exclude" {
             text.push_str(" = ()");
-        } else if let Some(default) = parameter.default {
+        } else if let Some(default) = parameter.python_default.or(parameter.default) {
             write!(text, " = {}", default_value(default)).unwrap();
         }
         parameters.push(text);

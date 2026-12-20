@@ -55,6 +55,24 @@ const POINT: &[Parameter] = &[
 ];
 
 pub const OPERATIONS: &[Operation] = &[
+    notation(
+        "lambert_w",
+        &[
+            Parameter::required(
+                "z",
+                Type::Expression,
+                "The argument of the inverse of `w*exp(w)`.",
+            ),
+            Parameter::required(
+                "branch",
+                Type::Expression,
+                "An integer or a symbol declared in Integers (Python default: 0).",
+            )
+            .with_python_default(DefaultValue::Integer(0)),
+        ],
+        CallStyle::MathFunction,
+        "Returns the selected branch of the Lambert W function.",
+    ),
     scalar(
         "log",
         "Returns the principal natural logarithm (undefined at zero).",

@@ -28,6 +28,7 @@ mod function;
 mod groebner;
 mod inequalities;
 mod inverse;
+mod lambert;
 mod linear;
 mod operation;
 mod polynomial;
