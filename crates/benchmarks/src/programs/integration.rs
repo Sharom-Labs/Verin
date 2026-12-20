@@ -205,6 +205,19 @@ fn nested_tower<const I: usize>(session: &Session<'_, '_>) -> Result<String, Err
     )
 }
 
+fn power_in_logarithmic_coordinate(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "PositiveReals")?;
+    checked_primitive_with(
+        session,
+        x,
+        "2^log(x)/x",
+        IntegrateOptions {
+            method: IntegrateMethod::Risch,
+            ..Default::default()
+        },
+    )
+}
+
 fn sparse_rational_risch_equation(session: &Session<'_, '_>) -> Result<String, Error> {
     let x = declared(session.ctx(), "x", "Reals")?;
     checked_primitive_with(
@@ -846,6 +859,10 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("risch-mixed-exponential-coordinates", nested_tower::<18>),
         ("risch-fractional-primitive-mode", nested_tower::<19>),
         ("risch-primitive-shift-product", primitive_shift_product),
+        (
+            "risch-power-in-logarithmic-coordinate",
+            power_in_logarithmic_coordinate,
+        ),
         ("risch-high-order-normal-pole", high_order_risch_pole),
         (
             "risch-high-order-limited-pole",
