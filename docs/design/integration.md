@@ -975,6 +975,14 @@ remainder exact without assuming algebraic independence of several
 constant logarithms. The leading degree and finite-pole arguments are
 unchanged after extending the constants.
 
+On the real domain, a single absolute logarithm of a nonconstant rational
+function `u` can be admitted as a primitive generator with derivative
+`u′/u`. The construction retains the original logarithm and excludes the
+zeros of `u`. For a polynomial times a single logarithm with rational
+argument over parameters, integration by parts instead passes its rational
+remainder to the parameter-aware rational integrator. An incomplete
+parameter split is not a proof that the logarithmic mode is non-elementary.
+
 ### Non-elementarity
 
 An unevaluated result says nothing by itself. On supported tower extensions,

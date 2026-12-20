@@ -8,7 +8,7 @@ use verin_kernel::{
 
 use super::path::{Path, infinity, rational as endpoint};
 use crate::{
-    build::{self, Builder, Expressible},
+    build::{self, Builder, Expressible, logarithms::absolute_argument},
     dependence::Dependence,
     field::{Field, ParameterField, RationalField},
     polynomial::{self as p, Pair, Polynomial},
@@ -179,52 +179,6 @@ fn quarter_turn(b: &Builder<'_, '_>, argument: Expr) -> Result<(Expr, i64), Erro
 fn is_pi(ctx: &Ctx<'_>, value: Expr) -> bool {
     matches!(ctx.view(value), Ok(NodeView::Call { function, arguments: [] })
         if Some(function) == ctx.registry().function("pi"))
-}
-
-/// Recover the argument of a magnitude even when construction has
-/// distributed it over products or integer powers. An even power is
-/// also nonnegative on the real chart if the final rational read succeeds.
-fn absolute_argument(b: &Builder<'_, '_>, value: Expr) -> Result<Option<Expr>, Error> {
-    let ctx = b.ctx;
-    ctx.check()?;
-    if endpoint(ctx, value)?.is_some_and(|q| q.signum() >= 0) {
-        return Ok(Some(value));
-    }
-    Ok(match ctx.view(value)? {
-        NodeView::Call {
-            function,
-            arguments: [inner],
-        } if function == B::Magnitude.id() => Some(*inner),
-        NodeView::Call {
-            function,
-            arguments,
-        } if function == B::Multiply.id() => {
-            let mut factors = Vec::new();
-            for &factor in arguments {
-                let Some(inner) = absolute_argument(b, factor)? else {
-                    return Ok(None);
-                };
-                factors.push(inner);
-            }
-            Some(b.multiply(&factors)?)
-        }
-        NodeView::Call {
-            function,
-            arguments: [base, exponent],
-        } if function == B::Power.id() => {
-            let Some(n) = reading::integer_exponent(ctx, *exponent)? else {
-                return Ok(None);
-            };
-            if n % 2 == 0 {
-                Some(value)
-            } else if let Some(inner) = absolute_argument(b, *base)? {
-                Some(ctx.power(inner, *exponent)?)
-            } else {
-                None
-            }
-        }
-        _ => None,
-    })
 }
 
 fn strip_factor(b: &Builder<'_, '_>, e: Expr, common: Expr) -> Result<Option<Expr>, Error> {

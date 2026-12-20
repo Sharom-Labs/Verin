@@ -231,6 +231,20 @@ fn power_with_polynomial_rate(session: &Session<'_, '_>) -> Result<String, Error
     )
 }
 
+fn parameter_absolute_logarithm(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "Reals")?;
+    declared(session.ctx(), "a", "Reals")?;
+    checked_primitive_with(
+        session,
+        x,
+        "log(abs(x^2-a^2))",
+        IntegrateOptions {
+            method: IntegrateMethod::Risch,
+            ..Default::default()
+        },
+    )
+}
+
 fn sparse_rational_risch_equation(session: &Session<'_, '_>) -> Result<String, Error> {
     let x = declared(session.ctx(), "x", "Reals")?;
     checked_primitive_with(
@@ -873,6 +887,10 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("risch-mixed-exponential-coordinates", nested_tower::<18>),
         ("risch-fractional-primitive-mode", nested_tower::<19>),
         ("risch-primitive-shift-product", primitive_shift_product),
+        (
+            "risch-parameter-absolute-logarithm",
+            parameter_absolute_logarithm,
+        ),
         (
             "risch-power-in-logarithmic-coordinate",
             power_in_logarithmic_coordinate,

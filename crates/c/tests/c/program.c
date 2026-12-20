@@ -872,6 +872,13 @@ int main(void) {
     CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
     verin_value_free(over);
 
+    verin_integrate_options_init(&integration);
+    integration.method = VERIN_INTEGRATE_METHOD_RISCH;
+    CHECK(verin_integrate(ctx, parse(ctx, "t*log(abs(t^2-1))^3"), t,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+    verin_integrate_options_init(&integration);
+
     verin_expression ray_endpoint;
     CHECK(verin_symbol(ctx, "ray_endpoint", 12, &real, &ray_endpoint) == VERIN_OK);
     over = verin_value_new_expression(parse(ctx, "(ray_endpoint, ∞)"));

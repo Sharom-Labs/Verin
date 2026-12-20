@@ -1512,3 +1512,43 @@ fn positive_variable_power_towers_differentiate_back() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: certified differentiation on both real logarithmic cells"]
+fn real_logarithmic_modes_keep_the_absolute_branch() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
+        let x = parse(ctx, "x");
+        let a = parse(ctx, "a");
+        for (source, parameters) in [
+            ("log(abs(x^2-a^2))", &["0", "1", "2"][..]),
+            ("x^2*log(abs((x-a)/(x+a)))", &["0", "1", "2"][..]),
+            ("x*log(abs(x^2-1))^3", &["1"][..]),
+        ] {
+            let f = parse(ctx, source);
+            let primitive = integrate_with(ctx, f, "x", "risch")?;
+            assert!(ctx.is_complete(primitive, Default::default())?, "{source}");
+            let back = ctx.force(ctx.derivative(primitive, x, DerivativeOptions::default())?)?;
+            for parameter in parameters {
+                for point in ["-3", "1/2", "3"] {
+                    let positions = &[(x, parse(ctx, point)), (a, parse(ctx, parameter))];
+                    let at = |e| ctx.substitute(e, positions, Default::default());
+                    let diff = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(f)?)?)?;
+                    assert!(
+                        match evaluate_closed(ctx, diff, 44)? {
+                            ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                            ClosedEvaluation::Real(RealComponent::Enclosed(ball)) =>
+                                ball.contains_zero(),
+                            _ => false,
+                        },
+                        "{source} at x={point}, a={parameter}: {}",
+                        text(ctx, diff)
+                    );
+                }
+            }
+        }
+        Ok(())
+    });
+}

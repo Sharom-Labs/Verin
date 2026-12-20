@@ -435,6 +435,24 @@
     }
    },
    {
+    "id": "verin:integrate:risch-parameter-absolute-logarithm",
+    "title": "Integrate a real absolute logarithm with parameter-dependent zeros",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::parameter_absolute_logarithm"
+    },
+    "translation": "Reduce the logarithmic mode to a rational correction, and check the recovered primitive by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:risch-sparse-rational-equation",
     "title": "Sparse high-degree Risch differential equation for a rational exponent",
     "source": {

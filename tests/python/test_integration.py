@@ -324,6 +324,14 @@ def test_risch_explains_a_non_elementary_positive_variable_power():
     assert "Risch differential equation" in attempt.reason
 
 
+def test_risch_explains_a_non_elementary_absolute_logarithm():
+    value = Expression.parse("log(abs(r^2-1))^2").integrate(r, method="risch")
+    (part,) = value.incomplete_parts()
+    (attempt,) = part.attempts
+    assert (attempt.method, attempt.outcome) == ("risch", "not elementary")
+    assert "simple-pole part" in attempt.reason
+
+
 def test_transcendental_method():
     e = Expression.parse("x * exp(x)")
     assert e.integrate(x, method="risch") == Expression.parse("(x - 1)*exp(x)")

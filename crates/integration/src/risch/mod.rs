@@ -6,6 +6,7 @@ pub(crate) use base::reduce as reduce_exponential;
 mod change;
 mod constants;
 mod exponentials;
+mod linear_log;
 mod negative;
 pub(crate) use negative::obstruction;
 mod modes;
@@ -193,6 +194,9 @@ fn extension(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
         if let Some(v) = tower::integrate(b, e, t, u, exp)? {
             return Ok(Some(v));
         }
+        if !exp && let tower::Decision::Elementary(v) = tower::decide_absolute(b, e, t, u)? {
+            return Ok(Some(v));
+        }
     } else if let Some(v) = change::dependent(b, e, &heads)? {
         return Ok(Some(v));
     }
@@ -238,7 +242,8 @@ pub(crate) fn integrate(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<Expr>,
         }
         match constants::polynomial_exponential(&b, normalized.unwrap_or(e))? {
             tower::Decision::Elementary(v) => Ok(Some(v)),
-            _ => Ok(None),
+            tower::Decision::NonElementary(_) => Ok(None),
+            tower::Decision::Unsupported => linear_log::integrate(i, &b, e),
         }
     };
     match solve_power() {
@@ -277,10 +282,19 @@ pub(crate) fn attempts(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Erro
         let mut heads = Vec::new();
         collect(ctx, &mut Dependence::new(*x), e, &mut heads)?;
         match heads.as_slice() {
-            &[(t, u, exp)] => match tower::decide(&builder, e, t, u, exp) {
-                Ok(tower::Decision::Unsupported) => nested::decide(&builder, e, &heads),
-                outcome => outcome,
-            },
+            &[(t, u, exp)] => {
+                let direct = tower::decide(&builder, e, t, u, exp)?;
+                if !matches!(direct, tower::Decision::Unsupported) {
+                    return Ok(direct);
+                }
+                if !exp {
+                    let absolute = tower::decide_absolute(&builder, e, t, u)?;
+                    if !matches!(absolute, tower::Decision::Unsupported) {
+                        return Ok(absolute);
+                    }
+                }
+                nested::decide(&builder, e, &heads)
+            }
             _ => nested::decide(&builder, e, &heads),
         }
     };

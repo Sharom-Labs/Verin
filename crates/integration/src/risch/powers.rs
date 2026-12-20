@@ -14,6 +14,7 @@ pub(super) fn normalize(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Er
             return Ok(v);
         }
         let ctx = b.ctx;
+        ctx.check()?;
         let NodeView::Call {
             function,
             arguments,
@@ -24,7 +25,10 @@ pub(super) fn normalize(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Er
         let power = function == B::Power.id();
         let result = if power
             && dep.mentions(ctx, arguments[1])?
-            && ctx.facts(arguments[0])?.bits.contains(FactBits::POSITIVE)
+            && {
+                let facts = ctx.facts(arguments[0])?;
+                facts.is_finite_scalar() && facts.bits.contains(FactBits::POSITIVE)
+            }
         {
             let base = walk(b, dep, seen, arguments[0])?;
             let exponent = walk(b, dep, seen, arguments[1])?;

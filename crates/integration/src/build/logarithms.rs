@@ -1,12 +1,62 @@
 //! One logarithm term `Σ (α | q(α) = 0) α log(s(α, x))` as an expression.
 
-use verin_kernel::{BuiltinFunction, Error, ErrorKind, Expr, Integer, Rational};
+use verin_kernel::{BuiltinFunction, Error, ErrorKind, Expr, Integer, NodeView, Rational};
 
 use super::arctangent;
 use super::{Builder, Expressible, polynomial};
 use crate::field::{ExtensionField, Field, RationalField, is_not_a_field};
 use crate::polynomial::{self as polynomials, Polynomial};
 use crate::rational::LogarithmTerm;
+
+/// Recover the argument of a magnitude even when construction has
+/// distributed it over products or integer powers. An even power is
+/// also nonnegative on the real chart if the final rational read succeeds.
+pub(crate) fn absolute_argument(b: &Builder<'_, '_>, value: Expr) -> Result<Option<Expr>, Error> {
+    let ctx = b.ctx;
+    ctx.check()?;
+    if match ctx.view(value)? {
+        NodeView::Integer(n) => n.signum() >= 0,
+        NodeView::Rational(q) => q.signum() >= 0,
+        _ => false,
+    } {
+        return Ok(Some(value));
+    }
+    Ok(match ctx.view(value)? {
+        NodeView::Call {
+            function,
+            arguments: [inner],
+        } if function == BuiltinFunction::Magnitude.id() => Some(*inner),
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == BuiltinFunction::Multiply.id() => {
+            let mut factors = Vec::new();
+            for &factor in arguments {
+                let Some(inner) = absolute_argument(b, factor)? else {
+                    return Ok(None);
+                };
+                factors.push(inner);
+            }
+            Some(b.multiply(&factors)?)
+        }
+        NodeView::Call {
+            function,
+            arguments: [base, exponent],
+        } if function == BuiltinFunction::Power.id() => {
+            let Some(n) = crate::reading::integer_exponent(ctx, *exponent)? else {
+                return Ok(None);
+            };
+            if n % 2 == 0 {
+                Some(value)
+            } else if let Some(inner) = absolute_argument(b, *base)? {
+                Some(ctx.power(inner, *exponent)?)
+            } else {
+                None
+            }
+        }
+        _ => None,
+    })
+}
 
 /// The term, or `None` when this field has no form for it (a residue
 /// polynomial of degree 3 or more over the parameters).
