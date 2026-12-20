@@ -1,0 +1,231 @@
+//! Single-prime reconstruction for dense, small-coefficient polynomials.
+//! If the symmetric residues do not reconstruct a common divisor, fall
+//! back to the existing multi-prime algorithm.
+
+use verin_arithmetic::Integer;
+use verin_execution::Run;
+use verin_number_theory::{Modulus, remainder_u64};
+
+use super::IntegerPolynomial;
+use crate::PolynomialError;
+
+pub(super) type Gcd = (IntegerPolynomial, IntegerPolynomial, IntegerPolynomial);
+
+pub(super) fn try_gcd(
+    a: &IntegerPolynomial,
+    b: &IntegerPolynomial,
+    run: &Run,
+) -> Result<Option<Gcd>, PolynomialError> {
+    let short = a.coefficients().len().min(b.coefficients().len());
+    let long = a.coefficients().len().max(b.coefficients().len());
+    if short < 80 || long / 2 > short {
+        return Ok(None);
+    }
+    let height = a
+        .coefficients()
+        .iter()
+        .chain(b.coefficients())
+        .map(Integer::bit_length)
+        .max()
+        .unwrap_or(0);
+    let bits = height as usize + 2;
+    if bits > 28 || long.saturating_mul(bits) > 260_000 {
+        return Ok(None);
+    }
+    run.check()?;
+    let modulus = Modulus::new(PRIME as u64).expect("nonzero prime");
+    let leading_a = a.leading_coefficient();
+    let leading_b = b.leading_coefficient();
+    if remainder_u64(&leading_a, PRIME as u64) == 0 || remainder_u64(&leading_b, PRIME as u64) == 0
+    {
+        return Ok(None);
+    }
+    let make_image = |p: &IntegerPolynomial| {
+        p.coefficients()
+            .iter()
+            .map(|c| remainder_u64(c, PRIME as u64) as u32)
+            .collect::<Vec<_>>()
+    };
+    let image = gcd_image(make_image(a), make_image(b), modulus, run)?;
+    if image.len() <= 1 {
+        return Ok(Some((
+            IntegerPolynomial::constant(Integer::ONE),
+            a.clone(),
+            b.clone(),
+        )));
+    }
+    let leading = *image.last().expect("nonconstant image") as u64;
+    let gamma = leading_a.gcd(&leading_b, run)?;
+    let scale = modulus.multiply(
+        remainder_u64(&gamma, PRIME as u64),
+        modulus.inverse(leading).expect("nonzero residue"),
+    );
+    let g = IntegerPolynomial::new(
+        image
+            .into_iter()
+            .map(|c| {
+                let r = (c * scale as u32) % PRIME;
+                Integer::from_i64(if r > PRIME / 2 {
+                    r as i64 - PRIME as i64
+                } else {
+                    r as i64
+                })
+            })
+            .collect(),
+    )
+    .primitive_part(run)?;
+    let g = if g.leading_coefficient().is_negative() {
+        g.negate()
+    } else {
+        g
+    };
+    let g_bits = coefficient_bits(&g);
+    let quotient_terms = long + 1 - g.coefficients().len();
+    let count = g.coefficients().len().min(quotient_terms);
+    let term_bits = usize::BITS as usize - count.leading_zeros() as usize;
+    let bits = bits.max(2 * g_bits + term_bits + 1);
+    let av = evaluate(a, bits);
+    let bv = evaluate(b, bits);
+    // The chosen prime preserves both leading terms, so the degree of its
+    // gcd is an upper bound on the degree of the integer gcd. A candidate
+    // of that degree that divides both must be the gcd by Gauss's lemma.
+    let g_at_base = evaluate(&g, bits);
+    let quotient = |input: &IntegerPolynomial, value: &Integer| -> Result<_, PolynomialError> {
+        let (q, rem) = value.divide_floor(&g_at_base, run)?;
+        if !rem.is_zero() {
+            return Ok(None);
+        }
+        let q = interpolate(&q, bits);
+        // Check with a second evaluation wide enough that every coefficient
+        // of g*q-input has magnitude less than the base. In that range a
+        // vanishing evaluation forces all coefficients to vanish, starting
+        // with the constant term modulo the base.
+        let count = g.coefficients().len().min(q.coefficients().len());
+        let terms_bits = usize::BITS as usize - count.leading_zeros() as usize;
+        let width = (g_bits + coefficient_bits(&q) + terms_bits).max(height as usize) + 1;
+        if width <= bits {
+            return Ok(Some(q));
+        }
+        if width >= 64 {
+            return Ok(None);
+        }
+        if evaluate(&g, width).multiply(&evaluate(&q, width), run)? == evaluate(input, width) {
+            Ok(Some(q))
+        } else {
+            Ok(None)
+        }
+    };
+    let Some(left) = quotient(a, &av)? else {
+        return Ok(None);
+    };
+    let Some(right) = quotient(b, &bv)? else {
+        return Ok(None);
+    };
+    Ok(Some((g, left, right)))
+}
+
+fn coefficient_bits(p: &IntegerPolynomial) -> usize {
+    p.coefficients()
+        .iter()
+        .map(Integer::bit_length)
+        .max()
+        .unwrap_or(0) as usize
+}
+
+/// Insert short coefficients into compact slots, splitting words only at
+/// slot boundaries that cross a limb. Subtract signs once at the end.
+fn evaluate(p: &IntegerPolynomial, bits: usize) -> Integer {
+    let words = (bits * p.coefficients().len()).div_ceil(64);
+    let mut pos = vec![0; words];
+    let mut neg = vec![0; words];
+    for (i, c) in p.coefficients().iter().enumerate() {
+        let c = c.to_i64().expect("coefficients fit in a slot");
+        let out = if c < 0 { &mut neg } else { &mut pos };
+        let value = c.unsigned_abs();
+        let offset = i * bits;
+        let shift = offset % 64;
+        out[offset / 64] |= value << shift;
+        if shift + bits > 64 {
+            out[offset / 64 + 1] |= value >> (64 - shift);
+        }
+    }
+    Integer::from_sign_and_limbs(false, pos).subtract(&Integer::from_sign_and_limbs(false, neg))
+}
+
+fn interpolate(value: &Integer, bits: usize) -> IntegerPolynomial {
+    let magnitude = value.magnitude_limbs();
+    let count = (value.bit_length() as usize).div_ceil(bits) + 1;
+    let base = 1_u64 << bits;
+    let mut carry = 0;
+    let mut coeffs = Vec::with_capacity(count);
+    for i in 0..count {
+        let offset = i * bits;
+        let shift = offset % 64;
+        let word = |i| magnitude.get(i).copied().unwrap_or(0);
+        let mut digit = word(offset / 64) >> shift;
+        if shift + bits > 64 {
+            digit |= word(offset / 64 + 1) << (64 - shift);
+        }
+        digit = (digit & (base - 1)) + carry;
+        carry = u64::from(digit >= base / 2);
+        let coefficient = digit as i64 - (carry * base) as i64;
+        coeffs.push(Integer::from_i64(if value.is_negative() {
+            -coefficient
+        } else {
+            coefficient
+        }));
+    }
+    IntegerPolynomial::new(coeffs)
+}
+
+// A Mersenne prime permits a single fold and subtraction per row entry.
+const PRIME: u32 = 8_191;
+
+fn gcd_image(
+    mut a: Vec<u32>,
+    mut b: Vec<u32>,
+    p: Modulus,
+    run: &Run,
+) -> Result<Vec<u32>, PolynomialError> {
+    if a.len() < b.len() {
+        std::mem::swap(&mut a, &mut b);
+    }
+    while b.len() > 1 {
+        run.check()?;
+        let deg = b.len() - 1;
+        let inverse = p.inverse(b[deg] as u64).expect("nonzero residue") as u32;
+        while a.len() > deg {
+            let top = a.pop().expect("nonempty dividend");
+            if top == 0 {
+                continue;
+            }
+            let factor = PRIME - (top * inverse) % PRIME;
+            let start = a.len() - deg;
+            subtract_row(&mut a[start..], &b[..deg], factor);
+        }
+        while a.last() == Some(&0) {
+            a.pop();
+        }
+        std::mem::swap(&mut a, &mut b);
+    }
+    Ok(if b.is_empty() { a } else { b })
+}
+
+// A standalone row with fixed-size blocks exposes independent coefficient
+// updates to the compiler without target-specific SIMD or unsafe code.
+#[inline(never)]
+fn subtract_row(a: &mut [u32], b: &[u32], factor: u32) {
+    let (a, tail) = a.as_chunks_mut::<8>();
+    let (b, rest) = b.as_chunks::<8>();
+    let update = |r: u32, d: u32| {
+        let x = r + factor * d;
+        let x = (x & PRIME) + (x >> 13);
+        x.min(x.wrapping_sub(PRIME))
+    };
+    for (r, d) in a.iter_mut().zip(b) {
+        *r = std::array::from_fn(|i| update(r[i], d[i]));
+    }
+    for (r, &d) in tail.iter_mut().zip(rest) {
+        *r = update(*r, d);
+    }
+}

@@ -86,6 +86,24 @@ trait Readable: Clone + Sized {
     fn variable(ctx: &Ctx<'_>, count: usize, index: usize, power: u32) -> Result<Self, Error>;
     fn sum(&self, other: &Self, ctx: &Ctx<'_>) -> Result<Self, Error>;
     fn product(&self, other: &Self, ctx: &Ctx<'_>) -> Result<Self, Error>;
+    fn sum_many(mut terms: Vec<Rc<Self>>, ctx: &Ctx<'_>, count: usize) -> Result<Self, Error> {
+        while terms.len() > 1 {
+            let mut next = Vec::with_capacity(terms.len().div_ceil(2));
+            let mut iter = terms.into_iter();
+            while let Some(a) = iter.next() {
+                next.push(if let Some(b) = iter.next() {
+                    Rc::new(a.sum(&b, ctx)?)
+                } else {
+                    a
+                });
+            }
+            terms = next;
+        }
+        Ok(terms
+            .pop()
+            .map(Rc::unwrap_or_clone)
+            .unwrap_or_else(|| Self::constant(count, Integer::ZERO)))
+    }
 }
 
 impl Readable for Polynomial {
@@ -143,6 +161,15 @@ impl Readable for IntegerPolynomial {
         self.add(other).map_err(from_polynomial)
     }
 
+    fn sum_many(polynomials: Vec<Rc<Self>>, ctx: &Ctx<'_>, count: usize) -> Result<Self, Error> {
+        let mut terms = Vec::with_capacity(polynomials.len());
+        for p in polynomials {
+            ctx.check()?;
+            terms.extend(p.terms().iter().cloned());
+        }
+        Self::new(count, MonomialOrder::Lexicographic, terms).map_err(from_polynomial)
+    }
+
     fn product(
         &self,
         other: &IntegerPolynomial,
@@ -173,6 +200,22 @@ impl<P: Readable> Reader<'_, '_, P> {
                 Some(constant) => Rc::new(constant),
                 None => return Ok(None),
             },
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Add.id()
+                && self.generators.mode == Mode::Strict
+                && arguments.len() >= 64 =>
+            {
+                let mut terms = Vec::with_capacity(arguments.len());
+                for &argument in arguments {
+                    let Some(term) = self.read(argument)? else {
+                        return Ok(None);
+                    };
+                    terms.push(term);
+                }
+                Rc::new(P::sum_many(terms, self.ctx, count)?)
+            }
             NodeView::Call {
                 function,
                 arguments,
