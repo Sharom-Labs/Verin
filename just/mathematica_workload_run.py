@@ -108,50 +108,55 @@ def check_code(kind: str, verin_result: str | None) -> str:
             code = verin.to_wolfram(text)
         except ValueError as error:
             return f'ok = False; detail = {_quote(str(error))};'
-        load = f"c = ToExpression[{_quote(code)}]; "
+        load = f"verinWorkloadAnswer = ToExpression[{_quote(code)}]; "
         return load + ("ok = AllTrue[ps, Function[rules, With[{a = m /. rules, rhs = b /. rules, "
-                       "vc = Flatten[c /. rules], mc = TrigExpand[Flatten[r /. rules]]}, "
+                       "vc = Flatten[verinWorkloadAnswer /. rules], mc = TrigExpand[Flatten[r /. rules]]}, "
                        "Det[a] != 0 && Together[vc - mc] === ConstantArray[0, Length[b]] && "
                        "Together[a . vc - rhs] === ConstantArray[0, Length[b]]]]]; "
                        "detail = If[ok, \"agree and solve the equations at all three exact points\", \"sample mismatch\"];")
+    if kind == "null_space" and not verin_result:
+        return 'ok = r === {}; detail = "compare the empty null space basis";'
+    if verin_result in ("false", "true", "Truth.false", "Truth.true"):
+        expected = "True" if verin_result.endswith("true") else "False"
+        return f'ok = r === {expected}; detail = ToString[r];'
     try:
-        parts = [verin.to_wolfram(p) for p in to_code(result_parts(verin_result))]
         if kind == "solutions":
-            listed = verin.to_wolfram(_finite_set(to_code([verin_result])[0]))
-            return (f"cs = N[ToExpression[{_quote(listed)}], 30]; ms = N[vs /. r, 30]; "
+            listed = verin.to_wolfram(_finite_set(to_code([_finite_set(verin_result)])[0]))
+            return (f"cs = N[ToExpression[{_quote(listed)}], 30]; cs = Flatten[{{#}}] & /@ cs; ms = N[vs /. r, 30]; "
                     "ok = Length[cs] == Length[ms] && AllTrue[ms, Function[s, "
                     "AnyTrue[cs, Norm[s - #] < 10^-20 &]]]; detail = ToString[{Length[ms], Length[cs]}];")
+        parts = [verin.to_wolfram(p) for p in to_code(result_parts(verin_result))]
     except ValueError as error:
         return f'ok = Missing["untranslated"]; detail = {_quote(str(error))};'
     c = parts[0] if len(parts) == 1 else "{" + ", ".join(parts) + "}"
-    load = f"c = ToExpression[{_quote(c)}]; "
+    load = f"verinWorkloadAnswer = ToExpression[{_quote(c)}]; "
     if kind == "antiderivative":
-        return load + valid + ("cs = Flatten[{c}]; "
+        return load + valid + ("cs = Flatten[{verinWorkloadAnswer}]; "
                                "ok = Length[fs] == Length[r] == Length[cs] && "
                                "AllTrue[Transpose[{fs, r}], valid @@ # &] && "
                                "AllTrue[Transpose[{fs, cs}], valid @@ # &]; "
                                "detail = ToString[{Length[fs], Length[r], Length[cs]}];")
     if kind == "antiderivative_single":
-        return load + valid + ("ok = valid[f, First[r]] && valid[f, c]; "
-                               "detail = ToString[{First[r], c}, InputForm];")
+        return load + valid + ("ok = valid[f, First[r]] && valid[f, verinWorkloadAnswer]; "
+                               "detail = ToString[{First[r], verinWorkloadAnswer}, InputForm];")
     if kind == "unit":
-        return load + ("q = Together[r / c]; ok = r === c || MemberQ[{1, -1, I, -I}, q]; "
+        return load + ("q = Together[r / verinWorkloadAnswer]; ok = r === verinWorkloadAnswer || MemberQ[{1, -1, I, -I}, q]; "
                        "detail = ToString[q, InputForm];")
     if kind == "factorization":
         return load + ("signature[e_] := Sort@DeleteCases[Replace[If[Head[e] === Times, List @@ e, {e}], "
                        "{Power[z_, k_Integer] :> {z, k}, z_ :> {z, 1}}, {1}], {_?NumericQ, _}]; "
-                       "ok = Together[r - c] === 0 && signature[r] === signature[c]; "
+                       "ok = Together[r - verinWorkloadAnswer] === 0 && signature[r] === signature[verinWorkloadAnswer]; "
                        "detail = If[ok, \"same factors\", \"factorizations differ\"];")
     if kind == "groebner":
-        return load + ("c = Flatten[{c}]; nb[b_] := Sort[Expand[# / CoefficientRules[#, vs, ord][[1, 2]]] & /@ b]; "
-                       "ok = nb[r] === nb[c]; detail = ToString[{Length[r], Length[c]}];")
+        return load + ("verinWorkloadAnswer = Flatten[{verinWorkloadAnswer}]; nb[b_] := Sort[Expand[# / CoefficientRules[#, vs, ord][[1, 2]]] & /@ b]; "
+                       "ok = nb[r] === nb[verinWorkloadAnswer]; detail = ToString[{Length[r], Length[verinWorkloadAnswer]}];")
     if kind == "null_space":
-        return load + ("cv = Flatten /@ If[Length[Dimensions[c]] == 2, {c}, c]; "
+        return load + ("cv = Flatten /@ If[Length[Dimensions[verinWorkloadAnswer]] == 2, {verinWorkloadAnswer}, verinWorkloadAnswer]; "
                        "ok = Length[cv] == Length[r] && MatrixRank[cv] == Length[r] && MatrixRank[Join[r, cv]] == Length[r]; "
                        "detail = ToString[{Length[r], Length[cv]}];")
     if kind == "rank":
-        return load + "ok = r === c; detail = ToString[{r, c}];"
-    return load + ("ok = r === c || Quiet@Check[AllTrue[Flatten[{Together[ExpandAll[r - c]]}], PossibleZeroQ], False]; "
+        return load + "ok = r === verinWorkloadAnswer; detail = ToString[{r, verinWorkloadAnswer}];"
+    return load + ("ok = r === verinWorkloadAnswer || Quiet@Check[AllTrue[Flatten[{Together[ExpandAll[r - verinWorkloadAnswer]]}], PossibleZeroQ], False]; "
                    "detail = If[ok, \"equal\", StringTake[ToString[r, InputForm], UpTo[200]]];")
 
 
@@ -159,11 +164,11 @@ def wolfram_batch(items: list[tuple[str, dict, str | None]], repeats: int) -> st
     lines = []
     for key, translation, verin_result in items:
         lines.append(
-            f"Block[{{fs, f, m, o4, b, ps, as, vs, ord, eqs, p, e, r, ok, detail, samples}}, "
+            f"Block[{{fs, f, g, m, o4, b, ps, as, vs, ord, eqs, p, e, r, ok, detail, samples}}, "
             f"{translation['setup']} "
             f"{{samples, r}} = verinMeasure[{translation['body']}, {repeats}, 1, 60, 30]; "
             f"If[r === $Aborted, ok = Missing[\"timeout\"]; detail = \"\", "
-            f"TimeConstrained[Block[{{c, q, cs, ms, cv}}, {check_code(translation['check'], verin_result)}], "
+            f"TimeConstrained[Block[{{verinWorkloadAnswer, q, cs, ms, cv}}, {check_code(translation['check'], verin_result)}], "
             "60, (ok = False; detail = \"check timeout\")]]; "
             f"verinEmit[<|\"key\" -> {_quote(key)}, \"samples\" -> samples, "
             f"\"ok\" -> If[MissingQ[ok], ToString[ok], TrueQ[ok]], \"detail\" -> StringTake[ToString[detail], UpTo[300]]|>]];"
