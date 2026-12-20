@@ -8,6 +8,7 @@
 use verin_execution::{Run, map_in_order};
 use verin_kernel::{Error, Integer, Rational};
 
+pub(crate) mod characteristic;
 pub(crate) mod modular_reduction;
 mod small_solution;
 
