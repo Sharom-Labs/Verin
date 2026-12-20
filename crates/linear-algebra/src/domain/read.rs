@@ -77,60 +77,81 @@ impl Reader<'_, '_> {
         })
     }
 
-    /// Small inverses often contain literal complex entries. Read them
-    /// without building and combining a separate polynomial for each part.
+    /// Read Cartesian coefficients directly for inverse; all other entries
+    /// fall back to the polynomial reader.
     pub(crate) fn read_inverse_entry(&mut self, e: Expr) -> Result<Option<Terms>, Error> {
         if let NodeView::Call {
             function,
-            arguments: &[first, second],
+            arguments,
         } = self.ctx.view(e)?
-            && let Some(coefficient) = literal(self.ctx, first)?
         {
-            if function == BuiltinFunction::Add.id()
-                && let Some(im) = self.imaginary_part(second)?
+            if function == BuiltinFunction::Add.id() {
+                if let Some(number) = self.cartesian_sum(arguments)? {
+                    return Ok(Some(number));
+                }
+            } else if function == BuiltinFunction::Multiply.id()
+                && let Some((value, unit)) = self.imaginary_product(arguments)?
             {
-                return Ok(Some(constant(coefficient, im)));
-            }
-            if function == BuiltinFunction::Multiply.id() && self.unit(second)? {
-                return Ok(Some(constant(Rational::ZERO, coefficient)));
+                self.imaginary.get_or_insert(unit);
+                return Ok(Some(constant(Rational::ZERO, value)));
             }
         }
         self.read(e)
     }
 
-    /// A literal imaginary coefficient, not a general product to expand.
-    fn imaginary_part(&mut self, e: Expr) -> Result<Option<Rational>, Error> {
-        if self.unit(e)? {
-            return Ok(Some(Rational::ONE));
-        }
-        if let NodeView::Call {
-            function,
-            arguments: &[coefficient, unit],
-        } = self.ctx.view(e)?
-            && function == BuiltinFunction::Multiply.id()
-            && let Some(coefficient) = literal(self.ctx, coefficient)?
-            && self.unit(unit)?
-        {
-            return Ok(Some(coefficient));
-        }
-        Ok(None)
+    /// Read a canonical two-term Cartesian number without making sparse
+    /// maps for the separate coefficients. Other forms use the ordinary
+    /// polynomial reader.
+    fn cartesian_sum(&mut self, arguments: &[Expr]) -> Result<Option<Terms>, Error> {
+        let &[a, b] = arguments else { return Ok(None) };
+        let (real, imaginary) = if let Some(value) = rational_leaf(self.ctx, a)? {
+            (value, b)
+        } else if let Some(value) = rational_leaf(self.ctx, b)? {
+            (value, a)
+        } else {
+            return Ok(None);
+        };
+        let pair = match self.ctx.view(imaginary)? {
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Power.id() => match arguments {
+                &[base, exponent] if is_imaginary_unit(self.ctx, base, exponent)? => {
+                    Some((Rational::ONE, imaginary))
+                }
+                _ => None,
+            },
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Multiply.id() => self.imaginary_product(arguments)?,
+            _ => None,
+        };
+        Ok(pair.map(|(im, unit)| {
+            self.imaginary.get_or_insert(unit);
+            constant(real, im)
+        }))
     }
 
-    fn unit(&mut self, e: Expr) -> Result<bool, Error> {
-        if self.imaginary == Some(e) {
-            return Ok(true);
-        }
+    fn imaginary_product(&self, arguments: &[Expr]) -> Result<Option<(Rational, Expr)>, Error> {
+        let &[a, b] = arguments else { return Ok(None) };
+        let (coefficient, unit) = if let Some(value) = rational_leaf(self.ctx, a)? {
+            (value, b)
+        } else if let Some(value) = rational_leaf(self.ctx, b)? {
+            (value, a)
+        } else {
+            return Ok(None);
+        };
         if let NodeView::Call {
             function,
             arguments: &[base, exponent],
-        } = self.ctx.view(e)?
+        } = self.ctx.view(unit)?
             && function == BuiltinFunction::Power.id()
             && is_imaginary_unit(self.ctx, base, exponent)?
         {
-            self.imaginary = Some(e);
-            return Ok(true);
+            return Ok(Some((coefficient, unit)));
         }
-        Ok(false)
+        Ok(None)
     }
 
     /// `e` as one variable: a symbol, or an opaque generator (a call of a
@@ -223,7 +244,7 @@ impl Reader<'_, '_> {
     }
 }
 
-fn literal(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Rational>, Error> {
+fn rational_leaf(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Rational>, Error> {
     Ok(match ctx.view(e)? {
         NodeView::Integer(value) => Some(Rational::from_integer(value.clone())),
         NodeView::Rational(value) => Some(value.clone()),
