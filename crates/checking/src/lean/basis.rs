@@ -232,14 +232,15 @@ impl Script<'_, '_> {
             };
             let tactic = if let Some((i, s)) = step {
                 let mut pick = format!(
-                    "(Verin.Replay.FirstDivisor.here (by rw [hg{i}.deg, Finsupp.le_def]; intro k; fin_cases k <;> {NUM}))"
+                    "(Verin.Replay.FirstDivisor.here (by simpa only [hg{i}.deg] using (show {} ≤ {exp} from Finsupp.le_def.mpr (by intro k; fin_cases k <;> {NUM}))))",
+                    exponent(&self.basis[*i].list[0].0)
                 );
                 for prev in (0..*i).rev() {
                     pick = format!("(Verin.Replay.FirstDivisor.skip {} {pick})", no(prev)?);
                 }
                 format!(
                     "    exact Verin.Replay.OrderedRemainder.cancel hp hg{i} (by exact {pick})
-      (show {exp} - {} = {} by ext k; fin_cases k <;> {NUM})
+      (show {exp} - {} = {} by apply Finsupp.ext; intro k; fin_cases k <;> {NUM})
       (by dsimp only [g{i}]; {RING}) ordered{next}",
                     exponent(&self.basis[*i].list[0].0),
                     exponent(s)
