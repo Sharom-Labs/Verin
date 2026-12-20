@@ -178,7 +178,13 @@ CGS prefers its listed units. Unlisted kinds fall back to coherent SI.
 exact coherent-SI quantities in Rust. The cached build step compiles
 `crates/units/data/nominal.tsv` to data. A nominal mass parameter is $GM$,
 with units of cubic metres per second squared, not a mass in kilograms.
-The Python and C spellings still need approval.
+**Approved 2026-12-19:** Python `units.nominal.solar_mass_parameter` and the
+other IAU nominal quantities by full name (`*_mass_parameter` is GM, not a mass);
+C a keyed `verin_nominal` query. Exact constants only for now. Measured CODATA
+constants (a provisional design: a `MeasuredQuantity` type with standard
+uncertainty propagated per the GUM, never exact, never an enclosure) and
+decibel levels and gains (convention from the reference's dimension,
+Celsius-style arithmetic) are deferred; nothing may treat measured G as exact.
 
 ## Offset scales
 
@@ -207,7 +213,7 @@ through registered properties and do not depend on the units crate.
 
 ## Not built yet
 
-The IAU nominal quantities' adapter names still need approval. Solar mass
+Solar mass
 requires measured-constant uncertainty. Logarithmic levels and gains, the
 CODATA quantity and uncertainty bridge, the electromagnetic CGS dimension
 systems, and natural-unit correspondence and restoration are not built.

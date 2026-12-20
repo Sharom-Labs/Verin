@@ -186,6 +186,10 @@ algorithms over arbitrary fields by this constructor.
   individual operations. Over `Integers`, only matrices with determinant
   ±1 are invertible.
 - `*` is the matrix product. There is no `@`.
+  **Matrix exponential actions (approved 2026-12-19):** `exp(A) * v` stays exact;
+  when no exact computation terminates it stays symbolic. Approximation happens
+  only when asked, with `.numeric(digits=...)`, which computes the action directly
+  (without forming `exp(A)`) as a certified enclosure, or an honest incomplete one.
 - `inverse`, `determinant`, the matrix exponential, and matrix powers are
   deferred (see [evaluation and laziness](evaluation-and-laziness.md)).
 
