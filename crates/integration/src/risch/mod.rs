@@ -12,6 +12,7 @@ pub(crate) use negative::obstruction;
 mod modes;
 mod nested;
 mod powers;
+mod radical;
 mod tower;
 mod trig;
 
@@ -243,7 +244,10 @@ pub(crate) fn integrate(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<Expr>,
         match constants::exponential(&b, normalized.unwrap_or(e))? {
             tower::Decision::Elementary(v) => Ok(Some(v)),
             tower::Decision::NonElementary(_) => Ok(None),
-            tower::Decision::Unsupported => linear_log::integrate(i, &b, e),
+            tower::Decision::Unsupported => match linear_log::integrate(i, &b, e)? {
+                Some(value) => Ok(Some(value)),
+                None => radical::integrate(&b, e),
+            },
         }
     };
     match solve_power() {

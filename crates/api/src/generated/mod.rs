@@ -11,6 +11,7 @@ mod numeric;
 mod algebra;
 mod algebraic_numbers;
 mod elementary_functions;
+mod special_functions;
 mod conditions;
 mod linear_algebra;
 mod calculus;
@@ -27,6 +28,7 @@ pub use numeric::*;
 pub use algebra::*;
 pub use algebraic_numbers::*;
 pub use elementary_functions::*;
+pub use special_functions::*;
 pub use conditions::*;
 pub use linear_algebra::*;
 pub use calculus::*;
@@ -45,6 +47,7 @@ pub(crate) const OPERATION_NAMES: &[&[&str]] = &[
     algebra::OPERATION_NAMES,
     algebraic_numbers::OPERATION_NAMES,
     elementary_functions::OPERATION_NAMES,
+    special_functions::OPERATION_NAMES,
     conditions::OPERATION_NAMES,
     linear_algebra::OPERATION_NAMES,
     calculus::OPERATION_NAMES,
@@ -64,6 +67,7 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&[&str]] = &[
     algebra::CACHEABLE_OPERATIONS,
     algebraic_numbers::CACHEABLE_OPERATIONS,
     elementary_functions::CACHEABLE_OPERATIONS,
+    special_functions::CACHEABLE_OPERATIONS,
     conditions::CACHEABLE_OPERATIONS,
     linear_algebra::CACHEABLE_OPERATIONS,
     calculus::CACHEABLE_OPERATIONS,
@@ -83,6 +87,7 @@ pub(crate) const OPERATION_SIGNATURES: &[&[crate::OperationSignature]] = &[
     algebra::OPERATION_SIGNATURES,
     algebraic_numbers::OPERATION_SIGNATURES,
     elementary_functions::OPERATION_SIGNATURES,
+    special_functions::OPERATION_SIGNATURES,
     conditions::OPERATION_SIGNATURES,
     linear_algebra::OPERATION_SIGNATURES,
     calculus::OPERATION_SIGNATURES,

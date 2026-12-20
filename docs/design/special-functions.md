@@ -55,3 +55,21 @@ evaluation, and Lean coverage before any integration rule may return it: error f
 gamma functions; `polylog`; elliptic integrals; `hypergeometric` and `appell_f1`. Meijer G
 and the orthogonal polynomials later. Lean's totalized values at poles are never imported
 as mathematical values. Branch contracts per family are recorded with each wave.
+
+## Error functions: branch and evaluation contract
+
+All three are entire on the complex plane and real on the real axis. The error and
+imaginary error functions are the primitives of $2\exp(-z^2)/\sqrt{\pi}$ and
+$2\exp(z^2)/\sqrt{\pi}$, respectively, with value zero at zero. The complementary
+error function is one minus the error function, so its derivative has the opposite
+sign and its value at zero is one. Their chain rules have no additional branch
+conditions; any conditions on the argument itself still apply.
+
+Numeric evaluation encloses both components with ball arithmetic and bounds the
+omitted Taylor terms. For the complementary function on the positive real tail,
+integration by parts gives a separate remainder bound after factoring out
+$\exp(-x^2)/(x\sqrt{\pi})$; this can resolve a tiny positive value without
+subtracting two approximations near one. Where neither enclosure method can
+reach the requested accuracy within its limits, numeric evaluation reports
+`PrecisionNotReached`. The Lean rules formalize the primitive normalization and
+chain rules. Integrators do not yet produce these functions.

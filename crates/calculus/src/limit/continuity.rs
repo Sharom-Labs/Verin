@@ -132,7 +132,11 @@ impl Walk<'_, '_> {
                 };
                 let u = arguments[0];
                 match named {
-                    Named::Sinh | Named::Cosh => Ok(true),
+                    Named::Sinh
+                    | Named::Cosh
+                    | Named::ErrorFunction
+                    | Named::ComplementaryErrorFunction
+                    | Named::ImaginaryErrorFunction => Ok(true),
                     Named::Tanh => {
                         let cosh = Named::Cosh.call(ctx, &[u])?;
                         self.nonzero(cosh)

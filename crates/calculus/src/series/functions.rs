@@ -164,6 +164,10 @@ impl Expander<'_, '_> {
                 "series_expansion could not find the leading term of a denominator",
             ));
         }
+        if let Some(result) = super::exponential_basis::quotient(self.arithmetic.ctx, a, b, bound)?
+        {
+            return Ok(result);
+        }
         let shifted = bound.minus(a.valuation().unwrap_or(a.order), a.denominator);
         let inverse = recurrences::reciprocal(&self.arithmetic, b, shifted)?;
         Ok(Series::multiply(&self.arithmetic, a, &inverse)?.truncated_to(bound))

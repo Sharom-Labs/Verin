@@ -289,3 +289,39 @@ fn a_series_cannot_relabel_its_path_or_hide_the_variable() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: exact high-order exponential product identity"]
+fn exponential_of_a_sum_agrees_with_the_product_at_high_order() {
+    with_ctx(|ctx| {
+        let expand = |input| series(ctx, input, "0", "36", SeriesExpansionSide::Both);
+        let sum = expand("exp(sin(x) + x/2)")?;
+        let a = expand("exp(sin(x))")?;
+        let b = expand("exp(x/2)")?;
+        assert_eq!(
+            ctx.series_multiply(a, b, SeriesMultiplyOptions::default())?,
+            sum
+        );
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: exact high-order quotient and product identities"]
+fn high_order_quotients_multiply_back_to_the_numerator() {
+    with_ctx(|ctx| {
+        let expand = |input| series(ctx, input, "0", "52", SeriesExpansionSide::Both);
+        for (quotient, denominator, numerator) in [
+            ("tan(x)", "cos(x)", "sin(x)"),
+            ("log(1+x)/(1-x-x^2)", "1-x-x^2", "log(1+x)"),
+        ] {
+            let q = expand(quotient)?;
+            let d = expand(denominator)?;
+            assert_eq!(
+                ctx.series_multiply(q, d, SeriesMultiplyOptions::default())?,
+                expand(numerator)?
+            );
+        }
+        Ok(())
+    });
+}
