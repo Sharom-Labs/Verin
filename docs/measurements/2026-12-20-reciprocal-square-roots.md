@@ -20,3 +20,10 @@ for all 16 square-root, exponential, and rational-power rows measured.
 
 The other rows stayed below the instruction noise floor (the larger of
 2% of control or the sample spread on either build).
+
+The original reciprocal grid was one bit coarser than the ordinary wide
+root grid. It could trigger an extra evaluation downstream: the checked
+30,000-digit algebraic sine spent 22% more instructions. Restoring the
+ordinary grid (`42c79c95`) reduced that row from 25.65 to 18.51 million
+instructions compared with `c038cad0`, while retaining the real and
+complex square-root gains (−27.3% and −7.5% in the same paired run).
