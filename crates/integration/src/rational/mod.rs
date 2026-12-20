@@ -75,13 +75,13 @@ pub(crate) fn integrate_observing<K: Factoring>(
     let (quotient, remainder) = polynomial::divide_with_remainder(k, &a, &d)?;
     let polynomial_part = polynomial::antiderivative(k, &quotient)?;
     let reduced = hermite::reduce(k, &remainder, &d)?;
-    // The polynomial part over the rational part's denominator.
+    // Adding a polynomial to a reduced fraction preserves lowest terms.
     let numerator = polynomial::add(
         k,
         &polynomial::multiply(k, &polynomial_part, &reduced.denominator)?,
         &reduced.numerator,
     )?;
-    let (numerator, denominator) = lowest_terms(k, &numerator, &reduced.denominator)?;
+    let denominator = reduced.denominator;
     // A polynomial left over by the reduction (none in exact arithmetic,
     // kept for safety) joins the rational part.
     let (extra, remainder) =
