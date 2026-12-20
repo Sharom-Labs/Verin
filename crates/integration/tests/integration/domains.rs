@@ -44,10 +44,12 @@ fn real_and_conjugate_residues_together() {
 #[ignore = "slow: three arctangents from a degree-six denominator"]
 fn rioboo_avoids_spurious_jumps() {
     // Bronstein's example: arctangents of polynomials, continuous on the
-    // whole real line, not `2 arctan` of a quotient with real poles.
+    // whole real line, not `2 arctan` of a quotient with real poles. The
+    // input guard is redundant: the denominator is (x³ − 3x)² + (x² − 2)²,
+    // whose two squares cannot vanish at the same real point.
     assert_eq!(
         real_integral("(x**4 - 3*x**2 + 6)/(x**6 - 5*x**4 + 5*x**2 + 4)"),
-        "(2·arctan(x) + 2·arctan(x⁵/2 - 3·x³/2 + x/2) + 2·arctan(x³))/2"
+        "(2·arctan(x) + 2·arctan(x⁵/2 - 3·x³/2 + x/2) + 2·arctan(x³))/2  (x⁶ - 5·x⁴ + 5·x² + 4 ≠ 0)"
     );
 }
 
