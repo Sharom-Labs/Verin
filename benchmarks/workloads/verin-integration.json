@@ -435,6 +435,42 @@
     }
    },
    {
+    "id": "verin:integrate:risch-algebraic-constant-exponential",
+    "title": "A polynomial exponential mode over an algebraic constant field",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::algebraic_constant_exponential::<false>"
+    },
+    "translation": "Reduce the polynomial coefficients modulo the constant's defining relation, then check the primitive by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-algebraic-constant-rational-exponent",
+    "title": "Risch integration with a rational exponent over an algebraic constant field",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::algebraic_constant_exponential::<true>"
+    },
+    "translation": "Solve the rational coefficient equation including the constant mode at infinity, then differentiate the primitive.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:risch-parameter-absolute-logarithm",
     "title": "Integrate a real absolute logarithm with parameter-dependent zeros",
     "source": {
@@ -952,6 +988,24 @@
      "function": "integration::contour::<14>"
     },
     "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:damped-fourier-ray",
+    "title": "Damped oscillatory rational integral on a half-line",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<29>"
+    },
+    "translation": "Evaluate the convergent boundary through the Gaussian rational coefficient equation and compare the real projection with its reference.",
     "expected": {
      "text": "complete, enclosed reference"
     }

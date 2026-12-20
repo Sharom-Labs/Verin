@@ -318,6 +318,67 @@ fn fourier_half_line_combines_rational_boundaries_and_residues() {
 }
 
 #[test]
+#[ignore = "slow: certified quadrature for damped Fourier rays"]
+fn damped_fourier_rays_match_finite_quadrature() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
+        let x = parse(ctx, "x");
+        let a = parse(ctx, "a");
+        // R=(D²-4D+13)(1/(1+t²)). On the chart t>=0, |R|<=29.
+        let density = "13/(1+t^2)+8*t/(1+t^2)^2+(6*t^2-2)/(1+t^2)^3";
+        for (weight, t, bounds, panel, reference) in [
+            ("cos(3*t)", "x", "(0,∞)", (0, 12), "2"),
+            ("sin(3*t+1)", "a-x", "(-∞,a)", (-10, 2), "2*sin(1)+3*cos(1)"),
+        ] {
+            let input = parse(ctx, &format!("exp(-2*t)*{weight}*({density})"));
+            let input = ctx.substitute(
+                input,
+                &[(parse(ctx, "t"), parse(ctx, t))],
+                Default::default(),
+            )?;
+            let value = definite(ctx, input, bounds)?;
+            assert!(
+                ctx.is_complete(value, Default::default())?,
+                "{}",
+                text(ctx, value)
+            );
+            let specialize = |e| ctx.substitute(e, &[(a, parse(ctx, "2"))], Default::default());
+            let value = enclosed(ctx, specialize(value)?)?;
+            assert!(
+                value
+                    .subtract(&enclosed(ctx, parse(ctx, reference))?, 44)?
+                    .contains_zero()
+            );
+            let lambda = verin_rewriting::binder::abstract_body(ctx, specialize(input)?, &[x])?;
+            let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
+                panic!("expected lambda");
+            };
+            let r = |n| Rational::from_integer(Integer::from_i64(n));
+            let quadrature = integrate_real(ctx, body, &r(panel.0), &r(panel.1), 26)?
+                .expect("certified finite panel");
+            // The tail is <= 29*exp(-24)/2 < 15/2^24 (since e>2).
+            let tail = r(15).divide(&r(1 << 24), ctx.run())?;
+            let (lower, upper) = quadrature.subtract(&value, 42)?.enclosure();
+            assert!(lower <= tail && upper >= tail.negate());
+        }
+        for source in [
+            "exp(-2*x)*cos(3*x)/(x-1)^2",
+            "exp(2*x)*cos(3*x)",
+            "exp(-2*x)*cos(3*x)/(1+x^2)",
+        ] {
+            assert!(
+                !ctx.is_complete(
+                    definite(ctx, parse(ctx, source), "(0,∞)")?,
+                    Default::default()
+                )?,
+                "{source}"
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: certified panels around removable Fourier poles"]
 fn removable_fourier_poles_match_finite_quadrature() {
     with_plain_ctx(|ctx| {
