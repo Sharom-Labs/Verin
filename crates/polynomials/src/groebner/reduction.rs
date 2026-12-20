@@ -103,9 +103,26 @@ pub(crate) fn reduce<R: Coefficients>(
     element: Element<R::Value>,
     start: usize,
     divisors: &Divisors<'_, R::Value>,
-    mut quotients: Option<&mut Vec<Sparse<R::Value>>>,
+    quotients: Option<&mut Vec<Sparse<R::Value>>>,
 ) -> Result<Element<R::Value>, PolynomialError> {
-    let mut element = element;
+    Ok(
+        reduce_inner::<R, false>(ring, order, element, start, divisors, quotients)?
+            .expect("unlimited reduction never retries"),
+    )
+}
+
+/// A degree-first probe stops before multiplying very wide coefficients.
+/// This is a scheduling signal, not a polynomial failure or a result.
+const COEFFICIENT_GROWTH_BITS: u64 = 1024;
+
+pub(crate) fn reduce_inner<R: Coefficients, const CHECK_GROWTH: bool>(
+    ring: &R,
+    order: MonomialOrder,
+    mut element: Element<R::Value>,
+    start: usize,
+    divisors: &Divisors<'_, R::Value>,
+    mut quotients: Option<&mut Vec<Sparse<R::Value>>>,
+) -> Result<Option<Element<R::Value>>, PolynomialError> {
     let mut quotient = Vec::new();
     let mut scratch = Sparse::zero(element.polynomial.width);
     let mut product = Vec::new();
@@ -132,6 +149,12 @@ pub(crate) fn reduce<R: Coefficients>(
         }
         let divisor = &divisors.elements[divisors.list[found].element];
         let leading = &divisor.polynomial.coefficients[0];
+        if CHECK_GROWTH
+            && (lead_bits > COEFFICIENT_GROWTH_BITS
+                || ring.leading_weight(leading) > COEFFICIENT_GROWTH_BITS)
+        {
+            return Ok(None);
+        }
         let (s, t) = ring.elimination(&element.polynomial.coefficients[index], leading)?;
         quotient_into(
             element.polynomial.row(index),
@@ -178,7 +201,7 @@ pub(crate) fn reduce<R: Coefficients>(
             remove_content(ring, &mut element.polynomial)?;
         }
     }
-    Ok(element)
+    Ok(Some(element))
 }
 
 /// Divides an integer polynomial by its signed content.

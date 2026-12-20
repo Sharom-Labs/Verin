@@ -7,7 +7,7 @@ use crate::{MonomialOrder, PolynomialError};
 
 use super::coefficients::Coefficients;
 use super::pairs::{Pair, select, update};
-use super::reduction::{Divisor, Divisors, Element, normalize, reduce};
+use super::reduction::{Divisor, Divisors, Element, normalize, reduce, reduce_inner};
 use super::sparse::{Sparse, combine, compare, quotient_into};
 
 /// The reduced Gröbner basis of the ideal the `inputs` generate, sorted by
@@ -22,6 +22,29 @@ pub(crate) fn reduced_basis<R: Coefficients>(
     inputs: &[Sparse<R::Value>],
     track: bool,
 ) -> Result<Vec<Element<R::Value>>, PolynomialError> {
+    if !R::FIELD && order != MonomialOrder::Lexicographic {
+        if let Some(basis) = attempt::<R, true>(ring, order, width, inputs, track, false)? {
+            return Ok(basis);
+        }
+        return Ok(
+            attempt::<R, false>(ring, order, width, inputs, track, true)?
+                .expect("sugar-first retry has no growth limit"),
+        );
+    }
+    Ok(
+        attempt::<R, false>(ring, order, width, inputs, track, false)?
+            .expect("unlimited computation never retries"),
+    )
+}
+
+fn attempt<R: Coefficients, const CHECK_GROWTH: bool>(
+    ring: &R,
+    order: MonomialOrder,
+    width: usize,
+    inputs: &[Sparse<R::Value>],
+    track: bool,
+    sugar_first: bool,
+) -> Result<Option<Vec<Element<R::Value>>>, PolynomialError> {
     let mut computation = Computation {
         ring,
         order,
@@ -51,18 +74,22 @@ pub(crate) fn reduced_basis<R: Coefficients>(
             cofactors,
             sugar,
         };
-        if let Some(unit) = computation.insert(element)? {
-            return Ok(vec![unit]);
+        match computation.insert::<CHECK_GROWTH>(element)? {
+            Insertion::AddedOrZero => {}
+            Insertion::Unit(unit) => return Ok(Some(vec![unit])),
+            Insertion::Retry => return Ok(None),
         }
     }
-    while let Some(pair) = select(&mut computation.pairs, order, !R::FIELD) {
+    while let Some(pair) = select(&mut computation.pairs, order, CHECK_GROWTH, sugar_first) {
         ring.run().check()?;
         let element = computation.s_polynomial(&pair)?;
-        if let Some(unit) = computation.insert(element)? {
-            return Ok(vec![unit]);
+        match computation.insert::<CHECK_GROWTH>(element)? {
+            Insertion::AddedOrZero => {}
+            Insertion::Unit(unit) => return Ok(Some(vec![unit])),
+            Insertion::Retry => return Ok(None),
         }
     }
-    computation.interreduce()
+    computation.interreduce().map(Some)
 }
 
 /// The largest total degree of a term.
@@ -82,29 +109,39 @@ struct Computation<'r, R: Coefficients> {
     pairs: Vec<Pair>,
 }
 
+enum Insertion<V> {
+    AddedOrZero,
+    Unit(Element<V>),
+    Retry,
+}
+
 impl<R: Coefficients> Computation<'_, R> {
     /// Reduces `element` by the basis and adds it when nonzero; a constant
     /// is returned instead (the ideal is the whole ring).
-    fn insert(
+    fn insert<const CHECK_GROWTH: bool>(
         &mut self,
         element: Element<R::Value>,
-    ) -> Result<Option<Element<R::Value>>, PolynomialError> {
+    ) -> Result<Insertion<R::Value>, PolynomialError> {
         let divisors = Divisors {
             elements: &self.elements,
             list: &self.basis,
         };
-        let mut element = reduce(self.ring, self.order, element, 0, &divisors, None)?;
+        let Some(mut element) =
+            reduce_inner::<R, CHECK_GROWTH>(self.ring, self.order, element, 0, &divisors, None)?
+        else {
+            return Ok(Insertion::Retry);
+        };
         if element.polynomial.is_zero() {
-            return Ok(None);
+            return Ok(Insertion::AddedOrZero);
         }
         normalize(self.ring, &mut element)?;
         if element.polynomial.is_constant() {
-            return Ok(Some(element));
+            return Ok(Insertion::Unit(element));
         }
         self.elements.push(element);
         let h = self.elements.len() - 1;
         update(&self.elements, &mut self.basis, &mut self.pairs, h)?;
-        Ok(None)
+        Ok(Insertion::AddedOrZero)
     }
 
     /// The S-polynomial of a pair, `s m_f f - t m_g g` with the leading
