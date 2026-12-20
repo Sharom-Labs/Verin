@@ -3,10 +3,12 @@
 //! kept as a guard) where the tree divides, `factor` where it is a sum
 //! without division. The smaller result is proposed.
 
+mod trig_quotient;
+
 use verin_kernel::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, NodeView, Value};
 
 use super::Tools;
-use crate::rewrite::Rewrite;
+use crate::rewrite::{Rewrite, argument_of, integer, power_parts, product, small_integer};
 
 pub(crate) fn rational(
     tools: &mut Tools<'_, '_>,
@@ -29,12 +31,99 @@ pub(crate) fn rational(
         return Ok(None);
     }
     let mut candidates = Vec::new();
-    if divides(ctx, node, &mut 0)? {
+    let division = divides(ctx, node, &mut 0)?;
+    if let Some(rewrite) = circular(tools, node, division)? {
+        return Ok(Some(rewrite));
+    }
+    if division {
+        if function == B::Multiply.id()
+            && let Some(output) = cancel_magnitudes(tools, arguments)?
+        {
+            candidates.push(Rewrite::new(
+                output,
+                &["Verin.Rules.absMultiply", "Verin.Rules.absRealPower"],
+            ));
+        }
         candidates.push(Rewrite::new(operation(tools, "cancel", node)?, &[]));
     } else if is_sum && !(tools.measure.is_default() && primitive_affine_sum(ctx, arguments)?) {
         candidates.push(Rewrite::new(operation(tools, "factor", node)?, &[]));
     }
     tools.best(node, candidates)
+}
+
+/// Cheap preflight for a wide expression, before visiting its children.
+/// This only tries the circular coordinate change, not general factoring.
+pub(crate) fn circular_root(
+    tools: &mut Tools<'_, '_>,
+    node: Expr,
+) -> Result<Option<Rewrite>, Error> {
+    circular(tools, node, divides(tools.ctx, node, &mut 0)?)
+}
+
+fn circular(
+    tools: &mut Tools<'_, '_>,
+    node: Expr,
+    division: bool,
+) -> Result<Option<Rewrite>, Error> {
+    if !tools.matching_selected || tools.exploring {
+        return Ok(None);
+    }
+    match trig_quotient::normalize(tools, node, division) {
+        Ok(Some(rewrite)) if tools.size(rewrite.output)? < tools.size(node)? => Ok(Some(rewrite)),
+        Ok(_) => Ok(None),
+        Err(error)
+            if matches!(
+                error.kind,
+                ErrorKind::NotPolynomial | ErrorKind::Undefined { .. }
+            ) =>
+        {
+            Ok(None)
+        }
+        Err(error) => Err(error),
+    }
+}
+
+/// Rejoin a magnitude quotient for cancellation: Abs(u)/Abs(v) is
+/// Abs(u/v), with the same zero-denominator obstruction. Neither the
+/// uncombined nor the rejoined form is preferred without actual reduction.
+fn cancel_magnitudes(tools: &Tools<'_, '_>, factors: &[Expr]) -> Result<Option<Expr>, Error> {
+    let ctx = tools.ctx;
+    let mut numerator = None;
+    let mut denominator = None;
+    for (i, &factor) in factors.iter().enumerate() {
+        super::checkpoint(ctx, i)?;
+        let (base, exponent) = power_parts(ctx, factor)?;
+        let Some(arg) = argument_of(ctx, base, B::Magnitude.id())? else {
+            continue;
+        };
+        match exponent.map(|e| small_integer(ctx, e)).transpose()? {
+            None => {
+                numerator.get_or_insert((i, arg));
+            }
+            Some(Some(-1)) => {
+                denominator.get_or_insert((i, arg));
+            }
+            _ => (),
+        }
+        if numerator.is_some() && denominator.is_some() {
+            break;
+        }
+    }
+    let (Some((i, u)), Some((j, v))) = (numerator, denominator) else {
+        return Ok(None);
+    };
+    let quotient = ctx.multiply(u, ctx.power(v, integer(ctx, -1)?)?)?;
+    let reduced = operation(tools, "cancel", quotient)?;
+    if quotient == reduced {
+        return Ok(None);
+    }
+    let mut out: Vec<_> = factors
+        .iter()
+        .enumerate()
+        .filter_map(|(k, &f)| (k != i && k != j).then_some(f))
+        .collect();
+    out.push(ctx.construct_builtin(B::Magnitude, &[reduced])?);
+    Ok(Some(product(ctx, &out)?))
 }
 
 /// A sum of distinct bare generators and integer constants has degree

@@ -624,3 +624,29 @@ def test_osr_real_root_rule_does_not_cross_the_complex_branch():
     assert expression.simplify(
         strategy="search", method="rational", cost=lambda e: int(e != false_target),
     ) == expression
+
+
+@pytest.mark.parametrize("strategy", ["passes", "search"])
+@pytest.mark.parametrize(("source", "expected", "regular", "pole"), [
+    ("sin(a)**2*sin(b)**2+cos(a)**2*cos(b)**2*tan(a)**2+cos(a)**2",
+     "1", {"a": "0", "b": "2"}, {"a": "pi/2", "b": "2"}),
+    ("5*abs((x**2-1)/(x-1))", "5*abs(x+1)", {"x": "2"}, {"x": "1"}),
+    ("(sin(x)**2+cos(x)**2)/sqrt((y+1)*(y-1))-1/sqrt(y**2-1)+3",
+     "3", {"x": "2", "y": "3"}, {"x": "2", "y": "1"}),
+])
+def test_arithmetic_simplification_keeps_cancelled_poles(strategy, source, expected, regular, pole):
+    from verin import Symbol, Undefined
+
+    parse = Expression.parse
+
+    def bindings(points):
+        return {Symbol(name): parse(value) for name, value in points.items()}
+
+    original = parse(source)
+    result = original.simplify(strategy=strategy)
+    assert result.operation_count() < original.operation_count()
+    points = bindings(regular)
+    assert result.substitute(points).evaluate() == parse(expected).substitute(points).evaluate()
+    for form in (original, result):
+        with pytest.raises(Undefined):
+            form.substitute(bindings(pole)).evaluate()
