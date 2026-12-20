@@ -39,6 +39,11 @@ use verin_kernel::{
 /// needs nothing beyond `x`'s own definedness.
 pub const TOTAL: &str = "total";
 
+/// The analogous property for unary functions defined on every finite real
+/// input, but not on all complex inputs (for example the principal arctan).
+/// Erasing a call still requires the argument itself to be defined.
+pub const TOTAL_ON_REALS: &str = "total_on_reals";
+
 /// The per-function property (`PropertyValue::Flag(true)`) of the constant
 /// `E`: a power with it as base constructs `exp` of the exponent, for every
 /// exponent (`E^u = exp(u·log E) = exp(u)`, `Verin.Rules.eulerPower`), so
