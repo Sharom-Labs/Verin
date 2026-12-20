@@ -32,7 +32,9 @@ pub(crate) fn rational(
     }
     let mut candidates = Vec::new();
     let division = divides(ctx, node, &mut 0)?;
-    if let Some(rewrite) = circular(tools, node, division)? {
+    if (division || is_sum)
+        && let Some(rewrite) = circular(tools, node, division)?
+    {
         return Ok(Some(rewrite));
     }
     if division {

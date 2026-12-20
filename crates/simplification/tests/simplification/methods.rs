@@ -36,6 +36,30 @@ fn double_angles_and_tangent() {
 }
 
 #[test]
+fn cubic_products_collect_in_double_angle_coordinates() {
+    with_ctx(|ctx| {
+        let options = SimplifyOptions {
+            method: methods(&["trig.matching"]),
+            ..Default::default()
+        };
+        for (source, expected) in [
+            (
+                "-sin(x)^3*cos(x)/4+cos(x)^3*sin(x)/4-sin(2*x)*cos(2*x)/8",
+                "0",
+            ),
+            ("-sin(x)^3*cos(x)+cos(x)^3*sin(x)", "sin(4*x)/4"),
+        ] {
+            assert_eq!(
+                ctx.simplify(parse(ctx, source), options.clone())?,
+                parse(ctx, expected),
+                "{source}"
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn tangent_square_contractions_keep_the_cosine_poles() {
     with_ctx(|ctx| {
         let cosine = parse(ctx, "cos(x)");

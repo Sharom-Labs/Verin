@@ -496,7 +496,20 @@ impl Engine<'_, '_, '_> {
                         });
                     }
                     if best.as_ref().is_none_or(|(s, ..)| size < *s) {
+                        let at_floor = !self.diagnostic
+                            && (size == 0
+                                || (size == 1
+                                    && self.tools.measure.is_default()
+                                    && stop::at_extraction_floor(
+                                        ctx,
+                                        value,
+                                        rewrite.output,
+                                        size,
+                                    )?));
                         best = Some((size, index, rewrite, elapsed, trace));
+                        if at_floor {
+                            break;
+                        }
                     }
                 }
             }

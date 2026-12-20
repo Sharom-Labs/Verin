@@ -98,21 +98,47 @@ pub(super) fn squares(
         .unwrap_or_else(|| std::slice::from_ref(&node));
     // The arguments with an even power of one of the functions, first seen first.
     let mut arguments: Vec<(bool, Expr)> = Vec::new();
+    let mut cubic_angle = None;
     for (i, &term) in list.iter().enumerate() {
         super::checkpoint(ctx, i)?;
-        for (j, &factor) in factor_slice(ctx, &term)?.iter().enumerate() {
+        let factors = factor_slice(ctx, &term)?;
+        for (j, &factor) in factors.iter().enumerate() {
             super::checkpoint(ctx, j)?;
             if let Some((kind, u, n)) = read_factor(tools, factor)?
                 && (hyperbolic || !kind.hyperbolic())
                 && n >= 2
-                && n % 2 == 0
-                && !arguments.contains(&(kind.hyperbolic(), u))
             {
-                arguments.push((kind.hyperbolic(), u));
+                if n % 2 == 0 && !arguments.contains(&(kind.hyperbolic(), u)) {
+                    arguments.push((kind.hyperbolic(), u));
+                }
+                if n == 3 && !kind.hyperbolic() && list.len() <= 8 && factors.len() <= 4 {
+                    for &partner in factors {
+                        if let Some((other, v, 1)) = read_factor(tools, partner)?
+                            && other != kind
+                            && !other.hyperbolic()
+                            && u == v
+                        {
+                            cubic_angle = Some(u);
+                            break;
+                        }
+                    }
+                }
             }
         }
     }
     let mut candidates = tangent_squares(tools, list)?;
+    if let Some(u) = cubic_angle
+        && let Some(output) = substitute(tools, list, Kind::Sin, u, Substitution::HalfProduct)?
+    {
+        candidates.push(Rewrite::new(
+            output,
+            &[
+                "Verin.Rules.simplifySinSquareHalf",
+                "Verin.Rules.simplifyCosSquareHalf",
+                "Verin.Rules.simplifySinCos",
+            ],
+        ));
+    }
     for (hyperbolic, u) in arguments {
         let substitutions: &[(Kind, Substitution, &'static str)] = if hyperbolic {
             &[
@@ -227,6 +253,9 @@ enum Substitution {
     Square,
     /// `sin² = (1 − cos 2u)/2` and `cos² = (1 + cos 2u)/2`, squares only.
     Half,
+    /// Split squared factors of a cubic harmonic, then contract the
+    /// products before collecting across the enclosing sum.
+    HalfProduct,
 }
 
 /// The sum with the substitution made in every term, each changed term
@@ -252,17 +281,22 @@ fn substitute(
                 && let Some((k, v, n)) = read_factor(tools, factor)?
                 && v == u
                 && n >= 2
-                && n % 2 == 0
             {
+                let circular = matches!(k, Kind::Sin | Kind::Cos);
                 let wanted = match substitution {
-                    Substitution::Square => k == kind,
-                    Substitution::Half => (k == Kind::Sin || k == Kind::Cos) && n == 2,
+                    Substitution::Square => k == kind && n % 2 == 0,
+                    Substitution::Half => circular && n == 2,
+                    Substitution::HalfProduct => circular && matches!(n, 2 | 3),
                 };
                 if wanted {
                     replacement = Some(match substitution {
                         Substitution::Square => square_expansion(tools, k, u, n / 2)?,
-                        Substitution::Half => half_angle(tools, k, u)?,
+                        Substitution::Half | Substitution::HalfProduct => half_angle(tools, k, u)?,
                     });
+                    if n == 3 {
+                        let (base, _) = power_parts(ctx, factor)?;
+                        rest.push(base);
+                    }
                     continue;
                 }
             }
@@ -273,7 +307,25 @@ fn substitute(
                 changed = true;
                 let rest = product(ctx, &rest)?;
                 for summand in summands {
-                    out.push(ctx.multiply(rest, summand)?);
+                    let mut result = ctx.multiply(rest, summand)?;
+                    if substitution == Substitution::HalfProduct {
+                        // At most two successive product doublings arise
+                        // from a squared factor and its original partner.
+                        for _ in 0..2 {
+                            let Some(step) = products(tools, result, false)? else {
+                                break;
+                            };
+                            if step
+                                .theorems
+                                .iter()
+                                .any(|cite| cite.0 == "Verin.Rules.simplifyTan")
+                            {
+                                break;
+                            }
+                            result = step.output;
+                        }
+                    }
+                    out.push(result);
                 }
             }
             None => out.push(term),
