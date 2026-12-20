@@ -7,12 +7,15 @@ from typing import TYPE_CHECKING
 
 from datetime import timedelta
 
+
+if TYPE_CHECKING:
+    from verin._verin import _ExactOperand
 from verin import _verin
 from verin._predicates import _WithLazy
 from verin._incomplete import _IncompletePart
 
 if TYPE_CHECKING:
-    from verin import Condition, Expression, LazyExpression, Matrix, Rule
+    from verin import Condition, Expression, Function, LazyExpression, Matrix, Rule, SequencePatternVariable
 
 
 class RewritingMethods:
@@ -171,6 +174,44 @@ class RewritingRuleMethods:
 RULE_METHODS = (RewritingRuleMethods,)
 
 
+class RewritingSequencePatternVariableMethods:
+    """`SequencePatternVariable` methods owned by `verin-rewriting`."""
+
+    __slots__ = ()
+
+    def __new__(cls, name: str, *, minimum: int = 0, budget: timedelta | dict[str, int | timedelta] | None = None) -> SequencePatternVariable | Expression:
+        """A pattern placeholder for a consecutive run of arguments, spliced when the rule is applied.
+
+        Args:
+            name: The placeholder's name, unique within a rule.
+            minimum: Use 0 to allow an empty run or 1 to require at least one argument.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("sequence_pattern_variable", name, minimum, budget=budget)
+
+
+SEQUENCEPATTERNVARIABLE_METHODS = (RewritingSequencePatternVariableMethods,)
+
+
+class RewritingFunctionMethods:
+    """`Function` methods owned by `verin-rewriting`."""
+
+    __slots__ = ()
+
+    @staticmethod
+    def from_table(table: dict[tuple[_ExactOperand, ...], _ExactOperand], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Function | Expression:
+        """Build a pure lookup function. A call with no exact table key remains unevaluated.
+
+        Args:
+            table: A nonempty mapping from exact argument tuples of one arity to expression values.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("function.from_table", table, budget=budget)
+
+
+FUNCTION_METHODS = (RewritingFunctionMethods,)
+
+
 def hold(expression: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
     """Marks a piece to leave uncombined, without changing its mathematical value.
 
@@ -206,4 +247,4 @@ def pattern_variables(names: str, *, domain: Expression | None = None, matches: 
     """
     return _verin.call("pattern_variables", names, domain, matches, default, budget=budget)
 
-__all__ = ["RewritingMethods", "RewritingRuleMethods", "hold", "pattern_variable", "pattern_variables"]
+__all__ = ["RewritingMethods", "RewritingRuleMethods", "RewritingSequencePatternVariableMethods", "RewritingFunctionMethods", "hold", "pattern_variable", "pattern_variables"]

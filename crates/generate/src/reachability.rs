@@ -187,7 +187,10 @@ fn c_cases(operations: &[&Operation], probes: &[Call<'_>]) -> String {
 
 fn probe(operation: &Operation) -> Call<'_> {
     let (arguments, expected) = if let Some(case) = example(operation) {
-        (case.arguments.to_vec(), Some(case.expected))
+        (
+            case.arguments.to_vec(),
+            (!case.expected.is_empty()).then_some(case.expected),
+        )
     } else {
         (
             operation
@@ -218,6 +221,13 @@ struct Example {
 fn example(operation: &Operation) -> Option<Example> {
     use Input::{Expr as E, Text as T};
     let (arguments, expected): (&[_], _) = match operation.name {
+        "function.from_table" => (
+            &[Input::List(&[Input::List(&[
+                Input::List(&[E("1"), E("2")]),
+                E("3"),
+            ])])],
+            "",
+        ),
         "expand" => (&[E("(x+1)^2")], "x^2+2*x+1"),
         "minimal_polynomial" => (&[E("sqrt(2)"), E("x")], "x^2-2"),
         "derivative" => (&[E("x^3"), E("x")], "3*x^2"),

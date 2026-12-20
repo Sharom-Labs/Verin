@@ -5,6 +5,8 @@ import verin as v
 
 
 @pytest.mark.parametrize("owner, member, mode", [
+    ("SequencePatternVariable", "__new__", "constructor"),
+    ("Function", "from_table", "call"),
     ("verin", "hold", "call"),
     ("verin", "pattern_variable", "call"),
     ("verin", "pattern_variables", "call"),
@@ -22,6 +24,14 @@ import verin as v
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
+
+
+def test_call_sequence_pattern_variable():
+    v.SequencePatternVariable("reachability_argument")
+
+
+def test_call_function_from_table():
+    v.Function.from_table({tuple([v.Expression.parse("1"), v.Expression.parse("2")]): v.Expression.parse("3")})
 
 
 def test_call_hold():

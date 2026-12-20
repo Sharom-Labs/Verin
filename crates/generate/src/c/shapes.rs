@@ -54,6 +54,8 @@ pub fn argument(kind: Type) -> Argument {
         | Type::ComplexInterval
         | Type::Enclosure
         | Type::NoLimit
+        | Type::SequencePatternVariable
+        | Type::Function
         | Type::Rule
         | Type::OffsetScale
         | Type::QuantityKind => Argument::Expression { optional: false },
@@ -83,6 +85,8 @@ pub fn argument(kind: Type) -> Argument {
             | Type::ComplexInterval
             | Type::Enclosure
             | Type::NoLimit
+            | Type::SequencePatternVariable
+            | Type::Function
             | Type::Rule
             | Type::OffsetScale
             | Type::QuantityKind => Argument::Expression { optional: true },
@@ -146,6 +150,8 @@ pub fn output(kind: Type) -> Output {
         | Type::ComplexInterval
         | Type::Enclosure
         | Type::NoLimit
+        | Type::SequencePatternVariable
+        | Type::Function
         | Type::Rule
         | Type::OffsetScale
         | Type::QuantityKind => Output::Expression {
@@ -174,6 +180,8 @@ pub fn output(kind: Type) -> Output {
             | Type::ComplexInterval
             | Type::Enclosure
             | Type::NoLimit
+            | Type::SequencePatternVariable
+            | Type::Function
             | Type::Rule
             | Type::OffsetScale
             | Type::QuantityKind,
@@ -221,6 +229,8 @@ pub fn spelling(kind: Type) -> String {
         Type::Float => "float".to_owned(),
         Type::Approximation => "approximation".to_owned(),
         Type::Rule => "rule".to_owned(),
+        Type::SequencePatternVariable => "sequence pattern variable".to_owned(),
+        Type::Function => "function".to_owned(),
         Type::NoLimit => "no_limit".to_owned(),
         Type::OffsetScale => "offset_scale".to_owned(),
         Type::QuantityKind => "quantity_kind".to_owned(),

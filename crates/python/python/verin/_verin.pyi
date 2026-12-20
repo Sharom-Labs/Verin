@@ -69,7 +69,11 @@ class Symbol(Expression):
         quantity: object | None = None,
     ) -> Symbol: ...
 
-class Function(Expression):
+from verin._operations.rewriting import RewritingFunctionMethods, RewritingSequencePatternVariableMethods
+
+class SequencePatternVariable(Expression, RewritingSequencePatternVariableMethods): ...
+
+class Function(Expression, RewritingFunctionMethods):
     def __new__(
         cls,
         name: str,

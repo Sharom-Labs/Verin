@@ -36,7 +36,13 @@ impl Call<'_> {
                         .iter()
                         .map(|item| match item {
                             Input::List([k, v]) => {
-                                format!("{}: {}", python_input(k), python_input(v))
+                                let key = python_input(k);
+                                let key = if matches!(k, Input::List(_)) {
+                                    format!("tuple({key})")
+                                } else {
+                                    key
+                                };
+                                format!("{key}: {}", python_input(v))
                             }
                             _ => unreachable!(),
                         })
@@ -331,7 +337,11 @@ fn rust_input(input: &Input, kind: Type, nested: bool) -> String {
                     .collect(),
                 _ => unreachable!(),
             };
-            format!("&[{}]", items.join(", "))
+            format!(
+                "{}[{}]",
+                if nested { "vec!" } else { "&" },
+                items.join(", ")
+            )
         }
         Input::Ring => "crate::support::reachability_ring(ctx)?[0]".into(),
         Input::RingElement => "crate::support::reachability_ring(ctx)?[1]".into(),

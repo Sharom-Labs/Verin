@@ -13,7 +13,7 @@ mod commutative;
 mod ordered;
 pub(crate) mod pattern;
 
-use verin_kernel::{Ctx, Error, Expr, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
 
 pub(crate) use pattern::{CallKind, Pattern, Variable};
 
@@ -91,6 +91,22 @@ impl<'c, 'w> Matcher<'c, 'w> {
             Pattern::Call {
                 function,
                 arguments,
+                kind: CallKind::SequenceOrdered,
+            } => {
+                if let NodeView::Call {
+                    function: subject_head,
+                    arguments: items,
+                } = self.ctx.view(s)?
+                    && subject_head == *function
+                {
+                    self.sequence(arguments, items, next)
+                } else {
+                    Ok(false)
+                }
+            }
+            Pattern::Call {
+                function,
+                arguments,
                 kind: CallKind::AssociativeOrdered,
             } => {
                 if let NodeView::Call {
@@ -130,7 +146,9 @@ impl<'c, 'w> Matcher<'c, 'w> {
                 else {
                     return Ok(false);
                 };
-                if items.len() != arguments.len() {
+                if items.len() != arguments.len()
+                    && !arguments.iter().any(|p| self.sequence_minimum(p).is_some())
+                {
                     return Ok(false);
                 }
                 self.match_one(head, subject_head, &mut |m| {
@@ -147,12 +165,50 @@ impl<'c, 'w> Matcher<'c, 'w> {
         subjects: &[Expr],
         next: &mut Next<'_, 'c, 'w>,
     ) -> Result<bool, Error> {
-        let (Some((p, rest)), Some((&s, subjects))) =
-            (patterns.split_first(), subjects.split_first())
-        else {
-            return next(self);
+        let Some((p, rest)) = patterns.split_first() else {
+            return if subjects.is_empty() {
+                next(self)
+            } else {
+                Ok(false)
+            };
+        };
+        if let Pattern::Variable(index) = p
+            && let Some(minimum) = self.sequence_minimum(p)
+        {
+            let required = rest
+                .iter()
+                .map(|p| self.sequence_minimum(p).map_or(1, usize::from))
+                .sum::<usize>();
+            let Some(maximum) = subjects.len().checked_sub(required) else {
+                return Ok(false);
+            };
+            let minimum = usize::from(minimum);
+            for length in (if rest.is_empty() {
+                minimum.max(maximum)
+            } else {
+                minimum
+            })..=maximum
+            {
+                self.tick()?;
+                let (run, tail) = subjects.split_at(length);
+                let tuple = self.ctx.construct_builtin(BuiltinFunction::Tuple, run)?;
+                if self.bind(*index, tuple, &mut |m| m.sequence(rest, tail, next))? {
+                    return Ok(true);
+                }
+            }
+            return Ok(false);
+        }
+        let Some((&s, subjects)) = subjects.split_first() else {
+            return Ok(false);
         };
         self.match_one(p, s, &mut |m| m.sequence(rest, subjects, &mut *next))
+    }
+
+    fn sequence_minimum(&self, p: &Pattern) -> Option<u8> {
+        match p {
+            Pattern::Variable(index) => self.variables[*index as usize].minimum,
+            _ => None,
+        }
     }
 
     /// An ordered call whose arguments are all optional but one also
@@ -298,7 +354,7 @@ impl<'c, 'w> Matcher<'c, 'w> {
             } => {
                 let mut values = Vec::with_capacity(arguments.len());
                 for argument in arguments.iter() {
-                    values.push(self.instantiate(argument)?);
+                    self.instantiate_argument(argument, &mut values)?;
                 }
                 self.ctx.construct(*function, &values)
             }
@@ -306,10 +362,30 @@ impl<'c, 'w> Matcher<'c, 'w> {
                 let head = self.instantiate(head)?;
                 let mut values = Vec::with_capacity(arguments.len());
                 for argument in arguments.iter() {
-                    values.push(self.instantiate(argument)?);
+                    self.instantiate_argument(argument, &mut values)?;
                 }
                 self.ctx.apply(head, &values)
             }
         }
+    }
+
+    fn instantiate_argument(
+        &self,
+        argument: &Pattern,
+        values: &mut Vec<Expr>,
+    ) -> Result<(), Error> {
+        let value = self.instantiate(argument)?;
+        if self.sequence_minimum(argument).is_some()
+            && let NodeView::Call {
+                function,
+                arguments,
+            } = self.ctx.view(value)?
+            && function == BuiltinFunction::Tuple.id()
+        {
+            values.extend_from_slice(arguments);
+        } else {
+            values.push(value);
+        }
+        Ok(())
     }
 }

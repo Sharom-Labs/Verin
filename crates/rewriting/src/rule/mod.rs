@@ -28,6 +28,13 @@ pub fn rule(
         Some(condition) => condition,
         None => ctx.construct_builtin(BuiltinFunction::True, &[])?,
     };
+    for (name, side) in [
+        ("pattern", pattern),
+        ("becomes", becomes),
+        ("where", condition),
+    ] {
+        validate_sequences(ctx, functions, name, side)?;
+    }
     let bound = collect(ctx, functions, pattern, &mut IdMap::default())?;
     let mut others = bound.clone();
     for side in [becomes, condition] {
@@ -60,6 +67,51 @@ pub fn rule(
         }
     }
     best.ok_or_else(|| Error::new(ErrorKind::Internal, "a rule had no numbering"))
+}
+
+fn validate_sequences(
+    ctx: &Ctx<'_>,
+    functions: Functions,
+    side: &str,
+    root: Expr,
+) -> Result<(), Error> {
+    use verin_kernel::{FactBits, IdSet};
+    let mut seen = IdSet::default();
+    let mut pending = vec![(root, false)];
+    while let Some((e, is_argument)) = pending.pop() {
+        if !ctx.facts(e)?.bits.contains(FactBits::HAS_PATTERN_VARIABLE)
+            || !seen.insert((e, is_argument))
+        {
+            continue;
+        }
+        ctx.check()?;
+        match ctx.view(e)? {
+            NodeView::Call { function, .. } if function == functions.sequence_pattern_variable => {
+                if !is_argument || variable::read(ctx, functions, e).is_none() {
+                    return Err(Error::new(
+                        ErrorKind::InvalidArgument {
+                            parameter: side.into(),
+                        },
+                        "a sequence pattern variable belongs in an argument list, such as f(x, tail)",
+                    ));
+                }
+            }
+            NodeView::Call { arguments, .. } => {
+                pending.extend(arguments.iter().map(|&e| (e, true)))
+            }
+            NodeView::Apply { head, arguments } => {
+                pending.push((head, false));
+                pending.extend(arguments.iter().map(|&e| (e, true)));
+            }
+            NodeView::Guarded { value, conditions } => {
+                pending.push((value, false));
+                pending.extend(conditions.iter().map(|&e| (e, false)));
+            }
+            NodeView::Lambda { body, .. } => pending.push((body, false)),
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 /// The free placeholders of `e`, by name, checking that each name has one

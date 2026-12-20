@@ -36,6 +36,8 @@ const RECEIVERS: &[&str] = &[
     "ComplexInterval",
     "NoLimit",
     "Rule",
+    "SequencePatternVariable",
+    "Function",
 ];
 
 pub fn outputs(areas: &[(Area, Vec<&Operation>)]) -> Vec<OutputFile> {
@@ -309,6 +311,8 @@ fn class_name(kind: Type) -> &'static str {
         Type::ComplexInterval => "ComplexInterval",
         Type::NoLimit => "NoLimit",
         Type::Rule => "Rule",
+        Type::SequencePatternVariable => "SequencePatternVariable",
+        Type::Function => "Function",
         _ => "Expression",
     }
 }
@@ -370,7 +374,7 @@ fn imports(operations: &[&Operation], stub: bool) -> String {
     }
     if operations
         .iter()
-        .any(|op| op.style == CallStyle::MathFunction)
+        .any(|op| op.style == CallStyle::MathFunction || op.name == "function.from_table")
     {
         if stub {
             out.push_str("from verin._verin import _ExactOperand\n");
@@ -461,6 +465,8 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         | Type::ImageSet
         | Type::SeriesExpansion
         | Type::NoLimit
+        | Type::SequencePatternVariable
+        | Type::Function
         | Type::Rule => {
             classes.insert(class_name(kind));
         }
@@ -533,6 +539,8 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
         }
         let kind = if operation.style == CallStyle::MathFunction {
             "_ExactOperand".to_owned()
+        } else if operation.name == "function.from_table" {
+            "dict[tuple[_ExactOperand, ...], _ExactOperand]".to_owned()
         } else if operation.name == "solve" && parameter.name == "domain" {
             "Expression | dict[Expression, Expression] | None".to_owned()
         } else if operation.name == "solve" && parameter.name == "method" {
@@ -586,6 +594,8 @@ pub(crate) fn member(operation: &Operation) -> String {
         "__new__".to_owned()
     } else if operation.style == CallStyle::Callable {
         "__call__".to_owned()
+    } else if operation.name == "function.from_table" {
+        "from_table".to_owned()
     } else if on(operation) == Some("Float") {
         identifier(operation)
             .trim_start_matches("float_")
@@ -801,6 +811,8 @@ fn hint(kind: Type) -> String {
         | Type::FiniteSet
         | Type::ImageSet
         | Type::NoLimit
+        | Type::SequencePatternVariable
+        | Type::Function
         | Type::Rule => class_name(kind).to_owned(),
         Type::Operator => "Operator".to_owned(),
         Type::Bool => "bool".to_owned(),

@@ -60,6 +60,7 @@ fn _verin(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<classes::Rule>()?;
     module.add_class::<classes::Symbol>()?;
     module.add_class::<classes::Function>()?;
+    module.add_class::<classes::SequencePatternVariable>()?;
     module.add_class::<classes::FunctionCall>()?;
     module.add_class::<classes::Operator>()?;
     module.add_class::<classes::Condition>()?;

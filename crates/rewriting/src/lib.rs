@@ -38,6 +38,7 @@ mod rule;
 mod rule_set;
 mod structure;
 mod substitute;
+mod table;
 pub mod unit_hooks;
 mod variable;
 
@@ -61,5 +62,6 @@ pub const OPERATION_NAMES: &[&str] = operations::NAMES;
 /// Registers `pattern_variable` and `rule` and this crate's operations.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     functions::register(builder)?;
+    table::register(builder)?;
     operations::register(builder)
 }

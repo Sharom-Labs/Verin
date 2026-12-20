@@ -18,6 +18,7 @@ from verin._verin import (
     ComplexInterval,
     NoLimit,
     Rule,
+    SequencePatternVariable,
     Condition,
     Float,
     Expression,
@@ -117,6 +118,10 @@ _mix_in(SeriesExpansion, SERIESEXPANSION_METHODS)
 SeriesExpansion.__add__ = SeriesExpansion.__radd__ = SeriesExpansion.series_add
 SeriesExpansion.__mul__ = SeriesExpansion.__rmul__ = SeriesExpansion.series_multiply
 _mix_in(Rule, RULE_METHODS)
+from verin._operations.rewriting import FUNCTION_METHODS, SEQUENCEPATTERNVARIABLE_METHODS
+
+_mix_in(Function, FUNCTION_METHODS)
+_mix_in(SequencePatternVariable, SEQUENCEPATTERNVARIABLE_METHODS)
 from verin._operations.sets import FINITESET_METHODS, IMAGESET_METHODS, INTERVAL_METHODS, SETEXPRESSION_METHODS
 
 _mix_in(SetExpression, SETEXPRESSION_METHODS)

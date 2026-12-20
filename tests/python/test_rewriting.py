@@ -56,3 +56,39 @@ def test_matrix_kind_constraint_accepts_matrices_not_scalars():
                                       "pattern_variables": pattern_variables,
                                       "Integer": Integer})
     assert matrix.replace_matching(reconstructed) == marker
+
+
+@pytest.mark.parametrize("minimum", [0, 1])
+def test_sequence_pattern_splices_an_ordered_run(minimum):
+    from verin import Function, SequencePatternVariable
+
+    f, g = Function("sequence_f"), Function("sequence_g")
+    tail = SequencePatternVariable("tail", minimum=minimum)
+    assert isinstance(tail, SequencePatternVariable)
+    rule = Rule(f(9, tail, 8), becomes=g(tail))
+    assert f(9, 2, 1, 8).replace_matching([rule]) == g(2, 1)
+    assert f(9, 8).replace_matching(rule) == (g() if minimum == 0 else f(9, 8))
+    assert f(9, 5, 7).replace_matching(rule) == f(9, 5, 7)
+
+
+def test_sequence_pattern_backtracks_and_reuses_the_same_run():
+    from verin import Function, SequencePatternVariable
+
+    f, g = Function("sequence_repeat_f"), Function("sequence_repeat_g")
+    run = SequencePatternVariable("run", minimum=1)
+    rule = Rule(f(run, 0, run), becomes=g(run))
+    assert f(1, 0, 2, 0, 1, 0, 2).replace_matching(rule) == g(1, 0, 2)
+    assert f(1, 0, 2).replace_matching(rule) == f(1, 0, 2)
+
+
+def test_sequence_pattern_only_belongs_in_argument_lists():
+    from verin import Function, SequencePatternVariable
+
+    tail = SequencePatternVariable("tail")
+    f = Function("sequence_only_f")
+    with pytest.raises(InvalidArgument, match="argument list"):
+        Rule(tail, becomes=f(tail))
+    with pytest.raises(InvalidArgument, match="argument list"):
+        Rule(f(tail), becomes=tail)
+    with pytest.raises(InvalidArgument, match="minimum"):
+        SequencePatternVariable("tail", minimum=2)

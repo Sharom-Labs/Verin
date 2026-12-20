@@ -23,6 +23,14 @@ pub fn as_equation(ctx: &Ctx<'_>, rule: Expr) -> Result<Expr, Error> {
         let Some(placeholder) = variable::read(ctx, functions, node) else {
             continue;
         };
+        if placeholder.minimum.is_some() {
+            return Err(Error::new(
+                verin_kernel::ErrorKind::InvalidArgument {
+                    parameter: "rule".into(),
+                },
+                "a variable-length rule is not a single quantified equation",
+            ));
+        }
         let Some(index) = placeholder.slot(ctx) else {
             continue;
         };

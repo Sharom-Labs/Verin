@@ -44,6 +44,8 @@ pub enum Type {
     ExpressionOrTuple,
     NoLimit,
     Rule,
+    SequencePatternVariable,
+    Function,
     /// An affine unit expression, with the methods that construct its values.
     OffsetScale,
     /// A quantity kind (its set crosses as `Value::Expr`).
@@ -136,6 +138,8 @@ impl Type {
                 | Type::ComplexInterval
                 | Type::Enclosure
                 | Type::NoLimit
+                | Type::SequencePatternVariable
+                | Type::Function
                 | Type::Rule
                 | Type::Condition
                 | Type::Operator

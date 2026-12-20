@@ -25,6 +25,8 @@ pub(super) fn result_helpers(kind: Type, names: &mut BTreeSet<&'static str>) {
         | Type::ComplexInterval
         | Type::Enclosure
         | Type::NoLimit
+        | Type::SequencePatternVariable
+        | Type::Function
         | Type::Rule
         | Type::OffsetScale
         | Type::QuantityKind => {
@@ -143,6 +145,8 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
         | Type::ComplexInterval
         | Type::Enclosure
         | Type::NoLimit
+        | Type::SequencePatternVariable
+        | Type::Function
         | Type::Rule
         | Type::OffsetScale
         | Type::QuantityKind => format!(
@@ -224,6 +228,8 @@ pub(super) fn from_value(operation: &Operation, kind: Type, expression: &str) ->
         | Type::ComplexInterval
         | Type::Enclosure
         | Type::NoLimit
+        | Type::SequencePatternVariable
+        | Type::Function
         | Type::Rule
         | Type::OffsetScale
         | Type::QuantityKind => {
