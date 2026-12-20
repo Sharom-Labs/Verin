@@ -543,13 +543,43 @@ fn short_complex_tanh_encloses_an_independent_value() {
 #[ignore = "slow: independent high-precision trigonometric and exponential series"]
 fn high_precision_exp_encloses_a_complex_point() {
     with_ctx(|ctx| {
-        let bits = 2304;
-        let argument = Region::exact(ctx, &rational(ctx, 5, 4), &rational(ctx, 3, 8));
+        let short = Region::exact(ctx, &rational(ctx, 5, 4), &rational(ctx, 3, 8));
+        // Exercise exact nonzero chunks of both signs in the wide input.
+        let dyadic = Dyadic::power_of_two(-3)
+            .add(&Dyadic::power_of_two(-159))?
+            .subtract(&Dyadic::power_of_two(-4_101))?
+            .add(&Dyadic::power_of_two(-8_201))?;
+        let wide = Region {
+            real: Ball::from_dyadic(dyadic.negate()),
+            imaginary: Ball::from_dyadic(dyadic),
+        };
         let f = ctx.registry().function("exp").unwrap();
-        let actual = enclose(ctx, f, std::slice::from_ref(&argument), bits)?;
-        let reference = expected(Function::Exp, &argument, bits + 96).unwrap();
-        assert!(contains(&actual, &reference));
-        assert!(actual.narrower_than(bits as i64 - 8));
+        for (argument, bits) in [(short, 2_304), (wide, 8_448)] {
+            let actual = enclose(ctx, f, std::slice::from_ref(&argument), bits)?;
+            let reference = expected(Function::Exp, &argument, bits + 96).unwrap();
+            assert!(contains(&actual, &reference));
+            assert!(actual.narrower_than(bits as i64 - 8));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: independent high-precision exponential series"]
+fn exponential_encloses_full_width_arguments_at_uneven_precisions() {
+    with_ctx(|ctx| {
+        for (n, bits) in [(17, 3_413), (-17, 3_447), (19, 8_891)] {
+            let grid = bits + 40;
+            let (mantissa, _) = Integer::from_i64(n)
+                .shift_left(grid)
+                .divide_floor(&Integer::from_i64(12), ctx.run())?;
+            let argument = Dyadic::from_parts(mantissa, -(grid as i64))?;
+            let point = Region::real(Ball::from_dyadic(argument));
+            let actual = super::boxes::single(ctx, "exp", &point, bits)?;
+            let reference = reference::exponential(&point.real, bits + 96, ctx.run())?;
+            assert!(contains(&actual, &Region::real(reference)));
+            assert!(actual.narrower_than(bits as i64 - 8));
+        }
         Ok(())
     });
 }
@@ -904,6 +934,9 @@ fn positive_binary_fractional_powers_bracket_the_exact_rational_power() {
         for (bits, p, q) in [
             (200, 3, 8),
             (850, -3, 8),
+            (850, 3, 8),
+            (850, 1, 4),
+            (850, 5, 16),
             (8_448, 3, 8),
             (8_448, -3, 8),
             (8_448, 1, 4),
@@ -930,8 +963,14 @@ fn positive_binary_fractional_powers_bracket_the_exact_rational_power() {
 #[test]
 fn positive_odd_fractional_powers_bracket_the_exact_rational_power() {
     with_ctx(|ctx| {
-        let bits = 768;
-        for (num, den, p, q) in [(5, 4, 1, 3), (2, 11, -2, 3), (3, 257, 2, 5), (129, 7, 3, 7)] {
+        for (num, den, p, q, bits) in [
+            (5, 4, 1, 3, 768),
+            (2, 11, -2, 3, 768),
+            (3, 257, 2, 5, 768),
+            (129, 7, 3, 7, 768),
+            (5, 4, 1, 3, 8_448),
+            (2, 11, -2, 3, 8_448),
+        ] {
             let base = rational(ctx, num, den);
             let value = ctx.power(
                 ctx.rational(base.clone())?,

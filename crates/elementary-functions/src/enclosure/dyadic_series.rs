@@ -10,7 +10,9 @@ use super::fixed::{Result, shift_right};
 pub(super) const BURST_THRESHOLD: u64 = 8_192;
 
 /// On [a,b), the product of term ratios is p/(q 2^d), and each
-/// weighted series sum relative to the term at a shares its denominator.
+/// weighted sum relative to the term at a has denominator q 2^(d - step),
+/// where step is the fixed power of two in a ratio. A sum without an
+/// outgoing product does not include the last term's outgoing ratio.
 struct Split<const N: usize> {
     p: Integer,
     q: Integer,
@@ -35,14 +37,9 @@ impl<F> Series<'_, F> {
     {
         if b - a == 1 {
             let (factor, weights) = (self.factors)(a);
+            let factor = if PRODUCT { factor } else { 1 };
             let q = Integer::from_u64(factor);
-            let sums = weights.map(|w| {
-                if w == 1 {
-                    q.shift_left(self.denominator_bits)
-                } else {
-                    Integer::from_u64(factor * w).shift_left(self.denominator_bits)
-                }
-            });
+            let sums = weights.map(|w| Integer::from_u64(factor * w));
             return Ok(Split {
                 p: if PRODUCT {
                     self.numerator.clone()
@@ -78,12 +75,12 @@ impl<F> Series<'_, F> {
     }
 }
 
-/// Truncate each weighted sum of positive total, within one working unit.
+/// Truncate each weighted sum toward zero, within one working unit.
 /// The ratio of successive base terms is p/(2^d factor(j)); a term's
 /// weight and a sum's leading scale can differ without duplicating the
 /// products and denominator used in all the series.
 pub(super) fn sums<const N: usize>(
-    terms: u64,
+    range: std::ops::Range<u64>,
     ratio: (&Integer, u64),
     leads: [(&Integer, u64); N],
     factors: impl Fn(u64) -> (u64, [u64; N]),
@@ -95,43 +92,50 @@ pub(super) fn sums<const N: usize>(
         denominator_bits: ratio.1,
         factors,
     };
-    let value = series.split::<N, false>(0, terms, run)?;
+    if range.is_empty() {
+        return Ok(std::array::from_fn(|_| Integer::ZERO));
+    }
+    let length = range.end - range.start;
+    let value = series.split::<N, false>(range.start, range.end, run)?;
     let mut sums = std::array::from_fn(|_| Integer::ZERO);
     for ((sum, numerator), (lead, shift)) in sums.iter_mut().zip(value.sums).zip(leads) {
-        let sh = terms * ratio.1 + shift;
+        let sh = (length - 1) * ratio.1 + shift;
         let product = numerator.multiply(lead, run)?;
-        debug_assert!(!product.is_negative());
         let numerator = if sh <= scale {
             product.shift_left(scale - sh)
         } else {
             shift_right(&product, sh - scale)
         };
-        *sum = numerator.divide_floor(&value.q, run)?.0;
+        *sum = if numerator.is_negative() {
+            numerator.negate().divide_floor(&value.q, run)?.0.negate()
+        } else {
+            numerator.divide_floor(&value.q, run)?.0
+        };
     }
     Ok(sums)
 }
 
 pub(super) fn sum(
-    terms: u64,
+    range: std::ops::Range<u64>,
     ratio: (&Integer, u64),
     lead: (&Integer, u64),
     factor: impl Fn(u64) -> u64,
     scale: u64,
     run: &Run,
 ) -> Result<Integer> {
-    let [sum] = sums(terms, ratio, [lead], |j| (factor(j), [1]), scale, run)?;
+    let [sum] = sums(range, ratio, [lead], |j| (factor(j), [1]), scale, run)?;
     Ok(sum)
 }
 
 /// Exact dyadic chunks of a fixed-point integer, in increasing precision.
-/// After the first eight bits each prefix doubles in length. A later
-/// chunk thus starts with as many zero fractional bits as it adds, and
-/// needs proportionately fewer Taylor terms than the first chunk.
+/// Each prefix roughly doubles after the first chunk. Later chunks need
+/// fewer Taylor terms because they start with many zero fractional bits.
 pub(super) struct Chunks<'a> {
     value: &'a Integer,
     scale: u64,
     width: u64,
     prefix: Integer,
+    aligned: bool,
 }
 
 impl<'a> Chunks<'a> {
@@ -141,7 +145,15 @@ impl<'a> Chunks<'a> {
             scale,
             width: 0,
             prefix: Integer::ZERO,
+            aligned: false,
         }
+    }
+
+    /// Work back from the final grid so the last step is a full lift.
+    /// The first prefix has 8–14 bits (unless the entire grid is shorter).
+    pub(super) fn aligned(mut self) -> Self {
+        self.aligned = true;
+        self
     }
 }
 
@@ -150,7 +162,15 @@ impl Iterator for Chunks<'_> {
 
     fn next(&mut self) -> Option<Self::Item> {
         while self.width < self.scale {
-            let width = (2 * self.width).max(8).min(self.scale);
+            let width = if self.aligned {
+                let mut candidate = self.scale;
+                while candidate.div_ceil(2) > self.width.max(7) {
+                    candidate = candidate.div_ceil(2);
+                }
+                candidate
+            } else {
+                (2 * self.width).max(8).min(self.scale)
+            };
             let prefix = shift_right(self.value, self.scale - width);
             let part = prefix.subtract(&self.prefix.shift_left(width - self.width));
             self.width = width;
