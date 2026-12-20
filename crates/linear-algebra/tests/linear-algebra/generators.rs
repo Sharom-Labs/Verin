@@ -220,3 +220,42 @@ fn sparse_symbolic_solve_agrees_with_solving_after_specialization() {
         Ok(())
     });
 }
+
+// The coefficients of `a` have coprime polynomial parts, though at all
+// ones their values (8 and 32) make the divisibility check inconclusive.
+const SPECIALIZATION_DENOMINATOR: &str = "a*(u+v+w+x+y+z+s+t)+(1+b)*(1+c)*(1+e)*(1+f)*(1+g)";
+
+#[test]
+fn exact_symbolic_solve_cancels_a_nontrivial_denominator() {
+    with_ctx(|ctx| {
+        let d = parse(ctx, SPECIALIZATION_DENOMINATOR);
+        let (zero, one) = (parse(ctx, "0"), parse(ctx, "1"));
+        let q = parse(ctx, "a+1");
+        let a = ctx.matrix(&[vec![d, one], vec![zero, one]], MatrixOptions::default())?;
+        let top = ctx.add(ctx.multiply(d, q)?, one)?;
+        let b = ctx.matrix(&[vec![top], vec![one]], MatrixOptions::default())?;
+        assert_eq!(column(ctx, solve(ctx, a, b)?)?, [q, one]);
+        Ok(())
+    });
+}
+
+#[test]
+fn exact_symbolic_solve_keeps_an_uncancelled_denominator() {
+    with_ctx(|ctx| {
+        let a = matrix(ctx, &[&[SPECIALIZATION_DENOMINATOR, "1"], &["0", "1"]]);
+        let b = matrix(ctx, &[&["2"], &["1"]]);
+        let solution = column(ctx, solve(ctx, a, b)?)?;
+        let one = parse(ctx, "1");
+        let at_ones = [
+            "a", "b", "c", "e", "f", "g", "s", "t", "u", "v", "w", "x", "y", "z",
+        ]
+        .map(|variable| (parse(ctx, variable), one));
+        let specialized = ctx.force(ctx.substitute_exact(
+            solution[0],
+            &at_ones,
+            SubstituteExactOptions::default(),
+        )?)?;
+        assert_eq!(specialized, parse(ctx, "1/40"));
+        Ok(())
+    });
+}
