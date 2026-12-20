@@ -24,6 +24,8 @@ Size 8's ranges overlap both the baseline and the stored Mathematica range, so t
 
 RSS and footprint are process high-water marks and include setup and answer checking. At size 14, peak footprint and page reclaims fell, but observed maximum resident memory rose; the data do not show a uniform reduction in resident memory. In three additional timing-only pairs (no point check), median size-14 peak RSS was 7.91 → 8.08 GiB, and peak footprint was 9.70 → 9.42 GiB. Median timed wall was 14.88 → 13.03 s. The engine-accounted peak during the expansion was unchanged at 5.84 GiB. Sampling showed substantial time in call interning (including fact construction, hash-table growth and arena allocation) while rebuilding expanded terms.
 
+Pre-sizing the two sort buffers from the existing eligibility scan avoids repeated moves of their records as the result grows. In three alternating size-14 timing-only pairs against the compact builder above, median wall moved from 15.70 to 13.17 s, peak footprint from 9.42 to 9.19 GiB, and page reclaims from 1,019,901 to 761,771. RSS readings varied widely and the candidate median was higher, so this is not evidence of an RSS reduction. Size 8 moved from 352 to 272 ms, but runs were noisy; size 6 was inconclusive. Separate size-6, -8, and -14 checks on the pre-sized variant passed exact evaluation.
+
 ## Mathematica CPU time
 
 A separate three-sample probe of the stored sparse expressions used the same 120 s bound and took Darwin kernel-process user and system CPU counters immediately around `AbsoluteTiming`. Setup and answer checking are excluded, as in the original benchmarks. These diagnostic timings do not replace the stored checked references.

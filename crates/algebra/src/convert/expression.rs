@@ -146,12 +146,14 @@ impl<'a, 'w> Builder<'a, 'w> {
             return Ok(None);
         }
         let mut highest_power = 1u32;
+        let mut weighted_count = 0;
         for chunk in polynomial.terms().chunks(4096) {
             self.ctx.check()?;
             for (monomial, coefficient) in chunk {
-                if coefficient.to_i128().is_none() {
+                let Some(number) = coefficient.to_i128() else {
                     return Ok(None);
-                }
+                };
+                weighted_count += usize::from(number != 1);
                 for &power in monomial.exponents() {
                     highest_power = highest_power.max(power);
                 }
@@ -165,9 +167,23 @@ impl<'a, 'w> Builder<'a, 'w> {
         let index_bits = usize::BITS - variables.saturating_sub(1).leading_zeros();
         let token_bits = power_bits + index_bits + 1;
         if token_bits * variables as u32 <= u64::BITS {
-            self.sorted_integer(polynomial, calls, power_bits, token_bits, |key| key as u64)
+            self.sorted_integer(
+                polynomial,
+                calls,
+                power_bits,
+                token_bits,
+                weighted_count,
+                |key| key as u64,
+            )
         } else {
-            self.sorted_integer(polynomial, calls, power_bits, token_bits, |key| key)
+            self.sorted_integer(
+                polynomial,
+                calls,
+                power_bits,
+                token_bits,
+                weighted_count,
+                |key| key,
+            )
         }
         .map(Some)
     }
@@ -178,13 +194,16 @@ impl<'a, 'w> Builder<'a, 'w> {
         calls: &CanonicalPolynomialCalls<'_, 'w>,
         power_bits: u32,
         token_bits: u32,
+        weighted_count: usize,
         store_key: impl Fn(u128) -> K,
     ) -> Result<Expr, Error> {
         let width = token_bits * self.generators.count() as u32;
         let mut constant = None;
         let mut lone = Vec::new();
-        let mut weighted = Vec::new();
-        let mut unweighted = Vec::new();
+        // The compactness scan already knows each term's coefficient;
+        // avoid growing these large buffers while building the expression.
+        let mut weighted = Vec::with_capacity(weighted_count);
+        let mut unweighted = Vec::with_capacity(polynomial.terms().len() - weighted_count);
         // Build frequently reused coefficients just once, like powers.
         // Keep the cache bounded even when every coefficient is distinct.
         let slots = (polynomial.terms().len() / 8).min(4096).next_power_of_two();
