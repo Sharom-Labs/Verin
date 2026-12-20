@@ -5,6 +5,7 @@ use verin_polynomials::{IntegerPolynomial, IrreducibilityEvidence};
 // Minimal polynomials of sums of square roots of the first k primes.
 // The Galois group has exponent two, so no single good prime proves
 // irreducibility: modular factors have degree at most two.
+const TWO: &[i64] = &[1, 0, -10, 0, 1];
 const FOUR: &[i64] = &[
     46225, 0, -5596840, 0, 13950764, 0, -7453176, 0, 1513334, 0, -141912, 0, 6476, 0, -136, 0, 1,
 ];
@@ -48,7 +49,7 @@ const FIVE: &[i64] = &[
 #[ignore = "slow: exhaustive recombination of many quadratic modular factors"]
 fn irreducible_despite_splitting_at_every_prime() {
     let run = run();
-    for coefficients in [FOUR, FIVE] {
+    for coefficients in [TWO, FOUR, FIVE] {
         let input = polynomial(coefficients);
         let result = input.factor(&run).unwrap();
         assert!(result.check(&input, &run).unwrap());
@@ -64,7 +65,7 @@ fn irreducible_despite_splitting_at_every_prime() {
 #[ignore = "slow: recombine multiple leaves on both sides of a split"]
 fn product_of_two_multiquadratic_fields() {
     let run = run();
-    let left = polynomial(&[1, 0, -10, 0, 1]);
+    let left = polynomial(TWO);
     let right = polynomial(&[576, 0, -960, 0, 352, 0, -40, 0, 1]);
     let input = left.multiply(&right, &run).unwrap();
     let result = input.factor(&run).unwrap();

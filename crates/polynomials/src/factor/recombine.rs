@@ -8,6 +8,7 @@ use super::{IrreducibilityEvidence, Piece, lift, prime};
 use crate::{IntegerPolynomial, ModularPolynomial, PolynomialError};
 use verin_arithmetic::Integer;
 use verin_execution::Run;
+use verin_number_theory::remainder_u64;
 
 /// Advance a fixed-size combination without a machine-word mask limit.
 fn advance(indices: &mut [usize], count: usize, run: &Run) -> Result<bool, PolynomialError> {
@@ -276,6 +277,18 @@ fn split_with_reduction(
     let prime = factors[0].modulus().value();
     if factors.len() == 1 {
         return Ok(vec![(input, evidence(prime, 1, primes))]);
+    }
+    if let [first, _] = factors {
+        // If there is a split, the integral factor belonging to the first
+        // leaf has a scaled constant dividing lc(F) * F(0). This gives a
+        // cheap rejection even before lifting, most useful at tiny height.
+        let field = first.modulus();
+        let leading = input.leading_coefficient();
+        let residue = field.multiply(remainder_u64(&leading, prime), first.coefficient(0));
+        let minimum = Integer::from_u64(residue.min(prime - residue));
+        if minimum > input.coefficient(0).multiply(&leading, run)?.abs() {
+            return Ok(vec![(input, evidence(prime, 2, primes))]);
+        }
     }
     if let Some(pieces) = trial_linear_factors(&input, factors, possible, run, &mut progress)? {
         return Ok(pieces);
