@@ -52,8 +52,14 @@ def wolfram_script(item: dict, warm: dict | None, verin_result: dict, reps: int,
     lines.append(f'If[r === $Aborted, ok = Missing["timeout"]; detail = "", '
                  f'TimeConstrained[({check_code(item["check"], item, verin_result)}), {limit}, '
                  '(ok = False; detail = "check timeout")]];')
+    reference = ""
+    if item.get("store_reference"):
+        value = "Normal[r]" if item["check"] == "series" else "r"
+        reference = (f', "reference" -> If[TrueQ[ok], '
+                     f'ToString[{value}, InputForm, PageWidth -> Infinity], Null]')
     lines.append('verinEmit[<|"samples" -> samples, "ok" -> If[MissingQ[ok], ToString[ok], TrueQ[ok]], '
-                 '"detail" -> StringTake[ToString[detail], UpTo[400]], "leaf_count" -> LeafCount[r]|>];')
+                 '"detail" -> StringTake[ToString[detail], UpTo[400]], "leaf_count" -> LeafCount[r]'
+                 f'{reference}|>];')
     return "\n".join(lines)
 
 
@@ -75,12 +81,17 @@ def run_size(name: str, n, sizes: list, plan: dict, options, session) -> dict:
     build, _, _ = SWEEPS[name]
     item = build(n)
     warm = build(sizes[0]) if sizes and n == sizes[0] else None
-    verin_samples, wolfram_samples, checks, row = [], [], [], {"n": n}
+    return {"n": n, **run_pair(item, warm, plan, options, session)}
+
+
+def run_pair(item, warm, plan, options, session, *, executable=None) -> dict:
+    verin_samples, wolfram_samples, checks, row = [], [], [], {}
     for _ in range(plan["rounds"]):
         with kernel.measurement(None if options.no_wait else options.load):
             request = dict(item["verin"], repeats=plan["reps"], warm_up=plan["warm"])
             timeout = options.verin_timeout or options.limit * (plan["reps"] + 1) + 30
-            result = verin.run(request, timeout=timeout)
+            result = (verin.run(request, timeout=timeout) if executable is None
+                      else verin.run(request, timeout=timeout, executable=executable))
             if result.get("error"):
                 row["verin_error"] = str(result["error"])[:300]
             else:
@@ -100,6 +111,8 @@ def run_size(name: str, n, sizes: list, plan: dict, options, session) -> dict:
             checks.append(output["ok"])
             row["check_detail"] = output["detail"]
             row["mathematica_leaf_count"] = output.get("leaf_count")
+            if output.get("reference") is not None:
+                row.setdefault("mathematica_reference", output["reference"])
             if any(s.get("aborted") for s in output["samples"]):
                 row["mathematica_timeout"] = options.limit
             if result.get("error"):
