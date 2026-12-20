@@ -11,7 +11,7 @@ use verin_kernel::{Error, Integer};
 use verin_number_theory::{Modulus, remainder_u64};
 
 use super::garner::Garner;
-use super::{PRIME_BITS, bound_bits, determinant, select_primes};
+use super::{Multiplier, PRIME_BITS, bound_bits, determinant, select_primes, subtract_scaled};
 use crate::exact::modular::ModularMatrix;
 
 /// Below this estimated number of row updates (primes · size² · (size +
@@ -59,9 +59,23 @@ pub fn solve(
         map_in_order(run, &primes, task)?
     };
     let garner = Garner::new(&primes, run)?;
-    let numerators = (0..size * width)
-        .map(|entry| garner.reconstruct(|index| images[index][entry], run))
-        .collect::<Result<Vec<_>, _>>()?;
+    let reconstruct = |entry| garner.reconstruct(|index| images[index][entry], run);
+    let count = size * width;
+    let reconstruction_work = count.saturating_mul(primes.len().saturating_pow(2));
+    let numerators = if run.threads() > 1 && reconstruction_work >= 1 << 17 {
+        // Each chunk writes a contiguous part of the resulting matrix.
+        let chunks: Vec<_> = (0..count).step_by(32).collect();
+        map_in_order(run, &chunks, |_, &start| {
+            (start..(start + 32).min(count))
+                .map(reconstruct)
+                .collect::<Result<Vec<_>, _>>()
+        })?
+        .into_iter()
+        .flatten()
+        .collect()
+    } else {
+        (0..count).map(reconstruct).collect::<Result<Vec<_>, _>>()?
+    };
     Ok(Some((numerators, determinant)))
 }
 
@@ -83,46 +97,44 @@ fn solve_modulo(
         run.check()?;
         eliminate(&mut matrix, &modulus, column);
     }
-    let scale = remainder_u64(determinant, prime);
+    let scale = Multiplier::new(remainder_u64(determinant, prime), prime);
     let mut image = Vec::with_capacity(size * width);
-    for row in 0..size {
-        for column in size..columns {
-            image.push(modulus.multiply(scale, matrix.entries[row * columns + column]));
-        }
+    for row in matrix.entries.chunks_exact(columns) {
+        image.extend(row[size..].iter().map(|&value| scale.apply(value, prime)));
     }
     Ok(image)
 }
 
 /// Gauss-Jordan step: brings a pivot into row `column`, scales it to 1,
 /// and clears `column` in every other row. `A` is invertible modulo the
-/// prime, so a pivot exists.
+/// prime, so a pivot exists. No subsequent step reads an earlier column.
 fn eliminate(matrix: &mut ModularMatrix, modulus: &Modulus, column: usize) {
-    let (rows, columns) = (matrix.rows, matrix.columns);
-    let pivot_row = (column..rows)
-        .find(|&row| matrix.entries[row * columns + column] != 0)
+    let columns = matrix.columns;
+    let (above, trailing) = matrix.entries.split_at_mut(column * columns);
+    let pivot_offset = trailing
+        .chunks_exact(columns)
+        .position(|row| row[column] != 0)
         .expect("the chosen prime does not divide the determinant");
-    if pivot_row != column {
-        for index in 0..columns {
-            matrix
-                .entries
-                .swap(pivot_row * columns + index, column * columns + index);
-        }
+    if pivot_offset != 0 {
+        let (before, after) = trailing.split_at_mut(pivot_offset * columns);
+        before[column..columns].swap_with_slice(&mut after[column..columns]);
     }
+    let (source, below) = trailing.split_at_mut(columns);
+    let prime = modulus.value();
     let inverse = modulus
-        .inverse(matrix.entries[column * columns + column])
+        .inverse(source[column])
         .expect("the pivot is nonzero modulo a prime");
-    for index in column..columns {
-        let entry = matrix.entries[column * columns + index];
-        matrix.entries[column * columns + index] = modulus.multiply(entry, inverse);
+    let scale = Multiplier::new(inverse, prime);
+    for value in &mut source[column + 1..] {
+        *value = scale.apply(*value, prime);
     }
-    for row in 0..rows {
-        let factor = matrix.entries[row * columns + column];
-        if row != column && factor != 0 {
-            for index in column..columns {
-                let term = modulus.multiply(matrix.entries[column * columns + index], factor);
-                let value = modulus.subtract(matrix.entries[row * columns + index], term);
-                matrix.entries[row * columns + index] = value;
-            }
+    for row in above
+        .chunks_exact_mut(columns)
+        .chain(below.chunks_exact_mut(columns))
+    {
+        let factor = row[column];
+        if factor != 0 {
+            subtract_scaled(&mut row[column + 1..], &source[column + 1..], factor, prime);
         }
     }
 }

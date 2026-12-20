@@ -175,22 +175,42 @@ fn determinant_modulo(
     Ok(determinant)
 }
 
-/// `row ← row − factor · source` for a fixed factor and prime < 2^63.
-fn subtract_scaled(row: &mut [u64], source: &[u64], factor: u64, prime: u64) {
-    let reciprocal = ((u128::from(factor) << 64) / u128::from(prime)) as u64;
-    for (cell, &value) in row.iter_mut().zip(source) {
+/// A fixed multiplier modulo a prime below 2^63. Precompute the scaled
+/// reciprocal so a whole row needs no double-width divisions.
+#[derive(Clone, Copy)]
+struct Multiplier {
+    factor: u64,
+    reciprocal: u64,
+}
+
+impl Multiplier {
+    fn new(factor: u64, prime: u64) -> Self {
+        let reciprocal = ((u128::from(factor) << 64) / u128::from(prime)) as u64;
+        Self { factor, reciprocal }
+    }
+
+    #[inline]
+    fn apply(self, value: u64, prime: u64) -> u64 {
         // Shoup multiplication: q underestimates floor(value * factor / p)
         // by at most one. The difference is < 2p < 2^64, so its low word
         // is the whole difference even though both products can overflow.
-        let q = ((u128::from(value) * u128::from(reciprocal)) >> 64) as u64;
+        let q = ((u128::from(value) * u128::from(self.reciprocal)) >> 64) as u64;
         let residue = value
-            .wrapping_mul(factor)
+            .wrapping_mul(self.factor)
             .wrapping_sub(q.wrapping_mul(prime));
-        let term = if residue >= prime {
+        if residue >= prime {
             residue - prime
         } else {
             residue
-        };
+        }
+    }
+}
+
+/// `row ← row − factor · source` for a fixed factor and prime < 2^63.
+fn subtract_scaled(row: &mut [u64], source: &[u64], factor: u64, prime: u64) {
+    let multiplier = Multiplier::new(factor, prime);
+    for (cell, &value) in row.iter_mut().zip(source) {
+        let term = multiplier.apply(value, prime);
         let (difference, borrow) = cell.overflowing_sub(term);
         *cell = if borrow {
             difference.wrapping_add(prime)

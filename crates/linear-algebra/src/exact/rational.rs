@@ -5,7 +5,7 @@
 //! loops, every inner loop in its own helper with no early exit, at most one
 //! fallible loop per function.
 
-use verin_execution::Run;
+use verin_execution::{Run, map_in_order};
 use verin_kernel::{Error, Integer, Rational};
 
 /// A dense matrix of rationals, row-major.
@@ -221,10 +221,24 @@ pub fn solve_multimodular(
     else {
         return Ok(None);
     };
-    let entries = numerators
+    let work = (numerators.len() as u64).saturating_mul(determinant.bit_length());
+    let entries = if run.threads() > 1 && work >= 1 << 18 {
+        let chunks: Vec<_> = numerators.chunks(32).collect();
+        map_in_order(run, &chunks, |_, chunk| {
+            chunk
+                .iter()
+                .map(|numerator| Rational::new(numerator.clone(), determinant.clone(), run))
+                .collect::<Result<Vec<_>, _>>()
+        })?
         .into_iter()
-        .map(|numerator| Rational::new(numerator, determinant.clone(), run))
-        .collect::<Result<Vec<_>, _>>()?;
+        .flatten()
+        .collect()
+    } else {
+        numerators
+            .into_iter()
+            .map(|numerator| Rational::new(numerator, determinant.clone(), run))
+            .collect::<Result<Vec<_>, _>>()?
+    };
     Ok(Some(RationalMatrix {
         rows: size,
         columns: width,
