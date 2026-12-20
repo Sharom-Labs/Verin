@@ -31,7 +31,7 @@ fn certificate_level(
         // The payload includes all boxes even for an indexed or real-only result.
         let mut real = false;
         let mut complex = false;
-        for &factor in &certificate.payload[4..] {
+        for &factor in &certificate.payload[4..certificate.payload.len() - 2] {
             let NodeView::Call { arguments, .. } = ctx.view(factor)? else {
                 panic!("expected factor tuple")
             };
@@ -59,7 +59,7 @@ fn certificate_level(
         assert_eq!(cited("Verin.Rules.equalRealPartOrder"), ties);
         tamper(ctx, &mut certificate.payload)?;
         // Exercise the checker, not the unrelated claim-binding guard.
-        certificate.claim = ctx.construct_builtin(BuiltinFunction::Tuple, &certificate.payload)?;
+        certificate.claim = ctx.claim_call(BuiltinFunction::Tuple, &certificate.payload)?;
         check_certificate(ctx, &certificate)
     })
 }

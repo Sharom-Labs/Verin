@@ -2,12 +2,17 @@
 
 import sys
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from mathematica_report import report
+import bench_mathematica as bench
+from mathematica_local_data import encode
+from mathematica_report import ranked_gaps, report
 from mathematica_verin import to_wolfram
 from mathematica_workloads import translate
+from mathematica_workload_run import _printed_tex, check_code
 
 
 class ComparisonTests(unittest.TestCase):
@@ -27,3 +32,54 @@ class ComparisonTests(unittest.TestCase):
                          "List[{Rational[1,2]},{0}]")
         self.assertEqual(to_wolfram("Matrix([[Rational(1, 2)], [0]])"),
                          "Identity[{{Rational[1,2]},{0}}]")
+
+    def test_retry_replaces_only_the_requested_size(self):
+        point = bench.sweep_point("expand_dense:60")
+        older = {"n": 40, "check": True, "run": "old-run"}
+        store = {"sweeps": {"expand_dense": {"title": "Expand", "rows": [
+            older, {"n": 60, "check": False, "run": "old-run"},
+        ]}}}
+        fresh = {"n": 60, "check": True}
+        with patch.object(bench, "run_size", return_value=fresh), patch.object(bench, "save_store"):
+            bench.retry_points(SimpleNamespace(point=[point]), store, "retry")
+        self.assertEqual(store["sweeps"]["expand_dense"]["rows"], [
+            older, {"n": 60, "check": True, "run": "retry"},
+        ])
+
+    def test_ranking_uses_instructions_and_excludes_uncounted_or_unchecked_answers(self):
+        def case(ci, mi, ct, mt, check=True):
+            return {"check": check, "verin": {"instructions": ci, "seconds": ct},
+                    "mathematica": {"instructions": mi, "seconds": mt}}
+
+        ranked = ranked_gaps({"workloads": {
+            "more-instructions": dict(case(18, 3, .001, .002), run="recheck", mathematica_run="original"),
+            "more-wall-time": case(10, 3, .003, .001),
+            "unchecked": case(100, 3, .001, .002, check=False),
+            "uncounted": case(18, 0, .001, .002),
+        }}).splitlines()[2:]
+        self.assertEqual(len(ranked), 2)
+        self.assertIn("`more-instructions` | 1 | 2 | 6× | `recheck` | `original`", ranked[0])
+        self.assertIn("`more-wall-time` | 3 | 1 | 3.333×", ranked[1])
+
+    def test_limit_answer_preserves_infinities_and_exact_constants(self):
+        code = check_code("limit_values", "-∞; -exp(2); ℯ; ∞")
+        self.assertIn("{-Infinity, -Exp[2], E, Infinity}", code)
+
+    def test_series_answer_preserves_the_order_for_the_comparison(self):
+        code = check_code("series_value", "a^(2/5) - 2·a³/3 + O(a⁴)")
+        self.assertIn("a^(2/5)-2*a^(3)/3", code)
+        self.assertIn("r[[5]]/r[[6]] == (4)", code)
+        self.assertIn("did not report the series order", check_code("series_value", "a"))
+
+
+    def test_local_data_preserves_dependent_coordinates_and_exact_literals(self):
+        source = "MutableDenseMatrix([[Add(Rational(-2, 3), Function('u5')(Symbol('t')))]])"
+        self.assertEqual(encode(source, coordinates=True), "Identity[{{Plus[Rational[-2,3],x11]}}]")
+        with self.assertRaises(ValueError):
+            encode(source)
+
+    def test_tex_printer_check_decodes_matrix_shape_and_exponents(self):
+        self.assertEqual(_printed_tex(r"\begin{pmatrix} 1 & x \\ x & x^{2} \end{pmatrix}"),
+                         "{{1,x},{x,x^(2)}}")
+        with self.assertRaises(ValueError):
+            _printed_tex(r"x^{y}")

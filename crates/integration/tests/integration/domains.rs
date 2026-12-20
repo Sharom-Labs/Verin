@@ -3,14 +3,14 @@ use crate::support::*;
 
 #[test]
 fn a_real_variable_takes_the_magnitude() {
-    assert_eq!(real_integral("1/x"), "log(|x|)");
+    assert_eq!(real_integral("1/x"), "log(|x|)  (x ≠ 0)");
     assert_eq!(
         real_integral("1/(x**2 - 1)"),
-        "-log(|x + 1|)/2 + log(|x - 1|)/2"
+        "-log(|x + 1|)/2 + log(|x - 1|)/2  (x² - 1 ≠ 0)"
     );
     assert_eq!(
         real_integral("1/(x**2 - 2)"),
-        "-log(|x + √2|)·√2/4 + log(|x - √2|)·√2/4"
+        "-log(|x + √2|)·√2/4 + log(|x - √2|)·√2/4  (x² - 2 ≠ 0)"
     );
 }
 
@@ -36,7 +36,7 @@ fn an_irrational_pair_becomes_an_arctangent() {
 fn real_and_conjugate_residues_together() {
     assert_eq!(
         real_integral("1/(x**3 + 1)"),
-        "-log(x² - x + 1)/6 + arctan(2·(x - 1/2)·√3/3)·√3/3 + log(|x + 1|)/3"
+        "-log(x² - x + 1)/6 + arctan(2·(x - 1/2)·√3/3)·√3/3 + log(|x + 1|)/3  (x³ + 1 ≠ 0)"
     );
 }
 

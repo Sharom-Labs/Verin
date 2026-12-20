@@ -10,8 +10,8 @@ use std::sync::{Arc, Mutex, Weak};
 
 use verin_format::RecordedStep;
 use verin_kernel::{
-    ConstructionRecord, ConstructionStep, Ctx, Expr, Facts, FunctionId, Recorder, RuleTheorem,
-    Settings, Step,
+    ConstructionRecord, ConstructionStep, Ctx, Expr, Facts, FunctionId, OperationRecording,
+    Recorder, RuleTheorem, Settings, Step,
 };
 
 /// Collects recorded steps. Thread-safe and cheap per step: each thread
@@ -245,6 +245,16 @@ impl Recording {
 }
 
 impl Recorder for Recording {
+    fn stage_operation(&self) -> Option<OperationRecording> {
+        self.flush_here();
+        let staged = Arc::new(Recording::new());
+        let target = self.shared.clone();
+        Some(OperationRecording::new(staged.clone(), move || {
+            staged.flush_here();
+            target.lock().append(&mut staged.shared.lock());
+        }))
+    }
+
     fn record(&self, step: Step) {
         let mut step = Some(step);
         self.with_local(|buffer| {

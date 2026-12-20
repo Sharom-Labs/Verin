@@ -13,13 +13,13 @@ test = false
 
 [dependencies]
 verin-algebra.workspace = true
+verin-core-functions.workspace = true
 verin-kernel.workspace = true
 
 [lints]
 workspace = true
 
 [dev-dependencies]
-verin-core-functions = { path = "../core-functions" }
 verin-execution = { path = "../execution" }
 verin-sets = { path = "../sets" }
 verin-test-counters = { path = "../test-counters" }

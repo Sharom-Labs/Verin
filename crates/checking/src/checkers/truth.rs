@@ -155,8 +155,48 @@ impl Evaluator<'_, '_> {
         })
     }
 
-    /// Membership in a set whose members' facts the sets crate knows.
+    /// Only the standard number sets are characterized by member facts.
+    /// Other sets can impose constraints not represented by those facts.
     fn element(&mut self, member: Expr, set: Expr) -> Result<Truth, Error> {
+        let NodeView::Call {
+            function,
+            arguments,
+        } = self.ctx.view(set)?
+        else {
+            return Ok(Truth::Unknown);
+        };
+        if Some(function) == self.ctx.registry().function("Interval")
+            && let [lo, hi, left_open, right_open] = *arguments
+        {
+            let member = self.value(member)?;
+            let lower = self.interval_end(&member, lo, left_open, Ordering::Less)?;
+            let upper = self.interval_end(&member, hi, right_open, Ordering::Greater)?;
+            return Ok(match (lower, upper) {
+                (Truth::False, _) | (_, Truth::False) => Truth::False,
+                (Truth::True, Truth::True) => Truth::True,
+                _ => Truth::Unknown,
+            });
+        }
+        let Some(descriptor) = self.ctx.registry().function_descriptor(function) else {
+            return Ok(Truth::Unknown);
+        };
+        if !arguments.is_empty()
+            || !descriptor.decorations.is_empty()
+            || !matches!(
+                descriptor.name.as_str(),
+                "Naturals"
+                    | "Integers"
+                    | "Rationals"
+                    | "Reals"
+                    | "Complexes"
+                    | "PositiveReals"
+                    | "NegativeReals"
+                    | "NonpositiveReals"
+                    | "NonnegativeReals"
+            )
+        {
+            return Ok(Truth::Unknown);
+        }
         let value = self.value(member)?;
         let Some(facts) = self.ctx.domain_facts(set)? else {
             return Ok(Truth::Unknown);
@@ -175,6 +215,31 @@ impl Evaluator<'_, '_> {
             Some(holds) => decided(holds),
             None => Truth::Unknown,
         })
+    }
+
+    fn interval_end(
+        &mut self,
+        member: &Evaluation,
+        endpoint: Expr,
+        open: Expr,
+        outside: Ordering,
+    ) -> Result<Truth, Error> {
+        let endpoint = self.value(endpoint)?;
+        if matches!(member, Evaluation::Undefined) || endpoint == Evaluation::Undefined {
+            return Ok(Truth::False);
+        }
+        let Some(side) = order(member, &endpoint, self.precision(), self.ctx.run())? else {
+            self.note_needed_boxes();
+            return Ok(Truth::Unknown);
+        };
+        if side == Ordering::Equal {
+            return Ok(match self.truth(open)? {
+                Truth::True => Truth::False,
+                Truth::False => Truth::True,
+                _ => Truth::Unknown,
+            });
+        }
+        Ok(decided(side != outside))
     }
 }
 

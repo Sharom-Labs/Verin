@@ -16,7 +16,7 @@ def test_a_polynomial():
 
 def test_a_logarithm_follows_the_domain():
     assert str((1 / x).integrate(x)) == "log(x)  (¬(x ∈ NonpositiveReals))"
-    assert str((1 / r).integrate(r)) == "log(|r|)"
+    assert str((1 / r).integrate(r)) == "log(|r|)  (r ≠ 0)"
 
 
 def test_conjugate_residues_along_the_reals():
