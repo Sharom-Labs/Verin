@@ -33,13 +33,11 @@ const LARGEST_PRIME: u64 = 9_223_372_036_854_775_783;
 /// `2^(62 k)`.
 const PRIME_BITS: u64 = 62;
 
-/// Below this estimated number of row updates (a modular multiply and
-/// subtract each, about 180 instructions with the 128-bit remainder) the
-/// primes run on the calling thread. 2^15 is about 6 million instructions,
-/// 1 to 2 ms: at least ten times what starting four workers costs (30 to
-/// 140 µs measured), so a parallel call never pays more than a tenth in
-/// overhead (see docs/design/parallelism.md, "Grain and threshold"). The
-/// estimate is `primes · size³ / 3`.
+/// Below this estimated number of row updates, primes run on the calling
+/// thread to avoid overhead. This cutoff was measured with the shared
+/// general modular arithmetic (see docs/design/parallelism.md); determinant
+/// uses cheaper reciprocal updates but retains the conservative cutoff.
+/// The determinant estimate is `primes · size³ / 3`.
 pub const PARALLEL_MINIMUM_MULTIPLICATIONS: u64 = 1 << 15;
 
 /// The number of primes the determinant of this matrix needs: their product
@@ -148,66 +146,56 @@ fn determinant_modulo(
     let mut determinant = 1;
     for column in 0..size {
         run.check()?;
-        determinant = eliminate_column(&mut matrix, &modulus, column, determinant);
+        let trailing = &mut matrix.entries[column * size..];
+        let Some(offset) = trailing.chunks_exact(size).position(|row| row[column] != 0) else {
+            return Ok(0);
+        };
+        if offset != 0 {
+            let (above, below) = trailing.split_at_mut(offset * size);
+            above[column..size].swap_with_slice(&mut below[column..size]);
+            determinant = modulus.negate(determinant);
+        }
+        let (source, below) = trailing.split_at_mut(size);
+        let pivot = source[column];
+        determinant = modulus.multiply(determinant, pivot);
+        if below.is_empty() {
+            break;
+        }
+        let inverse = modulus
+            .inverse(pivot)
+            .expect("nonzero residue modulo a prime");
+        for row in below.chunks_exact_mut(size) {
+            let entry = row[column];
+            if entry != 0 {
+                let factor = modulus.multiply(entry, inverse);
+                subtract_scaled(&mut row[column + 1..], &source[column + 1..], factor, prime);
+            }
+        }
     }
     Ok(determinant)
 }
 
-/// Pivots on `column` and clears below it; the determinant so far, times
-/// the pivot (0 when there is none).
-fn eliminate_column(
-    matrix: &mut ModularMatrix,
-    modulus: &Modulus,
-    column: usize,
-    determinant: u64,
-) -> u64 {
-    if determinant == 0 {
-        return 0;
-    }
-    let size = matrix.rows;
-    let mut pivot_row = None;
-    for row in column..size {
-        if pivot_row.is_none() && matrix.entries[row * size + column] != 0 {
-            pivot_row = Some(row);
-        }
-    }
-    let Some(pivot_row) = pivot_row else {
-        return 0;
-    };
-    let mut determinant = determinant;
-    if pivot_row != column {
-        for index in 0..size {
-            matrix
-                .entries
-                .swap(pivot_row * size + index, column * size + index);
-        }
-        determinant = modulus.negate(determinant);
-    }
-    let pivot = matrix.entries[column * size + column];
-    determinant = modulus.multiply(determinant, pivot);
-    let inverse = modulus.inverse(pivot).unwrap_or(0);
-    for row in column + 1..size {
-        let entry = matrix.entries[row * size + column];
-        if entry != 0 {
-            let factor = modulus.multiply(entry, inverse);
-            subtract_row(matrix, modulus, row, column, factor);
-        }
-    }
-    determinant
-}
-
-/// `row ← row − factor · source`, from column `source` on.
-fn subtract_row(
-    matrix: &mut ModularMatrix,
-    modulus: &Modulus,
-    row: usize,
-    source: usize,
-    factor: u64,
-) {
-    let size = matrix.columns;
-    for column in source..size {
-        let term = modulus.multiply(matrix.entries[source * size + column], factor);
-        let value = modulus.subtract(matrix.entries[row * size + column], term);
-        matrix.entries[row * size + column] = value;
+/// `row ← row − factor · source` for a fixed factor and prime < 2^63.
+fn subtract_scaled(row: &mut [u64], source: &[u64], factor: u64, prime: u64) {
+    let reciprocal = ((u128::from(factor) << 64) / u128::from(prime)) as u64;
+    for (cell, &value) in row.iter_mut().zip(source) {
+        // Shoup multiplication: q underestimates floor(value * factor / p)
+        // by at most one. The difference is < 2p < 2^64, so its low word
+        // is the whole difference even though both products can overflow.
+        let q = ((u128::from(value) * u128::from(reciprocal)) >> 64) as u64;
+        let residue = value
+            .wrapping_mul(factor)
+            .wrapping_sub(q.wrapping_mul(prime));
+        let term = if residue >= prime {
+            residue - prime
+        } else {
+            residue
+        };
+        let (difference, borrow) = cell.overflowing_sub(term);
+        *cell = if borrow {
+            difference.wrapping_add(prime)
+        } else {
+            difference
+        };
     }
 }

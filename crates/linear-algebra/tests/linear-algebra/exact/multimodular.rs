@@ -105,6 +105,21 @@ fn agrees_with_bareiss() {
             "size {size}"
         );
     }
+    let prime = Integer::from_u64(primes(1)[0]);
+    for entries in [
+        // The first modular image has residues at both ends of the range.
+        [
+            prime.add(&Integer::ONE),
+            prime.subtract(&Integer::ONE),
+            prime.subtract(&Integer::from_i64(2)),
+            Integer::ONE,
+        ],
+        // The first image is singular but the integer determinant isn't.
+        [prime, Integer::ONE, Integer::ZERO, Integer::from_i64(3)],
+    ] {
+        let expected = integer::determinant(2, entries.to_vec(), &run).unwrap();
+        assert_eq!(determinant(2, &entries, &run).unwrap(), expected);
+    }
 }
 
 #[test]
