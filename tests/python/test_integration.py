@@ -285,6 +285,9 @@ def test_risch_descends_a_fractional_logarithmic_rate_through_exponentials():
     ("1/(1+log(x)^13)", "normal-pole residue"),
     ("x*exp(exp(x))", "Risch differential equation"),
     ("2^(x^2)", "Risch differential equation"),
+    ("exp(pi*x^2)", "Risch differential equation"),
+    ("exp(pi/x)", "Risch differential equation"),
+    ("exp(2^(1/3)*x^2)", "Risch differential equation"),
     ("(1+x^128*(129*(1+x^2)^2-2*x^2)/(1+x^2)^2)*exp(1/(1+x^2))", "Risch differential equation"),
     ("((2+exp(x^2))^14+(2+exp(x^2))-28*x*(x+1)*exp(x^2))/(2+exp(x^2))^15", "normal-pole residue"),
     ("exp(x+log(1+exp(exp(x)))/2+1/(1+log(1+exp(exp(x)))))/(1+log(1+exp(exp(x))))", "Risch differential equation"),
@@ -304,6 +307,37 @@ def test_risch_obstruction_is_reachable_from_the_incomplete_part(source, reason)
     assert attempt.method == "risch"
     assert attempt.outcome == "not elementary"
     assert reason in attempt.reason
+
+
+def test_risch_reduces_algebraic_constant_coefficients_before_bounding_degree():
+    source = Expression.parse(
+        "exp(sqrt(2)*x^2)*(1+2*sqrt(2)*x^2+((1+sqrt(2))^2-3-2*sqrt(2))*x^7)"
+    )
+    answer = source.integrate(x, method="risch")
+    assert answer.is_complete()
+    assert answer.derivative(x).expand() == source.expand()
+
+
+def test_risch_keeps_the_constant_mode_when_an_exact_rate_decays_at_infinity():
+    # The primitive's rational coefficient tends to 1, even though it
+    # cannot be determined by the leading degree of its derivative.
+    source = Expression.parse(
+        "exp(sqrt(2)/(1+x^2))*(1-x^2-2*sqrt(2)*x*(1+x+x^2)/(1+x^2))/(1+x^2)^2"
+    )
+    answer = source.integrate(x, method="risch")
+    assert answer.is_complete()
+    reference = Expression.parse("exp(sqrt(2)/(1+x^2))*(1+x+x^2)/(1+x^2)")
+    assert answer.derivative(x) == reference.derivative(x)
+
+
+def test_risch_decides_a_polynomial_rate_over_a_selected_algebraic_root():
+    t = Symbol("t")
+    c = (t**3 - t - 1).root_of(t, 0)
+    value = Expression.parse("exp(t*x^2)").substitute({t: c})
+    (part,) = value.integrate(x, method="risch").incomplete_parts()
+    (attempt,) = part.attempts
+    assert attempt.outcome == "not elementary"
+    assert "Risch differential equation" in attempt.reason
 
 
 def test_risch_integrates_a_constant_base_raised_to_a_logarithm():
@@ -711,6 +745,15 @@ def test_half_line_wave_endpoints_agree_with_original_integrand_quadrature(sourc
     expected = exact(reference)
     assert expected.element_of(pending.evaluate().numeric(bits=24).enclosure).always()
     assert expected.element_of(pending.numeric(bits=23).enclosure).always()
+
+
+def test_damped_complex_exponential_integrates_a_polynomial_on_a_ray():
+    from verin import infinity
+
+    result = Expression.parse("(r^3+1)*exp((-2+3*I)*r)").integrate(r, over=(0, infinity))
+    assert result.is_complete()
+    # The two Laplace moments are 1/s and 6/s^4 at s = 2-3*I.
+    assert result.evaluate().expand() == Expression.parse("(3680+5871*I)/28561").expand()
 
 
 def test_whole_line_cosine_contour_keeps_symbolic_frequency_and_phase():
