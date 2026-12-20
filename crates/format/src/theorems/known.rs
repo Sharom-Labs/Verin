@@ -480,6 +480,7 @@ pub const KNOWN_THEOREMS: &[&str] = &[
     "Verin.Rules.simplifyGammaRatio",
     "Verin.Rules.simplifyGammaReflection",
     "Verin.Rules.simplifyLogAddPositive",
+    "Verin.Rules.simplifyLogSubPositive",
     "Verin.Rules.simplifyMultiplyPower",
     "Verin.Rules.simplifyPowerPower",
     "Verin.Rules.simplifyRadicalInverse",

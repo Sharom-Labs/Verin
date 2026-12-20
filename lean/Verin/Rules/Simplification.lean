@@ -81,6 +81,13 @@ theorem simplifyLogAddPositive (x : ℝ) (hx : 0 < x) (y : ℂ) (hy : y ≠ 0) :
     log x + log y = log ((x : ℂ) * y) := by
   rw [Complex.log_ofReal_mul hx hy, Complex.ofReal_log hx.le]
 
+theorem simplifyLogSubPositive (p : ℝ) (hp : 0 < p) (z : ℂ) (hz : z ≠ 0) :
+    log z - log p = log (z / (p : ℂ)) := by
+  have hp' : (p : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hp.ne'
+  have h := simplifyLogAddPositive p hp (z / (p : ℂ)) (div_ne_zero hz hp')
+  rw [show (p : ℂ) * (z / (p : ℂ)) = z by field_simp] at h
+  linear_combination -h
+
 theorem simplifyExpLog (x c : ℂ) (hx : x ≠ 0) : exp (c * log x) = x ^ c := by
   rw [Complex.cpow_def_of_ne_zero hx, mul_comm]
 
