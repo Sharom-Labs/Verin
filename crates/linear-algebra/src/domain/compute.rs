@@ -35,6 +35,8 @@ pub(crate) fn determinant(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Expr>, 
     let Some(layout) = read.packed_layout(n, n, Reach::Minors) else {
         return super::determinant::wide(ctx, read, n);
     };
+    // Leave small or sparse Gaussian matrices to fraction-free elimination.
+    let gaussian = n >= 16 && read.reader.variables.is_empty() && read.reader.imaginary.is_some();
     let degree = (n >= 10
         && read.reader.variables.len() == 1
         && read.reader.imaginary.is_none()
@@ -44,6 +46,30 @@ pub(crate) fn determinant(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Expr>, 
     .and_then(|degree| usize::try_from(degree).ok())
     .filter(|degree| (8..=super::interpolate_determinant::MAX_DEGREE).contains(degree));
     let (mut domain, entries, multipliers) = read.pack(n, n, layout).by_rows(ctx)?;
+    if gaussian && entries.iter().filter(|entry| !entry.is_zero()).count() >= entries.len() / 2 {
+        let coefficients: Option<Vec<_>> = entries
+            .iter()
+            .map(|entry| {
+                entry
+                    .constant_value()
+                    .map(|z| (z.re.to_integer(), z.im.to_integer()))
+            })
+            .collect();
+        if let Some(coefficients) = coefficients
+            && let Some((re, im)) =
+                crate::exact::multimodular::gaussian::determinant(n, &coefficients, ctx.run())?
+        {
+            let value = Polynomial::constant(Gaussian {
+                re: super::Wide::from_integer(&re),
+                im: super::Wide::from_integer(&im),
+            });
+            return Ok(Some(domain.expression(
+                ctx,
+                &value,
+                &product(ctx, &multipliers)?,
+            )?));
+        }
+    }
     if let Some(degree) = degree
         && let Some(polynomial) =
             super::interpolate_determinant::Evaluation::new(n, &entries, ctx.run())?
