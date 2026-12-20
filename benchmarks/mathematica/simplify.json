@@ -247,7 +247,12 @@
       "id": "tanh-addition-residual",
       "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp1",
       "expression": "tanh(x+y)-tanh(x)/(1+tanh(x)*tanh(y))",
-      "reference": "sinh(y)/(sinh(y)*tanh(x)+cosh(y))"
+      "reference": "sinh(y)/(sinh(y)*tanh(x)+cosh(y))",
+      "probes": [
+        {"x": "I*Pi/2"},
+        {"y": "I*Pi/2"},
+        {"x": "I*Pi/2-3/5"}
+      ]
     },
     {
       "id": "nested-pythagoras",

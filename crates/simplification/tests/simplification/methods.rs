@@ -81,6 +81,96 @@ fn exponentials_and_logarithms() {
 }
 
 #[test]
+fn logarithm_differences_only_move_positive_real_divisors() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("p", "PositiveReals")]);
+        for (input, expected) in [
+            ("log(2*x)-log(2)", "log(x)"),
+            ("3*log(p*x)-3*log(p)+y", "3*log(x)+y"),
+            ("log(-2*x)-log(-2)", "log(-2*x)-log(-2)"),
+            ("log(p*x)-log(x)", "log(p*x)-log(x)"),
+        ] {
+            let options = SimplifyOptions {
+                method: methods(&["logs"]),
+                ..Default::default()
+            };
+            assert_eq!(
+                ctx.simplify(parse(ctx, input), options)?,
+                parse(ctx, expected),
+                "{input}"
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn hyperbolic_sum_and_difference_change_to_product_coordinates() {
+    with_ctx(|ctx| {
+        for (input, expected) in [
+            ("sinh(x+y)+sinh(x-y)", "2*sinh(x)*cosh(y)"),
+            ("sinh(x+y)-sinh(x-y)", "2*cosh(x)*sinh(y)"),
+            ("cosh(x+y)+cosh(x-y)", "2*cosh(x)*cosh(y)"),
+            ("cosh(x+y)-cosh(x-y)", "2*sinh(x)*sinh(y)"),
+        ] {
+            let options = SimplifyOptions {
+                method: methods(&["trig"]),
+                checked: true,
+                ..Default::default()
+            };
+            let result = ctx.simplify(parse(ctx, input), options)?;
+            assert_eq!(
+                result,
+                parse(ctx, expected),
+                "{input}: {}",
+                text(ctx, result)
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn hyperbolic_tangent_addition_coordinates_keep_constituent_poles() {
+    with_ctx(|ctx| {
+        for (input, value, center) in [
+            (
+                "tanh(x+y)-tanh(x)/(1+tanh(x)*tanh(y))",
+                "cosh(x)*sinh(y)/cosh(x+y)",
+                "x+y",
+            ),
+            (
+                "2*tanh(x)/(1+tanh(x)*tanh(y))+2*tanh(y)/(1+tanh(x)*tanh(y))",
+                "2*tanh(x+y)",
+                "x+y",
+            ),
+            (
+                "tanh(x-y)-tanh(x)/(1-tanh(x)*tanh(y))",
+                "-cosh(x)*sinh(y)/cosh(x-y)",
+                "x-y",
+            ),
+        ] {
+            let expected = ctx.guarded(
+                parse(ctx, value),
+                &[
+                    parse(ctx, "cosh(x) != 0"),
+                    parse(ctx, "cosh(y) != 0"),
+                    parse(ctx, &format!("cosh({center}) != 0")),
+                ],
+            )?;
+            let options = SimplifyOptions {
+                method: methods(&["trig"]),
+                checked: true,
+                ..Default::default()
+            };
+            let result = ctx.simplify(parse(ctx, input), options)?;
+            assert_eq!(result, expected, "{input}: {}", text(ctx, result));
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn logarithms_contract_a_principal_arccosine_definition() {
     with_ctx(|ctx| {
         let options = || SimplifyOptions {

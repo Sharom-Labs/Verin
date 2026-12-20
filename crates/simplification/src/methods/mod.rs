@@ -12,6 +12,7 @@ mod components;
 mod fu;
 mod fu_chains;
 mod gamma;
+mod hyperbolic;
 mod kronecker;
 mod logs;
 pub(crate) mod osr;
@@ -470,6 +471,7 @@ pub(crate) struct Tools<'c, 'w> {
     pub(crate) measure: Measure,
     pub(crate) sinh: Option<FunctionId>,
     pub(crate) cosh: Option<FunctionId>,
+    pub(crate) tanh: Option<FunctionId>,
     pub(crate) special: SpecialHeads,
     pub(crate) matching_selected: bool,
     pub(crate) exploring: bool,
@@ -490,6 +492,11 @@ impl<'c, 'w> Tools<'c, 'w> {
             measure: Measure::new(ctx),
             sinh,
             cosh,
+            tanh: if methods & CHECKED_TRIG != 0 {
+                ctx.registry().function("tanh")
+            } else {
+                None
+            },
             special: SpecialHeads::default(),
             matching_selected: methods & MATCHING != 0,
             exploring: false,
@@ -502,6 +509,7 @@ impl<'c, 'w> Tools<'c, 'w> {
             measure: Measure::new(ctx),
             sinh: self.sinh,
             cosh: self.cosh,
+            tanh: self.tanh,
             special: self.special,
             matching_selected: self.matching_selected,
             exploring: self.exploring,
