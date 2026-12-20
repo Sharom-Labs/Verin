@@ -103,7 +103,11 @@ pub(crate) fn coprime(left: &[u32], right: &[u32]) -> bool {
 }
 
 /// `left * right` into `product`; exponents beyond `u32` are an error.
-fn product_into(left: &[u32], right: &[u32], product: &mut [u32]) -> Result<(), PolynomialError> {
+pub(super) fn product_into(
+    left: &[u32],
+    right: &[u32],
+    product: &mut [u32],
+) -> Result<(), PolynomialError> {
     let degree = left[0]
         .checked_add(right[0])
         .ok_or(PolynomialError::ExponentOverflow)?;
@@ -140,6 +144,17 @@ impl<V: Clone> Sparse<V> {
             exponents: Vec::with_capacity(terms * width),
             coefficients: Vec::with_capacity(terms),
         }
+    }
+
+    /// A copy with the same terms sorted in another monomial order.
+    pub(super) fn reordered(&self, order: MonomialOrder) -> Self {
+        let mut indices: Vec<_> = (0..self.len()).collect();
+        indices.sort_unstable_by(|&a, &b| compare(order, self.row(b), self.row(a)));
+        let mut result = Self::with_capacity(self.width, indices.len());
+        for i in indices {
+            result.push(self.row(i), self.coefficients[i].clone());
+        }
+        result
     }
 
     pub fn len(&self) -> usize {

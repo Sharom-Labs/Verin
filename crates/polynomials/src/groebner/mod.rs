@@ -17,10 +17,13 @@
 mod buchberger;
 mod coefficients;
 mod convert;
+mod fglm;
 mod pairs;
 mod reduction;
+mod shape;
 mod sparse;
 
+use verin_arithmetic::Integer;
 use verin_execution::Run;
 use verin_number_theory::Modulus;
 
@@ -58,12 +61,10 @@ impl MultivariateRationalPolynomial {
         for polynomial in polynomials {
             inputs.push(convert::cleared(&convert::from_rational(polynomial)?, run)?);
         }
-        let elements = reduced_basis(&Integers { run }, order, count + 1, &inputs, false)?;
-        let mut basis = Vec::with_capacity(elements.len());
-        for element in &elements {
-            basis.push(convert::monic(&element.polynomial, order, run)?);
-        }
-        Ok(basis)
+        integral_basis(&inputs, count, order, run)?
+            .iter()
+            .map(|element| convert::monic(element, order, run))
+            .collect()
     }
 
     /// [`groebner_basis`](Self::groebner_basis) with cofactors expressing
@@ -153,10 +154,9 @@ impl MultivariateIntegerPolynomial {
         for polynomial in polynomials {
             inputs.push(convert::from_integer(polynomial)?);
         }
-        let elements = reduced_basis(&Integers { run }, order, count + 1, &inputs, false)?;
-        Ok(elements
+        Ok(integral_basis(&inputs, count, order, run)?
             .iter()
-            .map(|element| convert::to_integer(&element.polynomial, order))
+            .map(|element| convert::to_integer(element, order))
             .collect())
     }
 
@@ -222,6 +222,132 @@ impl MultivariateIntegerPolynomial {
             convert::residues_to_integer(&remainder, order),
         ))
     }
+}
+
+fn integral_basis(
+    inputs: &[Sparse<Integer>],
+    count: usize,
+    order: MonomialOrder,
+    run: &Run,
+) -> Result<Vec<Sparse<Integer>>, PolynomialError> {
+    if count == 2 && low_degree_eliminator(inputs) {
+        match bivariate_basis(inputs, order, run) {
+            Ok(Some(result)) => return Ok(result),
+            Ok(None) | Err(PolynomialError::ExponentOverflow) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    if order == MonomialOrder::Lexicographic
+        && (4..=7).contains(&count)
+        && inputs.len() >= count
+        && has_pure_powers(inputs, count)
+    {
+        let graded = MonomialOrder::GradedReverseLexicographic;
+        let reordered: Vec<_> = inputs.iter().map(|p| p.reordered(graded)).collect();
+        match reduced_basis(&Integers { run }, graded, count + 1, &reordered, false)
+            .and_then(|source| fglm::lex_basis(&source, count + 1, run))
+        {
+            Ok(Some(result)) => return Ok(result),
+            Ok(None) | Err(PolynomialError::ExponentOverflow) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(
+        reduced_basis(&Integers { run }, order, count + 1, inputs, false)?
+            .into_iter()
+            .map(|element| element.polynomial)
+            .collect(),
+    )
+}
+
+/// Eliminate a low-degree variable first. A univariate constraint limits
+/// the degree of the remaining variable in the intermediate basis. Using
+/// that basis as generators over the graded order avoids reducing the
+/// original high-degree mixed terms against each other.
+fn bivariate_basis(
+    inputs: &[Sparse<Integer>],
+    order: MonomialOrder,
+    run: &Run,
+) -> Result<Option<Vec<Sparse<Integer>>>, PolynomialError> {
+    let lex = MonomialOrder::Lexicographic;
+    let mut reordered = inputs.to_vec();
+    for p in &mut reordered {
+        swap_bivariate_axes(p);
+        *p = p.reordered(lex);
+    }
+    let mut source = reduced_basis(&Integers { run }, lex, 3, &reordered, false)?;
+    for g in &mut source {
+        swap_bivariate_axes(&mut g.polynomial);
+    }
+    if order == lex {
+        fglm::lex_basis(&source, 3, run)
+    } else {
+        let generators: Vec<_> = source
+            .into_iter()
+            .map(|g| g.polynomial.reordered(order))
+            .collect();
+        Ok(Some(
+            reduced_basis(&Integers { run }, order, 3, &generators, false)?
+                .into_iter()
+                .map(|g| g.polynomial)
+                .collect(),
+        ))
+    }
+}
+
+fn swap_bivariate_axes(p: &mut Sparse<Integer>) {
+    for row in p.exponents.as_chunks_mut::<3>().0 {
+        row.swap(1, 2);
+    }
+}
+
+fn low_degree_eliminator(inputs: &[Sparse<Integer>]) -> bool {
+    let mut mixed_degree = 0;
+    let mut univariate_degree = u32::MAX;
+    for p in inputs.iter().filter(|p| !p.is_zero()) {
+        let mut x_degree = 0;
+        let mut y_degree = 0;
+        for i in 0..p.len() {
+            let [_, x, y] = p.row(i) else {
+                unreachable!("bivariate row")
+            };
+            if *y > 1 {
+                return false;
+            }
+            if *y == 1 {
+                mixed_degree = mixed_degree.max(*x);
+            }
+            x_degree = x_degree.max(*x);
+            y_degree = y_degree.max(*y);
+        }
+        if y_degree == 0 {
+            univariate_degree = univariate_degree.min(x_degree);
+        }
+    }
+    // Leave sparse or low-degree problems on the direct path: there may
+    // be little coefficient swell to offset the cost of two orders.
+    (4..=16).contains(&univariate_degree) && mixed_degree >= univariate_degree / 2
+}
+
+/// Scheduling only: multiple nonlinear directions make direct lex more
+/// likely to grow, and may give a small finite quotient in graded order.
+/// FGLM checks the leading ideal independently before using it.
+fn has_pure_powers(inputs: &[Sparse<Integer>], count: usize) -> bool {
+    let mut seen = 0u8;
+    for p in inputs {
+        for i in 0..p.len() {
+            let row = p.row(i);
+            if row[0] >= 2
+                && let Some(j) = row[1..].iter().position(|&e| e == row[0])
+            {
+                seen |= 1 << j;
+                if seen.count_ones() as usize == count {
+                    return true;
+                }
+            }
+        }
+    }
+    false
 }
 
 /// Whether the ideal with this Gröbner basis (given by its leading
