@@ -118,8 +118,18 @@ def _solution_set(text: str) -> str:
     return _pretty_wolfram(text[separators[1]+1:-1].replace("ImageSet(", "verinImageSet("))
 
 
-def _conditional_solutions(verin_result: str) -> str:
+def _conditional_solutions(verin_result: str, *, cubic_fit: bool = False) -> str:
     answer = _solution_set(verin_result)
+    comparison = 'TrueQ[Reduce[Xor[r, got], Join[vs, ps], as] === False]'
+    success = "same solution condition, including exceptional parameters"
+    if cubic_fit:
+        # In each open order cell and on its boundaries, keep the four
+        # data values and all unknowns symbolic; no numerical root pairing.
+        comparison = ("And @@ Table[With[{at = Thread[{x0,x1} -> cell]}, "
+                      "TrueQ[Reduce[Xor[r /. at, got /. at], Join[vs, Drop[ps,2]], Reals] === False]], "
+                      "{cell, {{-3,-2},{-2,-3},{-2,-2},{-1,0},{-1,2},{0,-1},{0,0},{0,1},"
+                      "{1,-2},{1,0},{2,3},{3,2},{2,2}}}]")
+        success = "same solution condition in all 13 sampled order cells"
     return (f"cs = ToExpression[{_quote(answer)}]; "
             "Module[{lower, branches, got}, "
             "lower[z_List] := Or @@ (And @@ Thread[vs == Flatten[{#}]] & /@ z); "
@@ -133,8 +143,8 @@ def _conditional_solutions(verin_result: str) -> str:
             "Do[part = lower[First[br]]; If[part === $Failed, Return[$Failed]]; "
             "AppendTo[tests, prior && Last[br] && part]; prior = prior && !Last[br], {br, xs}]; Or @@ tests]; "
             "branches[z_] := lower[z]; got = branches[cs]; "
-            "ok = FreeQ[got, lower | $Failed] && TrueQ[Reduce[Xor[r, got], Join[vs, ps], as] === False]; "
-            'detail = If[ok, "same solution condition, including exceptional parameters", "solution conditions not equivalent"]];')
+            f"ok = FreeQ[got, lower | $Failed] && {comparison}; "
+            f'detail = If[ok, "{success}", "solution conditions not equivalent"]];')
 
 
 def check_code(kind: str, verin_result: str | None) -> str:
@@ -177,11 +187,11 @@ def check_code(kind: str, verin_result: str | None) -> str:
                 'detail = If[ok, "both checked against the shared derivative", "exact derivative check did not pass"];')
     if verin_result is None:
         return 'ok = Missing["no Verin result"]; detail = "";'
-    if kind in ("conditional_solutions", "series_value", "limit_values"):
+    if kind in ("conditional_solutions", "cubic_fit_solutions", "series_value", "puiseux_series_value", "limit_values"):
         try:
-            if kind == "conditional_solutions":
-                return _conditional_solutions(verin_result)
-            if kind == "series_value":
+            if kind in ("conditional_solutions", "cubic_fit_solutions"):
+                return _conditional_solutions(verin_result, cubic_fit=kind == "cubic_fit_solutions")
+            if kind in ("series_value", "puiseux_series_value"):
                 order = re.search(r"(?: \+ )?O\((.+)\)$", verin_result)
                 if not order:
                     raise ValueError("Verin did not report the series order")
@@ -189,9 +199,15 @@ def check_code(kind: str, verin_result: str | None) -> str:
                 exponent = _pretty_wolfram(order[1]).replace("a^", "") if order[1] != "a" else "1"
                 if not re.fullmatch(r"[0-9/()]+", exponent):
                     raise ValueError("invalid Verin series order")
-                return (f"cs = ToExpression[{_quote(polynomial)}]; "
-                        f"ok = Head[r] === SeriesData && TrueQ[r[[5]]/r[[6]] == {exponent}] "
-                        "&& TrueQ[FullSimplify[Expand[Normal[r] - cs]] === 0]; "
+                degree = exponent
+                domain = "True"
+                setup = f"cs = ToExpression[{_quote(polynomial)}]; "
+                if kind == "puiseux_series_value":
+                    setup += "cs = FullSimplify[cs /. a -> t^15, t > 0]; "
+                    degree = f"15*({degree})"
+                    domain = "t > 0"
+                return (setup + f"ok = Head[r] === SeriesData && TrueQ[r[[5]]/r[[6]] == {degree}] "
+                        f"&& TrueQ[FullSimplify[Expand[Normal[r] - cs], {domain}] === 0]; "
                         'detail = If[ok, "same terms and order", "series terms or order differ"];')
             limits = "{" + ", ".join(_pretty_wolfram(part) for part in result_parts(verin_result)) + "}"
             return (f"cs = ToExpression[{_quote(limits)}]; "

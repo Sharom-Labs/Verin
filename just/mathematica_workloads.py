@@ -333,12 +333,24 @@ SERIES_ITEMS = {
 
 
 def series(name: str) -> dict | None:
+    def scale_puiseux(source):
+        # Mathematica needs an integer order. Use a = t^15 on the
+        # positive real germ, where the powers become integer powers.
+        scaled = _wolfram_calls(source).replace("a^(2/5)", "t^6").replace("a^(2/3)", "t^10")
+        return re.sub(r"\ba\b", "t^15", scaled)
+
     items = rust_table("series.rs", "EXPANSIONS")
     if name == "ring_series_test":
-        calls = ", ".join(f"Normal[Series[{_wolfram_calls(e)}, {{a, 0, {n}}}]]" for e, n in items)
+        calls = ", ".join(f"(Normal[Series[{scale_puiseux(e)}, {{t, 0, {n.split('/')[0]}}}]] /. t -> a^(1/15))"
+                          if isinstance(n, str) and n.endswith("/15") else
+                          f"Normal[Series[{_wolfram_calls(e)}, {{a, 0, {n}}}]]" for e, n in items)
         return item("", "{" + calls + "}", "verin", "Puiseux items: Series to the same inclusive order")
     if name in SERIES_ITEMS:
         e, n = items[SERIES_ITEMS[name]]
+        if isinstance(n, str) and n.endswith("/15"):
+            p = n.split("/")[0]
+            return item(f"f = {scale_puiseux(e)}; p = {p};", "Series[f, {t, 0, p}]", "puiseux_series_value",
+                        "compare the same germ and order in the integer coordinate t = a^(1/15)")
         return item(f"f = {_wolfram_calls(e)}; p = {n};", "Series[f, {a, 0, p}]", "series_value",
                     "compare the polynomial and the local series precision")
     return None
@@ -399,8 +411,8 @@ def solving(name: str) -> dict | None:
         return item("vs = {c0,c1,c2,c3}; ps = {x0,x1,y00,y10,y01,y11}; as = Reals; "
                     "f = c0 + c1*x + c2*x^2 + c3*x^3; eqs = {f /. x -> x0, f /. x -> x1, "
                     "D[f,x] /. x -> x0, D[f,x] /. x -> x1}; eqs = Thread[eqs == {y00,y10,y01,y11}];",
-                    "Reduce[And @@ eqs, vs, Reals]", "conditional_solutions",
-                    "casts both coincident and distinct real abscissas as one solution condition")
+                    "Reduce[And @@ eqs, vs, Reals]", "cubic_fit_solutions",
+                    "compares complete coefficient and data conditions at real abscissas from all order cells")
     match = re.fullmatch(r"rational_symbol_(?:gauss_)?(\d+)", name)
     if match:
         n = int(match.group(1))
