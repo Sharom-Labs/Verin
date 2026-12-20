@@ -91,46 +91,61 @@ than main (1.18 million versus 1.15 million), without a wall-time increase
 in the repeat run. The [original GCD comparison](2026-12-19-polynomial-gcd.md)
 records the speedup before the GCD changes landed.
 
-## Follow-up: smaller inputs and direct integer reading
+## Original-baseline recheck on current main
 
-`2ecd20f5` reads expanded integer sums without constructing rational
-polynomials, reuses a small square-free image, and can reject a two-leaf
-split from its modular constant. The comparisons below use `15a0ee1a`
-as the baseline to isolate this follow-up. All paired answers matched
-exactly, and the Mathematica measurements were reused.
+The factoring follow-up reads expanded integer sums without constructing
+rational polynomials, reuses a small square-free image, and can reject a
+two-leaf split from its modular constant. The baseline is `04b29abe`;
+the candidate is `53395b28`. All completed paired answers matched exactly.
+Mathematica 15 numbers are the stored medians. Each ratio is Verin
+retired instructions divided by Mathematica retired instructions.
 
 ### Univariate
 
-| Size | Earlier Verin ms | Follow-up Verin ms | Mathematica ms | Instruction ratio, earlier → follow-up |
+| Size | Main Verin ms | Candidate Verin ms | Mathematica ms | Instruction ratio, main → candidate |
 |---:|---:|---:|---:|---:|
-| 10 | 0.499 | 0.391 | 0.392 | 1.064× → 0.870× |
-| 20 | 1.013 | 0.845 | 1.575 | 0.646× → 0.518× |
-| 40 | 1.465 | 1.215 | 3.312 | 0.417× → 0.318× |
-| 80 | 8.037 | 7.505 | 15.594 | 0.554× → 0.509× |
-| 120 | 13.204 | 12.405 | 25.656 | 0.677× → 0.630× |
-| 160 | 24.041 | 23.232 | 40.037 | 0.740× → 0.703× |
-| 240 | 58.194 | 52.054 | 84.030 | 0.824× → 0.792× |
-| 320 | 104.252 | 99.279 | 177.164 | 0.775× → 0.755× |
+| 10 | 1.758 | 0.402 | 0.392 | 5.411× → 0.867× |
+| 20 | 5.386 | 0.852 | 1.575 | 4.568× → 0.511× |
+| 40 | 23.274 | 1.225 | 3.312 | 8.888× → 0.318× |
+| 80 | 141.417 | 7.513 | 15.594 | 12.019× → 0.509× |
+| 120 | 453.196 | 13.003 | 25.656 | 21.576× → 0.635× |
+| 160 | 900.726 | 28.216 | 40.037 | 25.200× → 0.703× |
+| 240 | 2948.872 | 60.085 | 84.030 | 41.692× → 0.793× |
+| 320 | 6216.457 | 113.458 | 177.164 | 43.124× → 0.755× |
 
 ### Multivariate
 
-| Size | Earlier Verin ms | Follow-up Verin ms | Mathematica ms | Instruction ratio, earlier → follow-up |
+| Size | Main Verin ms | Candidate Verin ms | Mathematica ms | Instruction ratio, main → candidate |
 |---:|---:|---:|---:|---:|
-| 2 | 0.166 | 0.104 | 0.460 | 0.476× → 0.232× |
-| 3 | 0.274 | 0.143 | 1.143 | 0.470× → 0.186× |
-| 4 | 0.402 | 0.176 | 1.314 | 0.483× → 0.147× |
-| 5 | 0.647 | 0.255 | 2.168 | 0.421× → 0.123× |
-| 6 | 0.952 | 0.327 | 2.916 | 0.458× → 0.117× |
-| 8 | 1.884 | 0.539 | 7.169 | 0.501× → 0.117× |
-| 10 | 3.351 | 1.054 | 10.086 | 0.493× → 0.120× |
-| 12 | 5.166 | 1.567 | 14.460 | 0.473× → 0.115× |
-| 14 | 8.138 | 2.486 | 18.216 | 0.461× → 0.119× |
+| 2 | 0.430 | 0.113 | 0.460 | 1.483× → 0.239× |
+| 3 | 0.900 | 0.151 | 1.143 | 1.694× → 0.190× |
+| 4 | 1.325 | 0.179 | 1.314 | 1.672× → 0.148× |
+| 5 | 2.649 | 0.284 | 2.168 | 1.818× → 0.122× |
+| 6 | 8.002 | 0.404 | 2.916 | 2.435× → 0.117× |
+| 8 | 21.745 | 1.163 | 7.169 | 4.388× → 0.117× |
+| 10 | 50.357 | 2.191 | 10.086 | 5.300× → 0.120× |
+| 12 | 125.502 | 1.782 | 14.460 | 7.742× → 0.115× |
+| 14 | 219.155 | 5.031 | 18.216 | 10.652× → 0.120× |
 
 ### Swinnerton–Dyer
 
-| Size | Earlier Verin ms | Follow-up Verin ms | Mathematica ms | Instruction ratio, earlier → follow-up |
+| Size | Main Verin ms | Candidate Verin ms | Mathematica ms | Instruction ratio, main → candidate |
 |---:|---:|---:|---:|---:|
-| 2 | 0.108 | 0.056 | 0.048 | 1.854× → 0.970× |
-| 3 | 0.171 | 0.134 | 0.122 | 1.118× → 0.916× |
-| 4 | 0.430 | 0.374 | 0.522 | 1.008× → 0.912× |
-| 5 | 0.812 | 0.754 | 2.462 | 0.317× → 0.296× |
+| 2 | 0.118 | 0.061 | 0.048 | 2.375× → 0.983× |
+| 3 | 0.282 | 0.146 | 0.122 | 2.086× → 0.913× |
+| 4 | 0.845 | 0.425 | 0.522 | 2.054× → 0.907× |
+| 5 | 84.159 | 0.842 | 2.462 | 46.090× → 0.298× |
+| 6 | >20,000 (timeout) | 8.023 | 9.156 | unavailable → 0.669× |
+| 7 | >20,000 (timeout) | >20,000 (timeout) | 154.710 | unavailable |
+
+At size 6 the candidate returned the unchanged polynomial, checked
+coefficient by coefficient against the irreducible reference. Main did
+not finish within the measurement limit. The size-7 timeout was measured
+with the earlier factoring candidate; the current candidate still needs
+an exact result at that size.
+
+Of 63 additional workload pairs, three factoring cases were faster and
+58 showed no change beyond the noise threshold. The two apparent matrix
+slowdowns did not reproduce over 19 alternating pairs with 75 repetitions
+per side; the candidate medians were within 0.2% of main. All controls
+matched their exact stored answers.
