@@ -130,12 +130,14 @@ def ranked_gaps(store: dict) -> str:
         ct, mt = c.get("seconds"), m.get("seconds")
         if not ci or not mi or ci <= mi or ct is None or mt is None:
             continue
-        key = row.get("function", label), row.get("run")
+        verin_run = row.get("run", "–")
+        mathematica_run = row.get("mathematica_run", verin_run)
+        key = row.get("function", label), verin_run, mathematica_run
         if key not in seen:
             seen.add(key)
-            ranked.append((ci / mi, label, ct * 1000, mt * 1000, row.get("run", "–")))
-    out = ["| Rank | Case | Verin ms | Mathematica ms | Instructions V/M | Run |",
-           "|---:|---|---:|---:|---:|---|"]
-    for rank, (ratio, label, ct, mt, run) in enumerate(sorted(ranked, key=lambda r: (-r[0], r[1])), 1):
-        out.append(f"| {rank} | `{label}` | {ct:,.4g} | {mt:,.4g} | {ratio:,.4g}× | `{run}` |")
+            ranked.append((ci / mi, label, ct * 1000, mt * 1000, verin_run, mathematica_run))
+    out = ["| Rank | Case | Verin ms | Mathematica ms | Instructions V/M | Verin run | Mathematica run |",
+           "|---:|---|---:|---:|---:|---|---|"]
+    for rank, (ratio, label, ct, mt, vrun, mrun) in enumerate(sorted(ranked, key=lambda r: (-r[0], r[1])), 1):
+        out.append(f"| {rank} | `{label}` | {ct:,.4g} | {mt:,.4g} | {ratio:,.4g}× | `{vrun}` | `{mrun}` |")
     return "\n".join(out) + "\n"

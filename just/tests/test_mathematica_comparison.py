@@ -52,13 +52,13 @@ class ComparisonTests(unittest.TestCase):
                     "mathematica": {"instructions": mi, "seconds": mt}}
 
         ranked = ranked_gaps({"workloads": {
-            "more-instructions": case(18, 3, .001, .002),
+            "more-instructions": dict(case(18, 3, .001, .002), run="recheck", mathematica_run="original"),
             "more-wall-time": case(10, 3, .003, .001),
             "unchecked": case(100, 3, .001, .002, check=False),
             "uncounted": case(18, 0, .001, .002),
         }}).splitlines()[2:]
         self.assertEqual(len(ranked), 2)
-        self.assertIn("`more-instructions` | 1 | 2 | 6×", ranked[0])
+        self.assertIn("`more-instructions` | 1 | 2 | 6× | `recheck` | `original`", ranked[0])
         self.assertIn("`more-wall-time` | 3 | 1 | 3.333×", ranked[1])
 
     def test_limit_answer_preserves_infinities_and_exact_constants(self):
