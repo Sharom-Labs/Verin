@@ -118,16 +118,7 @@ impl<'w> Ctx<'w> {
             &mut guards,
             &mut run,
         )?;
-        if !guards.is_empty()
-            && !properties.holds_arguments
-            && let Some(rebuilt) = self.rewrite_guarded_call(
-                GuardRewriteHead::Call(function),
-                input.arguments,
-                guards.as_slice(),
-            )?
-        {
-            return Ok((rebuilt, None));
-        }
+        let lifted = guards.len();
         // Recording only: the theorems rules cite and the conditions they
         // require.
         let cited_cell: Cited;
@@ -224,6 +215,16 @@ impl<'w> Ctx<'w> {
         if guards.is_empty() {
             // A guarded result is already in normal form.
             return Ok((result, kind));
+        }
+        if lifted != 0
+            && !properties.holds_arguments
+            && let Some(rebuilt) = self.rewrite_guarded_call(
+                GuardRewriteHead::Call(function),
+                input.arguments,
+                &guards.as_slice()[..lifted],
+            )?
+        {
+            return Ok((rebuilt, None));
         }
         match self.guarded_marked(result, guards.as_slice())? {
             (guarded, true) => Ok((guarded, Some(NodeKind::Guarded))),
@@ -604,33 +605,39 @@ impl<'w> Ctx<'w> {
                 self.substitute_slots(body, &arguments)?
             }
             _ => {
-                if !guards.is_empty()
-                    && let Some(rebuilt) = self.rewrite_guarded_call(
-                        GuardRewriteHead::Apply(head),
-                        given,
-                        guards.as_slice(),
-                    )?
-                {
+                if guards.is_empty() {
+                    return self.intern_application(head, arguments);
+                }
+                if let Some(rebuilt) = self.rewrite_guarded_call(
+                    GuardRewriteHead::Apply(head),
+                    given,
+                    guards.as_slice(),
+                )? {
                     return Ok(rebuilt);
                 }
-                let node = Node::Apply {
-                    head,
-                    arguments: arguments.into_boxed_slice(),
-                };
-                self.intern(node, true, |ctx, node| {
-                    let Node::Apply { head, arguments } = node else {
-                        unreachable!()
-                    };
-                    let mut facts = match ctx.registry().application_facts_hook() {
-                        Some(hook) => hook(ctx, *head, arguments)?,
-                        None => Facts::default(),
-                    };
-                    facts.bits.0 |= ctx.contained_bits(node.children())?;
-                    Ok(facts)
-                })?
+                self.intern_application(head, arguments)?
             }
         };
         self.guarded(result, guards.as_slice())
+    }
+
+    #[inline]
+    fn intern_application(&self, head: Expr, arguments: Handles) -> Result<Expr, Error> {
+        let node = Node::Apply {
+            head,
+            arguments: arguments.into_boxed_slice(),
+        };
+        self.intern(node, true, |ctx, node| {
+            let Node::Apply { head, arguments } = node else {
+                unreachable!()
+            };
+            let mut facts = match ctx.registry().application_facts_hook() {
+                Some(hook) => hook(ctx, *head, arguments)?,
+                None => Facts::default(),
+            };
+            facts.bits.0 |= ctx.contained_bits(node.children())?;
+            Ok(facts)
+        })
     }
 
     /// Replaces `slot(i)` by `arguments[i]` and rebuilds through
