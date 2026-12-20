@@ -82,7 +82,6 @@ const MODULES: &[Programs] = &[
     calculus::programs,
     core_arithmetic::programs,
     everyday::programs,
-
     groebner::programs,
     integration::programs,
     large_expressions::programs,
