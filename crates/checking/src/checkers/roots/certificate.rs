@@ -1,7 +1,7 @@
 //! The `root_isolation` certificate, with Sturm intervals or contractive rectangles.
 //!
-//! Payload (format version 1, see `verin-algebraic-numbers`'
-//! `certificates`): `[p, selection, tuple(values...), order, factor...]`.
+//! Payload (format version 2, see `verin-algebraic-numbers`'
+//! `certificates`): `[p, selection, tuple(values...), order, factor..., input, variable]`.
 //! Each step below is exact, so together they prove the claim:
 //!
 //! 1. `Π q^m = p` with every `q` square-free and the `q` pairwise coprime:
@@ -25,7 +25,7 @@ use verin_polynomials::{ComplexBox as RationalBox, IntegerPolynomial};
 
 use super::super::evaluate::{Evaluation, Evaluator};
 use super::internal;
-use super::reading::{lower, number, read_lambda, upper};
+use super::reading::{lower, number, read_lambda, read_polynomial, upper};
 use crate::core::isolation::Interval;
 
 /// Precisions tried when enclosing a value inside a root's box.
@@ -64,12 +64,28 @@ pub(crate) fn isolation_replay_ready(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<
 /// `None` when the payload is malformed or a part of it is false.
 fn check(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<Checked>, Error> {
     let run = ctx.run();
-    let &[whole, selection, values, order, ref factors @ ..] = payload else {
+    let &[
+        whole,
+        selection,
+        values,
+        order,
+        ref factors @ ..,
+        input,
+        variable,
+    ] = payload
+    else {
         return Ok(None);
     };
     let Some(polynomial) = read_lambda(ctx, whole)? else {
         return Ok(None);
     };
+    // Compare with an independent reading of the actual partial expression.
+    // Expansion into a polynomial must not discard a pole or choose another symbol.
+    if !matches!(ctx.view(variable)?, NodeView::Symbol(_))
+        || read_polynomial(ctx, input, variable)?.as_ref() != Some(&polynomial)
+    {
+        return Ok(None);
+    }
     let mut parsed = Vec::with_capacity(factors.len());
     for &factor in factors {
         let Some(factor) = read_factor(ctx, factor)? else {

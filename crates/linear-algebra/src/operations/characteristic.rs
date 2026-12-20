@@ -13,7 +13,7 @@ pub(crate) fn characteristic_polynomial_operation(
     ctx: &Ctx<'_>,
     arguments: &[Value],
 ) -> Result<Value, Error> {
-    let (dense, guards) = matrix_argument(ctx, "characteristic_polynomial", arguments, 0)?;
+    let (dense, mut guards) = matrix_argument(ctx, "characteristic_polynomial", arguments, 0)?;
     let variable = expression("characteristic_polynomial", arguments, 1)?;
     if !dense.is_square() {
         return Err(not_square("characteristic_polynomial", &dense));
@@ -24,6 +24,11 @@ pub(crate) fn characteristic_polynomial_operation(
         None => crate::domain::compute::characteristic_polynomial(ctx, &dense, variable)?,
     };
     if let Some(polynomial) = domain {
+        guards.extend(verin_core_functions::generator_guards(
+            ctx,
+            &dense.entries,
+            &[polynomial],
+        )?);
         return finish(ctx, arguments, variable, polynomial, guards);
     }
     let (coefficients, numeric) = match rational_matrix(ctx, &dense)? {
@@ -46,6 +51,11 @@ pub(crate) fn characteristic_polynomial_operation(
     if !numeric {
         polynomial = expand(ctx, polynomial)?;
     }
+    guards.extend(verin_core_functions::generator_guards(
+        ctx,
+        &dense.entries,
+        &[polynomial],
+    )?);
     finish(ctx, arguments, variable, polynomial, guards)
 }
 
@@ -56,7 +66,8 @@ fn finish(
     polynomial: Expr,
     guards: Vec<Expr>,
 ) -> Result<Value, Error> {
-    let output = Value::Expr(with_guards(ctx, polynomial, &guards)?);
+    let polynomial = with_guards(ctx, polynomial, &guards)?;
+    let output = Value::Expr(polynomial);
     let matrix = expression("characteristic_polynomial", arguments, 0)?;
     crate::certificates::record(
         ctx,

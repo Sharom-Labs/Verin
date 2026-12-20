@@ -608,3 +608,25 @@ fn affine_determinants_keep_row_scales_when_the_leading_matrix_is_singular_modul
         Ok(())
     });
 }
+
+#[test]
+fn determinant_and_inverse_preserve_input_entry_domains() {
+    with_ctx(|ctx| {
+        let triangular = matrix(ctx, &[&["1", "log(x)"], &["0", "1"]]);
+        let reciprocal = matrix(ctx, &[&["1/x"]]);
+        let determinant = ctx.force(ctx.determinant(triangular, DeterminantOptions::default())?)?;
+        let inverse = ctx.force(ctx.inverse(reciprocal, InverseOptions::default())?)?;
+        let x = parse(ctx, "x");
+        let at =
+            |value, point| verin_rewriting::substitute(ctx, value, &[(x, integer(ctx, point))]);
+        for value in [triangular, reciprocal, determinant, inverse] {
+            assert!(matches!(
+                at(value, 0).unwrap_err().kind,
+                ErrorKind::Undefined { .. }
+            ));
+        }
+        assert_eq!(at(determinant, 2)?, integer(ctx, 1));
+        assert_eq!(at(inverse, 2)?, matrix(ctx, &[&["2"]]));
+        Ok(())
+    });
+}

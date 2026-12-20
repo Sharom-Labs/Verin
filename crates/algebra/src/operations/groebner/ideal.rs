@@ -9,7 +9,7 @@ use verin_polynomials::{
     is_zero_dimensional,
 };
 
-use super::{Ideal, cleared_with_factor, expressions, modulus, order_code};
+use super::{Ideal, expressions, modular_polynomial, modulus, order_code};
 use crate::convert::Builder;
 use crate::error::{from_polynomial, invalid_arguments};
 
@@ -30,7 +30,7 @@ fn basis(
     if let Some(modulus) = modulus {
         let mut inputs = Vec::with_capacity(polynomials.len());
         for polynomial in polynomials {
-            inputs.push(cleared_with_factor(ctx, polynomial)?.0);
+            inputs.push(modular_polynomial(ctx, polynomial, modulus)?);
         }
         let integer =
             MultivariateIntegerPolynomial::groebner_basis_modulo(&inputs, modulus, ctx.run())
@@ -82,7 +82,7 @@ pub(crate) fn is_in_ideal_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resul
     let basis = basis(ctx, &ideal.polynomials[1..], modulus)?;
     let member = match modulus {
         Some(modulus) => {
-            let element = cleared_with_factor(ctx, &ideal.polynomials[0])?.0;
+            let element = modular_polynomial(ctx, &ideal.polynomials[0], modulus)?;
             element
                 .reduce_modulo(&basis.integer, modulus, ctx.run())
                 .map_err(from_polynomial)?

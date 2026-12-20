@@ -85,15 +85,14 @@ fn the_kind_is_registered_with_its_format_version() {
 #[test]
 fn a_simplify_certificate_claims_equality() {
     with_ctx(|ctx| {
-        let x = symbol(ctx, "x");
-        let (result, recording) = record(ctx, |ctx| simplify(ctx, x));
+        let input = verin_parsing::parse(ctx, "sin(x)^2 + cos(x)^2", false)?;
+        let (result, recording) = record(ctx, |ctx| simplify(ctx, input));
         let result = result?;
         let (certificate, level) = recording.certify(ctx, result)?;
         assert_eq!(
             certificate.claim,
-            relation(ctx, BuiltinFunction::Equal, x, result)
+            relation(ctx, BuiltinFunction::Equal, input, result)
         );
-        assert!(certificate.payload.is_empty());
         assert_eq!(level, EvidenceLevel::VerinProved);
         Ok(())
     });
@@ -361,6 +360,46 @@ fn a_serialized_operation_step_only_certifies_its_own_answer() {
                 }
             );
         }
+        Ok(())
+    });
+}
+
+#[test]
+fn certification_keeps_the_producing_claim_after_unchanged_calls() {
+    use verin_api::{AlgebraOperations, AlgebraicNumbersOperations};
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
+        let input = ctx.power(ctx.add(x, y)?, int(ctx, 2))?;
+        let (result, recording) = record(ctx, |ctx| {
+            let output = ctx.force(ctx.expand(input, Default::default())?)?;
+            assert_eq!(ctx.force(ctx.expand(output, Default::default())?)?, output);
+            assert_eq!(ctx.force(ctx.cancel(output, Default::default())?)?, output);
+            assert!(ctx.all_roots(output, x, Default::default()).is_err());
+            Ok::<_, Error>(output)
+        });
+        let output = result?;
+        let (c, level) = recording.certify(ctx, output)?;
+        assert_eq!(
+            c.claim,
+            ctx.claim_call(BuiltinFunction::Equal, &[input, output])?
+        );
+        assert_eq!(level, EvidenceLevel::VerinProved);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_failed_root_call_does_not_certify_its_intermediate_expansion() {
+    use verin_api::{AlgebraOperations, AlgebraicNumbersOperations};
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
+        let input = ctx.power(ctx.add(x, y)?, int(ctx, 2))?;
+        let output = ctx.force(ctx.expand(input, Default::default())?)?;
+        let (result, recording) = record(ctx, |ctx| ctx.all_roots(input, x, Default::default()));
+        assert!(result.is_err());
+        assert!(recording.certify(ctx, output).is_err());
         Ok(())
     });
 }

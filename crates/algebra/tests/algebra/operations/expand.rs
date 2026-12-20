@@ -102,3 +102,25 @@ fn a_power_of_a_base_that_expands_to_a_constant_has_no_monomial_degree_limit() {
         });
     }
 }
+
+#[test]
+fn expansion_preserves_a_pole_when_its_generator_cancels() {
+    use verin_kernel::ErrorKind;
+    with_checked_ctx(|ctx| {
+        let input = parse(ctx, "(x+1)/y - x/y - 1/y");
+        let output = expand(ctx, input)?;
+        let y = parse(ctx, "y");
+        let zero = parse(ctx, "0");
+        let at = |value, point| verin_rewriting::substitute(ctx, value, &[(y, point)]);
+        assert!(matches!(
+            at(input, zero).unwrap_err().kind,
+            ErrorKind::Undefined { .. }
+        ));
+        assert!(matches!(
+            at(output, zero).unwrap_err().kind,
+            ErrorKind::Undefined { .. }
+        ));
+        assert_eq!(at(output, parse(ctx, "2"))?, zero);
+        Ok(())
+    });
+}
