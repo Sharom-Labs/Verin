@@ -461,6 +461,13 @@ def test_factorial_ratio_uses_gamma_only_on_a_known_natural_domain(denominator, 
     assert unknown.simplify(method="gamma") == unknown
 
 
+def test_radical_factoring_handles_more_than_two_pairs():
+    parse = Expression.parse
+    source = parse("sqrt(2+sqrt(3)+2*sqrt(2)+sqrt(6)+2*sqrt(5)+sqrt(15))")
+    expected = parse("sqrt((2+sqrt(3))*(1+sqrt(2)+sqrt(5)))")
+    assert source.simplify.report(method="radicals", minimum_evidence="proved").result == expected
+
+
 def test_exponential_factoring_respects_the_operation_count_and_cost_override():
     parse = Expression.parse
     assert parse("exp(x+2)+exp(x+3)").simplify(method="powers") == parse("exp(x+2)*(1+E)")

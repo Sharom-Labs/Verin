@@ -31,10 +31,11 @@ pub(super) fn denest(
         return Ok(None);
     };
     let Some((a, b, c)) = surd(ctx, base)? else {
-        if let Some(rewrite) = denest_three_radicals(tools, node, base, exponent)? {
-            return Ok(Some(rewrite));
-        }
-        return factor_positive_sum(tools, node, base, exponent);
+        return match arguments_of(ctx, base, B::Add.id())? {
+            Some(terms @ [_, _, _, _]) => denest_three_radicals(tools, node, terms, exponent),
+            Some(terms) => factor_positive_sum(tools, node, terms, exponent),
+            None => Ok(None),
+        };
     };
     if a <= 0 {
         return Ok(None);
@@ -77,13 +78,10 @@ pub(super) fn denest(
 fn denest_three_radicals(
     tools: &mut Tools<'_, '_>,
     node: Expr,
-    base: Expr,
+    terms: &[Expr],
     half: Expr,
 ) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
-    let Some(terms @ &[_, _, _, _]) = arguments_of(ctx, base, B::Add.id())? else {
-        return Ok(None);
-    };
     let two = integer(ctx, 2)?;
     let mut constant = None;
     let mut radicals = Vec::with_capacity(3);
@@ -122,6 +120,7 @@ fn denest_three_radicals(
     let minus_one = integer(ctx, -1)?;
     let four = integer(ctx, 4)?;
     let mut candidates = Vec::new();
+    let mut factorable = false;
     for (i, &(t, tt)) in radicals.iter().enumerate() {
         let (_, pp) = radicals[(i + 1) % 3];
         let (_, qq) = radicals[(i + 2) % 3];
@@ -135,6 +134,9 @@ fn denest_three_radicals(
             continue;
         }
         let b0 = ctx.add(constant, ctx.multiply(minus_one, a)?)?;
+        // A two-by-two product requires constant*t = p*q, i.e.
+        // constant = 2A. Reuse the denesting arithmetic for the test.
+        factorable |= b0 == a;
         if product(ctx, &[four, a, b0])? != ctx.add(pp, qq)? {
             continue;
         }
@@ -147,7 +149,13 @@ fn denest_three_radicals(
             &["Verin.Rules.simplifyRadicalPositiveSquare"],
         ));
     }
-    tools.best(node, candidates)
+    if let Some(rewrite) = tools.best(node, candidates)? {
+        return Ok(Some(rewrite));
+    }
+    if factorable {
+        return factor_pairs(tools, node, terms, constant, half);
+    }
+    Ok(None)
 }
 
 /// Find a binomial factor of a positive sum of rational surds. For each
@@ -157,14 +165,11 @@ fn denest_three_radicals(
 fn factor_positive_sum(
     tools: &mut Tools<'_, '_>,
     node: Expr,
-    base: Expr,
+    terms: &[Expr],
     half: Expr,
 ) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
-    let Some(terms) = arguments_of(ctx, base, B::Add.id())? else {
-        return Ok(None);
-    };
-    if !(4..=16).contains(&terms.len()) || !terms.len().is_multiple_of(2) {
+    if !(6..=16).contains(&terms.len()) || !terms.len().is_multiple_of(2) {
         return Ok(None);
     }
     let mut pivot = None;
@@ -197,6 +202,17 @@ fn factor_positive_sum(
         }
     }
     let Some(pivot) = pivot else { return Ok(None) };
+    factor_pairs(tools, node, terms, pivot, half)
+}
+
+fn factor_pairs(
+    tools: &mut Tools<'_, '_>,
+    node: Expr,
+    terms: &[Expr],
+    pivot: Expr,
+    half: Expr,
+) -> Result<Option<Rewrite>, Error> {
+    let ctx = tools.ctx;
     let minus = integer(ctx, -1)?;
     let one = integer(ctx, 1)?;
     let inverse = ctx.power(pivot, minus)?;
