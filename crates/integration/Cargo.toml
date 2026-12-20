@@ -12,6 +12,7 @@ description = "Internal part of Verin: indefinite integrals, certified by differ
 test = false
 
 [dependencies]
+verin-core-functions.workspace = true
 verin-incomplete.workspace = true
 verin-kernel.workspace = true
 verin-polynomials.workspace = true
@@ -26,7 +27,6 @@ verin-arithmetic = { path = "../arithmetic" }
 verin-calculus = { path = "../calculus" }
 verin-checking = { path = "../checking" }
 verin-conditions = { path = "../conditions" }
-verin-core-functions = { path = "../core-functions" }
 verin-elementary-functions = { path = "../elementary-functions" }
 verin-execution = { path = "../execution" }
 verin-format = { path = "../format" }

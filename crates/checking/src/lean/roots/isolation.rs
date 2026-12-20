@@ -69,7 +69,7 @@ fn natural(ctx: &Ctx<'_>, e: Expr) -> Result<usize, Error> {
     usize::try_from(integer(ctx, e)?).map_err(|_| unsupported("negative root index"))
 }
 fn entries(ctx: &Ctx<'_>, p: &[Expr]) -> Result<Vec<Entry>, Error> {
-    let &[_, selection, values, order, ..] = p else {
+    let &[_, selection, values, order, ref factors @ .., _, _] = p else {
         return Err(unsupported("root isolation payload"));
     };
     let mut entries = vec![];
@@ -78,8 +78,8 @@ fn entries(ctx: &Ctx<'_>, p: &[Expr]) -> Result<Vec<Entry>, Error> {
             return Err(unsupported("root order entry"));
         };
         let index = natural(ctx, index)?;
-        let factor = p
-            .get(natural(ctx, factor)?.saturating_add(4))
+        let factor = factors
+            .get(natural(ctx, factor)?)
             .ok_or_else(|| unsupported("root order names a missing factor"))?;
         let f = tuple(ctx, *factor)?;
         let &[lambda, multiplicity, ref boxes @ ..] = f else {
@@ -239,7 +239,13 @@ fn root_index(ctx: &Ctx<'_>, p: &P, value: Expr, count: usize) -> Result<usize, 
 // pinned by a unique box; the multiset equality proves completeness. The
 // listed values enter the statement by their root indices: `root(p, j)`
 // is `y{j}`, and the list must be the selected part of the ascending one.
-fn real_nodes(ctx: &Ctx<'_>, p: &P, es: &[Entry], choice: i64) -> Result<LeanClaim, Error> {
+fn real_nodes(
+    ctx: &Ctx<'_>,
+    p: &P,
+    es: &[Entry],
+    choice: i64,
+    input_fact: (String, String),
+) -> Result<LeanClaim, Error> {
     let mut facts = vec![];
     let mut names = vec![];
     let mut conditions = vec![];
@@ -312,13 +318,75 @@ have complete := Verin.Replay.complete nz deg asc (by
         ),
         proof,
     ));
+    facts.push(input_fact);
     Ok(script(facts))
 }
+
+// Render the actual input, not its coefficients or an expanded surrogate.
+// Restrict replay to total polynomials; the exact checker separately checks
+// the primitive input, and Lean checks proportionality by a ring proof.
+fn polynomial_term(ctx: &Ctx<'_>, e: Expr, x: Expr) -> Result<String, Error> {
+    ctx.check()?;
+    if e == x {
+        return Ok("z".into());
+    }
+    if let Some(n) = number(ctx, e)? {
+        return Ok(format!("({} : ℂ)", q(&n)));
+    }
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(e)?
+    else {
+        return Err(unsupported("non-polynomial root input"));
+    };
+    let is = |b: BuiltinFunction| function == b.id();
+    if is(BuiltinFunction::Add) || is(BuiltinFunction::Multiply) {
+        let op = if is(BuiltinFunction::Add) {
+            " + "
+        } else {
+            " * "
+        };
+        let terms = arguments
+            .iter()
+            .map(|e| polynomial_term(ctx, *e, x))
+            .collect::<Result<Vec<_>, _>>()?;
+        return Ok(format!("({})", terms.join(op)));
+    }
+    if is(BuiltinFunction::Power)
+        && let &[base, exponent] = arguments
+        && let Some(p) = number(ctx, exponent)?
+        && p.is_integer()
+        && let Some(n) = p.numerator().to_i64()
+        && n >= 0
+    {
+        return Ok(format!("({} ^ {n})", polynomial_term(ctx, base, x)?));
+    }
+    Err(unsupported("non-polynomial root input"))
+}
+
 pub(super) fn claim(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<LeanClaim, Error> {
     let es = entries(ctx, payload)?;
     let p = polynomial(ctx, payload[0])?;
+    let &[.., original, variable] = payload else {
+        return Err(unsupported("missing root input"));
+    };
+    let read = crate::checkers::roots::reading::read_rational_polynomial(ctx, original, variable)?
+        .ok_or_else(|| unsupported("non-polynomial root input"))?;
+    let scale = read
+        .leading_coefficient()
+        .divide(&p.leading_coefficient(), ctx.run())?;
+    let term = polynomial_term(ctx, original, variable)?;
+    let scale = q(&scale);
+    let input_fact = (
+        format!(
+            "({scale} : ℂ) ≠ 0 ∧ ∀ z : ℂ, {term} = ({scale} : ℂ) * {}.eval z",
+            poly(&p, "ℂ")
+        ),
+        format!("refine ⟨by norm_num, ?_⟩; intro z; {EVAL}"),
+    );
     if es.iter().any(|e| e.p.degree() > Some(2)) {
-        return real_nodes(ctx, &p, &es, integer(ctx, payload[1])?);
+        return real_nodes(ctx, &p, &es, integer(ctx, payload[1])?, input_fact);
     }
     let mut v = Values::default();
     let mut facts = vec![];
@@ -392,5 +460,6 @@ pub(super) fn claim(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<LeanClaim, Error>
             "norm_num [List.filter]".into(),
         ));
     }
+    facts.push(input_fact);
     Ok(script(facts))
 }

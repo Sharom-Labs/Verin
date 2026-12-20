@@ -589,7 +589,7 @@ fn check_dimension_payload(
         return Ok(EvidenceLevel::Unsupported);
     };
     let mut covered = vec![false; reader.columns.len()];
-    let mut proper = !basis.is_empty();
+    let mut proper = true;
     for polynomial in &basis {
         let Some((monomial, _)) = polynomial.leading() else {
             return Ok(EvidenceLevel::Failed);

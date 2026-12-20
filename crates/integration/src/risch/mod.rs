@@ -144,14 +144,30 @@ fn solve(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
             } = ctx.view(v)?
                 && function == B::Exp.id()
             {
-                exponents.push(u);
+                exponents.push((v, u));
             } else {
                 others.push(v)
             }
         }
         if !constants.is_empty() || exponents.len() > 1 {
+            if let [(first, a), (second, c)] = exponents.as_slice()
+                && others.is_empty()
+            {
+                // Keep an existing exponential when the other factor is
+                // exactly its argument's derivative. Combining exponents
+                // first can hide an exact chain rule behind cancellation.
+                for (outer, argument, differential) in
+                    [(*first, *a, *second), (*second, *c, *first)]
+                {
+                    if argument != b.variable && derivative(b, argument)? == Some(differential) {
+                        constants.push(outer);
+                        return b.multiply(&constants).map(Some);
+                    }
+                }
+            }
             if !exponents.is_empty() {
-                others.push(b.function("exp", b.add(&exponents)?)?);
+                let arguments: Vec<_> = exponents.iter().map(|&(_, argument)| argument).collect();
+                others.push(b.function("exp", b.add(&arguments)?)?);
             }
             let reduced = b.multiply(&others)?;
             let primitive = if !dep.mentions(ctx, reduced)? {

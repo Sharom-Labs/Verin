@@ -724,6 +724,23 @@ impl Integrator<'_, '_> {
         depth: u32,
         whole_input: bool,
     ) -> Result<Option<Expr>, Error> {
+        let Some(result) =
+            self.rational_unrestricted(e, dependence, parameters, depth, whole_input)?
+        else {
+            return Ok(None);
+        };
+        let guards = verin_core_functions::generator_guards(self.ctx, &[e], &[result])?;
+        Ok(Some(self.ctx.guarded(result, &guards)?))
+    }
+
+    fn rational_unrestricted(
+        &self,
+        e: Expr,
+        dependence: &Dependence,
+        parameters: Vec<Expr>,
+        depth: u32,
+        whole_input: bool,
+    ) -> Result<Option<Expr>, Error> {
         let ctx = self.ctx;
         let field = ParameterField::new(ctx, parameters.len());
         let fraction = reading::read(&field, dependence, &parameters, e)?;

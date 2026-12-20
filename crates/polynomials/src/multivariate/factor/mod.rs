@@ -151,7 +151,7 @@ impl MultivariateIntegerPolynomial {
             }
             return Ok(factored);
         }
-        let (content, layers) = lexicographic.square_free_decomposition(run)?;
+        let (mut content, layers) = lexicographic.square_free_decomposition(run)?;
         let mut progress = progress.map(|slot| slot.insert(FactorProgress::new(&content, &layers)));
         let mut entries: Vec<(
             MultivariateIntegerPolynomial,
@@ -164,7 +164,16 @@ impl MultivariateIntegerPolynomial {
                 .as_deref_mut()
                 .map(|state| &mut state.layers[index]);
             for (factor, evidence) in split(&layer, run, state, &mut notify)? {
-                entries.push((factor.with_order(order), multiplicity, evidence));
+                let mut factor = factor.with_order(order);
+                if order != MonomialOrder::Lexicographic
+                    && factor.leading_term().is_some_and(|(_, c)| c.is_negative())
+                {
+                    factor = factor.negate();
+                    if multiplicity % 2 == 1 {
+                        content = content.negate();
+                    }
+                }
+                entries.push((factor, multiplicity, evidence));
             }
         }
         entries.sort_by(|left, right| compare(&left.0, &right.0));

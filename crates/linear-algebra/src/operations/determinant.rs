@@ -15,12 +15,18 @@ pub(crate) fn determinant_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resul
         return Ok(Value::Expr(v));
     }
 
-    let (dense, guards) = matrix_argument(ctx, "determinant", arguments, 0)?;
+    let (dense, mut guards) = matrix_argument(ctx, "determinant", arguments, 0)?;
     if !dense.is_square() {
         return Err(not_square("determinant", &dense));
     }
     let value = determinant_of(ctx, &dense)?;
-    let output = Value::Expr(with_guards(ctx, value, &guards)?);
+    guards.extend(verin_core_functions::generator_guards(
+        ctx,
+        &dense.entries,
+        &[value],
+    )?);
+    let value = with_guards(ctx, value, &guards)?;
+    let output = Value::Expr(value);
     let matrix = super::expression("determinant", arguments, 0)?;
     crate::certificates::record(
         ctx,

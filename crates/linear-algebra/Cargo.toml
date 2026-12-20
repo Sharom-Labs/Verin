@@ -12,6 +12,7 @@ description = "Internal part of Verin: matrices and linear algebra. No stability
 test = false
 
 [dependencies]
+verin-core-functions.workspace = true
 verin-algebra.workspace = true
 verin-arithmetic.workspace = true
 verin-execution.workspace = true
@@ -23,7 +24,6 @@ verin-polynomials.workspace = true
 verin-api = { path = "../api" }
 verin-checking = { path = "../checking" }
 verin-conditions = { path = "../conditions" }
-verin-core-functions = { path = "../core-functions" }
 verin-elementary-functions = { path = "../elementary-functions" }
 verin-parsing = { path = "../parsing" }
 verin-printing = { path = "../printing" }

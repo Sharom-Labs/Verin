@@ -36,14 +36,15 @@ pub fn preserve(
     expressions: &[Expr],
 ) -> Result<bool, Error> {
     let ctx = construction.ctx();
-    let Some(&first) = expressions.first() else {
+    let Some((&first, rest)) = expressions.split_first() else {
         return Ok(true);
     };
     let Some(Domain {
         requirements,
         applications,
         logarithms,
-    }) = domain(ctx, first, expressions)?
+        ..
+    }) = domain(ctx, first, rest, false)?
     else {
         return Ok(false);
     };
@@ -67,20 +68,30 @@ pub fn preserve(
 
 /// Whether dropping this value needs no additional definedness conditions.
 pub(crate) fn defined(ctx: &Ctx<'_>, expression: Expr) -> Result<bool, Error> {
-    Ok(domain(ctx, expression, &[expression])?.is_some_and(|d| d.requirements.is_empty()))
+    Ok(domain(ctx, expression, &[], false)?.is_some_and(|d| d.requirements.is_empty()))
 }
 
 struct Domain {
     requirements: Vec<Expr>,
+    opaque: Vec<Expr>,
+    conditions: Vec<Expr>,
     applications: bool,
     logarithms: bool,
 }
 
-fn domain(ctx: &Ctx<'_>, first: Expr, expressions: &[Expr]) -> Result<Option<Domain>, Error> {
+fn domain(
+    ctx: &Ctx<'_>,
+    first: Expr,
+    expressions: &[Expr],
+    retain_opaque: bool,
+) -> Result<Option<Domain>, Error> {
     let mut pending: Buffer<Expr, 16> = Buffer::new(first);
+    pending.push(first);
     pending.extend_from_slice(expressions);
     let mut seen = IdSet::default();
     let mut requirements = Vec::new();
+    let mut opaque = Vec::new();
+    let mut conditions = Vec::new();
     let mut applications = false;
     let mut logarithms = false;
     let mut total_key = None;
@@ -112,15 +123,24 @@ fn domain(ctx: &Ctx<'_>, first: Expr, expressions: &[Expr]) -> Result<Option<Dom
                     let exponent = ctx.facts(arguments[1])?.bits;
                     if !facts::nonzero(ctx.facts(base)?.bits) && !facts::nonnegative(exponent) {
                         if !exponent.contains(FactBits::NEGATIVE) {
-                            return Ok(None);
+                            if !retain_opaque {
+                                return Ok(None);
+                            }
+                            opaque.push(expression);
+                            continue;
                         }
                         requirements.push(base);
                     }
-                } else if function == BuiltinFunction::Log.id()
-                    && facts::nonzero(ctx.facts(arguments[0])?.bits)
-                {
-                    // The principal logarithm is defined wherever its
-                    // argument is nonzero: `log(3)^0` is `1`.
+                } else if function == BuiltinFunction::Log.id() && arguments.len() == 1 {
+                    // The unary principal logarithm is defined exactly
+                    // where its argument is defined and is not zero.
+                    let argument = arguments[0];
+                    if !facts::nonzero(ctx.facts(argument)?.bits) {
+                        if !retain_opaque {
+                            return Ok(None);
+                        }
+                        requirements.push(argument);
+                    }
                     logarithms = true;
                 } else if function != BuiltinFunction::Add.id()
                     && function != BuiltinFunction::Multiply.id()
@@ -147,7 +167,11 @@ fn domain(ctx: &Ctx<'_>, first: Expr, expressions: &[Expr]) -> Result<Option<Dom
                             .standard
                             .contains(StandardDomain::COMPLEXES)
                     {
-                        return Ok(None);
+                        if !retain_opaque {
+                            return Ok(None);
+                        }
+                        opaque.push(expression);
+                        continue;
                     }
                     applications = true;
                 }
@@ -166,14 +190,88 @@ fn domain(ctx: &Ctx<'_>, first: Expr, expressions: &[Expr]) -> Result<Option<Dom
                 applications = true;
                 pending.extend_from_slice(arguments);
             }
+            NodeView::Guarded {
+                value,
+                conditions: guards,
+            } if retain_opaque => {
+                conditions.extend_from_slice(guards);
+                pending.push(value);
+            }
+            _ if retain_opaque => opaque.push(expression),
             _ => return Ok(None),
         }
     }
     Ok(Some(Domain {
         requirements,
+        opaque,
+        conditions,
         applications,
         logarithms,
     }))
+}
+
+/// Guards needed after a strict operation rebuilds values in a generator ring.
+/// Input and output slices are values that must all be defined (for example,
+/// the entries of an explicit matrix). Do not inspect conditionally evaluated
+/// children of an opaque call to infer that their domains are preserved.
+/// For an erased opaque value with an unknown domain, reflexive equality is
+/// the condition that the value exists, not an unconditional tautology.
+pub fn generator_guards(
+    ctx: &Ctx<'_>,
+    input: &[Expr],
+    output: &[Expr],
+) -> Result<Vec<Expr>, Error> {
+    let read = |expressions: &[Expr]| {
+        let Some((&first, rest)) = expressions.split_first() else {
+            return Ok(None);
+        };
+        domain(ctx, first, rest, true)
+    };
+    let Some(source) = read(input)? else {
+        return Ok(Vec::new());
+    };
+    if source.requirements.is_empty() && source.opaque.is_empty() && source.conditions.is_empty() {
+        return Ok(Vec::new());
+    }
+    let target = read(output)?;
+    let mut guards = Vec::new();
+    for condition in source.conditions {
+        if !target
+            .as_ref()
+            .is_some_and(|d| d.conditions.contains(&condition))
+        {
+            guards.push(condition);
+        }
+    }
+    for base in source.requirements {
+        if !target
+            .as_ref()
+            .is_some_and(|d| d.requirements.contains(&base))
+        {
+            let condition = ctx.claim_call(
+                BuiltinFunction::NotEqual,
+                &[base, ctx.integer(Integer::ZERO)?],
+            )?;
+            if !target
+                .as_ref()
+                .is_some_and(|d| d.conditions.contains(&condition))
+            {
+                guards.push(condition);
+            }
+        }
+    }
+    for part in source.opaque {
+        if !target.as_ref().is_some_and(|d| d.opaque.contains(&part)) {
+            let condition = ctx.claim_call(BuiltinFunction::Equal, &[part, part])?;
+            if !target
+                .as_ref()
+                .is_some_and(|d| d.conditions.contains(&condition))
+            {
+                guards.push(condition);
+            }
+        }
+    }
+    Ok(guards)
 }
 
 /// Each property key is looked up by name once per walk, on demand.

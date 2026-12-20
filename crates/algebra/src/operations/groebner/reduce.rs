@@ -3,7 +3,7 @@
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Value};
 use verin_polynomials::PolynomialError;
 
-use super::{Ideal, expressions, modulus, order, order_code};
+use super::{Ideal, expressions, modular_polynomial, modulus, order, order_code};
 use crate::convert::Builder;
 use crate::error::{from_polynomial, invalid_arguments};
 use crate::operations::with_guards;
@@ -34,7 +34,11 @@ pub(crate) fn reduce_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
     let mut builder = Builder::new(ctx, &ideal.generators)?;
     let (quotients, remainder) = match modulus {
         Some(modulus) => {
-            let integers = ideal.integer_polynomials(ctx)?;
+            let integers = ideal
+                .polynomials
+                .iter()
+                .map(|p| modular_polynomial(ctx, p, modulus))
+                .collect::<Result<Vec<_>, _>>()?;
             let (quotients, remainder) = integers[0]
                 .reduce_modulo(&integers[1..], modulus, ctx.run())
                 .map_err(|error| match error {

@@ -17,7 +17,7 @@ pub(crate) use ideal::{is_in_ideal_operation, is_zero_dimensional_operation};
 pub(crate) use reduce::reduce_operation;
 
 use verin_kernel::{Ctx, Error, ErrorKind, Expr, Integer, Rational, Value};
-use verin_number_theory::{Modulus, is_prime_u64};
+use verin_number_theory::{Modulus, is_prime_u64, remainder_u64};
 use verin_polynomials::{
     Monomial, MonomialOrder, MultivariateIntegerPolynomial, MultivariateRationalPolynomial,
 };
@@ -293,6 +293,43 @@ fn cleared(
     polynomial: &MultivariateRationalPolynomial,
 ) -> Result<MultivariateIntegerPolynomial, Error> {
     Ok(cleared_with_factor(ctx, polynomial)?.0)
+}
+
+/// Interpret each rational coefficient in the requested field, not just a
+/// scaled associate of the polynomial. Ordered division depends on the
+/// original dividend's scale; ideals also require every denominator to be a unit.
+pub(crate) fn modular_polynomial(
+    ctx: &Ctx<'_>,
+    polynomial: &MultivariateRationalPolynomial,
+    modulus: Modulus,
+) -> Result<MultivariateIntegerPolynomial, Error> {
+    let mut terms = Vec::with_capacity(polynomial.terms().len());
+    for (monomial, coefficient) in polynomial.terms() {
+        ctx.check()?;
+        let residue = |n| remainder_u64(n, modulus.value());
+        let value = if coefficient.is_integer() {
+            residue(coefficient.numerator())
+        } else {
+            modulus
+                .divide(
+                    residue(coefficient.numerator()),
+                    residue(coefficient.denominator()),
+                )
+                .ok_or_else(|| {
+                    Error::new(
+                        ErrorKind::InvalidArgument {
+                            parameter: "modulus".into(),
+                        },
+                        "a coefficient denominator is not invertible modulo the modulus",
+                    )
+                })?
+        };
+        if value != 0 {
+            terms.push((monomial.clone(), Integer::from_u64(value)));
+        }
+    }
+    MultivariateIntegerPolynomial::new(polynomial.variable_count(), polynomial.order(), terms)
+        .map_err(crate::error::from_polynomial)
 }
 
 /// [`cleared`] and the factor it multiplied by.

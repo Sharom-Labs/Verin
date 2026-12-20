@@ -72,3 +72,42 @@ fn a_claim_choosing_the_wrong_branch_is_refuted() {
         Ok(())
     });
 }
+
+#[test]
+fn interval_membership_checks_the_bounds_and_open_endpoints() {
+    with_ctx(|ctx| {
+        let one = int(ctx, 1);
+        let two = int(ctx, 2);
+        let three = int(ctx, 3);
+        for (point, left_open, right_open, expected_member) in [
+            (one, true, false, false),
+            (one, false, true, true),
+            (two, false, true, false),
+            (two, true, false, true),
+            (three, false, false, false),
+            (fraction(ctx, 3, 2), true, true, true),
+        ] {
+            let boundary = |open| {
+                if open {
+                    truth(ctx)
+                } else {
+                    ctx.claim_call(BuiltinFunction::False, &[]).unwrap()
+                }
+            };
+            let interval = ctx.construct(
+                ctx.registry().function("Interval").unwrap(),
+                &[one, two, boundary(left_open), boundary(right_open)],
+            )?;
+            let condition = ctx.claim_call(BuiltinFunction::Element, &[point, interval])?;
+            let guarded = ctx.guarded(one, &[condition])?;
+            let claim = ctx.claim_call(BuiltinFunction::Equal, &[one, guarded])?;
+            let evidence = check_claim(ctx, claim);
+            if expected_member {
+                assert_eq!(evidence?, EvidenceLevel::NumericallyChecked);
+            } else {
+                assert!(is_refuted(evidence));
+            }
+        }
+        Ok(())
+    });
+}
