@@ -11,10 +11,12 @@
 //!
 //! Negative powers (rational functions) raise `NotPolynomial`.
 
-use verin_kernel::{Ctx, Error, Expr, Rational, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Rational, Value};
 
 use super::{split_guards, with_guards};
-use crate::convert::{Builder, Generators, Mode, read_primitive, to_expression, to_polynomial};
+use crate::convert::{
+    Builder, Exponent, Generators, Mode, exponent, read_primitive, to_expression, to_polynomial,
+};
 use crate::error::invalid_arguments;
 use crate::ring::{IntegerPolynomial, bezout, gcd, imaginary_unit, only_variable, to_rational};
 
@@ -42,6 +44,11 @@ fn polynomial_gcd(
     let generators = Generators::of(ctx, &[left, right], Mode::Strict)?;
     if let Some(index) = imaginary_unit(ctx, &generators)? {
         return super::gaussian_gcd::gaussian_gcd(ctx, &generators, index, left, right);
+    }
+    if !ctx.recording()
+        && let Some(result) = shared_factor(ctx, &generators, left, right)?
+    {
+        return Ok((result, None));
     }
     let mut parts = read_primitive(ctx, &generators, &[left, right])?.into_iter();
     let (Some((a_content, a_primitive)), Some((b_content, b_primitive))) =
@@ -84,6 +91,98 @@ fn polynomial_gcd(
         payload.push(to_expression(ctx, &generators, &t)?);
     }
     Ok((result, Some(payload)))
+}
+
+/// For `d·a^m` and `d·b^n` with nonassociate affine bases, no factor of
+/// either primitive base can divide the other. Read the bases before
+/// expanding their powers, and expand the shared product only as output.
+// Keep the uncommon factored-input path out of the expanded-polynomial path.
+#[inline(never)]
+fn shared_factor(
+    ctx: &Ctx<'_>,
+    generators: &Generators,
+    left: Expr,
+    right: Expr,
+) -> Result<Option<Expr>, Error> {
+    let NodeView::Call {
+        function,
+        arguments: &[a, b],
+    } = ctx.view(left)?
+    else {
+        return Ok(None);
+    };
+    if function != BuiltinFunction::Multiply.id() {
+        return Ok(None);
+    }
+    let NodeView::Call {
+        function,
+        arguments: &[c, d],
+    } = ctx.view(right)?
+    else {
+        return Ok(None);
+    };
+    if function != BuiltinFunction::Multiply.id() {
+        return Ok(None);
+    }
+    let (common, left_factor, right_factor) = if a == c {
+        (a, b, d)
+    } else if a == d {
+        (a, b, c)
+    } else if b == c {
+        (b, a, d)
+    } else if b == d {
+        (b, a, c)
+    } else {
+        return Ok(None);
+    };
+    // Skip this path unless it avoids expanding a power on both sides.
+    let Some((left_base, m)) = positive_power(ctx, left_factor)? else {
+        return Ok(None);
+    };
+    let Some((right_base, n)) = positive_power(ctx, right_factor)? else {
+        return Ok(None);
+    };
+    let mut parts = read_primitive(ctx, generators, &[left_base, right_base])?.into_iter();
+    let ((a_content, a_primitive), (b_content, b_primitive)) = (
+        parts.next().expect("left base"),
+        parts.next().expect("right base"),
+    );
+    if a_primitive.total_degree() != Some(1) || b_primitive.total_degree() != Some(1) {
+        return Ok(None);
+    }
+    if positive_leading(a_primitive) == positive_leading(b_primitive) {
+        return Ok(None);
+    }
+    let (common_content, common_primitive) = read_primitive(ctx, generators, &[common])?.remove(0);
+    let run = ctx.run();
+    let scale = rational_gcd(ctx, &a_content.power(m, run)?, &b_content.power(n, run)?)?;
+    let content = common_content.multiply(&scale, run)?;
+    Ok(Some(
+        Builder::new(ctx, generators)?.integer(&content, &positive_leading(common_primitive))?,
+    ))
+}
+
+fn positive_power(ctx: &Ctx<'_>, e: Expr) -> Result<Option<(Expr, i64)>, Error> {
+    if let NodeView::Call {
+        function,
+        arguments: &[base, power],
+    } = ctx.view(e)?
+        && function == BuiltinFunction::Power.id()
+        && let Exponent::Natural(n) = exponent(ctx, power)?
+        && let Ok(n) = u32::try_from(n)
+        && n > 1
+    {
+        return Ok(Some((base, i64::from(n))));
+    }
+    Ok(None)
+}
+
+fn positive_leading(p: IntegerPolynomial) -> IntegerPolynomial {
+    if p.leading_term().is_some_and(|(_, c)| c.is_negative()) {
+        p.negate()
+    } else {
+        p
+    }
 }
 
 /// `gcd(p/q, r/s) = gcd(p, r) / lcm(q, s)` for nonnegative rationals;
