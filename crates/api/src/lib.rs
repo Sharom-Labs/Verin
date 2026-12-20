@@ -32,8 +32,8 @@ pub use services::*;
 
 pub use attempt::{Attempt, IncompletePart};
 pub use call_budget::{
-    CallBudget, CallOutcome, CallResultKind, capture_interrupt, defer_operation, run_intrinsic,
-    run_observing_operation, run_operation,
+    CallBudget, CallOutcome, CallResultKind, capture_interrupt, defer_operation,
+    run_declared_operation, run_intrinsic, run_observing_operation, run_operation,
 };
 #[doc(hidden)]
 pub use call_budget::{RESUME_BUDGETED as BUDGETED_PENDING_OPERATION, pending_budget_source};
@@ -352,7 +352,8 @@ impl TypedCall for Ctx<'_> {
         budget: CallBudget,
         kind: CallResultKind,
     ) -> Result<Value, Error> {
-        run_operation(self, operation.resolve(self)?, arguments, budget)?.into_typed(self, kind)
+        run_declared_operation(self, operation.resolve(self)?, arguments, budget)?
+            .into_typed(self, kind)
     }
 }
 
@@ -501,7 +502,7 @@ impl Resumable<'_, '_> {
         arguments: &[Value],
         budget: CallBudget,
     ) -> Result<CallOutcome, Error> {
-        let outcome = run_operation(self.ctx, operation, arguments, budget)?;
+        let outcome = run_declared_operation(self.ctx, operation, arguments, budget)?;
         if matches!(outcome, CallOutcome::Incomplete(_)) {
             (self.interrupted)(operation, arguments);
         }

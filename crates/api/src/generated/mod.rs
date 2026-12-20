@@ -95,3 +95,11 @@ pub(crate) const OPERATION_SIGNATURES: &[&[crate::OperationSignature]] = &[
     solving::OPERATION_SIGNATURES,
     integration::OPERATION_SIGNATURES,
 ];
+
+/// The option whose presence defers a declared call, if any.
+pub(crate) fn deferring_option(name: &str) -> Option<usize> {
+    match name {
+        "integrate" => Some(3),
+        _ => None,
+    }
+}

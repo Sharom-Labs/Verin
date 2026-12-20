@@ -29,8 +29,6 @@ class IntegrationMethods:
             over: An oriented pair of endpoints, a real interval (open or closed), or a set describing a region. Omit for an antiderivative.
             budget: Time and/or process memory caps for this call.
         """
-        if over is not None:
-            return _verin._defer("integrate", self, variable, method, over, budget=budget)
         return _verin.call("integrate", self, variable, method, over, budget=budget)
 
     @integrate._deferred
