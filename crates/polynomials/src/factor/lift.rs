@@ -158,6 +158,97 @@ fn pair_linear(
     Ok((g, h))
 }
 
+// For small dense lifts, all intermediate coefficients fit in fixed-size
+// buffers. With precision <= 2^56 and length <= 128, even a full convolution
+// coefficient is below 2^119. Use nonnegative digits until final centering.
+fn pair_word(
+    target: &IntegerPolynomial,
+    left: &ModularPolynomial,
+    right: &ModularPolynomial,
+    precision: u64,
+    run: &Run,
+) -> Result<(IntegerPolynomial, IntegerPolynomial), PolynomialError> {
+    let p = left.modulus().value();
+    let (_, s, t) = left.extended_gcd(right, run)?;
+    let mut g = left.coefficients().to_vec();
+    let mut h = right.coefficients().to_vec();
+    let mut modulus = p;
+    let mut product = vec![0u128; g.len() + h.len() - 1];
+    let target: Vec<_> = target
+        .coefficients()
+        .iter()
+        .map(|c| remainder_u64(c, precision))
+        .collect();
+    let mut error = vec![0; product.len() - 1];
+    let mut work = Vec::new();
+    while modulus < precision {
+        run.check()?;
+        let next = modulus * p;
+        product.fill(0);
+        for (i, &a) in g.iter().enumerate() {
+            for (slot, &b) in product[i..].iter_mut().zip(&h) {
+                *slot += u128::from(a) * u128::from(b);
+            }
+        }
+        for (i, slot) in error.iter_mut().enumerate() {
+            let actual = (product[i] % u128::from(next)) as u64;
+            let expected = target.get(i).copied().unwrap_or(0) % next;
+            *slot = (expected + next - actual) / modulus % p;
+        }
+        add_digit(&error, &t, left, &mut g, modulus, &mut work, run)?;
+        add_digit(&error, &s, right, &mut h, modulus, &mut work, run)?;
+        modulus = next;
+    }
+    let center = |row: Vec<u64>| {
+        IntegerPolynomial::new(
+            row.into_iter()
+                .map(|value| {
+                    if value > precision / 2 {
+                        Integer::from_u64(precision - value).negate()
+                    } else {
+                        Integer::from_u64(value)
+                    }
+                })
+                .collect(),
+        )
+    };
+    Ok((center(g), center(h)))
+}
+
+fn add_digit(
+    error: &[u64],
+    cofactor: &ModularPolynomial,
+    divisor: &ModularPolynomial,
+    output: &mut [u64],
+    place: u64,
+    work: &mut Vec<u64>,
+    run: &Run,
+) -> Result<(), PolynomialError> {
+    let p = divisor.modulus().value();
+    let row = &divisor.coefficients()[..output.len() - 1];
+    work.clear();
+    work.resize(error.len() + cofactor.coefficients().len() - 1, 0);
+    for (i, &a) in cofactor.coefficients().iter().enumerate() {
+        for (slot, &b) in work[i..].iter_mut().zip(error) {
+            *slot += a * b;
+        }
+    }
+    while work.len() > row.len() {
+        run.check()?;
+        let top = work.pop().expect("nonempty correction") % p;
+        if top != 0 {
+            let offset = work.len() - row.len();
+            for (slot, &c) in work[offset..].iter_mut().zip(row) {
+                *slot += (p - top) * c;
+            }
+        }
+    }
+    for (slot, &digit) in output.iter_mut().zip(work.iter()) {
+        *slot += (digit % p) * place;
+    }
+    Ok(())
+}
+
 /// Maintain F = gh and sg + th = 1 modulo m, with deg s < deg h and
 /// deg t < deg g. Both congruences gain twice the precision at each step.
 fn pair(
@@ -167,6 +258,13 @@ fn pair(
     precision: &Integer,
     run: &Run,
 ) -> Result<(IntegerPolynomial, IntegerPolynomial), PolynomialError> {
+    if target.coefficients().len() <= 128
+        && left.modulus().value() <= 61
+        && precision.bit_length() <= 56
+        && let Some(precision) = precision.to_i64()
+    {
+        return pair_word(target, left, right, precision as u64, run);
+    }
     if target.coefficients().len() <= 4096
         && left.modulus().value() <= 61
         && precision.bit_length() <= 128
