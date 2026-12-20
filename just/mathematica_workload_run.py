@@ -227,6 +227,17 @@ def check_code(kind: str, verin_result: str | None) -> str:
             else:
                 converted = _printed_tex(verin_result)
                 read = 'Quiet[Check[ToExpression[r, TeXForm], $Failed]]'
+                if converted.startswith("{{"):
+                    # The kernel imports TeX arrays as document cells rather
+                    # than lists. Read the exact entries and retain row shape.
+                    read = r'''Module[{arrays},
+                        arrays = StringCases[r, StartOfString ~~ "\\left(" ~~ Whitespace ~~
+                          "\\begin{array}{" ~~ ("c"..) ~~ "}" ~~ (body : Shortest[__]) ~~
+                          "\\end{array}" ~~ Whitespace ~~ "\\right)" ~~ EndOfString :> body];
+                        If[Length[arrays] != 1, $Failed,
+                          Map[Quiet[Check[ToExpression[StringTrim[#], TeXForm], $Failed]] &,
+                            StringSplit[#, "&"] & /@ Select[StringSplit[First[arrays], "\\\\"],
+                              StringTrim[#] != "" &], {2}]]] '''
         except ValueError as error:
             return f'ok = False; detail = {_quote(str(error))};'
         return (f'cv = ToExpression[{_quote(converted)}]; cs = {read}; '
