@@ -16,7 +16,7 @@ On other targets, including WebAssembly and cross builds, the feature
 leaves the Rust implementation in use. Use `PKG_CONFIG_PATH` if the
 installation is not on the usual search path.
 
-## Python builds and redistribution
+## Python builds
 
 For an opt-in, host-local Python wheel, run this from the repository root:
 
@@ -25,7 +25,7 @@ maturin build --release --manifest-path crates/python/Cargo.toml --features gmp 
 ```
 
 Install the resulting wheel into the intended environment with
-`python -m pip install PATH_TO_WHEEL`. The GMP wheel uses the same name and
+`uv pip install PATH_TO_WHEEL`. The GMP wheel uses the same name and
 version as the portable wheel; use separate output directories if building both.
 The feature is off in the ordinary Python build and requires no change to
 Python code. The opt-in wheel is not self-contained: the installation or
@@ -33,11 +33,22 @@ runtime environment must provide the ABI-compatible shared GMP library
 where the loader can find it. Do not use this option for standard wheels.
 `--auditwheel skip` avoids bundling the library through wheel repair.
 
-GMP is available under the LGPL. These builds neither download GMP nor
-statically link it. They leave the library separately replaceable subject
-to its ABI and license. If redistributing a build with GMP, account for
-GMP's license notices, source obligations, and the recipient's ability to
-replace the shared library; the opt-in build is not a distribution policy.
+## Licensing and redistribution
+
+GMP is dual-licensed under LGPLv3-or-later or GPLv2-or-later, at the
+recipient's option. Verin dynamically links a system copy of GMP only in
+opt-in local builds. The Verin project does not distribute GMP: the build
+neither downloads nor bundles it, and standard Verin wheels do not link it.
+
+If you distribute a GMP-enabled build under the LGPLv3 terms, include a
+prominent notice that it uses GMP under the LGPL and provide copies of the
+GPLv3 and LGPLv3 texts. Keep the library replaceable with an ABI-compatible
+modified copy, and do not restrict modification of the library portions or
+reverse engineering to debug those modifications. Provide installation
+information where the license requires it. If you also ship GMP, retain its
+copyright and license notices and make the corresponding source for the
+shipped library, including any changes, available as required by the
+license. If you choose the GPL instead, follow its terms for the distribution.
 
 ## Arithmetic and limits
 
