@@ -459,7 +459,9 @@ impl<'c, 'w> Evaluator<'c, 'w> {
             && base.is_real()
             && base.real.signum() > 0
             && exponent.is_real()
-            && matches!(exponent.real.denominator().to_i64(), Some(3 | 5 | 7))
+            && (matches!(exponent.real.denominator().to_i64(), Some(3 | 5 | 7))
+                || (precision <= 1_024
+                    && matches!(exponent.real.denominator().to_i64(), Some(4 | 8 | 16))))
             && let Some(result) =
                 self.enclosures
                     .rational_power(&base.real, &exponent.real, precision)

@@ -113,13 +113,15 @@ defined).
 
 ## The size measure
 
-"Simpler" is Verin's operation count per occurrence (`operation_count`,
-see [rewriting](rewriting.md)): a guarded value counts its value only. A
-rewrite is kept only when it makes this whole number strictly smaller, so
-the passes stop. The default counts each uncommon trigonometric call as
-three operations instead of one. `cost=` can override per-function weights
-or supply a callable returning a nonnegative integer for each expression it
-measures.
+"Simpler" is a weighted operation count per occurrence (see
+[`operation_count`](rewriting.md)): a guarded value counts its value only.
+A rewrite is kept only when it makes this whole number strictly smaller,
+so the passes stop. By default, an exponential counts as two operations
+and an uncommon trigonometric call counts as three. This lets factoring
+replace an exponential evaluation with arithmetic in an otherwise tied
+form. `cost=` can override per-function weights (use `cost={exp: 1}` to
+count `exp` as one operation) or supply a callable returning a nonnegative
+integer for each expression it measures.
 The same measure must still decrease on an accepted pass. Callable costs and
 explicit time or memory budgets are not memoized as operation results.
 The shared workspace `memory_limit` is the same sampled process resident

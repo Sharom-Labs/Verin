@@ -52,6 +52,18 @@ fn short_real_square_root_bounds_the_exact_radicand() {
 }
 
 #[test]
+#[ignore = "slow: exact endpoint checks for wide reciprocal-root enclosures"]
+fn very_wide_short_real_roots_enclose_odd_and_even_exponent_grids() {
+    with_ctx(|ctx| {
+        for (word, exponent, bits) in [(5, -2, 32_768), (3, -3, 36_013), (7, 1, 36_127)] {
+            let x = Dyadic::from_parts(Integer::from_i64(word), exponent)?;
+            reference_real_root_at(ctx, x, Dyadic::ZERO, bits)?;
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn wide_square_root_of_a_short_dyadic_square_is_exact() {
     check_short_exact_square(3_340);
 }
@@ -72,6 +84,24 @@ fn check_short_exact_square(bits: u64) {
         let bytes = verin_test_support::thread_allocations().allocated_bytes - before;
         assert_eq!(image.real, Ball::from_dyadic(root));
         assert!(bytes < 1024, "short exact root allocated {bytes} bytes");
+        Ok(())
+    });
+}
+
+#[test]
+fn wide_real_root_is_exact_at_a_square_and_encloses_its_neighbors() {
+    with_ctx(|ctx| {
+        let mantissa = Integer::ONE.shift_left(159).add(&Integer::from_u64(35));
+        let root = Dyadic::from_parts(mantissa, -157)?;
+        let square = root.multiply(&root, ctx.run())?;
+        let id = ctx.registry().function("sqrt").unwrap();
+        let input = Region::real(Ball::from_dyadic(square.clone()));
+        let image = enclose(ctx, id, &[input], BITS)?;
+        assert_eq!(image.real, Ball::from_dyadic(root));
+        let gap = Dyadic::power_of_two(-320);
+        for x in [square.subtract(&gap)?, square.add(&gap)?] {
+            reference_real_root_at(ctx, x, Dyadic::ZERO, BITS)?;
+        }
         Ok(())
     });
 }
@@ -112,6 +142,7 @@ fn check_complex_square_root(bits: u64, a: i64, b: i64) {
 #[test]
 fn high_precision_complex_square_root_encloses_both_principal_components() {
     check_complex_square_root(BITS, -5, -3);
+    check_complex_square_root(3_347, 5, 3);
 }
 
 #[test]
