@@ -252,3 +252,68 @@ fn roots_replay() {
         Ok(())
     });
 }
+
+#[test]
+fn serialized_root_claims_bind_the_expression_and_variable_to_the_polynomial() {
+    use verin_format::{read_certificate, write_certificate};
+    with_ctx(|ctx| {
+        let (x, y) = (symbol(ctx, "x"), symbol(ctx, "y"));
+        let one = int(ctx, 1);
+        let polynomial = ctx.power(ctx.add(x, int(ctx, -1))?, int(ctx, 2))?;
+        let (result, recording) =
+            record(ctx, |ctx| ctx.all_roots(polynomial, x, Default::default()));
+        result?;
+        let honest_step = recording
+            .steps()
+            .into_iter()
+            .find_map(|recorded| match recorded {
+                verin_checking::RecordedStep::Operation(step)
+                    if step.certificate.as_ref().is_some_and(|c| {
+                        Some(c.kind) == ctx.registry().certificate_kind("root_isolation")
+                    }) =>
+                {
+                    Some(step)
+                }
+                _ => None,
+            })
+            .expect("the returned roots have an isolation certificate");
+        assert_eq!(
+            verin_checking::check_operation_step(ctx, &honest_step)?,
+            EvidenceLevel::VerinProved
+        );
+        let roundtrip = |c: &Certificate| read_certificate(ctx, &write_certificate(ctx, c)?);
+        let c = roundtrip(honest_step.certificate.as_ref().unwrap())?;
+        assert_eq!(lean_claim(ctx, &c)?.refusal(), None);
+        let inv = ctx.power(y, int(ctx, -1))?;
+        let xyinv = ctx.multiply(x, inv)?;
+        let erased_pole = ctx.add(
+            ctx.multiply(ctx.add(x, one)?, inv)?,
+            ctx.multiply(int(ctx, -1), ctx.add(xyinv, inv)?)?,
+        )?;
+        for (bad_input, bad_variable) in [
+            (x, x),
+            (polynomial, y),
+            (ctx.add(polynomial, erased_pole)?, x),
+        ] {
+            let mut resumed = honest_step.clone();
+            resumed.certificate = Some(c.clone());
+            resumed.inputs[0] = Value::Expr(bad_input);
+            resumed.inputs[1] = Value::Expr(bad_variable);
+            assert_eq!(
+                verin_checking::check_operation_step(ctx, &resumed)?,
+                EvidenceLevel::Unsupported
+            );
+            let mut bad = c.clone();
+            let n = bad.payload.len();
+            bad.payload[n - 2..].copy_from_slice(&[bad_input, bad_variable]);
+            bad.claim = ctx.claim_call(BuiltinFunction::Tuple, &bad.payload)?;
+            let bad = roundtrip(&bad)?;
+            assert_eq!(
+                verin_checking::check_certificate(ctx, &bad)?,
+                EvidenceLevel::Failed
+            );
+            assert!(lean_claim(ctx, &bad).is_err());
+        }
+        Ok(())
+    });
+}

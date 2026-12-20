@@ -454,6 +454,19 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                 return classify(self.enclosures.call(root, &[self.box_of(base)?], precision));
             }
         }
+        if precision >= 512
+            && let (Evaluation::Value(base), Evaluation::Value(exponent)) = (base, exponent)
+            && base.is_real()
+            && base.real.signum() > 0
+            && exponent.is_real()
+            && matches!(exponent.real.denominator().to_i64(), Some(3 | 5 | 7))
+            && let Some(result) =
+                self.enclosures
+                    .rational_power(&base.real, &exponent.real, precision)
+            && let result @ Evaluation::Approximate(_) = classify(result)?
+        {
+            return Ok(result);
+        }
         let base = self.box_of(base)?;
         if let Some(result) = self.positive_binary_power(&base, exponent, precision)? {
             return Ok(result);
@@ -512,6 +525,106 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         }
     }
 
+    /// Positive exact radicals can share one principal root. Combine
+    /// their small exact radicands before rounding or taking roots at
+    /// full precision. Bound the common degree and size of the inputs.
+    fn combine_radicals(&self, factors: &[Expr]) -> Result<Option<Evaluation>, Error> {
+        if !(2..=8).contains(&factors.len()) {
+            return Ok(None);
+        }
+        let literal = |value| -> Result<Option<Rational>, Error> {
+            Ok(match self.ctx.view(value)? {
+                NodeView::Integer(n) => Some(Rational::from_integer(n.clone())),
+                NodeView::Rational(q) => Some(q.clone()),
+                _ => None,
+            }
+            .filter(|v| {
+                v.signum() > 0 && v.numerator().bit_length().max(v.denominator().bit_length()) <= 32
+            }))
+        };
+        let mut coefficient = Rational::ONE;
+        let mut degree = 1;
+        let mut powers = Vec::new();
+        let run = self.ctx.run();
+        for &factor in factors {
+            if let Some(value) = literal(factor)? {
+                coefficient = coefficient.multiply(&value, run)?;
+                continue;
+            }
+            let NodeView::Call {
+                function,
+                arguments: [base, exponent],
+            } = self.ctx.view(factor)?
+            else {
+                return Ok(None);
+            };
+            if function != BuiltinFunction::Power.id() {
+                return Ok(None);
+            }
+            let (Some(base), Some(exponent)) = (literal(*base)?, literal(*exponent)?) else {
+                return Ok(None);
+            };
+            let (Some(p @ 1..=15), Some(q @ (2 | 3 | 4 | 5 | 7 | 8 | 16))) = (
+                exponent.numerator().to_i64(),
+                exponent.denominator().to_i64(),
+            ) else {
+                return Ok(None);
+            };
+            if p >= q
+                || (degree != 1
+                    && degree != q
+                    && !(matches!(q, 2 | 4 | 8 | 16) && matches!(degree, 2 | 4 | 8 | 16)))
+            {
+                return Ok(None);
+            }
+            degree = degree.max(q);
+            powers.push((base, p, q));
+        }
+        if powers.len() < 2 {
+            return Ok(None);
+        }
+        let mut base = Rational::ONE;
+        for (value, p, q) in powers {
+            base = base.multiply(&value.power(p * (degree / q), run)?, run)?;
+        }
+        let exponent = Rational::new(Integer::ONE, Integer::from_i64(degree), run)?;
+        let precision = self.precision();
+        let value = if matches!(degree, 3 | 5 | 7) {
+            let Some(result) = self.enclosures.rational_power(&base, &exponent, precision) else {
+                return Ok(None);
+            };
+            match classify(result)? {
+                value @ Evaluation::Approximate(_) => value,
+                _ => return Ok(None),
+            }
+        } else {
+            let base = self.box_of(&Evaluation::Value(Gaussian::real(base)))?;
+            let exponent = Evaluation::Value(Gaussian::real(exponent));
+            if degree == 2 {
+                let Some(root) = self.enclosures.hook(BuiltinFunction::Sqrt.id()) else {
+                    return Ok(None);
+                };
+                let result = classify(self.enclosures.call(root, &[base], precision))?;
+                if !matches!(result, Evaluation::Approximate(_)) {
+                    return Ok(None);
+                }
+                result
+            } else if let Some(value) = self.positive_binary_power(&base, &exponent, precision)? {
+                value
+            } else {
+                return Ok(None);
+            }
+        };
+        if coefficient == Rational::ONE {
+            return Ok(Some(value));
+        }
+        self.box_fold(
+            false,
+            &[value, Evaluation::Value(Gaussian::real(coefficient))],
+        )
+        .map(Some)
+    }
+
     fn compute_view(
         &mut self,
         e: Expr,
@@ -562,6 +675,11 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                             Err(error) => return Err(error),
                             _ => Evaluation::Unknown,
                         }
+                    } else if function == BuiltinFunction::Multiply.id()
+                        && self.precision() >= 8_192
+                        && let Some(result) = self.combine_radicals(arguments)?
+                    {
+                        result
                     } else if root && let [a, b] = arguments {
                         self.call_closed_pair(function, *a, *b)?
                     } else {

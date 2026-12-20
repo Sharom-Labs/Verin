@@ -111,3 +111,33 @@ def workload_table(store: dict) -> str:
 def report(store: dict) -> str:
     runs = "\n".join(f"- `{key}`: {run}" for key, run in store.get("runs", {}).items())
     return f"Runs:\n\n{runs}\n\n### Sweeps\n\n{sweep_tables(store)}\n### Workloads\n\n{workload_table(store)}\n"
+
+
+def ranked_gaps(store: dict) -> str:
+    """Largest verified instruction gaps, with wall times from the same pair."""
+    rows = [(f"{name}[{row['n']}]", row)
+            for name, sweep in store.get("sweeps", {}).items() for row in sweep["rows"]]
+    rows.extend(sorted(store.get("workloads", {}).items()))
+    ranked = []
+    seen = set()
+    for label, row in rows:
+        if row.get("check") is not True or any(k in row for k in (
+            "verin_error", "verin_timeout", "mathematica_error", "mathematica_timeout",
+        )):
+            continue
+        c, m = row.get("verin", {}), row.get("mathematica", {})
+        ci, mi = c.get("instructions"), m.get("instructions")
+        ct, mt = c.get("seconds"), m.get("seconds")
+        if not ci or not mi or ci <= mi or ct is None or mt is None:
+            continue
+        verin_run = row.get("run", "–")
+        mathematica_run = row.get("mathematica_run", verin_run)
+        key = row.get("function", label), verin_run, mathematica_run
+        if key not in seen:
+            seen.add(key)
+            ranked.append((ci / mi, label, ct * 1000, mt * 1000, verin_run, mathematica_run))
+    out = ["| Rank | Case | Verin ms | Mathematica ms | Instructions V/M | Verin run | Mathematica run |",
+           "|---:|---|---:|---:|---:|---|---|"]
+    for rank, (ratio, label, ct, mt, vrun, mrun) in enumerate(sorted(ranked, key=lambda r: (-r[0], r[1])), 1):
+        out.append(f"| {rank} | `{label}` | {ct:,.4g} | {mt:,.4g} | {ratio:,.4g}× | `{vrun}` | `{mrun}` |")
+    return "\n".join(out) + "\n"

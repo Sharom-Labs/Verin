@@ -139,23 +139,30 @@ fn lift_bits(bits: u64) -> u64 {
     if half >= 128 { half / 64 * 64 } else { half }
 }
 
+const WIDE_POINT_BITS: u64 = 32_768;
+
 /// One Newton lift for the final enclosure. There is no next step that
-/// needs the remainder, so the possible excess of the floored Newton
-/// step is covered by the same one-ulp radius, without squaring q.
-fn enclose_shifted(word: u64, shift: u64, bits: u64, run: &Run) -> Result<(Integer, bool)> {
+/// needs the remainder, so account for the possible excess of the Newton
+/// step in the radius, without squaring the correction.
+fn enclose_shifted(
+    word: u64,
+    shift: u64,
+    bits: u64,
+    wide: bool,
+    run: &Run,
+) -> Result<(Integer, u64)> {
     run.check()?;
-    // Here `word` is odd: the radicand is a square only if `word` is
-    // a square and the shift is even. Keep exact roots exact.
-    if shift.is_multiple_of(2) {
-        let exact = word.isqrt();
-        if exact * exact == word {
-            return Ok((Integer::from_u64(exact).shift_left(shift / 2), true));
-        }
-    }
     let k = lift_bits(bits);
     let (s, r) = shifted_root(word, shift - 2 * k, run)?;
-    let q = r.shift_left(k - 1).divide_floor(&s, run)?.0;
-    Ok((append_correction(&s, &q, k), false))
+    let (q, radius) = if wide {
+        // The Newton lift from below overshoots by < 1 grid unit, and
+        // the approximate quotient differs by < 2 from the exact
+        // real quotient. No verification product is needed for a ball.
+        (super::fast_quotient::approximate(&r, &s, k - 1, run)?, 3)
+    } else {
+        (r.shift_left(k - 1).divide_floor(&s, run)?.0, 1)
+    };
+    Ok((append_correction(&s, &q, k), radius))
 }
 
 /// The root grid and the shift of the radicand on its square grid.
@@ -192,9 +199,13 @@ fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
     // Choose a grid with at least `precision` significant root bits.
     // Taking floor of the scaled radicand before taking floor sqrt does
     // not move the answer across an integer square.
-    let (exponent, shift) = point_grid(x.exponent(), x.mantissa().bit_length(), precision);
+    // Two extra grid bits cover the wider radius of the approximate
+    // final lift at wide precision without making the ball less accurate.
+    let wide = precision >= WIDE_POINT_BITS && x.mantissa().bit_length() < 64;
+    let grid_bits = precision + if wide { 2 } else { 0 };
+    let (exponent, shift) = point_grid(x.exponent(), x.mantissa().bit_length(), grid_bits);
     let exponent = i64::try_from(exponent).map_err(|_| ArithmeticError::ExponentOutOfRange)?;
-    let (root, exact) = if shift >= 0
+    let (root, radius) = if shift >= 0
         && let Some(word) = x.mantissa().to_i64()
     {
         let width = x.mantissa().bit_length() + shift as u64;
@@ -219,19 +230,27 @@ fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
                 Ball::new(midpoint, &Dyadic::power_of_two(exponent))
             };
         }
-        enclose_shifted(word, shift as u64, width, run)?
+        // A normalized dyadic has odd mantissa. If both parts admit an
+        // exact root, return it directly rather than allocating a mantissa
+        // padded to the requested precision only to strip those zeros.
+        if x.exponent() % 2 == 0 {
+            let exact = word.isqrt();
+            if exact * exact == word {
+                run.check()?;
+                let root = Dyadic::from_parts(Integer::from_u64(exact), x.exponent() / 2)?;
+                return Ok(Ball::from_dyadic(root));
+            }
+        }
+        enclose_shifted(word, shift as u64, width, wide, run)?
     } else if shift >= 0 {
-        floor_root(&x.mantissa().shift_left(shift as u64), run)?
+        let (root, exact) = floor_root(&x.mantissa().shift_left(shift as u64), run)?;
+        (root, u64::from(!exact))
     } else {
         // A normalized dyadic has an odd mantissa, so this drops a bit.
         let (root, _) = floor_root(&x.mantissa().shift_right_toward_zero((-shift) as u64), run)?;
-        (root, false)
+        (root, 1)
     };
-    let midpoint = Dyadic::from_parts(root, exponent)?;
-    if exact {
-        return Ok(Ball::from_dyadic(midpoint));
-    }
-    Ball::new(midpoint, &Dyadic::from_parts(Integer::ONE, exponent)?)
+    super::fixed::to_ball(root, radius, exponent)
 }
 
 pub(super) fn positive_root(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
@@ -404,7 +423,7 @@ pub(super) fn complex(z: &Complex, precision: u64, run: &Run) -> Result<Complex>
     if positive_real {
         let sum = scale(&modulus.add(a, precision)?, -1)?;
         let u = positive_point_or_ball(&sum, precision, run)?;
-        let v = b.divide(&scale(&u, 1)?, precision, run)?;
+        let v = super::fast_quotient::divide_ball(b, &scale(&u, 1)?, precision, run)?;
         Ok(Complex {
             real: u,
             imaginary: v,
@@ -413,7 +432,7 @@ pub(super) fn complex(z: &Complex, precision: u64, run: &Run) -> Result<Complex>
         let difference = scale(&modulus.subtract(a, precision)?, -1)?;
         let v = positive_point_or_ball(&difference, precision, run)?;
         let v = if upper_half { v } else { v.negate() };
-        let u = b.divide(&scale(&v, 1)?, precision, run)?;
+        let u = super::fast_quotient::divide_ball(b, &scale(&v, 1)?, precision, run)?;
         Ok(Complex {
             real: u,
             imaginary: v,

@@ -79,8 +79,8 @@ pub use incomplete::{IncompleteBest, IncompleteLimit, register_incomplete_best};
 pub use node::{NodeKind, NodeView};
 pub use pending::{PendingId, PendingSpec};
 pub use registry::{
-    Checker, FormulaHook, GuardRewriteHead, Implementation, OperationId, PropertyKey,
-    PropertyValue, Recorder, RegistrationError, Registry, RegistryBuilder,
+    Checker, FormulaHook, GuardRewriteHead, Implementation, OperationId, OperationRecording,
+    PropertyKey, PropertyValue, Recorder, RegistrationError, Registry, RegistryBuilder,
 };
 pub use report::{Report, ReportEvidence, ReportStep};
 pub use settings::{Rounding, Settings};

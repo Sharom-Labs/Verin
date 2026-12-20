@@ -4,7 +4,9 @@ use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Rational, Value};
 use verin_number_theory::Modulus;
 use verin_polynomials::{MultivariateIntegerPolynomial, MultivariateRationalPolynomial};
 
-use super::{Ideal, cleared_with_factor, expressions, modulus, order, order_code};
+use super::{
+    Ideal, cleared_with_factor, expressions, modular_polynomial, modulus, order, order_code,
+};
 use crate::convert::Builder;
 use crate::error::{from_polynomial, invalid_arguments};
 use crate::operations::with_guards;
@@ -28,7 +30,11 @@ pub(crate) fn groebner_basis_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Re
     let mut cofactor_rows: Option<Vec<Vec<Expr>>> = None;
     let elements: Vec<MultivariateIntegerPolynomial> = match modulus {
         Some(modulus) => {
-            let inputs = ideal.integer_polynomials(ctx)?;
+            let inputs = ideal
+                .polynomials
+                .iter()
+                .map(|p| modular_polynomial(ctx, p, modulus))
+                .collect::<Result<Vec<_>, _>>()?;
             MultivariateIntegerPolynomial::groebner_basis_modulo(&inputs, modulus, ctx.run())
                 .map_err(from_polynomial)?
         }

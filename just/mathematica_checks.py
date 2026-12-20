@@ -11,6 +11,8 @@ measured calls. Each check is Wolfram code that reads the measured result
 - antiderivative: each side's result differentiates back to the integrand
   (numerically, 40 digits, at two points); antiderivatives may differ by a
   constant.
+- antiderivative_log_power: exact derivative residual on x > 0; high-degree
+  logarithm polynomials suffer catastrophic cancellation at fixed precision.
 - series: the same polynomial part.
 - solutions: the same number of solutions, each of Mathematica's
   numerically equal to one of Verin's.
@@ -71,6 +73,13 @@ def check_code(kind: str, item: dict, verin: dict) -> str:
             return (f"c = ToExpression[{_quote(listed)}]; "
                     f"nb[b_] := Sort[Expand[# / CoefficientRules[#, vs, {item['order']}][[1, 2]]] & /@ b]; "
                     "ok = nb[r] === nb[c]; detail = ToString[{Length[r], Length[c]}];")
+        if kind == "antiderivative_log_power":
+            return (f"c = ToExpression[{_quote(c)}]; "
+                    "valid[g_] := FreeQ[g, Integrate] && "
+                    "TrueQ[FullSimplify[Expand[D[g, x] - f], x > 0] === 0]; "
+                    "{okm, okc} = {valid[r], valid[c]}; ok = okm && okc; "
+                    'detail = "exact derivative on x > 0: Mathematica " <> ToString[okm] '
+                    '<> ", Verin " <> ToString[okc];')
         if kind == "antiderivative":
             return (f"c = ToExpression[{_quote(c)}]; "
                     "valid[g_] := FreeQ[g, Integrate] && AllTrue[{7/3, 29/7}, "

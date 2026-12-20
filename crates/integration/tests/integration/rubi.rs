@@ -189,16 +189,50 @@ fn auto_completes_what_rubi_alone_completes() {
 #[test]
 #[ignore = "slow: loads the pinned Rubi rules"]
 fn a_residual_filled_by_a_change_of_coordinates_completes_the_chain() {
-    // A 1.1.1.3 recurrence lowers the power of `a + b x` and leaves
-    // `∫ 1/(√x (a + b x))`, which no certified rule integrates. The
-    // algorithms do, with `√x` as the coordinate; only after the search
-    // without changes of coordinates completes nothing.
-    let (answer, level, cites) = certified(REAL, "1/(sqrt(x)*(a+b*x)^2)");
-    assert!(!answer.contains("integral("), "{answer}");
-    assert_eq!(level, EvidenceLevel::NumericallyChecked, "{answer}");
-    assert!(cites.iter().any(|c| c.starts_with("OSR.")), "{cites:?}");
-    // The input itself is no rule's instance: `method="rubi"` leaves it.
-    assert!(rubi(REAL, "1/(sqrt(x)*(a+b*x))").contains("integral("));
+    // A 1.1.1.3 recurrence lowers the power of `a + b x`. The remaining
+    // integral now also completes on its own and must retain the real chart
+    // and the pole, whichever reduction closes the chain.
+    for input in ["1/(sqrt(x)*(a+b*x)^2)", "1/(sqrt(x)*(a+b*x))"] {
+        let (answer, level, cites) = certified(REAL, input);
+        assert!(!answer.contains("integral("), "{answer}");
+        assert_eq!(level, EvidenceLevel::NumericallyChecked, "{answer}");
+        assert!(cites.iter().any(|c| c.starts_with("OSR.")), "{cites:?}");
+        with_plain_ctx(|ctx| {
+            declare(ctx, REAL);
+            let primitive = integrate_with(ctx, parse(ctx, input), "x", "rubi")?;
+            let at = |values: &[(&str, &str)]| {
+                let replacements = values
+                    .iter()
+                    .map(|(symbol, value)| (parse(ctx, symbol), parse(ctx, value)))
+                    .collect::<Vec<_>>();
+                ctx.force(ctx.substitute(primitive, &replacements, Default::default())?)
+            };
+            for point in ["-1", "0", "1"] {
+                match at(&[("x", point), ("a", "-1"), ("b", "1")]) {
+                    Err(error) => {
+                        assert!(matches!(error.kind, ErrorKind::Undefined { .. }), "{error}")
+                    }
+                    Ok(value) => {
+                        let NodeView::Guarded { conditions, .. } = ctx.view(value)? else {
+                            panic!(
+                                "{input} must be undefined at x = {point}: {}",
+                                text(ctx, value)
+                            );
+                        };
+                        let decisions = conditions
+                            .iter()
+                            .map(|&condition| verin_core_functions::decide(ctx, condition))
+                            .collect::<Result<Vec<_>, _>>()?;
+                        assert!(
+                            decisions.contains(&Truth::False),
+                            "{input} at x={point}: {decisions:?}"
+                        );
+                    }
+                }
+            }
+            Ok(())
+        });
+    }
 }
 
 #[test]
@@ -396,23 +430,55 @@ fn a_neutral_factor_can_expose_an_already_proved_real_power_recurrence() {
 #[test]
 #[ignore = "slow: loads the pinned Rubi rules"]
 fn a_binomial_chain_differentiates_exactly_and_keeps_its_pole() {
-    // Rubi 1.1.2.2 #62, with a power-product reduction and several residuals
-    // even before the OSR extract gains the new lowering and resonance rules.
+    // Check the generic and exceptional parameter branches, not how many
+    // different recurrence theorems happened to produce the primitive.
     let input = "(a+b*x^2)^5/x^7";
     with_plain_ctx(|ctx| {
         declare(ctx, REAL);
-        let answer = integrate_with(ctx, parse(ctx, input), "x", "rubi")?;
+        let e = parse(ctx, input);
+        let x = parse(ctx, "x");
+        let answer = integrate_with(ctx, e, "x", "rubi")?;
         assert!(ctx.is_complete(answer, IsCompleteOptions::default())?);
         let NodeView::Guarded { conditions, .. } = ctx.view(answer)? else {
             panic!("the primitive must retain its pole");
         };
         assert!(conditions.contains(&parse(ctx, "x != 0")));
+
+        declare(ctx, &[("t", "PositiveReals")]);
+        let t = parse(ctx, "t");
+        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+        for (a, b) in [("2", "3"), ("2", "0"), ("0", "3"), ("0", "0")] {
+            let parameters = [
+                (parse(ctx, "a"), parse(ctx, a)),
+                (parse(ctx, "b"), parse(ctx, b)),
+            ];
+            for (at, orientation) in [(t, "1"), (parse(ctx, "-t"), "-1")] {
+                let specialize = |e| {
+                    let value = ctx.substitute(e, &parameters, Default::default())?;
+                    ctx.substitute(value, &[(x, at)], Default::default())
+                };
+                let result = specialize(answer)?;
+                let integrand = ctx.multiply(parse(ctx, orientation), specialize(e)?)?;
+                assert_eq!(
+                    check(
+                        ctx,
+                        &[Value::Expr(integrand), Value::Expr(t)],
+                        &Value::Expr(result)
+                    )?,
+                    EvidenceLevel::VerinProved,
+                    "a={a}, b={b}, orientation {orientation}: {}",
+                    text(ctx, result)
+                );
+            }
+        }
         Ok(())
     });
     let (_, level, cites) = certified(REAL, input);
     assert_eq!(level, EvidenceLevel::NumericallyChecked);
     assert!(
-        cites.iter().filter(|c| c.starts_with("OSR.")).count() > 1,
+        cites
+            .iter()
+            .any(|c| c.starts_with("OSR.") && c.ends_with("_real")),
         "{cites:?}"
     );
 }

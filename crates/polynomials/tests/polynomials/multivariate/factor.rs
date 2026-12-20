@@ -61,6 +61,25 @@ fn contents_signs_and_multiplicities() {
 }
 
 #[test]
+fn factors_have_positive_leading_coefficients_in_the_input_order() {
+    let _test = verin_test_support::start();
+    for order in [
+        MonomialOrder::GradedLexicographic,
+        MonomialOrder::GradedReverseLexicographic,
+    ] {
+        let factor = sparse(2, "y^2 - x").with_order(order);
+        let input = factor.negate();
+        let odd = assert_factors(&input);
+        assert_eq!(odd.content, integer(-1));
+        assert_eq!(odd.factors, vec![(factor.clone(), 1)]);
+
+        let even = assert_factors(&input.multiply(&input, &run()).unwrap());
+        assert_eq!(even.content, integer(1));
+        assert_eq!(even.factors, vec![(factor, 2)]);
+    }
+}
+
+#[test]
 fn irreducible_polynomials_stay_whole() {
     let _test = verin_test_support::start();
     let input = sparse(3, "x^3 + y^3 + z^3 + x*y*z + 1");

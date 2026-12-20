@@ -105,6 +105,28 @@ fn deterministic(ctx: &Ctx<'_>, c: &Certificate, expected: &str) -> Result<(), E
     Ok(())
 }
 #[test]
+fn dimensionality_checker_does_not_refute_the_point_in_zero_variables() {
+    with_ctx(|ctx| {
+        let certificate = operation(ctx, "zero_dimensional", |ctx| {
+            ctx.is_zero_dimensional(&[], &[], Default::default())
+        })?;
+        verin_checking::check_certificate(ctx, &certificate)?;
+        let mut false_certificate = certificate;
+        let false_value = ctx.claim_call(BuiltinFunction::False, &[])?;
+        false_certificate.claim = ctx.claim_call(
+            BuiltinFunction::Tuple,
+            &[
+                false_certificate.payload[0],
+                false_certificate.payload[1],
+                false_value,
+            ],
+        )?;
+        let error = verin_checking::check_certificate(ctx, &false_certificate).unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::ClaimRefuted { .. }));
+        Ok(())
+    });
+}
+#[test]
 fn basis_statement() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x");
@@ -124,6 +146,32 @@ fn reduction_statement() {
         deterministic(ctx, &c, "r.support")
     });
 }
+#[test]
+fn serialized_reduction_replay_checks_the_order_of_divisors() {
+    use verin_format::{read_certificate, write_certificate};
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let (zero, one) = (int(ctx, 0), int(ctx, 1));
+        let divisors = [ctx.add(x, int(ctx, -1))?, x];
+        let honest = operation(ctx, "polynomial_reduction", |ctx| {
+            ctx.reduce(x, &divisors, &[x], Default::default())
+        })?;
+        let roundtrip = |c: &Certificate| read_certificate(ctx, &write_certificate(ctx, c)?);
+        let valid = lean_claim(ctx, &roundtrip(&honest)?)?;
+        assert_eq!(valid.refusal(), None);
+        // Both decompositions multiply back and both remainders are normal,
+        // but only the first uses the first applicable divisor.
+        assert_eq!(honest.payload[5], one);
+        let mut false_order = honest;
+        false_order.payload[5] = zero;
+        false_order.payload[6] = ctx.claim_call(BuiltinFunction::Tuple, &[zero, one])?;
+        let p = &false_order.payload;
+        false_order.claim = ctx.claim_call(BuiltinFunction::Tuple, &[p[0], p[1], p[2], p[5]])?;
+        assert!(lean_claim(ctx, &roundtrip(&false_order)?).is_err());
+        Ok(())
+    });
+}
+
 #[test]
 fn membership_statement() {
     with_ctx(|ctx| {
@@ -175,6 +223,39 @@ fn basis_replay() {
                 "{k}"
             );
         }
+        Ok(())
+    });
+}
+#[test]
+#[ignore = "slow: runs Lean"]
+fn replay_proves_ordered_division_even_for_a_non_basis() {
+    use verin_format::{read_certificate, write_certificate};
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let one = int(ctx, 1);
+        let divisors = [ctx.power(x, int(ctx, 2))?, ctx.add(x, int(ctx, -1))?, x];
+        let c = operation(ctx, "polynomial_reduction", |ctx| {
+            ctx.reduce(x, &divisors, &[x], Default::default())
+        })?;
+        let c = read_certificate(ctx, &write_certificate(ctx, &c)?)?;
+        assert_eq!(c.payload[5], one);
+        let honest = lean_claim(ctx, &c)?;
+        let mut wrong_order = honest.clone();
+        wrong_order.statement = honest.statement.replace("[g0, g1, g2]", "[g0, g2, g1]");
+        assert_ne!(wrong_order.statement, honest.statement);
+        let verdicts = verin_lean::check(&lean_project(), &[honest, wrong_order], None)
+            .unwrap()
+            .verdicts;
+        assert!(
+            matches!(verdicts[0], Verdict::Accepted),
+            "{:?}",
+            verdicts[0]
+        );
+        assert!(
+            matches!(verdicts[1], Verdict::Rejected(_)),
+            "{:?}",
+            verdicts[1]
+        );
         Ok(())
     });
 }

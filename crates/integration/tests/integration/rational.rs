@@ -4,7 +4,6 @@ use crate::support::*;
 fn hermite_reduction_finds_the_rational_part() {
     assert_eq!(integral("1/(x - 1)**2"), "-1/(x - 1)");
     assert_eq!(integral("(3*x**2 + 1)/(x**3 + x)**2"), "-1/(x³ + x)");
-    assert_eq!(integral("(x**2 - 1)/(x - 1)"), "x²/2 + x");
 }
 
 #[test]
@@ -12,7 +11,7 @@ fn rational_residues_give_logarithms() {
     assert_eq!(integral("1/x"), "log(x)  (¬(x ∈ NonpositiveReals))");
     assert_eq!(
         integral("1/(x**2 - 1)"),
-        "-log(x + 1)/2 + log(x - 1)/2  (¬(x - 1 ∈ NonpositiveReals), ¬(x + 1 ∈ NonpositiveReals))"
+        "-log(x + 1)/2 + log(x - 1)/2  (¬(x - 1 ∈ NonpositiveReals), ¬(x + 1 ∈ NonpositiveReals), x² - 1 ≠ 0)"
     );
     assert_eq!(
         integral("(x + 1)/(x**2 + 2*x + 5)"),
@@ -24,11 +23,11 @@ fn rational_residues_give_logarithms() {
 fn quadratic_residues_give_radicals() {
     assert_eq!(
         integral("1/(x**2 - 2)"),
-        "-log(x + √2)·√2/4 + log(x - √2)·√2/4  (¬(x - √2 ∈ NonpositiveReals), ¬(x + √2 ∈ NonpositiveReals))"
+        "-log(x + √2)·√2/4 + log(x - √2)·√2/4  (¬(x - √2 ∈ NonpositiveReals), ¬(x + √2 ∈ NonpositiveReals), x² - 2 ≠ 0)"
     );
     assert_eq!(
         integral("1/(x**2 + 1)"),
-        "-log(x - ⅈ)·ⅈ/2 + log(x + ⅈ)·ⅈ/2  (¬(x - ⅈ ∈ NonpositiveReals), ¬(x + ⅈ ∈ NonpositiveReals))"
+        "-log(x - ⅈ)·ⅈ/2 + log(x + ⅈ)·ⅈ/2  (¬(x - ⅈ ∈ NonpositiveReals), ¬(x + ⅈ ∈ NonpositiveReals), x² + 1 ≠ 0)"
     );
 }
 
@@ -72,6 +71,78 @@ fn grouped_rational_residues_recover_the_integrand() {
         let difference = ctx.add(value(derivative), ctx.multiply(parse(ctx, "-1"), input)?)?;
         let reduced = ctx.force(ctx.cancel(difference, CancelOptions::default())?)?;
         assert_eq!(value(reduced), parse(ctx, "0"));
+        Ok(())
+    });
+}
+
+#[test]
+fn hermite_preserves_both_parameter_and_coordinate_poles() {
+    use crate::engine::*;
+    with_ctx(|ctx| {
+        let real = ctx.registry().function("Reals").unwrap();
+        let domain = ctx.construct(real, &[])?;
+        let a = ctx.symbol(
+            "a",
+            SymbolOptions {
+                domain: Some(domain),
+                ..Default::default()
+            },
+        )?;
+        let x = ctx.symbol(
+            "x",
+            SymbolOptions {
+                domain: Some(domain),
+                ..Default::default()
+            },
+        )?;
+        let one = parse(ctx, "1");
+        let two = parse(ctx, "2");
+        let zero = parse(ctx, "0");
+        let minus_one = parse(ctx, "-1");
+        let ax = ctx.multiply(a, x)?;
+        let denominator = ctx.add(ax, a)?;
+        let input = ctx.multiply(
+            ctx.add(ctx.multiply(ax, x)?, ax)?,
+            ctx.power(denominator, minus_one)?,
+        )?;
+        let output = ctx.force(ctx.integrate(
+            input,
+            x,
+            IntegrateOptions {
+                method: IntegrateMethod::Hermite,
+                ..Default::default()
+            },
+        )?)?;
+        let at = |f, ap, xp| ctx.substitute(f, &[(a, ap), (x, xp)], Default::default());
+        for (ap, xp) in [(zero, two), (one, minus_one)] {
+            assert!(matches!(
+                at(input, ap, xp).unwrap_err().kind,
+                ErrorKind::Undefined { .. }
+            ));
+            assert!(matches!(
+                at(output, ap, xp).unwrap_err().kind,
+                ErrorKind::Undefined { .. }
+            ));
+        }
+        assert_eq!(at(output, one, two)?, two);
+        // The same contract applies without parameters.
+        let input = ctx.multiply(
+            ctx.add(ctx.power(x, two)?, minus_one)?,
+            ctx.power(ctx.add(x, minus_one)?, minus_one)?,
+        )?;
+        let primitive = ctx.force(ctx.integrate(
+            input,
+            x,
+            IntegrateOptions {
+                method: IntegrateMethod::Hermite,
+                ..Default::default()
+            },
+        )?)?;
+        assert!(matches!(
+            at(primitive, one, one).unwrap_err().kind,
+            ErrorKind::Undefined { .. }
+        ));
+        assert_eq!(at(primitive, one, two)?, parse(ctx, "4"));
         Ok(())
     });
 }
