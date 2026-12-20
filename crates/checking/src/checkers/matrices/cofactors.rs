@@ -47,7 +47,7 @@ fn check_one(
     let claim = || -> Result<Expr, Error> {
         let row = ctx.integer(verin_kernel::Integer::from_i64(row))?;
         let column = ctx.integer(verin_kernel::Integer::from_i64(column))?;
-        ctx.construct_builtin(BuiltinFunction::Tuple, &[matrix, row, column, result])
+        ctx.claim_call(BuiltinFunction::Tuple, &[matrix, row, column, result])
     };
     let outcome = check_at_points(ctx, &roots, |evaluator| {
         let run = evaluator.ctx.run();
@@ -92,7 +92,7 @@ pub(crate) fn check_cofactors(
     transposed: bool,
 ) -> Result<EvidenceLevel, Error> {
     let roots = [matrix, result];
-    let claim = || ctx.construct_builtin(BuiltinFunction::Tuple, &roots);
+    let claim = || ctx.claim_call(BuiltinFunction::Tuple, &roots);
     let outcome = check_at_points(ctx, &roots, |evaluator| {
         let run = evaluator.ctx.run();
         let a = take!(input_at(evaluator, matrix));

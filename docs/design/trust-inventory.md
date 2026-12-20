@@ -195,7 +195,7 @@ These are Rust interfaces rather than additional operation names.
 | `expand` | `polynomial::check_expand`, P I0 | `check_one`, `identity`, S | C polynomial; `expansion` |
 | `together` | `polynomial::check_together`, P I0 | `check_one`, guards and S | C rational; `expansion` |
 | `factor` | `check_factor`, P I0 + `factor_sound` | A+F; primitive content, powers, pair coverage | C supported primitive factors; I outside replay; `factorization` |
-| `cancel` | `check_cancel`, P I0 + `cancel_sound` | A+F; match presented numerator and denominator | C checked lowest terms; `gcd_cofactors` only claims the internal gcd |
+| `cancel` | `check_cancel`, P I0 + `cancel_sound` | A+F; match presented numerator and denominator | C checked lowest terms; `cancellation` checks the input and result as partial values |
 | `gcd` | `polynomial/gcd::replay`, P `gcd_cofactors_spec`, `gcd_of_identities`, `gcd_disjoint`, `gcd_relative` | A+F; `divide`, disjoint supports, `normalized`, `content::{denominator,integral,coprime_contents,gaussian_gcd,nearest,is_unit,leading}` and `ctx.compare` generator order; `coprime` refutation only | C Bézout/disjoint, I otherwise |
 | `degree` | `degree::check`, P `degree_spec` | A; `orders`, `shown_degree`, variable set and leading witness | C symbols; U/S hidden variable |
 | `pseudo_remainder` | `remainder::check`, P `pseudo_division_spec`, `short_pseudo_spec` | A; U `remainder` proposes quotient, `by_quotient` packs leading coefficient; S | C bounded division; N/I fallback |

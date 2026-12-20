@@ -189,10 +189,7 @@ pub fn step(ctx: &Ctx<'_>, s: &RecordedStep) -> Result<Value, Error> {
 pub fn check_recorded_step(ctx: &Ctx<'_>, step: &RecordedStep) -> Result<EvidenceLevel, Error> {
     match step {
         RecordedStep::Construction(step) => verin_checking::check_step(ctx, step),
-        RecordedStep::Operation(step) => match &step.certificate {
-            Some(certificate) => verin_checking::check_certificate(ctx, certificate),
-            None => Ok(EvidenceLevel::Unsupported),
-        },
+        RecordedStep::Operation(step) => verin_checking::check_operation_step(ctx, step),
     }
 }
 

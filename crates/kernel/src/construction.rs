@@ -31,7 +31,7 @@ pub(crate) struct Added {
     pub(crate) len: usize,
 }
 
-/// What one construction's rules cited and required, while recording.
+/// What one construction's rules cited, while recording.
 /// Behind a cell so a rule can cite while it borrows its arguments.
 pub(crate) type Cited = std::cell::RefCell<Citations>;
 
@@ -39,8 +39,6 @@ pub(crate) type Cited = std::cell::RefCell<Citations>;
 /// kernel unless its rules cite more than eight theorems.
 pub(crate) struct Citations {
     pub(crate) theorems: Theorems,
-    /// Conditions the rules required, in order.
-    pub(crate) required: Handles,
 }
 
 impl Default for Citations {
@@ -50,7 +48,6 @@ impl Default for Citations {
                 len: 0,
                 names: [const { RuleTheorem(Cow::Borrowed("")) }; INLINE_THEOREMS],
             },
-            required: Handles::with_capacity(0),
         }
     }
 }

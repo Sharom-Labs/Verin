@@ -120,7 +120,7 @@ verin_status verin_factor_lazy(verin_context* ctx, verin_expression expression, 
  *   expression (expression): The rational function to reduce.
  * Result (expression): an expression.
  * Claim (equivalence): The result is `c * p / q` with `p` and `q` coprime expanded polynomials, equal to `expression` wherever `expression` is defined, and guarded so it is undefined wherever `expression` is.
- * Certificate: gcd_cofactors, checked by polynomial_identity.
+ * Certificate: cancellation, checked by polynomial_identity.
  */
 typedef struct verin_cancel_options {
     size_t size; /* sizeof(verin_cancel_options), set by verin_cancel_options_init */
@@ -309,7 +309,7 @@ verin_status verin_is_in_ideal(verin_context* ctx, verin_expression expression, 
  *   variables (list[expression]): Every symbol of the polynomials, the first the largest in lexicographic order.
  * Result (bool): a bool.
  * Claim (zero_dimensional): The result is whether the polynomials have finitely many common zeros, and at least one, over an algebraic closure of the coefficients.
- * Certificate: groebner_basis, checked by buchberger_criterion.
+ * Certificate: zero_dimensional, checked by buchberger_criterion.
  */
 typedef struct verin_is_zero_dimensional_options {
     size_t size; /* sizeof(verin_is_zero_dimensional_options), set by verin_is_zero_dimensional_options_init */

@@ -25,7 +25,7 @@ pub use checkers::{
     check_certificate, check_claim, check_step, checked_operations, exact_simplification,
     first_refuted,
 };
-pub use recording::{Recording, record};
+pub use recording::{Recording, check_operation_step, record};
 pub use verin_format::RecordedStep;
 
 /// Registers the certificate kinds and the operations' checkers.

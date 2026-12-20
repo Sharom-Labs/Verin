@@ -55,7 +55,7 @@ pub(crate) fn record(
         return Ok(());
     };
     let (payload, cites) = payload(ctx, output, polynomial, selection)?;
-    let claim = ctx.construct_builtin(BuiltinFunction::Tuple, &payload)?;
+    let claim = ctx.claim_call(BuiltinFunction::Tuple, &payload)?;
     ctx.record(|| Step {
         operation,
         inputs: inputs.to_vec(),
@@ -112,19 +112,19 @@ fn payload(
             RootLocation::Complex(_) => complex = true,
         }
         let pair = [small(*factor as i64)?, small(*index as i64)?];
-        entries.push(ctx.construct_builtin(BuiltinFunction::Tuple, &pair)?);
+        entries.push(ctx.claim_call(BuiltinFunction::Tuple, &pair)?);
         boxes[*factor][*index] = Some(encode(ctx, location)?);
     }
     let mut payload = vec![
         lambda_of(ctx, polynomial)?,
         selection,
-        ctx.construct_builtin(BuiltinFunction::Tuple, &values)?,
-        ctx.construct_builtin(BuiltinFunction::Tuple, &entries)?,
+        ctx.claim_call(BuiltinFunction::Tuple, &values)?,
+        ctx.claim_call(BuiltinFunction::Tuple, &entries)?,
     ];
     for ((factor, multiplicity), boxes) in factorization.factors.iter().zip(boxes) {
         let mut parts = vec![lambda_of(ctx, factor)?, small(*multiplicity as i64)?];
         parts.extend(boxes.into_iter().flatten());
-        payload.push(ctx.construct_builtin(BuiltinFunction::Tuple, &parts)?);
+        payload.push(ctx.claim_call(BuiltinFunction::Tuple, &parts)?);
     }
     let mut cites = Vec::new();
     if order.distinct.windows(2).any(|pair| matches!((&pair[0].2, &pair[1].2),
@@ -222,5 +222,5 @@ fn encode(ctx: &Ctx<'_>, location: &RootLocation) -> Result<Expr, Error> {
             number(&area.imaginary_upper)?,
         ],
     };
-    ctx.construct_builtin(BuiltinFunction::Tuple, &parts)
+    ctx.claim_call(BuiltinFunction::Tuple, &parts)
 }

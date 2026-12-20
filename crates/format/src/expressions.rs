@@ -18,6 +18,7 @@
 //! | 8 | guarded | value node, count, condition nodes |
 //! | 9 | fresh symbol (opt-in) | invocation (16-byte LE), local index, decorations, optional domain node |
 //! | 10 | operator (opt-in) | optional name, formula node |
+//! | 11 | literal proof call | function, count, argument nodes (no rewriting) |
 //!
 //! A function is its name and decorations. Decorations are: count and
 //! marks over, count and marks under (one byte each, in `Mark` declaration
@@ -26,7 +27,8 @@
 //! symbols and operators require an enclosing format that opts in.
 
 use verin_kernel::{
-    Ctx, Decorations, Error, Expr, FreshOrigin, FunctionId, IdMap, Mark, NodeView, SymbolOptions,
+    BuiltinFunction, Ctx, Decorations, Error, Expr, FreshOrigin, FunctionId, IdMap, Mark, NodeView,
+    SymbolOptions,
 };
 
 use super::invalid;
@@ -128,8 +130,12 @@ impl<'c, 'w> ExpressionWriter<'c, 'w> {
                 function,
                 arguments,
             } => {
+                // The same heads also appear in ordinary expressions. An
+                // already-built call always has a literal reading; do not
+                // guess which nodes are proof containers from their children.
+                let literal = proof_head(function).is_some();
                 let arguments = self.numbers_of(arguments)?;
-                node.byte(6);
+                node.byte(if literal { 11 } else { 6 });
                 self.function(&mut node, function)?;
                 list(&mut node, &arguments);
             }
@@ -386,7 +392,33 @@ impl ExpressionReader {
                 };
                 ctx.restore_operator(name.as_deref(), self.expression(input)?)
             }
+            11 => {
+                let function = Self::function(ctx, input)?;
+                let head = proof_head(function)
+                    .ok_or_else(|| invalid("a literal call is not a proof container"))?;
+                ctx.claim_call(head, &self.expressions(input)?)
+            }
             tag => Err(invalid(format!("node tag {tag} is unknown"))),
         }
     }
+}
+
+fn proof_head(function: FunctionId) -> Option<BuiltinFunction> {
+    [
+        BuiltinFunction::Equal,
+        BuiltinFunction::NotEqual,
+        BuiltinFunction::Less,
+        BuiltinFunction::LessOrEqual,
+        BuiltinFunction::Greater,
+        BuiltinFunction::GreaterOrEqual,
+        BuiltinFunction::Element,
+        BuiltinFunction::Implies,
+        BuiltinFunction::ForAll,
+        BuiltinFunction::And,
+        BuiltinFunction::Tuple,
+        BuiltinFunction::True,
+        BuiltinFunction::False,
+    ]
+    .into_iter()
+    .find(|head| head.id() == function)
 }

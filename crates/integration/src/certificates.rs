@@ -25,9 +25,9 @@ pub(crate) fn record(
     ) else {
         return Ok(());
     };
-    let tuple = |items: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, items);
+    let tuple = |items: &[Expr]| ctx.claim_call(BuiltinFunction::Tuple, items);
     let mut payload = vec![integrand, variable, result];
-    let claim = tuple(&payload)?;
+    let claim = ctx.claim_call(BuiltinFunction::Tuple, &payload)?;
     // Tuples lift guards. Encode each step value with its own conditions so
     // a parent's guard is not accidentally used at a substituted coordinate.
     let pack = |e| match ctx.view(e)? {
@@ -151,7 +151,7 @@ pub(crate) fn negative(
         ctx.operation("integrate"),
         ctx.registry().certificate_kind("not_elementary"),
     ) {
-        let claim = ctx.construct_builtin(BuiltinFunction::Tuple, &payload[..2])?;
+        let claim = ctx.claim_call(BuiltinFunction::Tuple, &[payload[0], payload[1], result])?;
         ctx.record(|| Step {
             operation,
             inputs: inputs.to_vec(),

@@ -197,7 +197,7 @@ fn normalized(
 }
 
 fn refuted(ctx: &Ctx<'_>, a: Expr, b: Expr, g: Expr, why: &str) -> Result<Error, Error> {
-    let claim = ctx.construct_builtin(BuiltinFunction::Tuple, &[a, b, g])?;
+    let claim = ctx.claim_call(BuiltinFunction::Tuple, &[a, b, g])?;
     Ok(Error::new(
         ErrorKind::ClaimRefuted {
             claim,

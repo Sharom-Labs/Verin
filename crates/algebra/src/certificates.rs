@@ -18,11 +18,11 @@ pub(crate) fn record(
         return Ok(());
     }
     let claim = match inputs {
-        [input] => ctx.construct_builtin(BuiltinFunction::Equal, &[*input, output])?,
+        [input] => ctx.claim_call(BuiltinFunction::Equal, &[*input, output])?,
         _ => {
             let mut items = inputs.to_vec();
             items.push(output);
-            ctx.construct_builtin(BuiltinFunction::Tuple, &items)?
+            ctx.claim_call(BuiltinFunction::Tuple, &items)?
         }
     };
     let inputs: Vec<Value> = inputs.iter().map(|&e| Value::Expr(e)).collect();
@@ -49,9 +49,9 @@ pub(crate) fn record_step(
     payload: Vec<Expr>,
 ) -> Result<(), Error> {
     // Only the complete rational basis payload has the cofactor rows.
-    // The dimension operation cites the basis subclaim, not a dimension theorem.
+    // Dimension uses this basis, but cites no theorem for the dimension rule itself.
     let rules: &[&str] = match kind {
-        "groebner_basis" if payload.len() == 6 => &[
+        "groebner_basis" | "zero_dimensional" if payload.len() == 6 => &[
             "Verin.Rules.buchbergerCriterion",
             "Verin.Rules.groebnerBasisCertificate",
         ],

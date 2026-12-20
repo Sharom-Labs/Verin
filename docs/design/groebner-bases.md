@@ -114,8 +114,10 @@ checker `buchberger_criterion`:
 | `polynomial_reduction` | `[expression, tuple(polynomials), tuple(variables), order code, modulus, remainder, tuple(quotients)]` |
 | `ideal_membership` | `[expression, tuple(polynomials), tuple(variables), order code, tuple(basis), tuple(tuple(cofactors)...), remainder, tuple(quotients)]` |
 
-`is_zero_dimensional` records a `groebner_basis` certificate of its graded
-reverse lexicographic basis.
+`is_zero_dimensional` records a `zero_dimensional` certificate with the
+same basis payload as `groebner_basis`. Its claim also states the returned
+boolean, checked from the basis's leading monomials. `ideal_membership`
+likewise binds its returned boolean to the remainder's vanishing.
 
 The checker reads every expression with its own reference arithmetic
 (Gaussian-rational terms, its own order comparison written from the

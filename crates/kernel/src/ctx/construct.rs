@@ -191,8 +191,7 @@ impl<'w> Ctx<'w> {
             &mut run,
         )?;
         let lifted = guards.len();
-        // Recording only: the theorems rules cite and the conditions they
-        // require.
+        // Recording only: the theorems rules cite.
         let cited_cell: Cited;
         let cited = if self.recording() {
             cited_cell = Cited::default();
@@ -236,14 +235,11 @@ impl<'w> Ctx<'w> {
             if reuse && construction.guards.is_empty() {
                 settle = SETTLED;
             }
-            if let Some(cited) = cited {
-                let mut cited = cited.borrow_mut();
-                cited
-                    .required
-                    .extend_from_slice(construction.guards.as_slice());
-                if settle == SETTLED && cited.theorems.as_slice().len() == before {
-                    settle = QUIET;
-                }
+            if let Some(cited) = cited
+                && settle == SETTLED
+                && cited.borrow().theorems.as_slice().len() == before
+            {
+                settle = QUIET;
             }
             guards.extend_from_slice(construction.guards.as_slice());
             match outcome {
@@ -278,14 +274,24 @@ impl<'w> Ctx<'w> {
                 }
             }
         };
-        if let Some(cited) = cited {
-            let cited = cited.borrow();
-            if !cited.theorems.as_slice().is_empty() {
-                self.record_cited(function, input.arguments, result, &cited)?;
+        let record = |output| {
+            if let Some(cited) = cited {
+                let cited = cited.borrow();
+                if !cited.theorems.as_slice().is_empty() {
+                    self.record_cited(
+                        function,
+                        input.arguments,
+                        output,
+                        &cited,
+                        properties.keeps_argument_guards,
+                    )?;
+                }
             }
-        }
+            Ok::<_, Error>(())
+        };
         if guards.is_empty() {
             // A guarded result is already in normal form.
+            record(result)?;
             return Ok((result, kind));
         }
         if lifted != 0
@@ -296,17 +302,25 @@ impl<'w> Ctx<'w> {
                 &guards.as_slice()[..lifted],
             )?
         {
+            record(rebuilt)?;
             return Ok((rebuilt, None));
         }
-        match self.guarded_marked(result, guards.as_slice())? {
-            (guarded, true) => Ok((guarded, Some(NodeKind::Guarded))),
-            // Every condition was the constant true: the bare value.
-            (bare, false) => Ok((bare, if bare == result { kind } else { None })),
-        }
+        let (output, marked) = self.guarded_marked(result, guards.as_slice())?;
+        record(output)?;
+        Ok((
+            output,
+            if marked {
+                Some(NodeKind::Guarded)
+            } else if output == result {
+                kind
+            } else {
+                None
+            },
+        ))
     }
 
-    /// Records a construction whose rule cited theorems: the arguments as
-    /// given (guards stripped), the result, and what the rule required.
+    /// The step records the actual output. Only input guards may become
+    /// premises, and only for a strict head that lifts its argument guards.
     #[cold]
     #[inline(never)]
     fn record_cited(
@@ -315,20 +329,30 @@ impl<'w> Ctx<'w> {
         given: &[Expr],
         output: Expr,
         cited: &Citations,
+        keeps_guards: bool,
     ) -> Result<(), Error> {
         let mut arguments = Handles::with_capacity(given.len());
+        let mut conditions = Vec::new();
         for &argument in given {
             arguments.push(match self.view(argument)? {
-                NodeView::Guarded { value, .. } => value,
+                NodeView::Guarded {
+                    value,
+                    conditions: input,
+                } if !keeps_guards => {
+                    conditions.extend_from_slice(input);
+                    value
+                }
                 _ => argument,
             });
         }
+        conditions.sort_unstable_by(|a, b| self.compare(*a, *b));
+        conditions.dedup();
         let assumed = self.assumed_given();
         self.record_construction(&ConstructionRecord {
             function,
             arguments: arguments.as_slice(),
             output,
-            conditions: cited.required.as_slice(),
+            conditions: &conditions,
             assumed: &assumed,
             theorems: cited.theorems.as_slice(),
         });
@@ -598,6 +622,45 @@ impl<'w> Ctx<'w> {
         }
     }
 
+    /// Interns a proof statement or payload container without construction.
+    /// In particular, guarded operands must remain operands, not premises.
+    /// The call is not marked settled for ordinary expression construction.
+    #[doc(hidden)]
+    pub fn claim_call(&self, head: BuiltinFunction, arguments: &[Expr]) -> Result<Expr, Error> {
+        if !matches!(
+            (head, arguments.len()),
+            (
+                BuiltinFunction::Equal
+                    | BuiltinFunction::NotEqual
+                    | BuiltinFunction::Less
+                    | BuiltinFunction::LessOrEqual
+                    | BuiltinFunction::Greater
+                    | BuiltinFunction::GreaterOrEqual
+                    | BuiltinFunction::Element
+                    | BuiltinFunction::Implies,
+                2,
+            ) | (BuiltinFunction::And | BuiltinFunction::Tuple, _)
+                | (BuiltinFunction::ForAll, 2..)
+                | (BuiltinFunction::True | BuiltinFunction::False, 0)
+        ) {
+            return Err(Error::new(
+                ErrorKind::Internal,
+                "invalid proof statement head or arity",
+            ));
+        }
+        self.check()?;
+        let function = head.id();
+        let entry = self.registered_entry(function)?;
+        let input = Input {
+            arguments,
+            prefix: entry.call_prefix,
+            lookup: None,
+        };
+        let mut kept = Handles::with_capacity(arguments.len());
+        kept.extend_from_slice(arguments);
+        self.intern_call(function, &entry.descriptor, kept, &input, UNSETTLED)
+    }
+
     fn intern_call(
         &self,
         function: FunctionId,
@@ -728,6 +791,12 @@ impl<'w> Ctx<'w> {
         };
         match self.view(e)? {
             NodeView::Slot(index) => Ok(arguments.get(index as usize).copied().unwrap_or(e)),
+            NodeView::Call {
+                function,
+                arguments: items,
+            } if function == BuiltinFunction::Piecewise.id() => {
+                self.rebuild_piecewise(e, items, |item| self.substitute_slots(item, arguments))
+            }
             NodeView::Call {
                 function,
                 arguments: items,

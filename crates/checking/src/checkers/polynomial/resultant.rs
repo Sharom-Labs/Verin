@@ -54,7 +54,7 @@ pub(crate) fn check_resultant_payload(
     ctx: &Ctx<'_>,
     payload: &[Expr],
 ) -> Result<EvidenceLevel, Error> {
-    let claim = || ctx.construct_builtin(BuiltinFunction::Tuple, payload);
+    let claim = || ctx.claim_call(BuiltinFunction::Tuple, payload);
     match *payload {
         [a, b, variable, result] => resultant(ctx, a, b, variable, result, claim),
         _ => Ok(EvidenceLevel::Failed),
@@ -65,7 +65,7 @@ pub(crate) fn check_discriminant_payload(
     ctx: &Ctx<'_>,
     payload: &[Expr],
 ) -> Result<EvidenceLevel, Error> {
-    let claim = || ctx.construct_builtin(BuiltinFunction::Tuple, payload);
+    let claim = || ctx.claim_call(BuiltinFunction::Tuple, payload);
     match *payload {
         [f, variable, result] => discriminant(ctx, f, variable, result, claim),
         _ => Ok(EvidenceLevel::Failed),

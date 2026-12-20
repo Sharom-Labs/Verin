@@ -204,7 +204,7 @@ fn a_recorded_factorization_multiplies_back() {
 }
 
 #[test]
-fn a_recorded_cancellation_carries_its_cofactors() {
+fn a_recorded_cancellation_preserves_values_and_poles() {
     assert_certificate_proved(|ctx| cancel(ctx, parse(ctx, "(x**2-1)/(x**2+2*x+1)")));
 }
 
@@ -454,6 +454,39 @@ fn varied_eliminants_are_checked() {
                 let found = level(ctx, "discriminant", &inputs, &output)?;
                 assert_eq!(found, expected, "discriminant({a})");
             }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn a_gcd_certificate_does_not_certify_a_wrong_cancellation() {
+    with_checked_ctx(|ctx| {
+        let input = parse(ctx, "(x**2 - 1)/(x - 1)");
+        let (common, gcd_recording) =
+            record(ctx, |ctx| gcd(ctx, parse(ctx, "x**2-1"), parse(ctx, "x-1")));
+        let gcd_certificate = gcd_recording.certificate(ctx, common?)?;
+        let positive = parse(ctx, "x > 1");
+        let ordinary = parse(ctx, "x+1");
+        for output in [
+            parse(ctx, "x+2"),
+            ordinary,
+            ctx.guarded(ordinary, &[positive])?,
+        ] {
+            let (_, recording) = record(ctx, |ctx| {
+                ctx.record(|| Step {
+                    operation: ctx.operation("cancel").unwrap(),
+                    inputs: vec![Value::Expr(input)],
+                    output: Value::Expr(output),
+                    rule: None,
+                    certificate: Some(gcd_certificate.clone()),
+                });
+            });
+            let error = recording.certify(ctx, output).unwrap_err();
+            assert!(
+                matches!(error.kind, ErrorKind::ClaimRefuted { .. }),
+                "{error:?}"
+            );
         }
         Ok(())
     });

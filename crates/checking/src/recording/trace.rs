@@ -1,8 +1,8 @@
 //! Finding the steps behind a result, by search.
 
 use verin_kernel::{
-    Certificate, ConstructionStep, Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdSet, NodeView,
-    Value,
+    BuiltinFunction, Certificate, ConstructionStep, Ctx, Error, ErrorKind, EvidenceLevel, Expr,
+    IdSet, NodeView, Step, Value,
 };
 
 use super::{RecordedStep, Recording};
@@ -52,6 +52,132 @@ fn mentions(value: &Value, found: &IdSet<Expr>) -> bool {
     }
 }
 
+/// An operation's diagnostic tuple must contain the actual result in
+/// its designated output position, not merely mention it as an input or
+/// intermediate. The kind's checker independently binds this tuple to its proof.
+fn certificate_binds_result(
+    ctx: &Ctx<'_>,
+    operation: &str,
+    certificate: &Certificate,
+    output: &Value,
+) -> Result<bool, Error> {
+    let Some(kind) = ctx.registry().certificate_kind_descriptor(certificate.kind) else {
+        return Ok(false);
+    };
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(certificate.claim)?
+    else {
+        return Ok(false);
+    };
+    if function != BuiltinFunction::Tuple.id() {
+        return Ok(false);
+    }
+    let index = match (operation, kind.name.as_str()) {
+        ("gcd", "gcd_cofactors")
+        | ("discriminant", "discriminant")
+        | ("integrate", "antiderivative" | "not_elementary")
+        | ("solve", "solution_set")
+        | ("minimal_polynomial" | "to_root", "algebraic_value")
+        | ("jacobian", "jacobian")
+        | ("characteristic_polynomial", "characteristic_polynomial")
+        | ("matrix_power", "matrix_power")
+        | ("linear_solve", "linear_solution")
+        | ("degree", "degree")
+        | ("groebner_basis", "groebner_basis")
+        | ("is_zero_dimensional", "zero_dimensional")
+        | ("all_roots" | "real_roots", "root_isolation") => 2,
+        ("resultant", "resultant")
+        | ("pseudo_remainder", "pseudo_division")
+        | ("reduce", "polynomial_reduction")
+        | ("derivative", "derivative")
+        | ("cofactor", "cofactor")
+        | ("subresultants", "subresultant_sequence") => 3,
+        ("limit", "limit") | ("is_in_ideal", "ideal_membership") => 4,
+        ("series_expansion", "series_expansion") => 5,
+        ("determinant", "determinant")
+        | ("inverse", "inverse")
+        | ("row_reduce", "row_reduction")
+        | ("echelon_form", "echelon_form")
+        | ("adjugate", "adjugate")
+        | ("cofactor_matrix", "cofactor_matrix")
+        | ("is_nilpotent", "is_nilpotent") => 1,
+        ("root_of", "root_isolation") => {
+            let (Some(&roots), Value::Expr(result)) = (arguments.get(2), output) else {
+                return Ok(false);
+            };
+            return Ok(
+                matches!(ctx.view(roots)?, NodeView::Call { function, arguments: &[root] }
+                if function == BuiltinFunction::Tuple.id() && root == *result),
+            );
+        }
+        _ => return Ok(false),
+    };
+    match arguments.get(index) {
+        Some(&field) => matches_output(ctx, field, output),
+        None => Ok(false),
+    }
+}
+
+/// Compare a diagnostic field with the returned value without constructing
+/// a new expression from it (in particular without moving its guards).
+fn matches_output(ctx: &Ctx<'_>, expression: Expr, output: &Value) -> Result<bool, Error> {
+    if let Value::Expr(result) = output {
+        return Ok(expression == *result);
+    }
+    Ok(match (ctx.view(expression)?, output) {
+        (NodeView::Integer(claimed), Value::Integer(actual)) => claimed == actual,
+        (
+            NodeView::Call {
+                function,
+                arguments: &[],
+            },
+            Value::Bool(value),
+        ) => {
+            function
+                == if *value {
+                    BuiltinFunction::True
+                } else {
+                    BuiltinFunction::False
+                }
+                .id()
+        }
+        (
+            NodeView::Call {
+                function,
+                arguments,
+            },
+            Value::List(items),
+        ) if function == BuiltinFunction::Tuple.id() && arguments.len() == items.len() => {
+            for (&expression, value) in arguments.iter().zip(items) {
+                if !matches_output(ctx, expression, value)? {
+                    return Ok(false);
+                }
+            }
+            true
+        }
+        _ => false,
+    })
+}
+
+/// Checks a recorded operation only when its certificate is about the value
+/// it actually returned, not about an internal witness or a different output.
+pub fn check_operation_step(ctx: &Ctx<'_>, step: &Step) -> Result<EvidenceLevel, Error> {
+    let Some(certificate) = &step.certificate else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let name = ctx.registry().operation_name(step.operation);
+    let bound = match claim(ctx, name, &step.inputs, &step.output) {
+        Ok(expected) => expected == certificate.claim,
+        Err(_) => certificate_binds_result(ctx, name, certificate, &step.output)?,
+    };
+    if !bound {
+        return Ok(EvidenceLevel::Unsupported);
+    }
+    check_certificate(ctx, certificate)
+}
+
 impl Recording {
     /// The steps that built `result`, in recorded order, found by search
     /// backward from it: a step belongs if its output is part of `result`
@@ -64,7 +190,7 @@ impl Recording {
     }
 
     /// The certificate for the last recorded operation call that returned
-    /// `result`: the call's own certificate when it recorded one (an
+    /// `result`: the call's own certificate when it states its result (an
     /// expansion, a factorization, gcd cofactors), otherwise a
     /// `rewrite_chain` certificate of its claim and the construction steps
     /// in the call's trace.
@@ -102,11 +228,18 @@ impl Recording {
             }
             _ => None,
         });
-        if let Some(certificate) = own {
-            return Ok(certificate.clone());
-        }
         let operation = ctx.registry().operation_name(call.operation);
-        let claim = claim(ctx, operation, &call.inputs, &call.output)?;
+        let rewrite = claim(ctx, operation, &call.inputs, &call.output);
+        if let Some(certificate) = own {
+            if let Ok(expected) = rewrite {
+                if certificate.claim == expected {
+                    return Ok(certificate.clone());
+                }
+            } else if certificate_binds_result(ctx, operation, certificate, &output)? {
+                return Ok(certificate.clone());
+            }
+        }
+        let claim = rewrite?;
         let constructions: Vec<ConstructionStep> = trace_before(ctx, &steps, index, result)?
             .into_iter()
             .filter_map(|step| match step {
