@@ -466,6 +466,16 @@ fn many_variable_determinants_commute_with_specialization() {
         rows[2][4] = ctx.multiply(rows[2][4], i)?;
         rows[4][5] = ctx.add(rows[4][5], symbols[3][2])?;
         let symbolic = determinant(ctx, ctx.matrix(&rows, MatrixOptions::default())?)?;
+        let mut swapped = rows.clone();
+        swapped.swap(1, 4);
+        let reversed = determinant(ctx, ctx.matrix(&swapped, MatrixOptions::default())?)?;
+        assert_eq!(
+            residual(ctx, reversed, ctx.multiply(integer(ctx, -1), symbolic)?)?,
+            "0"
+        );
+        swapped[4] = swapped[1].clone();
+        let with_duplicate = determinant(ctx, ctx.matrix(&swapped, MatrixOptions::default())?)?;
+        assert_eq!(with_duplicate, integer(ctx, 0));
         let mut random = Random(0xcafe_f00d);
         for _ in 0..3 {
             let point: Vec<_> = symbols

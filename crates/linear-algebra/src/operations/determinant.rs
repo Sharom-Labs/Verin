@@ -1,5 +1,6 @@
 //! `determinant`: Bareiss over the integers for numbers-only matrices
-//! (rows cleared of denominators), Berkowitz on expressions otherwise.
+//! (rows cleared of denominators), exact polynomial arithmetic for
+//! readable entries, and Berkowitz for the remaining expressions.
 //! The result is expanded; the matrix's guards carry over.
 
 use verin_kernel::{Ctx, Error, Expr, Value};
