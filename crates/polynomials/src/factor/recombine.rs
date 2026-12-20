@@ -157,6 +157,49 @@ pub(super) fn split(
     )
 }
 
+// A completely split image may come from a product of rational linear
+// factors. Try all singleton lifts once before any subset search. Short
+// precision is only a reconstruction guess: accept a complete split only
+// if every division succeeds, and publish no progress on a failed guess.
+fn trial_linear_factors(
+    input: &IntegerPolynomial,
+    factors: &[ModularPolynomial],
+    possible: &[bool],
+    run: &Run,
+    progress: &mut Option<&mut super::Progress<'_>>,
+) -> Result<Option<Vec<Piece>>, PolynomialError> {
+    if !(8..=128).contains(&factors.len()) || input.degree() != Some(factors.len()) || !possible[1]
+    {
+        return Ok(None);
+    }
+    let bound = Integer::from_u64(1 << 20);
+    let (modulus, leaves) = lift::lift_above(input, factors, &bound, run)?;
+    let mut search = Search {
+        modulus,
+        possible,
+        leaves,
+        remaining: input.clone(),
+    };
+    let mut pieces = Vec::with_capacity(factors.len());
+    let mut checkpoints = Vec::new();
+    while search.leaves.len() > 1 {
+        let Some(factor) = search.extract(&[search.leaves.len() - 1], run)? else {
+            return Ok(None);
+        };
+        if progress.is_some() {
+            checkpoints.push(search.remaining.clone());
+        }
+        pieces.push((factor, IrreducibilityEvidence::Linear));
+    }
+    if let Some(report) = progress.as_mut() {
+        for ((factor, _), rest) in pieces.iter().zip(&checkpoints) {
+            report(factor, rest)?;
+        }
+    }
+    pieces.push((search.remaining, IrreducibilityEvidence::Linear));
+    Ok(Some(pieces))
+}
+
 // Try a small lift before constructing a lift large enough to exclude every
 // subset. A successful division proves a split but not irreducibility: use
 // the corresponding subsets of the original reduction to finish each side.
@@ -232,6 +275,9 @@ fn split_with_reduction(
     let prime = factors[0].modulus().value();
     if factors.len() == 1 {
         return Ok(vec![(input, evidence(prime, 1, primes))]);
+    }
+    if let Some(pieces) = trial_linear_factors(&input, factors, possible, run, &mut progress)? {
+        return Ok(pieces);
     }
     if let Some(TrialSplit {
         left,
