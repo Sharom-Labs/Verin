@@ -66,3 +66,16 @@ fn a_new_guard_reaches_the_accumulator_without_leaking_outside_the_sum() {
         Ok(())
     });
 }
+
+#[test]
+fn a_lifted_guard_reaches_an_argument_of_a_symbolic_call() {
+    with_ctx(|ctx| {
+        let t = symbol(ctx, "t");
+        let f = symbol(ctx, "f");
+        let root = root_of_square(ctx, t)?;
+        let guard = relation(ctx, BuiltinFunction::GreaterOrEqual, t, int(ctx, 0));
+        let actual = ctx.apply(f, &[assume(ctx, root, guard)?, root])?;
+        assert_eq!(actual, ctx.guarded(ctx.apply(f, &[t, t])?, &[guard])?);
+        Ok(())
+    });
+}

@@ -1,12 +1,12 @@
 //! Cheap construction under the guards already lifted by a strict call.
 
-use verin_kernel::{Ctx, Error, Expr, FunctionId, IdSet, NodeView};
+use verin_kernel::{Ctx, Error, Expr, GuardRewriteHead, IdSet, NodeView};
 
 use super::{Known, Rebuild, conjuncts, implied_facts};
 
 pub(super) fn rewrite(
     ctx: &Ctx<'_>,
-    function: FunctionId,
+    head: GuardRewriteHead,
     arguments: &[Expr],
     guards: &[Expr],
 ) -> Result<Option<Expr>, Error> {
@@ -42,7 +42,10 @@ pub(super) fn rewrite(
             };
             rewritten.push(value);
         }
-        scoped.construct(function, &rewritten)
+        match head {
+            GuardRewriteHead::Call(function) => scoped.construct(function, &rewritten),
+            GuardRewriteHead::Apply(head) => scoped.apply(head, &rewritten),
+        }
     })?;
     if !matches!(ctx.view(result)?, NodeView::Guarded { .. }) {
         ctx.remember_guard_rewrite(guards, result, result);

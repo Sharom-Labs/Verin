@@ -1,19 +1,18 @@
 use crate::handles::Handles;
 use crate::node::Node;
 use crate::workspace::guard_memo::GuardMemo;
-use crate::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Facts, FunctionId, FunctionProperties};
+use crate::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Facts, GuardRewriteHead};
 
 impl<'w> Ctx<'w> {
     #[cold]
     #[inline(never)]
     pub(crate) fn rewrite_guarded_call(
         &self,
-        function: FunctionId,
-        properties: &FunctionProperties,
+        head: GuardRewriteHead,
         args: &[Expr],
         guards: &[Expr],
     ) -> Result<Option<Expr>, Error> {
-        if self.assumed.is_some() || properties.holds_arguments || args.len() < 2 {
+        if self.assumed.is_some() || args.len() < 2 {
             return Ok(None);
         }
         let Some(rewrite) = self.registry().guard_rewrite else {
@@ -31,7 +30,7 @@ impl<'w> Ctx<'w> {
             }
         }
         sorted.truncate(unique);
-        rewrite(self, function, args, sorted.as_slice())
+        rewrite(self, head, args, sorted.as_slice())
     }
 
     /// A cheap sibling rebuild already performed under these conditions.

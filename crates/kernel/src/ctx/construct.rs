@@ -4,8 +4,8 @@ use crate::node::Node;
 use crate::store::{QUIET, SETTLED, UNSETTLED};
 use crate::{
     BuiltinFunction, Commutativity, Construction, ConstructionRecord, Ctx, Error, ErrorKind, Expr,
-    FactBits, Facts, FunctionDescriptor, FunctionId, FunctionProperties, Identity, NodeKind,
-    NodeView, RuleOutcome,
+    FactBits, Facts, FunctionDescriptor, FunctionId, FunctionProperties, GuardRewriteHead,
+    Identity, NodeKind, NodeView, RuleOutcome,
 };
 
 /// A rule that keeps asking to rebuild is a bug: stop after this many.
@@ -119,9 +119,9 @@ impl<'w> Ctx<'w> {
             &mut run,
         )?;
         if !guards.is_empty()
+            && !properties.holds_arguments
             && let Some(rebuilt) = self.rewrite_guarded_call(
-                function,
-                &properties,
+                GuardRewriteHead::Call(function),
                 input.arguments,
                 guards.as_slice(),
             )?
@@ -585,7 +585,8 @@ impl<'w> Ctx<'w> {
             let result = self.construct(function, arguments)?;
             return self.guarded(result, guards.as_slice());
         }
-        let arguments = self.strip_guards(arguments, &mut guards)?;
+        let given = arguments;
+        let arguments = self.strip_guards(given, &mut guards)?;
         let result = match self.view(head)? {
             NodeView::Operator { formula, .. } => self.apply_operator(formula, &arguments)?,
             NodeView::Lambda { arity, body } => {
@@ -603,6 +604,15 @@ impl<'w> Ctx<'w> {
                 self.substitute_slots(body, &arguments)?
             }
             _ => {
+                if !guards.is_empty()
+                    && let Some(rebuilt) = self.rewrite_guarded_call(
+                        GuardRewriteHead::Apply(head),
+                        given,
+                        guards.as_slice(),
+                    )?
+                {
+                    return Ok(rebuilt);
+                }
                 let node = Node::Apply {
                     head,
                     arguments: arguments.into_boxed_slice(),
