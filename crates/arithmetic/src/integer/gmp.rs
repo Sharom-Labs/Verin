@@ -37,9 +37,13 @@ fn native_allowed(run: Option<&Run>) -> bool {
     })
 }
 
+pub(super) fn accepts_product(short: usize, long: usize, run: Option<&Run>) -> bool {
+    short >= MIN_LIMBS && long <= MAX_LIMBS && native_allowed(run)
+}
+
 pub(super) fn multiply(a: &[u64], b: &[u64], run: Option<&Run>) -> Result<Vec<u64>, Interrupt> {
     let (long, short) = if a.len() >= b.len() { (a, b) } else { (b, a) };
-    if short.len() < MIN_LIMBS || long.len() > MAX_LIMBS || !native_allowed(run) {
+    if !accepts_product(short.len(), long.len(), run) {
         return magnitude::multiply(a, b, run);
     }
     checkpoint(run)?;
