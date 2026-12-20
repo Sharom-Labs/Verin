@@ -7,8 +7,9 @@
 //! then symbols (generators are sorted already), then calls by function
 //! name, then arguments; so a product's factors are its plain symbols by
 //! index, then its powers `x_i**k` by index and exponent, and products
-//! compare by coefficient, then factor by factor. A wrong prediction costs
-//! only time: construction still sorts.
+//! compare by coefficient, then factor by factor. General construction
+//! sorts again; the kernel's canonical polynomial capability can skip that
+//! sort when standard scalar rules and finite symbol generators are known.
 
 use std::cmp::Ordering;
 
@@ -106,6 +107,12 @@ impl<'a, 'w> Builder<'a, 'w> {
         } else {
             None
         };
+        if polynomial.terms().len() >= 1024
+            && let Some(calls) = &canonical
+            && let Some(sum) = self.compact_integer(polynomial, calls)?
+        {
+            return Ok(sum);
+        }
         let mut terms = Vec::with_capacity(polynomial.terms().len());
         for (monomial, coefficient) in polynomial.terms() {
             let coefficient = if *scale == Rational::ONE {
@@ -127,6 +134,67 @@ impl<'a, 'w> Builder<'a, 'w> {
         self.sum(terms, canonical.as_ref())
     }
 
+    /// Sort wide integer sums without following coefficient or monomial pointers.
+    fn compact_integer(
+        &mut self,
+        polynomial: &IntegerPolynomial,
+        calls: &CanonicalPolynomialCalls<'_, 'w>,
+    ) -> Result<Option<Expr>, Error> {
+        // Decline before interning any terms, so a late outlier cannot make
+        // the general builder repeat earlier construction work.
+        if self.generators.count() > 7 {
+            return Ok(None);
+        }
+        for chunk in polynomial.terms().chunks(4096) {
+            self.ctx.check()?;
+            if chunk.iter().any(|(monomial, coefficient)| {
+                coefficient.to_i128().is_none()
+                    || monomial.exponents().iter().any(|&power| power >= 1 << 12)
+            }) {
+                return Ok(None);
+            }
+        }
+        let mut constant = None;
+        let mut lone = Vec::new();
+        let mut weighted = Vec::new();
+        let mut unweighted = Vec::new();
+        for (monomial, coefficient) in polynomial.terms() {
+            let number = coefficient.to_i128().expect("checked coefficient width");
+            let key = pack_factor_order(monomial).expect("checked exponent widths");
+            let coefficient = if number == 1 {
+                None
+            } else {
+                Some(self.ctx.integer(coefficient.clone())?)
+            };
+            let (class, expression) = self.term_expression(monomial, coefficient, Some(calls))?;
+            match class {
+                0 => constant = Some(expression),
+                1 => lone.push((key, expression)),
+                _ if coefficient.is_some() => weighted.push((number, key, expression)),
+                _ => unweighted.push((key, expression)),
+            }
+        }
+        // All products follow numbers and plain symbols. A lone power's
+        // place relative to the products depends only on the two heads.
+        let product = weighted
+            .first()
+            .map(|t| t.2)
+            .or_else(|| unweighted.first().map(|t| t.1));
+        lone.sort_unstable_by_key(|t| t.0);
+        weighted.sort_unstable_by_key(|t| (t.0, t.1));
+        unweighted.sort_unstable_by_key(|t| t.0);
+        let middle = lone.partition_point(|&(_, expr)| {
+            product.is_none_or(|p| self.ctx.compare(expr, p) == Ordering::Less)
+        });
+        let mut expressions = Vec::with_capacity(polynomial.terms().len());
+        expressions.extend(constant);
+        expressions.extend(lone[..middle].iter().map(|t| t.1));
+        expressions.extend(weighted.into_iter().map(|t| t.2));
+        expressions.extend(unweighted.into_iter().map(|t| t.1));
+        expressions.extend(lone[middle..].iter().map(|t| t.1));
+        calls.call(BuiltinFunction::Add, &expressions).map(Some)
+    }
+
     /// `coefficient * monomial`, its factors in predicted order.
     fn term<'p>(
         &mut self,
@@ -134,6 +202,30 @@ impl<'a, 'w> Builder<'a, 'w> {
         coefficient: Option<Expr>,
         canonical: Option<&CanonicalPolynomialCalls<'_, 'w>>,
     ) -> Result<Term<'p, 'w>, Error> {
+        let (class, expression) = self.term_expression(monomial, coefficient, canonical)?;
+        Ok(Term {
+            class,
+            coefficient,
+            integer_coefficient: match coefficient.map(|c| self.ctx.view(c)).transpose()? {
+                Some(NodeView::Integer(c)) => Some(c),
+                _ => None,
+            },
+            factors_key: if self.symbols {
+                pack_factor_order(monomial)
+            } else {
+                None
+            },
+            monomial,
+            expression,
+        })
+    }
+
+    fn term_expression(
+        &mut self,
+        monomial: &Monomial,
+        coefficient: Option<Expr>,
+        canonical: Option<&CanonicalPolynomialCalls<'_, 'w>>,
+    ) -> Result<(u8, Expr), Error> {
         self.ctx.check()?;
         let exponents = monomial.exponents();
         let mut local = [Expr::from_bits(0); 8];
@@ -176,24 +268,11 @@ impl<'a, 'w> Builder<'a, 'w> {
             (None, 1) => 1,
             _ => 2,
         };
-        Ok(Term {
-            class,
-            coefficient,
-            integer_coefficient: match coefficient.map(|c| self.ctx.view(c)).transpose()? {
-                Some(NodeView::Integer(c)) => Some(c),
-                _ => None,
-            },
-            factors_key: if self.symbols {
-                pack_factor_order(monomial)
-            } else {
-                None
-            },
-            monomial,
-            expression: match canonical {
-                Some(calls) if len > 1 => calls.call(BuiltinFunction::Multiply, &factors[..len])?,
-                _ => product(self.ctx, &factors[..len])?,
-            },
-        })
+        let expression = match canonical {
+            Some(calls) if len > 1 => calls.call(BuiltinFunction::Multiply, &factors[..len])?,
+            _ => product(self.ctx, &factors[..len])?,
+        };
+        Ok((class, expression))
     }
 
     /// `x_index ** exponent`, built once.
