@@ -137,3 +137,80 @@ workloads. The follow-up 72-pairing corpus sweep at the original one-second
 budget also checked every value against the stored references, with
 unchanged result sizes and domain probes. No eligible positive wall-time
 gap remained in that sweep.
+
+## Sixth batch: real-source workload growth and guarded reduction
+
+The fixture grew from 36 to 86 workloads: 42 more inputs from the pinned
+SymPy 1.14.0 tests and eight from Verin's public simplify suite. Each
+addition stores its source test and expected value. These are transcribed
+expressions, including tests of specialized simplifiers, not generated
+stress cases. The corpus is a scalar comparison set, not a claim of coverage
+for every SymPy simplify assertion (such as matrix or noncommutative tests).
+Both strategies run the same inputs and audit against the same references.
+
+The baseline at `738c52d4` completed 172 pairings. Its largest answer-size
+gaps were the radical-and-angle quotient (577 extra leaves per strategy),
+the mixed tangent expression (25), the exponential form of cosine times
+tangent (21 in search), the sextic trig quotient (14), and a magnitude
+quotient (8). The first four families include cancelled denominators;
+Mathematica filled some sampled holes. No Verin counterexample was observed.
+
+The fraction normalizer identifies equal radicands before bringing terms
+to a common denominator, eliminates circular squares in one coordinate,
+and keeps the poles introduced by expressing tangent as sine over cosine.
+It bounds distribution and only submits a compact numerator for cancellation.
+On wide inputs it tries this contraction before processing local alternatives;
+search can work from the contracted result rather than saturating the much
+larger discarded seed. Exact Euler contractions, a sign–magnitude identity,
+and cancellation inside magnitude quotients close other quality gaps. The
+cubic harmonic rule collects double-angle products before the checker-heavy
+alternatives, and the passes skip unneeded alternatives once they attain a
+known cost floor (while diagnostics retain the competing proposals).
+
+### Answer quality
+
+Both releases passed the stored-value comparisons and sampled domain checks
+on all 172 pairings. For numeric probes, the audit supplies values for both
+angles in the mixed tangent input and instantiates opaque functions without
+changing the separate symbolic comparison. An unresolved nonnumeric value
+is not evidence of an undefined source.
+
+| Workload | Passes leaves: before → after | Search leaves: before → after | Simplify / FullSimplify leaves |
+|---|---:|---:|---:|
+| Radical-and-angle quotient | 594 → 17 | 594 → 17 | 17 / 17 |
+| Mixed tangent Pythagoras | 26 → 1 | 26 → 1 | 1 / 1 |
+| Exponential cosine times tangent | 23 → 2 | 23 → 2 | 22 / 2 |
+| Sextic trig quotient | 15 → 1 | 15 → 1 | 1 / 1 |
+| Magnitude quotient | 14 → 6 | 14 → 6 | 6 / 6 |
+
+Positive size gaps went from 22 pairings to seven. The two largest remaining
+ones are the double-angle quotient (passes) and factorial/Gamma (search),
+where Mathematica fills sampled source holes. The next is the factorial
+quotient in search (four extra leaves); the other four gaps are one leaf each.
+
+### Clock
+
+The corpus sweep alternated arm order over three rounds, with five warmed
+samples per round and one second for each search call. No positive eligible
+clock gap remained. Clock ranking considers only checked answers at least as
+small as Mathematica's, with no sampled domain extension by Mathematica.
+
+The two baseline clock flags and the largest quality change were also
+measured with all six orders of baseline, candidate, and Mathematica 15.0.0,
+with three warmed samples for each arm per order. A is `738c52d4`; B is
+`71525c39`. The table reports medians in milliseconds and millions of
+retired instructions. The baseline search on the radical-and-angle quotient
+reaches the budget; the timings there compare different-size answers, not
+an equal-quality speedup.
+
+| Workload / strategy | A ms | B ms | Mathematica ms | A M instr. | B M instr. | Mathematica M instr. |
+|---|---:|---:|---:|---:|---:|---:|
+| Double-angle quartic / search | 0.524 | 0.128 | 0.430 | 7.154 | 1.610 | 5.237 |
+| Factored cubic / passes | 0.096 | 0.014 | 0.195 | 1.056 | 0.131 | 1.792 |
+| Radical-and-angle quotient / passes | 172.250 | 0.903 | 16.139 | 1,907.657 | 10.923 | 213.274 |
+| Radical-and-angle quotient / search | 1,000.229 | 0.904 | 19.569 | 11,895.006 | 11.698 | 261.496 |
+
+The factored cubic baseline wall-time loss did not reproduce in the
+three-arm measurement, but the candidate still used 8.1× fewer instructions
+than the baseline. The quartic clock loss did reproduce and closed, with
+4.4× fewer instructions than the baseline.
