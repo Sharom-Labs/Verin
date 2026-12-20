@@ -161,8 +161,15 @@ def wall_gaps(store: dict) -> str:
         errors = [f"{k.replace('_', ' ')}: {row[k]}"
                   for k in ("verin_error", "verin_timeout", "mathematica_error", "mathematica_timeout") if k in row]
         if row.get("check") is not True or errors:
-            detail = next(iter(errors), row.get("check_detail") or row.get("untranslated") or "no checked result")
-            unrankable.append((label, str(detail)))
+            if errors:
+                detail = "; ".join(errors)
+            elif row.get("untranslated"):
+                detail = str(row["untranslated"])
+            elif row.get("check_detail"):
+                detail = f"answer check did not pass: {row['check_detail']}"
+            else:
+                detail = "no checked result"
+            unrankable.append((label, detail))
             continue
         v, m = row.get("verin", {}), row.get("mathematica", {})
         vt, mt = v.get("seconds"), m.get("seconds")
