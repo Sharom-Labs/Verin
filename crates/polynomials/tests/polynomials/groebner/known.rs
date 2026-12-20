@@ -311,6 +311,24 @@ fn czichowski_both_orders() {
 }
 
 #[test]
+fn lexicographic_basis_preserves_nonmonic_relations_in_a_large_quotient() {
+    let _guard = start();
+    let inputs = ["2*x - w^2", "3*y - x^2", "5*z - y^2", "z^4 + z^3 + 7"];
+    // Substituting each linear relation in turn gives z = w^8 / 720.
+    let expected = parse_all(
+        LEX,
+        4,
+        &[
+            "2*x - w^2",
+            "12*y - w^4",
+            "720*z - w^8",
+            "w^32 + 720*w^24 + 1881169920000",
+        ],
+    );
+    assert_eq!(basis(LEX, 4, &inputs), expected);
+}
+
+#[test]
 fn lexicographic_basis_need_not_be_in_shape_position() {
     let _guard = start();
     let inputs = [
