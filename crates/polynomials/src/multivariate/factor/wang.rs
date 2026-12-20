@@ -403,12 +403,15 @@ fn lift_problem(
             }
         }
         modulus = modulus.multiply(&Integer::from_u64(prime), run)?;
-        if (stable || small(&images, &modulus))
+        // At the reconstruction bound the centered lift already contains
+        // every possible exact coefficient, even without early stabilization.
+        let at_bound = modulus.bit_length() > bound_bits;
+        if (at_bound || stable || small(&images, &modulus))
             && let Some(factors) = reconstruct(polynomial, &images, run, checkpoint.as_deref_mut())?
         {
             return Ok(Some(factors));
         }
-        if modulus.bit_length() > bound_bits {
+        if at_bound {
             return Ok(None);
         }
     }

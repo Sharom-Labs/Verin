@@ -49,3 +49,15 @@ fn constants_stay_numbers() {
     assert_eq!(after("6", factor), "6");
     assert_eq!(after("0", factor), "0");
 }
+
+#[test]
+#[ignore = "slow: factor a large expanded numerator with a domain guard"]
+fn expanded_geometric_sum_preserves_cancelled_denominator_guard() {
+    let sum = (1..37).fold(String::from("1"), |sum, n| format!("{sum}+x**{n}"));
+    let expanded = format!("({sum})*(x**2-1)/(x+1)");
+    // The geometric sum times x - 1 is x^37 - 1. The input still
+    // excludes x = -1 through its original denominator.
+    let expected = after("(x**37-1)*(x+1)/(x+1)", factor);
+    assert_eq!(after(&expanded, factor), expected);
+    assert!(expected.contains("x + 1 ≠ 0"));
+}

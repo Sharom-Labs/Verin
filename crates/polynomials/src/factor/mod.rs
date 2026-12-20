@@ -1,6 +1,7 @@
 //! Univariate factorization over Z and Q. Search is deterministic but not
 //! trusted by the product checker. See `docs/design/polynomial-factoring.md`.
 mod berlekamp;
+mod composition;
 mod lift;
 mod prime;
 mod recombine;
@@ -20,6 +21,13 @@ pub enum IrreducibilityEvidence {
     /// No possible proper factor degree in common across these reductions.
     DegreePatterns {
         primes: Vec<u64>,
+    },
+    /// For an irreducible `g`, the polynomial `g(x²)` is irreducible
+    /// because `g` has a simple nonzero nonsquare root modulo `prime`.
+    QuadraticComposition {
+        prime: u64,
+        root: u64,
+        base: Box<IrreducibilityEvidence>,
     },
     /// No proper subset of these modular factors yields an integral divisor.
     Recombination {
@@ -124,7 +132,8 @@ impl<P: Clone> FactorProgress<P> {
     }
 }
 
-type Progress<'a> = dyn FnMut(&IntegerPolynomial, &IntegerPolynomial) + 'a;
+type Progress<'a> =
+    dyn FnMut(&IntegerPolynomial, &IntegerPolynomial) -> Result<(), PolynomialError> + 'a;
 
 impl IntegerPolynomial {
     /// Factor in Z[x], listing each positive-degree irreducible once, by
@@ -153,7 +162,26 @@ impl IntegerPolynomial {
         mut observe: Option<&mut dyn FnMut()>,
     ) -> Result<IntegerFactorization, PolynomialError> {
         run.check()?;
-        let (content, layers) = self.square_free_decomposition(run)?;
+        let mut first = None;
+        let early_layer = if self
+            .degree()
+            .is_some_and(|degree| (2..=64).contains(&degree))
+            && !self.coefficient(0).is_zero()
+        {
+            let mut content = self.content(run)?;
+            if self.leading_coefficient().is_negative() {
+                content = content.negate();
+            }
+            let primitive = self.divide_coefficients(&content, run)?;
+            first = prime::early_image(&primitive, run)?;
+            first.as_ref().map(|_| (content, vec![(primitive, 1)]))
+        } else {
+            None
+        };
+        let (content, layers) = match early_layer {
+            Some(layers) => layers,
+            None => self.square_free_decomposition(run)?,
+        };
         let mut progress = progress.map(|slot| slot.insert(FactorProgress::new(&content, &layers)));
         let mut result = IntegerFactorization {
             content,
@@ -199,11 +227,13 @@ impl IntegerPolynomial {
                     result.insert((layer, IrreducibilityEvidence::Linear), multiplicity, run)?
                 }
                 _ => {
-                    let mut callback =
-                        |factor: &Self, rest: &Self| update(&mut state, factor, rest);
+                    let mut callback = |factor: &Self, rest: &Self| {
+                        update(&mut state, factor, rest);
+                        Ok(())
+                    };
                     let callback =
                         progress_checkpoint.then_some(&mut callback as &mut Progress<'_>);
-                    let pieces = recombine::split(layer, run, callback)?;
+                    let pieces = recombine::split(layer, first.take(), run, callback)?;
                     if let Some(state) = state {
                         // Recombination already reported every factor except
                         // the final quotient (or an irreducible input).
