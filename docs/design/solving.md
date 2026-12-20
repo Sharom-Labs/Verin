@@ -190,6 +190,11 @@ continued-fraction budget remain unevaluated.
 - `for_all=x` matches polynomial coefficients in an independent real or complex symbol, including rational identities where defined with a nonzero rational-coefficient polynomial denominator. Vanishing on this infinite domain is equivalent to all coefficients vanishing.
 - `given={f(0): 1}` fixes the integration constant at one rational initial point with rational value. Without it the family ranges over the codomain. `over={x: Interval(0, 1)}` guards the returned function on the specified region; an initial point known to be outside raises. Other boundary problems stay unevaluated.
 - `modulus=m` seeks canonical integer residues `0 ≤ x < m` for positive integer `m`. Automatic solving handles linear systems with integer coefficients for prime or composite moduli. Bézout reduction computes the solution lattice, and enumeration of its distinct residue cosets gives the finite set without scanning the full residue space. Every returned tuple is substituted into the original congruences. Nonlinear or symbolic congruences and residue sets above the enumeration budget remain unevaluated with the residue range intact.
+- `method=` takes a name or a list (approved 2026-12-19), with the same meaning as in
+  `simplify`: a list is the set automatic selection may use; order and overlap never matter.
+  An empty list, an unknown name (with a suggestion), or an exclusion that leaves nothing
+  raises `InvalidArgument`; a valid pinned method that does not apply returns the unsolved
+  remainder. C takes a counted list of names. No ordered fallback.
 - `method_exclude=` removes names after selection (Python: a name or iterable of names). Removing every choice raises. An inapplicable remaining method does not change the problem.
 - The unqualified polynomial certificate does not certify a qualified problem.
 
