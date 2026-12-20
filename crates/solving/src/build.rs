@@ -160,6 +160,53 @@ pub(crate) fn compose_value(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
     }
 }
 
+/// Discharge proved guards, including nonzero algebraic denominators.
+/// An unproved guard leaves the expression unchanged.
+pub(crate) fn discharge_algebraic_guards(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    let NodeView::Guarded { value, conditions } = ctx.view(e)? else {
+        return Ok(e);
+    };
+    for &condition in conditions {
+        if decide(ctx, condition)? == Truth::True {
+            continue;
+        }
+        let Some(&[left, right]) = builtin_arguments(ctx, condition, BuiltinFunction::NotEqual)?
+        else {
+            return Ok(e);
+        };
+        if algebraic_zero_unguarded(ctx, subtract(ctx, left, right)?)? != Truth::False {
+            return Ok(e);
+        }
+    }
+    Ok(value)
+}
+
+/// Test vanishing by facts first, then by exact algebraic composition.
+/// Failed composition is not evidence of nonvanishing.
+pub(crate) fn algebraic_zero(ctx: &Ctx<'_>, e: Expr) -> Result<Truth, Error> {
+    algebraic_zero_unguarded(ctx, discharge_algebraic_guards(ctx, e)?)
+}
+
+fn algebraic_zero_unguarded(ctx: &Ctx<'_>, e: Expr) -> Result<Truth, Error> {
+    if matches!(ctx.view(e)?, NodeView::Guarded { .. }) {
+        return Ok(Truth::Unknown);
+    }
+    let zero = integer(ctx, 0)?;
+    let direct = decide(ctx, equal(ctx, e, zero)?)?;
+    if matches!(direct, Truth::True | Truth::False) {
+        return Ok(direct);
+    }
+    match operation(ctx, "to_root", &[Value::Expr(e)]) {
+        // The canonical root of the minimal polynomial t is integer zero.
+        Ok(exact) if exact == zero => Ok(Truth::True),
+        Ok(_) => Ok(Truth::False),
+        Err(error) if matches!(error.kind, verin_kernel::ErrorKind::Interrupted { .. }) => {
+            Err(error)
+        }
+        Err(_) => Ok(direct),
+    }
+}
+
 /// Decides `condition` from build-time facts alone (the rules piecewise
 /// values use for their branches): `True` and `False` are proofs.
 pub(crate) fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
