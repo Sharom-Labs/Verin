@@ -10,7 +10,9 @@ use super::fixed::{Result, shift_right};
 pub(super) const BURST_THRESHOLD: u64 = 8_192;
 
 /// On [a,b), the product of term ratios is p/(q 2^d), and each
-/// weighted series sum relative to the term at a shares its denominator.
+/// weighted sum relative to the term at a has denominator q 2^(d - step),
+/// where step is the fixed power of two in a ratio. A sum without an
+/// outgoing product does not include the last term's outgoing ratio.
 struct Split<const N: usize> {
     p: Integer,
     q: Integer,
@@ -35,14 +37,9 @@ impl<F> Series<'_, F> {
     {
         if b - a == 1 {
             let (factor, weights) = (self.factors)(a);
+            let factor = if PRODUCT { factor } else { 1 };
             let q = Integer::from_u64(factor);
-            let sums = weights.map(|w| {
-                if w == 1 {
-                    q.shift_left(self.denominator_bits)
-                } else {
-                    Integer::from_u64(factor * w).shift_left(self.denominator_bits)
-                }
-            });
+            let sums = weights.map(|w| Integer::from_u64(factor * w));
             return Ok(Split {
                 p: if PRODUCT {
                     self.numerator.clone()
@@ -78,12 +75,12 @@ impl<F> Series<'_, F> {
     }
 }
 
-/// Truncate each weighted sum of positive total, within one working unit.
+/// Truncate each weighted sum toward zero, within one working unit.
 /// The ratio of successive base terms is p/(2^d factor(j)); a term's
 /// weight and a sum's leading scale can differ without duplicating the
 /// products and denominator used in all the series.
 pub(super) fn sums<const N: usize>(
-    terms: u64,
+    range: std::ops::Range<u64>,
     ratio: (&Integer, u64),
     leads: [(&Integer, u64); N],
     factors: impl Fn(u64) -> (u64, [u64; N]),
@@ -95,31 +92,38 @@ pub(super) fn sums<const N: usize>(
         denominator_bits: ratio.1,
         factors,
     };
-    let value = series.split::<N, false>(0, terms, run)?;
+    if range.is_empty() {
+        return Ok(std::array::from_fn(|_| Integer::ZERO));
+    }
+    let length = range.end - range.start;
+    let value = series.split::<N, false>(range.start, range.end, run)?;
     let mut sums = std::array::from_fn(|_| Integer::ZERO);
     for ((sum, numerator), (lead, shift)) in sums.iter_mut().zip(value.sums).zip(leads) {
-        let sh = terms * ratio.1 + shift;
+        let sh = (length - 1) * ratio.1 + shift;
         let product = numerator.multiply(lead, run)?;
-        debug_assert!(!product.is_negative());
         let numerator = if sh <= scale {
             product.shift_left(scale - sh)
         } else {
             shift_right(&product, sh - scale)
         };
-        *sum = numerator.divide_floor(&value.q, run)?.0;
+        *sum = if numerator.is_negative() {
+            numerator.negate().divide_floor(&value.q, run)?.0.negate()
+        } else {
+            numerator.divide_floor(&value.q, run)?.0
+        };
     }
     Ok(sums)
 }
 
 pub(super) fn sum(
-    terms: u64,
+    range: std::ops::Range<u64>,
     ratio: (&Integer, u64),
     lead: (&Integer, u64),
     factor: impl Fn(u64) -> u64,
     scale: u64,
     run: &Run,
 ) -> Result<Integer> {
-    let [sum] = sums(terms, ratio, [lead], |j| (factor(j), [1]), scale, run)?;
+    let [sum] = sums(range, ratio, [lead], |j| (factor(j), [1]), scale, run)?;
     Ok(sum)
 }
 

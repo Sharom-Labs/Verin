@@ -113,15 +113,21 @@ pub(super) fn burst(t: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)
     let mut error = 0u64;
     for (p, d) in super::dyadic_series::Chunks::new(t, scale).aligned() {
         let terms = taylor_length(d - bits(&p), work + 1);
-        let factor =
-            super::dyadic_series::sum(terms, (&p, d), (&Integer::ONE, 0), |j| j + 1, work, run)?;
-        // A later factor is 1 plus a small correction. Strip the exact
-        // identity before multiplying (also for factors just below one,
-        // whose raw mantissas start with a long run of ones).
+        // A later factor is 1 plus a small correction. Evaluate only the
+        // correction, so neither splitting nor the product carries the
+        // exact identity around (or a run of ones just below it).
         if error == 0 {
-            product = factor;
+            product = super::dyadic_series::sum(
+                0..terms,
+                (&p, d),
+                (&Integer::ONE, 0),
+                |j| j + 1,
+                work,
+                run,
+            )?;
         } else {
-            let delta = factor.subtract(&unit);
+            let delta =
+                super::dyadic_series::sum(1..terms, (&p, d), (&p, d), |j| j + 1, work, run)?;
             // Dropping this many low bits of the prefix product changes
             // the unrounded correction by less than one working unit.
             let drop = work.saturating_sub(delta.bit_length());
@@ -191,7 +197,7 @@ fn short_dyadic(p: &Integer, d: u64, s: u64, precision: u64, run: &Run) -> Resul
     let scale = precision + super::balls::GUARD + s + magnitude_bits;
     let n = taylor_length(d - bits(p), scale + 1);
     // The exact truncated sum of exp(u) is positive.
-    let sum = super::dyadic_series::sum(n, (p, d), (&Integer::ONE, 0), |j| j + 1, scale, run)?;
+    let sum = super::dyadic_series::sum(0..n, (p, d), (&Integer::ONE, 0), |j| j + 1, scale, run)?;
     // One unit of tail plus one of truncation; dividing by exp(u) > 1/2
     // needs no more than four units of relative error.
     let (value, relative) = reconstruct(sum, 4, scale, s, run)?;
