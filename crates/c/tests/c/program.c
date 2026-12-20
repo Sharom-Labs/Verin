@@ -232,10 +232,10 @@ int main(void) {
     /* The C path shares the method and restriction contract. */
     verin_solve_options solve_options;
     verin_solve_options_init(&solve_options);
-    verin_value *lu = NULL, *inverse = NULL;
+    verin_value *lu = NULL, *inverse_method = NULL;
     CHECK(verin_value_new_text("lu", 2, &lu) == VERIN_OK);
-    CHECK(verin_value_new_text("inverse", 7, &inverse) == VERIN_OK);
-    const verin_value* method_names[] = {inverse, lu};
+    CHECK(verin_value_new_text("inverse", 7, &inverse_method) == VERIN_OK);
+    const verin_value* method_names[] = {inverse_method, lu};
     verin_value* methods = NULL;
     CHECK(verin_value_new_list(method_names, 2, &methods) == VERIN_OK);
     solve_options.method = methods;
@@ -261,7 +261,7 @@ int main(void) {
     CHECK(verin_solve(ctx, sum, unknowns, &solve_options, &answer) == VERIN_OK);
     verin_value_free(methods);
     verin_value_free(lu);
-    verin_value_free(inverse);
+    verin_value_free(inverse_method);
     CHECK(verin_solution_values(ctx, answer, NULL, &answers) == VERIN_OK);
     CHECK(verin_value_list_length(answers) == 0);
     verin_value_free(answers);
