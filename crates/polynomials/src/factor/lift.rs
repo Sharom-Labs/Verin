@@ -1,4 +1,4 @@
-//! Multifactor quadratic Hensel lifting. All nodes of the product tree
+//! Multifactor Hensel lifting. All nodes of the product tree
 //! are monic; only the root needs an inverse of the input's leading term.
 
 use crate::{IntegerPolynomial, ModularPolynomial, PolynomialError};
@@ -118,6 +118,46 @@ fn product(parts: &[ModularPolynomial], run: &Run) -> Result<ModularPolynomial, 
     Ok(result)
 }
 
+/// For modest precision, correct one base-p digit at a time. The two
+/// cofactors from extended Euclid over Fp never change. The corrections
+/// use only small residues even as the lifted factors grow.
+fn pair_linear(
+    target: &IntegerPolynomial,
+    left: &ModularPolynomial,
+    right: &ModularPolynomial,
+    precision: &Integer,
+    run: &Run,
+) -> Result<(IntegerPolynomial, IntegerPolynomial), PolynomialError> {
+    let p = left.modulus().value();
+    let prime = Integer::from_u64(p);
+    let mut modulus = prime.clone();
+    let g0 = left.to_symmetric_integer_polynomial();
+    let h0 = right.to_symmetric_integer_polynomial();
+    let (mut g, mut h) = (g0.clone(), h0.clone());
+    let (_, s, t) = left.extended_gcd(right, run)?;
+    let (s, t) = (
+        s.to_symmetric_integer_polynomial(),
+        t.to_symmetric_integer_polynomial(),
+    );
+    while modulus < *precision {
+        run.check()?;
+        let error = target.subtract(&g.multiply(&h, run)?);
+        let mut coefficients = Vec::with_capacity(error.coefficients().len());
+        for c in error.coefficients() {
+            run.check()?;
+            let digit = remainder_u64(&c.divide_floor(&modulus, run)?.0, p);
+            coefficients.push(Integer::from_u64(digit));
+        }
+        let error = IntegerPolynomial::new(coefficients);
+        let dg = remainder_word(&t.multiply(&error, run)?, &g0, p, run)?;
+        let dh = remainder_word(&s.multiply(&error, run)?, &h0, p, run)?;
+        g = g.add(&dg.scale(&modulus, run)?);
+        h = h.add(&dh.scale(&modulus, run)?);
+        modulus = modulus.multiply(&prime, run)?;
+    }
+    Ok((g, h))
+}
+
 /// Maintain F = gh and sg + th = 1 modulo m, with deg s < deg h and
 /// deg t < deg g. Both congruences gain twice the precision at each step.
 fn pair(
@@ -127,6 +167,12 @@ fn pair(
     precision: &Integer,
     run: &Run,
 ) -> Result<(IntegerPolynomial, IntegerPolynomial), PolynomialError> {
+    if target.coefficients().len() <= 4096
+        && left.modulus().value() <= 61
+        && precision.bit_length() <= 128
+    {
+        return pair_linear(target, left, right, precision, run);
+    }
     let mut modulus = Integer::from_u64(left.modulus().value());
     let mut g = left.to_symmetric_integer_polynomial();
     let mut h = right.to_symmetric_integer_polynomial();
