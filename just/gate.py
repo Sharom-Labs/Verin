@@ -62,6 +62,8 @@ from machine_lock import held_elsewhere, machine_lock
 
 ROOT = Path(__file__).resolve().parent.parent
 RECENT = 9  # gates the trend's median is over
+# Wall-clock start of this process: a test report older than this is from another run.
+PROCESS_STARTED = time.time()
 ROSE = 0.25  # a total this much above the recent median is flagged
 TAIL = 300  # lines of a failing step's output to print
 # Files a command writes: after a conflict in one, rerun the command. A merge
@@ -232,6 +234,24 @@ def trend(history: list[dict], gate: dict) -> str:
         text += f"  ROSE from a recent median of {seconds(typical)}; most: {name} +{seconds(rise)}"
     return text
 
+
+
+def flagged_regressions(report: Path, since: float) -> list[str]:
+    """Instruction regressions the test runner flagged without failing the run.
+
+    A passing gate prints no test report, so these would otherwise go unseen."""
+    try:
+        if report.stat().st_mtime < since:
+            return []
+        tests = json.loads(report.read_text())["tests"]
+    except (OSError, ValueError, KeyError):
+        return []
+    return [
+        f"{test['id']}: {finding['description']}"
+        for test in tests
+        for finding in test.get("findings", [])
+        if finding.get("kind") == "instruction_regression" and not test.get("fails")
+    ]
 
 def summary(gate: dict, history: list[dict]) -> str:
     where = gate["commit"] + ("+changes" if gate["dirty"] else "")
@@ -680,6 +700,11 @@ def gate_steps(
         print(step_table(gate, history))
         print()
         print(gate_table((history + [gate])[-arguments.last:]))
+    flagged = flagged_regressions(report, PROCESS_STARTED)
+    if flagged and not failed:
+        print("instruction regressions (flagged, not failing):")
+        for line in flagged:
+            print(f"  {line}")
     print(summary(gate, history))
     if landed:
         print(f"{landing['branch']} is now {gated[:10]}")
