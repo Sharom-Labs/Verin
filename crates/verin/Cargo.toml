@@ -14,8 +14,12 @@ categories = ["mathematics", "science"]
 [lib]
 test = false
 
+[features]
+gmp = ["dep:verin-arithmetic", "verin-arithmetic/gmp"]
+
 [dependencies]
 verin-api.workspace = true
+verin-arithmetic = { workspace = true, optional = true }
 verin-execution.workspace = true
 verin-kernel.workspace = true
 verin-core-functions.workspace = true

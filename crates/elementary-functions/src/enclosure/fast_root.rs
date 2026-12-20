@@ -11,51 +11,64 @@ use super::intervals::{is_real, lower, positive, root_input, square, upper};
 
 pub(super) const THRESHOLD: u64 = 2_048;
 
-/// Floor sqrt and exactness. Seed from the upper half of the radicand, then
-/// use one full-size Newton correction and (at most) one decrement.
+/// Floor sqrt and exactness, obtained from the exact remainder.
 pub(super) fn floor_root(n: &Integer, run: &Run) -> Result<(Integer, bool)> {
+    let (root, remainder) = root_remainder(n, run)?;
+    Ok((root, remainder.is_zero()))
+}
+
+/// Keep the low `bits` of a nonnegative radicand without constructing
+/// and subtracting a copy of the complementary high part.
+fn low_bits(n: &Integer, bits: u64) -> Integer {
+    let limbs = n.magnitude_limbs();
+    let full = (bits / 64) as usize;
+    let top = bits % 64;
+    let mut low = limbs[..full].to_vec();
+    if top != 0 {
+        low.push(limbs[full] & ((1 << top) - 1));
+    }
+    Integer::from_sign_and_limbs(false, low)
+}
+
+fn root_remainder(n: &Integer, run: &Run) -> Result<(Integer, Integer)> {
     let length = n.bit_length();
     if length <= 128 {
-        let root = if let Some(word) = n.to_i64() {
-            let root = word.isqrt();
-            return Ok((Integer::from_i64(root), root * root == word));
-        } else {
-            let limbs = n.magnitude_limbs();
-            let value = u128::from(limbs[0]) | (u128::from(*limbs.get(1).unwrap_or(&0)) << 64);
-            let root = value.isqrt();
-            (Integer::from_u64(root as u64), root * root == value)
-        };
-        return Ok(root);
+        let limbs = n.magnitude_limbs();
+        let value = u128::from(limbs.first().copied().unwrap_or(0))
+            | (u128::from(limbs.get(1).copied().unwrap_or(0)) << 64);
+        let root = value.isqrt();
+        return Ok((
+            Integer::from_u64(root as u64),
+            Integer::from_i128((value - root * root) as i128),
+        ));
     }
+    let (s, q, rem, k) = dense_lift(n, run)?;
+    let residual = rem.shift_left(k + 1).add(&low_bits(n, k + 1));
+    finish_lift(&s, q, residual, k, run)
+}
+
+fn dense_lift(n: &Integer, run: &Run) -> Result<(Integer, Integer, Integer, u64)> {
     run.check()?;
-    let root_bits = length.div_ceil(2);
-    let k = root_bits / 2;
-    let high = n.shift_right_toward_zero(2 * k);
-    let (seed, _) = floor_root(&high, run)?;
-    let high = seed.add(&Integer::ONE);
-    let x = high.shift_left(k);
-    // sqrt(n) < x <= sqrt(n) + 2^k. The exact Newton iterate has
-    // excess (x - sqrt(n))²/(2x) < 1 since 2x > 2^root_bits >= 2^(2k).
-    // Computing x + floor((n-x²)/(2x)) is its exact floor, and only
-    // divides a correction with at most about 1.5*root_bits bits.
-    // 2x has a known power-of-two factor. Strip it from both operands
-    // before dividing; the low bits of n are part of the remainder.
-    let shift = k + 1;
-    let upper = n.shift_right_toward_zero(shift);
-    let lower = n.subtract(&upper.shift_left(shift));
-    let deficit = upper.subtract(&high.multiply(&high, run)?.shift_left(k - 1));
-    let (correction, remainder) = deficit.divide_floor(&high, run)?;
-    let remainder = remainder.shift_left(shift).add(&lower);
-    let y = x.add(&correction);
-    // Since deficit = 2x*correction + remainder, n - y² is just
-    // remainder - correction². Square only the short correction.
-    let correction_square = correction.multiply(&correction, run)?;
-    if correction_square > remainder {
-        let exact = remainder.add(&y.shift_left(1)) == correction_square.add(&Integer::ONE);
-        Ok((y.subtract(&Integer::ONE), exact))
-    } else {
-        Ok((y, correction_square == remainder))
+    let k = lift_bits(n.bit_length());
+    let (s, r) = root_remainder(&n.shift_right_toward_zero(2 * k), run)?;
+    // For B=2^k, n=(s²+r)B²+low. Reuse r instead of rebuilding s².
+    // Strip the factor 2B from the Newton division by 2sB.
+    let low = low_bits(n, 2 * k);
+    let dividend = r.shift_left(k - 1).add(&low.shift_right_toward_zero(k + 1));
+    let (q, rem) = dividend.divide_floor(&s, run)?;
+    Ok((s, q, rem, k))
+}
+
+fn dense_midpoint(n: &Integer, exact: bool, run: &Run) -> Result<(Integer, u64)> {
+    if exact || n.bit_length() <= 128 {
+        let (s, exact) = floor_root(n, run)?;
+        return Ok((s, u64::from(!exact)));
     }
+    let (s, q, _, k) = dense_lift(n, run)?;
+    // As with the sparse lift, Newton overshoots by <1 because
+    // 0 <= sqrt(n)−sB < B and 2sB >= B². Flooring this iterate
+    // already yields an enclosure centre within one unit of sqrt(n).
+    Ok((append_correction(&s, &q, k), 1))
 }
 
 /// One stack lift beyond the native square root. Splitting a radicand
@@ -104,8 +117,20 @@ fn shifted_root(word: u64, shift: u64, run: &Run) -> Result<(Integer, Integer)> 
     // overestimates sqrt(n) by <1. The single possible excess is
     // detected by n-y² = 2B·rem - q², where rem = (rB/2) mod s.
     let (q, rem) = r.shift_left(k - 1).divide_floor(&s, run)?;
-    let y = append_correction(&s, &q, k);
-    let residual = rem.shift_left(k + 1).subtract(&q.multiply(&q, run)?);
+    finish_lift(&s, q, rem.shift_left(k + 1), k, run)
+}
+
+/// The Newton iterate from sB exceeds sqrt(n) by less than one unit:
+/// sqrt(n)-sB < B and 2sB >= B². Flooring can overshoot by only one.
+fn finish_lift(
+    seed: &Integer,
+    q: Integer,
+    residual: Integer,
+    k: u64,
+    run: &Run,
+) -> Result<(Integer, Integer)> {
+    let y = append_correction(seed, &q, k);
+    let residual = residual.subtract(&q.multiply(&q, run)?);
     if residual.is_negative() {
         let remainder = residual.add(&y.shift_left(1)).subtract(&Integer::ONE);
         Ok((y.subtract(&Integer::ONE), remainder))
@@ -144,25 +169,50 @@ const WIDE_POINT_BITS: u64 = 32_768;
 /// One Newton lift for the final enclosure. There is no next step that
 /// needs the remainder, so account for the possible excess of the Newton
 /// step in the radius, without squaring the correction.
-fn enclose_shifted(
-    word: u64,
-    shift: u64,
-    bits: u64,
-    wide: bool,
-    run: &Run,
-) -> Result<(Integer, u64)> {
+fn enclose_shifted(word: u64, shift: u64, bits: u64, run: &Run) -> Result<(Integer, u64)> {
     run.check()?;
     let k = lift_bits(bits);
     let (s, r) = shifted_root(word, shift - 2 * k, run)?;
-    let (q, radius) = if wide {
-        // The Newton lift from below overshoots by < 1 grid unit, and
-        // the approximate quotient differs by < 2 from the exact
-        // real quotient. No verification product is needed for a ball.
-        (super::fast_quotient::approximate(&r, &s, k - 1, run)?, 3)
-    } else {
-        (r.shift_left(k - 1).divide_floor(&s, run)?.0, 1)
-    };
-    Ok((append_correction(&s, &q, k), radius))
+    let (q, _) = r.shift_left(k - 1).divide_floor(&s, run)?;
+    Ok((append_correction(&s, &q, k), 1))
+}
+
+/// Square root of a nonsquare short dyadic through a reciprocal-root
+/// iteration. Products at a lift use only the old precision and its
+/// short residual; multiplication by the exact short input gives sqrt.
+fn reciprocal_short_root(word: u64, exponent: i64, precision: u64, run: &Run) -> Result<Ball> {
+    let length = u64::from(64 - word.leading_zeros());
+    let d = length + (((exponent as u64) ^ length) & 1);
+    let m = Integer::from_u64(word);
+    let mut width = 31;
+    let mut r = Integer::from_u64(((1u128 << (2 * width + d)) / u128::from(word)).isqrt() as u64);
+    // This normalization places the root in
+    // [1/2, 1). Reserve one more bit to
+    // put the radius on the same physical grid as the ordinary lift.
+    let goal = precision + 3;
+    while width < goal {
+        run.check()?;
+        let mut next = goal;
+        while next > 2 * width - 8 {
+            next = next.div_ceil(2) + 4;
+        }
+        let square = r.multiply(&r, run)?.multiply(&m, run)?;
+        let residual = super::fixed::power_of_two(2 * width + d).subtract(&square);
+        let shift = 3 * width + d + 1 - next;
+        let correction = r.multiply(&residual, run)?.shift_right_toward_zero(shift);
+        r = r.shift_left(next - width).add(&correction);
+        width = next;
+    }
+    // a=m/2^d lies in [1/4,1), so the initial inverse-root error
+    // is <1 grid unit. The exact Newton map has error
+    // (a/2)·|r-r*|²·(r+2r*) < 4|r-r*|² at every step. Thus an
+    // old error of two units contracts to <1 new unit before the
+    // truncation, and the integer r stays within two units.
+    // Multiplication by a contracts the error; its rounding adds one.
+    let root = r.multiply(&m, run)?.shift_right_toward_zero(d);
+    let grid = (i128::from(exponent) + i128::from(d)) / 2 - i128::from(goal);
+    let grid = i64::try_from(grid).map_err(|_| ArithmeticError::ExponentOutOfRange)?;
+    super::fixed::to_ball(root, 3, grid)
 }
 
 /// The root grid and the shift of the radicand on its square grid.
@@ -190,6 +240,10 @@ pub(super) fn point_cell(word: i64, exponent: i64, precision: u64) -> Option<i64
 }
 
 fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
+    point_on_grid(x, precision, true, run)
+}
+
+fn point_on_grid(x: &Dyadic, precision: u64, exact: bool, run: &Run) -> Result<Ball> {
     if x.is_zero() {
         return Ok(zero());
     }
@@ -199,11 +253,7 @@ fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
     // Choose a grid with at least `precision` significant root bits.
     // Taking floor of the scaled radicand before taking floor sqrt does
     // not move the answer across an integer square.
-    // Two extra grid bits cover the wider radius of the approximate
-    // final lift at wide precision without making the ball less accurate.
-    let wide = precision >= WIDE_POINT_BITS && x.mantissa().bit_length() < 64;
-    let grid_bits = precision + if wide { 2 } else { 0 };
-    let (exponent, shift) = point_grid(x.exponent(), x.mantissa().bit_length(), grid_bits);
+    let (exponent, shift) = point_grid(x.exponent(), x.mantissa().bit_length(), precision);
     let exponent = i64::try_from(exponent).map_err(|_| ArithmeticError::ExponentOutOfRange)?;
     let (root, radius) = if shift >= 0
         && let Some(word) = x.mantissa().to_i64()
@@ -241,13 +291,19 @@ fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
                 return Ok(Ball::from_dyadic(root));
             }
         }
-        enclose_shifted(word, shift as u64, width, wide, run)?
+        if precision >= WIDE_POINT_BITS {
+            return reciprocal_short_root(word, x.exponent(), precision, run);
+        }
+        enclose_shifted(word, shift as u64, width, run)?
     } else if shift >= 0 {
-        let (root, exact) = floor_root(&x.mantissa().shift_left(shift as u64), run)?;
-        (root, u64::from(!exact))
+        dense_midpoint(&x.mantissa().shift_left(shift as u64), exact, run)?
     } else {
         // A normalized dyadic has an odd mantissa, so this drops a bit.
-        let (root, _) = floor_root(&x.mantissa().shift_right_toward_zero((-shift) as u64), run)?;
+        let (root, _) = dense_midpoint(
+            &x.mantissa().shift_right_toward_zero((-shift) as u64),
+            exact,
+            run,
+        )?;
         (root, 1)
     };
     super::fixed::to_ball(root, radius, exponent)
@@ -272,7 +328,7 @@ fn positive_point_or_ball(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
     if low.is_zero() {
         return hull(&zero(), &point(&upper(x)?, precision, run)?);
     }
-    let centre = point(x.midpoint(), precision, run)?;
+    let centre = point_on_grid(x.midpoint(), precision, false, run)?;
     // |sqrt(x)-sqrt(m)| <= r / (2 sqrt(low)). Use a short, downward
     // rounded radicand here so the derivative bound stays inexpensive.
     let short = low.round(32, Rounding::TowardNegativeInfinity)?.0;

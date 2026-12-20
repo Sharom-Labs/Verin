@@ -11,6 +11,9 @@ name = "_verin"
 crate-type = ["cdylib"]
 test = false
 
+[features]
+gmp = ["verin/gmp"]
+
 [dependencies]
 verin-hints.workspace = true
 verin-session.workspace = true

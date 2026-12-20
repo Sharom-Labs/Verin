@@ -8,6 +8,11 @@ use super::{Integer, Representation};
 use crate::ArithmeticError;
 use crate::magnitude;
 
+#[cfg(verin_gmp)]
+use super::gmp as large;
+#[cfg(not(verin_gmp))]
+use crate::magnitude as large;
+
 impl Integer {
     pub fn add(&self, other: &Integer) -> Integer {
         if let (Representation::Small(left), Representation::Small(right)) =
@@ -39,7 +44,8 @@ impl Integer {
         )
     }
 
-    /// Cancellable: large products check `run` between limb rows.
+    /// Cancellable: large products check `run` during portable work and
+    /// at the boundaries of any bounded native call.
     pub fn multiply(&self, other: &Integer, run: &Run) -> Result<Integer, Interrupt> {
         self.multiply_checked(other, Some(run))
     }
@@ -74,7 +80,7 @@ impl Integer {
         let mut word = [0];
         let divisor_magnitude = divisor.words(&mut word);
         let (quotient_magnitude, remainder_magnitude) =
-            magnitude::divide(self.words(&mut [0]), divisor_magnitude, Some(run))?;
+            large::divide(self.words(&mut [0]), divisor_magnitude, Some(run))?;
         if dividend_negative == divisor_negative {
             return Ok((
                 Integer::from_sign_magnitude(false, quotient_magnitude),
@@ -108,7 +114,7 @@ impl Integer {
         {
             return Ok(Integer::from_i128(*left as i128 * *right as i128));
         }
-        let product = magnitude::multiply(self.words(&mut [0]), other.words(&mut [0]), run)?;
+        let product = large::multiply(self.words(&mut [0]), other.words(&mut [0]), run)?;
         let negative = self.is_negative() != other.is_negative();
         Ok(Integer::from_sign_magnitude(negative, product))
     }
@@ -121,7 +127,7 @@ impl Integer {
             return Ok(Integer::from_i128(*dividend as i128 / *divisor as i128));
         }
         let (quotient, _) =
-            magnitude::divide(self.words(&mut [0]), divisor.words(&mut [0]), Some(run))?;
+            large::divide(self.words(&mut [0]), divisor.words(&mut [0]), Some(run))?;
         let negative = self.is_negative() != divisor.is_negative();
         Ok(Integer::from_sign_magnitude(negative, quotient))
     }

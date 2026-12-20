@@ -3,6 +3,8 @@
 mod arithmetic;
 mod decimal;
 mod gcd;
+#[cfg(verin_gmp)]
+mod gmp;
 mod power;
 
 use std::cmp::Ordering;

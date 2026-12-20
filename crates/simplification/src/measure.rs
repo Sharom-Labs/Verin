@@ -1,9 +1,10 @@
 //! The size measure: what "simpler" means.
 //!
-//! The measure is Verin's operation count (`operation_count`, per
-//! occurrence): a sum of `n` terms is `n - 1` operations, a product of
-//! `n` factors `n - 1`, a power one, every other call or application one;
-//! numbers, symbols, and containers none; a guarded value counts its value
+//! The measure is a weighted operation count, per occurrence: a sum of
+//! `n` terms is `n - 1` operations, a product of `n` factors `n - 1`,
+//! and a power or ordinary call one. Exponentials cost two and uncommon
+//! trigonometric calls cost three by default. Numbers, symbols, and
+//! containers cost nothing; a guarded value counts its value
 //! only (guards say where it is defined, they are not computed). A
 //! rewrite is kept only when it makes this whole number strictly smaller,
 //! so the passes always stop.
@@ -88,6 +89,10 @@ impl Measure {
                         .is_some_and(|key| ctx.property(function, key).is_some())
                     {
                         3
+                    } else if function == BuiltinFunction::Exp.id() {
+                        // Prefer one exponential evaluation plus arithmetic
+                        // to two exponential evaluations at the same count.
+                        2
                     } else {
                         1
                     }

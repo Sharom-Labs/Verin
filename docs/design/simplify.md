@@ -64,16 +64,16 @@ module and a line.
 | `trig.matching` | built | `sin² = 1 − cos²` and the reverse (any even power, multiplied out), the same for `sinh`/`cosh`, power reduction `sin², cos² → cos 2u`, `sin·cos → sin(2u)/2` (also hyperbolic), `sin·cos⁻¹ → tan` | `simplifySinSquare`, `simplifyCosSquare`, `simplifySinSquareHalf`, `simplifyCosSquareHalf`, `simplifySinhSquare`, `simplifyCoshSquare`, `simplifySinCos`, `simplifySinhCosh`, `simplifyTan` |
 | `trig.fu` | built; bounded chains | Circular square reduction, double and triple angles, angle-sum contraction and expansion, product-to-sum and sum-to-product, and a guarded Morrie contraction. Intermediate forms may grow; the final candidate must shrink and pass an independent check. Does not transform hyperbolic functions. | Euler-coordinate checking for affine angles, otherwise sampled agreement |
 | `uncommon_trig` | built | Unfolds haversine-family definitions when the result is smaller and passes the same independent checks. Does not introduce uncommon functions. | Euler-coordinate or sampled checking |
-| `powers.combine` | built; local search move | `exp(a)^m·exp(b)^n → exp(m·a + n·b)` (integers `m`, `n`); `x^a·y^a → (x·y)^a` for nonnegative real `x`, `y` | `simplifyExpAdd`, `simplifyMultiplyPower` |
+| `powers.combine` | built; local search move | `exp(a)^m·exp(b)^n → exp(m·a + n·b)` (integers `m`, `n`); `x^a·y^a → (x·y)^a` for nonnegative real `x`, `y`; factor a sum of exponentials with a shared part and rational shifts when the chosen cost decreases | `simplifyExpAdd`, `simplifyExpFactorSum`, `simplifyMultiplyPower` |
 | `powers.denest` | built; local search move | `(x^a)^b → x^(a·b)` for positive real `x`, real `a`; `√(x²) → |x|` for real `x` | `simplifyPowerPower`, `simplifySquareRootSquare` |
 | `logs` | built; local search moves | `c·log a + c·log b → c·log(a·b)` when every argument but one is a positive real; `exp(Σ cᵢ log xᵢ + r) → Π xᵢ^cᵢ · exp(r)`, with `xᵢ ≠ 0` as a guard unless the facts prove it | `simplifyLogAddPositive`, `simplifyExpLog` |
 | `rational` | built; whole-tree pass and local distribution moves | rational normalization of a whole arithmetic tree: `cancel` where it divides (holes kept as guards), `factor` for a sum without division | none (ring identities) |
 | `components` | built; initial rule set for review | `√(z·conjugate(z)) → abs(z)` for finite scalar `z`, including zero; neither side drops the argument’s definedness | `simplifyConjugateNorm` |
 | `piecewise` | built; initial rule set for review | Zip binary sums and products with identical ordered piecewise tests, using strict scalar arithmetic on corresponding branches. Leave unmatched tests and unproved instances in place; never form a cross-product of branches. | `piecewiseZipStrict` |
-| `radicals.denest` | built; initial rule set for review | Real quadratic surd denesting with exact integral coefficients: `√(a + b√c)` for `a,c > 0` and a nonnegative square discriminant `a² − b²c`. The result is the nonnegative root, including the sign when `b < 0`. | `simplifyRadicalPositiveSquare` |
+| `radicals.denest` | built; initial rule set for review | Real quadratic surd denesting with exact integral coefficients: `√(a + b√c)` for `a,c > 0` and a nonnegative square discriminant `a² − b²c`. The result is the nonnegative root, including the sign when `b < 0`. Also factor positive rational surd sums in a radicand by pairing terms with a common ratio. | `simplifyRadicalPositiveSquare`, `simplifyRadicalFactorPairs` |
 | `radicals.rationalize` | built; initial rule set for review | `1/(a + b√c) → (a − b√c)/(a² − b²c)` for closed integer coefficients, `c > 0`, and a nonzero norm; verify the inverse by multiplication. | `simplifyRadicalInverse` |
 | `kronecker` | built; initial rule set for review | The Kronecker equality indicator `kronecker_delta(a,b)` has values 0 or 1 on finite scalar indices. Fold the symbolic diagonal when its index is a bare symbol, and drop positive integer powers without dropping the indices or their definedness. | `kroneckerDiagonal`, `kroneckerPositivePower` |
-| `gamma.recurrence` | built; initial rule set for review | `gamma(x+1)/gamma(x) → x` when `x` is positive real | `simplifyGammaRatio` |
+| `gamma.recurrence` | built; initial rule set for review | `gamma(x+1)/gamma(x) → x` for finite complex `x` retaining the nonpositive integer poles. For proved natural `n`, `factorial(n)/n → gamma(n)` and `factorial(n)/gamma(n) → n` retain the pole at zero. | `simplifyGammaRatio`, `simplifyGammaRatioOffPoles`, `simplifyFactorialOverArgument`, `simplifyFactorialOverGamma` |
 | `gamma.reflection` | built; initial rule set for review | `gamma(x)·gamma(1−x) → π/sin(πx)` when `0 < x < 1` is proved | `simplifyGammaReflection` |
 | `gamma.duplication` | built; initial rule set for review | `gamma(2x)·2^(1−2x)·√π → gamma(x)·gamma(x+1/2)` for positive real `x` | `simplifyGammaDuplication` |
 | `bessel` | built; initial rule set for review | For integer order, normalize negative orders and negative arguments with their parity signs; contract the sum of adjacent orders scaled by their common argument. The unscaled sum contracts only if the common argument is provably nonzero. | `besselJNegativeOrder`, `besselJNegativeArgument`, `besselJScaledOrders`, `besselJAdjacentOrders` |
@@ -113,13 +113,15 @@ defined).
 
 ## The size measure
 
-"Simpler" is Verin's operation count per occurrence (`operation_count`,
-see [rewriting](rewriting.md)): a guarded value counts its value only. A
-rewrite is kept only when it makes this whole number strictly smaller, so
-the passes stop. The default counts each uncommon trigonometric call as
-three operations instead of one. `cost=` can override per-function weights
-or supply a callable returning a nonnegative integer for each expression it
-measures.
+"Simpler" is a weighted operation count per occurrence (see
+[`operation_count`](rewriting.md)): a guarded value counts its value only.
+A rewrite is kept only when it makes this whole number strictly smaller,
+so the passes stop. By default, an exponential counts as two operations
+and an uncommon trigonometric call counts as three. This lets factoring
+replace an exponential evaluation with arithmetic in an otherwise tied
+form. `cost=` can override per-function weights (use `cost={exp: 1}` to
+count `exp` as one operation) or supply a callable returning a nonnegative
+integer for each expression it measures.
 The same measure must still decrease on an accepted pass. Callable costs and
 explicit time or memory budgets are not memoized as operation results.
 The shared workspace `memory_limit` is the same sampled process resident
@@ -142,9 +144,15 @@ Completed passes store the current best expression without a work counter.
   `simplify(simplify(e)) = simplify(e)` (property test).
 - **Search**: after the passes, seed an e-graph with both the input
   and the passes' result. Apply local checked rules admitted by the selected
-  methods and rebuild equivalent parents through congruence. The graph
-  keeps growing alternatives but only a smaller, independently checked
-  representative may beat the passes. It never calls the heavy pass
+  methods and rebuild equivalent parents through congruence. Each round
+  takes a snapshot of the alternatives after the local proposals. One
+  rebuilt form per node can travel up enclosing calls immediately, so a
+  local change can reach the root through several wrappers. Other rebuilt
+  alternatives enter the next round's frontier, rather than generating
+  combinations in the round that created them. Search checks a whole
+  candidate against the passes' result
+  only when it is cheaper than the incumbent; that check is still required
+  before publishing it. It never calls the heavy pass
   algorithms: even distribution is one local rule, not `expand`. Built
   rules cover circular angle expansion, product/sum rules, the supported
   trig, power, log and component identities, and local ring distributivity. Stop at
@@ -397,9 +405,12 @@ An OSR move can grow a child: expanding `sin(2x)` inside
 `sin(2x)^2 + 4 sin(x)^4 − 4 sin(x)^2` exposes the constant `0`, even though
 `sin(2x)` alone keeps its smaller spelling under the default cost. Neither
 the fixed-point passes nor the portfolio use these external rules. The
-rule indexes are built at compile time; search tries overlapping external
-trig rules after the native angle frontier, and skips them if it already
-reached the extraction floor.
+rule indexes are built at compile time. Search defers overlapping
+external trig rules until the native angle search stalls, then tries them
+and transports their results through the existing graph without scanning
+another native layer. Only a smaller extraction, not switching rule packs,
+restarts the ordinary progress window. Reaching the extraction floor skips
+any outstanding proposals.
 The search report and `rewrite_chain` certificate cite the winning path's
 `OSR.Trigonometry.*` and `OSR.Algebra.*` theorems, including through
 congruence. The checker recognizes the pinned names as external provenance;
