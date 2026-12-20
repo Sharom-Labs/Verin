@@ -1,12 +1,16 @@
-//! Berlekamp elimination over small primes. Keep each pivot and its
-//! preimage in compact rows, and use a compile-time modulus so scaled
-//! row additions can vectorize without variable division.
+//! Berlekamp elimination over small primes. Use compact pivot rows and
+//! defer the preimage calculation until a column actually vanishes. A
+//! compile-time modulus enables vectorized scaled row additions.
 
 use verin_execution::Run;
 
 use crate::{ModularPolynomial, PolynomialError};
 
-type Row = Vec<u16>;
+struct Pivot {
+    row: Vec<u16>,
+    eliminated_by: Vec<u16>,
+    inverse: u16,
+}
 type Basis = Vec<ModularPolynomial>;
 
 pub(super) fn try_basis(
@@ -39,7 +43,8 @@ fn basis<const P: u16>(
     let mut image = vec![0; n];
     image[0] = 1;
     let coeff = f[..n].iter().map(|&c| c as u16).collect::<Vec<_>>();
-    let mut pivots: Vec<Option<(Row, Row)>> = vec![None; n];
+    let mut row_to_power = vec![0; n];
+    let mut pivots: Vec<Option<Pivot>> = (0..n).map(|_| None).collect();
     let mut kernel = vec![ModularPolynomial::constant(field, 1)];
     for power in 1..n {
         run.check()?;
@@ -54,35 +59,52 @@ fn basis<const P: u16>(
         }
         let mut column = image.clone();
         column[power] = (column[power] + P - 1) % P;
-        let mut source = vec![0; power + 1];
-        source[power] = 1;
+        let mut used = vec![0; power];
+        let mut independent = false;
         for row in (0..n).rev() {
             let leading = column[row];
             if leading == 0 {
                 continue;
             }
-            if let Some((pivot, preimage)) = &pivots[row] {
+            let pivot_power = row_to_power[row];
+            if pivot_power != 0 {
                 run.check()?;
-                // The top entry vanishes exactly. Later tests only read
-                // lower entries, so do not write it or previously cleared rows.
-                accumulate::<P>(&mut column[..row], pivot, P - leading);
-                accumulate::<P>(&mut source, preimage, P - leading);
+                let pivot = pivots[pivot_power].as_ref().expect("recorded pivot");
+                accumulate::<P>(&mut column[..row], &pivot.row, P - leading);
+                used[pivot_power] = leading;
             } else {
                 let inverse = field
                     .inverse(leading as u64)
                     .ok_or(PolynomialError::NotInvertible)? as u16;
                 column.truncate(row);
                 scale::<P>(&mut column, inverse);
-                scale::<P>(&mut source, inverse);
-                pivots[row] = Some((std::mem::take(&mut column), std::mem::take(&mut source)));
+                row_to_power[row] = power;
+                pivots[power] = Some(Pivot {
+                    row: column,
+                    eliminated_by: std::mem::take(&mut used),
+                    inverse,
+                });
+                independent = true;
                 break;
             }
         }
-        if !source.is_empty() {
-            kernel.push(ModularPolynomial::new(
-                field,
-                source.into_iter().map(u64::from).collect(),
-            ));
+        if !independent {
+            // image(power) = sum(used[j] * pivot[j]). Substitute each
+            // pivot in reverse construction order, yielding the preimage
+            // in the original monomial basis.
+            let mut source = vec![0; power + 1];
+            source[power] = 1;
+            for j in (1..power).rev() {
+                let coefficient = used[j];
+                if coefficient != 0 {
+                    run.check()?;
+                    let pivot = pivots[j].as_ref().expect("recorded pivot");
+                    let coefficient = (coefficient * pivot.inverse) % P;
+                    source[j] = u64::from(P - coefficient);
+                    accumulate::<P>(&mut used[..j], &pivot.eliminated_by, P - coefficient);
+                }
+            }
+            kernel.push(ModularPolynomial::new(field, source));
         }
     }
     Ok(kernel)
