@@ -45,10 +45,10 @@ pub(super) fn excludes_every_split(
 ) -> Result<bool, PolynomialError> {
     let n = f.coefficients().len() - 1;
     let count = factors.len();
-    if !applicable(n, count) && !(96..=4096).contains(&n) || count > 32 {
+    if !(32..=4096).contains(&n) || count > 32 {
         return Ok(false);
     }
-    let width = 8;
+    let width = if count < 14 { 4 } else { 8 };
     let bound =
         signature_bound(f.coefficients(), width, run)?.shift_left((count as u64 + 5).max(18));
     let (modulus, leaves) = super::lift::lift_above(f, factors, &bound, run)?;
