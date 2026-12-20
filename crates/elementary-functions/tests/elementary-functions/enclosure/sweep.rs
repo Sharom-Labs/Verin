@@ -930,8 +930,14 @@ fn positive_binary_fractional_powers_bracket_the_exact_rational_power() {
 #[test]
 fn positive_odd_fractional_powers_bracket_the_exact_rational_power() {
     with_ctx(|ctx| {
-        let bits = 768;
-        for (num, den, p, q) in [(5, 4, 1, 3), (2, 11, -2, 3), (3, 257, 2, 5), (129, 7, 3, 7)] {
+        for (num, den, p, q, bits) in [
+            (5, 4, 1, 3, 768),
+            (2, 11, -2, 3, 768),
+            (3, 257, 2, 5, 768),
+            (129, 7, 3, 7, 768),
+            (5, 4, 1, 3, 8_448),
+            (2, 11, -2, 3, 8_448),
+        ] {
             let base = rational(ctx, num, den);
             let value = ctx.power(
                 ctx.rational(base.clone())?,

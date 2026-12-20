@@ -80,6 +80,96 @@ fn floor_root(n: &Integer, degree: u32, run: &Run) -> Result<Integer> {
     }
 }
 
+/// Prefix floor cube root together with its exact remainder. This lets
+/// the next Newton lift obtain the cube deficit without cubing its seed.
+fn cube_prefix(n: &Integer, run: &Run) -> Result<(Integer, Integer)> {
+    if n.bit_length() <= 64 {
+        let root = floor_root(n, 3, run)?;
+        let remainder = n.subtract(&root.power(3, run)?);
+        return Ok((root, remainder));
+    }
+    CubeLift::new(n, run)?.exact(n, run)
+}
+
+struct CubeLift {
+    x: Integer,
+    three_t: Integer,
+    divisor: Integer,
+    deficit: Integer,
+    high: Integer,
+    k: u64,
+}
+
+impl CubeLift {
+    fn new(n: &Integer, run: &Run) -> Result<Self> {
+        run.check()?;
+        let k = split(n.bit_length().div_ceil(3), 3);
+        let top = n.shift_right_toward_zero(3 * k);
+        let (s, r) = cube_prefix(&top, run)?;
+        let t = s.add(&Integer::ONE);
+        let three_t = t.multiply(&Integer::from_u64(3), run)?;
+        let divisor = three_t.multiply(&t, run)?;
+        let high = n.shift_right_toward_zero(2 * k);
+        // With B=2^k and t=s+1, t³−s³=3t²−3t+1. The scaled cube
+        // deficit is therefore (3t²−3t+1−r)B minus the next k input bits.
+        let next = high.subtract(&top.shift_left(k));
+        let deficit = divisor
+            .subtract(&three_t)
+            .add(&Integer::ONE)
+            .subtract(&r)
+            .shift_left(k)
+            .subtract(&next);
+        Ok(Self {
+            x: t.shift_left(k),
+            three_t,
+            divisor,
+            deficit,
+            high,
+            k,
+        })
+    }
+
+    fn estimate(self, run: &Run) -> Result<Integer> {
+        let q = super::fast_quotient::approximate(&self.deficit, &self.divisor, 0, run)?;
+        Ok(self.x.subtract(&q))
+    }
+
+    fn exact(self, n: &Integer, run: &Run) -> Result<(Integer, Integer)> {
+        let Self {
+            x,
+            three_t,
+            divisor,
+            deficit,
+            high,
+            k,
+        } = self;
+        let (q, rem) = super::fast_quotient::divide(&deficit, &divisor, run)?;
+        let (q, offset) = if rem.is_zero() {
+            (q, rem)
+        } else {
+            (q.add(&Integer::ONE), divisor.subtract(&rem))
+        };
+        let y = x.subtract(&q);
+        let low = n.subtract(&high.shift_left(2 * k));
+        // n−(x−q)³ = (3x²q−(x³−n)) − q²(3x−q). The first
+        // parenthesis is the exact division offset and the discarded bits.
+        let correction = q
+            .multiply(&q, run)?
+            .multiply(&three_t.shift_left(k).subtract(&q), run)?;
+        let residual = offset.shift_left(2 * k).add(&low).subtract(&correction);
+        if residual.is_negative() {
+            let root = y.subtract(&Integer::ONE);
+            let gap = y
+                .multiply(&root, run)?
+                .multiply(&Integer::from_u64(3), run)?
+                .add(&Integer::ONE);
+            Ok((root, residual.add(&gap)))
+        } else {
+            Ok((y, residual))
+        }
+    }
+}
+
 fn enclosure(
     numerator: &Integer,
     denominator: &Integer,
@@ -98,13 +188,17 @@ fn enclosure(
     } else {
         super::fast_quotient::divide(numerator, &denominator.shift_left((-scale) as u64), run)?.0
     };
-    let k = split(n.bit_length().div_ceil(u64::from(degree)), degree);
-    let prefix = floor_root(
-        &n.shift_right_toward_zero(u64::from(degree) * k),
-        degree,
-        run,
-    )?;
-    let midpoint = lift(&n, &prefix, degree, k, true, run)?;
+    let midpoint = if degree == 3 && bits >= 8_192 {
+        CubeLift::new(&n, run)?.estimate(run)?
+    } else {
+        let k = split(n.bit_length().div_ceil(u64::from(degree)), degree);
+        let prefix = floor_root(
+            &n.shift_right_toward_zero(u64::from(degree) * k),
+            degree,
+            run,
+        )?;
+        lift(&n, &prefix, degree, k, true, run)?
+    };
     // The omitted low bits of n shift the Newton iterate by < 1/divisor.
     // Its excess over the floor-radicand root was < 1, and the
     // approximate quotient adds < 2. The integer midpoint is thus within
