@@ -6,7 +6,8 @@
 //!
 //! The request names an `operation` and its inputs as Verin text
 //! (`expressions`, `variables`, `matrix` rows, `order`, `at`, `up_to`,
-//! `to`; `expand_inputs` expands them in setup), how many measured `repeats` to run after one unmeasured warm-up,
+//! `to`; `functions` declares undefined complex-valued functions before
+//! parsing, and `expand_inputs` expands the inputs in setup), how many measured `repeats` to run after one unmeasured warm-up,
 //! and optionally a `point` (symbol name to value text) at which every
 //! result is evaluated exactly, a fingerprint to compare with Mathematica's
 //! answer when the result is too long to compare whole. Prints one JSON
@@ -132,6 +133,19 @@ fn small_calls(session: &Session<'_, '_>, count: usize, cancel: bool) -> Result<
 fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
     let ctx = session.ctx();
     let operation = field(request, "operation")?;
+    let functions = texts(request, "functions");
+    if !functions.is_empty() {
+        let domain = parse(ctx, "Functions(Complexes, ())")?;
+        for name in functions {
+            ctx.symbol(
+                &name,
+                SymbolOptions {
+                    domain: Some(domain),
+                    ..Default::default()
+                },
+            )?;
+        }
+    }
     let expressions = texts(request, "expressions")
         .iter()
         .map(|source| parse(ctx, source))

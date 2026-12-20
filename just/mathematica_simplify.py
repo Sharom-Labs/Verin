@@ -5,6 +5,7 @@
 """Paired real-source simplify comparisons, without importing SymPy."""
 
 import argparse
+import hashlib
 import json
 import platform
 import re
@@ -23,6 +24,7 @@ PAIRS = {"passes": "Simplify", "search": "FullSimplify"}
 # attempt that cannot resolve equality is inconclusive, not a regression.
 CHECK = r"""
 Clear[comparisonEqual, comparisonFinite, comparisonWitness];
+verinVersine[x_] := 2 Haversine[x];
 comparisonEqual[a_, b_] := TrueQ[a === b] ||
     TrueQ[Quiet[FullSimplify[a == b, TimeConstraint -> 1]]] ||
     (NumericQ[a] && NumericQ[b] && FreeQ[{a, b}, _Real] &&
@@ -253,7 +255,8 @@ def main():
         parser.error(f"no sweep executable at {executable}; build it in release mode first")
     if args.rounds <= 0 or args.repeats <= 0:
         parser.error("--rounds and --repeats must be positive")
-    fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    fixture_bytes = FIXTURE.read_bytes()
+    fixture = json.loads(fixture_bytes)
     cases = [c for c in fixture["cases"] if not args.only or any(s in c["id"] for s in args.only)]
     if not cases:
         parser.error("no matching cases")
@@ -265,12 +268,14 @@ def main():
                         repetitions=args.repeats, paired_rounds=args.rounds, load_limit=args.load,
                         commit=revision, full_simplify_budget_ms=budget,
                         sympy_revision=fixture["sympy_revision"],
+                        fixture_sha256=hashlib.sha256(fixture_bytes).hexdigest(),
                         requested_rows=[(case["id"], f"{strategy}/{function}") for case in cases
                                         for strategy, function in PAIRS.items()])
         for i, case in enumerate(cases):
             for j, (strategy, function) in enumerate(PAIRS.items()):
                 request = dict(operation="simplify", expressions=[case["expression"]],
-                               strategy=strategy, repeats=args.repeats)
+                               strategy=strategy, repeats=args.repeats,
+                               functions=case.get("functions", []))
                 if strategy == "search":
                     request["budget_ms"] = budget
                 rust_runs, math_runs = [], []
