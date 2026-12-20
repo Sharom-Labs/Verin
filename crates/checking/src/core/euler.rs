@@ -3,7 +3,7 @@
 use super::claim::{Ring, checked, collect, factor};
 use super::gaussian::Gaussian;
 use super::identity::{
-    GaussianPolynomial as Pair, cross_difference, cross_products, vanish_together,
+    GaussianPolynomial as Pair, Obstruction, cross_difference, cross_products, vanish_together,
 };
 use super::reading::{self, Fraction, ReadingAlgebra, Restrictions};
 use verin_arithmetic::{ArithmeticError, Rational};
@@ -216,6 +216,32 @@ fn inspect(r: &Ring, d: &Gaussian, s: &Side, run: &Run) -> Checked<Form> {
         }
     }
 }
+/// Try low-multiplicity divisibility witnesses before the degree bound.
+/// Clearing Laurent denominators can make that bound much larger than
+/// the multiplicities of the actual domain factors. Only an exact
+/// division witnesses the inclusion, regardless of the exponent used.
+fn domain_inclusion(target: &mut Obstruction, source: &Obstruction, run: &Run) -> Checked<bool> {
+    let bound = target.exponent;
+    target.exponent = 1;
+    let source = std::slice::from_ref(source);
+    loop {
+        let result = checked(vanish_together(std::slice::from_ref(target), source, run));
+        if target.exponent == bound {
+            return result;
+        }
+        match result {
+            Err(Decline) => {
+                target.exponent = if target.exponent < 4 {
+                    (2 * target.exponent).min(bound)
+                } else {
+                    bound
+                };
+            }
+            other => return other,
+        }
+    }
+}
+
 /// Clearing the coordinate hyperplanes on *both* sides avoids cancelling
 /// monomials: the common padding is proved nonzero at every specialization.
 pub(crate) fn proves(width: usize, d: &Gaussian, l: &Side, r: &Side, run: &Run) -> Checked<bool> {
@@ -229,14 +255,12 @@ pub(crate) fn proves(width: usize, d: &Gaussian, l: &Side, r: &Side, run: &Run) 
         return Ok(false);
     }
     let unit = mul(&a.unit, &b.unit, run)?;
-    let x = factor(mul(&a.domain, &unit, run)?);
-    let y = factor(mul(&b.domain, &unit, run)?);
-    let left = std::slice::from_ref(&x);
-    let right = std::slice::from_ref(&y);
-    if !checked(vanish_together(left, right, run))? {
+    let mut x = factor(mul(&a.domain, &unit, run)?);
+    let mut y = factor(mul(&b.domain, &unit, run)?);
+    if !domain_inclusion(&mut x, &y, run)? {
         return Ok(false);
     }
-    checked(vanish_together(right, left, run))
+    domain_inclusion(&mut y, &x, run)
 }
 
 /// For claims explicitly restricted to the intersection of two domains.

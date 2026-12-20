@@ -233,11 +233,58 @@ fn combine(tools: &mut Tools<'_, '_>, node: Expr, list: &[Expr]) -> Result<Optio
         }
     }
     if !changed {
-        return Ok(None);
+        return differences(tools, node, list, read);
     }
     let rewrite = Rewrite::new(sum(ctx, &out)?, &["Verin.Rules.simplifyLogAddPositive"])
         .with_conditions(conditions);
     tools.best(node, vec![rewrite])
+}
+
+/// A positive real divisor scales a complex argument without changing its
+/// principal argument. Match opposite signed coefficients in any order;
+/// a nonpositive or unknown divisor cannot be moved through the logarithm.
+fn differences(
+    tools: &mut Tools<'_, '_>,
+    node: Expr,
+    list: &[Expr],
+    logs: &[Option<(Expr, Expr)>],
+) -> Result<Option<Rewrite>, Error> {
+    let ctx = tools.ctx;
+    let mut candidates = Vec::new();
+    let minus = integer(ctx, -1)?;
+    for (i, entry) in logs.iter().enumerate() {
+        super::checkpoint(ctx, i)?;
+        let Some((coefficient, divisor)) = *entry else {
+            continue;
+        };
+        if !sign(ctx, divisor)?.positive
+            || !ctx.facts(divisor)?.is_finite_scalar()
+            || !ctx.facts(coefficient)?.is_finite_scalar()
+        {
+            continue;
+        }
+        let opposite = ctx.multiply(minus, coefficient)?;
+        for (j, entry) in logs.iter().enumerate() {
+            super::checkpoint(ctx, j)?;
+            let Some((c, numerator)) = *entry else {
+                continue;
+            };
+            if i == j || opposite != c || !ctx.facts(numerator)?.is_finite_scalar() {
+                continue;
+            }
+            let quotient = ctx.multiply(numerator, ctx.power(divisor, minus)?)?;
+            let log = ctx.construct_builtin(BuiltinFunction::Log, &[quotient])?;
+            let mut out = list.to_vec();
+            out[j] = ctx.multiply(c, log)?;
+            out.remove(i);
+            let condition = relation(ctx, BuiltinFunction::Greater, divisor, integer(ctx, 0)?)?;
+            candidates.push(
+                Rewrite::new(sum(ctx, &out)?, &["Verin.Rules.simplifyLogSubPositive"])
+                    .with_conditions(vec![condition]),
+            );
+        }
+    }
+    tools.best(node, candidates)
 }
 
 /// `exp(Σ cᵢ·log(xᵢ) + r)` to `Π xᵢ^cᵢ · exp(r)`, each `xᵢ ≠ 0` kept as a
