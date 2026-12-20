@@ -268,6 +268,18 @@ def transcendental(name: str) -> dict:
 
 
 def integration(name: str) -> dict | None:
+    if name == "exponential_convolution":
+        return item("f = k*u0*Exp[l*u]*Exp[-k*u]; as = t > 0 && k > 0 && l > 0 && u0 > 0; "
+                    "ps = {{t -> 1, k -> 1, l -> 1, u0 -> 3}, {t -> 1, k -> 1, l -> 2, u0 -> 3}, "
+                    "{t -> 1, k -> 2, l -> 1, u0 -> 3}}; e = {3, 3*Exp[1]-3, 6-6*Exp[-1]};",
+                    "Piecewise[{{Integrate[f /. l -> k, {u, 0, t}, Assumptions -> (as /. l -> k)], k == l}}, "
+                    "Integrate[f, {u, 0, t}, Assumptions -> as && k != l]]",
+                    "definite_rate_cases", "same exact specializations, including resonance")
+    if name == "finite_affine_parts":
+        return item("f = (2+x)^2*Exp[a*x]; ps = {{a -> 0}, {a -> 1}}; e = {19/3, 5*Exp[1]-2};",
+                    "Piecewise[{{Integrate[f /. a -> 0, {x, 0, 1}], a == 0}}, "
+                    "Integrate[f, {x, 0, 1}, Assumptions -> Element[a, Reals] && a != 0]]",
+                    "definite_rate_cases", "both rate branches; checked at zero and nonzero rate")
     if name.startswith("polynomial_degree_"):
         n = int(name.rsplit("_", 1)[1])
         return item(f"f = Sum[(k + 1)*x^k, {{k, 0, {n - 1}}}] + (x + 3)^5*(2*x - 1)^4;",
@@ -293,6 +305,14 @@ def integration(name: str) -> dict | None:
         "bondarenko_radical::<0>": ("1/(Sqrt[1+x]*(x+Sqrt[1+Sqrt[1+x]]))", "x > 0", "{7/3, 29/7}"),
         "bondarenko_radical::<1>": ("x/(x+Sqrt[1-Sqrt[1+x]])", "-1 < x < 0", "{-1/3, -2/7}"),
     }
+    primitives.update({
+        "elementary_coordinate::<0>": ("x^2*(2+3*x^4)^(1/4)", "x > 0", "{7/3, 29/7}"),
+        "elementary_coordinate::<1>": ("Sqrt[3*x^2+7]/(x+1)^2", "x > 0", "{7/3, 29/7}"),
+        "elementary_coordinate::<2>": ("1/((1-Sin[x])*(2+Cos[x]))", "0 < x < Pi/2", "{1/7, 2/7}"),
+        "elementary_coordinate::<3>": ("1/(Exp[x/2]+Exp[x/3])", "x > 0", "{7/3, 29/7}"),
+        "elementary_coordinate::<4>": ("ArcTanh[Tanh[2+x]]^4", "Element[x, Reals]", "{7/3, 29/7}"),
+        "elementary_coordinate::<5>": ("x*ArcTanh[Tanh[a+b*x]]^3", "Element[{x,a,b}, Reals]", "{7/3, 29/7}"),
+    })
     if name in primitives:
         f, assumptions, points = primitives[name]
         # Mathematica returns its generic primitive under the stated real cell.
@@ -302,11 +322,36 @@ def integration(name: str) -> dict | None:
     return None
 
 
-def series(name: str) -> dict:
+SERIES_ITEMS = {
+    "sine_times_cosine": 3, "sine_minus_identity_times_cosine": 4, "sine_plus_cubed_sine": 5,
+    "sine_with_parameter": 6, "fifth_power_of_sine_times_exponential": 7, "sine_of_three_symbols": 8,
+    "tangent_of_sine": 9, "tangent_of_puiseux_sum": 10, "cosine_of_puiseux_sum": 13,
+}
+
+
+def series(name: str) -> dict | None:
+    items = rust_table("series.rs", "EXPANSIONS")
     if name == "ring_series_test":
-        items = rust_table("series.rs", "EXPANSIONS")
         calls = ", ".join(f"Normal[Series[{_wolfram_calls(e)}, {{a, 0, {n}}}]]" for e, n in items)
         return item("", "{" + calls + "}", "verin", "Puiseux items: Series to the same inclusive order")
+    if name in SERIES_ITEMS:
+        e, n = items[SERIES_ITEMS[name]]
+        return item(f"f = {_wolfram_calls(e)}; p = {n};", "Series[f, {a, 0, p}]", "series_value",
+                    "compare the polynomial and the local series precision")
+    return None
+
+
+def limits(name: str) -> dict | None:
+    if name == "gruntz_evaluation":
+        fs = ", ".join(_wolfram_calls(e) for e in rust_table("limits.rs", "ITEMS"))
+        return item(f"fs = {{{fs}}};", "Limit[#, x -> Infinity] & /@ fs", "limit_values")
+    return None
+
+
+def simplification(name: str) -> dict | None:
+    if name == "issue_17141_slow":
+        return item("f = 2^((Pi + 2*I*Log[-1 + Sqrt[1 - 2*I] + I])^2/4);", "Simplify[f]", "constant_identity",
+                    "same principal-branch logarithmic form in setup")
     return None
 
 
@@ -331,6 +376,22 @@ def _wolfram_calls(text: str) -> str:
 
 
 def solving(name: str) -> dict | None:
+    if name == "cubic_fit":
+        return item("vs = {c0,c1,c2,c3}; ps = {x0,x1,y00,y10,y01,y11}; as = Reals; "
+                    "f = c0 + c1*x + c2*x^2 + c3*x^3; eqs = {f /. x -> x0, f /. x -> x1, "
+                    "D[f,x] /. x -> x0, D[f,x] /. x -> x1}; eqs = Thread[eqs == {y00,y10,y01,y11}];",
+                    "Reduce[And @@ eqs, vs, Reals]", "conditional_solutions",
+                    "casts both coincident and distinct real abscissas as one solution condition")
+    match = re.fullmatch(r"rational_symbol_(?:gauss_)?(\d+)", name)
+    if match:
+        n = int(match.group(1))
+        m = rust_table("solving.rs", "M")
+        eqs = ", ".join("y*(" + " + ".join(f"{m[i][j]}*x{j}" for j in range(n))
+                        + f" + {m[i][n]}) == 0" for i in range(n))
+        vs = ", ".join(f"x{j}" for j in range(n))
+        return item(f"eqs = {{{eqs}}}; vs = {{{vs}}}; ps = {{y}}; as = Complexes;",
+                    "Reduce[And @@ eqs, vs, Complexes]", "conditional_solutions",
+                    "Reduce, not generic Solve: includes the y = 0 case")
     match = re.fullmatch(r"sparse_(?:gauss_)?(\d+)", name)
     if match:
         n = int(match.group(1))
@@ -375,6 +436,8 @@ TRANSLATORS = {
     "polys": lambda name: algebra(name) if name.startswith("gcd_") else None,
     "transcendental": transcendental,
     "integration": integration,
+    "limits": limits,
+    "simplification": simplification,
     "series": series,
     "solving": solving,
     "minimal": minimal,

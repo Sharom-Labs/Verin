@@ -11,6 +11,7 @@ import bench_mathematica as bench
 from mathematica_report import ranked_gaps, report
 from mathematica_verin import to_wolfram
 from mathematica_workloads import translate
+from mathematica_workload_run import check_code
 
 
 class ComparisonTests(unittest.TestCase):
@@ -58,3 +59,13 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(len(ranked), 2)
         self.assertIn("`more-instructions` | 1 | 2 | 6×", ranked[0])
         self.assertIn("`more-wall-time` | 3 | 1 | 3.333×", ranked[1])
+
+    def test_limit_answer_preserves_infinities_and_exact_constants(self):
+        code = check_code("limit_values", "-∞; -exp(2); ℯ; ∞")
+        self.assertIn("{-Infinity, -Exp[2], E, Infinity}", code)
+
+    def test_series_answer_preserves_the_order_for_the_comparison(self):
+        code = check_code("series_value", "a^(2/5) - 2·a³/3 + O(a⁴)")
+        self.assertIn("a^(2/5)-2*a^(3)/3", code)
+        self.assertIn("r[[5]]/r[[6]] == (4)", code)
+        self.assertIn("did not report the series order", check_code("series_value", "a"))

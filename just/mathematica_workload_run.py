@@ -77,9 +77,57 @@ def to_code(parts: list[str]) -> list[str]:
     return [p for p in result_parts(reply["result"])]
 
 
+def _pretty_wolfram(text: str) -> str:
+    """Restricted pretty forms emitted by the benchmark programs."""
+    text = text.translate(str.maketrans("·−ℯⅈ", "*-EI"))
+    text = text.replace("∞", "oo").replace("≠", "!=").replace("∧", "&").replace("∨", "|")
+    text = re.sub(r"(?<![!<>=])=(?!=)", "==", text)
+    text = text.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
+    powers = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")
+    text = re.sub(r"[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+", lambda m: "^(" + m[0].translate(powers) + ")", text)
+    return verin.to_wolfram(text)
+
+
+def _solution_set(text: str) -> str:
+    if not text.startswith("solution(") or not text.endswith(")"):
+        raise ValueError("expected a solution with an explicit set")
+    level, separators = 0, []
+    for i, token in enumerate(text[len("solution("):-1], len("solution(")):
+        level += {"(": 1, ")": -1}.get(token, 0)
+        if token == "," and level == 0:
+            separators.append(i)
+    if level or len(separators) != 2:
+        raise ValueError("expected equations, variables and set")
+    return _pretty_wolfram(text[separators[1]+1:-1].replace("ImageSet(", "verinImageSet("))
+
+
+def _conditional_solutions(verin_result: str) -> str:
+    answer = _solution_set(verin_result)
+    return (f"cs = ToExpression[{_quote(answer)}]; "
+            "Module[{lower, branches, got}, "
+            "lower[z_List] := Or @@ (And @@ Thread[vs == Flatten[{#}]] & /@ z); "
+            # Each free parameter is also a coordinate of the tuple. Rename
+            # it to the corresponding unknown before comparing the graph.
+            "lower[verinImageSet[v_, pars__]] := Module[{coords = Flatten[{v}], slots}, "
+            "slots = (Flatten[Position[coords, #, {1}]] & /@ {pars}); "
+            "If[Length[coords] != Length[vs] || !AllTrue[slots, Length[#] == 1 &], Return[$Failed]]; "
+            "And @@ Thread[vs == (coords /. Thread[{pars} -> (vs[[First[#]]] & /@ slots)])]]; "
+            "branches[verinPiecewise[pairs__List]] := Module[{xs = {pairs}, prior = True, tests = {}, part}, "
+            "Do[part = lower[First[br]]; If[part === $Failed, Return[$Failed]]; "
+            "AppendTo[tests, prior && Last[br] && part]; prior = prior && !Last[br], {br, xs}]; Or @@ tests]; "
+            "branches[z_] := lower[z]; got = branches[cs]; "
+            "ok = FreeQ[got, lower | $Failed] && TrueQ[Reduce[Xor[r, got], Join[vs, ps], as] === False]; "
+            'detail = If[ok, "same solution condition, including exceptional parameters", "solution conditions not equivalent"]];')
+
+
 def check_code(kind: str, verin_result: str | None) -> str:
     valid = ("valid[f_, g_] := FreeQ[g, Integrate] && AllTrue[{7/3, 29/7}, "
              "verinNumericZero[(D[g, x] - f) /. {a -> 3/7, b -> 5/11, x -> #}] &];")
+    if kind == "definite_rate_cases":
+        if verin_result not in ("complete in both rate cases", "complete in all rate cases"):
+            return 'ok = False; detail = "Verin did not verify every rate case";'
+        return ('ok = FreeQ[r, Integrate] && And @@ MapThread[TrueQ[FullSimplify[(r /. #1) - #2] === 0] &, {ps, e}]; '
+                'detail = If[ok, "same exact rate specializations", "rate specialization differs"];')
     if kind == "checked_primitives":
         if verin_result == "complete, checked derivative":
             count = 1
@@ -95,6 +143,29 @@ def check_code(kind: str, verin_result: str | None) -> str:
                 "detail = If[ok, \"both checked against the shared derivative\", \"derivative check did not pass\"];")
     if verin_result is None:
         return 'ok = Missing["no Verin result"]; detail = "";'
+    if kind in ("conditional_solutions", "series_value", "limit_values"):
+        try:
+            if kind == "conditional_solutions":
+                return _conditional_solutions(verin_result)
+            if kind == "series_value":
+                order = re.search(r"(?: \+ )?O\((.+)\)$", verin_result)
+                if not order:
+                    raise ValueError("Verin did not report the series order")
+                polynomial = _pretty_wolfram(verin_result[:order.start()] or "0")
+                exponent = _pretty_wolfram(order[1]).replace("a^", "") if order[1] != "a" else "1"
+                if not re.fullmatch(r"[0-9/()]+", exponent):
+                    raise ValueError("invalid Verin series order")
+                return (f"cs = ToExpression[{_quote(polynomial)}]; "
+                        f"ok = Head[r] === SeriesData && TrueQ[r[[5]]/r[[6]] == {exponent}] "
+                        "&& TrueQ[FullSimplify[Expand[Normal[r] - cs]] === 0]; "
+                        'detail = If[ok, "same terms and order", "series terms or order differ"];')
+            limits = "{" + ", ".join(_pretty_wolfram(part) for part in result_parts(verin_result)) + "}"
+            return (f"cs = ToExpression[{_quote(limits)}]; "
+                    "ok = FreeQ[r, Limit | Indeterminate] && Length[cs] == Length[r] && "
+                    "And @@ MapThread[#1 === #2 || TrueQ[FullSimplify[#1 == #2]] &, {r, cs}]; "
+                    'detail = If[ok, "all limits agree", "at least one limit differs or remains unevaluated"];')
+        except ValueError as error:
+            return f'ok = False; detail = {_quote(str(error))};'
     if kind == "sampled_linear_solve":
         # One-line printing preserves undefined functions such as q1(t),
         # but the generic text parser does not declare them on re-entry.
@@ -130,6 +201,9 @@ def check_code(kind: str, verin_result: str | None) -> str:
         return f'ok = Missing["untranslated"]; detail = {_quote(str(error))};'
     c = parts[0] if len(parts) == 1 else "{" + ", ".join(parts) + "}"
     load = f"verinWorkloadAnswer = ToExpression[{_quote(c)}]; "
+    if kind == "constant_identity":
+        return load + ("ok = TrueQ[FullSimplify[r == verinWorkloadAnswer && r == f]]; "
+                       'detail = If[ok, "both preserve the exact constant", "symbolic comparison did not finish"];')
     if kind == "antiderivative":
         return load + valid + ("cs = Flatten[{verinWorkloadAnswer}]; "
                                "ok = Length[fs] == Length[r] == Length[cs] && "
