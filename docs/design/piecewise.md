@@ -80,11 +80,15 @@ with a piecewise term, and `sin(Piecewise(...))` a call. Why:
   through it.
 
 SymPy (`piecewise_fold`), Mathematica (`PiecewiseExpand`), and Maple make the same choice.
-Moving operations into the branches is an explicit operation (**proposed, not built**):
+Moving operations into the branches is an explicit operation (**approved 2026-12-19**, not built):
 `e.distribute_piecewise()`, lifting every piecewise value to one at the top, with the
 product of branches ordered lexicographically (correct for ordered branches: where a value
 is defined, the first true pair is the pair of first true conditions), zipping instead when
-two values have the same conditions, and a `maximum_branches=` limit raising `LimitReached`.
+two values have the same conditions, and a `maximum_branches=` cap counting emitted branches (the fallback included). Over the
+cap the result is incomplete with reason "branch limit", keeping the exact undistributed
+expression, as the time and memory limits do; no exception and no report object. Branches the
+original would not reach are not evaluated; undefined regions stay undefined. C:
+`verin_distribute_piecewise` with a branch-limit option.
 
 `0·Piecewise(...)` stays a product, like `0·u` for any `u` whose definedness construction
 can't read (`guards::preserve` would need the branches' definedness; not yet).
