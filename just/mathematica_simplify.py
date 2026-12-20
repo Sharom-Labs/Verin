@@ -127,11 +127,12 @@ def summary(row):
     sizes = row["check"].get("sizes")
     size_gap = sizes[2] - sizes[1] if sizes else 0
     domain_difference = any(p[3] for p in row["check"].get("probes", []))
-    comparable = status == "value-equal" and not domain_difference
+    equal_value = status == "value-equal"
     return dict(id=row["id"], pairing=row["pairing"], status=status, sizes=sizes,
                 mathematica_extended_domain=domain_difference, verin_ms=v_ms, mathematica_ms=m_ms,
-                size_gap=size_gap if comparable else None,
-                lost_ms=v_ms - m_ms if comparable and None not in (v_ms, m_ms) and size_gap <= 0 else None)
+                size_gap=size_gap if equal_value else None,
+                lost_ms=(v_ms - m_ms if equal_value and not domain_difference
+                         and v_ms is not None and m_ms is not None and size_gap <= 0 else None))
 
 
 def main():
@@ -197,6 +198,7 @@ def main():
                        key=lambda s: -s["size_gap"])
     clocks = sorted((s for s in summaries if (s["lost_ms"] or 0) > 0), key=lambda s: -s["lost_ms"])
     output = dict(version=info["version"], machine=platform.machine(),
+                  repetitions=args.repeats, paired_rounds=args.rounds, load_limit=args.load,
                   commit=revision,
                   full_simplify_budget_ms=budget, sympy_revision=fixture["sympy_revision"],
                   correctness=[s for s in summaries if s["status"] in ("verin-error", "lost-domain", "extended-domain", "wrong-value")],

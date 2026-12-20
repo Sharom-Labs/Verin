@@ -369,8 +369,10 @@ distinguishes counterexamples, inconclusive checks and observed differences
 in definedness. Finite probes do not prove that two domains coincide.
 Comparable output values use Wolfram `LeafCount` as a common size measure
 (guards are reported separately); larger results are ranked before positive
-wall gaps. Unchecked results, results with sampled domain differences,
-and results larger than Mathematica's are not ranked as wall gaps.
+wall gaps. A smaller Mathematica value that fills a hole is a quality target
+only on the original domain, not a reason to remove the guard. Unchecked
+results, sampled domain differences, and larger Verin values are excluded
+from the wall ranking.
 
 ## OpenSymbolicRules search moves
 
