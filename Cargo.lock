@@ -191,6 +191,7 @@ dependencies = [
  "verin-algebra",
  "verin-algebraic-numbers",
  "verin-api",
+ "verin-arithmetic",
  "verin-calculus",
  "verin-checking",
  "verin-conditions",
