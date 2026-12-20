@@ -10,6 +10,7 @@
 use verin_kernel::{Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational};
 
 use super::elimination::{Elimination, eliminate, is_constant_multiple};
+use super::gaussian::Division;
 use super::lowest_terms::Ring;
 use super::polynomial::{Polynomial, not_exact};
 use super::{Domain, Gaussian, Reach, berkowitz, read_matrix};
@@ -159,6 +160,48 @@ fn quotient(
     domain.lowest_terms(ctx, ring, numerator, denominator)
 }
 
+/// Prepare the common divisor of a batch of exact complex coefficients.
+struct NumberDivisor {
+    conjugate: Option<Gaussian>,
+    denominator: Integer,
+}
+
+impl NumberDivisor {
+    fn new(ctx: &Ctx<'_>, bottom: &Gaussian) -> Result<Self, Error> {
+        let (conjugate, denominator) = if bottom.is_real() {
+            (None, bottom.re.to_integer())
+        } else {
+            (
+                Some(bottom.conjugate()),
+                bottom.norm(ctx.run())?.to_integer(),
+            )
+        };
+        Ok(Self {
+            conjugate,
+            denominator,
+        })
+    }
+
+    fn quotient(&self, ctx: &Ctx<'_>, domain: &Domain<'_>, top: &Gaussian) -> Result<Expr, Error> {
+        let run = ctx.run();
+        let product;
+        let numerator = if let Some(conjugate) = &self.conjugate {
+            product = top.multiply(conjugate, run)?;
+            &product
+        } else {
+            top
+        };
+        let normalized = |part: &super::wide::Wide| {
+            if part.is_zero() {
+                Ok(Rational::ZERO)
+            } else {
+                Rational::new(part.to_integer(), self.denominator.clone(), run)
+            }
+        };
+        domain.number(ctx, normalized(&numerator.re)?, normalized(&numerator.im)?)
+    }
+}
+
 /// `top / bottom` for Gaussian integers, `bottom` nonzero.
 fn number_quotient(
     ctx: &Ctx<'_>,
@@ -166,12 +209,7 @@ fn number_quotient(
     top: &Gaussian,
     bottom: &Gaussian,
 ) -> Result<Expr, Error> {
-    let run = ctx.run();
-    let numerator = top.multiply(&bottom.conjugate(), run)?;
-    let norm = bottom.norm(run)?.to_integer();
-    let re = Rational::new(numerator.re.to_integer(), norm.clone(), run)?;
-    let im = Rational::new(numerator.im.to_integer(), norm, run)?;
-    domain.number(ctx, re, im)
+    NumberDivisor::new(ctx, bottom)?.quotient(ctx, domain, top)
 }
 
 /// Row reduction over rational functions in the entries' symbols (or over
@@ -326,6 +364,16 @@ fn solve_packed(
     multipliers: &[Integer],
 ) -> Result<Square, Error> {
     let total = n + width;
+    if width >= n && domain.variables.is_empty() {
+        let entries = entries
+            .into_iter()
+            .map(|mut entry| entry.terms.pop().map_or(Gaussian::ZERO, |(_, value)| value))
+            .collect();
+        return Ok(match solve_numbers(ctx, &domain, n, total, entries)? {
+            Some(entries) => Square::Solved((entries, Vec::new())),
+            None => Square::Singular,
+        });
+    }
     // For a small sparse polynomial system with one right-hand side,
     // share the column-subset minors rather than multiplying pairs of
     // minors and dividing the resulting expanded polynomials again.
@@ -391,6 +439,11 @@ fn solve_packed(
             solution.push(quotient(ctx, &mut domain, entry, &last, &mut ring)?);
         }
     }
+    if domain.variables.is_empty() {
+        // The full-rank test above was already in the exact coefficient
+        // ring. No generator relations can change its determinant.
+        return Ok(Square::Solved((solution, Vec::new())));
+    }
     let determinant = determinant_expression(ctx, &domain, &elimination, multipliers)?;
     if is_zero(ctx, determinant)? {
         // Generators are independent in the domain; construction may
@@ -400,6 +453,69 @@ fn solve_packed(
     }
     let guards = nonzero_condition(ctx, determinant)?.into_iter().collect();
     Ok(Square::Solved((solution, guards)))
+}
+
+/// Full fraction-free Gauss–Jordan over Gaussian integers. Every entry
+/// is a scalar, so no sparse terms or monomial arithmetic are needed.
+fn solve_numbers(
+    ctx: &Ctx<'_>,
+    domain: &Domain<'_>,
+    n: usize,
+    columns: usize,
+    mut entries: Vec<Gaussian>,
+) -> Result<Option<Vec<Expr>>, Error> {
+    let run = ctx.run();
+    let mut previous = Gaussian::ONE;
+    for k in 0..n {
+        run.check()?;
+        let Some(found) = (k..n).find(|&r| !entries[r * columns + k].is_zero()) else {
+            return Ok(None);
+        };
+        if k != found {
+            for c in k..columns {
+                entries.swap(k * columns + c, found * columns + c);
+            }
+        }
+        let pivot = entries[k * columns + k].clone();
+        let mut division = Division::new(&previous);
+        for row in 0..n {
+            if row == k {
+                continue;
+            }
+            run.check()?;
+            let left = entries[row * columns + k].clone();
+            for c in (k + 1)..columns {
+                let above = &entries[k * columns + c];
+                let entry = &entries[row * columns + c];
+                let subtract = !left.is_zero() && !above.is_zero();
+                if !subtract && (entry.is_zero() || pivot == previous) {
+                    continue;
+                }
+                let top = pivot.multiply(entry, run)?;
+                let top = if subtract {
+                    top.subtract(&left.multiply(above, run)?)
+                } else {
+                    top
+                };
+                entries[row * columns + c] =
+                    division.divide_exact(&top, run)?.ok_or_else(not_exact)?;
+            }
+        }
+        previous = pivot;
+    }
+    let divisor = NumberDivisor::new(ctx, &previous)?;
+    let mut solution = Vec::with_capacity(n * (columns - n));
+    for row in entries.chunks(columns.max(1)) {
+        run.check()?;
+        for entry in &row[n..] {
+            solution.push(if entry.is_zero() {
+                ctx.integer(Integer::ZERO)?
+            } else {
+                divisor.quotient(ctx, domain, entry)?
+            });
+        }
+    }
+    Ok(Some(solution))
 }
 
 /// The `n`-row minors of `[M | b]`, by Laplace expansion on the last
@@ -473,7 +589,24 @@ pub(crate) fn inverse(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Guarded>, E
     let Some(layout) = read.packed_layout(n, n, Reach::Minors) else {
         return Ok(None);
     };
-    let (mut domain, entries, multipliers) = read.pack(n, n, layout).by_rows(ctx)?;
+    let read = read.pack(n, n, layout);
+    if read.domain.variables.is_empty() {
+        let (domain, entries, multipliers) = read.constant_rows(ctx)?;
+        let columns = 2 * n;
+        let mut joined = Vec::with_capacity(2 * entries.len());
+        let mut entries = entries.into_iter();
+        for (i, scale) in multipliers.into_iter().enumerate() {
+            joined.extend(entries.by_ref().take(n));
+            let start = joined.len();
+            joined.resize(start + n, Gaussian::ZERO);
+            joined[start + i].re = scale;
+        }
+        // The reader accepted only exact numbers, sums, products and
+        // natural powers. There are no implicit generator domains.
+        let entries = solve_numbers(ctx, &domain, n, columns, joined)?.ok_or_else(singular)?;
+        return Ok(Some((entries, Vec::new())));
+    }
+    let (mut domain, entries, multipliers) = read.by_rows(ctx)?;
     let result = if (5..=super::interpolate_determinant::MAX_DEGREE as u64).contains(&degree)
         && let Some(result) =
             univariate_inverse(ctx, &mut domain, n, degree as usize, &entries, &multipliers)?
@@ -501,7 +634,14 @@ pub(crate) fn inverse(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Guarded>, E
     match result {
         Square::Outside => Ok(None),
         Square::Singular => Err(singular()),
-        Square::Solved(result) => Ok(Some(result)),
+        Square::Solved((entries, mut guards)) => {
+            guards.extend(verin_core_functions::generator_guards(
+                ctx,
+                &dense.entries,
+                &entries,
+            )?);
+            Ok(Some((entries, guards)))
+        }
     }
 }
 

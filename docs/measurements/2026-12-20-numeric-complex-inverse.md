@@ -1,0 +1,24 @@
+# Exact numeric complex inverse
+
+A matrix over the Gaussian rationals needs no sparse polynomial terms.
+Clear the row denominators directly into Gaussian integers, perform
+fraction-free Gauss–Jordan on those scalars, then write each result with
+the shared final pivot as denominator. Exact pivoting decides singularity;
+there are no generator relations or input domains to check in this path.
+
+Three alternating before/after rounds, twelve warm samples per engine per
+round, compared all four `TimeInvGE` cases against Mathematica 15. The
+result cache was off, the benchmark used one thread, and Verin instruction
+counts subtract the empty harness. The table gives medians of the round
+medians. All answers matched Mathematica on every round.
+
+| Case | Before instructions | After instructions | Mathematica instructions | Before µs | After µs | Mathematica µs |
+|:-----|--------------------:|-------------------:|-------------------------:|----------:|---------:|---------------:|
+| A | 909,116 | 908,815 | 1,785,577 | 60.2 | 60.5 | 135.0 |
+| B | 938,153 | 937,511 | 1,847,151 | 62.0 | 61.6 | 137.0 |
+| C | 403,399 | 302,870 | 269,863 | 27.0 | 21.0 | 28.0 |
+| D | 3,180,022 | 3,175,296 | 2,265,586 | 222.4 | 233.3 | 170.0 |
+
+C retired 24.9% fewer instructions; it still retires 1.122× Mathematica's
+instructions but takes 0.751× its wall time. A, B and D are symbolic
+controls and their instruction counts changed by less than 0.2%.

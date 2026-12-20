@@ -202,7 +202,36 @@ fn minor_degree(terms: &[Terms], rows: usize, columns: usize, variable: usize) -
     by_rows.min(by_columns)
 }
 
+fn row_denominator(ctx: &Ctx<'_>, row: &[Terms]) -> Result<Integer, Error> {
+    let mut lcm = Integer::ONE;
+    for entry in row {
+        include_denominators(&mut lcm, entry, ctx)?;
+    }
+    Ok(lcm)
+}
+
 impl<'r> ReadMatrix<'r> {
+    /// Clear denominators without creating a monomial for each numeric entry.
+    fn constant_rows(self, ctx: &Ctx<'_>) -> Result<(Domain<'r>, Vec<Gaussian>, Vec<Wide>), Error> {
+        let mut entries = Vec::with_capacity(self.terms.len());
+        let mut multipliers = Vec::with_capacity(self.rows);
+        for row in self.terms.chunks(self.columns.max(1)) {
+            let lcm = row_denominator(ctx, row)?;
+            for entry in row {
+                let value = match entry.first_key_value() {
+                    Some((_, (re, im))) => Gaussian {
+                        re: Wide::from_integer(&scaled(re, &lcm, ctx.run())?),
+                        im: Wide::from_integer(&scaled(im, &lcm, ctx.run())?),
+                    },
+                    None => Gaussian::ZERO,
+                };
+                entries.push(value);
+            }
+            multipliers.push(Wide::from_integer(&lcm));
+        }
+        Ok((self.domain, entries, multipliers))
+    }
+
     /// Each row multiplied by the least common multiple of its
     /// denominators: the integer entries and the multipliers.
     pub(crate) fn by_rows(
@@ -211,11 +240,8 @@ impl<'r> ReadMatrix<'r> {
     ) -> Result<(Domain<'r>, Vec<Polynomial>, Vec<Integer>), Error> {
         let mut multipliers = Vec::with_capacity(self.rows);
         for row in 0..self.rows {
-            let mut lcm = Integer::ONE;
-            for entry in &self.terms[row * self.columns..(row + 1) * self.columns] {
-                include_denominators(&mut lcm, entry, ctx)?;
-            }
-            multipliers.push(lcm);
+            let terms = &self.terms[row * self.columns..(row + 1) * self.columns];
+            multipliers.push(row_denominator(ctx, terms)?);
         }
         let mut entries = Vec::with_capacity(self.terms.len());
         for (index, entry) in self.terms.iter().enumerate() {
@@ -308,14 +334,21 @@ impl Domain<'_> {
 
     /// `re + im·ⅈ`.
     pub(crate) fn number(&self, ctx: &Ctx<'_>, re: Rational, im: Rational) -> Result<Expr, Error> {
-        let mut parts = Vec::with_capacity(2);
-        if !re.is_zero() {
-            parts.push(rational_expression(ctx, re)?);
+        if im.is_zero() {
+            return rational_expression(ctx, re);
         }
-        if !im.is_zero() {
-            parts.push(self.term(ctx, 0, im, true, None, &mut Vec::new())?);
+        let unit = self.imaginary_unit(ctx)?;
+        let imaginary = if im == Rational::ONE {
+            unit
+        } else {
+            let coefficient = rational_expression(ctx, im)?;
+            ctx.construct_builtin(BuiltinFunction::Multiply, &[coefficient, unit])?
+        };
+        if re.is_zero() {
+            return Ok(imaginary);
         }
-        combine(ctx, BuiltinFunction::Add, &parts, 0)
+        let real = rational_expression(ctx, re)?;
+        ctx.construct_builtin(BuiltinFunction::Add, &[real, imaginary])
     }
 
     /// `coefficient · ⅈ? · monomial(key)`.
