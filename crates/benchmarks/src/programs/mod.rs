@@ -5,6 +5,8 @@
 mod algebra;
 mod calculus;
 mod core_arithmetic;
+mod everyday;
+
 mod examples;
 mod gait;
 mod groebner;
@@ -79,6 +81,8 @@ const MODULES: &[Programs] = &[
     algebra::programs,
     calculus::programs,
     core_arithmetic::programs,
+    everyday::programs,
+
     groebner::programs,
     integration::programs,
     large_expressions::programs,

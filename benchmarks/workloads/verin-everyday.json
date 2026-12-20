@@ -1,0 +1,74 @@
+{
+  "format": 1,
+  "description": "Ordinary-size symbolic operations measured in isolation.",
+  "workloads": [
+    {
+      "id": "verin:everyday:parse_rational_expression",
+      "title": "Parse a trigonometric sum with a rational term",
+      "source": {
+        "kind": "verin",
+        "pointer": "crates/benchmarks/src/programs/everyday.rs",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "everyday::parse_rational_expression"
+      },
+      "expected": {
+        "text": "(-2·x·y + 3·x² + y²)/(x² + 1) + sin(y + 2·x)"
+      }
+    },
+    {
+      "id": "verin:everyday:affine_bound",
+      "title": "Ask whether 2*x+3 > 5 always holds and is attainable given real x > 2",
+      "source": {
+        "kind": "verin",
+        "pointer": "crates/benchmarks/src/programs/everyday.rs",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "everyday::affine_bound"
+      },
+      "expected": {
+        "text": "True True"
+      }
+    },
+    {
+      "id": "verin:everyday:expand_binomial",
+      "title": "Expand the twelfth power of 1+x",
+      "source": {
+        "kind": "verin",
+        "pointer": "crates/benchmarks/src/programs/everyday.rs",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "everyday::expand_binomial"
+      },
+      "expected": {
+        "text": "true"
+      }
+    },
+    {
+      "id": "verin:everyday:solve_quadratic",
+      "title": "Solve 2*x^2 - x - 3 = 0",
+      "source": {
+        "kind": "verin",
+        "pointer": "crates/benchmarks/src/programs/everyday.rs",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "everyday::solve_quadratic"
+      },
+      "expected": {
+        "text": "{(-1,), (3/2,)}"
+      }
+    }
+  ]
+}
