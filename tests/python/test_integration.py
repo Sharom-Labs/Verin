@@ -752,7 +752,8 @@ def test_damped_complex_exponential_integrates_a_polynomial_on_a_ray():
 
     result = Expression.parse("(r^3+1)*exp((-2+3*I)*r)").integrate(r, over=(0, infinity))
     assert result.is_complete()
-    assert result.evaluate() == Expression.parse("(3680+5871*I)/28561")
+    # The two Laplace moments are 1/s and 6/s^4 at s = 2-3*I.
+    assert result.evaluate().expand() == Expression.parse("(3680+5871*I)/28561").expand()
 
 
 def test_whole_line_cosine_contour_keeps_symbolic_frequency_and_phase():
