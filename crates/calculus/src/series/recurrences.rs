@@ -58,6 +58,9 @@ pub(crate) fn exp(
     bound: Bound,
 ) -> Result<Series, Error> {
     let n = length(w, bound);
+    if let Some(coefficients) = super::exponential_basis::exp(arithmetic.ctx, w, n)? {
+        return Ok(finish(w, coefficients, n));
+    }
     let mut e: Vec<Coefficient> = Vec::with_capacity(n);
     if n > 0 {
         e.push(Coefficient::one());
