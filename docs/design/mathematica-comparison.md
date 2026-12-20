@@ -99,8 +99,10 @@ at two points for the original sweeps, or exactly on the stated domain for
 the logarithm-power sweep and the workload primitive checks). Series also
 compare the order when both programs return it; fractional orders use an
 integer coordinate on the positive real germ. Finite solution sets use
-exact algebraic equality where supported, and cardinality plus numerical
-matching in the older sweeps. Parameterized solutions compare conditions
+exact algebraic equality for every coordinate; the sweep bridge maps the
+zero-based Verin root index using Verin's real-first conjugate-pair order
+before comparing tuples. Older stored sweeps used numerical matching.
+Parameterized solutions compare conditions
 including singular cases; the cubic fit comparison keeps the data values
 symbolic at 13 exact abscissa pairs. The Gait2D Jacobian compares all 756
 entries at three exact real points, not by a global identity proof.
