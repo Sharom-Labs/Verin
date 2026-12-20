@@ -6,6 +6,70 @@ use crate::support::with_ctx;
 
 #[test]
 #[rustfmt::skip]
+fn interval_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.interval(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn finite_set_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.finite_set(
+            &[ctx.parse("1", Default::default())?, ctx.parse("2", Default::default())?],
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn union_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.union(
+            ctx.parse("FiniteSet(1, 2)", Default::default())?,
+            ctx.parse("FiniteSet(1, 2)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn intersection_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.intersection(
+            ctx.parse("FiniteSet(1, 2)", Default::default())?,
+            ctx.parse("FiniteSet(1, 2)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn difference_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.difference(
+            ctx.parse("FiniteSet(1, 2)", Default::default())?,
+            ctx.parse("FiniteSet(1, 2)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn operator_from_formula_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.operator_from_formula(

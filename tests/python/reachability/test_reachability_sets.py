@@ -5,12 +5,37 @@ import verin as v
 
 
 @pytest.mark.parametrize("owner, member, mode", [
+    ("Interval", "__new__", "constructor"),
+    ("FiniteSet", "__new__", "constructor"),
+    ("SetExpression", "union", "call"),
+    ("SetExpression", "intersection", "call"),
+    ("SetExpression", "difference", "call"),
     ("Operator", "from_formula", "call"),
     ("Operator", "__call__", "call"),
     ("Operator", "is_linear", "property"),
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
+
+
+def test_call_interval():
+    v.Interval(v.Expression.parse("1/2"), v.Expression.parse("2"))
+
+
+def test_call_finite_set():
+    v.FiniteSet(*[v.Expression.parse("1"), v.Expression.parse("2")])
+
+
+def test_call_union():
+    v.Expression.parse("FiniteSet(1, 2)").union(v.Expression.parse("FiniteSet(1, 2)"))
+
+
+def test_call_intersection():
+    v.Expression.parse("FiniteSet(1, 2)").intersection(v.Expression.parse("FiniteSet(1, 2)"))
+
+
+def test_call_difference():
+    v.Expression.parse("FiniteSet(1, 2)").difference(v.Expression.parse("FiniteSet(1, 2)"))
 
 
 def test_call_operator_from_formula():

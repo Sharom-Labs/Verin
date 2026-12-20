@@ -1,4 +1,4 @@
-//! Sets of solutions: `FiniteSet(e₁, …)`, `Union(s₁, …)`, and
+//! Sets of solutions: `FiniteSet(e₁, …)`, `union(s₁, …)`, and
 //! `ImageSet(element, n₁, …)`.
 //!
 //! - `FiniteSet` lists its members in the order given (the order a solver
@@ -6,7 +6,7 @@
 //!   identical to an earlier one is dropped. `FiniteSet()` is the empty
 //!   set. Two orders are two nodes; equality of sets is a decision, not
 //!   node identity (no value order for algebraic numbers at construction).
-//! - `Union` flattens nested unions, merges its finite sets into the
+//! - `union` flattens nested unions, merges its finite sets into the
 //!   first one's position, and drops empty ones; a lone set is itself and
 //!   no set is `FiniteSet()`.
 //! - `ImageSet(element, n₁, …, nₖ)` is `{element : n₁ ∈ D₁, …}`, each `nᵢ`
@@ -20,7 +20,7 @@ use verin_kernel::{
 };
 
 pub const FINITE_SET: &str = "FiniteSet";
-pub const UNION: &str = "Union";
+pub const UNION: &str = "union";
 pub const IMAGE_SET: &str = "ImageSet";
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {

@@ -22,6 +22,9 @@ pub const HEADER: &str =
 const RECEIVERS: &[&str] = &[
     "Expression",
     "Condition",
+    "SetExpression",
+    "Interval",
+    "FiniteSet",
     "Operator",
     "OffsetScale",
     "Float",
@@ -291,6 +294,9 @@ fn class_name(kind: Type) -> &'static str {
         Type::Condition => "Condition",
         Type::Matrix => "Matrix",
         Type::Solution => "Solution",
+        Type::SetExpression => "SetExpression",
+        Type::Interval => "Interval",
+        Type::FiniteSet => "FiniteSet",
         Type::Operator => "Operator",
         Type::OffsetScale => "OffsetScale",
         Type::Float => "Float",
@@ -445,6 +451,9 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         | Type::NamedConstant
         | Type::Matrix
         | Type::Solution
+        | Type::SetExpression
+        | Type::Interval
+        | Type::FiniteSet
         | Type::NoLimit
         | Type::Rule => {
             classes.insert(class_name(kind));
@@ -776,6 +785,9 @@ fn hint(kind: Type) -> String {
         | Type::NamedConstant
         | Type::Matrix
         | Type::Solution
+        | Type::SetExpression
+        | Type::Interval
+        | Type::FiniteSet
         | Type::NoLimit
         | Type::Rule => class_name(kind).to_owned(),
         Type::Operator => "Operator".to_owned(),

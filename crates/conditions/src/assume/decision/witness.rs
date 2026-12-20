@@ -274,6 +274,52 @@ fn number(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
     })
 }
 
+/// Sets supported by the exact witness path. The set and all its operands
+/// must be closed and defined at the candidate point.
+fn closed_set(ctx: &Ctx<'_>, set: Expr, remaining: u8) -> Result<bool, Error> {
+    if remaining == 0 {
+        return Ok(false);
+    }
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(set)?
+    else {
+        return Ok(false);
+    };
+    if arguments.is_empty() {
+        return Ok(true);
+    }
+    let Some(descriptor) = ctx.registry().function_descriptor(function) else {
+        return Ok(false);
+    };
+    if !descriptor.decorations.is_empty() {
+        return Ok(false);
+    }
+    match (descriptor.name.as_str(), arguments) {
+        ("Interval", &[lo, hi, _, _]) => Ok(number(ctx, lo)? && number(ctx, hi)?),
+        ("FiniteSet", members) => {
+            for &member in members {
+                ctx.check()?;
+                if !number(ctx, member)? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
+        ("union" | "intersection" | "difference", parts) => {
+            for &part in parts {
+                ctx.check()?;
+                if !closed_set(ctx, part, remaining - 1)? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
+        _ => Ok(false),
+    }
+}
+
 /// No opaque calls: even a known sign does not imply definedness. Only
 /// strict exact scalar arithmetic and total logical operations on it.
 fn evaluate(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Result<Option<Expr>, Error> {
@@ -323,26 +369,8 @@ fn evaluate(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Result<Opti
             return Ok(None);
         }
         let set = arguments[1];
-        match ctx.view(set)? {
-            NodeView::Call { arguments: [], .. } => {}
-            NodeView::Call {
-                function,
-                arguments: [a, b, _, _],
-            } if Some(function) == ctx.registry().function("Interval")
-                && number(ctx, *a)?
-                && number(ctx, *b)? => {}
-            NodeView::Call {
-                function,
-                arguments,
-            } if Some(function) == ctx.registry().function("FiniteSet") => {
-                for &member in arguments {
-                    ctx.check()?;
-                    if !number(ctx, member)? {
-                        return Ok(None);
-                    }
-                }
-            }
-            _ => return Ok(None),
+        if !closed_set(ctx, set, 64)? {
+            return Ok(None);
         }
         return ctx.construct_builtin(F::Element, &[p, set]).map(Some);
     }

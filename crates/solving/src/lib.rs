@@ -5,7 +5,7 @@
 //! docs/design/solving.md): cases with conditions on the parameters that
 //! cover every value without overlap, each holding a solution set
 //! (`FiniteSet`, `ImageSet` families over free unknowns or introduced
-//! integers, `Union`s of them). A region no method handles holds the
+//! integers, `union`s of them). A region no method handles holds the
 //! unevaluated `solve(equations, unknowns)`, so the solution is not
 //! complete; nothing raises for it.
 //!

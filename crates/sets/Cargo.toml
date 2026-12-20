@@ -12,12 +12,12 @@ description = "Internal part of Verin: domains, intervals, unions, products, and
 test = false
 
 [dependencies]
+verin-core-functions.workspace = true
 verin-kernel.workspace = true
 
 [lints]
 workspace = true
 
 [dev-dependencies]
-verin-core-functions = { path = "../core-functions" }
 verin-execution = { path = "../execution" }
 verin-test-support = { path = "../test-support" }

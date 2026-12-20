@@ -3,7 +3,7 @@ solving itself is tested in Rust (crates/solving)."""
 
 import pytest
 
-from verin import Case, Expression, InvalidArgument, Integer, Solution, Symbol
+from verin import Case, Expression, FiniteSet, InvalidArgument, Integer, Solution, Symbol
 
 x, y, a, b = Symbol("x"), Symbol("y"), Symbol("a"), Symbol("b")
 I = Integer
@@ -12,6 +12,7 @@ I = Integer
 def test_a_finite_solution_is_a_sequence():
     sol = (x**2 - 4).solve(x)
     assert isinstance(sol, Solution)
+    assert isinstance(sol.solution_set, FiniteSet)
     assert list(sol) == [I(-2), I(2)]
     lo, hi = sol
     assert (lo, hi) == (I(-2), I(2))

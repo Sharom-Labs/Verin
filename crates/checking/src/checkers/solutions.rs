@@ -570,7 +570,7 @@ fn named<'w>(ctx: &Ctx<'w>, e: Expr, name: &str) -> Result<Option<&'w [Expr]>, E
 }
 
 pub(crate) fn union_parts(ctx: &Ctx<'_>, set: Expr) -> Result<Vec<Expr>, Error> {
-    Ok(match named(ctx, set, "Union")? {
+    Ok(match named(ctx, set, "union")? {
         Some(parts) => parts.to_vec(),
         None => vec![set],
     })

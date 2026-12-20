@@ -5,6 +5,9 @@ import pytest
 import verin
 from verin import (
     Condition,
+    Expression,
+    FiniteSet,
+    Integer,
     Interval,
     NameConflict,
     PositiveReals,
@@ -38,7 +41,8 @@ def test_each_standard_set_is_a_set_value_that_round_trips(name):
 
 def test_intervals_take_bools_or_condition_constants():
     closed = Interval(0, 1)
-    assert isinstance(closed, SetExpression)
+    assert isinstance(closed, Interval) and issubclass(Interval, SetExpression)
+    assert isinstance(Expression.parse("Interval(0, 1, false, false)"), Interval)
     assert Interval(0, 1, False, True) == Interval(0, 1, right_open=True)
     assert Interval(0, 1, Condition.false, Condition.true) == Interval(0, 1, right_open=True)
     with pytest.raises(TypeError):
@@ -73,3 +77,47 @@ def test_finite_set_membership_does_not_guess_symbolic_equality():
     finite = verin.Expression.parse("FiniteSet(1, finite_member)")
     assert x.element_of(finite).always() is True
     assert verin.Integer(2).element_of(finite).always() is verin.Unknown
+
+
+@pytest.mark.parametrize("members", [(), (0,), (1, -1, 1)])
+def test_finite_sets_are_typed_on_construction_and_parsing(members):
+    finite = FiniteSet(*members)
+    assert isinstance(finite, FiniteSet) and issubclass(FiniteSet, SetExpression)
+    assert isinstance(Expression.parse(str(finite)), FiniteSet)
+
+
+@pytest.mark.parametrize("method, op", [
+    ("union", set.union), ("intersection", set.intersection), ("difference", set.difference),
+])
+@pytest.mark.parametrize("bits", range(8))
+def test_finite_set_algebra_has_the_expected_members(method, op, bits):
+    universe = (-1, 0, 1)
+    left = {n for i, n in enumerate(universe) if bits & (1 << i)}
+    right = {n for i, n in enumerate(universe) if ((bits + 3) % 8) & (1 << i)}
+    result = getattr(FiniteSet(*sorted(left)), method)(FiniteSet(*sorted(right)))
+    assert isinstance(result, FiniteSet)
+    expected = op(left, right)
+    for n in (*universe, 2):
+        assert Integer(n).element_of(result).always() is (n in expected)
+
+
+@pytest.mark.parametrize("method, expected", [
+    ("union", (True, True, True, False)),
+    ("intersection", (False, True, False, False)),
+    ("difference", (True, False, False, False)),
+])
+def test_held_set_algebra_has_lowercase_heads_and_decidable_membership(method, expected):
+    a, b = Interval(0, 1), Interval(1, 2)
+    result = getattr(a, method)(b)
+    assert isinstance(result, SetExpression)
+    assert str(result).startswith(method + "(")
+    assert Expression.parse(str(result)) == result
+    assert tuple(Integer(n).element_of(result).always() for n in range(4)) == expected
+
+
+def test_set_algebra_is_not_operator_overloaded():
+    import operator
+
+    for op in (operator.or_, operator.and_, operator.sub):
+        with pytest.raises(TypeError):
+            op(FiniteSet(1), Interval(0, 1))

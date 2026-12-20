@@ -7,23 +7,119 @@ use verin_kernel::{Ctx, Error, Expr, Truth, Value};
 use crate::{CallBudget, OperationCache, TypedCall, into_expression, into_truth};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["operator.from_formula", "operator.apply", "operator.is_linear"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["interval", "finite_set", "union", "intersection", "difference", "operator.from_formula", "operator.apply", "operator.is_linear"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
+    crate::OperationSignature { name: "interval", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Bool, crate::ParameterType::Bool], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "finite_set", parameters: &[crate::ParameterType::List(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "union", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "intersection", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "difference", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "operator.from_formula", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Text)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "operator.apply", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "operator.is_linear", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Truth },
 ];
+
+static INTERVAL: OperationCache = OperationCache::new("interval");
+
+static FINITE_SET: OperationCache = OperationCache::new("finite_set");
+
+static UNION: OperationCache = OperationCache::new("union");
+
+static INTERSECTION: OperationCache = OperationCache::new("intersection");
+
+static DIFFERENCE: OperationCache = OperationCache::new("difference");
 
 static OPERATOR_FROM_FORMULA: OperationCache = OperationCache::new("operator.from_formula");
 
 static OPERATOR_APPLY: OperationCache = OperationCache::new("operator.apply");
 
 static OPERATOR_IS_LINEAR: OperationCache = OperationCache::new("operator.is_linear");
+
+/// Options for `interval`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct IntervalOptions {
+    /// Whether the lower endpoint is excluded.
+    pub left_open: bool,
+    /// Whether the upper endpoint is excluded.
+    pub right_open: bool,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for IntervalOptions {
+    fn default() -> IntervalOptions {
+        IntervalOptions {
+            left_open: false,
+            right_open: false,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `finite_set`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FiniteSetOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for FiniteSetOptions {
+    fn default() -> FiniteSetOptions {
+        FiniteSetOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `union`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UnionOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for UnionOptions {
+    fn default() -> UnionOptions {
+        UnionOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `intersection`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct IntersectionOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for IntersectionOptions {
+    fn default() -> IntersectionOptions {
+        IntersectionOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `difference`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DifferenceOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for DifferenceOptions {
+    fn default() -> DifferenceOptions {
+        DifferenceOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
 
 /// Options for `operator.from_formula`.
 #[derive(Clone, Debug, PartialEq)]
@@ -75,6 +171,50 @@ impl Default for OperatorIsLinearOptions {
 
 /// Operations owned by `verin-sets`, as methods on [`Ctx`].
 pub trait SetsOperations {
+    /// Constructs a real interval, closed by default.
+    ///
+    /// - `start`: The lower endpoint.
+    /// - `end`: The upper endpoint.
+    ///
+    /// No claim: Constructs a set expression.
+    /// No certificate: No set algebra checker is registered.
+    fn interval(&self, start: Expr, end: Expr, options: IntervalOptions) -> Result<Expr, Error>;
+
+    /// Constructs a finite set from its members.
+    ///
+    /// - `members`: The elements of the set.
+    ///
+    /// No claim: Constructs a set expression.
+    /// No certificate: No set algebra checker is registered.
+    fn finite_set(&self, members: &[Expr], options: FiniteSetOptions) -> Result<Expr, Error>;
+
+    /// Returns elements in either set.
+    ///
+    /// - `set`: The first set.
+    /// - `other`: The second set.
+    ///
+    /// No claim: Constructs a set expression.
+    /// No certificate: No set algebra checker is registered.
+    fn union(&self, set: Expr, other: Expr, options: UnionOptions) -> Result<Expr, Error>;
+
+    /// Returns elements in both sets.
+    ///
+    /// - `set`: The first set.
+    /// - `other`: The second set.
+    ///
+    /// No claim: Constructs a set expression.
+    /// No certificate: No set algebra checker is registered.
+    fn intersection(&self, set: Expr, other: Expr, options: IntersectionOptions) -> Result<Expr, Error>;
+
+    /// Returns elements in this set but not the other.
+    ///
+    /// - `set`: The first set.
+    /// - `other`: The second set.
+    ///
+    /// No claim: Constructs a set expression.
+    /// No certificate: No set algebra checker is registered.
+    fn difference(&self, set: Expr, other: Expr, options: DifferenceOptions) -> Result<Expr, Error>;
+
     /// Constructs a named or anonymous operator from a formula.
     ///
     /// - `f`: A unary formula from functions to functions.
@@ -102,6 +242,50 @@ pub trait SetsOperations {
 }
 
 macro_rules! methods { () => {
+    fn interval(&self, start: Expr, end: Expr, options: IntervalOptions) -> Result<Expr, Error> {
+        let IntervalOptions { left_open, right_open, budget } = options;
+        let result = self.typed_call(&INTERVAL, &[
+            Value::Expr(start),
+            Value::Expr(end),
+            Value::Bool(left_open),
+            Value::Bool(right_open),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("interval", result)
+    }
+
+    fn finite_set(&self, members: &[Expr], options: FiniteSetOptions) -> Result<Expr, Error> {
+        let FiniteSetOptions { budget } = options;
+        let result = self.typed_call(&FINITE_SET, &[Value::List(members.iter().map(|item| Value::Expr(*item)).collect())], budget, crate::CallResultKind::Expression)?;
+        into_expression("finite_set", result)
+    }
+
+    fn union(&self, set: Expr, other: Expr, options: UnionOptions) -> Result<Expr, Error> {
+        let UnionOptions { budget } = options;
+        let result = self.typed_call(&UNION, &[
+            Value::Expr(set),
+            Value::Expr(other),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("union", result)
+    }
+
+    fn intersection(&self, set: Expr, other: Expr, options: IntersectionOptions) -> Result<Expr, Error> {
+        let IntersectionOptions { budget } = options;
+        let result = self.typed_call(&INTERSECTION, &[
+            Value::Expr(set),
+            Value::Expr(other),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("intersection", result)
+    }
+
+    fn difference(&self, set: Expr, other: Expr, options: DifferenceOptions) -> Result<Expr, Error> {
+        let DifferenceOptions { budget } = options;
+        let result = self.typed_call(&DIFFERENCE, &[
+            Value::Expr(set),
+            Value::Expr(other),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("difference", result)
+    }
+
     fn operator_from_formula(&self, f: Expr, options: OperatorFromFormulaOptions) -> Result<Expr, Error> {
         let OperatorFromFormulaOptions { name, budget } = options;
         let result = self.typed_call(&OPERATOR_FROM_FORMULA, &[

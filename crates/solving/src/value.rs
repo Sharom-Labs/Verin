@@ -6,7 +6,7 @@ use crate::build::{self, call, is_call};
 use crate::function::{SOLUTION, UNSOLVED};
 
 pub(crate) const FINITE_SET: &str = "FiniteSet";
-pub(crate) const UNION: &str = "Union";
+pub(crate) const UNION: &str = "union";
 pub(crate) const IMAGE_SET: &str = "ImageSet";
 
 /// One case: a condition on the parameters and the solution set under it.

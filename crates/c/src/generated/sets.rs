@@ -18,6 +18,47 @@ use crate::{calls, raw};
 /// The operations' descriptions, for `verin_operation_call` and `verin_declared_operation_*`.
 pub(crate) const OPERATIONS: &[OperationInfo] = &[
     OperationInfo {
+        name: c"interval",
+        parameters: &[
+            ParameterInfo { name: c"start", kind: c"expression", default: None },
+            ParameterInfo { name: c"end", kind: c"expression", default: None },
+            ParameterInfo { name: c"left_open", kind: c"bool", default: Some(DefaultValue::Bool(false)) },
+            ParameterInfo { name: c"right_open", kind: c"bool", default: Some(DefaultValue::Bool(false)) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"finite_set",
+        parameters: &[
+            ParameterInfo { name: c"members", kind: c"list[expression]", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"union",
+        parameters: &[
+            ParameterInfo { name: c"set", kind: c"expression", default: None },
+            ParameterInfo { name: c"other", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"intersection",
+        parameters: &[
+            ParameterInfo { name: c"set", kind: c"expression", default: None },
+            ParameterInfo { name: c"other", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"difference",
+        parameters: &[
+            ParameterInfo { name: c"set", kind: c"expression", default: None },
+            ParameterInfo { name: c"other", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"operator.from_formula",
         parameters: &[
             ParameterInfo { name: c"f", kind: c"expression", default: None },
@@ -41,6 +82,337 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"truth",
     },
 ];
+
+/// Options for `interval`. Start from `verin_interval_options_init`.
+#[repr(C)]
+pub struct verin_interval_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// Whether the lower endpoint is excluded.
+    pub left_open: bool,
+    /// Whether the upper endpoint is excluded.
+    pub right_open: bool,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_interval_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_interval_options_init(options: *mut verin_interval_options) {
+    let defaults = verin_interval_options {
+        size: size_of::<verin_interval_options>(),
+        left_open: false,
+        right_open: false,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_interval_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_interval_options` of at least its `size` bytes.
+unsafe fn interval_options(ctx: &Ctx<'_>, options: *const verin_interval_options) -> Result<IntervalOptions, Error> {
+    let mut chosen = IntervalOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(byte) = raw::field::<_, u8>(options, size, offset_of!(verin_interval_options, left_open)) { chosen.left_open = byte != 0; }
+        if let Some(byte) = raw::field::<_, u8>(options, size, offset_of!(verin_interval_options, right_open)) { chosen.right_open = byte != 0; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_interval_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Constructs a real interval, closed by default.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_interval(
+    ctx: *const Context,
+    start: u64,
+    end: u64,
+    options: *const verin_interval_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let start = Expr::from_bits(start);
+            let end = Expr::from_bits(end);
+            let options = interval_options(ctx, options)?;
+            ctx.interval(start, end, options)
+        })
+    }
+}
+
+/// Options for `finite_set`. Start from `verin_finite_set_options_init`.
+#[repr(C)]
+pub struct verin_finite_set_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_finite_set_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_finite_set_options_init(options: *mut verin_finite_set_options) {
+    let defaults = verin_finite_set_options {
+        size: size_of::<verin_finite_set_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_finite_set_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_finite_set_options` of at least its `size` bytes.
+unsafe fn finite_set_options(ctx: &Ctx<'_>, options: *const verin_finite_set_options) -> Result<FiniteSetOptions, Error> {
+    let mut chosen = FiniteSetOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_finite_set_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Constructs a finite set from its members.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_finite_set(
+    ctx: *const Context,
+    members: *const Value,
+    options: *const verin_finite_set_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let members = required_from::<Vec<Expr>>(ctx, raw::object(members), "members")?;
+            let options = finite_set_options(ctx, options)?;
+            ctx.finite_set(&members, options)
+        })
+    }
+}
+
+/// Options for `union`. Start from `verin_union_options_init`.
+#[repr(C)]
+pub struct verin_union_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_union_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_union_options_init(options: *mut verin_union_options) {
+    let defaults = verin_union_options {
+        size: size_of::<verin_union_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_union_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_union_options` of at least its `size` bytes.
+unsafe fn union_options(ctx: &Ctx<'_>, options: *const verin_union_options) -> Result<UnionOptions, Error> {
+    let mut chosen = UnionOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_union_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns elements in either set.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_union(
+    ctx: *const Context,
+    set: u64,
+    other: u64,
+    options: *const verin_union_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let set = Expr::from_bits(set);
+            let other = Expr::from_bits(other);
+            let options = union_options(ctx, options)?;
+            ctx.union(set, other, options)
+        })
+    }
+}
+
+/// Options for `intersection`. Start from `verin_intersection_options_init`.
+#[repr(C)]
+pub struct verin_intersection_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_intersection_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_intersection_options_init(options: *mut verin_intersection_options) {
+    let defaults = verin_intersection_options {
+        size: size_of::<verin_intersection_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_intersection_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_intersection_options` of at least its `size` bytes.
+unsafe fn intersection_options(ctx: &Ctx<'_>, options: *const verin_intersection_options) -> Result<IntersectionOptions, Error> {
+    let mut chosen = IntersectionOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_intersection_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns elements in both sets.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_intersection(
+    ctx: *const Context,
+    set: u64,
+    other: u64,
+    options: *const verin_intersection_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let set = Expr::from_bits(set);
+            let other = Expr::from_bits(other);
+            let options = intersection_options(ctx, options)?;
+            ctx.intersection(set, other, options)
+        })
+    }
+}
+
+/// Options for `difference`. Start from `verin_difference_options_init`.
+#[repr(C)]
+pub struct verin_difference_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_difference_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_difference_options_init(options: *mut verin_difference_options) {
+    let defaults = verin_difference_options {
+        size: size_of::<verin_difference_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_difference_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_difference_options` of at least its `size` bytes.
+unsafe fn difference_options(ctx: &Ctx<'_>, options: *const verin_difference_options) -> Result<DifferenceOptions, Error> {
+    let mut chosen = DifferenceOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_difference_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns elements in this set but not the other.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_difference(
+    ctx: *const Context,
+    set: u64,
+    other: u64,
+    options: *const verin_difference_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let set = Expr::from_bits(set);
+            let other = Expr::from_bits(other);
+            let options = difference_options(ctx, options)?;
+            ctx.difference(set, other, options)
+        })
+    }
+}
 
 /// Options for `operator.from_formula`. Start from `verin_operator_from_formula_options_init`.
 #[repr(C)]

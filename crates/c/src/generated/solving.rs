@@ -604,7 +604,7 @@ unsafe fn solution_set_options(ctx: &Ctx<'_>, options: *const verin_solution_set
     Ok(chosen)
 }
 
-/// Returns the answer set: a set (`FiniteSet`, `ImageSet`, their `Union`, with the unevaluated `solve(...)` for what was not found), or a piecewise value of sets for cases.
+/// Returns the answer set: a set (`FiniteSet`, `ImageSet`, their `union`, with the unevaluated `solve(...)` for what was not found), or a piecewise value of sets for cases.
 ///
 /// # Safety
 ///

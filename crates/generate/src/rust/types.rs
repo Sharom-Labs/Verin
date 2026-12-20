@@ -13,6 +13,9 @@ pub(super) fn kernel_names(kind: Type, names: &mut BTreeSet<&'static str>) {
         | Type::PatternMatch
         | Type::Matrix
         | Type::Solution
+        | Type::SetExpression
+        | Type::Interval
+        | Type::FiniteSet
         | Type::Condition
         | Type::Operator
         | Type::Float
@@ -124,6 +127,9 @@ pub(super) fn plain_type(kind: Type) -> &'static str {
         | Type::PatternMatch
         | Type::Matrix
         | Type::Solution
+        | Type::SetExpression
+        | Type::Interval
+        | Type::FiniteSet
         | Type::Condition
         | Type::Operator
         | Type::Float

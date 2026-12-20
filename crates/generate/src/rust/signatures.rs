@@ -52,6 +52,9 @@ fn parameter_type(kind: Type) -> String {
         Type::Expression
         | Type::Matrix
         | Type::Solution
+        | Type::SetExpression
+        | Type::Interval
+        | Type::FiniteSet
         | Type::Operator
         | Type::Float
         | Type::Approximation

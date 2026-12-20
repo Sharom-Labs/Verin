@@ -12,6 +12,9 @@ pub(super) fn result_helpers(kind: Type, names: &mut BTreeSet<&'static str>) {
         | Type::PatternMatch
         | Type::Matrix
         | Type::Solution
+        | Type::SetExpression
+        | Type::Interval
+        | Type::FiniteSet
         | Type::Condition
         | Type::Operator
         | Type::Float
@@ -125,6 +128,9 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
         | Type::PatternMatch
         | Type::Matrix
         | Type::Solution
+        | Type::SetExpression
+        | Type::Interval
+        | Type::FiniteSet
         | Type::Condition
         | Type::Operator
         | Type::Float
@@ -201,6 +207,9 @@ pub(super) fn from_value(operation: &Operation, kind: Type, expression: &str) ->
         | Type::PatternMatch
         | Type::Matrix
         | Type::Solution
+        | Type::SetExpression
+        | Type::Interval
+        | Type::FiniteSet
         | Type::Condition
         | Type::Operator
         | Type::Float

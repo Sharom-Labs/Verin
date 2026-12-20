@@ -10,11 +10,86 @@ from datetime import timedelta
 from verin import _verin
 
 if TYPE_CHECKING:
-    from verin import Expression, Operator, Truth
+    from verin import Expression, FiniteSet, Interval, Operator, SetExpression, Truth
 
 EXPRESSION_METHODS = ()
 
 CONDITION_METHODS = ()
+
+
+class SetsSetExpressionMethods:
+    """`SetExpression` methods owned by `verin-sets`."""
+
+    __slots__ = ()
+
+    def union(self, other: SetExpression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> SetExpression | Expression:
+        """Returns elements in either set.
+
+        Args:
+            other: The second set.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("union", self, other, budget=budget)
+
+    def intersection(self, other: SetExpression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> SetExpression | Expression:
+        """Returns elements in both sets.
+
+        Args:
+            other: The second set.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("intersection", self, other, budget=budget)
+
+    def difference(self, other: SetExpression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> SetExpression | Expression:
+        """Returns elements in this set but not the other.
+
+        Args:
+            other: The second set.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("difference", self, other, budget=budget)
+
+
+SETEXPRESSION_METHODS = (SetsSetExpressionMethods,)
+
+
+class SetsIntervalMethods:
+    """`Interval` methods owned by `verin-sets`."""
+
+    __slots__ = ()
+
+    def __new__(cls, start: Expression, end: Expression, left_open: bool = False, right_open: bool = False, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Interval | Expression:
+        """Constructs a real interval, closed by default.
+
+        Args:
+            start: The lower endpoint.
+            end: The upper endpoint.
+            left_open: Whether the lower endpoint is excluded.
+            right_open: Whether the upper endpoint is excluded.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("interval", start, end, left_open, right_open, budget=budget)
+
+
+INTERVAL_METHODS = (SetsIntervalMethods,)
+
+
+class SetsFiniteSetMethods:
+    """`FiniteSet` methods owned by `verin-sets`."""
+
+    __slots__ = ()
+
+    def __new__(cls, *members: Expression, budget: timedelta | dict[str, int | timedelta] | None = None) -> FiniteSet | Expression:
+        """Constructs a finite set from its members.
+
+        Args:
+            members: The elements of the set.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("finite_set", list(members), budget=budget)
+
+
+FINITESET_METHODS = (SetsFiniteSetMethods,)
 
 
 class SetsOperatorMethods:
@@ -50,4 +125,4 @@ class SetsOperatorMethods:
 
 OPERATOR_METHODS = (SetsOperatorMethods,)
 
-__all__ = ["SetsOperatorMethods"]
+__all__ = ["SetsSetExpressionMethods", "SetsIntervalMethods", "SetsFiniteSetMethods", "SetsOperatorMethods"]

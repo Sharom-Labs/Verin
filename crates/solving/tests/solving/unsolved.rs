@@ -13,7 +13,7 @@ fn a_transcendental_equation_is_unsolved() {
 fn known_solutions_join_the_unsolved_rest() {
     assert_eq!(
         solved("x*cos(x) - x^2", "x"),
-        "Union(FiniteSet(0), solve((x - cos(x) = 0,), (x,)))"
+        "union(FiniteSet(0), solve((x - cos(x) = 0,), (x,)))"
     );
     assert!(!complete("x*cos(x) - x^2", "x"));
 }

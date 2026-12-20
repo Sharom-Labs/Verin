@@ -11,6 +11,82 @@ extern "C" {
 #endif
 
 /*
+ * interval: Constructs a real interval, closed by default.
+ *   start (expression): The lower endpoint.
+ *   end (expression): The upper endpoint.
+ * Result (expression): an expression.
+ * No claim: Constructs a set expression.
+ * No certificate: No set algebra checker is registered.
+ */
+typedef struct verin_interval_options {
+    size_t size; /* sizeof(verin_interval_options), set by verin_interval_options_init */
+    bool left_open; /* Whether the lower endpoint is excluded. Default: false. */
+    bool right_open; /* Whether the upper endpoint is excluded. Default: false. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_interval_options;
+void verin_interval_options_init(verin_interval_options* options);
+verin_status verin_interval(verin_context* ctx, verin_expression start, verin_expression end, const verin_interval_options* options, verin_expression* result);
+
+/*
+ * finite_set: Constructs a finite set from its members.
+ *   members (list[expression]): The elements of the set.
+ * Result (expression): an expression.
+ * No claim: Constructs a set expression.
+ * No certificate: No set algebra checker is registered.
+ */
+typedef struct verin_finite_set_options {
+    size_t size; /* sizeof(verin_finite_set_options), set by verin_finite_set_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_finite_set_options;
+void verin_finite_set_options_init(verin_finite_set_options* options);
+verin_status verin_finite_set(verin_context* ctx, const verin_value* members, const verin_finite_set_options* options, verin_expression* result);
+
+/*
+ * union: Returns elements in either set.
+ *   set (expression): The first set.
+ *   other (expression): The second set.
+ * Result (expression): an expression.
+ * No claim: Constructs a set expression.
+ * No certificate: No set algebra checker is registered.
+ */
+typedef struct verin_union_options {
+    size_t size; /* sizeof(verin_union_options), set by verin_union_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_union_options;
+void verin_union_options_init(verin_union_options* options);
+verin_status verin_union(verin_context* ctx, verin_expression set, verin_expression other, const verin_union_options* options, verin_expression* result);
+
+/*
+ * intersection: Returns elements in both sets.
+ *   set (expression): The first set.
+ *   other (expression): The second set.
+ * Result (expression): an expression.
+ * No claim: Constructs a set expression.
+ * No certificate: No set algebra checker is registered.
+ */
+typedef struct verin_intersection_options {
+    size_t size; /* sizeof(verin_intersection_options), set by verin_intersection_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_intersection_options;
+void verin_intersection_options_init(verin_intersection_options* options);
+verin_status verin_intersection(verin_context* ctx, verin_expression set, verin_expression other, const verin_intersection_options* options, verin_expression* result);
+
+/*
+ * difference: Returns elements in this set but not the other.
+ *   set (expression): The first set.
+ *   other (expression): The second set.
+ * Result (expression): an expression.
+ * No claim: Constructs a set expression.
+ * No certificate: No set algebra checker is registered.
+ */
+typedef struct verin_difference_options {
+    size_t size; /* sizeof(verin_difference_options), set by verin_difference_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_difference_options;
+void verin_difference_options_init(verin_difference_options* options);
+verin_status verin_difference(verin_context* ctx, verin_expression set, verin_expression other, const verin_difference_options* options, verin_expression* result);
+
+/*
  * operator.from_formula: Constructs a named or anonymous operator from a formula.
  *   f (expression): A unary formula from functions to functions.
  * Result (operator): an expression.

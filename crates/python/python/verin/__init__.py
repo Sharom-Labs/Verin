@@ -24,6 +24,8 @@ from verin._verin import (
     Function,
     FunctionCall,
     InfiniteValue,
+    Interval,
+    FiniteSet,
     Integer,
     Matrix,
     PolynomialRing,
@@ -108,6 +110,11 @@ _mix_in(Approximation, APPROXIMATION_METHODS)
 _mix_in(ComplexInterval, COMPLEXINTERVAL_METHODS)
 _mix_in(NoLimit, NOLIMIT_METHODS)
 _mix_in(Rule, RULE_METHODS)
+from verin._operations.sets import FINITESET_METHODS, INTERVAL_METHODS, SETEXPRESSION_METHODS
+
+_mix_in(SetExpression, SETEXPRESSION_METHODS)
+_mix_in(Interval, INTERVAL_METHODS)
+_mix_in(FiniteSet, FINITESET_METHODS)
 _mix_in(Operator, OPERATOR_METHODS)
 _mix_in(_OffsetScale, OFFSETSCALE_METHODS)
 

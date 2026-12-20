@@ -1,10 +1,96 @@
-//! The operator API: formula construction, application and linearity.
+//! Set construction and algebra, and the operator API.
 
 use crate::{
     Area, CallStyle, Certification, Claim, DefaultValue, LazyForm, Operation, Parameter, Type,
 };
 
+const fn set_operation(
+    name: &'static str,
+    style: CallStyle,
+    parameters: &'static [Parameter],
+    result: Type,
+    documentation: &'static str,
+) -> Operation {
+    Operation {
+        name,
+        area: Area::Sets,
+        style,
+        parameters,
+        result,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "Constructs a set expression.",
+        },
+        certificate: Certification::None {
+            reason: "No set algebra checker is registered.",
+        },
+        documentation,
+    }
+}
+
+const OPERANDS: &[Parameter] = &[
+    Parameter::required("set", Type::SetExpression, "The first set."),
+    Parameter::required("other", Type::SetExpression, "The second set."),
+];
+
 pub const OPERATIONS: &[Operation] = &[
+    set_operation(
+        "interval",
+        CallStyle::Constructor { on: Type::Interval },
+        &[
+            Parameter::required("start", Type::Expression, "The lower endpoint."),
+            Parameter::required("end", Type::Expression, "The upper endpoint."),
+            Parameter::option(
+                "left_open",
+                Type::Bool,
+                DefaultValue::Bool(false),
+                "Whether the lower endpoint is excluded.",
+            ),
+            Parameter::option(
+                "right_open",
+                Type::Bool,
+                DefaultValue::Bool(false),
+                "Whether the upper endpoint is excluded.",
+            ),
+        ],
+        Type::Interval,
+        "Constructs a real interval, closed by default.",
+    ),
+    set_operation(
+        "finite_set",
+        CallStyle::Constructor {
+            on: Type::FiniteSet,
+        },
+        &[Parameter::variadic(
+            "members",
+            &Type::Expression,
+            "The elements of the set.",
+        )],
+        Type::FiniteSet,
+        "Constructs a finite set from its members.",
+    ),
+    set_operation(
+        "union",
+        CallStyle::Method,
+        OPERANDS,
+        Type::SetExpression,
+        "Returns elements in either set.",
+    ),
+    set_operation(
+        "intersection",
+        CallStyle::Method,
+        OPERANDS,
+        Type::SetExpression,
+        "Returns elements in both sets.",
+    ),
+    set_operation(
+        "difference",
+        CallStyle::Method,
+        OPERANDS,
+        Type::SetExpression,
+        "Returns elements in this set but not the other.",
+    ),
     Operation {
         name: "operator.from_formula",
         area: Area::Sets,

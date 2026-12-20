@@ -349,7 +349,7 @@ pub trait SolvingOperations {
     /// No certificate: Nothing is computed: the solution's own parts are returned.
     fn solution_unknowns(&self, expression: Expr, options: SolutionUnknownsOptions) -> Result<Vec<Expr>, Error>;
 
-    /// Returns the answer set: a set (`FiniteSet`, `ImageSet`, their `Union`, with the unevaluated `solve(...)` for what was not found), or a piecewise value of sets for cases.
+    /// Returns the answer set: a set (`FiniteSet`, `ImageSet`, their `union`, with the unevaluated `solve(...)` for what was not found), or a piecewise value of sets for cases.
     ///
     /// - `expression`: A Solution.
     ///
