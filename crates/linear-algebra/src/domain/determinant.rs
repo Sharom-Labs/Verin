@@ -81,6 +81,12 @@ pub(super) fn wide(
             polynomials.push(encoded);
         }
     }
+    if scale == Integer::ONE
+        && let Some(calls) = &canonical
+        && let Some(value) = unit_determinant(ctx, calls, &reader, &layout, &polynomials, n, &work)?
+    {
+        return Ok(Some(value));
+    }
     let mut writer = Writer::new(ctx, reader, layout, &scale, canonical);
     if work[all] >= 1024 && disjoint_products(&polynomials, &writer.layout) {
         writer.terms.reserve(work[all]);
@@ -104,6 +110,119 @@ pub(super) fn wide(
         }
     }
     Ok(Some(writer.finish()?))
+}
+
+/// For signed square-free monomials with private factors, the coefficients
+/// come only from permutation and entry signs. With uniform degree within
+/// each row, the expanded result is homogeneous.
+/// Collect only its supports, ordered by their bits rather than by traversing
+/// a stored expression. The output is still the ordinary expanded sum.
+fn unit_determinant(
+    ctx: &Ctx<'_>,
+    calls: &CanonicalPolynomialCalls<'_, '_>,
+    reader: &Reader<'_, '_>,
+    layout: &Layout,
+    entries: &[EntryPolynomial],
+    n: usize,
+    work: &[usize],
+) -> Result<Option<Expr>, Error> {
+    let mut used = 0u128;
+    let mut shared = 0u128;
+    let mut degree = 0;
+    let mut factors = Vec::with_capacity(entries.len());
+    for row in entries.chunks_exact(n) {
+        let mut row_degree = None;
+        for terms in row {
+            match terms.as_slice() {
+                [] => factors.push((0, false)),
+                [(key, coefficient)] if *key != 0 && coefficient.is_real() => {
+                    let d = key.count_ones();
+                    if *row_degree.get_or_insert(d) != d {
+                        return Ok(None);
+                    }
+                    let negative = match coefficient.re {
+                        Wide::Small(1) => false,
+                        Wide::Small(-1) => true,
+                        _ => return Ok(None),
+                    };
+                    shared |= used & key;
+                    used |= key;
+                    factors.push((key.reverse_bits(), negative));
+                }
+                _ => return Ok(None),
+            }
+        }
+        degree += row_degree.unwrap_or(0);
+    }
+    // At least one factor belongs to this entry only. Each resulting
+    // support then records exactly which entries were selected.
+    if factors
+        .iter()
+        .any(|&(bits, _)| bits != 0 && bits & !shared.reverse_bits() == 0)
+    {
+        return Ok(None);
+    }
+    let variables: Vec<_> = layout.variable_at_bit[..reader.variables.len()]
+        .iter()
+        .map(|&variable| reader.variables[variable])
+        .collect();
+    let Some(products) = calls.unit_products(&variables, degree)? else {
+        return Ok(None);
+    };
+    let all = work.len() - 1;
+    let choices = suffix_choices(n, entries, work.len());
+    let mut supports = [
+        Vec::with_capacity(work[all] / 2),
+        Vec::with_capacity(work[all] / 2),
+    ];
+    let mut visited = 0;
+    signed_matchings(
+        ctx,
+        n,
+        (&factors, &choices),
+        all,
+        (0, false),
+        &mut visited,
+        &mut supports,
+    )?;
+    for keys in &mut supports {
+        keys.sort_unstable();
+    }
+    Ok(Some(products.sum(&supports[1], &supports[0])?))
+}
+
+fn signed_matchings(
+    ctx: &Ctx<'_>,
+    n: usize,
+    (factors, choices): (&[(u128, bool)], &[usize]),
+    available: usize,
+    (support, negative): (u128, bool),
+    visited: &mut usize,
+    output: &mut [Vec<u128>; 2],
+) -> Result<(), Error> {
+    if available == 0 {
+        *visited += 1;
+        if (*visited).is_multiple_of(256) {
+            ctx.check()?;
+        }
+        output[usize::from(negative)].push(support);
+        return Ok(());
+    }
+    let row = (n - available.count_ones() as usize) * n;
+    for (column, bit) in columns(choices[available]) {
+        let (factor, sign) = factors[row + column];
+        let odd = (available & (bit - 1)).count_ones() & 1 != 0;
+        signed_matchings(
+            ctx,
+            n,
+            (factors, choices),
+            available ^ bit,
+            (support | factor, negative ^ sign ^ odd),
+            visited,
+            output,
+        )?;
+    }
+    Ok(())
 }
 
 /// The raw construction capability is only valid for the standard rules

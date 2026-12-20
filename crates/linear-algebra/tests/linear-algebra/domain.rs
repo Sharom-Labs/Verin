@@ -463,11 +463,17 @@ fn many_variable_determinants_commute_with_specialization() {
             .collect();
         let i = parse(ctx, "I");
         let half = parse(ctx, "1/2");
-        for (private_variables, square_free_real) in [(false, false), (true, false), (true, true)] {
+        for (private_variables, square_free_real, unit, row_factor) in [
+            (false, false, false, false),
+            (true, false, false, false),
+            (true, true, false, false),
+            (true, true, true, false),
+            (true, true, true, true),
+        ] {
             let mut rows = symbols.clone();
             // The real square-free case still emits both signs and exact
             // rational coefficients. Also exercise powers and complex entries.
-            rows[0][0] = ctx.multiply(rows[0][0], half)?;
+            rows[0][0] = ctx.multiply(rows[0][0], if unit { integer(ctx, -1) } else { half })?;
             if !square_free_real {
                 rows[2][4] = ctx.multiply(rows[2][4], i)?;
             }
@@ -480,6 +486,13 @@ fn many_variable_determinants_commute_with_specialization() {
                 }
             } else {
                 rows[4][5] = ctx.add(rows[4][5], symbols[3][2])?;
+            }
+            if row_factor {
+                // An extra factor shared across a row is still square-free:
+                // each product takes just one entry from that row.
+                for entry in &mut rows[0] {
+                    *entry = ctx.multiply(*entry, symbols[2][2])?;
+                }
             }
             let symbolic = determinant(ctx, ctx.matrix(&rows, MatrixOptions::default())?)?;
             let mut swapped = rows.clone();
