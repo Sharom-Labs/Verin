@@ -90,3 +90,47 @@ counts. The smallest multivariate GCD measured about 2.6% more instructions
 than main (1.18 million versus 1.15 million), without a wall-time increase
 in the repeat run. The [original GCD comparison](2026-12-19-polynomial-gcd.md)
 records the speedup before the GCD changes landed.
+
+## Follow-up: smaller inputs and direct integer reading
+
+`2ecd20f5` reads expanded integer sums without constructing rational
+polynomials, reuses a small square-free image, and can reject a two-leaf
+split from its modular constant. The comparisons below use `15a0ee1a`
+as the baseline to isolate this follow-up. All paired answers matched
+exactly, and the Mathematica measurements were reused.
+
+### Univariate
+
+| Size | Earlier Verin ms | Follow-up Verin ms | Mathematica ms | Instruction ratio, earlier → follow-up |
+|---:|---:|---:|---:|---:|
+| 10 | 0.499 | 0.391 | 0.392 | 1.064× → 0.870× |
+| 20 | 1.013 | 0.845 | 1.575 | 0.646× → 0.518× |
+| 40 | 1.465 | 1.215 | 3.312 | 0.417× → 0.318× |
+| 80 | 8.037 | 7.505 | 15.594 | 0.554× → 0.509× |
+| 120 | 13.204 | 12.405 | 25.656 | 0.677× → 0.630× |
+| 160 | 24.041 | 23.232 | 40.037 | 0.740× → 0.703× |
+| 240 | 58.194 | 52.054 | 84.030 | 0.824× → 0.792× |
+| 320 | 104.252 | 99.279 | 177.164 | 0.775× → 0.755× |
+
+### Multivariate
+
+| Size | Earlier Verin ms | Follow-up Verin ms | Mathematica ms | Instruction ratio, earlier → follow-up |
+|---:|---:|---:|---:|---:|
+| 2 | 0.166 | 0.104 | 0.460 | 0.476× → 0.232× |
+| 3 | 0.274 | 0.143 | 1.143 | 0.470× → 0.186× |
+| 4 | 0.402 | 0.176 | 1.314 | 0.483× → 0.147× |
+| 5 | 0.647 | 0.255 | 2.168 | 0.421× → 0.123× |
+| 6 | 0.952 | 0.327 | 2.916 | 0.458× → 0.117× |
+| 8 | 1.884 | 0.539 | 7.169 | 0.501× → 0.117× |
+| 10 | 3.351 | 1.054 | 10.086 | 0.493× → 0.120× |
+| 12 | 5.166 | 1.567 | 14.460 | 0.473× → 0.115× |
+| 14 | 8.138 | 2.486 | 18.216 | 0.461× → 0.119× |
+
+### Swinnerton–Dyer
+
+| Size | Earlier Verin ms | Follow-up Verin ms | Mathematica ms | Instruction ratio, earlier → follow-up |
+|---:|---:|---:|---:|---:|
+| 2 | 0.108 | 0.056 | 0.048 | 1.854× → 0.970× |
+| 3 | 0.171 | 0.134 | 0.122 | 1.118× → 0.916× |
+| 4 | 0.430 | 0.374 | 0.522 | 1.008× → 0.912× |
+| 5 | 0.812 | 0.754 | 2.462 | 0.317× → 0.296× |
