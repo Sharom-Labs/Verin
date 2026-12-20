@@ -7,6 +7,8 @@ and from Verin's [evaluation and laziness](evaluation-and-laziness.md) and
 [derivatives](derivatives.md) pages; everything else here is **proposed**
 (see [open questions](open-questions.md#series-expansions-2026-12-17)).
 
+**Result type (approved 2026-12-19):** series results are `SeriesExpansion`, a subclass of `Expression`, so `.big_o` and `.up_to` become attributes and `s + t`, `s * t` are operators on the class. In C the series stays an ordinary expression handle; `verin_coefficient_of` takes the power.
+
 ## Operations
 
 | Python | Rust | Status |
@@ -15,7 +17,7 @@ and from Verin's [evaluation and laziness](evaluation-and-laziness.md) and
 | `s.without_big_o()` | `ctx.without_big_o(s, ..)` | approved |
 | `s.big_o()` | `ctx.big_o(s, ..)` | approved as the attribute `.big_o`; a method until the Python class exists |
 | `s.up_to()` | `ctx.up_to(s, ..)` | approved as the attribute `.up_to`; a method for now |
-| `s.coefficient_of(x**3)` | `ctx.coefficient_of(s, power, ..)` | approved; raising beyond `up_to` was the working assumption, built so |
+| `s.coefficient_of(x**3)` | `ctx.coefficient_of(s, power, ..)` | approved; the monomial is positional or `power=` (approved 2026-12-19); raising beyond `up_to` was the working assumption, built so |
 
 - **An order is required.** Without `up_to=` the call raises `InvalidArgument`
   naming `up_to`: an expansion with no order is unbounded, and unbounded
