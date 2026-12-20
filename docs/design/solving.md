@@ -265,6 +265,13 @@ Stack Overflow items (inequalities, radicals, Lambert W, and more).
 
 ## Zero-dimensional Gröbner fibres
 
+In shape position, a complex coordinate over a projection of degree
+higher than four can be returned as an exact polynomial in the indexed
+projection root. The coordinates of a tuple refer to the same root;
+there is no need to isolate a separate minimal polynomial for each one.
+Coordinates with a restricted domain still go through algebraic
+simplification before membership is checked.
+
 Outside shape position, a bounded triangular search can extend an
 irrational projection root through successive coordinates. At each level
 it solves the equations involving only that coordinate after substitution,

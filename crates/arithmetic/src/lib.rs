@@ -21,5 +21,6 @@ pub use ball::Ball;
 pub use dyadic::{Dyadic, Rounding};
 pub use error::ArithmeticError;
 pub use float::Float;
+pub use integer::owned::ExactDivisor;
 pub use integer::{Integer, ParseIntegerError};
 pub use rational::Rational;

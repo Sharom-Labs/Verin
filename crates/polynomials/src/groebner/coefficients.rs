@@ -2,7 +2,7 @@
 //! (a field), integers modulo a prime (a field), and the integers used
 //! fraction-free for bases over the rationals.
 
-use verin_arithmetic::{Integer, Rational};
+use verin_arithmetic::{ExactDivisor, Integer, Rational};
 use verin_execution::Run;
 use verin_number_theory::Modulus;
 
@@ -44,6 +44,15 @@ pub(crate) trait Coefficients {
         x: &Self::Value,
     ) -> Result<Self::Value, PolynomialError>;
 
+    /// Scale a coefficient whose storage is no longer needed on the left.
+    fn scale_owned(
+        &self,
+        s: Option<&Self::Value>,
+        x: &mut Self::Value,
+    ) -> Result<Self::Value, PolynomialError> {
+        self.scale(s, x)
+    }
+
     fn negate(&self, value: &Self::Value) -> Self::Value;
 
     /// `s * x + t * y`.
@@ -54,6 +63,17 @@ pub(crate) trait Coefficients {
         t: &Self::Value,
         y: &Self::Value,
     ) -> Result<Self::Value, PolynomialError>;
+
+    /// Combine a left coefficient whose storage is no longer needed.
+    fn scaled_sum_owned(
+        &self,
+        s: Option<&Self::Value>,
+        x: &mut Self::Value,
+        t: &Self::Value,
+        y: &Self::Value,
+    ) -> Result<Self::Value, PolynomialError> {
+        self.scaled_sum(s, x, t, y)
+    }
 
     /// The factor that normalizes a polynomial with these coefficients
     /// (leading first): the inverse of the leading coefficient over a
@@ -74,6 +94,17 @@ pub(crate) trait Coefficients {
         x: &Self::Value,
         d: &Self::Value,
     ) -> Result<Self::Value, PolynomialError>;
+
+    fn divide_contents(
+        &self,
+        coefficients: &mut [Self::Value],
+        d: &Self::Value,
+    ) -> Result<(), PolynomialError> {
+        for coefficient in coefficients {
+            *coefficient = self.divide_exact(coefficient, d)?;
+        }
+        Ok(())
+    }
 }
 
 /// The rationals.
@@ -278,6 +309,17 @@ impl Coefficients for Integers<'_> {
         })
     }
 
+    fn scale_owned(
+        &self,
+        s: Option<&Integer>,
+        x: &mut Integer,
+    ) -> Result<Integer, PolynomialError> {
+        if let Some(s) = s {
+            x.multiply_assign(s, self.run)?;
+        }
+        Ok(std::mem::replace(x, Integer::ZERO))
+    }
+
     fn negate(&self, value: &Integer) -> Integer {
         value.negate()
     }
@@ -294,6 +336,21 @@ impl Coefficients for Integers<'_> {
             None => x.add(&right),
             Some(s) => s.multiply(x, self.run)?.add(&right),
         })
+    }
+
+    fn scaled_sum_owned(
+        &self,
+        s: Option<&Integer>,
+        x: &mut Integer,
+        t: &Integer,
+        y: &Integer,
+    ) -> Result<Integer, PolynomialError> {
+        if x.to_i64().is_some() && y.to_i64().is_some() {
+            return self.scaled_sum(s, x, t, y);
+        }
+        let right = t.multiply(y, self.run)?;
+        let left = self.scale_owned(s, x)?;
+        Ok(left.add_owned(right))
     }
 
     fn normalizer(&self, _: &[Integer]) -> Result<Option<Integer>, PolynomialError> {
@@ -333,5 +390,25 @@ impl Coefficients for Integers<'_> {
         }
         let (quotient, _) = x.divide_floor(d, self.run)?;
         Ok(quotient)
+    }
+
+    fn divide_contents(
+        &self,
+        coefficients: &mut [Integer],
+        d: &Integer,
+    ) -> Result<(), PolynomialError> {
+        if d.bit_length() <= 64 {
+            for coefficient in coefficients {
+                *coefficient = self.divide_exact(coefficient, d)?;
+            }
+            return Ok(());
+        }
+        let mut divisor = ExactDivisor::new(d).ok_or(PolynomialError::NotDivisible)?;
+        for coefficient in coefficients {
+            *coefficient = divisor
+                .quotient(coefficient, self.run)?
+                .ok_or(PolynomialError::NotDivisible)?;
+        }
+        Ok(())
     }
 }

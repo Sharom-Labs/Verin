@@ -7,8 +7,8 @@ use crate::{MonomialOrder, PolynomialError};
 
 use super::coefficients::Coefficients;
 use super::pairs::{Pair, select, update};
-use super::reduction::{Divisor, Divisors, Element, normalize, reduce};
-use super::sparse::{Sparse, combine, compare, quotient_into};
+use super::reduction::{Divisor, Divisors, Element, normalize, reduce, reduce_inner};
+use super::sparse::{Sparse, combine, compare, divides, mask, quotient_into};
 
 /// The reduced Gröbner basis of the ideal the `inputs` generate, sorted by
 /// decreasing leading monomial, each element normalized (monic over a
@@ -22,7 +22,31 @@ pub(crate) fn reduced_basis<R: Coefficients>(
     inputs: &[Sparse<R::Value>],
     track: bool,
 ) -> Result<Vec<Element<R::Value>>, PolynomialError> {
+    if !R::FIELD && order != MonomialOrder::Lexicographic {
+        if let Some(basis) = attempt::<R, true>(ring, order, width, inputs, track, false)? {
+            return Ok(basis);
+        }
+        return Ok(
+            attempt::<R, false>(ring, order, width, inputs, track, true)?
+                .expect("sugar-first retry has no growth limit"),
+        );
+    }
+    Ok(
+        attempt::<R, false>(ring, order, width, inputs, track, false)?
+            .expect("unlimited computation never retries"),
+    )
+}
+
+fn attempt<R: Coefficients, const CHECK_GROWTH: bool>(
+    ring: &R,
+    order: MonomialOrder,
+    width: usize,
+    inputs: &[Sparse<R::Value>],
+    track: bool,
+    sugar_first: bool,
+) -> Result<Option<Vec<Element<R::Value>>>, PolynomialError> {
     let mut computation = Computation {
+        refresh_tails: sugar_first,
         ring,
         order,
         elements: Vec::new(),
@@ -51,18 +75,22 @@ pub(crate) fn reduced_basis<R: Coefficients>(
             cofactors,
             sugar,
         };
-        if let Some(unit) = computation.insert(element)? {
-            return Ok(vec![unit]);
+        match computation.insert::<CHECK_GROWTH>(element)? {
+            Insertion::AddedOrZero => {}
+            Insertion::Unit(unit) => return Ok(Some(vec![unit])),
+            Insertion::Retry => return Ok(None),
         }
     }
-    while let Some(pair) = select(&mut computation.pairs, order, !R::FIELD) {
+    while let Some(pair) = select(&mut computation.pairs, order, CHECK_GROWTH, sugar_first) {
         ring.run().check()?;
         let element = computation.s_polynomial(&pair)?;
-        if let Some(unit) = computation.insert(element)? {
-            return Ok(vec![unit]);
+        match computation.insert::<CHECK_GROWTH>(element)? {
+            Insertion::AddedOrZero => {}
+            Insertion::Unit(unit) => return Ok(Some(vec![unit])),
+            Insertion::Retry => return Ok(None),
         }
     }
-    computation.interreduce()
+    computation.interreduce().map(Some)
 }
 
 /// The largest total degree of a term.
@@ -76,35 +104,94 @@ fn top_degree<V: Clone>(polynomial: &Sparse<V>) -> u64 {
 
 struct Computation<'r, R: Coefficients> {
     ring: &'r R,
+    refresh_tails: bool,
     order: MonomialOrder,
     elements: Vec<Element<R::Value>>,
     basis: Vec<Divisor>,
     pairs: Vec<Pair>,
 }
 
+enum Insertion<V> {
+    AddedOrZero,
+    Unit(Element<V>),
+    Retry,
+}
+
 impl<R: Coefficients> Computation<'_, R> {
     /// Reduces `element` by the basis and adds it when nonzero; a constant
     /// is returned instead (the ideal is the whole ring).
-    fn insert(
+    fn insert<const CHECK_GROWTH: bool>(
         &mut self,
         element: Element<R::Value>,
-    ) -> Result<Option<Element<R::Value>>, PolynomialError> {
+    ) -> Result<Insertion<R::Value>, PolynomialError> {
         let divisors = Divisors {
             elements: &self.elements,
             list: &self.basis,
         };
-        let mut element = reduce(self.ring, self.order, element, 0, &divisors, None)?;
+        let Some(mut element) =
+            reduce_inner::<R, CHECK_GROWTH>(self.ring, self.order, element, 0, &divisors, None)?
+        else {
+            return Ok(Insertion::Retry);
+        };
         if element.polynomial.is_zero() {
-            return Ok(None);
+            return Ok(Insertion::AddedOrZero);
         }
         normalize(self.ring, &mut element)?;
         if element.polynomial.is_constant() {
-            return Ok(Some(element));
+            return Ok(Insertion::Unit(element));
         }
         self.elements.push(element);
         let h = self.elements.len() - 1;
         update(&self.elements, &mut self.basis, &mut self.pairs, h)?;
-        Ok(None)
+        if self.refresh_tails {
+            self.refresh_tails(h)?;
+        }
+        Ok(Insertion::AddedOrZero)
+    }
+
+    /// Rewrite older active tails using the new divisor so the retry does
+    /// not repeatedly introduce terms that can already be eliminated.
+    /// A rewrite replaces g by c*g - q*h with lm(q*h) < lm(g). This keeps
+    /// the generated ideal and all leading monomials, and a standard
+    /// representation using the old g can use the new g and h instead.
+    fn refresh_tails(&mut self, h: usize) -> Result<(), PolynomialError> {
+        let lead = self.elements[h].polynomial.leading().to_vec();
+        let new_lead_is_nonunit = self
+            .ring
+            .leading_weight(&self.elements[h].polynomial.coefficients[0])
+            > 1;
+        let newest = Divisor {
+            element: h,
+            mask: mask(&lead),
+        };
+        for old in &self.basis {
+            if old.element == h {
+                continue;
+            }
+            let element = &self.elements[old.element];
+            // A unit-leading row cancels terms without scaling the left
+            // polynomial. Keep that cheap divisor rather than risk losing
+            // its unit lead in a rewrite by a nonunit-leading row.
+            if new_lead_is_nonunit
+                && self
+                    .ring
+                    .leading_weight(&element.polynomial.coefficients[0])
+                    == 1
+            {
+                continue;
+            }
+            if !(1..element.polynomial.len()).any(|i| divides(&lead, element.polynomial.row(i))) {
+                continue;
+            }
+            let divisors = Divisors {
+                elements: &self.elements,
+                list: std::slice::from_ref(&newest),
+            };
+            let mut reduced = reduce(self.ring, self.order, element.clone(), 1, &divisors, None)?;
+            normalize(self.ring, &mut reduced)?;
+            self.elements[old.element] = reduced;
+        }
+        Ok(())
     }
 
     /// The S-polynomial of a pair, `s m_f f - t m_g g` with the leading

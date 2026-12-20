@@ -311,6 +311,24 @@ fn czichowski_both_orders() {
 }
 
 #[test]
+fn lexicographic_basis_preserves_nonmonic_relations_in_a_large_quotient() {
+    let _guard = start();
+    let inputs = ["2*x - w^2", "3*y - x^2", "5*z - y^2", "z^4 + z^3 + 7"];
+    // Substituting each linear relation in turn gives z = w^8 / 720.
+    let expected = parse_all(
+        LEX,
+        4,
+        &[
+            "2*x - w^2",
+            "12*y - w^4",
+            "720*z - w^8",
+            "w^32 + 720*w^24 + 1881169920000",
+        ],
+    );
+    assert_eq!(basis(LEX, 4, &inputs), expected);
+}
+
+#[test]
 fn lexicographic_basis_need_not_be_in_shape_position() {
     let _guard = start();
     let inputs = [
@@ -354,4 +372,46 @@ fn mixed_bivariate_constraints_give_the_basis_in_the_requested_order() {
     // Removing the constants yields an entire line, not a finite quotient.
     let inputs = ["x^4", "x^3*y"];
     assert_eq!(basis(LEX, 2, &inputs), parse_all(LEX, 2, &inputs));
+}
+
+#[test]
+#[ignore = "slow: exact graded basis with substantial intermediate coefficient growth"]
+fn cyclic_six_finishes_and_agrees_with_the_prime_field_basis() {
+    use std::time::Duration;
+    use verin_polynomials::Monomial;
+
+    const N: usize = 6;
+    let inputs: Vec<_> = (1..=N)
+        .map(|degree| {
+            let terms = if degree == N {
+                vec![
+                    (Monomial::new(vec![1; N]), crate::support::integer(1)),
+                    (Monomial::new(vec![0; N]), crate::support::integer(-1)),
+                ]
+            } else {
+                (0..N)
+                    .map(|start| {
+                        let mut powers = vec![0; N];
+                        for j in 0..degree {
+                            powers[(start + j) % N] = 1;
+                        }
+                        (Monomial::new(powers), crate::support::integer(1))
+                    })
+                    .collect()
+            };
+            MultivariateIntegerPolynomial::new(N, REVERSE, terms).unwrap()
+        })
+        .collect();
+    let exact = MultivariateIntegerPolynomial::groebner_basis(
+        &inputs,
+        &run().within(Duration::from_secs(60)),
+    )
+    .unwrap();
+    assert_eq!(exact.len(), 45);
+    // Independent field reductions start from the original ideal and from
+    // the lifted result. At this good prime their reduced bases must agree.
+    let prime = modulus(2_147_483_647);
+    let image =
+        |polys| MultivariateIntegerPolynomial::groebner_basis_modulo(polys, prime, &run()).unwrap();
+    assert_eq!(image(&exact), image(&inputs));
 }

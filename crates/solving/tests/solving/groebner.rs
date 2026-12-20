@@ -19,6 +19,35 @@ fn a_system_in_shape_position_gives_root_values() {
 }
 
 #[test]
+fn high_degree_shape_coordinates_share_the_projection_root() {
+    use crate::engine::*;
+    with_ctx(|ctx| {
+        let result = solve_with(ctx, "x = y^2 ∧ y^5 - y - 1 = 0", "x, y", "groebner")?;
+        assert!(ctx.is_complete(result, IsCompleteOptions::default())?);
+        let set = ctx.force(ctx.solution_set(result, SolutionSetOptions::default())?)?;
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(set)?
+        else {
+            panic!("expected a finite set, got {}", text(ctx, set));
+        };
+        assert_eq!(Some(function), ctx.registry().function("FiniteSet"));
+        assert_eq!(arguments.len(), 5);
+        for &element in arguments {
+            let NodeView::Call {
+                arguments: &[x, y], ..
+            } = ctx.view(element)?
+            else {
+                panic!("expected a coordinate pair, got {}", text(ctx, element));
+            };
+            assert_eq!(x, ctx.power(y, ctx.integer(Integer::from_i64(2))?)?);
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn an_inconsistent_system_has_no_solution() {
     assert_eq!(solved("x*y - 1 = 0 ∧ x = 0", "x, y"), "FiniteSet()");
 }
@@ -122,4 +151,60 @@ fn a_nonzero_residual_excludes_the_vanishing_pivot_fibre() {
         assert_eq!(parse(ctx, &text(ctx, actual)), actual);
         Ok(())
     });
+}
+
+#[test]
+#[ignore = "slow: exact solution and coordinate verification of a four-variable system"]
+fn linear_lifting_does_not_require_a_new_minimal_polynomial() {
+    use crate::engine::*;
+    use std::{sync::Arc, time::Duration};
+
+    // The three lower coordinates have degree-six root representations.
+    // Composing them as independent generators used to take over half an
+    // hour, even though the eliminated coordinate is just their linear sum.
+    let workspace = Workspace::new(registry());
+    let run = Run::unlimited().within(Duration::from_secs(5));
+    workspace
+        .run(
+            Arc::new(Settings::default()),
+            &run,
+            |ctx| -> Result<(), Error> {
+                let result = solve_with(
+                    ctx,
+                    "a + 2*b + 2*c + 2*d = 1 ∧ 2*(b^2 + c^2 + d^2) + a^2 = a \
+                 ∧ 2*(c*d + b*c + a*b) = b ∧ 2*(b*d + a*c) + b^2 = c",
+                    "a, b, c, d",
+                    "auto",
+                )?;
+                assert!(ctx.is_complete(result, IsCompleteOptions::default())?);
+                let set = ctx.force(ctx.solution_set(result, SolutionSetOptions::default())?)?;
+                let NodeView::Call {
+                    function,
+                    arguments,
+                } = ctx.view(set)?
+                else {
+                    panic!("expected the finite solution set, got {}", text(ctx, set));
+                };
+                assert_eq!(Some(function), ctx.registry().function("FiniteSet"));
+                assert_eq!(arguments.len(), 8);
+                for &tuple in arguments {
+                    let NodeView::Call {
+                        arguments: [a, b, c, d],
+                        ..
+                    } = ctx.view(tuple)?
+                    else {
+                        panic!("expected four coordinates, got {}", text(ctx, tuple));
+                    };
+                    let form = parse(ctx, "1 - 2*b - 2*c - 2*d");
+                    let at = [("b", b), ("c", c), ("d", d)]
+                        .map(|(name, &value)| (parse(ctx, name), value));
+                    assert_eq!(
+                        ctx.force(ctx.substitute(form, &at, SubstituteOptions::default())?)?,
+                        *a
+                    );
+                }
+                Ok(())
+            },
+        )
+        .unwrap();
 }

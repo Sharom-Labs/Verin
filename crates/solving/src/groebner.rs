@@ -97,7 +97,7 @@ fn triangular(
     let Some(p) = polynomial::read(ctx, h, &[last])? else {
         return solver.unsolved_set(forms, unknowns);
     };
-    let roots_cases = crate::univariate::solve(solver, &[h], &[p], last, 0)?;
+    let roots_cases = crate::univariate::solve(solver, &[h], std::slice::from_ref(&p), last, 0)?;
     let [roots_case] = roots_cases.as_slice() else {
         return solver.unsolved_set(forms, unknowns);
     };
@@ -108,6 +108,19 @@ fn triangular(
         return value::finite_set(ctx, &roots);
     }
     let shape = shape(ctx, &rest, others, last)?;
+    // Keep high-degree projections in the common root when there is no
+    // coordinate membership to decide. Small triangular systems retain
+    // their compact canonical algebraic values.
+    let keep_in_root = if shape.is_some() && p.total_degree() > 4 {
+        others
+            .iter()
+            .map(
+                |&unknown| Ok(crate::domain::of(ctx, unknown)? == crate::domain::Domain::Complexes),
+            )
+            .collect::<Result<Vec<_>, Error>>()?
+    } else {
+        vec![false; others.len()]
+    };
     let mut members = Vec::new();
     let mut unsolved = Vec::new();
     let mut fibre_budget = 128;
@@ -115,11 +128,16 @@ fn triangular(
         let at = [(last, root)];
         if let Some(shape) = &shape {
             let mut values = Vec::with_capacity(n);
-            for &g in shape {
+            let indexed = build::is_call(ctx, root, "root")?;
+            for (&g, &keep) in shape.iter().zip(&keep_in_root) {
                 let Some(v) = build::substitute(ctx, g, &at)? else {
                     return solver.unsolved_set(forms, unknowns);
                 };
-                values.push(build::simplify_value(ctx, v)?);
+                values.push(if indexed && keep {
+                    v
+                } else {
+                    build::simplify_value(ctx, v)?
+                });
             }
             values.push(root);
             members.push(value::element(ctx, &values)?);

@@ -94,6 +94,36 @@ class ExtractionCache(unittest.TestCase):
         self.check(['charon', 'aeneas'])
         self.check(['charon'])
 
+    def test_llbc_hit_finishes_while_another_extraction_holds_the_lock(self):
+        self.check(['charon', 'aeneas'])
+        holder_code = """
+from pathlib import Path
+import sys
+import machine_lock as locks
+
+locks._lock_path = lambda name: Path(sys.argv[1])
+with locks.machine_lock('extract'):
+    print('locked', flush=True)
+    sys.stdin.read()
+"""
+        with subprocess.Popen(
+            [sys.executable, '-c', holder_code, str(self.root / 'extract.lock')],
+            cwd=Path(model.__file__).parent, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            text=True,
+        ) as holder:
+            try:
+                self.assertEqual(holder.stdout.readline().strip(), 'locked')
+                with patch('machine_lock.time.sleep', side_effect=AssertionError('LLBC hit waited')):
+                    self.check(['charon'])
+            finally:
+                holder.stdin.close()
+                try:
+                    holder.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    holder.kill()
+                    holder.wait()
+        self.assertEqual(holder.returncode, 0)
+
     def test_lockfile_only_change_rechecks_charon_but_reuses_aeneas_pass(self):
         lockfile = self.put('Cargo.lock', '# first resolution\n')
         source = str(self.source.relative_to(self.root)).encode()

@@ -8,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import bench_mathematica as bench
+from mathematica_checks import _solution_code
 from mathematica_local_data import encode
 from mathematica_report import ranked_gaps, report
 from mathematica_verin import to_wolfram
@@ -32,6 +33,15 @@ class ComparisonTests(unittest.TestCase):
                          "List[{Rational[1,2]},{0}]")
         self.assertEqual(to_wolfram("Matrix([[Rational(1, 2)], [0]])"),
                          "Identity[{{Rational[1,2]},{0}}]")
+
+    def test_exact_solution_tuples_translate_indexed_roots_and_keep_their_indices(self):
+        source = ('FiniteSet(Tuple(Expression.parse("root((t ↦ t⁵ − 2·t − 1), 4)"), '
+                  '1 + Expression.parse("root((t ↦ t⁵ − 2·t − 1), 0)")))')
+        self.assertEqual(_solution_code(source),
+                         'List[List[verinIndexedRoot[verinRootVariable^5-2*verinRootVariable-1,4],'
+                         '1+verinIndexedRoot[verinRootVariable^5-2*verinRootVariable-1,0]]]')
+        with self.assertRaises(ValueError):
+            _solution_code('FiniteSet(Tuple(Expression.parse("unsupported(x)")))')
 
     def test_retry_replaces_only_the_requested_size(self):
         point = bench.sweep_point("expand_dense:60")

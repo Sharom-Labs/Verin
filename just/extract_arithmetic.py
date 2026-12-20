@@ -7,10 +7,11 @@
 from extract_model import extract
 
 # The verified numeric kernels and their representation-level lemmas.
-# Decimal I/O and the Float wrapper are not proof roots.
+# Decimal I/O, ownership shortcuts, and the Float wrapper are not proof roots.
 ROOTS = ("ball", "dyadic", "integer", "magnitude", "rational")
 EXCLUDED = (
     "integer::decimal",
+    "integer::owned",
     "integer::{impl core::fmt::Display for crate::integer::Integer}",
     "rational::{impl core::fmt::Display for crate::rational::Rational}",
 )
