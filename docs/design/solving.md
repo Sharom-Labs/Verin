@@ -60,6 +60,15 @@ inversion. Constant and singular solutions (`f = -1` where it solves the equatio
 kept as their own cases, never lost by dividing. C shares `verin_solution_explicit` on
 the single-case solution value.
 
+### Solution regions (approved 2026-12-19)
+
+The returned function keeps its domain guard, so an extracted formula never escapes its
+region. Each case also reports where it holds: `sol.cases[0].region[x]` (C
+`verin_solution_region` on a single-case solution). For `f′ = 1/x`, `f(1) = 0` the region
+is `x > 0`: data at `x = 1` does not fix the constant on `x < 0`. Disconnected components
+get independent constants. Boundary problems with several points stay unevaluated until
+their constraints are specified; invalid input raises.
+
 ### Unsolved regions (approved 2026-12-17)
 
 A region no method handles holds the unevaluated `solve(...)` under its case's condition.
