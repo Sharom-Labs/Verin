@@ -21,3 +21,10 @@ on all 56 numeric workloads.
 No regression exceeded both 2% of the control and the sample spread of
 each build. Independent endpoint tests also cover uneven precisions and
 both signs of full-width inputs.
+
+The hand-in also includes the earlier dyadic-series change, which shares
+this kernel. Against that branch alone (`7772743b`), the combined build
+(`2c6a092a`) retired 6.1% fewer instructions for the 30,000-digit algebraic
+exponential and 38.1% fewer for the 1,000-digit case. The paired runs
+covered all exponential cases and the two algebraic logarithms; all
+passed the independent checks and no regression exceeded the noise floor.
