@@ -29,7 +29,15 @@ pub(super) fn solve(
     let at_infinity = k.divide(&m.coefficient(k, shift), &lead)?;
     let mut homogeneous = None;
     if lower.exp {
-        match shifted::resonance(lower, &at_infinity, 1, log)? {
+        // The next mode may be hidden by cancellation of its leading
+        // coefficient. Allow one degree beyond the cleared input.
+        let limit = denominator_degree.max(
+            target
+                .degree_or_zero()
+                .saturating_add(1)
+                .saturating_sub(shift),
+        );
+        match shifted::resonance(lower, &at_infinity, 1, log, limit)? {
             log_derivative::Resonance::None => {}
             log_derivative::Resonance::Limit => return Ok(None),
             log_derivative::Resonance::Mode {
@@ -698,7 +706,7 @@ fn exponential_family_with_log(
             &m,
             &v,
             (&at_infinity, &lc, &lead),
-            [log, lower_log.as_ref()],
+            (log, lower_log.as_ref(), d.degree_or_zero()),
             residuals,
         )?
         else {
@@ -836,13 +844,19 @@ fn bounded_modes(
     m: &P,
     v: &P,
     (at_infinity, lc, lead): (&F, &F, &F),
-    [log, lower_log]: [Option<&shifted::LogRate<'_>>; 2],
+    (log, lower_log, denominator_degree): (
+        Option<&shifted::LogRate<'_>>,
+        Option<&shifted::LogRate<'_>>,
+        usize,
+    ),
     mut r: Vec<P>,
 ) -> Result<Option<Result<Modes, usize>>, Error> {
     let k = &level.qx;
     let shift = v.degree_or_zero();
     let mut pivot = if level.exp {
-        match shifted::resonance(level, at_infinity, 1, log)? {
+        let max_rhs = r.iter().filter_map(Polynomial::degree).max().unwrap_or(0);
+        let limit = denominator_degree.max(max_rhs.saturating_add(1).saturating_sub(shift));
+        match shifted::resonance(level, at_infinity, 1, log, limit)? {
             log_derivative::Resonance::None => None,
             log_derivative::Resonance::Limit => return Ok(None),
             log_derivative::Resonance::Mode { index, homogeneous } => Some((index, homogeneous)),

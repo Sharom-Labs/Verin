@@ -361,14 +361,20 @@ impl Lower<'_, '_> {
             // An extra pole at t=0 needs a homogeneous leading
             // coefficient for D + h(0) - n*eta. Specializing at the
             // exponential prime commutes with D on regular functions.
-            let order = match shifted::resonance(self, &at_zero, -1, log)? {
+            let supplied_order = d.coefficients().iter().take_while(|c| k.is_zero(c)).count();
+            let order = match shifted::resonance(
+                self,
+                &at_zero,
+                -1,
+                log,
+                supplied_order.saturating_add(1),
+            )? {
                 log_derivative::Resonance::None => None,
                 log_derivative::Resonance::Limit => return Ok(None),
                 log_derivative::Resonance::Mode { index, .. } => Some(index),
             };
             if let Some(n) = order {
-                let order = d.coefficients().iter().take_while(|c| k.is_zero(c)).count();
-                let extra = n.saturating_sub(order);
+                let extra = n.saturating_sub(supplied_order);
                 if extra != 0 {
                     d = p::multiply(k, &d, &P::monomial(k, k.one(), extra))?;
                 }

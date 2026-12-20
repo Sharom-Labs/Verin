@@ -578,6 +578,10 @@ int main(void) {
                           &integration, &primitive) == VERIN_OK);
     CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
 
+    CHECK(verin_integrate(ctx, parse(ctx, "-exp(-129*x+1/(1+exp(x)))*exp(x)^130/(1+exp(x))^2"), x,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
     /* A descended rate with an exact part is not an obstruction. */
     CHECK(verin_integrate(ctx, parse(ctx, "(1+1/x)*log(x*exp(x))"), x,
                           &integration, &primitive) == VERIN_OK);

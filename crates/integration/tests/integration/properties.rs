@@ -1231,6 +1231,50 @@ fn nested_risch_equations_keep_high_degree_supplied_by_the_input() {
 }
 
 #[test]
+#[ignore = "slow: derivative replay at high exponential resonances"]
+fn nested_risch_equations_keep_large_resonant_modes_close_to_the_input_degree() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        for (mode, power) in [(129, "exp(x)^130"), (-133, "1/exp(x)^132")] {
+            let wave = format!("exp(-({mode})*x+1/(1+exp(x)))");
+            let rhs = format!("-({power})/(1+exp(x))^2");
+            let source = parse(ctx, &format!("{wave}*({rhs})"));
+            let answer = integrate_with(ctx, source, "x", "risch")?;
+            assert!(
+                ctx.is_complete(answer, Default::default())?,
+                "{}",
+                text(ctx, answer)
+            );
+            let derivative =
+                ctx.force(ctx.derivative(answer, x, DerivativeOptions::default())?)?;
+            let at = |e| ctx.substitute(e, &[(x, parse(ctx, "0"))], Default::default());
+            let delta = ctx.add(
+                at(derivative)?,
+                ctx.multiply(parse(ctx, "-1"), at(source)?)?,
+            )?;
+            assert!(match evaluate_closed(ctx, delta, 44)? {
+                ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b.contains_zero(),
+                _ => false,
+            });
+            let held = integrate_with(ctx, parse(ctx, &format!("{wave}*({rhs}+1)")), "x", "risch")?;
+            let parts = ctx.incomplete_parts(held, Default::default())?;
+            let [part] = parts.as_slice() else {
+                panic!("{}", text(ctx, held))
+            };
+            let [attempt] = part.attempts.as_slice() else {
+                panic!("{parts:?}")
+            };
+            assert_eq!(attempt.outcome, "not elementary");
+        }
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: nested limited integration and original derivative check"]
 fn limited_integration_handles_high_order_normal_poles_in_lower_fields() {
     use crate::engine::*;

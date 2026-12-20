@@ -309,6 +309,19 @@ fn affine_fractional_logarithmic_rate(session: &Session<'_, '_>) -> Result<Strin
     )
 }
 
+fn large_exponential_resonance(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "Reals")?;
+    checked_primitive_with(
+        session,
+        x,
+        "-exp(-129*x+1/(1+exp(x)))*exp(x)^130/(1+exp(x))^2",
+        IntegrateOptions {
+            method: IntegrateMethod::Risch,
+            ..Default::default()
+        },
+    )
+}
+
 fn sparse_nested_risch_equation(session: &Session<'_, '_>) -> Result<String, Error> {
     let x = declared(session.ctx(), "x", "Reals")?;
     checked_primitive_with(
@@ -846,6 +859,10 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
             sparse_rational_risch_equation,
         ),
         ("risch-sparse-nested-equation", sparse_nested_risch_equation),
+        (
+            "risch-large-exponential-resonance",
+            large_exponential_resonance,
+        ),
         ("risch-affine-exponential-modes", affine_exponential_modes),
         ("risch-affine-independent-tower", affine_independent_tower),
         ("risch-affine-growing-rate", affine_growing_rate),

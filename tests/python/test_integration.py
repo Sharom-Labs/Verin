@@ -172,6 +172,16 @@ def test_affine_risch_modes_descend_to_lower_exponentials(source, reference):
     assert exact(reference).element_of(enclosure).always()
 
 
+def test_risch_keeps_an_exponential_resonance_near_the_input_degree():
+    from verin import exact
+
+    source = Expression.parse("-exp(-129*r+1/(1+exp(r)))*exp(r)^130/(1+exp(r))^2")
+    answer = source.integrate(r, method="risch")
+    assert answer.is_complete()
+    enclosure = answer.derivative(r).substitute({r: 0}).numeric(bits=30).enclosure
+    assert exact("-0.4121803176750320367121627").element_of(enclosure).always()
+
+
 def test_risch_keeps_high_degree_exponential_modes():
     from verin import exact
 

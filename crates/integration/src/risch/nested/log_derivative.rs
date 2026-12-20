@@ -176,8 +176,9 @@ pub(super) fn resonance(
     a: &F,
     sign: i64,
     need_solution: bool,
+    limit: usize,
 ) -> Result<Resonance, Error> {
-    resonance_with_factor(lower, a, sign, need_solution, None)
+    resonance_with_factor(lower, a, sign, need_solution, None, limit)
 }
 
 pub(super) fn resonance_with_factor(
@@ -186,8 +187,17 @@ pub(super) fn resonance_with_factor(
     sign: i64,
     need_solution: bool,
     factor: Option<&shifted::LogRate<'_>>,
+    limit: usize,
 ) -> Result<Resonance, Error> {
     let k = &lower.qx;
+    // A large degree is safe when the input already required comparable
+    // dense storage. Keep a separate cap on wholly speculative modes.
+    let degree = |n: &Rational| {
+        n.numerator()
+            .to_i64()
+            .and_then(|n| usize::try_from(n).ok())
+            .filter(|&n| n <= limit.max(128))
+    };
     if factor.is_none() && k.is_zero(a) {
         return Ok(Resonance::Mode {
             index: 0,
@@ -210,7 +220,7 @@ pub(super) fn resonance_with_factor(
         if !index.is_integer() || index.signum() < 0 {
             return Ok(Resonance::None);
         }
-        let Some(index) = index.numerator().to_i64().filter(|&n| n <= 128) else {
+        let Some(index) = degree(&index) else {
             return Ok(Resonance::Limit);
         };
         let homogeneous = if let Some(log) = factor.filter(|_| need_solution) {
@@ -222,10 +232,7 @@ pub(super) fn resonance_with_factor(
         } else {
             k.one()
         };
-        return Ok(Resonance::Mode {
-            index: index as usize,
-            homogeneous,
-        });
+        return Ok(Resonance::Mode { index, homogeneous });
     }
     if lower.previous.is_none() {
         return Ok(Resonance::None);
@@ -247,7 +254,7 @@ pub(super) fn resonance_with_factor(
     if !index.is_integer() || index.signum() < 0 {
         return Ok(Resonance::None);
     }
-    let Some(index) = index.numerator().to_i64().filter(|&n| n <= 128) else {
+    let Some(index) = degree(&index) else {
         return Ok(Resonance::Limit);
     };
     let homogeneous = if need_solution {
@@ -263,10 +270,7 @@ pub(super) fn resonance_with_factor(
     } else {
         k.one()
     };
-    Ok(Resonance::Mode {
-        index: index as usize,
-        homogeneous,
-    })
+    Ok(Resonance::Mode { index, homogeneous })
 }
 
 pub(super) enum Product {

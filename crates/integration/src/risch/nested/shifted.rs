@@ -184,8 +184,9 @@ pub(super) fn primitive_limit(
     Ok(shifted
         .numerator()
         .to_i64()
-        .filter(|&n| n <= 128)
-        .map(|n| limit.max(n as usize)))
+        .and_then(|n| usize::try_from(n).ok())
+        .filter(|&n| n <= limit.max(128))
+        .map(|n| limit.max(n)))
 }
 
 pub(super) fn resonance(
@@ -193,9 +194,10 @@ pub(super) fn resonance(
     rate: &F,
     sign: i64,
     log: Option<&LogRate<'_>>,
+    limit: usize,
 ) -> Result<Resonance, Error> {
     let Some(log) = log else {
-        return log_derivative::resonance(level, rate, sign, sign > 0);
+        return log_derivative::resonance(level, rate, sign, sign > 0, limit);
     };
     let k = &level.qx;
     let coefficient = coefficient(level, log, sign > 0)?;
@@ -217,5 +219,6 @@ pub(super) fn resonance(
             argument: &coefficient,
             scale: log.scale.clone(),
         }),
+        limit,
     )
 }

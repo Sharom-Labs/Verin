@@ -869,7 +869,11 @@ Over `ℚ(x)`, a simple pole of the RDE
 coefficient can permit an extra denominator factor: its residue must be
 a positive integer, found by the residue resultant. A `1/x` term at
 infinity can also allow one extra leading mode. Both bounds include the
-candidates before the cleared polynomial equation is solved.
+candidates before the cleared polynomial equation is solved. In a nested
+exponential, the resonance search admits large degrees and pole orders
+already supported by the cleared input, including one neighboring mode
+that can be hidden by leading-term cancellation. Speculative modes far
+beyond that range are still capped.
 
 An outer logarithm can be adjoined if its argument has a zero or pole on a lower
 normal prime, or if a recursive primitive test proves its logarithmic derivative
