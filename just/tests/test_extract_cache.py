@@ -70,6 +70,25 @@ class ExtractionCache(unittest.TestCase):
             model.extract(self.step, (), lambda text: text, 'test extraction')
         self.assertEqual(self.commands, expected)
 
+    def test_source_line_shifts_leave_the_committed_model_usable(self):
+        self.lean = (
+            "/-- [item]:\n"
+            "    Source: 'example.rs', lines 10:0-12:1; this code is generated "
+            "from a macro invocation at: 'caller.rs', lines 14:0-14:10 -/\n"
+            "def item := 1\n"
+        )
+        with patch.object(sys, 'argv', [self.step]):
+            model.extract(self.step, (), lambda text: text, 'test extraction')
+        before = (self.root / self.output).read_bytes()
+        self.lean = self.lean.replace('10:0-12:1', '11:0-13:1').replace('14:0-14:10', '16:0-16:10')
+        self.check(['charon', 'aeneas'], cached=False)
+        with patch.object(sys, 'argv', [self.step]):
+            model.extract(self.step, (), lambda text: text, 'test extraction')
+        self.assertEqual((self.root / self.output).read_bytes(), before)
+        self.lean = self.lean.replace('def item := 1', 'def item := 2')
+        with self.assertRaisesRegex(SystemExit, 'Stale'):
+            self.check(['charon', 'aeneas'], cached=False)
+
     def test_missing_source_disables_the_source_hit(self):
         source = str(self.source.relative_to(self.root)).encode()
         listing = subprocess.CompletedProcess([], 0, stdout=source + b"\0")

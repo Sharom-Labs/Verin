@@ -25,7 +25,7 @@ noncomputable section
 namespace verin_arithmetic
 
 /-- [core::convert::num::{impl core::convert::TryFrom<u128, core::num::error::TryFromIntError> for i128}::try_from]:
-    Source: '/rustc/library/core/src/convert/num.rs', lines 383:12-383:64; this code is generated from a macro invocation at: '/rustc/library/core/src/convert/num.rs', lines 493:0-493:61
+    Source: '/rustc/library/core/src/convert/num.rs'; this code is generated from a macro invocation at: '/rustc/library/core/src/convert/num.rs'
     Name pattern: [core::convert::num::{core::convert::TryFrom<i128, u128, core::num::error::TryFromIntError>}::try_from]
     Visibility: public -/
 @[rust_fun
@@ -36,7 +36,7 @@ axiom I128.Insts.CoreConvertTryFromU128TryFromIntError.try_from
     core.num.error.TryFromIntError)
 
 /-- [core::fmt::{impl core::fmt::Display for &'_0 T}::fmt]:
-    Source: '/rustc/library/core/src/fmt/mod.rs', lines 2873:12-2873:58; this code is generated from a macro invocation at: '/rustc/library/core/src/fmt/mod.rs', lines 2883:0-2883:83
+    Source: '/rustc/library/core/src/fmt/mod.rs'; this code is generated from a macro invocation at: '/rustc/library/core/src/fmt/mod.rs'
     Name pattern: [core::fmt::{core::fmt::Display<&'0 @T>}::fmt]
     Visibility: public -/
 @[rust_fun "core::fmt::{core::fmt::Display<&'0 @T>}::fmt"]
@@ -46,7 +46,7 @@ axiom Shared0T.Insts.CoreFmtDisplay.fmt
     × core.fmt.Formatter)
 
 /-- Trait implementation: [core::fmt::{impl core::fmt::Display for &'_0 T}]
-    Source: '/rustc/library/core/src/fmt/mod.rs', lines 2872:8-2872:46; this code is generated from a macro invocation at: '/rustc/library/core/src/fmt/mod.rs', lines 2883:0-2883:83
+    Source: '/rustc/library/core/src/fmt/mod.rs'; this code is generated from a macro invocation at: '/rustc/library/core/src/fmt/mod.rs'
     Name pattern: [core::fmt::Display<&'0 @T>] -/
 @[reducible, rust_trait_impl "core::fmt::Display<&'0 @T>"]
 def Shared0T.Insts.CoreFmtDisplay {T : Type _} (DisplayInst : core.fmt.Display
@@ -55,7 +55,7 @@ def Shared0T.Insts.CoreFmtDisplay {T : Type _} (DisplayInst : core.fmt.Display
 }
 
 /-- [core::fmt::{impl core::fmt::Display for str}::fmt]:
-    Source: '/rustc/library/core/src/fmt/mod.rs', lines 2966:4-2966:50
+    Source: '/rustc/library/core/src/fmt/mod.rs'
     Name pattern: [core::fmt::{core::fmt::Display<str>}::fmt]
     Visibility: public -/
 @[rust_fun "core::fmt::{core::fmt::Display<str>}::fmt"]
@@ -65,7 +65,7 @@ axiom Str.Insts.CoreFmtDisplay.fmt
     core.fmt.Error) × core.fmt.Formatter)
 
 /-- Trait implementation: [core::fmt::{impl core::fmt::Display for str}]
-    Source: '/rustc/library/core/src/fmt/mod.rs', lines 2965:0-2965:20
+    Source: '/rustc/library/core/src/fmt/mod.rs'
     Name pattern: [core::fmt::Display<str>] -/
 @[reducible, rust_trait_impl "core::fmt::Display<str>"]
 def Str.Insts.CoreFmtDisplay : core.fmt.Display Str := {
@@ -73,7 +73,7 @@ def Str.Insts.CoreFmtDisplay : core.fmt.Display Str := {
 }
 
 /-- Trait implementation: [core::fmt::num::imp::{impl core::fmt::Display for usize}]
-    Source: '/rustc/library/core/src/fmt/num.rs', lines 134:8-134:39; this code is generated from a macro invocation at: '/rustc/library/core/src/fmt/num.rs', lines 622:4-622:94
+    Source: '/rustc/library/core/src/fmt/num.rs'; this code is generated from a macro invocation at: '/rustc/library/core/src/fmt/num.rs'
     Name pattern: [core::fmt::Display<usize>] -/
 @[reducible, rust_trait_impl "core::fmt::Display<usize>"]
 def Usize.Insts.CoreFmtDisplay : core.fmt.Display Std.Usize := {
@@ -81,7 +81,7 @@ def Usize.Insts.CoreFmtDisplay : core.fmt.Display Std.Usize := {
 }
 
 /-- Trait implementation: [core::fmt::num::imp::{impl core::fmt::Display for i64}]
-    Source: '/rustc/library/core/src/fmt/num.rs', lines 155:8-155:37; this code is generated from a macro invocation at: '/rustc/library/core/src/fmt/num.rs', lines 622:4-622:94
+    Source: '/rustc/library/core/src/fmt/num.rs'; this code is generated from a macro invocation at: '/rustc/library/core/src/fmt/num.rs'
     Name pattern: [core::fmt::Display<i64>] -/
 @[reducible, rust_trait_impl "core::fmt::Display<i64>"]
 def I64.Insts.CoreFmtDisplay : core.fmt.Display Std.I64 := {
@@ -89,7 +89,7 @@ def I64.Insts.CoreFmtDisplay : core.fmt.Display Std.I64 := {
 }
 
 /-- [core::hash::impls::{impl core::hash::Hash for u64}::hash]:
-    Source: '/rustc/library/core/src/hash/mod.rs', lines 813:16-813:56; this code is generated from a macro invocation at: '/rustc/library/core/src/hash/mod.rs', lines 831:4-844:5
+    Source: '/rustc/library/core/src/hash/mod.rs'; this code is generated from a macro invocation at: '/rustc/library/core/src/hash/mod.rs'
     Name pattern: [core::hash::impls::{core::hash::Hash<u64>}::hash]
     Visibility: public -/
 @[rust_fun "core::hash::impls::{core::hash::Hash<u64>}::hash"]
@@ -97,7 +97,7 @@ axiom U64.Insts.CoreHashHash.hash
   {H : Type _} (HasherInst : core.hash.Hasher H) : Std.U64 → H → Result H
 
 /-- Trait implementation: [core::hash::impls::{impl core::hash::Hash for u64}]
-    Source: '/rustc/library/core/src/hash/mod.rs', lines 811:12-811:29; this code is generated from a macro invocation at: '/rustc/library/core/src/hash/mod.rs', lines 831:4-844:5
+    Source: '/rustc/library/core/src/hash/mod.rs'; this code is generated from a macro invocation at: '/rustc/library/core/src/hash/mod.rs'
     Name pattern: [core::hash::Hash<u64>] -/
 @[reducible, rust_trait_impl "core::hash::Hash<u64>"]
 def U64.Insts.CoreHashHash : core.hash.Hash Std.U64 := {
@@ -106,7 +106,7 @@ def U64.Insts.CoreHashHash : core.hash.Hash Std.U64 := {
 }
 
 /-- [core::hash::impls::{impl core::hash::Hash for isize}::hash]:
-    Source: '/rustc/library/core/src/hash/mod.rs', lines 813:16-813:56; this code is generated from a macro invocation at: '/rustc/library/core/src/hash/mod.rs', lines 831:4-844:5
+    Source: '/rustc/library/core/src/hash/mod.rs'; this code is generated from a macro invocation at: '/rustc/library/core/src/hash/mod.rs'
     Name pattern: [core::hash::impls::{core::hash::Hash<isize>}::hash]
     Visibility: public -/
 @[rust_fun "core::hash::impls::{core::hash::Hash<isize>}::hash"]
@@ -114,7 +114,7 @@ axiom Isize.Insts.CoreHashHash.hash
   {H : Type _} (HasherInst : core.hash.Hasher H) : Std.Isize → H → Result H
 
 /-- [core::hash::impls::{impl core::hash::Hash for i64}::hash]:
-    Source: '/rustc/library/core/src/hash/mod.rs', lines 813:16-813:56; this code is generated from a macro invocation at: '/rustc/library/core/src/hash/mod.rs', lines 831:4-844:5
+    Source: '/rustc/library/core/src/hash/mod.rs'; this code is generated from a macro invocation at: '/rustc/library/core/src/hash/mod.rs'
     Name pattern: [core::hash::impls::{core::hash::Hash<i64>}::hash]
     Visibility: public -/
 @[rust_fun "core::hash::impls::{core::hash::Hash<i64>}::hash"]
@@ -122,7 +122,7 @@ axiom I64.Insts.CoreHashHash.hash
   {H : Type _} (HasherInst : core.hash.Hasher H) : Std.I64 → H → Result H
 
 /-- [core::hash::impls::{impl core::hash::Hash for bool}::hash]:
-    Source: '/rustc/library/core/src/hash/mod.rs', lines 849:8-849:48
+    Source: '/rustc/library/core/src/hash/mod.rs'
     Name pattern: [core::hash::impls::{core::hash::Hash<bool>}::hash]
     Visibility: public -/
 @[rust_fun "core::hash::impls::{core::hash::Hash<bool>}::hash"]
@@ -130,28 +130,28 @@ axiom Bool.Insts.CoreHashHash.hash
   {H : Type _} (HasherInst : core.hash.Hasher H) : Bool → H → Result H
 
 /-- [core::mem::maybe_uninit::MaybeUninit]
-    Source: '/rustc/library/core/src/mem/maybe_uninit.rs', lines 355:0-355:24
+    Source: '/rustc/library/core/src/mem/maybe_uninit.rs'
     Name pattern: [core::mem::maybe_uninit::MaybeUninit]
     Visibility: public -/
 @[rust_type "core::mem::maybe_uninit::MaybeUninit"]
 axiom core.mem.maybe_uninit.MaybeUninit (T : Type _) : Type
 
 /-- [core::num::{i128}::unsigned_abs]:
-    Source: '/rustc/library/core/src/num/int_macros.rs', lines 2625:8-2625:53; this code is generated from a macro invocation at: '/rustc/library/core/src/num/mod.rs', lines 487:4-508:5
+    Source: '/rustc/library/core/src/num/int_macros.rs'; this code is generated from a macro invocation at: '/rustc/library/core/src/num/mod.rs'
     Name pattern: [core::num::{i128}::unsigned_abs]
     Visibility: public -/
 @[rust_fun "core::num::{i128}::unsigned_abs"]
 axiom core.num.I128.unsigned_abs : Std.I128 → Result Std.U128
 
 /-- [core::time::Duration]
-    Source: '/rustc/library/core/src/time.rs', lines 83:0-83:19
+    Source: '/rustc/library/core/src/time.rs'
     Name pattern: [core::time::Duration]
     Visibility: public -/
 @[rust_type "core::time::Duration"]
 axiom core.time.Duration : Type
 
 /-- [alloc::borrow::Cow]
-    Source: '/rustc/library/alloc/src/borrow.rs', lines 169:0-169:32
+    Source: '/rustc/library/alloc/src/borrow.rs'
     Name pattern: [alloc::borrow::Cow]
     Visibility: public -/
 @[discriminant isize, rust_type "alloc::borrow::Cow"]
@@ -160,7 +160,7 @@ inductive alloc.borrow.Cow (B : Type _) (Clause0_Owned : Type _) where
 | Owned : Clause0_Owned → alloc.borrow.Cow B Clause0_Owned
 
 /-- [alloc::vec::{impl core::hash::Hash for alloc::vec::Vec<T>}::hash]:
-    Source: '/rustc/library/alloc/src/vec/mod.rs', lines 4162:4-4162:44
+    Source: '/rustc/library/alloc/src/vec/mod.rs'
     Name pattern: [alloc::vec::{core::hash::Hash<alloc::vec::Vec<@T>>}::hash]
     Visibility: public -/
 @[rust_fun "alloc::vec::{core::hash::Hash<alloc::vec::Vec<@T>>}::hash"]
@@ -170,7 +170,7 @@ axiom alloc.vec.Vec.Insts.CoreHashHash.hash
   alloc.vec.Vec T → H → Result H
 
 /-- [verin_execution::interrupt::InterruptKind]
-    Source: 'crates/execution/src/interrupt.rs', lines 15:0-15:22
+    Source: 'crates/execution/src/interrupt.rs'
     Name pattern: [verin_execution::interrupt::InterruptKind]
     Visibility: public -/
 @[discriminant isize, rust_type "verin_execution::interrupt::InterruptKind"]
@@ -187,7 +187,7 @@ inductive verin_execution.interrupt.InterruptKind where
 | Cancelled : verin_execution.interrupt.InterruptKind
 
 /-- [verin_execution::interrupt::Interrupt]
-    Source: 'crates/execution/src/interrupt.rs', lines 10:0-10:20
+    Source: 'crates/execution/src/interrupt.rs'
     Name pattern: [verin_execution::interrupt::Interrupt]
     Visibility: public -/
 @[rust_type "verin_execution::interrupt::Interrupt"]
@@ -195,14 +195,14 @@ structure verin_execution.interrupt.Interrupt where
   kind : verin_execution.interrupt.InterruptKind
 
 /-- [verin_execution::run::Run]
-    Source: 'crates/execution/src/run.rs', lines 40:0-40:14
+    Source: 'crates/execution/src/run.rs'
     Name pattern: [verin_execution::run::Run]
     Visibility: public -/
 @[rust_type "verin_execution::run::Run"]
 axiom verin_execution.run.Run : Type
 
 /-- [verin_execution::run::{verin_execution::run::Run}::check]:
-    Source: 'crates/execution/src/run.rs', lines 95:4-95:48
+    Source: 'crates/execution/src/run.rs'
     Name pattern: [verin_execution::run::{verin_execution::run::Run}::check]
     Visibility: public -/
 @[rust_fun "verin_execution::run::{verin_execution::run::Run}::check"]
@@ -212,7 +212,7 @@ axiom verin_execution.run.Run.check
     verin_execution.interrupt.Interrupt)
 
 /-- [verin_arithmetic::error::ArithmeticError]
-    Source: 'crates/arithmetic/src/error.rs', lines 7:0-24:1
+    Source: 'crates/arithmetic/src/error.rs'
     Visibility: public -/
 @[discriminant isize]
 inductive error.ArithmeticError where
@@ -225,7 +225,7 @@ inductive error.ArithmeticError where
 | Interrupted : verin_execution.interrupt.Interrupt → error.ArithmeticError
 
 /-- [verin_arithmetic::dyadic::rounding::Rounding]
-    Source: 'crates/arithmetic/src/dyadic/rounding.rs', lines 6:0-16:1
+    Source: 'crates/arithmetic/src/dyadic/rounding.rs'
     Visibility: public -/
 @[discriminant isize]
 inductive dyadic.rounding.Rounding where
@@ -235,37 +235,37 @@ inductive dyadic.rounding.Rounding where
 | TowardNegativeInfinity : dyadic.rounding.Rounding
 
 /-- [verin_arithmetic::integer::Representation]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 35:0-42:1 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs' -/
 @[discriminant isize]
 inductive integer.Representation where
 | Small : Std.I64 → integer.Representation
 | Big : Bool → alloc.vec.Vec Std.U64 → integer.Representation
 
 /-- [verin_arithmetic::integer::Integer]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 27:0-29:1
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 structure integer.Integer where
   representation : integer.Representation
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::small]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 79:4-83:5 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs' -/
 def integer.Integer.small (value : Std.I64) : Result integer.Integer := do
   ok { representation := (integer.Representation.Small value) }
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::from_i64]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 51:4-53:5
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Integer.from_i64 (value : Std.I64) : Result integer.Integer := do
   integer.Integer.small value
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::ONE]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 49:4-49:47
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 @[global_simps, irreducible]
 def integer.Integer.ONE : Result integer.Integer := integer.Integer.small 1#i64
 
 /-- [verin_arithmetic::magnitude::leading_zero_bits]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 132:4-138:5 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 @[rust_loop_body]
 def magnitude.leading_zero_bits_loop.body
   (count : Std.U32) (value : Std.U64) (width : Std.U32) :
@@ -288,7 +288,7 @@ def magnitude.leading_zero_bits_loop.body
   else ok (done count)
 
 /-- [verin_arithmetic::magnitude::leading_zero_bits]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 132:4-138:5 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 @[rust_loop]
 def magnitude.leading_zero_bits_loop
   (count : Std.U32) (value : Std.U64) (width : Std.U32) : Result Std.U32 := do
@@ -298,14 +298,14 @@ def magnitude.leading_zero_bits_loop
     (count, value, width)
 
 /-- [verin_arithmetic::magnitude::leading_zero_bits]:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 125:0-140:1 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 def magnitude.leading_zero_bits (limb : Std.U64) : Result Std.U32 := do
   if limb = 0#u64
   then ok 64#u32
   else magnitude.leading_zero_bits_loop 0#u32 limb 32#u32
 
 /-- [verin_arithmetic::magnitude::bit_length]:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 157:0-163:1 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 def magnitude.bit_length (limbs : Slice Std.U64) : Result Std.U64 := do
   let b ← core.slice.Slice.is_empty limbs
   if b
@@ -324,7 +324,7 @@ def magnitude.bit_length (limbs : Slice Std.U64) : Result Std.U64 := do
     i5 + i8
 
 /-- [verin_arithmetic::magnitude::magnitude_of_i64]:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 73:0-79:1 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 def magnitude.magnitude_of_i64 (value : Std.I64) : Result Std.U64 := do
   if value >= 0#i64
   then ok (IScalar.hcast .U64 value)
@@ -334,7 +334,7 @@ def magnitude.magnitude_of_i64 (value : Std.I64) : Result Std.U64 := do
     ok (IScalar.hcast .U64 i1)
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::bit_length]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 191:4-198:5
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Integer.bit_length (self : integer.Integer) : Result Std.U64 := do
   match self.representation with
@@ -348,7 +348,7 @@ def integer.Integer.bit_length (self : integer.Integer) : Result Std.U64 := do
     magnitude.bit_length s
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::is_negative]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 72:4-77:5
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Integer.is_negative (self : integer.Integer) : Result Bool := do
   match self.representation with
@@ -356,7 +356,7 @@ def integer.Integer.is_negative (self : integer.Integer) : Result Bool := do
   | integer.Representation.Big negative _ => ok negative
 
 /-- [verin_arithmetic::magnitude::bits::bit]:
-    Source: 'crates/arithmetic/src/magnitude/bits.rs', lines 6:0-12:1 -/
+    Source: 'crates/arithmetic/src/magnitude/bits.rs' -/
 def magnitude.bits.bit
   (limbs : Slice Std.U64) (position : Std.U64) : Result Bool := do
   let limb_index ← position / 64#u64
@@ -373,7 +373,7 @@ def magnitude.bits.bit
     ok (i6 = 1#u64)
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::words]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 227:4-236:5 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs' -/
 def integer.Integer.words
   (self : integer.Integer) (scratch : Array Std.U64 1#usize) :
   Result ((Slice Std.U64) × (Array Std.U64 1#usize))
@@ -394,19 +394,19 @@ def integer.Integer.words
     ok (s, scratch)
 
 /-- [verin_arithmetic::integer::bits::{verin_arithmetic::integer::Integer}::magnitude_bit]:
-    Source: 'crates/arithmetic/src/integer/bits.rs', lines 47:4-49:5 -/
+    Source: 'crates/arithmetic/src/integer/bits.rs' -/
 def integer.bits.Integer.magnitude_bit
   (self : integer.Integer) (position : Std.U64) : Result Bool := do
   let (s, _) ← integer.Integer.words self (Array.make 1#usize [ 0#u64 ])
   magnitude.bits.bit s position
 
 /-- [verin_arithmetic::integer::bits::{verin_arithmetic::integer::Integer}::is_odd]:
-    Source: 'crates/arithmetic/src/integer/bits.rs', lines 56:4-58:5 -/
+    Source: 'crates/arithmetic/src/integer/bits.rs' -/
 def integer.bits.Integer.is_odd (self : integer.Integer) : Result Bool := do
   integer.bits.Integer.magnitude_bit self 0#u64
 
 /-- [verin_arithmetic::magnitude::bits::any_bit_below]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/bits.rs', lines 18:4-33:1 -/
+    Source: 'crates/arithmetic/src/magnitude/bits.rs' -/
 @[rust_loop_body]
 def magnitude.bits.any_bit_below_loop.body
   (limbs : Slice Std.U64) (position : Std.U64) (full_limbs : Std.U64)
@@ -459,7 +459,7 @@ def magnitude.bits.any_bit_below_loop.body
         ok (done (i5 != 0#u64))
 
 /-- [verin_arithmetic::magnitude::bits::any_bit_below]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/bits.rs', lines 18:4-33:1 -/
+    Source: 'crates/arithmetic/src/magnitude/bits.rs' -/
 @[rust_loop]
 def magnitude.bits.any_bit_below_loop
   (limbs : Slice Std.U64) (position : Std.U64) (full_limbs : Std.U64)
@@ -472,21 +472,21 @@ def magnitude.bits.any_bit_below_loop
     index
 
 /-- [verin_arithmetic::magnitude::bits::any_bit_below]:
-    Source: 'crates/arithmetic/src/magnitude/bits.rs', lines 15:0-33:1 -/
+    Source: 'crates/arithmetic/src/magnitude/bits.rs' -/
 def magnitude.bits.any_bit_below
   (limbs : Slice Std.U64) (position : Std.U64) : Result Bool := do
   let full_limbs ← position / 64#u64
   magnitude.bits.any_bit_below_loop limbs position full_limbs 0#u64
 
 /-- [verin_arithmetic::integer::bits::{verin_arithmetic::integer::Integer}::magnitude_has_bits_below]:
-    Source: 'crates/arithmetic/src/integer/bits.rs', lines 52:4-54:5 -/
+    Source: 'crates/arithmetic/src/integer/bits.rs' -/
 def integer.bits.Integer.magnitude_has_bits_below
   (self : integer.Integer) (position : Std.U64) : Result Bool := do
   let (s, _) ← integer.Integer.words self (Array.make 1#usize [ 0#u64 ])
   magnitude.bits.any_bit_below s position
 
 /-- [verin_arithmetic::magnitude::shifted_word]:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 202:0-214:1 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 def magnitude.shifted_word
   (limbs : Slice Std.U64) (bits : Std.U64) : Result Std.U64 := do
   let index ← bits / 64#u64
@@ -514,7 +514,7 @@ def magnitude.shifted_word
     else ok word
 
 /-- [verin_arithmetic::integer::bits::{verin_arithmetic::integer::Integer}::shift_right_small]:
-    Source: 'crates/arithmetic/src/integer/bits.rs', lines 32:4-39:5 -/
+    Source: 'crates/arithmetic/src/integer/bits.rs' -/
 def integer.bits.Integer.shift_right_small
   (self : integer.Integer) (bits : Std.U64) : Result integer.Integer := do
   let (s, _) ← integer.Integer.words self (Array.make 1#usize [ 0#u64 ])
@@ -527,7 +527,7 @@ def integer.bits.Integer.shift_right_small
   else integer.Integer.small word
 
 /-- [verin_arithmetic::magnitude::trim]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 47:4-49:5 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 @[rust_loop_body]
 def magnitude.trim_loop.body
   (limbs : alloc.vec.Vec Std.U64) (length : Std.Usize) :
@@ -545,7 +545,7 @@ def magnitude.trim_loop.body
   else ok (done length)
 
 /-- [verin_arithmetic::magnitude::trim]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 47:4-49:5 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 @[rust_loop]
 def magnitude.trim_loop
   (limbs : alloc.vec.Vec Std.U64) (length : Std.Usize) : Result Std.Usize := do
@@ -554,7 +554,7 @@ def magnitude.trim_loop
     length
 
 /-- [verin_arithmetic::magnitude::trim]:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 45:0-54:1 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 def magnitude.trim
   (limbs : alloc.vec.Vec Std.U64) : Result (alloc.vec.Vec Std.U64) := do
   let length := alloc.vec.Vec.len limbs
@@ -565,7 +565,7 @@ def magnitude.trim
   else ok limbs
 
 /-- [verin_arithmetic::magnitude::shift_right]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 226:4-233:5 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 @[rust_loop_body]
 def magnitude.shift_right_loop.body
   (limbs : Slice Std.U64) (bit_shift : Std.U32)
@@ -598,7 +598,7 @@ def magnitude.shift_right_loop.body
   else ok (done result)
 
 /-- [verin_arithmetic::magnitude::shift_right]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 226:4-233:5 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 @[rust_loop]
 def magnitude.shift_right_loop
   (limbs : Slice Std.U64) (bit_shift : Std.U32)
@@ -611,7 +611,7 @@ def magnitude.shift_right_loop
     (result, index)
 
 /-- [verin_arithmetic::magnitude::shift_right]:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 217:0-236:1 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 def magnitude.shift_right
   (limbs : Slice Std.U64) (bits : Std.U64) :
   Result (alloc.vec.Vec Std.U64)
@@ -633,19 +633,19 @@ def magnitude.shift_right
     magnitude.trim result1
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::ZERO]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 48:4-48:48
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 @[global_simps, irreducible]
 def integer.Integer.ZERO : Result integer.Integer :=
   integer.Integer.small 0#i64
 
 /-- [verin_arithmetic::integer::MINIMUM_SMALL_MAGNITUDE]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 45:0-45:45 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs' -/
 @[global_simps, irreducible]
 def integer.MINIMUM_SMALL_MAGNITUDE : Result Std.U64 := 1#u64 <<< 63#i32
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::from_sign_magnitude]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 202:4-223:5 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs' -/
 def integer.Integer.from_sign_magnitude
   (negative : Bool) (limbs : alloc.vec.Vec Std.U64) :
   Result integer.Integer
@@ -756,7 +756,7 @@ def integer.Integer.from_sign_magnitude
     else ok { representation := (integer.Representation.Big negative limbs1) }
 
 /-- [verin_arithmetic::integer::{impl core::clone::Clone for verin_arithmetic::integer::Representation}::clone]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 34:9-34:14
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Representation.Insts.CoreCloneClone.clone
   (self : integer.Representation) : Result integer.Representation := do
@@ -770,7 +770,7 @@ def integer.Representation.Insts.CoreCloneClone.clone
     ok (integer.Representation.Big b v)
 
 /-- [verin_arithmetic::integer::{impl core::clone::Clone for verin_arithmetic::integer::Integer}::clone]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 26:9-26:14
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Integer.Insts.CoreCloneClone.clone
   (self : integer.Integer) : Result integer.Integer := do
@@ -779,7 +779,7 @@ def integer.Integer.Insts.CoreCloneClone.clone
   ok { representation := r }
 
 /-- [verin_arithmetic::integer::bits::{verin_arithmetic::integer::Integer}::shift_right_toward_zero]:
-    Source: 'crates/arithmetic/src/integer/bits.rs', lines 21:4-29:5
+    Source: 'crates/arithmetic/src/integer/bits.rs'
     Visibility: public -/
 def integer.bits.Integer.shift_right_toward_zero
   (self : integer.Integer) (bits : Std.U64) : Result integer.Integer := do
@@ -792,7 +792,7 @@ def integer.bits.Integer.shift_right_toward_zero
     integer.Integer.from_sign_magnitude b v
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::signum]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 141:4-160:5
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Integer.signum (self : integer.Integer) : Result Std.I32 := do
   match self.representation with
@@ -808,7 +808,7 @@ def integer.Integer.signum (self : integer.Integer) : Result Std.I32 := do
     else ok 1#i32
 
 /-- [verin_arithmetic::magnitude::from_u128]:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 239:0-249:1 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 def magnitude.from_u128
   (value : Std.U128) : Result (alloc.vec.Vec Std.U64) := do
   let result := alloc.vec.Vec.with_capacity Std.U64 2#usize
@@ -824,7 +824,7 @@ def magnitude.from_u128
   else ok result
 
 /-- [verin_arithmetic::magnitude::magnitude_of_i128]:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 82:0-88:1 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 def magnitude.magnitude_of_i128 (value : Std.I128) : Result Std.U128 := do
   if value >= 0#i128
   then ok (IScalar.hcast .U128 value)
@@ -835,7 +835,7 @@ def magnitude.magnitude_of_i128 (value : Std.I128) : Result Std.U128 := do
     i2 + 1#u128
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::from_i128]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 98:4-106:5
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Integer.from_i128 (value : Std.I128) : Result integer.Integer := do
   let i ← lift (IScalar.cast .I128 core.num.I64.MIN)
@@ -855,7 +855,7 @@ def integer.Integer.from_i128 (value : Std.I128) : Result integer.Integer := do
     integer.Integer.from_sign_magnitude (value < 0#i128) v
 
 /-- [verin_arithmetic::magnitude::compare]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 111:4-122:1 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 @[rust_loop_body]
 def magnitude.compare_loop.body
   (left : Slice Std.U64) (right : Slice Std.U64) (index : Std.Usize) :
@@ -874,7 +874,7 @@ def magnitude.compare_loop.body
   else ok (done Ordering.eq)
 
 /-- [verin_arithmetic::magnitude::compare]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 111:4-122:1 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 @[rust_loop]
 def magnitude.compare_loop
   (left : Slice Std.U64) (right : Slice Std.U64) (index : Std.Usize) :
@@ -885,7 +885,7 @@ def magnitude.compare_loop
     index
 
 /-- [verin_arithmetic::magnitude::compare]:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 102:0-122:1 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 def magnitude.compare
   (left : Slice Std.U64) (right : Slice Std.U64) : Result Ordering := do
   let i := Slice.len left
@@ -901,12 +901,12 @@ def magnitude.compare
        magnitude.compare_loop left right index
 
 /-- [verin_arithmetic::magnitude::LIMB_BASE]
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 27:0-27:43 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 @[global_simps, irreducible]
 def magnitude.LIMB_BASE : Result Std.U128 := 1#u128 <<< 64#i32
 
 /-- [verin_arithmetic::magnitude::addition::subtract]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/addition.rs', lines 50:4-64:5 -/
+    Source: 'crates/arithmetic/src/magnitude/addition.rs' -/
 @[rust_loop_body]
 def magnitude.addition.subtract_loop.body
   (larger : Slice Std.U64) (smaller : Slice Std.U64)
@@ -949,7 +949,7 @@ def magnitude.addition.subtract_loop.body
   else ok (done result)
 
 /-- [verin_arithmetic::magnitude::addition::subtract]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/addition.rs', lines 50:4-64:5 -/
+    Source: 'crates/arithmetic/src/magnitude/addition.rs' -/
 @[rust_loop]
 def magnitude.addition.subtract_loop
   (larger : Slice Std.U64) (smaller : Slice Std.U64)
@@ -962,7 +962,7 @@ def magnitude.addition.subtract_loop
     (result, borrow, index)
 
 /-- [verin_arithmetic::magnitude::addition::subtract]:
-    Source: 'crates/arithmetic/src/magnitude/addition.rs', lines 46:0-67:1 -/
+    Source: 'crates/arithmetic/src/magnitude/addition.rs' -/
 def magnitude.addition.subtract
   (larger : Slice Std.U64) (smaller : Slice Std.U64) :
   Result (alloc.vec.Vec Std.U64)
@@ -974,7 +974,7 @@ def magnitude.addition.subtract
   magnitude.trim result1
 
 /-- [verin_arithmetic::magnitude::addition::add]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/addition.rs', lines 13:4-21:5 -/
+    Source: 'crates/arithmetic/src/magnitude/addition.rs' -/
 @[rust_loop_body]
 def magnitude.addition.add_loop.body
   (long : Slice Std.U64) (short : Slice Std.U64)
@@ -1005,7 +1005,7 @@ def magnitude.addition.add_loop.body
   else ok (done (result, carry))
 
 /-- [verin_arithmetic::magnitude::addition::add]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/addition.rs', lines 13:4-21:5 -/
+    Source: 'crates/arithmetic/src/magnitude/addition.rs' -/
 @[rust_loop]
 def magnitude.addition.add_loop
   (long : Slice Std.U64) (short : Slice Std.U64)
@@ -1018,7 +1018,7 @@ def magnitude.addition.add_loop
     (result, carry, index)
 
 /-- [verin_arithmetic::magnitude::addition::add]:
-    Source: 'crates/arithmetic/src/magnitude/addition.rs', lines 4:0-26:1 -/
+    Source: 'crates/arithmetic/src/magnitude/addition.rs' -/
 def magnitude.addition.add
   (left : Slice Std.U64) (right : Slice Std.U64) :
   Result (alloc.vec.Vec Std.U64)
@@ -1039,7 +1039,7 @@ def magnitude.addition.add
   else ok result1
 
 /-- [verin_arithmetic::integer::arithmetic::add_signed]:
-    Source: 'crates/arithmetic/src/integer/arithmetic.rs', lines 137:0-155:1 -/
+    Source: 'crates/arithmetic/src/integer/arithmetic.rs' -/
 def integer.arithmetic.add_signed
   (left_negative : Bool) (left : Slice Std.U64) (right_negative : Bool)
   (right : Slice Std.U64) :
@@ -1061,7 +1061,7 @@ def integer.arithmetic.add_signed
       integer.Integer.from_sign_magnitude left_negative v
 
 /-- [verin_arithmetic::integer::arithmetic::{verin_arithmetic::integer::Integer}::subtract]:
-    Source: 'crates/arithmetic/src/integer/arithmetic.rs', lines 31:4-45:5
+    Source: 'crates/arithmetic/src/integer/arithmetic.rs'
     Visibility: public -/
 def integer.arithmetic.Integer.subtract
   (self : integer.Integer) (other : integer.Integer) :
@@ -1090,7 +1090,7 @@ def integer.arithmetic.Integer.subtract
     integer.arithmetic.add_signed b s (i > 0#i32) s1
 
 /-- [verin_arithmetic::integer::arithmetic::{verin_arithmetic::integer::Integer}::add]:
-    Source: 'crates/arithmetic/src/integer/arithmetic.rs', lines 17:4-29:5
+    Source: 'crates/arithmetic/src/integer/arithmetic.rs'
     Visibility: public -/
 def integer.arithmetic.Integer.add
   (self : integer.Integer) (other : integer.Integer) :
@@ -1119,7 +1119,7 @@ def integer.arithmetic.Integer.add
     integer.arithmetic.add_signed b s b1 s1
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::is_zero]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 136:4-138:5
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Integer.is_zero (self : integer.Integer) : Result Bool := do
   match self.representation with
@@ -1130,7 +1130,7 @@ def integer.Integer.is_zero (self : integer.Integer) : Result Bool := do
   | integer.Representation.Big _ _ => ok false
 
 /-- [verin_arithmetic::magnitude::trailing_zero_bits]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 149:4-152:5 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 @[rust_loop_body]
 def magnitude.trailing_zero_bits_loop.body
   (count : Std.U32) (value : Std.U64) :
@@ -1145,7 +1145,7 @@ def magnitude.trailing_zero_bits_loop.body
   else ok (done count)
 
 /-- [verin_arithmetic::magnitude::trailing_zero_bits]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 149:4-152:5 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 @[rust_loop]
 def magnitude.trailing_zero_bits_loop
   (count : Std.U32) (value : Std.U64) : Result Std.U32 := do
@@ -1155,14 +1155,14 @@ def magnitude.trailing_zero_bits_loop
     (count, value)
 
 /-- [verin_arithmetic::magnitude::trailing_zero_bits]:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 143:0-154:1 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 def magnitude.trailing_zero_bits (limb : Std.U64) : Result Std.U32 := do
   if limb = 0#u64
   then ok 64#u32
   else magnitude.trailing_zero_bits_loop 0#u32 limb
 
 /-- [verin_arithmetic::magnitude::bits::trailing_zeros]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/bits.rs', lines 38:4-45:1 -/
+    Source: 'crates/arithmetic/src/magnitude/bits.rs' -/
 @[rust_loop_body]
 def magnitude.bits.trailing_zeros_loop.body
   (limbs : Slice Std.U64) (index : Std.Usize) :
@@ -1185,7 +1185,7 @@ def magnitude.bits.trailing_zeros_loop.body
   else ok (done 0#u64)
 
 /-- [verin_arithmetic::magnitude::bits::trailing_zeros]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/bits.rs', lines 38:4-45:1 -/
+    Source: 'crates/arithmetic/src/magnitude/bits.rs' -/
 @[rust_loop]
 def magnitude.bits.trailing_zeros_loop
   (limbs : Slice Std.U64) (index : Std.Usize) : Result Std.U64 := do
@@ -1194,28 +1194,28 @@ def magnitude.bits.trailing_zeros_loop
     index
 
 /-- [verin_arithmetic::magnitude::bits::trailing_zeros]:
-    Source: 'crates/arithmetic/src/magnitude/bits.rs', lines 36:0-45:1 -/
+    Source: 'crates/arithmetic/src/magnitude/bits.rs' -/
 @[reducible]
 def magnitude.bits.trailing_zeros
   (limbs : Slice Std.U64) : Result Std.U64 := do
   magnitude.bits.trailing_zeros_loop limbs 0#usize
 
 /-- [verin_arithmetic::integer::bits::{verin_arithmetic::integer::Integer}::trailing_zero_bits]:
-    Source: 'crates/arithmetic/src/integer/bits.rs', lines 42:4-44:5 -/
+    Source: 'crates/arithmetic/src/integer/bits.rs' -/
 def integer.bits.Integer.trailing_zero_bits
   (self : integer.Integer) : Result Std.U64 := do
   let (s, _) ← integer.Integer.words self (Array.make 1#usize [ 0#u64 ])
   magnitude.bits.trailing_zeros s
 
 /-- [verin_arithmetic::dyadic::Dyadic]
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 26:0-29:1
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 structure dyadic.Dyadic where
   mantissa : integer.Integer
   exponent : Std.I64
 
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::ZERO]
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 32:4-35:6
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 @[global_simps, irreducible]
 def dyadic.Dyadic.ZERO : Result dyadic.Dyadic := do
@@ -1223,7 +1223,7 @@ def dyadic.Dyadic.ZERO : Result dyadic.Dyadic := do
   ok { mantissa := i, exponent := 0#i64 }
 
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::normalize]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 164:4-181:5 -/
+    Source: 'crates/arithmetic/src/dyadic/mod.rs' -/
 def dyadic.Dyadic.normalize
   (mantissa : integer.Integer) (exponent : Std.I128) :
   Result (core.result.Result dyadic.Dyadic error.ArithmeticError)
@@ -1252,7 +1252,7 @@ def dyadic.Dyadic.normalize
         ok (core.result.Result.Ok { mantissa := i3, exponent := i4 })
 
 /-- [verin_arithmetic::dyadic::scaled::round_shorter]:
-    Source: 'crates/arithmetic/src/dyadic/scaled.rs', lines 116:0-158:1 -/
+    Source: 'crates/arithmetic/src/dyadic/scaled.rs' -/
 def dyadic.scaled.round_shorter
   (mantissa : integer.Integer) (exponent : Std.I128) (sticky : Bool)
   (shift : Std.U64) (precision : Std.U64) (rounding : dyadic.rounding.Rounding)
@@ -1321,13 +1321,13 @@ def dyadic.scaled.round_shorter
       residual
 
 /-- [verin_arithmetic::dyadic::scaled::Scaled]
-    Source: 'crates/arithmetic/src/dyadic/scaled.rs', lines 12:0-15:1 -/
+    Source: 'crates/arithmetic/src/dyadic/scaled.rs' -/
 structure dyadic.scaled.Scaled where
   mantissa : integer.Integer
   exponent : Std.I128
 
 /-- [verin_arithmetic::dyadic::scaled::{verin_arithmetic::dyadic::scaled::Scaled}::round]:
-    Source: 'crates/arithmetic/src/dyadic/scaled.rs', lines 85:4-109:5 -/
+    Source: 'crates/arithmetic/src/dyadic/scaled.rs' -/
 def dyadic.scaled.Scaled.round
   (self : dyadic.scaled.Scaled) (sticky : Bool) (precision : Std.U64)
   (rounding : dyadic.rounding.Rounding) :
@@ -1354,7 +1354,7 @@ def dyadic.scaled.Scaled.round
         precision rounding
 
 /-- [verin_arithmetic::magnitude::shift_left]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 174:4-177:5 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 @[rust_loop_body]
 def magnitude.shift_left_loop0.body
   (limb_shift : Std.Usize) (result : alloc.vec.Vec Std.U64) (index : Std.Usize)
@@ -1370,7 +1370,7 @@ def magnitude.shift_left_loop0.body
   else ok (done result)
 
 /-- [verin_arithmetic::magnitude::shift_left]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 174:4-177:5 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 @[rust_loop]
 def magnitude.shift_left_loop0
   (limb_shift : Std.Usize) (result : alloc.vec.Vec Std.U64) (index : Std.Usize)
@@ -1383,7 +1383,7 @@ def magnitude.shift_left_loop0
     (result, index)
 
 /-- [verin_arithmetic::magnitude::shift_left]: loop body 1:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 180:8-183:9 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 @[rust_loop_body]
 def magnitude.shift_left_loop1.body
   (limbs : Slice Std.U64) (result : alloc.vec.Vec Std.U64) (index : Std.Usize)
@@ -1401,7 +1401,7 @@ def magnitude.shift_left_loop1.body
   else ok (done result)
 
 /-- [verin_arithmetic::magnitude::shift_left]: loop 1:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 180:8-183:9 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 @[rust_loop]
 def magnitude.shift_left_loop1
   (limbs : Slice Std.U64) (result : alloc.vec.Vec Std.U64) (index : Std.Usize)
@@ -1414,7 +1414,7 @@ def magnitude.shift_left_loop1
     (result, index)
 
 /-- [verin_arithmetic::magnitude::shift_left]: loop body 2:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 188:4-193:5 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 @[rust_loop_body]
 def magnitude.shift_left_loop2.body
   (limbs : Slice Std.U64) (bit_shift : Std.U32)
@@ -1436,7 +1436,7 @@ def magnitude.shift_left_loop2.body
   else ok (done (result, carry))
 
 /-- [verin_arithmetic::magnitude::shift_left]: loop 2:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 188:4-193:5 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 @[rust_loop]
 def magnitude.shift_left_loop2
   (limbs : Slice Std.U64) (bit_shift : Std.U32)
@@ -1449,7 +1449,7 @@ def magnitude.shift_left_loop2
     (result, index, carry)
 
 /-- [verin_arithmetic::magnitude::shift_left]:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 166:0-198:1 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 def magnitude.shift_left
   (limbs : Slice Std.U64) (bits : Std.U64) :
   Result (alloc.vec.Vec Std.U64)
@@ -1477,7 +1477,7 @@ def magnitude.shift_left
       else ok result2
 
 /-- [verin_arithmetic::integer::bits::{verin_arithmetic::integer::Integer}::shift_left]:
-    Source: 'crates/arithmetic/src/integer/bits.rs', lines 10:4-18:5
+    Source: 'crates/arithmetic/src/integer/bits.rs'
     Visibility: public -/
 def integer.bits.Integer.shift_left
   (self : integer.Integer) (bits : Std.U64) : Result integer.Integer := do
@@ -1494,7 +1494,7 @@ def integer.bits.Integer.shift_left
       integer.Integer.from_sign_magnitude b1 v
 
 /-- [verin_arithmetic::dyadic::scaled::{impl core::clone::Clone for verin_arithmetic::dyadic::scaled::Scaled}::clone]:
-    Source: 'crates/arithmetic/src/dyadic/scaled.rs', lines 11:9-11:14
+    Source: 'crates/arithmetic/src/dyadic/scaled.rs'
     Visibility: public -/
 def dyadic.scaled.Scaled.Insts.CoreCloneClone.clone
   (self : dyadic.scaled.Scaled) : Result dyadic.scaled.Scaled := do
@@ -1503,7 +1503,7 @@ def dyadic.scaled.Scaled.Insts.CoreCloneClone.clone
   ok { mantissa := i, exponent := i1 }
 
 /-- [verin_arithmetic::dyadic::scaled::{verin_arithmetic::dyadic::scaled::Scaled}::add]:
-    Source: 'crates/arithmetic/src/dyadic/scaled.rs', lines 37:4-63:5 -/
+    Source: 'crates/arithmetic/src/dyadic/scaled.rs' -/
 def dyadic.scaled.Scaled.add
   (self : dyadic.scaled.Scaled) (other : dyadic.scaled.Scaled) :
   Result dyadic.scaled.Scaled
@@ -1536,20 +1536,20 @@ def dyadic.scaled.Scaled.add
           ok { other with mantissa := i2 }
 
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::exponent]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 69:4-71:5
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.impl.exponent (self : dyadic.Dyadic) : Result Std.I64 := do
   ok self.exponent
 
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::mantissa]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 65:4-67:5
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.impl.mantissa
   (self : dyadic.Dyadic) : Result integer.Integer := do
   ok self.mantissa
 
 /-- [verin_arithmetic::dyadic::scaled::{verin_arithmetic::dyadic::scaled::Scaled}::of]:
-    Source: 'crates/arithmetic/src/dyadic/scaled.rs', lines 18:4-23:5 -/
+    Source: 'crates/arithmetic/src/dyadic/scaled.rs' -/
 def dyadic.scaled.Scaled.of
   (value : dyadic.Dyadic) : Result dyadic.scaled.Scaled := do
   let i ← dyadic.Dyadic.impl.mantissa value
@@ -1559,7 +1559,7 @@ def dyadic.scaled.Scaled.of
   ok { mantissa := i1, exponent := i3 }
 
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::top]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 159:4-161:5 -/
+    Source: 'crates/arithmetic/src/dyadic/mod.rs' -/
 def dyadic.Dyadic.top (self : dyadic.Dyadic) : Result Std.I128 := do
   let i ← lift (IScalar.cast .I128 self.exponent)
   let i1 ← integer.Integer.bit_length self.mantissa
@@ -1567,7 +1567,7 @@ def dyadic.Dyadic.top (self : dyadic.Dyadic) : Result Std.I128 := do
   i + i2
 
 /-- [verin_arithmetic::dyadic::{impl core::clone::Clone for verin_arithmetic::dyadic::Dyadic}::clone]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 25:9-25:14
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.Insts.CoreCloneClone.clone
   (self : dyadic.Dyadic) : Result dyadic.Dyadic := do
@@ -1576,7 +1576,7 @@ def dyadic.Dyadic.Insts.CoreCloneClone.clone
   ok { mantissa := i, exponent := i1 }
 
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::round]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 130:4-150:5
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.round
   (self : dyadic.Dyadic) (precision : Std.U64)
@@ -1597,19 +1597,19 @@ def dyadic.Dyadic.round
       dyadic.scaled.round_shorter self.mantissa i false i1 precision rounding
 
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::is_negative]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 77:4-79:5
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.is_negative (self : dyadic.Dyadic) : Result Bool := do
   integer.Integer.is_negative self.mantissa
 
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::is_zero]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 73:4-75:5
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.is_zero (self : dyadic.Dyadic) : Result Bool := do
   integer.Integer.is_zero self.mantissa
 
 /-- [verin_arithmetic::dyadic::rounded::{verin_arithmetic::dyadic::Dyadic}::add_rounded]:
-    Source: 'crates/arithmetic/src/dyadic/rounded.rs', lines 22:4-66:5
+    Source: 'crates/arithmetic/src/dyadic/rounded.rs'
     Visibility: public -/
 def dyadic.rounded.Dyadic.add_rounded
   (self : dyadic.Dyadic) (other : dyadic.Dyadic) (precision : Std.U64)
@@ -1660,14 +1660,14 @@ def dyadic.rounded.Dyadic.add_rounded
         dyadic.scaled.Scaled.round s1 false precision rounding
 
 /-- [verin_arithmetic::ball::Ball]
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 30:0-33:1
+    Source: 'crates/arithmetic/src/ball/mod.rs'
     Visibility: public -/
 structure ball.Ball where
   midpoint : dyadic.Dyadic
   radius : dyadic.Dyadic
 
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::power_of_two]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 57:4-62:5
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.power_of_two
   (exponent : Std.I64) : Result dyadic.Dyadic := do
@@ -1675,7 +1675,7 @@ def dyadic.Dyadic.power_of_two
   ok { mantissa := i, exponent }
 
 /-- [verin_arithmetic::ball::bounds::rounding_error]:
-    Source: 'crates/arithmetic/src/ball/bounds.rs', lines 96:0-112:1 -/
+    Source: 'crates/arithmetic/src/ball/bounds.rs' -/
 def ball.bounds.rounding_error
   (rounded : dyadic.Dyadic) (direction : Ordering) (precision : Std.U64) :
   Result (core.result.Result dyadic.Dyadic error.ArithmeticError)
@@ -1725,11 +1725,11 @@ def ball.bounds.rounding_error
         ok (core.result.Result.Ok d)
 
 /-- [verin_arithmetic::ball::RADIUS_PRECISION]
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 23:0-23:44 -/
+    Source: 'crates/arithmetic/src/ball/mod.rs' -/
 @[global_simps, irreducible] def ball.RADIUS_PRECISION : Std.U64 := 30#u64
 
 /-- [verin_arithmetic::ball::bounds::add_upper]:
-    Source: 'crates/arithmetic/src/ball/bounds.rs', lines 31:0-35:1 -/
+    Source: 'crates/arithmetic/src/ball/bounds.rs' -/
 def ball.bounds.add_upper
   (left : dyadic.Dyadic) (right : dyadic.Dyadic) :
   Result (core.result.Result dyadic.Dyadic error.ArithmeticError)
@@ -1747,7 +1747,7 @@ def ball.bounds.add_upper
       dyadic.Dyadic (core.convert.FromSame error.ArithmeticError) residual
 
 /-- [verin_arithmetic::ball::arithmetic::{verin_arithmetic::ball::Ball}::add]:
-    Source: 'crates/arithmetic/src/ball/arithmetic.rs', lines 10:4-18:5
+    Source: 'crates/arithmetic/src/ball/arithmetic.rs'
     Visibility: public -/
 def ball.arithmetic.Ball.add
   (self : ball.Ball) (other : ball.Ball) (precision : Std.U64) :
@@ -1787,7 +1787,7 @@ def ball.arithmetic.Ball.add
       ball.Ball (core.convert.FromSame error.ArithmeticError) residual
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::negate]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 162:4-180:5
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Integer.negate
   (self : integer.Integer) : Result integer.Integer := do
@@ -1808,14 +1808,14 @@ def integer.Integer.negate
     integer.Integer.from_sign_magnitude (¬ negative) v
 
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::negate]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 86:4-91:5
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.negate (self : dyadic.Dyadic) : Result dyadic.Dyadic := do
   let i ← integer.Integer.negate self.mantissa
   ok { self with mantissa := i }
 
 /-- [verin_arithmetic::ball::{verin_arithmetic::ball::Ball}::negate]:
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 151:4-156:5
+    Source: 'crates/arithmetic/src/ball/mod.rs'
     Visibility: public -/
 def ball.Ball.negate (self : ball.Ball) : Result ball.Ball := do
   let d ← dyadic.Dyadic.negate self.midpoint
@@ -1823,7 +1823,7 @@ def ball.Ball.negate (self : ball.Ball) : Result ball.Ball := do
   ok { midpoint := d, radius := d1 }
 
 /-- [verin_arithmetic::ball::arithmetic::{verin_arithmetic::ball::Ball}::subtract]:
-    Source: 'crates/arithmetic/src/ball/arithmetic.rs', lines 21:4-23:5
+    Source: 'crates/arithmetic/src/ball/arithmetic.rs'
     Visibility: public -/
 def ball.arithmetic.Ball.subtract
   (self : ball.Ball) (other : ball.Ball) (precision : Std.U64) :
@@ -1833,7 +1833,7 @@ def ball.arithmetic.Ball.subtract
   ball.arithmetic.Ball.add self b precision
 
 /-- [verin_arithmetic::magnitude::multiplication::add_into]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 166:4-178:5 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs' -/
 @[rust_loop_body]
 def magnitude.multiplication.add_into_loop.body
   (value : Slice Std.U64) (offset : Std.Usize) (result : alloc.vec.Vec Std.U64)
@@ -1906,7 +1906,7 @@ def magnitude.multiplication.add_into_loop.body
     else ok (done result)
 
 /-- [verin_arithmetic::magnitude::multiplication::add_into]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 166:4-178:5 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs' -/
 @[rust_loop]
 def magnitude.multiplication.add_into_loop
   (result : alloc.vec.Vec Std.U64) (value : Slice Std.U64) (offset : Std.Usize)
@@ -1920,7 +1920,7 @@ def magnitude.multiplication.add_into_loop
     (result, carry, index)
 
 /-- [verin_arithmetic::magnitude::multiplication::add_into]:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 163:0-179:1 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs' -/
 @[reducible]
 def magnitude.multiplication.add_into
   (result : alloc.vec.Vec Std.U64) (value : Slice Std.U64) (offset : Std.Usize)
@@ -1930,18 +1930,18 @@ def magnitude.multiplication.add_into
   magnitude.multiplication.add_into_loop result value offset 0#u128 0#usize
 
 /-- [verin_arithmetic::magnitude::multiplication::PRODUCTS_PER_CHECK]
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 10:0-10:40 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs' -/
 @[global_simps, irreducible]
 def magnitude.multiplication.PRODUCTS_PER_CHECK : Std.Usize := 16384#usize
 
 /-- [verin_arithmetic::magnitude::zeroed]:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 40:0-42:1 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 def magnitude.zeroed
   (length : Std.Usize) : Result (alloc.vec.Vec Std.U64) := do
   alloc.vec.from_elem_global core.clone.CloneU64 0#u64 length
 
 /-- [verin_arithmetic::magnitude::checkpoint]:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 32:0-37:1 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 def magnitude.checkpoint
   (run : Option verin_execution.run.Run) :
   Result (core.result.Result Unit verin_execution.interrupt.Interrupt)
@@ -1951,7 +1951,7 @@ def magnitude.checkpoint
   | some run1 => verin_execution.run.Run.check run1
 
 /-- [verin_arithmetic::magnitude::multiplication::schoolbook]: loop body 1:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 88:8-94:9 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs' -/
 @[rust_loop_body]
 def magnitude.multiplication.schoolbook_loop0_loop0.body
   (long : Slice Std.U64) (row : Std.Usize) (factor : Std.U128)
@@ -1983,7 +1983,7 @@ def magnitude.multiplication.schoolbook_loop0_loop0.body
   else ok (done (result, carry))
 
 /-- [verin_arithmetic::magnitude::multiplication::schoolbook]: loop 1:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 88:8-94:9 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs' -/
 @[rust_loop]
 def magnitude.multiplication.schoolbook_loop0_loop0
   (long : Slice Std.U64) (result : alloc.vec.Vec Std.U64) (row : Std.Usize)
@@ -1997,7 +1997,7 @@ def magnitude.multiplication.schoolbook_loop0_loop0
     (result, carry, column)
 
 /-- [verin_arithmetic::magnitude::multiplication::schoolbook]: loop body 2:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 88:8-94:9 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs' -/
 @[rust_loop_body]
 def magnitude.multiplication.schoolbook_loop0_loop1.body
   (long : Slice Std.U64) (row : Std.Usize) (factor : Std.U128)
@@ -2029,7 +2029,7 @@ def magnitude.multiplication.schoolbook_loop0_loop1.body
   else ok (done (result, carry))
 
 /-- [verin_arithmetic::magnitude::multiplication::schoolbook]: loop 2:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 88:8-94:9 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs' -/
 @[rust_loop]
 def magnitude.multiplication.schoolbook_loop0_loop1
   (long : Slice Std.U64) (result : alloc.vec.Vec Std.U64) (row : Std.Usize)
@@ -2043,7 +2043,7 @@ def magnitude.multiplication.schoolbook_loop0_loop1
     (result, carry, column)
 
 /-- [verin_arithmetic::magnitude::multiplication::schoolbook]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 81:4-100:1 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs' -/
 @[rust_loop_body]
 def magnitude.multiplication.schoolbook_loop0.body
   (long : Slice Std.U64) (short : Slice Std.U64)
@@ -2103,7 +2103,7 @@ def magnitude.multiplication.schoolbook_loop0.body
     ok (done (core.result.Result.Ok result1))
 
 /-- [verin_arithmetic::magnitude::multiplication::schoolbook]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 81:4-100:1 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs' -/
 @[rust_loop]
 def magnitude.multiplication.schoolbook_loop0
   (long : Slice Std.U64) (short : Slice Std.U64)
@@ -2118,7 +2118,7 @@ def magnitude.multiplication.schoolbook_loop0
     (result, row)
 
 /-- [verin_arithmetic::magnitude::multiplication::schoolbook]:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 77:0-100:1 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs' -/
 def magnitude.multiplication.schoolbook
   (long : Slice Std.U64) (short : Slice Std.U64)
   (run : Option verin_execution.run.Run) :
@@ -2136,7 +2136,7 @@ def magnitude.multiplication.schoolbook
     result 0#usize
 
 /-- [verin_arithmetic::magnitude::multiplication::multiply_limb]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 46:4-51:5 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs' -/
 @[rust_loop_body]
 def magnitude.multiplication.multiply_limb_loop.body
   (limbs : Slice Std.U64) (factor : Std.U64) (result : alloc.vec.Vec Std.U64)
@@ -2160,7 +2160,7 @@ def magnitude.multiplication.multiply_limb_loop.body
   else ok (done (result, carry))
 
 /-- [verin_arithmetic::magnitude::multiplication::multiply_limb]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 46:4-51:5 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs' -/
 @[rust_loop]
 def magnitude.multiplication.multiply_limb_loop
   (limbs : Slice Std.U64) (factor : Std.U64) (result : alloc.vec.Vec Std.U64)
@@ -2174,7 +2174,7 @@ def magnitude.multiplication.multiply_limb_loop
     (result, carry, index)
 
 /-- [verin_arithmetic::magnitude::multiplication::multiply_limb]:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 39:0-57:1 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs' -/
 def magnitude.multiplication.multiply_limb
   (limbs : Slice Std.U64) (factor : Std.U64) :
   Result (alloc.vec.Vec Std.U64)
@@ -2198,12 +2198,12 @@ def magnitude.multiplication.multiply_limb
     magnitude.trim result2
 
 /-- [verin_arithmetic::magnitude::multiplication::KARATSUBA_THRESHOLD]
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 7:0-7:38 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs' -/
 @[global_simps, irreducible]
 def magnitude.multiplication.KARATSUBA_THRESHOLD : Std.Usize := 32#usize
 
 /-- [verin_arithmetic::magnitude::copy_range]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 94:4-97:5 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 @[rust_loop_body]
 def magnitude.copy_range_loop.body
   (limbs : Slice Std.U64) («end» : Std.Usize)
@@ -2220,7 +2220,7 @@ def magnitude.copy_range_loop.body
   else ok (done result)
 
 /-- [verin_arithmetic::magnitude::copy_range]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 94:4-97:5 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 @[rust_loop]
 def magnitude.copy_range_loop
   (limbs : Slice Std.U64) («end» : Std.Usize)
@@ -2233,7 +2233,7 @@ def magnitude.copy_range_loop
     (result, index)
 
 /-- [verin_arithmetic::magnitude::copy_range]:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 91:0-100:1 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 def magnitude.copy_range
   (limbs : Slice Std.U64) (start : Std.Usize) («end» : Std.Usize) :
   Result (alloc.vec.Vec Std.U64)
@@ -2246,7 +2246,7 @@ def magnitude.copy_range
 mutual
 
 /-- [verin_arithmetic::magnitude::multiplication::multiply]:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 13:0-36:1 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs' -/
 def magnitude.multiplication.multiply
   (left : Slice Std.U64) (right : Slice Std.U64)
   (run : Option verin_execution.run.Run) :
@@ -2287,7 +2287,7 @@ def magnitude.multiplication.multiply
 partial_fixpoint
 
 /-- [verin_arithmetic::magnitude::multiplication::unbalanced]:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 103:0-108:1 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs' -/
 def magnitude.multiplication.unbalanced
   (long : Slice Std.U64) (short : Slice Std.U64)
   (run : Option verin_execution.run.Run) :
@@ -2312,7 +2312,7 @@ def magnitude.multiplication.unbalanced
 partial_fixpoint
 
 /-- [verin_arithmetic::magnitude::multiplication::add_pieces_from]:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 115:0-134:1 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs' -/
 def magnitude.multiplication.add_pieces_from
   (long : Slice Std.U64) (short : Slice Std.U64)
   (run : Option verin_execution.run.Run) (result : alloc.vec.Vec Std.U64)
@@ -2358,7 +2358,7 @@ def magnitude.multiplication.add_pieces_from
 partial_fixpoint
 
 /-- [verin_arithmetic::magnitude::multiplication::karatsuba]:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 137:0-159:1 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs' -/
 def magnitude.multiplication.karatsuba
   (long : Slice Std.U64) (short : Slice Std.U64)
   (run : Option verin_execution.run.Run) :
@@ -2441,7 +2441,7 @@ partial_fixpoint
 end
 
 /-- [verin_arithmetic::integer::arithmetic::{verin_arithmetic::integer::Integer}::multiply_checked]:
-    Source: 'crates/arithmetic/src/integer/arithmetic.rs', lines 107:4-120:5 -/
+    Source: 'crates/arithmetic/src/integer/arithmetic.rs' -/
 def integer.arithmetic.Integer.multiply_checked
   (self : integer.Integer) (other : integer.Integer)
   (run : Option verin_execution.run.Run) :
@@ -2490,7 +2490,7 @@ def integer.arithmetic.Integer.multiply_checked
         verin_execution.interrupt.Interrupt) residual
 
 /-- [verin_arithmetic::integer::arithmetic::{verin_arithmetic::integer::Integer}::multiply]:
-    Source: 'crates/arithmetic/src/integer/arithmetic.rs', lines 49:4-51:5
+    Source: 'crates/arithmetic/src/integer/arithmetic.rs'
     Visibility: public -/
 def integer.arithmetic.Integer.multiply
   (self : integer.Integer) (other : integer.Integer)
@@ -2501,7 +2501,7 @@ def integer.arithmetic.Integer.multiply
   integer.arithmetic.Integer.multiply_checked self other (some run)
 
 /-- [verin_arithmetic::error::{impl core::convert::From<verin_execution::interrupt::Interrupt> for verin_arithmetic::error::ArithmeticError}::from]:
-    Source: 'crates/arithmetic/src/error.rs', lines 27:4-29:5
+    Source: 'crates/arithmetic/src/error.rs'
     Visibility: public -/
 def error.ArithmeticError.Insts.CoreConvertFromInterrupt.from
   (interrupt : verin_execution.interrupt.Interrupt) :
@@ -2510,7 +2510,7 @@ def error.ArithmeticError.Insts.CoreConvertFromInterrupt.from
   ok (error.ArithmeticError.Interrupted interrupt)
 
 /-- Trait implementation: [verin_arithmetic::error::{impl core::convert::From<verin_execution::interrupt::Interrupt> for verin_arithmetic::error::ArithmeticError}]
-    Source: 'crates/arithmetic/src/error.rs', lines 26:0-30:1 -/
+    Source: 'crates/arithmetic/src/error.rs' -/
 @[reducible]
 def error.ArithmeticError.Insts.CoreConvertFromInterrupt : core.convert.From
   error.ArithmeticError verin_execution.interrupt.Interrupt := {
@@ -2518,7 +2518,7 @@ def error.ArithmeticError.Insts.CoreConvertFromInterrupt : core.convert.From
 }
 
 /-- [verin_arithmetic::dyadic::rounded::{verin_arithmetic::dyadic::Dyadic}::multiply_rounded]:
-    Source: 'crates/arithmetic/src/dyadic/rounded.rs', lines 74:4-89:5
+    Source: 'crates/arithmetic/src/dyadic/rounded.rs'
     Visibility: public -/
 def dyadic.rounded.Dyadic.multiply_rounded
   (self : dyadic.Dyadic) (other : dyadic.Dyadic) (precision : Std.U64)
@@ -2547,7 +2547,7 @@ def dyadic.rounded.Dyadic.multiply_rounded
         error.ArithmeticError.Insts.CoreConvertFromInterrupt residual
 
 /-- [verin_arithmetic::ball::bounds::multiply_upper]:
-    Source: 'crates/arithmetic/src/ball/bounds.rs', lines 45:0-58:1 -/
+    Source: 'crates/arithmetic/src/ball/bounds.rs' -/
 def ball.bounds.multiply_upper
   (left : dyadic.Dyadic) (right : dyadic.Dyadic)
   (run : verin_execution.run.Run) :
@@ -2566,7 +2566,7 @@ def ball.bounds.multiply_upper
       dyadic.Dyadic (core.convert.FromSame error.ArithmeticError) residual
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::abs]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 182:4-188:5
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Integer.abs (self : integer.Integer) : Result integer.Integer := do
   let b ← integer.Integer.is_negative self
@@ -2575,14 +2575,14 @@ def integer.Integer.abs (self : integer.Integer) : Result integer.Integer := do
   else integer.Integer.Insts.CoreCloneClone.clone self
 
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::abs]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 93:4-98:5
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.abs (self : dyadic.Dyadic) : Result dyadic.Dyadic := do
   let i ← integer.Integer.abs self.mantissa
   ok { self with mantissa := i }
 
 /-- [verin_arithmetic::ball::bounds::upper]:
-    Source: 'crates/arithmetic/src/ball/bounds.rs', lines 11:0-15:1 -/
+    Source: 'crates/arithmetic/src/ball/bounds.rs' -/
 def ball.bounds.upper
   (value : dyadic.Dyadic) :
   Result (core.result.Result dyadic.Dyadic error.ArithmeticError)
@@ -2600,7 +2600,7 @@ def ball.bounds.upper
       dyadic.Dyadic (core.convert.FromSame error.ArithmeticError) residual
 
 /-- [verin_arithmetic::ball::bounds::magnitude_upper]:
-    Source: 'crates/arithmetic/src/ball/bounds.rs', lines 18:0-20:1 -/
+    Source: 'crates/arithmetic/src/ball/bounds.rs' -/
 def ball.bounds.magnitude_upper
   (value : dyadic.Dyadic) :
   Result (core.result.Result dyadic.Dyadic error.ArithmeticError)
@@ -2609,7 +2609,7 @@ def ball.bounds.magnitude_upper
   ball.bounds.upper d
 
 /-- [verin_arithmetic::ball::arithmetic::{verin_arithmetic::ball::Ball}::multiply]:
-    Source: 'crates/arithmetic/src/ball/arithmetic.rs', lines 30:4-59:5
+    Source: 'crates/arithmetic/src/ball/arithmetic.rs'
     Visibility: public -/
 def ball.arithmetic.Ball.multiply
   (self : ball.Ball) (other : ball.Ball) (precision : Std.U64)
@@ -2754,7 +2754,7 @@ def ball.arithmetic.Ball.multiply
       ball.Ball (core.convert.FromSame error.ArithmeticError) residual
 
 /-- [verin_arithmetic::magnitude::is_less]:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 57:0-62:1 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 def magnitude.is_less (ordering : Ordering) : Result Bool := do
   match ordering with
   | Ordering.lt => ok true
@@ -2762,7 +2762,7 @@ def magnitude.is_less (ordering : Ordering) : Result Bool := do
   | Ordering.gt => ok false
 
 /-- [verin_arithmetic::magnitude::division::divide_by_limb]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/division.rs', lines 16:4-21:5 -/
+    Source: 'crates/arithmetic/src/magnitude/division.rs' -/
 @[rust_loop_body]
 def magnitude.division.divide_by_limb_loop.body
   (limbs : Slice Std.U64) (divisor : Std.U64)
@@ -2791,7 +2791,7 @@ def magnitude.division.divide_by_limb_loop.body
   else ok (done (quotient, remainder))
 
 /-- [verin_arithmetic::magnitude::division::divide_by_limb]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/division.rs', lines 16:4-21:5 -/
+    Source: 'crates/arithmetic/src/magnitude/division.rs' -/
 @[rust_loop]
 def magnitude.division.divide_by_limb_loop
   (limbs : Slice Std.U64) (divisor : Std.U64)
@@ -2806,7 +2806,7 @@ def magnitude.division.divide_by_limb_loop
     (quotient, remainder, index)
 
 /-- [verin_arithmetic::magnitude::division::divide_by_limb]:
-    Source: 'crates/arithmetic/src/magnitude/division.rs', lines 12:0-24:1 -/
+    Source: 'crates/arithmetic/src/magnitude/division.rs' -/
 def magnitude.division.divide_by_limb
   (limbs : Slice Std.U64) (divisor : Std.U64) :
   Result ((alloc.vec.Vec Std.U64) × Std.U64)
@@ -2821,12 +2821,12 @@ def magnitude.division.divide_by_limb
   ok (quotient2, i1)
 
 /-- [verin_arithmetic::magnitude::division::PRODUCTS_PER_CHECK]
-    Source: 'crates/arithmetic/src/magnitude/division.rs', lines 9:0-9:40 -/
+    Source: 'crates/arithmetic/src/magnitude/division.rs' -/
 @[global_simps, irreducible]
 def magnitude.division.PRODUCTS_PER_CHECK : Std.Usize := 16384#usize
 
 /-- [verin_arithmetic::magnitude::division::divide]: loop body 1:
-    Source: 'crates/arithmetic/src/magnitude/division.rs', lines 72:8-81:9 -/
+    Source: 'crates/arithmetic/src/magnitude/division.rs' -/
 @[rust_loop_body]
 def magnitude.division.divide_loop0_loop0.body
   (remainder : alloc.vec.Vec Std.U64) (divisor_length : Std.Usize)
@@ -2862,7 +2862,7 @@ def magnitude.division.divide_loop0_loop0.body
     else ok (done estimate)
 
 /-- [verin_arithmetic::magnitude::division::divide]: loop 1:
-    Source: 'crates/arithmetic/src/magnitude/division.rs', lines 72:8-81:9 -/
+    Source: 'crates/arithmetic/src/magnitude/division.rs' -/
 @[rust_loop]
 def magnitude.division.divide_loop0_loop0
   (remainder : alloc.vec.Vec Std.U64) (divisor_length : Std.Usize)
@@ -2877,7 +2877,7 @@ def magnitude.division.divide_loop0_loop0
     (estimate, estimate_remainder)
 
 /-- [verin_arithmetic::magnitude::division::divide]: loop body 2:
-    Source: 'crates/arithmetic/src/magnitude/division.rs', lines 87:8-100:9 -/
+    Source: 'crates/arithmetic/src/magnitude/division.rs' -/
 @[rust_loop_body]
 def magnitude.division.divide_loop0_loop1.body
   (normalized_divisor : alloc.vec.Vec Std.U64) (divisor_length : Std.Usize)
@@ -2930,7 +2930,7 @@ def magnitude.division.divide_loop0_loop1.body
   else ok (done (remainder, carry, borrow))
 
 /-- [verin_arithmetic::magnitude::division::divide]: loop 2:
-    Source: 'crates/arithmetic/src/magnitude/division.rs', lines 87:8-100:9 -/
+    Source: 'crates/arithmetic/src/magnitude/division.rs' -/
 @[rust_loop]
 def magnitude.division.divide_loop0_loop1
   (normalized_divisor : alloc.vec.Vec Std.U64)
@@ -2946,7 +2946,7 @@ def magnitude.division.divide_loop0_loop1
     (remainder, carry, borrow, index)
 
 /-- [verin_arithmetic::magnitude::division::divide]: loop body 3:
-    Source: 'crates/arithmetic/src/magnitude/division.rs', lines 115:12-121:13 -/
+    Source: 'crates/arithmetic/src/magnitude/division.rs' -/
 @[rust_loop_body]
 def magnitude.division.divide_loop0_loop2.body
   (normalized_divisor : alloc.vec.Vec Std.U64) (divisor_length : Std.Usize)
@@ -2979,7 +2979,7 @@ def magnitude.division.divide_loop0_loop2.body
   else ok (done (remainder, add_carry))
 
 /-- [verin_arithmetic::magnitude::division::divide]: loop 3:
-    Source: 'crates/arithmetic/src/magnitude/division.rs', lines 115:12-121:13 -/
+    Source: 'crates/arithmetic/src/magnitude/division.rs' -/
 @[rust_loop]
 def magnitude.division.divide_loop0_loop2
   (normalized_divisor : alloc.vec.Vec Std.U64)
@@ -2994,7 +2994,7 @@ def magnitude.division.divide_loop0_loop2
     (remainder, index, add_carry)
 
 /-- [verin_arithmetic::magnitude::division::divide]: loop body 4:
-    Source: 'crates/arithmetic/src/magnitude/division.rs', lines 72:8-81:9 -/
+    Source: 'crates/arithmetic/src/magnitude/division.rs' -/
 @[rust_loop_body]
 def magnitude.division.divide_loop0_loop3.body
   (remainder : alloc.vec.Vec Std.U64) (divisor_length : Std.Usize)
@@ -3030,7 +3030,7 @@ def magnitude.division.divide_loop0_loop3.body
     else ok (done estimate)
 
 /-- [verin_arithmetic::magnitude::division::divide]: loop 4:
-    Source: 'crates/arithmetic/src/magnitude/division.rs', lines 72:8-81:9 -/
+    Source: 'crates/arithmetic/src/magnitude/division.rs' -/
 @[rust_loop]
 def magnitude.division.divide_loop0_loop3
   (remainder : alloc.vec.Vec Std.U64) (divisor_length : Std.Usize)
@@ -3045,7 +3045,7 @@ def magnitude.division.divide_loop0_loop3
     (estimate, estimate_remainder)
 
 /-- [verin_arithmetic::magnitude::division::divide]: loop body 5:
-    Source: 'crates/arithmetic/src/magnitude/division.rs', lines 87:8-100:9 -/
+    Source: 'crates/arithmetic/src/magnitude/division.rs' -/
 @[rust_loop_body]
 def magnitude.division.divide_loop0_loop4.body
   (normalized_divisor : alloc.vec.Vec Std.U64) (divisor_length : Std.Usize)
@@ -3098,7 +3098,7 @@ def magnitude.division.divide_loop0_loop4.body
   else ok (done (remainder, carry, borrow))
 
 /-- [verin_arithmetic::magnitude::division::divide]: loop 5:
-    Source: 'crates/arithmetic/src/magnitude/division.rs', lines 87:8-100:9 -/
+    Source: 'crates/arithmetic/src/magnitude/division.rs' -/
 @[rust_loop]
 def magnitude.division.divide_loop0_loop4
   (normalized_divisor : alloc.vec.Vec Std.U64)
@@ -3114,7 +3114,7 @@ def magnitude.division.divide_loop0_loop4
     (remainder, carry, borrow, index)
 
 /-- [verin_arithmetic::magnitude::division::divide]: loop body 6:
-    Source: 'crates/arithmetic/src/magnitude/division.rs', lines 115:12-121:13 -/
+    Source: 'crates/arithmetic/src/magnitude/division.rs' -/
 @[rust_loop_body]
 def magnitude.division.divide_loop0_loop5.body
   (normalized_divisor : alloc.vec.Vec Std.U64) (divisor_length : Std.Usize)
@@ -3147,7 +3147,7 @@ def magnitude.division.divide_loop0_loop5.body
   else ok (done (remainder, add_carry))
 
 /-- [verin_arithmetic::magnitude::division::divide]: loop 6:
-    Source: 'crates/arithmetic/src/magnitude/division.rs', lines 115:12-121:13 -/
+    Source: 'crates/arithmetic/src/magnitude/division.rs' -/
 @[rust_loop]
 def magnitude.division.divide_loop0_loop5
   (normalized_divisor : alloc.vec.Vec Std.U64)
@@ -3162,7 +3162,7 @@ def magnitude.division.divide_loop0_loop5
     (remainder, index, add_carry)
 
 /-- [verin_arithmetic::magnitude::division::divide]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/division.rs', lines 62:4-134:1 -/
+    Source: 'crates/arithmetic/src/magnitude/division.rs' -/
 @[rust_loop_body]
 def magnitude.division.divide_loop0.body
   (run : Option verin_execution.run.Run) (shift : Std.U64)
@@ -3352,7 +3352,7 @@ def magnitude.division.divide_loop0.body
     ok (done (core.result.Result.Ok (quotient1, remainder2)))
 
 /-- [verin_arithmetic::magnitude::division::divide]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/division.rs', lines 62:4-134:1 -/
+    Source: 'crates/arithmetic/src/magnitude/division.rs' -/
 @[rust_loop]
 def magnitude.division.divide_loop0
   (run : Option verin_execution.run.Run) (shift : Std.U64)
@@ -3370,7 +3370,7 @@ def magnitude.division.divide_loop0
     (remainder, quotient, step)
 
 /-- [verin_arithmetic::magnitude::division::divide]:
-    Source: 'crates/arithmetic/src/magnitude/division.rs', lines 29:0-134:1 -/
+    Source: 'crates/arithmetic/src/magnitude/division.rs' -/
 def magnitude.division.divide
   (dividend : Slice Std.U64) (divisor : Slice Std.U64)
   (run : Option verin_execution.run.Run) :
@@ -3432,7 +3432,7 @@ def magnitude.division.divide
         quotient_length
 
 /-- [verin_arithmetic::magnitude::addition::add_limb]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/addition.rs', lines 33:4-38:5 -/
+    Source: 'crates/arithmetic/src/magnitude/addition.rs' -/
 @[rust_loop_body]
 def magnitude.addition.add_limb_loop.body
   (left : Slice Std.U64) (result : alloc.vec.Vec Std.U64) (carry : Std.U128)
@@ -3454,7 +3454,7 @@ def magnitude.addition.add_limb_loop.body
   else ok (done (result, carry))
 
 /-- [verin_arithmetic::magnitude::addition::add_limb]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/addition.rs', lines 33:4-38:5 -/
+    Source: 'crates/arithmetic/src/magnitude/addition.rs' -/
 @[rust_loop]
 def magnitude.addition.add_limb_loop
   (left : Slice Std.U64) (result : alloc.vec.Vec Std.U64) (carry : Std.U128)
@@ -3467,7 +3467,7 @@ def magnitude.addition.add_limb_loop
     (result, carry, index)
 
 /-- [verin_arithmetic::magnitude::addition::add_limb]:
-    Source: 'crates/arithmetic/src/magnitude/addition.rs', lines 29:0-43:1 -/
+    Source: 'crates/arithmetic/src/magnitude/addition.rs' -/
 def magnitude.addition.add_limb
   (left : Slice Std.U64) (limb : Std.U64) :
   Result (alloc.vec.Vec Std.U64)
@@ -3484,7 +3484,7 @@ def magnitude.addition.add_limb
   else ok result1
 
 /-- [verin_arithmetic::integer::arithmetic::{verin_arithmetic::integer::Integer}::divide_floor]:
-    Source: 'crates/arithmetic/src/integer/arithmetic.rs', lines 56:4-104:5
+    Source: 'crates/arithmetic/src/integer/arithmetic.rs'
     Visibility: public -/
 def integer.arithmetic.Integer.divide_floor
   (self : integer.Integer) (divisor : integer.Integer)
@@ -3610,7 +3610,7 @@ def integer.arithmetic.Integer.divide_floor
           error.ArithmeticError.Insts.CoreConvertFromInterrupt residual
 
 /-- [verin_arithmetic::dyadic::rounded::divide_magnitudes]:
-    Source: 'crates/arithmetic/src/dyadic/rounded.rs', lines 190:0-226:1 -/
+    Source: 'crates/arithmetic/src/dyadic/rounded.rs' -/
 def dyadic.rounded.divide_magnitudes
   (dividend : integer.Integer) (dividend_exponent : Std.I128)
   (divisor : integer.Integer) (divisor_exponent : Std.I128) (negative : Bool)
@@ -3654,7 +3654,7 @@ def dyadic.rounded.divide_magnitudes
         error.ArithmeticError) residual
 
 /-- [verin_arithmetic::dyadic::rounded::{verin_arithmetic::dyadic::Dyadic}::divide_rounded]:
-    Source: 'crates/arithmetic/src/dyadic/rounded.rs', lines 93:4-120:5
+    Source: 'crates/arithmetic/src/dyadic/rounded.rs'
     Visibility: public -/
 def dyadic.rounded.Dyadic.divide_rounded
   (self : dyadic.Dyadic) (other : dyadic.Dyadic) (precision : Std.U64)
@@ -3697,7 +3697,7 @@ def dyadic.rounded.Dyadic.divide_rounded
             error.ArithmeticError) residual
 
 /-- [verin_arithmetic::dyadic::compare_magnitudes]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 222:0-249:1 -/
+    Source: 'crates/arithmetic/src/dyadic/mod.rs' -/
 def dyadic.compare_magnitudes
   (left : dyadic.Dyadic) (right : dyadic.Dyadic) : Result Ordering := do
   let left_top ← dyadic.Dyadic.top left
@@ -3736,7 +3736,7 @@ def dyadic.compare_magnitudes
         magnitude.compare s s1
 
 /-- [verin_arithmetic::dyadic::reverse]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 213:0-219:1 -/
+    Source: 'crates/arithmetic/src/dyadic/mod.rs' -/
 def dyadic.reverse (ordering : Ordering) : Result Ordering := do
   match ordering with
   | Ordering.lt => ok Ordering.gt
@@ -3744,13 +3744,13 @@ def dyadic.reverse (ordering : Ordering) : Result Ordering := do
   | Ordering.gt => ok Ordering.lt
 
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::signum]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 82:4-84:5
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.signum (self : dyadic.Dyadic) : Result Std.I32 := do
   integer.Integer.signum self.mantissa
 
 /-- [verin_arithmetic::dyadic::{impl core::cmp::Ord for verin_arithmetic::dyadic::Dyadic}::cmp]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 188:4-203:5
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.Insts.CoreCmpOrd.cmp
   (self : dyadic.Dyadic) (other : dyadic.Dyadic) : Result Ordering := do
@@ -3768,7 +3768,7 @@ def dyadic.Dyadic.Insts.CoreCmpOrd.cmp
       else dyadic.reverse by_magnitude
 
 /-- [verin_arithmetic::dyadic::{impl core::cmp::PartialOrd<verin_arithmetic::dyadic::Dyadic> for verin_arithmetic::dyadic::Dyadic}::partial_cmp]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 207:4-209:5
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic.partial_cmp
   (self : dyadic.Dyadic) (other : dyadic.Dyadic) :
@@ -3778,7 +3778,7 @@ def dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic.partial_cmp
   ok (some o)
 
 /-- [verin_arithmetic::integer::{impl core::cmp::PartialEq<verin_arithmetic::integer::Representation> for verin_arithmetic::integer::Representation}::eq]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 34:16-34:25
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Representation.Insts.CoreCmpPartialEqRepresentation.eq
   (self : integer.Representation) (other : integer.Representation) :
@@ -3807,7 +3807,7 @@ def integer.Representation.Insts.CoreCmpPartialEqRepresentation.eq
   else ok false
 
 /-- [verin_arithmetic::integer::{impl core::cmp::PartialEq<verin_arithmetic::integer::Integer> for verin_arithmetic::integer::Integer}::eq]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 26:16-26:25
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Integer.Insts.CoreCmpPartialEqInteger.eq
   (self : integer.Integer) (other : integer.Integer) : Result Bool := do
@@ -3815,7 +3815,7 @@ def integer.Integer.Insts.CoreCmpPartialEqInteger.eq
     self.representation other.representation
 
 /-- [verin_arithmetic::dyadic::{impl core::cmp::PartialEq<verin_arithmetic::dyadic::Dyadic> for verin_arithmetic::dyadic::Dyadic}::eq]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 25:23-25:32
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.Insts.CoreCmpPartialEqDyadic.eq
   (self : dyadic.Dyadic) (other : dyadic.Dyadic) : Result Bool := do
@@ -3826,7 +3826,7 @@ def dyadic.Dyadic.Insts.CoreCmpPartialEqDyadic.eq
   else ok false
 
 /-- Trait implementation: [verin_arithmetic::dyadic::{impl core::cmp::PartialEq<verin_arithmetic::dyadic::Dyadic> for verin_arithmetic::dyadic::Dyadic}]
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 25:23-25:32 -/
+    Source: 'crates/arithmetic/src/dyadic/mod.rs' -/
 @[reducible]
 def dyadic.Dyadic.Insts.CoreCmpPartialEqDyadic : core.cmp.PartialEq
   dyadic.Dyadic dyadic.Dyadic := {
@@ -3834,7 +3834,7 @@ def dyadic.Dyadic.Insts.CoreCmpPartialEqDyadic : core.cmp.PartialEq
 }
 
 /-- Trait implementation: [verin_arithmetic::dyadic::{impl core::cmp::PartialOrd<verin_arithmetic::dyadic::Dyadic> for verin_arithmetic::dyadic::Dyadic}]
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 206:0-210:1 -/
+    Source: 'crates/arithmetic/src/dyadic/mod.rs' -/
 @[reducible]
 impl_def dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic : core.cmp.PartialOrd
   dyadic.Dyadic dyadic.Dyadic := {
@@ -3845,7 +3845,7 @@ impl_def dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic : core.cmp.PartialOrd
 }
 
 /-- [verin_arithmetic::ball::{verin_arithmetic::ball::Ball}::contains_zero]:
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 128:4-130:5
+    Source: 'crates/arithmetic/src/ball/mod.rs'
     Visibility: public -/
 def ball.Ball.contains_zero (self : ball.Ball) : Result Bool := do
   let d ← dyadic.Dyadic.abs self.midpoint
@@ -3853,7 +3853,7 @@ def ball.Ball.contains_zero (self : ball.Ball) : Result Bool := do
     dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic d self.radius
 
 /-- [verin_arithmetic::ball::bounds::divide_upper]:
-    Source: 'crates/arithmetic/src/ball/bounds.rs', lines 77:0-90:1 -/
+    Source: 'crates/arithmetic/src/ball/bounds.rs' -/
 def ball.bounds.divide_upper
   (left : dyadic.Dyadic) (right : dyadic.Dyadic)
   (run : verin_execution.run.Run) :
@@ -3872,7 +3872,7 @@ def ball.bounds.divide_upper
       dyadic.Dyadic (core.convert.FromSame error.ArithmeticError) residual
 
 /-- [verin_arithmetic::ball::bounds::multiply_lower]:
-    Source: 'crates/arithmetic/src/ball/bounds.rs', lines 61:0-74:1 -/
+    Source: 'crates/arithmetic/src/ball/bounds.rs' -/
 def ball.bounds.multiply_lower
   (left : dyadic.Dyadic) (right : dyadic.Dyadic)
   (run : verin_execution.run.Run) :
@@ -3891,7 +3891,7 @@ def ball.bounds.multiply_lower
       dyadic.Dyadic (core.convert.FromSame error.ArithmeticError) residual
 
 /-- [verin_arithmetic::dyadic::rounded::{verin_arithmetic::dyadic::Dyadic}::subtract_rounded]:
-    Source: 'crates/arithmetic/src/dyadic/rounded.rs', lines 69:4-71:5
+    Source: 'crates/arithmetic/src/dyadic/rounded.rs'
     Visibility: public -/
 def dyadic.rounded.Dyadic.subtract_rounded
   (self : dyadic.Dyadic) (other : dyadic.Dyadic) (precision : Std.U64)
@@ -3902,7 +3902,7 @@ def dyadic.rounded.Dyadic.subtract_rounded
   dyadic.rounded.Dyadic.add_rounded self d precision rounding
 
 /-- [verin_arithmetic::ball::bounds::subtract_lower]:
-    Source: 'crates/arithmetic/src/ball/bounds.rs', lines 38:0-42:1 -/
+    Source: 'crates/arithmetic/src/ball/bounds.rs' -/
 def ball.bounds.subtract_lower
   (left : dyadic.Dyadic) (right : dyadic.Dyadic) :
   Result (core.result.Result dyadic.Dyadic error.ArithmeticError)
@@ -3920,7 +3920,7 @@ def ball.bounds.subtract_lower
       dyadic.Dyadic (core.convert.FromSame error.ArithmeticError) residual
 
 /-- [verin_arithmetic::ball::bounds::magnitude_lower]:
-    Source: 'crates/arithmetic/src/ball/bounds.rs', lines 23:0-28:1 -/
+    Source: 'crates/arithmetic/src/ball/bounds.rs' -/
 def ball.bounds.magnitude_lower
   (value : dyadic.Dyadic) :
   Result (core.result.Result dyadic.Dyadic error.ArithmeticError)
@@ -3939,7 +3939,7 @@ def ball.bounds.magnitude_lower
       dyadic.Dyadic (core.convert.FromSame error.ArithmeticError) residual
 
 /-- [verin_arithmetic::ball::arithmetic::{verin_arithmetic::ball::Ball}::divide]:
-    Source: 'crates/arithmetic/src/ball/arithmetic.rs', lines 68:4-105:5
+    Source: 'crates/arithmetic/src/ball/arithmetic.rs'
     Visibility: public -/
 def ball.arithmetic.Ball.divide
   (self : ball.Ball) (other : ball.Ball) (precision : Std.U64)
@@ -5193,20 +5193,20 @@ def ball.arithmetic.Ball.divide
           ball.Ball (core.convert.FromSame error.ArithmeticError) residual
 
 /-- [verin_arithmetic::dyadic::scaled::{verin_arithmetic::dyadic::scaled::Scaled}::signum]:
-    Source: 'crates/arithmetic/src/dyadic/scaled.rs', lines 32:4-34:5 -/
+    Source: 'crates/arithmetic/src/dyadic/scaled.rs' -/
 def dyadic.scaled.Scaled.signum
   (self : dyadic.scaled.Scaled) : Result Std.I32 := do
   integer.Integer.signum self.mantissa
 
 /-- [verin_arithmetic::dyadic::scaled::{verin_arithmetic::dyadic::scaled::Scaled}::negate]:
-    Source: 'crates/arithmetic/src/dyadic/scaled.rs', lines 25:4-30:5 -/
+    Source: 'crates/arithmetic/src/dyadic/scaled.rs' -/
 def dyadic.scaled.Scaled.negate
   (self : dyadic.scaled.Scaled) : Result dyadic.scaled.Scaled := do
   let i ← integer.Integer.negate self.mantissa
   ok { self with mantissa := i }
 
 /-- [verin_arithmetic::magnitude::is_equal]:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 65:0-70:1 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 def magnitude.is_equal (ordering : Ordering) : Result Bool := do
   match ordering with
   | Ordering.lt => ok false
@@ -5214,7 +5214,7 @@ def magnitude.is_equal (ordering : Ordering) : Result Bool := do
   | Ordering.gt => ok false
 
 /-- [verin_arithmetic::magnitude::square_root::floor_square_root]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/square_root.rs', lines 21:4-33:1 -/
+    Source: 'crates/arithmetic/src/magnitude/square_root.rs' -/
 @[rust_loop_body]
 def magnitude.square_root.floor_square_root_loop.body
   (value : Slice Std.U64) (run : verin_execution.run.Run)
@@ -5274,7 +5274,7 @@ def magnitude.square_root.floor_square_root_loop.body
     ok (done r1)
 
 /-- [verin_arithmetic::magnitude::square_root::floor_square_root]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/square_root.rs', lines 21:4-33:1 -/
+    Source: 'crates/arithmetic/src/magnitude/square_root.rs' -/
 @[rust_loop]
 def magnitude.square_root.floor_square_root_loop
   (value : Slice Std.U64) (run : verin_execution.run.Run)
@@ -5288,7 +5288,7 @@ def magnitude.square_root.floor_square_root_loop
     root
 
 /-- [verin_arithmetic::magnitude::square_root::floor_square_root]:
-    Source: 'crates/arithmetic/src/magnitude/square_root.rs', lines 14:0-33:1 -/
+    Source: 'crates/arithmetic/src/magnitude/square_root.rs' -/
 def magnitude.square_root.floor_square_root
   (value : Slice Std.U64) (run : verin_execution.run.Run) :
   Result (core.result.Result ((alloc.vec.Vec Std.U64) × Bool)
@@ -5305,7 +5305,7 @@ def magnitude.square_root.floor_square_root
     magnitude.square_root.floor_square_root_loop value run root
 
 /-- [verin_arithmetic::integer::bits::{verin_arithmetic::integer::Integer}::floor_square_root]:
-    Source: 'crates/arithmetic/src/integer/bits.rs', lines 61:4-64:5 -/
+    Source: 'crates/arithmetic/src/integer/bits.rs' -/
 def integer.bits.Integer.floor_square_root
   (self : integer.Integer) (run : verin_execution.run.Run) :
   Result (core.result.Result (integer.Integer × Bool)
@@ -5325,7 +5325,7 @@ def integer.bits.Integer.floor_square_root
       verin_execution.interrupt.Interrupt) residual
 
 /-- [verin_arithmetic::dyadic::rounded::{verin_arithmetic::dyadic::Dyadic}::square_root_rounded]:
-    Source: 'crates/arithmetic/src/dyadic/rounded.rs', lines 124:4-159:5
+    Source: 'crates/arithmetic/src/dyadic/rounded.rs'
     Visibility: public -/
 def dyadic.rounded.Dyadic.square_root_rounded
   (self : dyadic.Dyadic) (precision : Std.U64)
@@ -5394,7 +5394,7 @@ def dyadic.rounded.Dyadic.square_root_rounded
               error.ArithmeticError.Insts.CoreConvertFromInterrupt residual
 
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::multiply_by_power_of_two]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 101:4-109:5
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.multiply_by_power_of_two
   (self : dyadic.Dyadic) (exponent : Std.I64) :
@@ -5412,14 +5412,14 @@ def dyadic.Dyadic.multiply_by_power_of_two
     dyadic.Dyadic.normalize i i3
 
 /-- [verin_arithmetic::ball::{verin_arithmetic::ball::Ball}::from_dyadic]:
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 37:4-42:5
+    Source: 'crates/arithmetic/src/ball/mod.rs'
     Visibility: public -/
 def ball.Ball.from_dyadic (value : dyadic.Dyadic) : Result ball.Ball := do
   let d ← dyadic.Dyadic.ZERO
   ok { midpoint := value, radius := d }
 
 /-- [verin_arithmetic::ball::functions::{verin_arithmetic::ball::Ball}::square_root]:
-    Source: 'crates/arithmetic/src/ball/functions.rs', lines 14:4-65:5
+    Source: 'crates/arithmetic/src/ball/functions.rs'
     Visibility: public -/
 def ball.functions.Ball.square_root
   (self : ball.Ball) (precision : Std.U64) (run : verin_execution.run.Run) :
@@ -5558,7 +5558,7 @@ def ball.functions.Ball.square_root
             ball.Ball (core.convert.FromSame error.ArithmeticError) residual
 
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::ONE]
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 36:4-39:6
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 @[global_simps, irreducible]
 def dyadic.Dyadic.ONE : Result dyadic.Dyadic := do
@@ -5566,7 +5566,7 @@ def dyadic.Dyadic.ONE : Result dyadic.Dyadic := do
   ok { mantissa := i, exponent := 0#i64 }
 
 /-- [verin_arithmetic::ball::{impl core::clone::Clone for verin_arithmetic::ball::Ball}::clone]:
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 29:9-29:14
+    Source: 'crates/arithmetic/src/ball/mod.rs'
     Visibility: public -/
 def ball.Ball.Insts.CoreCloneClone.clone
   (self : ball.Ball) : Result ball.Ball := do
@@ -5575,7 +5575,7 @@ def ball.Ball.Insts.CoreCloneClone.clone
   ok { midpoint := d, radius := d1 }
 
 /-- [verin_arithmetic::ball::functions::{verin_arithmetic::ball::Ball}::power]: loop body 0:
-    Source: 'crates/arithmetic/src/ball/functions.rs', lines 81:8-83:9
+    Source: 'crates/arithmetic/src/ball/functions.rs'
     Visibility: public -/
 @[rust_loop_body]
 def ball.functions.Ball.power_loop0.body
@@ -5590,7 +5590,7 @@ def ball.functions.Ball.power_loop0.body
   else ok (done bit)
 
 /-- [verin_arithmetic::ball::functions::{verin_arithmetic::ball::Ball}::power]: loop 0:
-    Source: 'crates/arithmetic/src/ball/functions.rs', lines 81:8-83:9
+    Source: 'crates/arithmetic/src/ball/functions.rs'
     Visibility: public -/
 @[rust_loop]
 def ball.functions.Ball.power_loop0
@@ -5600,7 +5600,7 @@ def ball.functions.Ball.power_loop0
     bit
 
 /-- [verin_arithmetic::ball::functions::{verin_arithmetic::ball::Ball}::power]: loop body 1:
-    Source: 'crates/arithmetic/src/ball/functions.rs', lines 85:8-97:5
+    Source: 'crates/arithmetic/src/ball/functions.rs'
     Visibility: public -/
 @[rust_loop_body]
 def ball.functions.Ball.power_loop1.body
@@ -5658,7 +5658,7 @@ def ball.functions.Ball.power_loop1.body
       ok (done r)
 
 /-- [verin_arithmetic::ball::functions::{verin_arithmetic::ball::Ball}::power]: loop 1:
-    Source: 'crates/arithmetic/src/ball/functions.rs', lines 85:8-97:5
+    Source: 'crates/arithmetic/src/ball/functions.rs'
     Visibility: public -/
 @[rust_loop]
 def ball.functions.Ball.power_loop1
@@ -5673,7 +5673,7 @@ def ball.functions.Ball.power_loop1
     (bit, result)
 
 /-- [verin_arithmetic::ball::functions::{verin_arithmetic::ball::Ball}::power]:
-    Source: 'crates/arithmetic/src/ball/functions.rs', lines 70:4-97:5
+    Source: 'crates/arithmetic/src/ball/functions.rs'
     Visibility: public -/
 def ball.functions.Ball.power
   (self : ball.Ball) (exponent : Std.I64) (precision : Std.U64)
@@ -5700,14 +5700,14 @@ def ball.functions.Ball.power
       result
 
 /-- Trait implementation: [verin_arithmetic::ball::{impl core::clone::Clone for verin_arithmetic::ball::Ball}]
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 29:9-29:14 -/
+    Source: 'crates/arithmetic/src/ball/mod.rs' -/
 @[reducible]
 def ball.Ball.Insts.CoreCloneClone : core.clone.Clone ball.Ball := {
   clone := ball.Ball.Insts.CoreCloneClone.clone
 }
 
 /-- [verin_arithmetic::integer::{impl core::fmt::Debug for verin_arithmetic::integer::Integer}::fmt]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 318:4-330:5
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Integer.Insts.CoreFmtDebug.fmt
   (self : integer.Integer) (f : core.fmt.Formatter) :
@@ -5754,14 +5754,14 @@ def integer.Integer.Insts.CoreFmtDebug.fmt
       core.fmt.Formatter.write_fmt f a2
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::fmt::Debug for verin_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 317:0-331:1 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs' -/
 @[reducible]
 def integer.Integer.Insts.CoreFmtDebug : core.fmt.Debug integer.Integer := {
   fmt := integer.Integer.Insts.CoreFmtDebug.fmt
 }
 
 /-- [verin_arithmetic::dyadic::{impl core::fmt::Debug for verin_arithmetic::dyadic::Dyadic}::fmt]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 25:16-25:21
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.Insts.CoreFmtDebug.fmt
   (self : dyadic.Dyadic) (f : core.fmt.Formatter) :
@@ -5773,14 +5773,14 @@ def dyadic.Dyadic.Insts.CoreFmtDebug.fmt
     "Dyadic mantissa exponent") dyn dyn1
 
 /-- Trait implementation: [verin_arithmetic::dyadic::{impl core::fmt::Debug for verin_arithmetic::dyadic::Dyadic}]
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 25:16-25:21 -/
+    Source: 'crates/arithmetic/src/dyadic/mod.rs' -/
 @[reducible]
 def dyadic.Dyadic.Insts.CoreFmtDebug : core.fmt.Debug dyadic.Dyadic := {
   fmt := dyadic.Dyadic.Insts.CoreFmtDebug.fmt
 }
 
 /-- [verin_arithmetic::ball::{impl core::fmt::Debug for verin_arithmetic::ball::Ball}::fmt]:
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 29:16-29:21
+    Source: 'crates/arithmetic/src/ball/mod.rs'
     Visibility: public -/
 def ball.Ball.Insts.CoreFmtDebug.fmt
   (self : ball.Ball) (f : core.fmt.Formatter) :
@@ -5794,14 +5794,14 @@ def ball.Ball.Insts.CoreFmtDebug.fmt
     "Ball midpoint radius") dyn dyn1
 
 /-- Trait implementation: [verin_arithmetic::ball::{impl core::fmt::Debug for verin_arithmetic::ball::Ball}]
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 29:16-29:21 -/
+    Source: 'crates/arithmetic/src/ball/mod.rs' -/
 @[reducible]
 def ball.Ball.Insts.CoreFmtDebug : core.fmt.Debug ball.Ball := {
   fmt := ball.Ball.Insts.CoreFmtDebug.fmt
 }
 
 /-- [verin_arithmetic::ball::{impl core::cmp::PartialEq<verin_arithmetic::ball::Ball> for verin_arithmetic::ball::Ball}::eq]:
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 29:23-29:32
+    Source: 'crates/arithmetic/src/ball/mod.rs'
     Visibility: public -/
 def ball.Ball.Insts.CoreCmpPartialEqBall.eq
   (self : ball.Ball) (other : ball.Ball) : Result Bool := do
@@ -5812,7 +5812,7 @@ def ball.Ball.Insts.CoreCmpPartialEqBall.eq
   else ok false
 
 /-- Trait implementation: [verin_arithmetic::ball::{impl core::cmp::PartialEq<verin_arithmetic::ball::Ball> for verin_arithmetic::ball::Ball}]
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 29:23-29:32 -/
+    Source: 'crates/arithmetic/src/ball/mod.rs' -/
 @[reducible]
 def ball.Ball.Insts.CoreCmpPartialEqBall : core.cmp.PartialEq ball.Ball
   ball.Ball := {
@@ -5820,21 +5820,21 @@ def ball.Ball.Insts.CoreCmpPartialEqBall : core.cmp.PartialEq ball.Ball
 }
 
 /-- Trait implementation: [verin_arithmetic::ball::{impl core::marker::StructuralPartialEq for verin_arithmetic::ball::Ball}]
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 29:23-29:32 -/
+    Source: 'crates/arithmetic/src/ball/mod.rs' -/
 @[reducible]
 def ball.Ball.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq ball.Ball := {
 }
 
 /-- [verin_arithmetic::ball::{impl core::cmp::Eq for verin_arithmetic::ball::Ball}::assert_fields_are_eq]:
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 29:34-29:36
+    Source: 'crates/arithmetic/src/ball/mod.rs'
     Visibility: public -/
 def ball.Ball.Insts.CoreCmpEq.assert_fields_are_eq
   (self : ball.Ball) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [verin_arithmetic::ball::{impl core::cmp::Eq for verin_arithmetic::ball::Ball}]
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 29:34-29:36 -/
+    Source: 'crates/arithmetic/src/ball/mod.rs' -/
 @[reducible]
 def ball.Ball.Insts.CoreCmpEq : core.cmp.Eq ball.Ball := {
   partialEqInst := ball.Ball.Insts.CoreCmpPartialEqBall
@@ -5842,7 +5842,7 @@ def ball.Ball.Insts.CoreCmpEq : core.cmp.Eq ball.Ball := {
 }
 
 /-- [verin_arithmetic::integer::{impl core::hash::Hash for verin_arithmetic::integer::Representation}::hash]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 34:31-34:35
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Representation.Insts.CoreHashHash.hash
   {__H : Type _} (corehashHasherInst : core.hash.Hasher __H)
@@ -5861,7 +5861,7 @@ def integer.Representation.Insts.CoreHashHash.hash
       U64.Insts.CoreHashHash corehashHasherInst __self_1 state2
 
 /-- [verin_arithmetic::integer::{impl core::hash::Hash for verin_arithmetic::integer::Integer}::hash]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 26:31-26:35
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Integer.Insts.CoreHashHash.hash
   {__H : Type _} (corehashHasherInst : core.hash.Hasher __H)
@@ -5872,7 +5872,7 @@ def integer.Integer.Insts.CoreHashHash.hash
     self.representation state
 
 /-- [verin_arithmetic::dyadic::{impl core::hash::Hash for verin_arithmetic::dyadic::Dyadic}::hash]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 25:38-25:42
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.Insts.CoreHashHash.hash
   {__H : Type _} (corehashHasherInst : core.hash.Hasher __H)
@@ -5885,7 +5885,7 @@ def dyadic.Dyadic.Insts.CoreHashHash.hash
   I64.Insts.CoreHashHash.hash corehashHasherInst self.exponent state1
 
 /-- [verin_arithmetic::ball::{impl core::hash::Hash for verin_arithmetic::ball::Ball}::hash]:
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 29:38-29:42
+    Source: 'crates/arithmetic/src/ball/mod.rs'
     Visibility: public -/
 def ball.Ball.Insts.CoreHashHash.hash
   {__H : Type _} (corehashHasherInst : core.hash.Hasher __H) (self : ball.Ball)
@@ -5898,7 +5898,7 @@ def ball.Ball.Insts.CoreHashHash.hash
   dyadic.Dyadic.Insts.CoreHashHash.hash corehashHasherInst self.radius state1
 
 /-- Trait implementation: [verin_arithmetic::ball::{impl core::hash::Hash for verin_arithmetic::ball::Ball}]
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 29:38-29:42 -/
+    Source: 'crates/arithmetic/src/ball/mod.rs' -/
 @[reducible]
 def ball.Ball.Insts.CoreHashHash : core.hash.Hash ball.Ball := {
   hash := fun {H : Type} (corehashHasherInst : core.hash.Hasher H) =>
@@ -5906,7 +5906,7 @@ def ball.Ball.Insts.CoreHashHash : core.hash.Hash ball.Ball := {
 }
 
 /-- [verin_arithmetic::ball::{verin_arithmetic::ball::Ball}::new]:
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 46:4-54:5
+    Source: 'crates/arithmetic/src/ball/mod.rs'
     Visibility: public -/
 def ball.Ball.new
   (midpoint : dyadic.Dyadic) (radius : dyadic.Dyadic) :
@@ -5926,7 +5926,7 @@ def ball.Ball.new
         ball.Ball (core.convert.FromSame error.ArithmeticError) residual
 
 /-- [verin_arithmetic::dyadic::scaled::{verin_arithmetic::dyadic::scaled::Scaled}::into_dyadic]:
-    Source: 'crates/arithmetic/src/dyadic/scaled.rs', lines 65:4-67:5 -/
+    Source: 'crates/arithmetic/src/dyadic/scaled.rs' -/
 def dyadic.scaled.Scaled.into_dyadic
   (self : dyadic.scaled.Scaled) :
   Result (core.result.Result dyadic.Dyadic error.ArithmeticError)
@@ -5934,7 +5934,7 @@ def dyadic.scaled.Scaled.into_dyadic
   dyadic.Dyadic.normalize self.mantissa self.exponent
 
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::from_integer]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 42:4-49:5
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.from_integer
   (value : integer.Integer) : Result dyadic.Dyadic := do
@@ -5948,7 +5948,7 @@ def dyadic.Dyadic.from_integer
     ok { mantissa := i, exponent := i1 }
 
 /-- [verin_arithmetic::ball::{verin_arithmetic::ball::Ball}::from_integer]:
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 59:4-72:5
+    Source: 'crates/arithmetic/src/ball/mod.rs'
     Visibility: public -/
 def ball.Ball.from_integer
   (value : integer.Integer) (precision : Std.U64) :
@@ -5992,14 +5992,14 @@ def ball.Ball.from_integer
       ball.Ball (core.convert.FromSame error.ArithmeticError) residual
 
 /-- [verin_arithmetic::rational::Rational]
-    Source: 'crates/arithmetic/src/rational.rs', lines 15:0-18:1
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 structure rational.Rational where
   numerator : integer.Integer
   denominator : integer.Integer
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::abs]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 192:4-197:5
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.abs
   (self : rational.Rational) : Result rational.Rational := do
@@ -6008,7 +6008,7 @@ def rational.Rational.abs
   ok { numerator := i, denominator := i1 }
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::negate]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 185:4-190:5
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.negate
   (self : rational.Rational) : Result rational.Rational := do
@@ -6017,14 +6017,14 @@ def rational.Rational.negate
   ok { numerator := i, denominator := i1 }
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::is_integer]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 98:4-100:5
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.is_integer (self : rational.Rational) : Result Bool := do
   let i ← integer.Integer.ONE
   integer.Integer.Insts.CoreCmpPartialEqInteger.eq self.denominator i
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::from_integer]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 30:4-35:5
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.from_integer
   (value : integer.Integer) : Result rational.Rational := do
@@ -6032,7 +6032,7 @@ def rational.Rational.from_integer
   ok { numerator := value, denominator := i }
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::ZERO]
-    Source: 'crates/arithmetic/src/rational.rs', lines 21:4-24:6
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 @[global_simps, irreducible]
 def rational.Rational.ZERO : Result rational.Rational := do
@@ -6041,7 +6041,7 @@ def rational.Rational.ZERO : Result rational.Rational := do
   ok { numerator := i, denominator := i1 }
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::magnitude]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 247:4-258:5
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Integer.magnitude
   (self : integer.Integer) : Result (alloc.vec.Vec Std.U64) := do
@@ -6056,7 +6056,7 @@ def integer.Integer.magnitude
     alloc.vec.CloneVec.clone core.clone.CloneU64 limbs
 
 /-- [verin_arithmetic::integer::gcd::trailing_zero_bits]:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 147:0-154:1 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs' -/
 def integer.gcd.trailing_zero_bits (value : Std.U128) : Result Std.U32 := do
   let low ← lift (UScalar.cast .U64 value)
   if low != 0#u64
@@ -6068,7 +6068,7 @@ def integer.gcd.trailing_zero_bits (value : Std.U128) : Result Std.U32 := do
     64#u32 + i2
 
 /-- [verin_arithmetic::integer::gcd::binary_gcd]: loop body 0:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 132:4-144:5 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs' -/
 @[rust_loop_body]
 def integer.gcd.binary_gcd_loop.body
   (odd : Std.U128) (other : Std.U128) :
@@ -6089,7 +6089,7 @@ def integer.gcd.binary_gcd_loop.body
   else ok (cont (odd1, other2))
 
 /-- [verin_arithmetic::integer::gcd::binary_gcd]: loop 0:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 132:4-144:5 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs' -/
 @[rust_loop]
 def integer.gcd.binary_gcd_loop
   (odd : Std.U128) (other : Std.U128) : Result Std.U128 := do
@@ -6098,7 +6098,7 @@ def integer.gcd.binary_gcd_loop
     (odd, other)
 
 /-- [verin_arithmetic::integer::gcd::binary_gcd]:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 122:0-145:1 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs' -/
 def integer.gcd.binary_gcd
   (left : Std.U128) (right : Std.U128) : Result Std.U128 := do
   if left = 0#u128
@@ -6115,7 +6115,7 @@ def integer.gcd.binary_gcd
       odd1 <<< common_twos
 
 /-- [verin_arithmetic::magnitude::to_u128]:
-    Source: 'crates/arithmetic/src/magnitude/mod.rs', lines 252:0-259:1 -/
+    Source: 'crates/arithmetic/src/magnitude/mod.rs' -/
 def magnitude.to_u128 (limbs : Slice Std.U64) : Result (Option Std.U128) := do
   let i := Slice.len limbs
   match i.val with
@@ -6135,7 +6135,7 @@ def magnitude.to_u128 (limbs : Slice Std.U64) : Result (Option Std.U128) := do
   | _ => ok none
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::into_magnitude]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 239:4-244:5 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs' -/
 def integer.Integer.into_magnitude
   (self : integer.Integer) : Result (alloc.vec.Vec Std.U64) := do
   match self.representation with
@@ -6145,7 +6145,7 @@ def integer.Integer.into_magnitude
   | integer.Representation.Big _ limbs => ok limbs
 
 /-- [verin_arithmetic::integer::gcd::combine]:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 110:0-119:1 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs' -/
 def integer.gcd.combine
   (left : Slice Std.U64) (left_factor : Std.I128) (right : Slice Std.U64)
   (right_factor : Std.I128) :
@@ -6163,7 +6163,7 @@ def integer.gcd.combine
     0#i128) s1
 
 /-- [verin_arithmetic::integer::gcd::lehmer_step]: loop body 0:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 75:4-92:5 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs' -/
 @[rust_loop_body]
 def integer.gcd.lehmer_step_loop.body
   (x : Std.I128) (y : Std.I128) (a : Std.I128) (b : Std.I128) (c : Std.I128)
@@ -6201,7 +6201,7 @@ def integer.gcd.lehmer_step_loop.body
             ok (cont (y, next_y, c, d, next_c, next_d))
 
 /-- [verin_arithmetic::integer::gcd::lehmer_step]: loop 0:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 75:4-92:5 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs' -/
 @[rust_loop]
 def integer.gcd.lehmer_step_loop
   (x : Std.I128) (y : Std.I128) (a : Std.I128) (b : Std.I128) (c : Std.I128)
@@ -6214,7 +6214,7 @@ def integer.gcd.lehmer_step_loop
     (x, y, a, b, c, d)
 
 /-- [verin_arithmetic::integer::gcd::lehmer_step]:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 66:0-107:1 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs' -/
 def integer.gcd.lehmer_step
   (larger : Slice Std.U64) (smaller : Slice Std.U64) :
   Result (Option ((alloc.vec.Vec Std.U64) × (alloc.vec.Vec Std.U64)))
@@ -6243,7 +6243,7 @@ def integer.gcd.lehmer_step
     else ok (some (first1, second1))
 
 /-- [verin_arithmetic::integer::gcd::gcd_magnitudes]: loop body 0:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 34:4-60:5 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs' -/
 @[rust_loop_body]
 def integer.gcd.gcd_magnitudes_loop.body
   (run : verin_execution.run.Run) (larger : alloc.vec.Vec Std.U64)
@@ -6313,7 +6313,7 @@ def integer.gcd.gcd_magnitudes_loop.body
         ok (done r1)
 
 /-- [verin_arithmetic::integer::gcd::gcd_magnitudes]: loop 0:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 34:4-60:5 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs' -/
 @[rust_loop]
 def integer.gcd.gcd_magnitudes_loop
   (run : verin_execution.run.Run) (larger : alloc.vec.Vec Std.U64)
@@ -6327,7 +6327,7 @@ def integer.gcd.gcd_magnitudes_loop
     (larger, smaller)
 
 /-- [verin_arithmetic::integer::gcd::gcd_magnitudes]:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 28:0-61:1 -/
+    Source: 'crates/arithmetic/src/integer/gcd.rs' -/
 def integer.gcd.gcd_magnitudes
   (left : alloc.vec.Vec Std.U64) (right : alloc.vec.Vec Std.U64)
   (run : verin_execution.run.Run) :
@@ -6344,7 +6344,7 @@ def integer.gcd.gcd_magnitudes
   integer.gcd.gcd_magnitudes_loop run larger smaller
 
 /-- [verin_arithmetic::integer::gcd::{verin_arithmetic::integer::Integer}::gcd]:
-    Source: 'crates/arithmetic/src/integer/gcd.rs', lines 12:4-25:5
+    Source: 'crates/arithmetic/src/integer/gcd.rs'
     Visibility: public -/
 def integer.gcd.Integer.gcd
   (self : integer.Integer) (other : integer.Integer)
@@ -6392,7 +6392,7 @@ def integer.gcd.Integer.gcd
         verin_execution.interrupt.Interrupt) residual
 
 /-- [verin_arithmetic::integer::arithmetic::{verin_arithmetic::integer::Integer}::divide_exact]:
-    Source: 'crates/arithmetic/src/integer/arithmetic.rs', lines 123:4-133:5 -/
+    Source: 'crates/arithmetic/src/integer/arithmetic.rs' -/
 def integer.arithmetic.Integer.divide_exact
   (self : integer.Integer) (divisor : integer.Integer)
   (run : verin_execution.run.Run) :
@@ -6444,7 +6444,7 @@ def integer.arithmetic.Integer.divide_exact
         verin_execution.interrupt.Interrupt) residual
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::add]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 111:4-147:5
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.add
   (self : rational.Rational) (other : rational.Rational)
@@ -6720,7 +6720,7 @@ def rational.Rational.add
         verin_execution.interrupt.Interrupt) residual
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::subtract]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 149:4-151:5
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.subtract
   (self : rational.Rational) (other : rational.Rational)
@@ -6732,27 +6732,27 @@ def rational.Rational.subtract
   rational.Rational.add self r run
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::signum]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 107:4-109:5
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.signum (self : rational.Rational) : Result Std.I32 := do
   integer.Integer.signum self.numerator
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::denominator]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 94:4-96:5
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.impl.denominator
   (self : rational.Rational) : Result integer.Integer := do
   ok self.denominator
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::numerator]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 89:4-91:5
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.impl.numerator
   (self : rational.Rational) : Result integer.Integer := do
   ok self.numerator
 
 /-- [verin_arithmetic::dyadic::rounded::{verin_arithmetic::dyadic::Dyadic}::from_rational]:
-    Source: 'crates/arithmetic/src/dyadic/rounded.rs', lines 162:4-184:5
+    Source: 'crates/arithmetic/src/dyadic/rounded.rs'
     Visibility: public -/
 def dyadic.rounded.Dyadic.from_rational
   (value : rational.Rational) (precision : Std.U64)
@@ -6787,7 +6787,7 @@ def dyadic.rounded.Dyadic.from_rational
           error.ArithmeticError) residual
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::from_reduced_parts]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 82:4-87:5 -/
+    Source: 'crates/arithmetic/src/rational.rs' -/
 def rational.Rational.from_reduced_parts
   (numerator : integer.Integer) (denominator : integer.Integer) :
   Result rational.Rational
@@ -6795,7 +6795,7 @@ def rational.Rational.from_reduced_parts
   ok { numerator, denominator }
 
 /-- [verin_arithmetic::dyadic::scaled::{verin_arithmetic::dyadic::scaled::Scaled}::to_rational]:
-    Source: 'crates/arithmetic/src/dyadic/scaled.rs', lines 70:4-83:5 -/
+    Source: 'crates/arithmetic/src/dyadic/scaled.rs' -/
 def dyadic.scaled.Scaled.to_rational
   (self : dyadic.scaled.Scaled) : Result rational.Rational := do
   let shift ← integer.bits.Integer.trailing_zero_bits self.mantissa
@@ -6820,7 +6820,7 @@ def dyadic.scaled.Scaled.to_rational
       rational.Rational.from_reduced_parts mantissa denominator
 
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::to_rational]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 153:4-155:5
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.to_rational
   (self : dyadic.Dyadic) : Result rational.Rational := do
@@ -6828,7 +6828,7 @@ def dyadic.Dyadic.to_rational
   dyadic.scaled.Scaled.to_rational s
 
 /-- [verin_arithmetic::ball::{verin_arithmetic::ball::Ball}::from_rational]:
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 76:4-94:5
+    Source: 'crates/arithmetic/src/ball/mod.rs'
     Visibility: public -/
 def ball.Ball.from_rational
   (value : rational.Rational) (precision : Std.U64)
@@ -6874,25 +6874,25 @@ def ball.Ball.from_rational
       ball.Ball (core.convert.FromSame error.ArithmeticError) residual
 
 /-- [verin_arithmetic::ball::{verin_arithmetic::ball::Ball}::midpoint]:
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 96:4-98:5
+    Source: 'crates/arithmetic/src/ball/mod.rs'
     Visibility: public -/
 def ball.Ball.impl.midpoint (self : ball.Ball) : Result dyadic.Dyadic := do
   ok self.midpoint
 
 /-- [verin_arithmetic::ball::{verin_arithmetic::ball::Ball}::radius]:
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 101:4-103:5
+    Source: 'crates/arithmetic/src/ball/mod.rs'
     Visibility: public -/
 def ball.Ball.impl.radius (self : ball.Ball) : Result dyadic.Dyadic := do
   ok self.radius
 
 /-- [verin_arithmetic::ball::{verin_arithmetic::ball::Ball}::is_exact]:
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 106:4-108:5
+    Source: 'crates/arithmetic/src/ball/mod.rs'
     Visibility: public -/
 def ball.Ball.is_exact (self : ball.Ball) : Result Bool := do
   dyadic.Dyadic.is_zero self.radius
 
 /-- [verin_arithmetic::ball::{verin_arithmetic::ball::Ball}::enclosure]:
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 112:4-119:5
+    Source: 'crates/arithmetic/src/ball/mod.rs'
     Visibility: public -/
 def ball.Ball.enclosure
   (self : ball.Ball) : Result (rational.Rational × rational.Rational) := do
@@ -6906,7 +6906,7 @@ def ball.Ball.enclosure
   ok (r, r1)
 
 /-- [verin_arithmetic::integer::{impl core::cmp::Ord for verin_arithmetic::integer::Integer}::cmp]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 262:4-308:5
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Integer.Insts.CoreCmpOrd.cmp
   (self : integer.Integer) (other : integer.Integer) : Result Ordering := do
@@ -6943,7 +6943,7 @@ def integer.Integer.Insts.CoreCmpOrd.cmp
         else ok by_magnitude
 
 /-- [verin_arithmetic::rational::{impl core::cmp::Ord for verin_arithmetic::rational::Rational}::cmp]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 259:4-277:5
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.Insts.CoreCmpOrd.cmp
   (self : rational.Rational) (other : rational.Rational) :
@@ -6975,7 +6975,7 @@ def rational.Rational.Insts.CoreCmpOrd.cmp
       | core.result.Result.Err _ => ok Ordering.eq
 
 /-- [verin_arithmetic::rational::{impl core::cmp::PartialOrd<verin_arithmetic::rational::Rational> for verin_arithmetic::rational::Rational}::partial_cmp]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 281:4-283:5
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.Insts.CoreCmpPartialOrdRational.partial_cmp
   (self : rational.Rational) (other : rational.Rational) :
@@ -6985,7 +6985,7 @@ def rational.Rational.Insts.CoreCmpPartialOrdRational.partial_cmp
   ok (some o)
 
 /-- [verin_arithmetic::rational::{impl core::cmp::PartialEq<verin_arithmetic::rational::Rational> for verin_arithmetic::rational::Rational}::eq]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 14:23-14:32
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.Insts.CoreCmpPartialEqRational.eq
   (self : rational.Rational) (other : rational.Rational) : Result Bool := do
@@ -6999,7 +6999,7 @@ def rational.Rational.Insts.CoreCmpPartialEqRational.eq
   else ok false
 
 /-- Trait implementation: [verin_arithmetic::rational::{impl core::cmp::PartialEq<verin_arithmetic::rational::Rational> for verin_arithmetic::rational::Rational}]
-    Source: 'crates/arithmetic/src/rational.rs', lines 14:23-14:32 -/
+    Source: 'crates/arithmetic/src/rational.rs' -/
 @[reducible]
 def rational.Rational.Insts.CoreCmpPartialEqRational : core.cmp.PartialEq
   rational.Rational rational.Rational := {
@@ -7007,7 +7007,7 @@ def rational.Rational.Insts.CoreCmpPartialEqRational : core.cmp.PartialEq
 }
 
 /-- Trait implementation: [verin_arithmetic::rational::{impl core::cmp::PartialOrd<verin_arithmetic::rational::Rational> for verin_arithmetic::rational::Rational}]
-    Source: 'crates/arithmetic/src/rational.rs', lines 280:0-284:1 -/
+    Source: 'crates/arithmetic/src/rational.rs' -/
 @[reducible]
 impl_def rational.Rational.Insts.CoreCmpPartialOrdRational :
   core.cmp.PartialOrd rational.Rational rational.Rational := {
@@ -7018,7 +7018,7 @@ impl_def rational.Rational.Insts.CoreCmpPartialOrdRational :
 }
 
 /-- [verin_arithmetic::ball::{verin_arithmetic::ball::Ball}::contains]:
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 122:4-125:5
+    Source: 'crates/arithmetic/src/ball/mod.rs'
     Visibility: public -/
 def ball.Ball.contains
   (self : ball.Ball) (value : rational.Rational) : Result Bool := do
@@ -7033,7 +7033,7 @@ def ball.Ball.contains
   else ok false
 
 /-- [verin_arithmetic::ball::{verin_arithmetic::ball::Ball}::compare]:
-    Source: 'crates/arithmetic/src/ball/mod.rs', lines 135:4-149:5
+    Source: 'crates/arithmetic/src/ball/mod.rs'
     Visibility: public -/
 def ball.Ball.compare
   (self : ball.Ball) (other : ball.Ball) : Result (Option Ordering) := do
@@ -7065,28 +7065,28 @@ def ball.Ball.compare
       else ok none
 
 /-- Trait implementation: [verin_arithmetic::dyadic::{impl core::clone::Clone for verin_arithmetic::dyadic::Dyadic}]
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 25:9-25:14 -/
+    Source: 'crates/arithmetic/src/dyadic/mod.rs' -/
 @[reducible]
 def dyadic.Dyadic.Insts.CoreCloneClone : core.clone.Clone dyadic.Dyadic := {
   clone := dyadic.Dyadic.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [verin_arithmetic::dyadic::{impl core::marker::StructuralPartialEq for verin_arithmetic::dyadic::Dyadic}]
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 25:23-25:32 -/
+    Source: 'crates/arithmetic/src/dyadic/mod.rs' -/
 @[reducible]
 def dyadic.Dyadic.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq dyadic.Dyadic := {
 }
 
 /-- [verin_arithmetic::dyadic::{impl core::cmp::Eq for verin_arithmetic::dyadic::Dyadic}::assert_fields_are_eq]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 25:34-25:36
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.Insts.CoreCmpEq.assert_fields_are_eq
   (self : dyadic.Dyadic) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [verin_arithmetic::dyadic::{impl core::cmp::Eq for verin_arithmetic::dyadic::Dyadic}]
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 25:34-25:36 -/
+    Source: 'crates/arithmetic/src/dyadic/mod.rs' -/
 @[reducible]
 def dyadic.Dyadic.Insts.CoreCmpEq : core.cmp.Eq dyadic.Dyadic := {
   partialEqInst := dyadic.Dyadic.Insts.CoreCmpPartialEqDyadic
@@ -7094,7 +7094,7 @@ def dyadic.Dyadic.Insts.CoreCmpEq : core.cmp.Eq dyadic.Dyadic := {
 }
 
 /-- Trait implementation: [verin_arithmetic::dyadic::{impl core::hash::Hash for verin_arithmetic::dyadic::Dyadic}]
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 25:38-25:42 -/
+    Source: 'crates/arithmetic/src/dyadic/mod.rs' -/
 @[reducible]
 def dyadic.Dyadic.Insts.CoreHashHash : core.hash.Hash dyadic.Dyadic := {
   hash := fun {H : Type} (corehashHasherInst : core.hash.Hasher H) =>
@@ -7102,7 +7102,7 @@ def dyadic.Dyadic.Insts.CoreHashHash : core.hash.Hash dyadic.Dyadic := {
 }
 
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::from_parts]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 52:4-54:5
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.from_parts
   (mantissa : integer.Integer) (exponent : Std.I64) :
@@ -7112,7 +7112,7 @@ def dyadic.Dyadic.from_parts
   dyadic.Dyadic.normalize mantissa i
 
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::add]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 112:4-114:5
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.add
   (self : dyadic.Dyadic) (other : dyadic.Dyadic) :
@@ -7124,7 +7124,7 @@ def dyadic.Dyadic.add
   dyadic.scaled.Scaled.into_dyadic s2
 
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::subtract]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 117:4-119:5
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.subtract
   (self : dyadic.Dyadic) (other : dyadic.Dyadic) :
@@ -7134,7 +7134,7 @@ def dyadic.Dyadic.subtract
   dyadic.Dyadic.add self d
 
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::multiply]:
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 122:4-126:5
+    Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
 def dyadic.Dyadic.multiply
   (self : dyadic.Dyadic) (other : dyadic.Dyadic)
@@ -7156,7 +7156,7 @@ def dyadic.Dyadic.multiply
       residual
 
 /-- Trait implementation: [verin_arithmetic::dyadic::{impl core::cmp::Ord for verin_arithmetic::dyadic::Dyadic}]
-    Source: 'crates/arithmetic/src/dyadic/mod.rs', lines 184:0-204:1 -/
+    Source: 'crates/arithmetic/src/dyadic/mod.rs' -/
 @[reducible]
 def dyadic.Dyadic.Insts.CoreCmpOrd : core.cmp.Ord dyadic.Dyadic := {
   eqInst := dyadic.Dyadic.Insts.CoreCmpEq
@@ -7165,14 +7165,14 @@ def dyadic.Dyadic.Insts.CoreCmpOrd : core.cmp.Ord dyadic.Dyadic := {
 }
 
 /-- [verin_arithmetic::dyadic::rounding::{impl core::clone::Clone for verin_arithmetic::dyadic::rounding::Rounding}::clone]:
-    Source: 'crates/arithmetic/src/dyadic/rounding.rs', lines 5:9-5:14
+    Source: 'crates/arithmetic/src/dyadic/rounding.rs'
     Visibility: public -/
 def dyadic.rounding.Rounding.Insts.CoreCloneClone.clone
   (self : dyadic.rounding.Rounding) : Result dyadic.rounding.Rounding := do
   ok self
 
 /-- Trait implementation: [verin_arithmetic::dyadic::rounding::{impl core::clone::Clone for verin_arithmetic::dyadic::rounding::Rounding}]
-    Source: 'crates/arithmetic/src/dyadic/rounding.rs', lines 5:9-5:14 -/
+    Source: 'crates/arithmetic/src/dyadic/rounding.rs' -/
 @[reducible]
 def dyadic.rounding.Rounding.Insts.CoreCloneClone : core.clone.Clone
   dyadic.rounding.Rounding := {
@@ -7180,7 +7180,7 @@ def dyadic.rounding.Rounding.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [verin_arithmetic::dyadic::rounding::{impl core::marker::Copy for verin_arithmetic::dyadic::rounding::Rounding}]
-    Source: 'crates/arithmetic/src/dyadic/rounding.rs', lines 5:16-5:20 -/
+    Source: 'crates/arithmetic/src/dyadic/rounding.rs' -/
 @[reducible]
 def dyadic.rounding.Rounding.Insts.CoreMarkerCopy : core.marker.Copy
   dyadic.rounding.Rounding := {
@@ -7188,7 +7188,7 @@ def dyadic.rounding.Rounding.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [verin_arithmetic::dyadic::rounding::{impl core::fmt::Debug for verin_arithmetic::dyadic::rounding::Rounding}::fmt]:
-    Source: 'crates/arithmetic/src/dyadic/rounding.rs', lines 5:22-5:27
+    Source: 'crates/arithmetic/src/dyadic/rounding.rs'
     Visibility: public -/
 def dyadic.rounding.Rounding.Insts.CoreFmtDebug.fmt
   (self : dyadic.rounding.Rounding) (f : core.fmt.Formatter) :
@@ -7205,7 +7205,7 @@ def dyadic.rounding.Rounding.Insts.CoreFmtDebug.fmt
     core.fmt.Formatter.write_str f (toStr "TowardNegativeInfinity")
 
 /-- Trait implementation: [verin_arithmetic::dyadic::rounding::{impl core::fmt::Debug for verin_arithmetic::dyadic::rounding::Rounding}]
-    Source: 'crates/arithmetic/src/dyadic/rounding.rs', lines 5:22-5:27 -/
+    Source: 'crates/arithmetic/src/dyadic/rounding.rs' -/
 @[reducible]
 def dyadic.rounding.Rounding.Insts.CoreFmtDebug : core.fmt.Debug
   dyadic.rounding.Rounding := {
@@ -7213,7 +7213,7 @@ def dyadic.rounding.Rounding.Insts.CoreFmtDebug : core.fmt.Debug
 }
 
 /-- [verin_arithmetic::dyadic::rounding::{impl core::cmp::PartialEq<verin_arithmetic::dyadic::rounding::Rounding> for verin_arithmetic::dyadic::rounding::Rounding}::eq]:
-    Source: 'crates/arithmetic/src/dyadic/rounding.rs', lines 5:29-5:38
+    Source: 'crates/arithmetic/src/dyadic/rounding.rs'
     Visibility: public -/
 def dyadic.rounding.Rounding.Insts.CoreCmpPartialEqRounding.eq
   (self : dyadic.rounding.Rounding) (other : dyadic.rounding.Rounding) :
@@ -7224,7 +7224,7 @@ def dyadic.rounding.Rounding.Insts.CoreCmpPartialEqRounding.eq
   ok (self1 = other1)
 
 /-- Trait implementation: [verin_arithmetic::dyadic::rounding::{impl core::cmp::PartialEq<verin_arithmetic::dyadic::rounding::Rounding> for verin_arithmetic::dyadic::rounding::Rounding}]
-    Source: 'crates/arithmetic/src/dyadic/rounding.rs', lines 5:29-5:38 -/
+    Source: 'crates/arithmetic/src/dyadic/rounding.rs' -/
 @[reducible]
 def dyadic.rounding.Rounding.Insts.CoreCmpPartialEqRounding :
   core.cmp.PartialEq dyadic.rounding.Rounding dyadic.rounding.Rounding := {
@@ -7232,14 +7232,14 @@ def dyadic.rounding.Rounding.Insts.CoreCmpPartialEqRounding :
 }
 
 /-- Trait implementation: [verin_arithmetic::dyadic::rounding::{impl core::marker::StructuralPartialEq for verin_arithmetic::dyadic::rounding::Rounding}]
-    Source: 'crates/arithmetic/src/dyadic/rounding.rs', lines 5:29-5:38 -/
+    Source: 'crates/arithmetic/src/dyadic/rounding.rs' -/
 @[reducible]
 def dyadic.rounding.Rounding.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq dyadic.rounding.Rounding := {
 }
 
 /-- Trait implementation: [verin_arithmetic::dyadic::rounding::{impl core::cmp::Eq for verin_arithmetic::dyadic::rounding::Rounding}]
-    Source: 'crates/arithmetic/src/dyadic/rounding.rs', lines 5:40-5:42 -/
+    Source: 'crates/arithmetic/src/dyadic/rounding.rs' -/
 @[reducible]
 impl_def dyadic.rounding.Rounding.Insts.CoreCmpEq : core.cmp.Eq
   dyadic.rounding.Rounding := {
@@ -7249,7 +7249,7 @@ impl_def dyadic.rounding.Rounding.Insts.CoreCmpEq : core.cmp.Eq
 }
 
 /-- [verin_arithmetic::dyadic::rounding::{impl core::hash::Hash for verin_arithmetic::dyadic::rounding::Rounding}::hash]:
-    Source: 'crates/arithmetic/src/dyadic/rounding.rs', lines 5:44-5:48
+    Source: 'crates/arithmetic/src/dyadic/rounding.rs'
     Visibility: public -/
 def dyadic.rounding.Rounding.Insts.CoreHashHash.hash
   {__H : Type _} (corehashHasherInst : core.hash.Hasher __H)
@@ -7260,7 +7260,7 @@ def dyadic.rounding.Rounding.Insts.CoreHashHash.hash
   Isize.Insts.CoreHashHash.hash corehashHasherInst self1 state
 
 /-- Trait implementation: [verin_arithmetic::dyadic::rounding::{impl core::hash::Hash for verin_arithmetic::dyadic::rounding::Rounding}]
-    Source: 'crates/arithmetic/src/dyadic/rounding.rs', lines 5:44-5:48 -/
+    Source: 'crates/arithmetic/src/dyadic/rounding.rs' -/
 @[reducible]
 def dyadic.rounding.Rounding.Insts.CoreHashHash : core.hash.Hash
   dyadic.rounding.Rounding := {
@@ -7269,7 +7269,7 @@ def dyadic.rounding.Rounding.Insts.CoreHashHash : core.hash.Hash
 }
 
 /-- Trait implementation: [verin_arithmetic::dyadic::scaled::{impl core::clone::Clone for verin_arithmetic::dyadic::scaled::Scaled}]
-    Source: 'crates/arithmetic/src/dyadic/scaled.rs', lines 11:9-11:14 -/
+    Source: 'crates/arithmetic/src/dyadic/scaled.rs' -/
 @[reducible]
 def dyadic.scaled.Scaled.Insts.CoreCloneClone : core.clone.Clone
   dyadic.scaled.Scaled := {
@@ -7277,7 +7277,7 @@ def dyadic.scaled.Scaled.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- [verin_arithmetic::dyadic::scaled::{impl core::fmt::Debug for verin_arithmetic::dyadic::scaled::Scaled}::fmt]:
-    Source: 'crates/arithmetic/src/dyadic/scaled.rs', lines 11:16-11:21
+    Source: 'crates/arithmetic/src/dyadic/scaled.rs'
     Visibility: public -/
 def dyadic.scaled.Scaled.Insts.CoreFmtDebug.fmt
   (self : dyadic.scaled.Scaled) (f : core.fmt.Formatter) :
@@ -7289,7 +7289,7 @@ def dyadic.scaled.Scaled.Insts.CoreFmtDebug.fmt
     "Scaled mantissa exponent") dyn dyn1
 
 /-- Trait implementation: [verin_arithmetic::dyadic::scaled::{impl core::fmt::Debug for verin_arithmetic::dyadic::scaled::Scaled}]
-    Source: 'crates/arithmetic/src/dyadic/scaled.rs', lines 11:16-11:21 -/
+    Source: 'crates/arithmetic/src/dyadic/scaled.rs' -/
 @[reducible]
 def dyadic.scaled.Scaled.Insts.CoreFmtDebug : core.fmt.Debug
   dyadic.scaled.Scaled := {
@@ -7297,7 +7297,7 @@ def dyadic.scaled.Scaled.Insts.CoreFmtDebug : core.fmt.Debug
 }
 
 /-- [verin_arithmetic::integer::arithmetic::{verin_arithmetic::integer::Integer}::prefers_native_product]:
-    Source: 'crates/arithmetic/src/integer/arithmetic.rs', lines 162:4-172:5
+    Source: 'crates/arithmetic/src/integer/arithmetic.rs'
     Visibility: public -/
 def integer.arithmetic.Integer.prefers_native_product
   (short : Std.Usize) (long : Std.Usize) (run : verin_execution.run.Run) :
@@ -7306,7 +7306,7 @@ def integer.arithmetic.Integer.prefers_native_product
   ok false
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::clone::Clone for verin_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 26:9-26:14 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs' -/
 @[reducible]
 def integer.Integer.Insts.CoreCloneClone : core.clone.Clone integer.Integer
   := {
@@ -7314,7 +7314,7 @@ def integer.Integer.Insts.CoreCloneClone : core.clone.Clone integer.Integer
 }
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::cmp::PartialEq<verin_arithmetic::integer::Integer> for verin_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 26:16-26:25 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs' -/
 @[reducible]
 def integer.Integer.Insts.CoreCmpPartialEqInteger : core.cmp.PartialEq
   integer.Integer integer.Integer := {
@@ -7322,21 +7322,21 @@ def integer.Integer.Insts.CoreCmpPartialEqInteger : core.cmp.PartialEq
 }
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::marker::StructuralPartialEq for verin_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 26:16-26:25 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs' -/
 @[reducible]
 def integer.Integer.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq integer.Integer := {
 }
 
 /-- [verin_arithmetic::integer::{impl core::cmp::Eq for verin_arithmetic::integer::Integer}::assert_fields_are_eq]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 26:27-26:29
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Integer.Insts.CoreCmpEq.assert_fields_are_eq
   (self : integer.Integer) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::cmp::Eq for verin_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 26:27-26:29 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs' -/
 @[reducible]
 def integer.Integer.Insts.CoreCmpEq : core.cmp.Eq integer.Integer := {
   partialEqInst := integer.Integer.Insts.CoreCmpPartialEqInteger
@@ -7344,7 +7344,7 @@ def integer.Integer.Insts.CoreCmpEq : core.cmp.Eq integer.Integer := {
 }
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::hash::Hash for verin_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 26:31-26:35 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs' -/
 @[reducible]
 def integer.Integer.Insts.CoreHashHash : core.hash.Hash integer.Integer := {
   hash := fun {H : Type} (corehashHasherInst : core.hash.Hasher H) =>
@@ -7352,7 +7352,7 @@ def integer.Integer.Insts.CoreHashHash : core.hash.Hash integer.Integer := {
 }
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::clone::Clone for verin_arithmetic::integer::Representation}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 34:9-34:14 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs' -/
 @[reducible]
 def integer.Representation.Insts.CoreCloneClone : core.clone.Clone
   integer.Representation := {
@@ -7360,7 +7360,7 @@ def integer.Representation.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::cmp::PartialEq<verin_arithmetic::integer::Representation> for verin_arithmetic::integer::Representation}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 34:16-34:25 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs' -/
 @[reducible]
 def integer.Representation.Insts.CoreCmpPartialEqRepresentation :
   core.cmp.PartialEq integer.Representation integer.Representation := {
@@ -7368,21 +7368,21 @@ def integer.Representation.Insts.CoreCmpPartialEqRepresentation :
 }
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::marker::StructuralPartialEq for verin_arithmetic::integer::Representation}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 34:16-34:25 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs' -/
 @[reducible]
 def integer.Representation.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq integer.Representation := {
 }
 
 /-- [verin_arithmetic::integer::{impl core::cmp::Eq for verin_arithmetic::integer::Representation}::assert_fields_are_eq]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 34:27-34:29
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Representation.Insts.CoreCmpEq.assert_fields_are_eq
   (self : integer.Representation) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::cmp::Eq for verin_arithmetic::integer::Representation}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 34:27-34:29 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs' -/
 @[reducible]
 def integer.Representation.Insts.CoreCmpEq : core.cmp.Eq integer.Representation
   := {
@@ -7392,7 +7392,7 @@ def integer.Representation.Insts.CoreCmpEq : core.cmp.Eq integer.Representation
 }
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::hash::Hash for verin_arithmetic::integer::Representation}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 34:31-34:35 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs' -/
 @[reducible]
 def integer.Representation.Insts.CoreHashHash : core.hash.Hash
   integer.Representation := {
@@ -7401,7 +7401,7 @@ def integer.Representation.Insts.CoreHashHash : core.hash.Hash
 }
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::from_sign_and_limbs]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 58:4-60:5
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Integer.from_sign_and_limbs
   (negative : Bool) (limbs : alloc.vec.Vec Std.U64) :
@@ -7410,7 +7410,7 @@ def integer.Integer.from_sign_and_limbs
   integer.Integer.from_sign_magnitude negative limbs
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::magnitude_limbs]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 64:4-69:5
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Integer.magnitude_limbs
   (self : integer.Integer) :
@@ -7425,7 +7425,7 @@ def integer.Integer.magnitude_limbs
     ok (alloc.borrow.Cow.Borrowed s)
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::from_u64]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 85:4-96:5
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Integer.from_u64 (value : Std.U64) : Result integer.Integer := do
   let i ← lift (IScalar.hcast .U64 core.num.I64.MAX)
@@ -7440,7 +7440,7 @@ def integer.Integer.from_u64 (value : Std.U64) : Result integer.Integer := do
     ok { representation := (integer.Representation.Big false ret) }
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::to_i64]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 108:4-113:5
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Integer.to_i64
   (self : integer.Integer) : Result (Option Std.I64) := do
@@ -7449,7 +7449,7 @@ def integer.Integer.to_i64
   | integer.Representation.Big _ _ => ok none
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::to_i128]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 115:4-134:5
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Integer.to_i128
   (self : integer.Integer) : Result (Option Std.I128) := do
@@ -7527,7 +7527,7 @@ def integer.Integer.to_i128
             else ok none
 
 /-- [verin_arithmetic::integer::{impl core::cmp::PartialOrd<verin_arithmetic::integer::Integer> for verin_arithmetic::integer::Integer}::partial_cmp]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 312:4-314:5
+    Source: 'crates/arithmetic/src/integer/mod.rs'
     Visibility: public -/
 def integer.Integer.Insts.CoreCmpPartialOrdInteger.partial_cmp
   (self : integer.Integer) (other : integer.Integer) :
@@ -7537,7 +7537,7 @@ def integer.Integer.Insts.CoreCmpPartialOrdInteger.partial_cmp
   ok (some o)
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::cmp::PartialOrd<verin_arithmetic::integer::Integer> for verin_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 311:0-315:1 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs' -/
 @[reducible]
 impl_def integer.Integer.Insts.CoreCmpPartialOrdInteger : core.cmp.PartialOrd
   integer.Integer integer.Integer := {
@@ -7548,7 +7548,7 @@ impl_def integer.Integer.Insts.CoreCmpPartialOrdInteger : core.cmp.PartialOrd
 }
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::cmp::Ord for verin_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 261:0-309:1 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs' -/
 @[reducible]
 def integer.Integer.Insts.CoreCmpOrd : core.cmp.Ord integer.Integer := {
   eqInst := integer.Integer.Insts.CoreCmpEq
@@ -7557,7 +7557,7 @@ def integer.Integer.Insts.CoreCmpOrd : core.cmp.Ord integer.Integer := {
 }
 
 /-- [verin_arithmetic::integer::power::{verin_arithmetic::integer::Integer}::power_checked]: loop body 0:
-    Source: 'crates/arithmetic/src/integer/power.rs', lines 33:8-35:9 -/
+    Source: 'crates/arithmetic/src/integer/power.rs' -/
 @[rust_loop_body]
 def integer.power.Integer.power_checked_loop0.body
   (exponent : Std.U64) (bit : Std.I32) :
@@ -7571,7 +7571,7 @@ def integer.power.Integer.power_checked_loop0.body
   else ok (done bit)
 
 /-- [verin_arithmetic::integer::power::{verin_arithmetic::integer::Integer}::power_checked]: loop 0:
-    Source: 'crates/arithmetic/src/integer/power.rs', lines 33:8-35:9 -/
+    Source: 'crates/arithmetic/src/integer/power.rs' -/
 @[rust_loop]
 def integer.power.Integer.power_checked_loop0
   (exponent : Std.U64) (bit : Std.I32) : Result Std.I32 := do
@@ -7580,7 +7580,7 @@ def integer.power.Integer.power_checked_loop0
     bit
 
 /-- [verin_arithmetic::integer::power::{verin_arithmetic::integer::Integer}::power_checked]: loop body 1:
-    Source: 'crates/arithmetic/src/integer/power.rs', lines 37:8-46:5 -/
+    Source: 'crates/arithmetic/src/integer/power.rs' -/
 @[rust_loop_body]
 def integer.power.Integer.power_checked_loop1.body
   (i : Std.I64) (exponent : Std.U64) (run : verin_execution.run.Run)
@@ -7632,7 +7632,7 @@ def integer.power.Integer.power_checked_loop1.body
   else ok (done (core.result.Result.Ok result))
 
 /-- [verin_arithmetic::integer::power::{verin_arithmetic::integer::Integer}::power_checked]: loop 1:
-    Source: 'crates/arithmetic/src/integer/power.rs', lines 37:8-46:5 -/
+    Source: 'crates/arithmetic/src/integer/power.rs' -/
 @[rust_loop]
 def integer.power.Integer.power_checked_loop1
   (i : Std.I64) (exponent : Std.U64) (run : verin_execution.run.Run)
@@ -7646,7 +7646,7 @@ def integer.power.Integer.power_checked_loop1
     (bit, result)
 
 /-- [verin_arithmetic::integer::power::{verin_arithmetic::integer::Integer}::power_checked]: loop body 2:
-    Source: 'crates/arithmetic/src/integer/power.rs', lines 33:8-35:9 -/
+    Source: 'crates/arithmetic/src/integer/power.rs' -/
 @[rust_loop_body]
 def integer.power.Integer.power_checked_loop2.body
   (exponent : Std.U64) (bit : Std.I32) :
@@ -7660,7 +7660,7 @@ def integer.power.Integer.power_checked_loop2.body
   else ok (done bit)
 
 /-- [verin_arithmetic::integer::power::{verin_arithmetic::integer::Integer}::power_checked]: loop 2:
-    Source: 'crates/arithmetic/src/integer/power.rs', lines 33:8-35:9 -/
+    Source: 'crates/arithmetic/src/integer/power.rs' -/
 @[rust_loop]
 def integer.power.Integer.power_checked_loop2
   (exponent : Std.U64) (bit : Std.I32) : Result Std.I32 := do
@@ -7669,7 +7669,7 @@ def integer.power.Integer.power_checked_loop2
     bit
 
 /-- [verin_arithmetic::integer::power::{verin_arithmetic::integer::Integer}::power_checked]: loop body 3:
-    Source: 'crates/arithmetic/src/integer/power.rs', lines 37:8-46:5 -/
+    Source: 'crates/arithmetic/src/integer/power.rs' -/
 @[rust_loop_body]
 def integer.power.Integer.power_checked_loop3.body
   (b : Bool) (v : alloc.vec.Vec Std.U64) (exponent : Std.U64)
@@ -7721,7 +7721,7 @@ def integer.power.Integer.power_checked_loop3.body
   else ok (done (core.result.Result.Ok result))
 
 /-- [verin_arithmetic::integer::power::{verin_arithmetic::integer::Integer}::power_checked]: loop 3:
-    Source: 'crates/arithmetic/src/integer/power.rs', lines 37:8-46:5 -/
+    Source: 'crates/arithmetic/src/integer/power.rs' -/
 @[rust_loop]
 def integer.power.Integer.power_checked_loop3
   (b : Bool) (v : alloc.vec.Vec Std.U64) (exponent : Std.U64)
@@ -7735,7 +7735,7 @@ def integer.power.Integer.power_checked_loop3
     (bit, result)
 
 /-- [verin_arithmetic::integer::power::{verin_arithmetic::integer::Integer}::power_checked]:
-    Source: 'crates/arithmetic/src/integer/power.rs', lines 14:4-46:5 -/
+    Source: 'crates/arithmetic/src/integer/power.rs' -/
 def integer.power.Integer.power_checked
   (self : integer.Integer) (exponent : Std.U64) (run : verin_execution.run.Run)
   :
@@ -7789,7 +7789,7 @@ def integer.power.Integer.power_checked
       integer.power.Integer.power_checked_loop3 b v exponent run bit result
 
 /-- [verin_arithmetic::integer::power::{verin_arithmetic::integer::Integer}::power]:
-    Source: 'crates/arithmetic/src/integer/power.rs', lines 9:4-11:5
+    Source: 'crates/arithmetic/src/integer/power.rs'
     Visibility: public -/
 def integer.power.Integer.power
   (self : integer.Integer) (exponent : Std.U32) (run : verin_execution.run.Run)
@@ -7801,7 +7801,7 @@ def integer.power.Integer.power
   integer.power.Integer.power_checked self i run
 
 /-- [verin_arithmetic::magnitude::multiplication::multiply_add_limb]: loop body 0:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 63:4-68:5 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs' -/
 @[rust_loop_body]
 def magnitude.multiplication.multiply_add_limb_loop.body
   (factor : Std.U64) (limbs : alloc.vec.Vec Std.U64) (carry : Std.U128)
@@ -7830,7 +7830,7 @@ def magnitude.multiplication.multiply_add_limb_loop.body
   else ok (done (limbs, carry))
 
 /-- [verin_arithmetic::magnitude::multiplication::multiply_add_limb]: loop 0:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 63:4-68:5 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs' -/
 @[rust_loop]
 def magnitude.multiplication.multiply_add_limb_loop
   (limbs : alloc.vec.Vec Std.U64) (factor : Std.U64) (carry : Std.U128)
@@ -7844,7 +7844,7 @@ def magnitude.multiplication.multiply_add_limb_loop
     (limbs, carry, index)
 
 /-- [verin_arithmetic::magnitude::multiplication::multiply_add_limb]:
-    Source: 'crates/arithmetic/src/magnitude/multiplication.rs', lines 60:0-73:1 -/
+    Source: 'crates/arithmetic/src/magnitude/multiplication.rs' -/
 def magnitude.multiplication.multiply_add_limb
   (limbs : alloc.vec.Vec Std.U64) (factor : Std.U64) (addend : Std.U64) :
   Result (alloc.vec.Vec Std.U64)
@@ -7862,7 +7862,7 @@ def magnitude.multiplication.multiply_add_limb
   magnitude.trim limbs2
 
 /-- [verin_arithmetic::rational::{impl core::clone::Clone for verin_arithmetic::rational::Rational}::clone]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 14:9-14:14
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.Insts.CoreCloneClone.clone
   (self : rational.Rational) : Result rational.Rational := do
@@ -7871,7 +7871,7 @@ def rational.Rational.Insts.CoreCloneClone.clone
   ok { numerator := i, denominator := i1 }
 
 /-- Trait implementation: [verin_arithmetic::rational::{impl core::clone::Clone for verin_arithmetic::rational::Rational}]
-    Source: 'crates/arithmetic/src/rational.rs', lines 14:9-14:14 -/
+    Source: 'crates/arithmetic/src/rational.rs' -/
 @[reducible]
 def rational.Rational.Insts.CoreCloneClone : core.clone.Clone rational.Rational
   := {
@@ -7879,7 +7879,7 @@ def rational.Rational.Insts.CoreCloneClone : core.clone.Clone rational.Rational
 }
 
 /-- [verin_arithmetic::rational::{impl core::fmt::Debug for verin_arithmetic::rational::Rational}::fmt]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 14:16-14:21
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.Insts.CoreFmtDebug.fmt
   (self : rational.Rational) (f : core.fmt.Formatter) :
@@ -7893,7 +7893,7 @@ def rational.Rational.Insts.CoreFmtDebug.fmt
     "Rational numerator denominator") dyn dyn1
 
 /-- Trait implementation: [verin_arithmetic::rational::{impl core::fmt::Debug for verin_arithmetic::rational::Rational}]
-    Source: 'crates/arithmetic/src/rational.rs', lines 14:16-14:21 -/
+    Source: 'crates/arithmetic/src/rational.rs' -/
 @[reducible]
 def rational.Rational.Insts.CoreFmtDebug : core.fmt.Debug rational.Rational
   := {
@@ -7901,21 +7901,21 @@ def rational.Rational.Insts.CoreFmtDebug : core.fmt.Debug rational.Rational
 }
 
 /-- Trait implementation: [verin_arithmetic::rational::{impl core::marker::StructuralPartialEq for verin_arithmetic::rational::Rational}]
-    Source: 'crates/arithmetic/src/rational.rs', lines 14:23-14:32 -/
+    Source: 'crates/arithmetic/src/rational.rs' -/
 @[reducible]
 def rational.Rational.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq rational.Rational := {
 }
 
 /-- [verin_arithmetic::rational::{impl core::cmp::Eq for verin_arithmetic::rational::Rational}::assert_fields_are_eq]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 14:34-14:36
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.Insts.CoreCmpEq.assert_fields_are_eq
   (self : rational.Rational) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [verin_arithmetic::rational::{impl core::cmp::Eq for verin_arithmetic::rational::Rational}]
-    Source: 'crates/arithmetic/src/rational.rs', lines 14:34-14:36 -/
+    Source: 'crates/arithmetic/src/rational.rs' -/
 @[reducible]
 def rational.Rational.Insts.CoreCmpEq : core.cmp.Eq rational.Rational := {
   partialEqInst := rational.Rational.Insts.CoreCmpPartialEqRational
@@ -7924,7 +7924,7 @@ def rational.Rational.Insts.CoreCmpEq : core.cmp.Eq rational.Rational := {
 }
 
 /-- [verin_arithmetic::rational::{impl core::hash::Hash for verin_arithmetic::rational::Rational}::hash]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 14:38-14:42
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.Insts.CoreHashHash.hash
   {__H : Type _} (corehashHasherInst : core.hash.Hasher __H)
@@ -7938,7 +7938,7 @@ def rational.Rational.Insts.CoreHashHash.hash
     state1
 
 /-- Trait implementation: [verin_arithmetic::rational::{impl core::hash::Hash for verin_arithmetic::rational::Rational}]
-    Source: 'crates/arithmetic/src/rational.rs', lines 14:38-14:42 -/
+    Source: 'crates/arithmetic/src/rational.rs' -/
 @[reducible]
 def rational.Rational.Insts.CoreHashHash : core.hash.Hash rational.Rational
   := {
@@ -7947,7 +7947,7 @@ def rational.Rational.Insts.CoreHashHash : core.hash.Hash rational.Rational
 }
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::ONE]
-    Source: 'crates/arithmetic/src/rational.rs', lines 25:4-28:6
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 @[global_simps, irreducible]
 def rational.Rational.ONE : Result rational.Rational := do
@@ -7955,7 +7955,7 @@ def rational.Rational.ONE : Result rational.Rational := do
   ok { numerator := i, denominator := i }
 
 /-- [verin_arithmetic::rational::reduce]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 239:0-256:1 -/
+    Source: 'crates/arithmetic/src/rational.rs' -/
 def rational.reduce
   (numerator : integer.Integer) (denominator : integer.Integer)
   (run : verin_execution.run.Run) :
@@ -8005,7 +8005,7 @@ def rational.reduce
       verin_execution.interrupt.Interrupt) residual
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::new]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 39:4-48:5
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.new
   (numerator : integer.Integer) (denominator : integer.Integer)
@@ -8027,12 +8027,12 @@ def rational.Rational.new
         residual
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::from_i128_ratio::{closure}]
-    Source: 'crates/arithmetic/src/rational.rs', lines 67:22-73:9 -/
+    Source: 'crates/arithmetic/src/rational.rs' -/
 @[reducible]
 def rational.Rational.from_i128_ratio.closure := Unit
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::from_i128_ratio::{impl core::ops::function::Fn<(bool, u128), verin_arithmetic::integer::Integer> for verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::from_i128_ratio::{closure}}::call]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 67:22-73:9 -/
+    Source: 'crates/arithmetic/src/rational.rs' -/
 def
   rational.Rational.from_i128_ratio.closure.Insts.CoreOpsFunctionFnPairBoolU128Integer.call
   (c : rational.Rational.from_i128_ratio.closure)
@@ -8052,7 +8052,7 @@ def
     integer.Integer.from_sign_magnitude negative v
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::from_i128_ratio]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 52:4-78:5
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.from_i128_ratio
   (numerator : Std.I128) (denominator : Std.I128) :
@@ -8079,13 +8079,13 @@ def rational.Rational.from_i128_ratio
       ok (core.result.Result.Ok { numerator := i2, denominator := i3 })
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::is_zero]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 102:4-104:5
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.is_zero (self : rational.Rational) : Result Bool := do
   integer.Integer.is_zero self.numerator
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::multiply]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 153:4-178:5
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.multiply
   (self : rational.Rational) (other : rational.Rational)
@@ -8277,7 +8277,7 @@ def rational.Rational.multiply
             verin_execution.interrupt.Interrupt) residual
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::reciprocal]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 200:4-214:5
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.reciprocal
   (self : rational.Rational) :
@@ -8299,7 +8299,7 @@ def rational.Rational.reciprocal
       ok (core.result.Result.Ok { numerator := i, denominator := i1 })
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::divide]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 180:4-183:5
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.divide
   (self : rational.Rational) (other : rational.Rational)
@@ -8324,7 +8324,7 @@ def rational.Rational.divide
       rational.Rational (core.convert.FromSame error.ArithmeticError) residual
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::power]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 218:4-234:5
+    Source: 'crates/arithmetic/src/rational.rs'
     Visibility: public -/
 def rational.Rational.power
   (self : rational.Rational) (exponent : Std.I64)
@@ -8398,7 +8398,7 @@ def rational.Rational.power
         residual
 
 /-- Trait implementation: [verin_arithmetic::rational::{impl core::cmp::Ord for verin_arithmetic::rational::Rational}]
-    Source: 'crates/arithmetic/src/rational.rs', lines 258:0-278:1 -/
+    Source: 'crates/arithmetic/src/rational.rs' -/
 @[reducible]
 def rational.Rational.Insts.CoreCmpOrd : core.cmp.Ord rational.Rational := {
   eqInst := rational.Rational.Insts.CoreCmpEq

@@ -22,7 +22,7 @@ set_option maxRecDepth 2048
 namespace verin_lean
 
 /-- [verin_lean::translation::core::Sort]
-    Source: 'crates/lean/src/translation/core.rs', lines 5:0-8:1
+    Source: 'crates/lean/src/translation/core.rs'
     Visibility: public -/
 @[discriminant isize]
 inductive translation.core.Sort where
@@ -30,7 +30,7 @@ inductive translation.core.Sort where
 | Complex : translation.core.Sort
 
 /-- [verin_lean::translation::core::Arithmetic]
-    Source: 'crates/lean/src/translation/core.rs', lines 11:0-14:1
+    Source: 'crates/lean/src/translation/core.rs'
     Visibility: public -/
 @[discriminant isize]
 inductive translation.core.Arithmetic where
@@ -38,7 +38,7 @@ inductive translation.core.Arithmetic where
 | Product : translation.core.Arithmetic
 
 /-- [verin_lean::translation::core::Function]
-    Source: 'crates/lean/src/translation/core.rs', lines 17:0-26:1
+    Source: 'crates/lean/src/translation/core.rs'
     Visibility: public -/
 @[discriminant isize]
 inductive translation.core.Function where
@@ -52,7 +52,7 @@ inductive translation.core.Function where
 | Magnitude : translation.core.Function
 
 /-- [verin_lean::translation::core::Relation]
-    Source: 'crates/lean/src/translation/core.rs', lines 29:0-36:1
+    Source: 'crates/lean/src/translation/core.rs'
     Visibility: public -/
 @[discriminant isize]
 inductive translation.core.Relation where
@@ -64,7 +64,7 @@ inductive translation.core.Relation where
 | GreaterEqual : translation.core.Relation
 
 /-- [verin_lean::translation::core::Connective]
-    Source: 'crates/lean/src/translation/core.rs', lines 39:0-43:1
+    Source: 'crates/lean/src/translation/core.rs'
     Visibility: public -/
 @[discriminant isize]
 inductive translation.core.Connective where
@@ -73,7 +73,7 @@ inductive translation.core.Connective where
 | Implies : translation.core.Connective
 
 /-- [verin_lean::translation::core::Domain]
-    Source: 'crates/lean/src/translation/core.rs', lines 46:0-56:1
+    Source: 'crates/lean/src/translation/core.rs'
     Visibility: public -/
 @[discriminant isize]
 inductive translation.core.Domain where
@@ -88,7 +88,7 @@ inductive translation.core.Domain where
 | NonpositiveReals : translation.core.Domain
 
 /-- [verin_lean::translation::core::Items]
-    Source: 'crates/lean/src/translation/core.rs', lines 60:0-64:1
+    Source: 'crates/lean/src/translation/core.rs'
     Visibility: public -/
 @[discriminant isize]
 inductive translation.core.Items (T : Type _) where
@@ -102,13 +102,13 @@ inductive translation.core.Items (T : Type _) where
 mutual
 
 /-- [verin_lean::translation::core::Expr]
-    Source: 'crates/lean/src/translation/core.rs', lines 67:0-72:1
+    Source: 'crates/lean/src/translation/core.rs'
     Visibility: public -/
 inductive translation.core.Expr where
 | mk : translation.core.Kind → Bool → translation.core.Expr
 
 /-- [verin_lean::translation::core::Kind]
-    Source: 'crates/lean/src/translation/core.rs', lines 75:0-81:1
+    Source: 'crates/lean/src/translation/core.rs'
     Visibility: public -/
 @[discriminant isize]
 inductive translation.core.Kind where
@@ -147,7 +147,7 @@ theorem translation.core.Expr.nonnegative._simpLemma_ (kind :
   by rfl
 
 /-- [verin_lean::translation::core::Condition]
-    Source: 'crates/lean/src/translation/core.rs', lines 84:0-90:1
+    Source: 'crates/lean/src/translation/core.rs'
     Visibility: public -/
 @[discriminant isize]
 inductive translation.core.Condition where
@@ -168,7 +168,7 @@ inductive translation.core.Condition where
   translation.core.Condition
 
 /-- [verin_lean::translation::core::Ast]
-    Source: 'crates/lean/src/translation/core.rs', lines 95:0-109:1
+    Source: 'crates/lean/src/translation/core.rs'
     Visibility: public -/
 @[discriminant isize]
 inductive translation.core.Ast where
@@ -211,14 +211,14 @@ inductive translation.core.Ast where
   translation.core.Ast
 
 /-- [verin_lean::translation::core::Translated]
-    Source: 'crates/lean/src/translation/core.rs', lines 112:0-116:1
+    Source: 'crates/lean/src/translation/core.rs'
     Visibility: public -/
 structure translation.core.Translated where
   value : translation.core.Ast
   defined : translation.core.Items translation.core.Ast
 
 /-- [verin_lean::translation::core::joined]:
-    Source: 'crates/lean/src/translation/core.rs', lines 260:0-266:1 -/
+    Source: 'crates/lean/src/translation/core.rs' -/
 def translation.core.joined
   (left : translation.core.Items translation.core.Ast)
   (right : translation.core.Items translation.core.Ast) :
@@ -244,7 +244,7 @@ def translation.core.joined
 mutual
 
 /-- [verin_lean::translation::core::real]:
-    Source: 'crates/lean/src/translation/core.rs', lines 191:0-199:1 -/
+    Source: 'crates/lean/src/translation/core.rs' -/
 def translation.core.real (expr : translation.core.Expr) : Result Bool := do
   match expr.kind with
   | translation.core.Kind.Literal _ _ => ok true
@@ -259,7 +259,7 @@ def translation.core.real (expr : translation.core.Expr) : Result Bool := do
 partial_fixpoint
 
 /-- [verin_lean::translation::core::all_real]:
-    Source: 'crates/lean/src/translation/core.rs', lines 201:0-207:1 -/
+    Source: 'crates/lean/src/translation/core.rs' -/
 def translation.core.all_real
   (args : translation.core.Items translation.core.Expr) : Result Bool := do
   match args with
@@ -273,7 +273,7 @@ def translation.core.all_real
 partial_fixpoint
 
 /-- [verin_lean::translation::core::real_application]:
-    Source: 'crates/lean/src/translation/core.rs', lines 209:0-212:1 -/
+    Source: 'crates/lean/src/translation/core.rs' -/
 def translation.core.real_application
   («fun» : translation.core.Function) (arg : translation.core.Expr) :
   Result Bool
@@ -300,7 +300,7 @@ end
 mutual
 
 /-- [verin_lean::translation::core::values]:
-    Source: 'crates/lean/src/translation/core.rs', lines 214:0-222:1 -/
+    Source: 'crates/lean/src/translation/core.rs' -/
 def translation.core.values
   (args : translation.core.Items translation.core.Expr)
   (sort : translation.core.Sort) :
@@ -318,7 +318,7 @@ def translation.core.values
 partial_fixpoint
 
 /-- [verin_lean::translation::core::application]:
-    Source: 'crates/lean/src/translation/core.rs', lines 224:0-239:1 -/
+    Source: 'crates/lean/src/translation/core.rs' -/
 def translation.core.application
   («fun» : translation.core.Function) (argument : translation.core.Expr)
   (sort : translation.core.Sort) :
@@ -341,7 +341,7 @@ def translation.core.application
 partial_fixpoint
 
 /-- [verin_lean::translation::core::value]:
-    Source: 'crates/lean/src/translation/core.rs', lines 241:0-258:1 -/
+    Source: 'crates/lean/src/translation/core.rs' -/
 def translation.core.value
   (expr : translation.core.Expr) (sort : translation.core.Sort) :
   Result translation.core.Ast
@@ -380,7 +380,7 @@ end
 mutual
 
 /-- [verin_lean::translation::core::children]:
-    Source: 'crates/lean/src/translation/core.rs', lines 268:0-274:1 -/
+    Source: 'crates/lean/src/translation/core.rs' -/
 def translation.core.children
   (args : translation.core.Items translation.core.Expr) :
   Result (translation.core.Items translation.core.Ast)
@@ -395,7 +395,7 @@ def translation.core.children
 partial_fixpoint
 
 /-- [verin_lean::translation::core::domains]:
-    Source: 'crates/lean/src/translation/core.rs', lines 276:0-309:1 -/
+    Source: 'crates/lean/src/translation/core.rs' -/
 def translation.core.domains
   (expr : translation.core.Expr) :
   Result (translation.core.Items translation.core.Ast)
@@ -479,7 +479,7 @@ partial_fixpoint
 end
 
 /-- [verin_lean::translation::core::total]:
-    Source: 'crates/lean/src/translation/core.rs', lines 187:0-189:1 -/
+    Source: 'crates/lean/src/translation/core.rs' -/
 def translation.core.total (expr : translation.core.Expr) : Result Bool := do
   let i ← translation.core.domains expr
   match i with
@@ -490,7 +490,7 @@ def translation.core.total (expr : translation.core.Expr) : Result Bool := do
 mutual
 
 /-- [verin_lean::translation::core::condition]:
-    Source: 'crates/lean/src/translation/core.rs', lines 128:0-168:1
+    Source: 'crates/lean/src/translation/core.rs'
     Visibility: public -/
 def translation.core.condition
   (expr : translation.core.Condition) :
@@ -576,7 +576,7 @@ def translation.core.condition
 partial_fixpoint
 
 /-- [verin_lean::translation::core::conditions]:
-    Source: 'crates/lean/src/translation/core.rs', lines 170:0-185:1 -/
+    Source: 'crates/lean/src/translation/core.rs' -/
 def translation.core.conditions
   (exprs : translation.core.Items translation.core.Condition) :
   Result (Option (translation.core.Items translation.core.Ast))
@@ -602,7 +602,7 @@ partial_fixpoint
 end
 
 /-- [verin_lean::translation::core::translate]:
-    Source: 'crates/lean/src/translation/core.rs', lines 118:0-126:1
+    Source: 'crates/lean/src/translation/core.rs'
     Visibility: public -/
 def translation.core.translate
   (expr : translation.core.Expr)
