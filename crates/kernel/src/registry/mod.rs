@@ -28,6 +28,10 @@ pub struct OperationId(pub(crate) u32);
 /// An operation's implementation. Arguments arrive in declaration order.
 pub type Implementation = fn(&Ctx<'_>, &[Value]) -> Result<Value, Error>;
 
+/// Rebuilds a strict construction under the conditions lifted from its arguments.
+/// Returning `None` leaves the ordinary construction in place.
+pub type GuardRewrite = fn(&Ctx<'_>, FunctionId, &[Expr], &[Expr]) -> Result<Option<Expr>, Error>;
+
 /// Checks an operation's result independently of the code that produced it.
 pub type Checker = fn(&Ctx<'_>, &[Value], &Value) -> Result<EvidenceLevel, Error>;
 
@@ -79,6 +83,7 @@ pub enum RegistrationError {
     DuplicateDomainFacts,
     /// A second crate tried to register the application-facts hook.
     DuplicateApplicationFacts,
+    DuplicateGuardRewrite,
     DuplicateProperty {
         function: String,
         key: String,
@@ -139,6 +144,7 @@ pub struct Registry {
     fact_slots: Catalog<FactSlotDescriptor>,
     domain_facts: Option<DomainFactsHook>,
     application_facts: Option<ApplicationFactsHook>,
+    pub(crate) guard_rewrite: Option<GuardRewrite>,
     /// Numbered by property key.
     property_keys: Names,
     properties: Properties,

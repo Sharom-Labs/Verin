@@ -46,3 +46,23 @@ fn assuming_leaves_stored_facts_unchanged() {
         Ok(())
     });
 }
+
+#[test]
+fn a_new_guard_reaches_the_accumulator_without_leaking_outside_the_sum() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
+        let rx = root_of_square(ctx, x)?;
+        let ry = root_of_square(ctx, y)?;
+        let gx = relation(ctx, BuiltinFunction::GreaterOrEqual, x, int(ctx, 0));
+        let gy = relation(ctx, BuiltinFunction::GreaterOrEqual, y, int(ctx, 0));
+        let unguarded = ctx.add(rx, ry)?;
+        let partial = ctx.add(assume(ctx, rx, gx)?, ry)?;
+        assert_eq!(parts(ctx, partial).0, ctx.add(x, ry)?);
+        let result = ctx.add(partial, assume(ctx, ry, gy)?)?;
+        let expected = ctx.add(x, ctx.multiply(int(ctx, 2), y)?)?;
+        assert_eq!(result, ctx.guarded(expected, &[gx, gy])?);
+        assert_eq!(ctx.add(rx, ry)?, unguarded);
+        Ok(())
+    });
+}

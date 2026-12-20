@@ -246,3 +246,28 @@ def test_describe_reports_a_values_domain_facts_and_guard():
     assert "positive" in description
     assert str(condition) in description.split("Guards:", 1)[1]
     assert "no evidence attached" in description
+
+
+@pytest.mark.parametrize("count", [2, 4, 9])
+def test_lifted_guards_rewrite_only_the_reachable_siblings(count):
+    root = (t**2) ** Rational(1, 2)
+    unrelated = (x**2) ** Rational(1, 2)
+    guard = t >= 0
+    value = root.assume(guard) + unrelated
+    for _ in range(count - 1):
+        value += root
+    assert value == (Integer(count) * t + unrelated).assume(guard)
+    assert (root + root.assume(guard)) == (2 * root).assume(guard)
+
+
+def test_lifted_guards_stop_at_piecewise_branches():
+    from verin import Piecewise
+
+    root = (t**2) ** Rational(1, 2)
+    value = Piecewise((root, x > 0), otherwise=0)
+    combined = Integer(3).assume(t >= 0) + value
+    # Under the guard the value is right on both branches, but the guard
+    # has not entered or rewritten the held branch body.
+    assert "sqrt" in repr(combined) or repr(root) in repr(combined)
+    assert combined.substitute({t: 2, x: 1}) == 5
+    assert combined.substitute({t: 2, x: -1}) == 3

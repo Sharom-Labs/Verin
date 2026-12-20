@@ -17,6 +17,7 @@ mod decision;
 mod facts;
 mod implied;
 mod rebuild;
+mod siblings;
 
 use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdSet, NodeView, RegistrationError,
@@ -29,6 +30,7 @@ use rebuild::Rebuild;
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     decision::register(builder)?;
+    builder.guard_rewrite(siblings::rewrite)?;
     builder.operation("assume", operation)
 }
 

@@ -118,6 +118,16 @@ impl<'w> Ctx<'w> {
             &mut guards,
             &mut run,
         )?;
+        if !guards.is_empty()
+            && let Some(rebuilt) = self.rewrite_guarded_call(
+                function,
+                &properties,
+                input.arguments,
+                guards.as_slice(),
+            )?
+        {
+            return Ok((rebuilt, None));
+        }
         // Recording only: the theorems rules cite and the conditions they
         // require.
         let cited_cell: Cited;
@@ -392,14 +402,6 @@ impl<'w> Ctx<'w> {
         Ok(())
     }
 
-    fn keeps_argument_guards(&self, function: FunctionId) -> Result<bool, Error> {
-        Ok(self
-            .registered_entry(function)?
-            .descriptor
-            .properties
-            .keeps_argument_guards)
-    }
-
     fn is_scalar(&self, e: Expr) -> Result<bool, Error> {
         Ok(self.record_of(e)?.facts.bits.contains(FactBits::SCALAR))
     }
@@ -579,15 +581,12 @@ impl<'w> Ctx<'w> {
     pub fn apply(&self, head: Expr, arguments: &[Expr]) -> Result<Expr, Error> {
         let mut guards = Handles::with_capacity(0);
         let head = self.strip_guard(head, &mut guards)?;
-        if let NodeView::Function(function) = self.view(head)?
-            && self.keeps_argument_guards(function)?
-        {
+        if let NodeView::Function(function) = self.view(head)? {
             let result = self.construct(function, arguments)?;
             return self.guarded(result, guards.as_slice());
         }
         let arguments = self.strip_guards(arguments, &mut guards)?;
         let result = match self.view(head)? {
-            NodeView::Function(function) => self.construct(function, &arguments)?,
             NodeView::Operator { formula, .. } => self.apply_operator(formula, &arguments)?,
             NodeView::Lambda { arity, body } => {
                 if arity as usize != arguments.len() {

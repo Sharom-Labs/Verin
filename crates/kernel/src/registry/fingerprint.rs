@@ -73,6 +73,9 @@ impl Registry {
         }
         hasher.byte(u8::from(self.domain_facts.is_some()));
         hasher.byte(u8::from(self.application_facts.is_some()));
+        if self.guard_rewrite.is_some() {
+            hasher.byte(1);
+        }
         hasher.finish()
     }
 }
