@@ -412,10 +412,19 @@ for family, ceiling in {
     "integrate_hermite": 108,
     "overhead_expand": 1_000_000,
     "overhead_cancel": 1_000_000,
+    "factor_swinnerton_dyer": 8,
+    "solve_katsura": 6,
+    "solve_circles": 9,
+    "determinant_symbolic": 12,
+    "groebner_cyclic": 8,
+    "expand_sparse": 24,
 }.items():
     run, sizes, title = SWEEPS[family]
     step = gcd(*sizes) if family in REAL_MATRIX_SWEEPS else 1
     sizes = list(sizes)
     while sizes[-1] < ceiling:
-        sizes.append(min(ceiling, ((3 * sizes[-1] + 2 * step - 1) // (2 * step)) * step))
+        following = (sizes[-1] + 1 if family in {"factor_swinnerton_dyer", "solve_katsura", "solve_circles",
+                                               "determinant_symbolic", "groebner_cyclic"}
+                     else ((3 * sizes[-1] + 2 * step - 1) // (2 * step)) * step)
+        sizes.append(min(ceiling, following))
     SCALING_SWEEPS[family] = (run, sizes, title)
