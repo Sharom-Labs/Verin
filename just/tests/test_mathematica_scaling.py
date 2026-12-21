@@ -63,7 +63,8 @@ class Scaling(unittest.TestCase):
         with (patch('mathematica_scaling_run.kernel.measurement', return_value=nullcontext()),
               patch('mathematica_scaling_run.verin.run', return_value={'error': 'timeout after 10 s'}) as run):
             row = measure(20, item, None, Session(), Budget(60, 8), side_summary=side_summary)
-        self.assertEqual(run.call_args.kwargs['timeout'], 10)
+        self.assertGreater(run.call_args.kwargs['timeout'], 0)
+        self.assertLessEqual(run.call_args.kwargs['timeout'], 10)
         self.assertEqual(row['scaling_verin_timeout'], 10)
         self.assertEqual(row['mathematica']['seconds'], 1.1)
         self.assertFalse(row['check'])

@@ -10,7 +10,7 @@ import mathematica_kernel as kernel
 import mathematica_verin as verin
 from mathematica_checks import check_code
 from mathematica_scaling import NEAR, mathematica_points, nearest, samples, sized, target
-from mathematica_sweeps import SWEEPS
+from mathematica_sweeps import SCALING_SWEEPS
 
 CALL_LIMIT = 10.0
 PASS_LIMIT = 3600.0
@@ -21,6 +21,7 @@ class Budget:
 
     def __init__(self, limit, load):
         self.limit, self.load, self.used = limit, load, 0.0
+        self.checkpoint = None
 
     @property
     def left(self):
@@ -31,12 +32,17 @@ class Budget:
         if self.left <= 0:
             yield None
             return
-        with kernel.measurement(self.load):
-            start = time.monotonic()
-            try:
-                yield start + min(CALL_LIMIT, self.left)
-            finally:
-                self.used += time.monotonic() - start
+        start = None
+        try:
+            with kernel.measurement(self.load):
+                start = time.monotonic()
+                try:
+                    yield start + min(CALL_LIMIT, self.left)
+                finally:
+                    self.used += time.monotonic() - start
+        finally:
+            if start is not None and self.checkpoint is not None:
+                self.checkpoint()
 
 
 def next_action(rows, ladder):
@@ -49,7 +55,7 @@ def next_action(rows, ladder):
     return target(rows, ladder)
 
 
-def measure(n, item, stored, session, budget, *, side_summary, need_pair=False):
+def measure(n, item, stored, session, budget, *, side_summary, need_pair=False, executable=None):
     """Probe Mathematica before deciding whether a Verin run is needed."""
     def exchange(code):
         with budget.sample() as deadline:
@@ -85,17 +91,16 @@ def measure(n, item, stored, session, budget, *, side_summary, need_pair=False):
         if deadline is None:
             row['verin_error'] = 'measurement budget exhausted'
             return row
-        if budget.left >= CALL_LIMIT:
-            timeout = CALL_LIMIT
-        else:
-            timeout = deadline - time.monotonic()
-            if timeout <= 0:
-                row['verin_error'] = 'measurement budget exhausted'
-                return row
-        reply = verin.run(dict(item['verin'], repeats=1, warm_up=False), timeout=timeout)
+        full_call = budget.left >= CALL_LIMIT
+        timeout = deadline - time.monotonic()
+        if timeout <= 0:
+            row['verin_error'] = 'measurement budget exhausted'
+            return row
+        kwargs = {'executable': executable} if executable is not None else {}
+        reply = verin.run(dict(item['verin'], repeats=1, warm_up=False), timeout=timeout, **kwargs)
     if reply.get('error'):
         row['verin_error'] = str(reply['error'])[:300]
-        if timeout == CALL_LIMIT and row['verin_error'].startswith('timeout after'):
+        if full_call and row['verin_error'].startswith('timeout after'):
             row['scaling_verin_timeout'] = CALL_LIMIT
         return row
     floor = reply['floor_instructions']
@@ -122,7 +127,7 @@ def measure(n, item, stored, session, budget, *, side_summary, need_pair=False):
 def run(options, *, load_store, store_point, save_pass, run_record, side_summary, budget=PASS_LIMIT):
     store = load_store()
     rows = {name: sweep['rows'] for name, sweep in store.get('sweeps', {}).items()}
-    names = [n for n in SWEEPS if sized(n) and (not options.only or any(o in n for o in options.only))]
+    names = [n for n in SCALING_SWEEPS if sized(n) and (not options.only or any(o in n for o in options.only))]
     clock, record = Budget(budget, None if options.no_wait else options.load), None
     if options.resume:
         runs = store.get('scaling_passes', {})
@@ -131,18 +136,23 @@ def run(options, *, load_store, store_point, save_pass, run_record, side_summary
         run_key = max(runs)
         previous = runs[run_key]
         clock.used = previous['seconds']
+        clock.limit = min(budget, previous['cap_seconds'])
         status = previous['families'].copy()
     else:
         run_key = 'scaling-' + datetime.now(timezone.utc).strftime('%Y-%m-%dT%H%M%S.%fZ')
         status = dict.fromkeys(names, 'not visited')
 
     def checkpoint():
-        save_pass(run_key, {'seconds': clock.used, 'cap_seconds': budget, 'families': status})
+        save_pass(run_key, {'seconds': clock.used, 'cap_seconds': clock.limit, 'families': status})
 
+    clock.checkpoint = checkpoint
+    checkpoint()
     for name in names:
+        if options.resume and status.get(name, 'not visited') != 'not visited' and not status[name].startswith(('probe at ', 'budget reached')):
+            continue
         if clock.left <= 0:
             break
-        make, sizes, title = SWEEPS[name]
+        make, sizes, title = SCALING_SWEEPS[name]
         family = rows.get(name, [])
         with kernel.Session() as session:
             while clock.left > 0:
@@ -153,9 +163,11 @@ def run(options, *, load_store, store_point, save_pass, run_record, side_summary
                 if record is None:
                     # Do not hold the measurement lock during a Rust build.
                     kernel.wait_until_quiet()
-                    if not options.prebuilt:
+                    if not options.prebuilt and not options.executable:
                         verin.build()
                     record = run_record('version unavailable')
+                    if options.executable:
+                        record['verin_commit'] = options.revision
                     with clock.sample() as cutoff:
                         version = session.run('verinEmit[<|"version" -> $Version|>];', CALL_LIMIT, deadline=cutoff)
                         if version and version[-1].get('version'):
@@ -166,11 +178,11 @@ def run(options, *, load_store, store_point, save_pass, run_record, side_summary
                 old = next((r for r in family if r['n'] == n), None)
                 item = make(n)
                 need_pair = n == sizes[-1] or len(samples(family, 'seconds')) < 3
-                row = measure(n, item, old, session, clock, side_summary=side_summary, need_pair=need_pair)
+                row = measure(n, item, old, session, clock, side_summary=side_summary, need_pair=need_pair, executable=options.executable)
                 store_point(name, title, row, run_key, record)
                 family = [r for r in family if r['n'] != n] + [row]
                 status[name] = f'probe at {n}'
-                print(f'{name}[{n}] ({reason}, {clock.used:.1f}/{budget:g} s): {json.dumps(row)}', flush=True)
+                print(f'{name}[{n}] ({reason}, {clock.used:.1f}/{clock.limit:g} s): {json.dumps(row)}', flush=True)
                 math = row.get('mathematica', {}).get('seconds')
                 if row.get('mathematica_timeout') or row.get('mathematica_error'):
                     status[name] = ('budget reached during probe' if clock.left <= 0
@@ -185,6 +197,6 @@ def run(options, *, load_store, store_point, save_pass, run_record, side_summary
                 checkpoint()
         checkpoint()
     checkpoint()
-    print(f'Scaling pass used {clock.used:.1f}/{budget:g} s of measurement wall time.', flush=True)
+    print(f'Scaling pass used {clock.used:.1f}/{clock.limit:g} s of measurement wall time.', flush=True)
     for name, reason in status.items():
         print(f'  {name}: {reason}', flush=True)

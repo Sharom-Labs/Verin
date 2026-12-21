@@ -344,7 +344,10 @@ def main() -> None:
     scaling.add_argument("--load", type=float, default=8.0, help="wait above this one-minute load")
     scaling.add_argument("--no-wait", action="store_true", help="ignore load (still wait for gates)")
     scaling.add_argument("--resume", action="store_true", help="continue with the remaining budget from the latest pass")
-    scaling.add_argument("--prebuilt", action="store_true", help="use the existing release sweep example from this revision")
+    build_source = scaling.add_mutually_exclusive_group()
+    build_source.add_argument("--prebuilt", action="store_true", help="use the existing release sweep example from this revision")
+    build_source.add_argument("--executable", type=Path, help="use a pinned release sweep build")
+    scaling.add_argument("--revision", help="revision of the pinned executable (required with --executable)")
     scaling.add_argument("--store", type=Path, required=True, help="working copy of the stored sweep results")
     scaling_report = commands.add_parser("scaling-report", help="rank local slopes and crossover risk")
     scaling_report.add_argument("--store", type=Path, help="use this results file instead of the default")
@@ -382,6 +385,10 @@ def main() -> None:
         print(report(load_store()), end="")
         return
     if options.command == "scaling-pass":
+        if bool(options.executable) != bool(options.revision):
+            parser.error("--executable and --revision are required together")
+        if options.executable:
+            options.executable = options.executable.resolve(strict=True)
         from mathematica_scaling_run import run
         run(options, load_store=load_store, store_point=store_point, save_pass=save_scaling_pass,
             run_record=run_record, side_summary=side_summary)
