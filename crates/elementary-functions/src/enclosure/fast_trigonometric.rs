@@ -7,6 +7,7 @@ use verin_execution::Run;
 use super::balls::{GUARD, top, widen};
 use super::constants::pi;
 use super::fixed::{Result, bits, from_dyadic, power_of_two, shift_right, taylor_length, to_ball};
+use super::series_multiply::multiply;
 use super::trigonometric::{parameters, quadrant_integer, rotate};
 
 pub(super) fn evaluate(x: &Ball, precision: u64, run: &Run) -> Result<(Ball, Ball)> {
@@ -77,9 +78,9 @@ pub(super) fn burst_pair(t: &Integer, scale: u64, run: &Run) -> Result<(Integer,
             // components that differ from the identity. Translating by
             // an exact grid point does not enlarge the truncation bound.
             let (s, delta) = split_pair::<true>(&p, d, work, run)?;
-            let a = cos.multiply(&delta, run)?;
-            let b = sin.multiply(&s, run)?;
-            let cross = cos.add(&sin).multiply(&delta.add(&s), run)?;
+            let a = multiply(&cos, &delta, run)?;
+            let b = multiply(&sin, &s, run)?;
+            let cross = multiply(&cos.add(&sin), &delta.add(&s), run)?;
             sin = sin.add(&shift_right(&cross.subtract(&a).subtract(&b), work));
             cos = cos.add(&shift_right(&a.subtract(&b), work));
         }

@@ -24,7 +24,9 @@ class ExtractionCache(unittest.TestCase):
         package, script, self.output = cache.EXTRACTIONS[self.step]
         self.source = self.put(f'crates/{package.removeprefix("verin-")}/lib.rs', '1')
         self.kernel = self.put('crates/kernel/lib.rs', 'original kernel source')
-        self.put(self.output, 'lean\n')
+        self.lean = self.lean_text(1)
+        self.put(self.output, self.lean)
+        self.put(cache.core_manifest(self.step), 'answer\n')
         for file in (script, *cache.DRIVER_FILES):
             self.put(file, 'script')
         self.tools = {name: self.put(f'bin/{name}', name)
@@ -38,7 +40,11 @@ class ExtractionCache(unittest.TestCase):
         self.enterContext(patch.object(model.subprocess, 'run', side_effect=self.run_tool))
         # The fake tools are not git checkouts; test_toolchain covers the pin check.
         self.enterContext(patch.object(model, 'toolchain_problem', return_value=None))
-        self.lean = 'lean\n'
+
+    @staticmethod
+    def lean_text(value, extra=''):
+        return ('module\npublic import Aeneas\n@[expose] public section\nnamespace fixture\n\n'
+                f'/-- [fixture::answer] -/\ndef answer : Nat := {value}\n\n{extra}end fixture\n')
 
     def put(self, name, value):
         path = self.root / name
@@ -72,10 +78,11 @@ class ExtractionCache(unittest.TestCase):
 
     def test_source_line_shifts_leave_the_committed_model_usable(self):
         self.lean = (
-            "/-- [item]:\n"
+            "module\npublic import Aeneas\n@[expose] public section\nnamespace fixture\n\n"
+            "/-- [fixture::answer]:\n"
             "    Source: 'example.rs', lines 10:0-12:1; this code is generated "
             "from a macro invocation at: 'caller.rs', lines 14:0-14:10 -/\n"
-            "def item := 1\n"
+            "def answer := 1\n\nend fixture\n"
         )
         with patch.object(sys, 'argv', [self.step]):
             model.extract(self.step, (), lambda text: text, 'test extraction')
@@ -85,7 +92,7 @@ class ExtractionCache(unittest.TestCase):
         with patch.object(sys, 'argv', [self.step]):
             model.extract(self.step, (), lambda text: text, 'test extraction')
         self.assertEqual((self.root / self.output).read_bytes(), before)
-        self.lean = self.lean.replace('def item := 1', 'def item := 2')
+        self.lean = self.lean.replace('def answer := 1', 'def answer := 2')
         with self.assertRaisesRegex(SystemExit, 'Stale'):
             self.check(['charon', 'aeneas'], cached=False)
 
@@ -196,7 +203,7 @@ with locks.machine_lock('extract'):
                 tool.write_text('new binary', encoding='utf-8')
                 self.check(['charon', 'aeneas'])
                 self.check(['charon'])
-        self.lean = 'new lean\n'
+        self.lean = self.lean_text(2)
         self.put(self.output, self.lean)
         self.check(['charon', 'aeneas'])
 
@@ -209,10 +216,10 @@ with locks.machine_lock('extract'):
         self.check(['charon', 'aeneas'], cached=False)
 
     def test_failed_comparison_cannot_seed_a_skip(self):
-        self.lean = 'stale\n'
+        self.lean = self.lean_text(2)
         with self.assertRaisesRegex(SystemExit, 'Stale'):
             self.check(['charon', 'aeneas'])
-        self.lean = 'lean\n'
+        self.lean = self.lean_text(1)
         self.check(['charon', 'aeneas'])
         self.check(['charon'])
 
@@ -220,3 +227,36 @@ with locks.machine_lock('extract'):
         llbc = self.put('model.llbc', '{"charon_version":"future"}')
         self.assertFalse(cache.normalize_llbc(llbc))
         self.assertEqual(llbc.read_text(encoding='utf-8'), '{"charon_version":"future"}')
+
+    def test_leaf_edits_additions_and_removals_miss_both_caches(self):
+        self.lean = self.lean_text(1, '/-- [fixture::next] -/\ndef next := answer + 1\n\n')
+        with patch.object(sys, 'argv', [self.step]):
+            model.extract(self.step, (), lambda text: text, 'test extraction')
+        [leaf] = cache.leaf_paths(self.step)
+        self.check(['charon', 'aeneas'])
+        self.check(['charon'])
+        listing = subprocess.CompletedProcess([], 0, stdout=b'')
+        with (patch.object(cache.Fingerprints, '_shared', return_value=b'config'),
+              patch.object(cache.Fingerprints, '_graph'),
+              patch.object(cache.Fingerprints, '_crate_directories', return_value=[self.source.parent]),
+              patch.object(cache.subprocess, 'run', return_value=listing)):
+            fingerprints = cache.Fingerprints({})
+            original = fingerprints.of(self.step)
+            self.assertIsNotNone(original)
+        text = (self.root / leaf).read_text()
+        mutations = (
+            lambda: (self.root / leaf).unlink(),
+            lambda: self.put(leaf, text.replace('answer + 1', 'answer + 2')),
+            lambda: self.put(leaf.with_name('Surplus.lean'), text),
+        )
+        for mutate in mutations:
+            with self.subTest(mutation=mutate):
+                mutate()
+                with (patch.object(cache.Fingerprints, '_crate_directories', return_value=[self.source.parent]),
+                      patch.object(cache.subprocess, 'run', return_value=listing)):
+                    self.assertNotEqual(fingerprints.of(self.step), original)
+                with self.assertRaisesRegex(SystemExit, 'Stale generated Lean'):
+                    self.check(['charon', 'aeneas'])
+                with patch.object(sys, 'argv', [self.step]):
+                    model.extract(self.step, (), lambda text: text, 'test extraction')
+                self.check(['charon'])
