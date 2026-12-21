@@ -98,6 +98,30 @@ class CorpusTests(unittest.TestCase):
         self.assertIn('Equivalent[r,c]', proof)
         self.assertEqual(premise, '(Global`vc78==1)')
 
+    def test_reduce_compares_finite_tuples_as_a_predicate(self):
+        expr = candidate('Reduce[{x==y,y==3}, {y,x}, Reals]')
+        request = translate(expr)
+        self.assertEqual(request['operation'], 'solve')
+        self.assertEqual(request['variables'], ['vc79', 'vc78'])
+        ref, points, proof, _, _ = comparison(
+            expr, request, 'vc78 == 3 && vc79 == 3', 'solution(Tuple(), Tuple(), FiniteSet(Tuple(3, 3)))',
+        )
+        self.assertEqual(points, 'System`List[System`List[3,3]]')
+        self.assertIn('Global`vc78', ref)
+        self.assertIn('MapThread[Equal, {{Global`vc79,Global`vc78}, #}]', proof)
+        self.assertIn('Apply[ForAll, {{Global`vc79,Global`vc78}', proof)
+        self.assertIn('Element[Global`vc79, System`Reals]', proof)
+        self.assertIn('Equivalent[r, points]', proof)
+        with self.assertRaises(IncompleteAnswer):
+            comparison(expr, request, 'True', 'solution(Tuple(), Tuple(), ImageSet(x, x))')
+
+    def test_reduce_infers_variables_without_binders_and_does_not_guess_parameter_domains(self):
+        request = translate(candidate('Reduce[y==2 && x==y]'))
+        self.assertEqual(request['variables'], ['vc79', 'vc78'])
+        for source in ('Reduce[Sum[k,{k,n}]==0]', 'Reduce[x==y,x,Reals]'):
+            with self.subTest(source=source), self.assertRaises(UnsupportedOperation):
+                translate(candidate(source))
+
     def test_solve_lowers_conjoined_vector_equations_componentwise(self):
         request = translate(candidate('Solve[{2*{x,y}+{1,2}=={5,8} && z==x-y}, {x,y,z}, Reals]'))
         self.assertEqual(request['expressions'], ['(((2*vc78)+1)-5)', '(((2*vc79)+2)-8)',
@@ -192,7 +216,7 @@ class CorpusTests(unittest.TestCase):
     def test_rank_counts_real_demand_without_treating_missing_references_as_verin_gaps(self):
         inputs = [
             {'post_id': 4, 'block': 1, 'source': 'Reduce[x>1,x]'},
-            {'post_id': 7, 'block': 1, 'source': 'Reduce[x^2<4,x]'},
+            {'post_id': 7, 'block': 1, 'source': 'Reduce[x^2<4,{}]'},
             {'post_id': 8, 'block': 1, 'digest': 'a', 'source': 'Det[{{1,2},{3,4}}]'},
             {'post_id': 9, 'block': 1, 'digest': 'b', 'source': 'Det[{{0,1},{1,0}}]'},
         ]

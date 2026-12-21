@@ -83,6 +83,7 @@ def matrix_rows(node, *, allow_vector=False, element=scalar):
 RELATION = dict(zip('Equal Unequal Less Greater LessEqual GreaterEqual Element'.split(),
                     ('==', '!=', '<', '>', '<=', '>=', '∈')))
 SOLVE_RESTRICTIONS = (set(RELATION) | set(RELATION.values())) - {'Equal', '=='} | {'True', 'False'}
+SOLVE_DOMAINS = {'Complexes', 'Reals', 'Integers'}
 
 
 def is_condition(node):
@@ -161,6 +162,56 @@ def _solve_clauses(node, scalar, ordered):
         yield from ((True, f'({a}-{b})') for a, b in zip(left, right))
     else:
         raise UnsupportedOperation('vector equations require two vectors of the same length')
+
+
+def _elementary_variables(node):
+    """Free symbols only in the grammar without nested operations or binders."""
+    if node.kind == 'call' and node.name in OPERATIONS:
+        raise UnsupportedOperation('cannot infer symbol scope through nested operations')
+    if node.kind == 'symbol' and node.name not in WOLFRAM_CONSTANTS:
+        yield symbol(node)
+    for arg in node.args:
+        yield from _elementary_variables(arg)
+
+
+def _solve_request(head, args, scalar):
+    """Lower the shared fragment of Solve and Reduce to the existing solver."""
+    if not args:
+        raise UnsupportedOperation('requires a formula')
+    formula, *spec = args
+    domain = None
+    if spec and spec[-1].kind == 'symbol' and spec[-1].name in SOLVE_DOMAINS:
+        domain = spec.pop().name
+    if len(spec) == 1:
+        node = spec[0]
+        variables = list_args(node) if node.name == 'List' else (node,)
+        variables = list(map(symbol, variables))
+    elif not spec and head == 'Reduce':
+        # With no variable list Reduce solves for all variables. Infer only
+        # in the elementary grammar, where there are no binders to inspect.
+        variables = list(dict.fromkeys(_elementary_variables(formula)))
+    else:
+        raise UnsupportedOperation('requires explicit variables and an optional supported domain')
+    if not variables:
+        raise UnsupportedOperation('requires nonempty variables')
+    if head == 'Reduce' and domain in {'Reals', 'Integers'}:
+        # Do not equate Solve and Reduce on a restricted parameter domain
+        # without a comparison contract for the free parameters as well.
+        if set(_elementary_variables(formula)) - set(variables):
+            raise UnsupportedOperation('explicit-domain Reduce with free parameters is not compared')
+
+    equations, restrictions = [], []
+    ordered = set()
+    for equality, clause in _solve_clauses(formula, scalar, ordered):
+        (equations if equality else restrictions).append(clause)
+    request = dict(operation='solve', expressions=equations, variables=variables)
+    if restrictions:
+        request['restrictions'] = restrictions
+    domains = (dict.fromkeys(variables, domain) if domain in {'Reals', 'Integers'}
+               else {var: 'Reals' for var in variables if var in ordered})
+    if domains:
+        request['symbol_domains'] = domains
+    return request
 
 
 def _derivative_spec(node):
@@ -292,24 +343,8 @@ def translate_call(expr, scalar):
         request.update(operation=head.lower(), expressions=[scalar(args[0])], variables=[symbol(var)])
     elif head == 'D' and len(args) >= 2:
         request.update(_derivative_request(args, scalar))
-    elif head == 'Solve' and (len(args) == 2 or len(args) == 3 and args[2].kind == 'symbol' and args[2].name in {'Complexes', 'Reals', 'Integers'}):
-        eqs, variables = args[:2]
-        variables = list_args(variables) if variables.name == 'List' else (variables,)
-        if not variables:
-            raise UnsupportedOperation('requires explicit variables')
-        equations, restrictions = [], []
-        ordered = set()
-        for equality, clause in _solve_clauses(eqs, scalar, ordered):
-            (equations if equality else restrictions).append(clause)
-        request.update(operation='solve', expressions=equations, variables=list(map(symbol, variables)))
-        if restrictions:
-            request['restrictions'] = restrictions
-        if len(args) == 3 and args[2].name != 'Complexes':
-            request['symbol_domains'] = dict.fromkeys(request['variables'], args[2].name)
-        elif ordered:
-            domains = {var: 'Reals' for var in request['variables'] if var in ordered}
-            if domains:
-                request['symbol_domains'] = domains
+    elif head in {'Solve', 'Reduce'}:
+        request.update(_solve_request(head, args, scalar))
     elif head == 'Series' and len(args) == 2:
         spec = list_args(args[1])
         if len(spec) != 3 or spec[2].kind != 'integer':

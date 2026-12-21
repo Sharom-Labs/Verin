@@ -205,7 +205,7 @@ def compare(kernel, row, ref, executable):
 
 def comparison(expr, request, reference_text, engine_text):
     """Prepare comparison from already computed answers; no kernel access."""
-    c, guards = engine_answer(engine_text, solve=expr.name == 'Solve')
+    c, guards = engine_answer(engine_text, solve=expr.name in {'Solve', 'Reduce'})
     premise = 'True'
     if 'assumption' in request:
         node = expr.args[1]
@@ -255,6 +255,22 @@ def comparison(expr, request, reference_text, engine_text):
                  'If[ListQ[cs] && ListQ[r] && AllTrue[Join[cs,ms], '
                  '(Length[#] === n && VectorQ[#,NumericQ]) &], '
                  'Sort[Map[RootReduce,cs,{2}]] === Sort[Map[RootReduce,ms,{2}]], Indeterminate]]]')
+    elif expr.name == 'Reduce':
+        variables = ['Global`' + name for name in request['variables']]
+        symbols = '{' + ','.join(variables) + '}'
+        domains = request.get('symbol_domains', {})
+        memberships = [f'Element[Global`{var}, System`{region}]' for var, region in domains.items()]
+        domain = 'And[' + ','.join(memberships) + ']'
+        # Reduce returns a predicate, not a list of replacements. Turn the
+        # complete finite tuple set into a predicate over the same variables.
+        # Attach the quantifier after substitution: With must not rename bound
+        # variables away from the symbols in the reference or point predicate.
+        arity = len(variables)
+        proof = (f'With[{{cs = If[{arity} === 1, List /@ c, c]}}, '
+                 f'If[ListQ[cs] && AllTrue[cs, (ListQ[#] && Length[#] === {arity}) &], '
+                 f'With[{{points = Or @@ ((And @@ MapThread[Equal, {{{symbols}, #}}]) & /@ cs)}}, '
+                 f'Resolve[Apply[ForAll, {{{symbols}, Implies[{domain}, Equivalent[r, points]]}}], '
+                 'Complexes]], Indeterminate]]')
     elif request.get('condition_result'):
         proof = 'If[r === c, True, FullSimplify[Equivalent[r,c]]]'
     elif expr.name in {'Factor', 'Expand'}:
