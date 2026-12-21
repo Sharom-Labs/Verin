@@ -40,3 +40,26 @@ fresh exact-checked candidate samples at `n=100` differed by more than
 6× with instructions within 0.25%. A separate exact-checked cold A/B
 fit **2.80 → 2.47** over 50–140. Thus the instruction slope converged;
 these wall samples do not establish a reliable relative wall exponent.
+
+## Matched wall and instruction refit
+
+A second experiment timed the same four checked degrees in alternating
+control–Mathematica–candidate and candidate–Mathematica–control order.
+Each degree had five paired rounds and two timed operations per round;
+checks were run separately so a slow exact evaluation would not occupy
+or perturb the timing window. Both revisions' exact rational-point
+values agree with the original power, and the candidate passed the
+independent Mathematica check at all four degrees.
+
+| Degree | Elapsed (s), control / candidate / Mathematica | Instructions (millions), same order |
+| ---: | ---: | ---: |
+| 60 | 0.074 / 0.079 / 0.153 | 213 / 214 / 661 |
+| 80 | 0.265 / 0.218 / 0.525 | 676 / 521 / 1650 |
+| 100 | 0.534 / 0.425 / 0.868 | 1353 / 1025 / 3237 |
+| 110 | 0.743 / 0.573 / 1.218 | 1811 / 1376 / 4118 |
+| **Log–log slope** | **3.78 / 3.26 / 3.34** | **3.52 / 3.07 / 3.04** |
+
+In this matched sample the extra exponent disappeared on elapsed time
+and shrank to 0.03 on instructions. That is evidence for fixing the
+width transition, not a guarantee about elapsed time under different
+loads or an asymptotic bound.
