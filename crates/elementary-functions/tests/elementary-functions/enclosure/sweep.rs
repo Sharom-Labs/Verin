@@ -391,13 +391,19 @@ fn high_precision_exp_encloses_real_endpoints() {
 #[ignore = "slow: independent full-width sine and cosine enclosures"]
 fn wide_circular_values_enclose_independent_series() {
     with_ctx(|ctx| {
-        let bits = 8_300;
         let base = Integer::ONE.shift_left(256).add(&Integer::from_u64(43));
-        for mantissa in [&base, &base.negate()] {
-            let point = Region::real(Ball::from_dyadic(Dyadic::from_parts(
-                mantissa.clone(),
-                -255,
-            )?));
+        let wide = 20_448u64;
+        let near_one_eighth = Integer::ONE.shift_left(wide - 3).add(
+            &Integer::ONE
+                .shift_left(wide * 5 / 6)
+                .subtract(&Integer::ONE),
+        );
+        for (mantissa, exponent, bits) in [
+            (base.clone(), -255, 8_300),
+            (base.negate(), -255, 8_300),
+            (near_one_eighth.negate(), -(wide as i64), wide),
+        ] {
+            let point = Region::real(Ball::from_dyadic(Dyadic::from_parts(mantissa, exponent)?));
             for function in [Function::Sin, Function::Cos] {
                 let id = ctx.registry().function(function.name()).unwrap();
                 let actual = enclose(ctx, id, std::slice::from_ref(&point), bits)?;
@@ -726,6 +732,19 @@ fn high_precision_angle_contains_independent_bounds() {
                 assert!(contains(&actual, &Region::real(reference)));
             }
         }
+        let bits = 20_448;
+        let grid = bits + 32;
+        let (mantissa, _) = Integer::from_u64(4)
+            .shift_left(grid)
+            .divide_floor(&Integer::from_u64(11), ctx.run())?;
+        let dense = Region::real(Ball::from_dyadic(Dyadic::from_parts(
+            mantissa,
+            -(grid as i64),
+        )?));
+        let actual = enclose(ctx, unary, std::slice::from_ref(&dense), bits)?;
+        let reference = reference::inverse_tangent(&dense.real, bits + 96, ctx.run())?;
+        assert!(actual.narrower_than(bits as i64 - 8));
+        assert!(contains(&actual, &Region::real(reference)));
         Ok(())
     });
 }
