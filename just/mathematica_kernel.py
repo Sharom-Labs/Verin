@@ -144,10 +144,11 @@ def kernel_version() -> str:
     return output[0]["version"]
 
 
-def run_script(body: str, timeout: float) -> list[dict]:
+def run_script(body: str, timeout: float, *, reserved: bool = False) -> list[dict]:
     """Runs PRELUDE + body in a fresh kernel; returns the emitted objects."""
     script = PRELUDE + "\n" + body + "\nExit[0];\n"
-    wait_until_quiet()
+    if not reserved:
+        wait_until_quiet()
     with tempfile.NamedTemporaryFile("w", suffix=".wl", delete=False, encoding="utf-8") as handle:
         handle.write(script)
         path = Path(handle.name)
@@ -173,6 +174,27 @@ def run_script(body: str, timeout: float) -> list[dict]:
     if not rows:
         rows.append({"error": "no output", "stdout": output[-2000:]})
     return rows
+
+
+class ScriptSession:
+    """Fresh script-mode kernel per call; useful without an interactive kernel."""
+
+    def run(self, code, timeout, *, deadline=None):
+        if deadline is None:
+            return run_script(code, timeout)
+        remaining = min(timeout, deadline - time.monotonic())
+        if remaining <= 0:
+            return [{'error': 'measurement budget exhausted'}]
+        return run_script(code, remaining, reserved=True)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.close()
+
+    def close(self):
+        pass
 
 
 class Session:

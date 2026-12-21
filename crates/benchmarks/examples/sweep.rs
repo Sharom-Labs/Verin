@@ -200,7 +200,7 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
     // Forced inside the measured region: a deferred result is not an answer.
     let one = |e: Expr| Ok(vec![ctx.force(e)?]);
     match operation.as_str() {
-        "numeric" | "numeric_determinant" | "numeric_linear_solve" => {
+        "numeric" | "numeric_determinant" | "numeric_linear_solve" | "numeric_eigenvalues" => {
             let digits = request
                 .get("digits")
                 .and_then(Value::as_u64)
@@ -224,6 +224,23 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
                 return session.measure(|| {
                     let value = ctx.force(ctx.determinant(a, DeterminantOptions::default())?)?;
                     Ok(vec![approximate(value)?])
+                });
+            }
+            if operation == "numeric_eigenvalues" {
+                // The scaling workload uses real symmetric exact matrices.
+                // This is an exact characteristic polynomial + isolation
+                // pipeline, not an approximate matrix eigensolver.
+                let x = ctx.symbol("x", SymbolOptions::default())?;
+                return session.measure(|| {
+                    let p = ctx.force(ctx.characteristic_polynomial(
+                        a,
+                        x,
+                        CharacteristicPolynomialOptions::default(),
+                    )?)?;
+                    ctx.real_roots(p, x, RealRootsOptions::default())?
+                        .into_iter()
+                        .map(approximate)
+                        .collect()
                 });
             }
             let b = matrix(ctx, request, "right_side")?;
@@ -467,7 +484,7 @@ fn program(session: &Session<'_, '_>) -> Result<String, Error> {
     }
     if matches!(
         request["operation"].as_str(),
-        Some("numeric" | "numeric_determinant" | "numeric_linear_solve")
+        Some("numeric" | "numeric_determinant" | "numeric_linear_solve" | "numeric_eigenvalues")
     ) {
         let boxes = results
             .into_iter()
