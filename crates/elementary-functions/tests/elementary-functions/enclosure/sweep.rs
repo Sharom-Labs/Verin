@@ -367,6 +367,11 @@ fn high_precision_exp_encloses_real_endpoints() {
             (2304, short.clone(), Dyadic::ZERO),
             (8300, long.clone(), Dyadic::power_of_two(-8284)),
             (8300, long.negate(), Dyadic::ZERO),
+            (
+                8300,
+                long.multiply_by_power_of_two(-2)?.negate(),
+                Dyadic::ZERO,
+            ),
             (2304, short, Dyadic::ONE),
         ] {
             let argument = Ball::new(midpoint, &radius)?;
@@ -400,7 +405,8 @@ fn wide_circular_values_enclose_independent_series() {
         );
         for (mantissa, exponent, bits) in [
             (base.clone(), -255, 8_300),
-            (base.negate(), -255, 8_300),
+            (base.clone().negate(), -255, 8_300),
+            (base, -258, 8_300),
             (near_one_eighth.negate(), -(wide as i64), wide),
         ] {
             let point = Region::real(Ball::from_dyadic(Dyadic::from_parts(mantissa, exponent)?));

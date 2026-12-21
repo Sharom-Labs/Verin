@@ -17,6 +17,9 @@ pub(super) const THRESHOLD: u64 = 1_024;
 
 // Specialize the small split so it does not test limb widths at every node.
 const WIDE_SERIES_BITS: u64 = 8_192;
+// A single exact split accumulates a denominator much wider than the
+// output grid; use the blocked split before its final quotient dominates.
+const ODD_BLOCK_BITS: u64 = 16_384;
 
 /// On [a,b), `p/q` is the product of the ratios t_(j+1)/t_j,
 /// and `sum/q` is the sum of t_j/t_a (j=a,...,b-1).
@@ -103,9 +106,9 @@ pub(super) fn short_series(
 }
 
 /// Evaluate atan or atanh at a short positive ratio p/q <= 1/2, without
-/// rounding the input onto the working grid. The split holds exact term
-/// products; only the final division rounds. Four units cover truncation
-/// and the geometric majorant of either tail.
+/// rounding the input onto the working grid. Each split holds exact
+/// term products; at wide scales recombine rounded blocks. Four units
+/// cover the arithmetic and the geometric majorant of either tail.
 pub(super) fn short_odd_ratio(
     p: u64,
     q: u64,
@@ -118,7 +121,7 @@ pub(super) fn short_odd_ratio(
     let decay = (u128::from(q).pow(8) / u128::from(p).pow(8)).ilog2() as u64;
     let terms = (8 * (scale + 1)).div_ceil(2 * decay);
     let signed_square = (p * p) as i64 * if alternating { -1 } else { 1 };
-    if scale >= 65_536 {
+    if scale >= ODD_BLOCK_BITS {
         return blocked_odd_ratio(p, q, scale, decay, signed_square, run);
     }
     let s = series(
@@ -250,6 +253,12 @@ pub(super) fn reciprocal_square_atan(d: u64, scale: u64, run: &Run) -> Result<(I
 /// `log 2 = 2 atanh(1/3)`. For n >= 1 the tail is at most
 /// `2/(2n+1) · 3^-(2n+1)/(1-1/9) < 2^-3n`.
 pub(super) fn logarithm_of_two(scale: u64, run: &Run) -> Result<Integer> {
+    if scale >= ODD_BLOCK_BITS {
+        // Keep four bits after the factor of two. The short-ratio bound
+        // of four fine units and the final shift cost <2 units here.
+        let value = short_odd_ratio(1, 3, scale + 5, false, run)?;
+        return Ok(shift_right(&value, 4));
+    }
     let terms = scale.div_ceil(3);
     let s = series(terms, scale, |j| ((2 * j + 1) as i64, 9 * (2 * j + 3)), run)?;
     let denominator = s.q.multiply(&Integer::from_u64(3), run)?;
