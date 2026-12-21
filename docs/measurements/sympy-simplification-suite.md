@@ -101,5 +101,38 @@ strategies produce that same result without a search being needed. The
 independent check squares the proposed nonnegative answer and compares it
 with the original radicand over the exact radical relations.
 
+## Rechecked gains and gaps
+
+The literal replay produced 80,014 rows for 40,007 calls. Both engines and
+the stored reference agreed exactly on all **40,003** representable inputs
+in both modes; the four remaining strings were explicitly untranslated.
+Including those records, the ordinary and slow ranks account for **97,554**
+call/strategy rows. Reference exceptions, timeouts, unsupported input and
+inconclusive equality remain separate from checked answers. These totals
+are for the recorded local suite, not for tests that were skipped or never
+reached a simplification call.
+
+- The largest ordinary form gap was a closed matrix expression, with a
+  458-node excess in search. Reducing closed expressions in a bounded
+  multiquadratic field yields the stored matrix: entries `1/3`, `sqrt(2)`,
+  `0`, and `1/4` (nine held nodes). Principal roots are selected with exact
+  signs, and an inverse with a zero norm is never replaced.
+- In the slow capture, several mixed exponential and trigonometric
+  integration residuals, up to 292 held nodes, now reduce to one-node zero
+  values. The Euler-coordinate proof keeps the inverses' nonzero
+  conditions, including the pole at the origin in the guarded regression.
+  Other rational integration residuals still have large unclosed gaps.
+- Three new paired samples confirmed the closed nested-radical result in
+  both modes. Search took **1.60 ms** at the median, versus **250 ms** for
+  `FullSimplify` on that rerun, with seven held nodes on each side. These
+  are local wall measurements; the earlier 2.868 s Verin result was a
+  one-shot discovery measurement, not a median.
+
+The audit treats a missing probe binding, undecidable guard, or empty
+admissible probe set as inconclusive. It checks closed matrix values using
+exact algebraic comparisons entry by entry if symbolic equality times out.
+Re-ranking a saved result never retains old timing annotations after an
+updated audit disqualifies it.
+
 Capture and replay JSONL, ranks, and rechecks are local under
 `target/clock-gaps/`; the large machine-generated corpus is not checked in.
