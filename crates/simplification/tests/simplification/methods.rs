@@ -18,6 +18,35 @@ fn pythagorean_identities() {
 }
 
 #[test]
+fn squared_linear_circular_coordinates_simplify_without_search() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes"), ("y", "Complexes")]);
+        let options = SimplifyOptions {
+            strategy: SimplifyStrategy::Passes,
+            method: methods(&["trig.matching"]),
+            checked: true,
+            ..Default::default()
+        };
+        let input = parse(
+            ctx,
+            "sqrt(2*sin(x)^2/3 + (-cos(x)*sqrt(2)/2 + sqrt(6)*sin(x)/6)^2 + (sqrt(6)*sin(x)/6 + cos(x)*sqrt(2)/2)^2)",
+        );
+        let output = ctx.simplify(input, options.clone())?;
+        assert_eq!(output, parse(ctx, "1"));
+        // The value at sin(x) = 0 is not an identity when the cross
+        // coefficient is nonzero or the waves use different angles.
+        for text in [
+            "(sin(x)+cos(x))^2+sin(x)^2",
+            "(sin(x)+cos(y))^2+(sin(x)-cos(y))^2",
+        ] {
+            let input = parse(ctx, text);
+            assert_eq!(ctx.simplify(input, options.clone())?, input);
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn rearranged_and_hyperbolic_pythagorean_identities() {
     with_ctx(|ctx| {
         for (input, expected) in [("1 - sin(x)^2", "cos(x)²"), ("cosh(x)^2 - sinh(x)^2", "1")] {

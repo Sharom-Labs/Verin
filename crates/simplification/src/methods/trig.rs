@@ -20,12 +20,117 @@ pub(crate) fn matching(
         return Ok(None);
     };
     if function == BuiltinFunction::Add.id() {
+        if let Some(result) = squared_linear_waves(tools, node)? {
+            return Ok(Some(result));
+        }
         squares(tools, node, true)
     } else if function == BuiltinFunction::Multiply.id() {
         products(tools, node, true)
     } else {
         Ok(None)
     }
+}
+
+/// A quadratic in one circular coordinate may be constant, even when
+/// written as several squared linear forms. Its constant, if any, is its
+/// value at (sin, cos) = (0, 1). Propose it without distributing the input;
+/// independently certify the three coefficients before dropping the angle.
+fn squared_linear_waves(tools: &mut Tools<'_, '_>, node: Expr) -> Result<Option<Rewrite>, Error> {
+    let ctx = tools.ctx;
+    let add = BuiltinFunction::Add.id();
+    let power = BuiltinFunction::Power.id();
+    let Some(terms) = arguments_of(ctx, node, add)? else {
+        return Ok(None);
+    };
+    if !(2..=8).contains(&terms.len()) || tools.exploring {
+        return Ok(None);
+    }
+    let mut binomial = false;
+    for &term in terms {
+        let mut square = term;
+        if let Some(&[a, b]) = arguments_of(ctx, term, BuiltinFunction::Multiply.id())? {
+            if crate::rewrite::is_number(ctx, a)? {
+                square = b;
+            } else if crate::rewrite::is_number(ctx, b)? {
+                square = a;
+            }
+        }
+        let Some(&[base, exponent]) = arguments_of(ctx, square, power)? else {
+            return Ok(None);
+        };
+        if small_integer(ctx, exponent)? != Some(2) {
+            return Ok(None);
+        }
+        if let Some(&[_, _]) = arguments_of(ctx, base, add)? {
+            binomial = true;
+        }
+    }
+    if !binomial {
+        return Ok(None);
+    }
+    let Some(output) = at_circle_origin(ctx, node, &mut 96)? else {
+        return Ok(None);
+    };
+    if !crate::rewrite::is_number(ctx, output)?
+        || !verin_checking::exact_simplification(ctx, node, output)?
+    {
+        return Ok(None);
+    }
+    tools.best(node, vec![Rewrite::new(output, &[])])
+}
+
+fn at_circle_origin(
+    ctx: &verin_kernel::Ctx<'_>,
+    e: Expr,
+    left: &mut usize,
+) -> Result<Option<Expr>, Error> {
+    let Some(rest) = left.checked_sub(1) else {
+        return Ok(None);
+    };
+    *left = rest;
+    if crate::rewrite::is_number(ctx, e)? {
+        return Ok(Some(e));
+    }
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(e)?
+    else {
+        return Ok(None);
+    };
+    let b = function;
+    if (b == BuiltinFunction::Sin.id() || b == BuiltinFunction::Cos.id()) && arguments.len() == 1 {
+        return Ok(Some(integer(
+            ctx,
+            i64::from(b == BuiltinFunction::Cos.id()),
+        )?));
+    }
+    if b == BuiltinFunction::Power.id()
+        && let [base, exponent] = arguments
+    {
+        if small_integer(ctx, *exponent)? == Some(2) {
+            return at_circle_origin(ctx, *base, left)?
+                .map(|x| ctx.power(x, *exponent))
+                .transpose();
+        }
+        if *exponent == crate::rewrite::half(ctx)? && crate::rewrite::is_number(ctx, *base)? {
+            return Ok(Some(e));
+        }
+        return Ok(None);
+    }
+    if (b != BuiltinFunction::Add.id() && b != BuiltinFunction::Multiply.id())
+        || arguments.len() > 8
+    {
+        return Ok(None);
+    }
+    let mut parts = Vec::with_capacity(arguments.len());
+    for &argument in arguments {
+        let Some(part) = at_circle_origin(ctx, argument, left)? else {
+            return Ok(None);
+        };
+        parts.push(part);
+    }
+    Ok(Some(ctx.construct(function, &parts)?))
 }
 
 /// The four functions whose squares are related.
