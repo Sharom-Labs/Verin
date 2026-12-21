@@ -44,3 +44,40 @@ fn distinct_close_cuts_are_not_merged() {
         Ok(())
     });
 }
+
+#[test]
+fn rational_sign_cells_exclude_poles_and_preserve_closed_endpoints() {
+    use crate::engine::NodeView;
+
+    for (inequality, interval) in [
+        ("1/x + x^2 < 0", "Interval(-1, 0, true, true)"),
+        (
+            "1/(1 + 1/(x - 1)) >= 0 ∧ x >= 0 ∧ x <= 2",
+            "Interval(1, 2, true, false)",
+        ),
+    ] {
+        with_ctx(|ctx| {
+            declare(ctx, &[("x", "Reals")]);
+            let solution = solve_with(ctx, inequality, "x", "auto")?;
+            let symbols = ctx.solution_introduced_symbols(solution, Default::default())?;
+            let [parameter] = symbols.as_slice() else {
+                panic!(
+                    "expected one interval for {inequality}: {}",
+                    cases_text(ctx, solution)
+                );
+            };
+            let NodeView::Symbol(id) = ctx.view(*parameter)? else {
+                unreachable!()
+            };
+            assert_eq!(
+                ctx.symbol_definition(id)?.domain,
+                Some(parse(ctx, interval))
+            );
+            assert_eq!(
+                ctx.solution_general(solution, Default::default())?,
+                vec![vec![parse(ctx, "x"), *parameter]],
+            );
+            Ok(())
+        });
+    }
+}

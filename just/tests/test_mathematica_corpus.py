@@ -98,6 +98,22 @@ class CorpusTests(unittest.TestCase):
         self.assertIn('Equivalent[r,c]', proof)
         self.assertEqual(premise, '(Global`vc78==1)')
 
+    def test_reduce_compares_real_interval_predicates_with_endpoint_openness(self):
+        expr = candidate('Reduce[(1+x^3)/x<0, x, Reals]')
+        request = translate(expr)
+        self.assertTrue(request['real_solution_predicate'])
+        r, c, proof, _, _ = comparison(
+            expr, request, 'Inequality[-1, Less, vc78, Less, 0]',
+            json.dumps({'real_solution': 'Integer(-1).less_than(vc78) & vc78.less_than(0)'}),
+        )
+        self.assertEqual(r, 'System`And[System`Less[(-1),Global`vc78],System`Less[Global`vc78,0]]')
+        self.assertIn('System`Less[Global`vc78,0]', c)
+        self.assertIn('Equivalent[r,c]', proof)
+        self.assertEqual(engine_answer('Condition.true'), ('System`True', []))
+        with self.assertRaises(UnsupportedSyntax):
+            comparison(expr, request, 'Inequality[-1, Times, vc78]',
+                       json.dumps({'real_solution': 'True'}))
+
     def test_reduce_compares_finite_tuples_as_a_predicate(self):
         expr = candidate('Reduce[{x==y,y==3}, {y,x}, Reals]')
         request = translate(expr)

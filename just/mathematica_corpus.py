@@ -205,7 +205,15 @@ def compare(kernel, row, ref, executable):
 
 def comparison(expr, request, reference_text, engine_text):
     """Prepare comparison from already computed answers; no kernel access."""
-    c, guards = engine_answer(engine_text, solve=expr.name in {'Solve', 'Reduce'})
+    real_predicate = bool(request.get('real_solution_predicate') and engine_text.startswith('{'))
+    if real_predicate:
+        try:
+            engine_text = json.loads(engine_text)['real_solution']
+            if not isinstance(engine_text, str):
+                raise TypeError('expected a predicate in code form')
+        except (ValueError, KeyError, TypeError) as e:
+            raise UnsupportedSyntax('malformed real solution predicate') from e
+    c, guards = engine_answer(engine_text, solve=expr.name in {'Solve', 'Reduce'} and not real_predicate)
     premise = 'True'
     if 'assumption' in request:
         node = expr.args[1]
@@ -266,6 +274,9 @@ def comparison(expr, request, reference_text, engine_text):
         # Attach the quantifier after substitution: With must not rename bound
         # variables away from the symbols in the reference or point predicate.
         arity = len(variables)
+        if real_predicate:
+            proof = f'Resolve[Apply[ForAll, {{{symbols}, Implies[{domain}, Equivalent[r,c]]}}], Reals]'
+            return r, c, proof, premise, guard_test
         proof = (f'With[{{cs = If[{arity} === 1, List /@ c, c]}}, '
                  f'If[ListQ[cs] && AllTrue[cs, (ListQ[#] && Length[#] === {arity}) &], '
                  f'With[{{points = Or @@ ((And @@ MapThread[Equal, {{{symbols}, #}}]) & /@ cs)}}, '

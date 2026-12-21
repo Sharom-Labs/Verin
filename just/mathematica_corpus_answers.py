@@ -98,6 +98,9 @@ def render(node, depth):
             return str(node.value)
         if type(node.value) is bool:
             return 'System`True' if node.value else 'System`False'
+    if (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+            and node.value.id == 'Condition' and node.attr in {'true', 'false'}):
+        return 'System`' + node.attr.capitalize()
     if isinstance(node, (ast.Tuple, ast.List)):
         return '{' + ','.join(map(child, node.elts)) + '}'
     if isinstance(node, ast.BinOp) and type(node.op) in BINOPS:

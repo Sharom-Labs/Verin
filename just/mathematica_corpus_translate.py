@@ -211,6 +211,13 @@ def _solve_request(head, args, scalar):
                else {var: 'Reals' for var in variables if var in ordered})
     if domains:
         request['symbol_domains'] = domains
+    if head == 'Reduce' and len(variables) == 1 and domains.get(variables[0]) == 'Reals':
+        try:
+            closed = not (set(_elementary_variables(formula)) - set(variables))
+        except UnsupportedOperation:
+            closed = False
+        if closed:
+            request['real_solution_predicate'] = True
     return request
 
 

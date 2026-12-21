@@ -150,6 +150,16 @@ class Parser:
         if self.token == "[":
             self.take()
             args = self.args("]")
+            if token == 'Inequality' and not order and self.answer:
+                if len(args) < 3 or len(args) % 2 == 0 or any(
+                    op.kind != 'symbol' or op.name not in {'Less', 'LessEqual', 'Greater', 'GreaterEqual'}
+                    for op in args[1::2]
+                ):
+                    raise UnsupportedSyntax('invalid ordered comparison chain')
+                return Expr('And', 'call', tuple(
+                    Expr(op.name, 'call', (left, right))
+                    for left, op, right in zip(args[::2], args[1::2], args[2::2])
+                ))
             return Expr(token, "derivative", (Expr(str(order), "integer"), *args)) if order else Expr(token, "call", args)
         if order:
             raise UnsupportedSyntax("derivative without arguments")

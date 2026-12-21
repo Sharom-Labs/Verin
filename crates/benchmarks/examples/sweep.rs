@@ -25,6 +25,8 @@ use verin_benchmarks::session::{self, Session};
 
 #[path = "sweep/rational_point.rs"]
 mod rational_point;
+#[path = "sweep/real_solution.rs"]
+mod real_solution;
 
 thread_local! {
     static REQUEST: RefCell<Value> = const { RefCell::new(Value::Null) };
@@ -662,7 +664,16 @@ fn program(session: &Session<'_, '_>) -> Result<String, Error> {
         .get("print")
         .and_then(Value::as_bool)
         .unwrap_or(true);
-    let printed = if print {
+    let printed = if print
+        && request["real_solution_predicate"].as_bool() == Some(true)
+        && request["operation"].as_str() == Some("solve")
+        && let [solution] = results.as_slice()
+        && let [variable] = texts(&request, "variables").as_slice()
+        && request["symbol_domains"][variable].as_str() == Some("Reals")
+        && let Some(test) = real_solution::predicate(ctx, *solution, parse(ctx, variable)?)?
+    {
+        json!({"real_solution": code(ctx, test)?}).to_string()
+    } else if print {
         let values = results
             .iter()
             .map(|&e| code(ctx, e))
