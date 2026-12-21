@@ -17,6 +17,7 @@ use verin_number_theory::{Modulus, is_prime_u64, remainder_u64};
 use crate::PolynomialError;
 
 use super::super::coefficients::Integers;
+use super::super::lifting::{accumulate, reconstruct::fraction};
 use super::super::reduction::{Element, remove_content};
 use super::super::sparse::Sparse;
 use super::Basis;
@@ -108,19 +109,7 @@ impl Lift {
     }
 
     fn add(&mut self, image: &[u64], modulus: Modulus, run: &Run) -> Result<(), PolynomialError> {
-        let p = modulus.value();
-        let inverse = modulus
-            .inverse(remainder_u64(&self.modulus, p))
-            .expect("distinct primes");
-        let step = Integer::from_u64(p);
-        for (value, &residue) in self.values.iter_mut().zip(image) {
-            let delta = modulus.subtract(residue, remainder_u64(value, p));
-            if delta != 0 {
-                let digit = Integer::from_u64(modulus.multiply(delta, inverse));
-                *value = value.add(&self.modulus.multiply(&digit, run)?);
-            }
-        }
-        self.modulus.multiply_assign(&step, run)?;
+        accumulate(&mut self.values, &mut self.modulus, image, modulus, run)?;
         self.primes += 1;
         Ok(())
     }
@@ -166,7 +155,7 @@ impl Lift {
                 if tries > 8 {
                     return Ok(None);
                 }
-                let Some(q) = rational(&row[at], &self.modulus, &bound, run)? else {
+                let Some(q) = fraction(&row[at], &self.modulus, &bound, run)? else {
                     return Ok(None);
                 };
                 let d = q.denominator();
@@ -184,27 +173,6 @@ impl Lift {
         }
         Ok(Some(result))
     }
-}
-
-/// The rational `r/s` with `|r|, |s| < bound` and `r ≡ s·residue`.
-fn rational(
-    residue: &Integer,
-    modulus: &Integer,
-    bound: &Integer,
-    run: &Run,
-) -> Result<Option<Rational>, PolynomialError> {
-    let (mut r0, mut r) = (modulus.clone(), residue.clone());
-    let (mut s0, mut s) = (Integer::ZERO, Integer::ONE);
-    while &r >= bound {
-        let (q, rem) = r0.divide_floor(&r, run)?;
-        (r0, r) = (r, rem);
-        let next = s0.subtract(&q.multiply(&s, run)?);
-        (s0, s) = (s, next);
-    }
-    if s.is_zero() || &s.abs() >= bound {
-        return Ok(None);
-    }
-    Ok(Some(Rational::new(r, s, run)?))
 }
 
 /// The candidate rows as primitive integer polynomials, in the order of

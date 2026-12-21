@@ -21,6 +21,7 @@ mod convert;
 mod fglm;
 mod graded;
 mod graph;
+mod lifting;
 mod packed;
 mod pairs;
 mod reduction;

@@ -1,13 +1,13 @@
 use verin_arithmetic::Integer;
 use verin_number_theory::Modulus;
 
-pub(super) struct Field {
-    pub(super) modulus: Modulus,
+pub(in crate::groebner) struct Field {
+    pub(in crate::groebner) modulus: Modulus,
     reciprocal: u64,
 }
 
 impl Field {
-    pub(super) fn new(p: u64) -> Self {
+    pub(in crate::groebner) fn new(p: u64) -> Self {
         debug_assert!(p < 1 << 31);
         Self {
             modulus: Modulus::new(p).expect("prime"),
@@ -16,14 +16,14 @@ impl Field {
     }
 
     #[inline]
-    pub(super) fn reduce(&self, value: u64) -> u64 {
+    pub(in crate::groebner) fn reduce(&self, value: u64) -> u64 {
         let p = self.modulus.value();
         let q = ((u128::from(value) * u128::from(self.reciprocal)) >> 64) as u64;
         let r = value - q * p;
         if r < p { r } else { r - p }
     }
 
-    pub(super) fn residue(&self, value: &Integer) -> u64 {
+    pub(in crate::groebner) fn residue(&self, value: &Integer) -> u64 {
         let m = self.modulus;
         if let Some(x) = value.to_i64() {
             let r = self.reduce(x.unsigned_abs());
@@ -42,19 +42,19 @@ impl Field {
 /// the gap is small enough that two folds and one subtraction suffice
 /// for every u128 input, including sums of multiple products.
 #[derive(Clone, Copy)]
-pub(super) struct WideField {
-    pub(super) modulus: Modulus,
+pub(in crate::groebner) struct WideField {
+    pub(in crate::groebner) modulus: Modulus,
     gap: u64,
     odd_inverse: u64,
 }
 
 impl WideField {
-    pub(super) const BITS: u32 = 61;
-    pub(super) const BASE: u64 = 1 << Self::BITS;
-    pub(super) const MAX_GAP: u64 = 1 << 24;
+    pub(in crate::groebner) const BITS: u32 = 61;
+    pub(in crate::groebner) const BASE: u64 = 1 << Self::BITS;
+    pub(in crate::groebner) const MAX_GAP: u64 = 1 << 24;
     const MASK: u128 = (Self::BASE as u128) - 1;
 
-    pub(super) fn new(p: u64) -> Self {
+    pub(in crate::groebner) fn new(p: u64) -> Self {
         let gap = Self::BASE - p;
         debug_assert!(gap < Self::MAX_GAP);
         let mut odd_inverse = 1_u64;
@@ -69,7 +69,7 @@ impl WideField {
     }
 
     #[inline]
-    pub(super) fn reduce(&self, v: u128) -> u64 {
+    pub(in crate::groebner) fn reduce(&self, v: u128) -> u64 {
         let v = (v & Self::MASK) + (v >> Self::BITS) * u128::from(self.gap);
         let v = (v & Self::MASK) as u64 + ((v >> Self::BITS) as u64) * self.gap;
         if v >= self.modulus.value() {
@@ -80,16 +80,16 @@ impl WideField {
     }
 
     #[inline]
-    pub(super) fn multiply_add(&self, a: u64, b: u64, c: u64) -> u64 {
+    pub(in crate::groebner) fn multiply_add(&self, a: u64, b: u64, c: u64) -> u64 {
         self.reduce(u128::from(a) * u128::from(b) + u128::from(c))
     }
 
     #[inline]
-    pub(super) fn multiply(&self, a: u64, b: u64) -> u64 {
+    pub(in crate::groebner) fn multiply(&self, a: u64, b: u64) -> u64 {
         self.reduce(u128::from(a) * u128::from(b))
     }
 
-    pub(super) fn inverse(&self, value: u64) -> Option<u64> {
+    pub(in crate::groebner) fn inverse(&self, value: u64) -> Option<u64> {
         let p = self.modulus.value();
         let (mut a, mut b) = (p, value);
         let (mut x, mut y) = (0_u64, 1_u64);
@@ -113,7 +113,7 @@ impl WideField {
         (a == 1).then_some(x)
     }
 
-    pub(super) fn residue(&self, value: &Integer) -> u64 {
+    pub(in crate::groebner) fn residue(&self, value: &Integer) -> u64 {
         let m = self.modulus;
         if let Some(x) = value.to_i64() {
             let r = self.reduce(u128::from(x.unsigned_abs()));

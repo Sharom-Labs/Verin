@@ -8,7 +8,7 @@ use verin_arithmetic::Integer;
 use verin_execution::{Run, map_in_order};
 use verin_number_theory::extended_gcd;
 
-use super::word::WideField as Field;
+use crate::groebner::lifting::word::WideField as Field;
 use crate::PolynomialError;
 
 pub(super) struct Lift {
