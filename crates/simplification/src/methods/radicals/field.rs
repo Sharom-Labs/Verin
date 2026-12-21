@@ -2,7 +2,9 @@
 //! square root of a square-free integer; key 1 is the rational part.
 
 pub(super) mod closed;
+pub(super) mod grouped;
 pub(super) mod mixed_square;
+pub(super) mod nested;
 pub(super) mod sparse_square;
 
 use std::collections::BTreeMap;

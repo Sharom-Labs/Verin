@@ -655,6 +655,7 @@ dependencies = [
  "verin-incomplete",
  "verin-kernel",
  "verin-osr",
+ "verin-polynomials",
  "verin-rewriting",
  "verin-test-support",
 ]

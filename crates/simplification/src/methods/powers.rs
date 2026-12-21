@@ -235,6 +235,12 @@ pub(crate) fn denest(
     let (x, Some(a)) = power_parts(ctx, outer)? else {
         return Ok(None);
     };
+    if verin_checking::checkers::principal_power_composition(ctx, x, a, b)? {
+        return tools.best(
+            node,
+            vec![Rewrite::new(ctx.power(x, ctx.multiply(a, b)?)?, &[])],
+        );
+    }
     let x_sign = sign(ctx, x)?;
     let mut candidates = Vec::new();
     if x_sign.positive && sign(ctx, a)?.real {

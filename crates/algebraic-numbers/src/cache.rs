@@ -30,7 +30,7 @@ thread_local! {
 
 // Keep small root/enclosure queries on the compact isolation cache. The
 // auxiliary data pays for itself on larger factors reused across indices.
-fn use_index_cache(polynomial: &IntegerPolynomial) -> bool {
+pub(crate) fn use_index_cache(polynomial: &IntegerPolynomial) -> bool {
     polynomial.degree().is_some_and(|degree| degree >= 8)
 }
 

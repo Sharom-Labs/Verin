@@ -303,6 +303,65 @@ impl<'w> Engine<'_, 'w, '_> {
         if cost == 0 || self.methods.is_empty() || !self.room() {
             return Ok(baseline);
         }
+        if cost >= 8 && self.method_mask & (1 << method_index("radicals.denest")) != 0 {
+            let ctx = self.tools.ctx;
+            let duration = self
+                .remaining()
+                .unwrap_or(Duration::from_millis(750))
+                .min(Duration::from_millis(750));
+            let compact = ctx.with_time_budget(duration, |probe| -> Result<_, Error> {
+                let Some(candidate) =
+                    crate::methods::radicals::compact::propose(probe, baseline, cost)?
+                else {
+                    return Ok(None);
+                };
+                if self.tools.size(candidate)? < cost
+                    && verin_checking::exact_simplification(probe, baseline, candidate)?
+                {
+                    Ok(Some(candidate))
+                } else {
+                    Ok(None)
+                }
+            });
+            ctx.check()?;
+            if let Ok(Some(candidate)) = compact {
+                self.accepted = candidate;
+                self.record_winner("radicals.compact", baseline, candidate, Vec::new());
+                return Ok(candidate);
+            }
+        }
+        if cost >= 8
+            && self.tools.measure.is_default()
+            && self.method_mask & (1 << method_index("radicals.denest")) != 0
+        {
+            let ctx = self.tools.ctx;
+            let alternatives = crate::methods::radicals::grouped_fractions(ctx, baseline)?;
+            let mut best = None;
+            if !alternatives.is_empty() {
+                let old = cost.saturating_add(large_fraction_cost(ctx, baseline)?);
+                for candidate in alternatives {
+                    let size = self
+                        .tools
+                        .size(candidate)?
+                        .saturating_add(large_fraction_cost(ctx, candidate)?);
+                    if size < old && best.is_none_or(|(prev, _)| size < prev) {
+                        best = Some((size, candidate));
+                    }
+                }
+            }
+            if let Some((_, candidate)) = best
+                && self.check_candidate(baseline, candidate)?
+            {
+                self.accepted = candidate;
+                self.record_winner(
+                    "radicals.grouped_coefficients",
+                    baseline,
+                    candidate,
+                    Vec::new(),
+                );
+                return Ok(candidate);
+            }
+        }
         if matches!(cost, 2 | 3)
             && crate::methods::search::inert_powers(self.tools.ctx, input, baseline)?
         {
@@ -383,6 +442,39 @@ impl<'w> Engine<'_, 'w, '_> {
             Strategy::Portfolio => self.portfolio(baseline, &moves),
             Strategy::Passes => unreachable!(),
         }
+    }
+
+    /// On an operation-count tie, prefer one radical to two. Do this after
+    /// search, so factoring or Euler recognition still sees the original
+    /// coefficients rather than a new algebraic atom.
+    pub(super) fn finish_root_quotient(&mut self, input: Expr) -> Result<Expr, Error> {
+        if !self.tools.measure.is_default()
+            || self.method_mask & (1 << method_index("powers.combine")) == 0
+        {
+            return Ok(input);
+        }
+        let ctx = self.tools.ctx;
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(input)?
+        else {
+            return Ok(input);
+        };
+        if function != BuiltinFunction::Multiply.id() {
+            return Ok(input);
+        }
+        if let Some(output) = verin_checking::checkers::square_root_quotient(ctx, arguments)?
+            && output != input
+            && self.tools.size(output)? <= self.tools.size(input)?
+            && self.room()
+            && self.check_candidate(input, output)?
+        {
+            self.accepted = output;
+            self.record_winner("powers.root_quotient", input, output, Vec::new());
+            return Ok(output);
+        }
+        Ok(input)
     }
 
     fn saturate(&mut self, input: Expr, baseline: Expr, moves: &[Move]) -> Result<Expr, Error> {
@@ -1145,6 +1237,23 @@ impl<'w> Engine<'_, 'w, '_> {
             }
         }
     }
+}
+
+/// An exact rational with a wide denominator hides a displayed quotient.
+/// Charge its numerator/denominator structure only for the closed-field
+/// layout comparison, leaving ordinary simplify cost and small calls alone.
+fn large_fraction_cost(ctx: &Ctx<'_>, e: Expr) -> Result<u64, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Rational(q) if q.denominator().bit_length() > 64 => 2,
+        NodeView::Call { arguments, .. } => {
+            let mut size = 0;
+            for &arg in arguments {
+                size += large_fraction_cost(ctx, arg)?;
+            }
+            size
+        }
+        _ => 0,
+    })
 }
 
 struct Beam {
