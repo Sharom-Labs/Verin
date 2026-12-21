@@ -136,6 +136,8 @@ fn hyperbolic_sum_and_difference_change_to_product_coordinates() {
             ("sinh(x+y)-sinh(x-y)", "2*cosh(x)*sinh(y)"),
             ("cosh(x+y)+cosh(x-y)", "2*cosh(x)*cosh(y)"),
             ("cosh(x+y)-cosh(x-y)", "2*sinh(x)*sinh(y)"),
+            ("cosh(x+y)*cosh(x-y)-sinh(x+y)*sinh(x-y)", "cosh(2*y)"),
+            ("cosh(x+y)*cosh(x-y)+sinh(x+y)*sinh(x-y)", "cosh(2*x)"),
         ] {
             let options = SimplifyOptions {
                 method: methods(&["trig"]),

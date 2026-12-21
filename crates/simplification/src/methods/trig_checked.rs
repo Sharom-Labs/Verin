@@ -287,6 +287,7 @@ pub(super) fn simplify(
                 euler_pair(tools.ctx, a, b)?,
                 hyperbolic(tools, a, b)?,
                 super::hyperbolic::products(tools, a, b)?,
+                super::hyperbolic::addition(tools, a, b)?,
                 super::hyperbolic::tangent(tools, a, b)?,
             ];
             let mut best = None;
