@@ -32,7 +32,11 @@ fn split<const PRODUCT: bool>(a: u64, b: u64, run: &Run) -> Result<Split> {
         return Ok(Split {
             p: if PRODUCT { p } else { Integer::ZERO },
             q,
-            sum: if a.is_multiple_of(2) { sum } else { sum.negate() },
+            sum: if a.is_multiple_of(2) {
+                sum
+            } else {
+                sum.negate()
+            },
         });
     }
     run.check()?;
@@ -41,7 +45,11 @@ fn split<const PRODUCT: bool>(a: u64, b: u64, run: &Run) -> Result<Split> {
     let right = split::<PRODUCT>(middle, b, run)?;
     let sum = multiply(&left.sum, &right.q, run)?.add(&multiply(&left.p, &right.sum, run)?);
     Ok(Split {
-        p: if PRODUCT { multiply(&left.p, &right.p, run)? } else { Integer::ZERO },
+        p: if PRODUCT {
+            multiply(&left.p, &right.p, run)?
+        } else {
+            Integer::ZERO
+        },
         q: multiply(&left.q, &right.q, run)?,
         sum,
     })
