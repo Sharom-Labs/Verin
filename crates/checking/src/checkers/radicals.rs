@@ -757,3 +757,78 @@ fn closed_surd_term(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
         && rational(*base)?
         && ctx.facts(*base)?.bits.contains(FactBits::POSITIVE))
 }
+
+/// Combine a quotient of principal square roots over atomic bases of
+/// known sign: the numerator is nonnegative and the denominator positive.
+/// Atomicity prevents a sign fact on a partial expression from erasing
+/// its domain when the quotient is constructed.
+pub fn square_root_quotient(ctx: &Ctx<'_>, factors: &[Expr]) -> Result<Option<Expr>, Error> {
+    if !(2..=12).contains(&factors.len()) {
+        return Ok(None);
+    }
+    let mut numerator = None;
+    let mut denominator = None;
+    for (j, &factor) in factors.iter().enumerate() {
+        let NodeView::Call {
+            function,
+            arguments: [base, exponent],
+        } = ctx.view(factor)?
+        else {
+            continue;
+        };
+        if function != B::Power.id() {
+            continue;
+        }
+        let NodeView::Rational(q) = ctx.view(*exponent)? else {
+            continue;
+        };
+        if q.denominator().to_i64() != Some(2)
+            || !matches!(
+                ctx.view(*base)?,
+                NodeView::Integer(_)
+                    | NodeView::Rational(_)
+                    | NodeView::Symbol(_)
+                    | NodeView::Call { arguments: [], .. }
+            )
+        {
+            continue;
+        }
+        let facts = ctx.facts(*base)?;
+        if !facts.is_finite_scalar() {
+            continue;
+        }
+        match q.numerator().to_i64() {
+            Some(1) if facts.bits.contains(FactBits::NONNEGATIVE) => {
+                numerator = Some((j, *base, *exponent))
+            }
+            Some(-1) if facts.bits.contains(FactBits::POSITIVE) => denominator = Some((j, *base)),
+            _ => (),
+        }
+    }
+    let (Some((j, a, half)), Some((k, b))) = (numerator, denominator) else {
+        return Ok(None);
+    };
+    let mut rest: Vec<_> = factors
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &e)| (i != j && i != k).then_some(e))
+        .collect();
+    let minus = ctx.integer(Integer::from_i64(-1))?;
+    rest.push(ctx.power(ctx.multiply(a, ctx.power(b, minus)?)?, half)?);
+    ctx.construct_builtin(B::Multiply, &rest).map(Some)
+}
+
+pub(super) fn square_root_quotient_step(
+    ctx: &Ctx<'_>,
+    input: Expr,
+    output: Expr,
+) -> Result<bool, Error> {
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(input)?
+    else {
+        return Ok(false);
+    };
+    Ok(function == B::Multiply.id() && square_root_quotient(ctx, arguments)? == Some(output))
+}

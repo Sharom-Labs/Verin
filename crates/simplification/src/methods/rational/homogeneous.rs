@@ -186,11 +186,37 @@ pub(super) fn factor(ctx: &Ctx<'_>, terms: &[Expr]) -> Result<Option<Expr>, Erro
         }
         sum(ctx, &out)
     };
-    let divisor = build(&[(one, gcd.clone())], d)?;
+    let (left_scale, primitive) = gcd
+        .content_and_primitive_part(ctx.run())
+        .map_err(translate)?;
+    let divisor = build(&[(one, Poly::from_integer_polynomial(&primitive))], d)?;
     for (_, p) in &mut pieces {
         *p = p.divide_exact(&gcd, ctx.run()).map_err(translate)?;
     }
-    Ok(Some(ctx.multiply(divisor, build(&pieces, degree - d)?)?))
+    // Take content across coordinates, not separately: otherwise different
+    // denominators reappear in each homogeneous coefficient.
+    let all = Poly::new(
+        pieces
+            .iter()
+            .flat_map(|(_, p)| p.coefficients().iter().cloned())
+            .collect(),
+    );
+    let (right_scale, _) = all
+        .content_and_primitive_part(ctx.run())
+        .map_err(translate)?;
+    let inverse = right_scale.reciprocal()?;
+    for (_, p) in &mut pieces {
+        *p = p.scale(&inverse, ctx.run())?;
+    }
+    product(
+        ctx,
+        &[
+            ctx.rational(left_scale.multiply(&right_scale, ctx.run())?)?,
+            divisor,
+            build(&pieces, degree - d)?,
+        ],
+    )
+    .map(Some)
 }
 
 fn literal(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Rational>, Error> {

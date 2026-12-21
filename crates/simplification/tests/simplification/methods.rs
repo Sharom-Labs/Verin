@@ -867,3 +867,87 @@ fn denesting_splits_a_positive_square_over_a_quadratic_field() {
         Ok(())
     });
 }
+
+#[test]
+fn positive_denominator_stays_inside_the_principal_square_root() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("a", "NonnegativeReals"), ("b", "PositiveReals")]);
+        let input = parse(ctx, "sqrt(a)/sqrt(b)");
+        let result = ctx.simplify(
+            input,
+            SimplifyOptions {
+                checked: true,
+                strategy: SimplifyStrategy::Search,
+                ..Default::default()
+            },
+        )?;
+        assert_eq!(result, parse(ctx, "sqrt(a/b)"), "{}", text(ctx, result));
+        Ok(())
+    });
+}
+
+#[test]
+fn a_homogeneous_surd_polynomial_recovers_its_common_rational_factor() {
+    use verin::{AlgebraOperations, ExpandOptions};
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes")]);
+        let factor = parse(ctx, "2*x^2+3*pi*x-pi^2");
+        let rest = parse(
+            ctx,
+            "x^4+(1+sqrt(2))*x^3*pi+(2-sqrt(2))*x^2*pi^2+x*pi^3+pi^4",
+        );
+        let expected = ctx.multiply(factor, rest)?;
+        // Keep the monic leading term that the recognizer receives from
+        // normalized homogeneous expressions.
+        let half = parse(ctx, "1/2");
+        let expanded = ctx.expand(ctx.multiply(half, expected)?, ExpandOptions::default())?;
+        let reduced = ctx.simplify(
+            expanded,
+            SimplifyOptions {
+                checked: true,
+                method: methods(&["rational"]),
+                ..Default::default()
+            },
+        )?;
+        assert_eq!(
+            reduced,
+            ctx.multiply(half, expected)?,
+            "{}",
+            text(ctx, reduced)
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn wide_surd_coefficients_share_a_single_denominator() {
+    with_ctx(|ctx| {
+        let den = "1000000000000000000000000000000";
+        let expanded = parse(
+            ctx,
+            &format!("173/{den}+67*sqrt(2)/{den}+93*sqrt(3)/{den}+129*sqrt(6)/{den}"),
+        );
+        let result = ctx.simplify(
+            expanded,
+            SimplifyOptions {
+                strategy: SimplifyStrategy::Search,
+                checked: true,
+                ..Default::default()
+            },
+        )?;
+        // More than one coordinate partition is valid. Require common
+        // denominator and exact equality, not a specific radical grouping.
+        assert!(
+            verin_checking::checkers::exact_simplification(ctx, expanded, result)?,
+            "{}",
+            text(ctx, result)
+        );
+        assert_eq!(
+            text(ctx, result).matches(den).count(),
+            1,
+            "{}",
+            text(ctx, result)
+        );
+        Ok(())
+    });
+}

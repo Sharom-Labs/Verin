@@ -32,9 +32,10 @@ pub(crate) fn grouped_fractions(ctx: &Ctx<'_>, input: Expr) -> Result<Vec<Expr>,
         return Ok(Vec::new());
     }
     for &e in terms {
-        let c = factor_slice(ctx, &e)?[0];
-        if matches!(ctx.view(c)?, NodeView::Rational(q) if q.denominator().bit_length() > 64) {
-            return field::grouped::candidates(ctx, input, true);
+        for &c in factor_slice(ctx, &e)? {
+            if matches!(ctx.view(c)?, NodeView::Rational(q) if q.denominator().bit_length() > 64) {
+                return field::grouped::candidates(ctx, input, true);
+            }
         }
     }
     Ok(Vec::new())

@@ -444,6 +444,39 @@ impl<'w> Engine<'_, 'w, '_> {
         }
     }
 
+    /// On an operation-count tie, prefer one radical to two. Do this after
+    /// search, so factoring or Euler recognition still sees the original
+    /// coefficients rather than a new algebraic atom.
+    pub(super) fn finish_root_quotient(&mut self, input: Expr) -> Result<Expr, Error> {
+        if !self.tools.measure.is_default()
+            || self.method_mask & (1 << method_index("powers.combine")) == 0
+        {
+            return Ok(input);
+        }
+        let ctx = self.tools.ctx;
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(input)?
+        else {
+            return Ok(input);
+        };
+        if function != BuiltinFunction::Multiply.id() {
+            return Ok(input);
+        }
+        if let Some(output) = verin_checking::checkers::square_root_quotient(ctx, arguments)?
+            && output != input
+            && self.tools.size(output)? <= self.tools.size(input)?
+            && self.room()
+            && self.check_candidate(input, output)?
+        {
+            self.accepted = output;
+            self.record_winner("powers.root_quotient", input, output, Vec::new());
+            return Ok(output);
+        }
+        Ok(input)
+    }
+
     fn saturate(&mut self, input: Expr, baseline: Expr, moves: &[Move]) -> Result<Expr, Error> {
         let ctx = self.tools.ctx;
         let needs_base = moves.iter().copied().any(Move::needs_argument_head);

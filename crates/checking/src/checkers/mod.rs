@@ -276,6 +276,7 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
             }
             NodeView::Call { function, .. } if function == BuiltinFunction::Power.id() => {
                 radicals::principal_composition(ctx, expression, result)?
+                    || radicals::square_root_quotient_step(ctx, expression, result)?
                     || radicals::inverse_nested_square(ctx, expression, result)?
                     || radicals::factored_root(ctx, expression, result)?
                     || roots::minimal::simplify_to_root(ctx, expression, result)?
@@ -283,6 +284,7 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
             }
             NodeView::Call { function, .. } if function == BuiltinFunction::Multiply.id() => {
                 radicals::grouped_field(ctx, expression, result)?
+                    || radicals::square_root_quotient_step(ctx, expression, result)?
             }
             NodeView::Call { function, .. } if has_name(ctx, function, "root") => {
                 roots::minimal::simplify_to_root(ctx, expression, result)?
@@ -295,6 +297,8 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
         }
         || special_identity(ctx, expression, result)?)
 }
+
+pub use radicals::square_root_quotient;
 
 /// For finite scalars, raising to a positive rational power at most one
 /// does not wind the principal argument across its branch cut. Subsequent
