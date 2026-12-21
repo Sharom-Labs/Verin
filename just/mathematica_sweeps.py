@@ -87,12 +87,22 @@ def factor_multivariate(n):
     )
 
 
+def apart_univariate(n):
+    # Split, monic denominators exercise decomposition rather than finding
+    # unknown roots. The original expression is the same on both sides.
+    denominator = "*".join(f"(x - {k})" for k in range(1, n + 1))
+    source = f"(x**2 + 1)/({denominator})"
+    return dict(
+        verin={"operation": "apart", "expressions": [source], "variables": ["x"]},
+        setup=_set("f", source), body="Apart[f, x]", check="partial_fractions",
+    )
+
+
 def gcd_univariate(n):
     rng = Random(2000 + n)
     g, a, b = random_dense(rng, n), random_dense(rng, n), random_dense(rng, n)
     f1, f2 = univariate(multiply(g, a)), univariate(multiply(g, b))
-    # Keep the existing x coordinate without scaling by denominators of
-    # unused variables in the exact fingerprint.
+    # Retain the stored sweep's coordinate, without unrelated variables.
     at = {"x": XYZ["x"]}
     return dict(
         verin={"operation": "gcd", "expressions": [f1, f2], "print": False, "point": at},
@@ -276,6 +286,7 @@ SWEEPS = {
     "factor_univariate": (factor_univariate, [10, 20, 40, 80, 120, 160, 240, 320], "factor a product of three random dense integer polynomials of degrees n, n, n/2"),
     "factor_swinnerton_dyer": (factor_swinnerton_dyer, [2, 3, 4, 5, 6, 7], "factor the Swinnerton-Dyer polynomial S_n (degree 2^n, irreducible)"),
     "factor_multivariate": (factor_multivariate, [2, 3, 4, 5, 6, 8, 10, 12, 14], "factor expand(((1+x+y+z)^n+1)((1+x+y+z)^n+2))"),
+    "apart_univariate": (apart_univariate, [8, 16, 32, 64, 96, 128], "apart"),
     "gcd_univariate": (gcd_univariate, [50, 100, 200, 400, 800, 1600, 3200], "gcd(g*a, g*b), g, a, b random dense of degree n"),
     "gcd_multivariate": (gcd_multivariate, [2, 4, 6, 8, 10, 12, 16, 20, 25], "gcd(expand(g(g+1)), expand(g(g+2))), g=(1+x+y+z)^n+1"),
     "groebner_cyclic": (groebner_cyclic, [4, 5, 6, 7], "Groebner basis of cyclic-n, graded reverse lexicographic"),

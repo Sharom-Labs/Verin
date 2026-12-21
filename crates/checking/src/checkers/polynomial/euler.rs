@@ -2,6 +2,8 @@
 //! rule is called: in a recorded step the input call is not even canonical.
 
 pub(in crate::checkers) mod derivative;
+mod morrie;
+mod zero;
 
 use verin_arithmetic::{ArithmeticError, Rational};
 use verin_kernel::{
@@ -440,6 +442,91 @@ impl Coordinates {
     }
 }
 
+/// The formal Euler coordinates of a literal radian angle can have zeros
+/// at points which do not represent that angle. On a closed expression,
+/// prove definedness before checking equality on the common domain, rather
+/// than proving that the same rational functions have identical poles on
+/// the *whole* coordinate space.
+fn closed_total(ctx: &Ctx<'_>, input: Input<'_>, left: &mut usize) -> Result<bool, Error> {
+    if *left == 0 {
+        return Ok(false);
+    }
+    *left -= 1;
+    Ok(match input.view(ctx)? {
+        NodeView::Integer(_) | NodeView::Rational(_) => true,
+        NodeView::Call {
+            function,
+            arguments,
+        } if [B::Add.id(), B::Multiply.id()].contains(&function) => {
+            for &arg in arguments {
+                if !closed_total(ctx, Input::Expr(arg), left)? {
+                    return Ok(false);
+                }
+            }
+            true
+        }
+        NodeView::Call {
+            function,
+            arguments: &[angle],
+        } if [B::Sin.id(), B::Cos.id(), B::Tan.id()].contains(&function) => {
+            // Cosine has no zero at any rational number (π is irrational).
+            rational_nonzero(ctx, angle)?.is_some()
+        }
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == B::Power.id() => match reading::integer_exponent(ctx, arguments)? {
+            Some(n) if n > 0 => closed_total(ctx, Input::Expr(arguments[0]), left)?,
+            Some(n) if n < 0 => closed_nonzero(ctx, arguments[0], left)?,
+            _ => false,
+        },
+        _ => false,
+    })
+}
+
+fn rational_nonzero(ctx: &Ctx<'_>, e: Expr) -> Result<Option<bool>, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Integer(z) => Some(!z.is_zero()),
+        NodeView::Rational(q) => Some(!q.is_zero()),
+        _ => None,
+    })
+}
+
+fn closed_nonzero(ctx: &Ctx<'_>, e: Expr, left: &mut usize) -> Result<bool, Error> {
+    if *left == 0 {
+        return Ok(false);
+    }
+    *left -= 1;
+    if let Some(nonzero) = rational_nonzero(ctx, e)? {
+        return Ok(nonzero);
+    }
+    match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments: &[angle],
+        } if function == B::Cos.id() => Ok(rational_nonzero(ctx, angle)?.is_some()),
+        NodeView::Call {
+            function,
+            arguments: &[angle],
+        } if function == B::Sin.id() => {
+            // The only rational zero of sine is 0.
+            Ok(rational_nonzero(ctx, angle)? == Some(true))
+        }
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == B::Multiply.id() => {
+            for &arg in arguments {
+                if !closed_nonzero(ctx, arg, left)? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
+        _ => Ok(false),
+    }
+}
+
 fn exact(
     ctx: &Ctx<'_>,
     left: Input<'_>,
@@ -455,20 +542,42 @@ fn exact(
     if !c.waves {
         return Ok(false);
     }
-    match euler::proves(
-        3 * (c.symbols.len() + 1),
-        &Gaussian::from_i64(c.denominator),
-        &l,
-        &r,
-        ctx.run(),
-    ) {
+    let width = 3 * (c.symbols.len() + 1);
+    let d = Gaussian::from_i64(c.denominator);
+    let mut remaining = MAX_NODES;
+    let verdict = if let Side::Value(term) = &l
+        && c.symbols.is_empty()
+        && lg.is_empty()
+        && rg.is_empty()
+        && closed_total(ctx, left, &mut remaining)?
+        && closed_total(ctx, right, &mut remaining)?
+    {
+        euler::agrees(width, &d, term, &r, ctx.run())
+    } else {
+        euler::proves(width, &d, &l, &r, ctx.run())
+    };
+    match verdict {
         Ok(answer) => Ok(answer),
         Err(ArithmeticError::Interrupted(i)) => Err(i.into()),
         Err(_) => Ok(false),
     }
 }
 
+pub(in crate::checkers) fn zero_identity(
+    ctx: &Ctx<'_>,
+    left: Expr,
+    right: Expr,
+) -> Result<bool, Error> {
+    match zero::shortcut(ctx, left, right)? {
+        Some(answer) => Ok(answer),
+        None => identity(ctx, left, right),
+    }
+}
+
 pub(in crate::checkers) fn identity(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<bool, Error> {
+    if morrie::identity(ctx, left, right)? {
+        return Ok(true);
+    }
     let (l, lg) = split(ctx, left)?;
     let (r, rg) = split(ctx, right)?;
     exact(ctx, Input::Expr(l), Input::Expr(r), &lg, &rg)

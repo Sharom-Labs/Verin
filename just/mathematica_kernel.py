@@ -236,8 +236,12 @@ class Session:
     def _exchange(self, line: str, timeout: float) -> list[dict]:
         import queue
 
-        self.process.stdin.write(f"({line}); WriteString[\"stdout\", \"\\n@@DONE\\n\"];\n")
-        self.process.stdin.flush()
+        try:
+            self.process.stdin.write(f"({line}); WriteString[\"stdout\", \"\\n@@DONE\\n\"];\n")
+            self.process.stdin.flush()
+        except BrokenPipeError:
+            self.close()
+            return [{"error": "kernel exited"}]
         rows, deadline = [], time.monotonic() + timeout
         while True:
             try:

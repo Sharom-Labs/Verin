@@ -64,6 +64,23 @@ simplify_cases! {
 }
 
 #[test]
+fn cosine_doubling_ladders_check_endpoints_and_do_not_add_a_symbolic_pole() {
+    with_ctx(|ctx| {
+        let input = parse(ctx, "cos(6)*cos(3/2)*cos(3)", false)?;
+        let correct = parse(ctx, "sin(12)/(8*sin(3/2))", false)?;
+        let wrong = parse(ctx, "sin(6)/(8*sin(3/2))", false)?;
+        assert!(verin_checking::exact_simplification(ctx, input, correct)?);
+        assert!(!verin_checking::exact_simplification(ctx, input, wrong)?);
+        let input = parse(ctx, "cos(x)*cos(2*x)", false)?;
+        let with_pole = parse(ctx, "sin(4*x)/(4*sin(x))", false)?;
+        assert!(!verin_checking::exact_simplification(
+            ctx, input, with_pole
+        )?);
+        Ok(())
+    });
+}
+
+#[test]
 fn inverse_haversine_has_its_principal_branch_definition() {
     with_ctx(|ctx| {
         let expression = parse(ctx, "inverse_haversine(x)", false)?;

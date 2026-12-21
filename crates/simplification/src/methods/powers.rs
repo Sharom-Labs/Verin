@@ -1,10 +1,11 @@
 //! `powers.combine` and `powers.denest`, each only where it is valid.
 
-use verin_kernel::{BuiltinFunction, Error, Expr, NodeView, Rational};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Rational};
 
 use super::Tools;
 use crate::rewrite::{
-    Rewrite, argument_of, arguments_of, power_parts, product, sign, small_integer, sum, terms,
+    Rewrite, argument_of, arguments_of, half, integer, is_number, power_parts, product, sign,
+    small_integer, sum, terms,
 };
 
 /// In a product: `exp(a)^m·exp(b)^n` to `exp(m·a + n·b)` for integers
@@ -57,6 +58,9 @@ pub(crate) fn combine(
             &["Verin.Rules.simplifyExpAdd"],
         ));
     }
+    if let Some(rewrite) = proportional_square_roots(ctx, parts)? {
+        candidates.push(rewrite);
+    }
     // A common exponent over nonnegative real bases.
     for (i, &first) in parts.iter().enumerate() {
         super::checkpoint(ctx, i)?;
@@ -102,6 +106,64 @@ pub(crate) fn combine(
         }
     }
     tools.best(node, candidates)
+}
+
+/// `sqrt(A) sqrt(B) = sqrt(c) A` when `B = c A`, `c > 0`, and
+/// `A >= 0`. Recognize proportional binomials without expanding their
+/// product (which duplicates both summands and can trigger a factor search).
+fn proportional_square_roots(ctx: &Ctx<'_>, parts: &[Expr]) -> Result<Option<Rewrite>, Error> {
+    if !(2..=8).contains(&parts.len()) {
+        return Ok(None);
+    }
+    let half = half(ctx)?;
+    let mut roots = Vec::new();
+    for (i, &part) in parts.iter().enumerate() {
+        let (base, exponent) = power_parts(ctx, part)?;
+        if exponent == Some(half)
+            && let Some(&[a, b]) = arguments_of(ctx, base, BuiltinFunction::Add.id())?
+            && is_number(ctx, a)?
+            && sign(ctx, a)?.positive
+            && ctx.facts(base)?.is_finite_scalar()
+            && sign(ctx, base)?.nonnegative
+        {
+            roots.push((i, base, a, b));
+        }
+    }
+    if roots.len() < 2 {
+        return Ok(None);
+    }
+    let minus = integer(ctx, -1)?;
+    for (position, &(i, base, a, b)) in roots.iter().enumerate() {
+        for &(j, other, c, d) in &roots[position + 1..] {
+            // Prefer an integral scale over its reciprocal when possible.
+            for (u, v, a, b, c, d) in [(base, other, a, b, c, d), (other, base, c, d, a, b)] {
+                let scale = ctx.multiply(c, ctx.power(a, minus)?)?;
+                if !matches!(ctx.view(scale)?, NodeView::Integer(_)) || ctx.multiply(scale, b)? != d
+                {
+                    continue;
+                }
+                let mut out = parts.to_vec();
+                out[i] = u;
+                out[j] = ctx.power(scale, half)?;
+                let zero = integer(ctx, 0)?;
+                return Ok(Some(
+                    Rewrite::new(
+                        product(ctx, &out)?,
+                        &[
+                            "Verin.Rules.simplifyScalarDistribute",
+                            "Verin.Rules.simplifyMultiplyPower",
+                            "Verin.Rules.simplifySquareRootSquare",
+                        ],
+                    )
+                    .with_conditions(vec![
+                        crate::rewrite::relation(ctx, BuiltinFunction::GreaterOrEqual, u, zero)?,
+                        crate::rewrite::relation(ctx, BuiltinFunction::GreaterOrEqual, v, zero)?,
+                    ]),
+                ));
+            }
+        }
+    }
+    Ok(None)
 }
 
 /// `(x^a)^b` to `x^(a·b)` for a positive real `x` and a real `a`, and

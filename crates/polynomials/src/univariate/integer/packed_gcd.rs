@@ -7,7 +7,7 @@ use verin_execution::Run;
 use verin_number_theory::{Modulus, remainder_u64};
 
 use super::IntegerPolynomial;
-use crate::PolynomialError;
+use crate::{ModularPolynomial, PolynomialError};
 
 pub(super) type Gcd = (IntegerPolynomial, IntegerPolynomial, IntegerPolynomial);
 
@@ -29,11 +29,7 @@ pub(super) fn try_gcd(
         .max()
         .unwrap_or(0);
     let bits = height as usize + 2;
-    // Keep wide packed divisions and the quadratic modular image bounded
-    // separately. In the extra range, dense low-height inputs can avoid
-    // both a large-prime image and coefficient-by-coefficient division.
-    let packed_limit = if long <= 50_000 { 1_000_000 } else { 260_000 };
-    if bits > 28 || long.saturating_mul(bits) > packed_limit {
+    if bits > 28 {
         return Ok(None);
     }
     run.check()?;
@@ -43,6 +39,13 @@ pub(super) fn try_gcd(
     if remainder_u64(&leading_a, PRIME as u64) == 0 || remainder_u64(&leading_b, PRIME as u64) == 0
     {
         return Ok(None);
+    }
+    // Within the packed bound, the fused small-prime image and wide exact
+    // divisions are cheaper. Outside it, use half-GCD and certify the
+    // reconstructed cofactors directly, without growing the packed slots.
+    let packed_limit = if long <= 50_000 { 1_000_000 } else { 260_000 };
+    if long.saturating_mul(bits) > packed_limit {
+        return reconstruct_with_cofactors(a, b, modulus, run);
     }
     let make_image = |p: &IntegerPolynomial| {
         p.coefficients()
@@ -126,6 +129,51 @@ pub(super) fn try_gcd(
         return Ok(None);
     };
     Ok(Some((g, left, right)))
+}
+
+/// Recover small cofactors from the same prime image rather than
+/// performing long exact divisions of the dense integer inputs. A
+/// coincidental reconstruction or unlucky prime fails the product
+/// checks and falls back to CRT. The degree of the image bounds the
+/// true gcd degree because the prime preserves both input degrees.
+fn reconstruct_with_cofactors(
+    a: &IntegerPolynomial,
+    b: &IntegerPolynomial,
+    modulus: Modulus,
+    run: &Run,
+) -> Result<Option<Gcd>, PolynomialError> {
+    let aa = ModularPolynomial::from_integer_polynomial(a, modulus);
+    let bb = ModularPolynomial::from_integer_polynomial(b, modulus);
+    let (g, left, right) = aa.gcd(&bb, run)?;
+    if g.degree() == Some(0) {
+        return Ok(Some((
+            IntegerPolynomial::constant(Integer::ONE),
+            a.clone(),
+            b.clone(),
+        )));
+    }
+    let gamma = a.leading_coefficient().gcd(&b.leading_coefficient(), run)?;
+    let candidate = g
+        .scale(remainder_u64(&gamma, modulus.value()))
+        .to_symmetric_integer_polynomial()
+        .primitive_part(run)?;
+    let candidate = if candidate.leading_coefficient().is_negative() {
+        candidate.negate()
+    } else {
+        candidate
+    };
+    let inverse = modulus
+        .inverse(remainder_u64(
+            &candidate.leading_coefficient(),
+            modulus.value(),
+        ))
+        .ok_or(PolynomialError::NotInvertible)?;
+    let left = left.scale(inverse).to_symmetric_integer_polynomial();
+    let right = right.scale(inverse).to_symmetric_integer_polynomial();
+    if candidate.multiply(&left, run)? != *a || candidate.multiply(&right, run)? != *b {
+        return Ok(None);
+    }
+    Ok(Some((candidate, left, right)))
 }
 
 fn coefficient_bits(p: &IntegerPolynomial) -> usize {

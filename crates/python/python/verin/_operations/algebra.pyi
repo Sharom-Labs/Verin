@@ -26,6 +26,11 @@ class _TogetherCall(Protocol):
     def lazy(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]: ...
 
 
+class _ApartCall(Protocol):
+    def __call__(self, variable: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+    def lazy(self, variable: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]: ...
+
+
 class _DiscriminantCall(Protocol):
     def __call__(self, variable: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
     def lazy(self, variable: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]: ...
@@ -56,6 +61,7 @@ class AlgebraMethods:
     factor: _FactorCall
     cancel: _CancelCall
     together: _TogetherCall
+    apart: _ApartCall
     discriminant: _DiscriminantCall
     def degree(self, variables: list[Expression] | Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> int | Expression: ...
     reduce: _ReduceCall

@@ -194,6 +194,11 @@ If[!TrueQ[reference], ok = False; detail = "Mathematica did not return the expec
                 valid += " && Dimensions[c] === Dimensions[m]"
             return (f"c = ToExpression[{_quote(c)}]; ok = TrueQ[{valid}]; "
                     'detail = If[ok, "same exact result", "different exact results"];')
+        if kind == "partial_fractions":
+            # On the split linear ladder, canonical expressions agree term
+            # for term; an equivalent but undecomposed rational function fails.
+            return (f"c = ToExpression[{_quote(c)}]; ok = SameQ[r, c]; "
+                    'detail = If[ok, "identical partial fractions", "different partial fractions"];')
         if kind == "factors":
             return (f"c = ToExpression[{_quote(c)}]; "
                     "degT[b_] := Exponent[Expand[b /. Thread[Variables[b] -> tt*Variables[b]]], tt]; "

@@ -203,6 +203,31 @@ pub const OPERATIONS: &[Operation] = &[
         documentation: "Returns this expression as one fraction over the least common denominator of its terms.",
     },
     Operation {
+        name: "apart",
+        area: Area::Algebra,
+        style: CallStyle::Method,
+        parameters: &[
+            Parameter::required(
+                "expression",
+                Type::Expression,
+                "A rational function with rational coefficients.",
+            ),
+            Parameter::required("variable", Type::Expression, "The indeterminate."),
+        ],
+        result: Type::Expression,
+        lazy: LazyForm::Yes,
+        cacheable: true,
+        claim: Claim::Kind {
+            kind: "equivalence",
+            statement: EQUAL_WHERE_DEFINED,
+        },
+        certificate: Certification::Kind {
+            kind: "expansion",
+            checker: "polynomial_identity",
+        },
+        documentation: "Returns this rational function as a polynomial plus partial fractions over the rational numbers. A guard keeps each cancelled pole excluded.",
+    },
+    Operation {
         name: "gcd",
         area: Area::Algebra,
         style: CallStyle::Function,

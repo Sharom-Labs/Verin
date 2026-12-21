@@ -87,6 +87,17 @@ pub(crate) const CHECKS: Checks = Checks {
             Some(check_subresultants),
         ),
         ("together", POLYNOMIAL_IDENTITY, Some(check_together)),
+        (
+            "apart",
+            POLYNOMIAL_IDENTITY,
+            Some(|ctx, inputs, output| {
+                let ([Value::Expr(input), Value::Expr(_)], Value::Expr(result)) = (inputs, output)
+                else {
+                    return Ok(EvidenceLevel::Unsupported);
+                };
+                identity(ctx, *input, *result, || claim(ctx, "apart", inputs, output))
+            }),
+        ),
     ],
     certificates: &[
         (

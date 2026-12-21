@@ -40,8 +40,7 @@ def build() -> None:
     )
 
 
-def run(request: dict, timeout: float, executable: Path = EXECUTABLE) -> dict:
-    """Runs one request; returns the sweep example's JSON (or an error)."""
+def _invoke(request: dict | list[dict], timeout: float, executable: Path) -> dict | list[dict]:
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as handle:
         json.dump(request, handle)
         path = handle.name
@@ -61,6 +60,20 @@ def run(request: dict, timeout: float, executable: Path = EXECUTABLE) -> dict:
         return json.loads(completed.stdout.strip().splitlines()[-1])
     except (ValueError, IndexError):
         return {"error": f"no sweep JSON: {completed.stdout[-300:]} {completed.stderr[-300:]}"}
+
+
+def run(request: dict, timeout: float, executable: Path = EXECUTABLE) -> dict:
+    """Run one request and return the sweep example's JSON or an error."""
+    result = _invoke(request, timeout, executable)
+    return result if isinstance(result, dict) else {"error": "expected one sweep result"}
+
+
+def run_many(requests: list[dict], timeout: float, executable: Path = EXECUTABLE) -> list[dict] | None:
+    """Return complete ordered results, or None so the caller can retry singly."""
+    result = _invoke(requests, timeout, executable)
+    if isinstance(result, list) and len(result) == len(requests) and all(isinstance(r, dict) for r in result):
+        return result
+    return None
 
 
 def _skip_group(text: str, start: int) -> int:

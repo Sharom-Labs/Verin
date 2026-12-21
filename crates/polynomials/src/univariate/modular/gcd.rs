@@ -2,7 +2,7 @@
 
 use verin_execution::Run;
 
-use super::ModularPolynomial;
+use super::{ModularPolynomial, fast};
 use crate::PolynomialError;
 
 // Inverse 0 is the sentinel for nonunits, including for composite moduli.
@@ -46,8 +46,11 @@ impl ModularPolynomial {
         if gcd.is_zero() {
             return Ok((gcd.clone(), gcd.clone(), gcd));
         }
-        let left = self.divide_exact(&gcd, run)?;
-        let right = other.divide_exact(&gcd, run)?;
+        let (left, left_remainder) = fast::divide(self, &gcd, run)?;
+        let (right, right_remainder) = fast::divide(other, &gcd, run)?;
+        if !left_remainder.is_zero() || !right_remainder.is_zero() {
+            return Err(PolynomialError::NotDivisible);
+        }
         Ok((gcd, left, right))
     }
 
@@ -58,6 +61,12 @@ impl ModularPolynomial {
         run: &Run,
     ) -> Result<ModularPolynomial, PolynomialError> {
         self.check_modulus(other)?;
+        if self.coefficients().len().max(other.coefficients().len()) > fast::GCD_CUTOFF
+            && self.modulus.value() > 1
+            && verin_number_theory::is_prime_u64(self.modulus.value())
+        {
+            return fast::gcd(self, other, run);
+        }
         if self.modulus.value() <= (1 << 26)
             && self.coefficients().len().max(other.coefficients().len()) <= 4096
         {

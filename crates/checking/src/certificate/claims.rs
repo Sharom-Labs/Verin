@@ -22,6 +22,7 @@ pub fn claim(
             [Value::Expr(expression)],
             Value::Expr(result),
         )
+        | ("apart", [Value::Expr(expression), Value::Expr(_)], Value::Expr(result))
         | ("simplify", [Value::Expr(expression), ..], Value::Expr(result)) => {
             equal(*expression, *result)
         }

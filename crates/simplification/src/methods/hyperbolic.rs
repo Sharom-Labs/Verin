@@ -99,6 +99,60 @@ pub(super) fn products(tools: &Tools<'_, '_>, a: Expr, b: Expr) -> Result<Option
     Ok(None)
 }
 
+/// Contract matched cosh/sinh products to the sum or difference angle.
+/// Matching the argument pair before combining angles also works off the
+/// real axis, without introducing tangent denominators or branch choices.
+pub(super) fn addition(tools: &Tools<'_, '_>, a: Expr, b: Expr) -> Result<Option<Expr>, Error> {
+    let (Some(cosh), Some(sinh)) = (tools.cosh, tools.sinh) else {
+        return Ok(None);
+    };
+    let ctx = tools.ctx;
+    let wave_pair = |e, head| -> Result<Option<_>, Error> {
+        let factors = factor_slice(ctx, &e)?;
+        let (left, right, scale) = match *factors {
+            [scalar, u, v] => (u, v, scalar),
+            [u, v] => (u, v, integer(ctx, 1)?),
+            _ => return Ok(None),
+        };
+        let (Some(u), Some(v)) = (
+            argument_of(ctx, left, head)?,
+            argument_of(ctx, right, head)?,
+        ) else {
+            return Ok(None);
+        };
+        if !ctx.facts(scale)?.is_finite_scalar() {
+            return Ok(None);
+        }
+        Ok(Some((u, v, scale)))
+    };
+    for (a, b) in [(a, b), (b, a)] {
+        let (Some((u, v, scale)), Some((x, y, other))) = (wave_pair(a, cosh)?, wave_pair(b, sinh)?)
+        else {
+            continue;
+        };
+        if (u != x || v != y) && (u != y || v != x) {
+            continue;
+        }
+        let negative = scale != other;
+        let minus = integer(ctx, -1)?;
+        if negative && ctx.multiply(minus, other)? != scale {
+            continue;
+        }
+        let angle = if negative {
+            let mut parts = terms(ctx, u)?;
+            for (i, term) in terms(ctx, v)?.into_iter().enumerate() {
+                super::checkpoint(ctx, i)?;
+                parts.push(ctx.multiply(minus, term)?);
+            }
+            sum(ctx, &parts)?
+        } else {
+            ctx.add(u, v)?
+        };
+        return Ok(Some(ctx.multiply(scale, ctx.construct(cosh, &[angle])?)?));
+    }
+    Ok(None)
+}
+
 /// Read the shared denominator of the tangent addition formula. The
 /// canonical calls may already carry signed angles; a negative product is
 /// represented by reversing the sign of the second angle.

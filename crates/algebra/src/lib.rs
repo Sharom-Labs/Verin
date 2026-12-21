@@ -37,6 +37,7 @@ pub const OPERATIONS: &[&str] = &[
     "factor",
     "cancel",
     "together",
+    "apart",
     "gcd",
     "pseudo_remainder",
     "subresultants",
@@ -73,6 +74,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     builder.operation("factor", operations::factor::factor_operation)?;
     builder.operation("cancel", operations::cancel::cancel_operation)?;
     builder.operation("together", operations::together::together_operation)?;
+    builder.operation("apart", operations::apart::operation)?;
     builder.operation("gcd", operations::gcd::gcd_operation)?;
     use operations::resultant as r;
     builder.operation("pseudo_remainder", r::pseudo_remainder_operation)?;

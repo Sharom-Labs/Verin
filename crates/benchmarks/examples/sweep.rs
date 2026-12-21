@@ -137,6 +137,20 @@ fn small_calls(session: &Session<'_, '_>, count: usize, cancel: bool) -> Result<
 fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
     let ctx = session.ctx();
     let operation = field(request, "operation")?;
+    if let Some(domains) = request.get("symbol_domains").and_then(Value::as_object) {
+        for (name, domain) in domains {
+            let domain = domain
+                .as_str()
+                .ok_or_else(|| invalid("symbol domains must be text"))?;
+            ctx.symbol(
+                name,
+                SymbolOptions {
+                    domain: Some(parse(ctx, domain)?),
+                    ..Default::default()
+                },
+            )?;
+        }
+    }
     let functions = texts(request, "functions");
     if !functions.is_empty() {
         let domain = parse(ctx, "Functions(Complexes, ())")?;
@@ -197,6 +211,11 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
         "factor" => {
             let e = first()?;
             session.measure(|| one(ctx.factor(e, FactorOptions::default())?))
+        }
+        "apart" => {
+            let e = first()?;
+            let x = variable()?;
+            session.measure(|| one(ctx.apart(e, x, ApartOptions::default())?))
         }
         "gcd" => {
             let (f, g) = (first()?, expressions[1]);
@@ -448,13 +467,6 @@ fn main() {
     let path = std::env::args().nth(1).expect("usage: sweep REQUEST.json");
     let content = std::fs::read_to_string(&path).expect("cannot read the request");
     let request: Value = serde_json::from_str(&content).expect("the request is not JSON");
-    let repeats = request.get("repeats").and_then(Value::as_u64).unwrap_or(3) as usize;
-    let warm_up = request
-        .get("warm_up")
-        .and_then(Value::as_bool)
-        .unwrap_or(true);
-    let simplify = request.get("operation").and_then(Value::as_str) == Some("simplify");
-    REQUEST.with(|cell| *cell.borrow_mut() = request);
     let floor: Vec<Option<u64>> = (0..3)
         .map(|_| {
             session::execute(session::empty)
@@ -462,6 +474,30 @@ fn main() {
                 .and_then(|e| e.sample.instructions)
         })
         .collect();
+    // The driver bounds the whole batch. Each request still gets its own
+    // fresh session and individually measured operation.
+    let output = match request {
+        Value::Array(requests) => Value::Array(
+            requests
+                .into_iter()
+                .map(|request| measure(request, &floor))
+                .collect(),
+        ),
+        request => measure(request, &floor),
+    };
+    println!("{output}");
+}
+
+fn measure(request: Value, floor: &[Option<u64>]) -> Value {
+    FINGERPRINT.with(|cell| *cell.borrow_mut() = None);
+    SIMPLIFY_RESULT.with(|cell| *cell.borrow_mut() = Value::Null);
+    let repeats = request.get("repeats").and_then(Value::as_u64).unwrap_or(3) as usize;
+    let warm_up = request
+        .get("warm_up")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    let simplify = request.get("operation").and_then(Value::as_str) == Some("simplify");
+    REQUEST.with(|cell| *cell.borrow_mut() = request);
     let mut instructions = Vec::new();
     let mut wall = Vec::new();
     let mut result = None;
@@ -494,17 +530,14 @@ fn main() {
         }
     }
     let fingerprint = FINGERPRINT.with(|cell| cell.borrow().clone());
-    println!(
-        "{}",
-        json!({
-            "floor_instructions": floor,
-            "instructions": instructions,
-            "wall_nanoseconds": wall,
-            "result": result,
-            "fingerprint": fingerprint,
-            "simplify": simplify_result,
-            "simplify_stable": simplify.then_some(simplify_stable),
-            "error": error,
-        })
-    );
+    json!({
+        "floor_instructions": floor,
+        "instructions": instructions,
+        "wall_nanoseconds": wall,
+        "result": result,
+        "fingerprint": fingerprint,
+        "simplify": simplify_result,
+        "simplify_stable": simplify.then_some(simplify_stable),
+        "error": error,
+    })
 }
