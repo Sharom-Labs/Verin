@@ -341,12 +341,12 @@ fn leading_cancellation(
     }
     let content = difference.content(run)?;
     let divisor = divide_coefficients(&difference, &content, run)?;
-    let left_quotient = match super::linear_division::quotient(left, &divisor, run) {
-        Ok(Some(quotient)) => quotient,
-        Err(error) if !matches!(error, PolynomialError::ExponentOverflow) => return Err(error),
-        _ => match dense_division::quotient(left, &divisor, run)? {
-            Some(quotient) => quotient,
-            None => return Ok(None),
+    let left_quotient = match dense_division::quotient(left, &divisor, run)? {
+        Some(quotient) => quotient,
+        None => match super::linear_division::quotient(left, &divisor, run) {
+            Ok(Some(quotient)) => quotient,
+            Ok(None) | Err(PolynomialError::ExponentOverflow) => return Ok(None),
+            Err(error) => return Err(error),
         },
     };
     let constant =
