@@ -17,6 +17,8 @@ pub(super) const THRESHOLD: u64 = 1_024;
 
 // Specialize the small split so it does not test limb widths at every node.
 const WIDE_SERIES_BITS: u64 = 8_192;
+// A single exact split accumulates a denominator much wider than the
+// output grid; use the blocked split before its final quotient dominates.
 const ODD_BLOCK_BITS: u64 = 16_384;
 
 /// On [a,b), `p/q` is the product of the ratios t_(j+1)/t_j,
@@ -104,9 +106,9 @@ pub(super) fn short_series(
 }
 
 /// Evaluate atan or atanh at a short positive ratio p/q <= 1/2, without
-/// rounding the input onto the working grid. The split holds exact term
-/// products; only the final division rounds. Four units cover truncation
-/// and the geometric majorant of either tail.
+/// rounding the input onto the working grid. Each split holds exact
+/// term products; at wide scales recombine rounded blocks. Four units
+/// cover the arithmetic and the geometric majorant of either tail.
 pub(super) fn short_odd_ratio(
     p: u64,
     q: u64,

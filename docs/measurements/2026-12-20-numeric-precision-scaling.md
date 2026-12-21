@@ -65,3 +65,29 @@ The combined release build (`546567ce`) passed the same independent check on all
 A focused Mathematica rerun also checked all 24 rows for π, half-integer gamma, `erf`, `erfc`, determinant, and linear solve. At 10,000 digits it timed `erf` at 52 ms versus 142 ms and `erfc` at 43 ms versus 214 ms. The rerun charged 23 additional seconds, excluding the carried-forward reference budget. The matrix rerun is coverage, not an isolated linear-algebra A/B: `main` advanced between the two builds.
 
 Over 100, 1,000, and 10,000 digits, the independently checked local instruction slope fell from 1.75 to 1.27 for `erf` and from 1.75 to 1.26 for `erfc`; Mathematica's corresponding slopes were 1.08 and 1.07. These are reductions in both absolute work and growth over the sampled range, not a claim that Verin's curve is now flatter than Mathematica's. For π, the fit straddles the seed boundary: 1.49 before, 1.23 after, and 0.91 for Mathematica.
+
+## Follow-up after queue-b-6
+
+The new baseline is the landed `0514be45`, including the bounded exponential quotients and short-ratio multiplier reuse. Rank the remaining gaps by **excess retired instructions at 10,000 digits**, not by the ratio of noisy subsecond wall times. Complex power still had the largest absolute gap. A cold profile put most of its numerical work in the circular rotation, point angle, exponential and real logarithm. Complex arcsine also spent most of its wide computation in the point-angle pipeline. The changes are below the public operations, not special cases of the benchmark expressions:
+
+- For wide, bounded midpoints with magnitude below four, reduce the exponential and circular arguments by a few exact binary halvings, then round the reduced argument to the working grid. This avoids forming a full-width remainder with cold `log(2)` or π. The exponential reconstructs by squaring (and a bounded reciprocal for negative inputs that need squaring); the circular kernel squares a unit rotation and budgets three guard bits per step. The short-input and general range-reduction paths remain available.
+- Align the circular bit-burst widths from the final requested grid, so the last lift doubles the prefix width rather than adding a short final chunk. This also helps sine and cosine evaluations inside wide arctangent refinement.
+- Split `atan(p/q)` and `atanh(p/q)` into shrinking-grid blocks from 16,384 working bits rather than 65,536. The full exact split accumulated a denominator much larger than the result. Wide `log(2)` now uses the same block evaluator with `2 atanh(1/3)` and extra guard bits. No change to the smaller seeded range.
+
+The table compares cold releases of `0514be45` and `eb493121` against the same Mathematica 15.0.0 timings. Both releases passed fresh Mathematica containment and requested-width checks at **all 28 pairs** (seven families at 50, 100, 1,000 and 10,000 digits). A separate exact-rational comparison against mpmath at 45 extra digits, or rational elimination for matrices, passed all **84 supported cases per release**. General gamma and Bessel J still declined. Both passes use a 10 s call cap; neither extrapolates beyond 10,000 digits.
+
+| Family | Instructions at 10,000 digits, millions (before → after / Mathematica) | Reduction | Instruction slope (before → after / Mathematica) |
+| --- | ---: | ---: | ---: |
+| `power_complex` | 1,204.6 → 570.5 / 222.6 | 52.6% | 1.597 → 1.437 / 1.068 |
+| `asin_complex` | 561.0 → 480.5 / 199.2 | 14.4% | 1.335 → 1.300 / 0.989 |
+| `log_complex` | 390.1 → 230.5 / 130.1 | 40.9% | 1.442 → 1.336 / 1.035 |
+| `atan_complex` | 427.7 → 260.1 / 190.5 | 39.2% | 1.417 → 1.309 / 0.981 |
+| `exp_algebraic` | 264.3 → 130.5 / 42.5 | 50.6% | 1.472 → 1.316 / 0.844 |
+| `sin_algebraic` | 258.2 → 231.3 / 36.1 | 10.4% | 1.434 → 1.415 / 1.020 |
+| `log_two` | 146.7 → 85.0 / 16.6 | 42.0% | 1.457 → 1.347 / 0.714 |
+
+The fits use the three checked rungs from 100 to 10,000 digits. At 100 and 1,000 digits, local instruction counts for these rows stayed within 4% of the baseline. The gains are concentrated at 10,000 digits, and the remaining instruction slopes are still steeper than Mathematica's. The largest residual absolute gaps in this follow-up are complex power, complex arcsine and algebraic sine. The 50-digit cold counts were sensitive to startup; none of the seven Mathematica anchors entered the near-second band.
+
+Five more interleaved cold trials per release at 10,000 digits reproduced every instruction reduction and passed all 70 independent enclosure checks. Local median elapsed times fell from 373 → 188 ms for complex power, 143 → 116 ms for complex arcsine, 85 → 40 ms for algebraic exp and 82 → 69 ms for algebraic sine. These medians are a same-machine A/B under shared load, not a new comparison of wall time against Mathematica.
+
+To repeat the pairing, build `sweep` for each revision, use the original baseline store as `--reference-store` for the before pass, then use that pass's store as `--reference-store` for the after pass, with `--only` for each family in the table. The local stores and independent JSONL checks are under `target/precision-followup/`, not committed.
