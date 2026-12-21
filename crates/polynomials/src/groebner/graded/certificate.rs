@@ -96,10 +96,9 @@ pub(super) fn verify(
             list: &prepared,
         };
         while !pairs.is_empty() {
-            let batch = super::matrix::take_batch(&mut pairs);
-            if let Some(plan) =
-                super::matrix::prepare(&ring, layout, width, &divisions, &keys, &batch)?
-            {
+            let (batch, plan) =
+                super::matrix::prepare_batch(&ring, layout, width, &divisions, &keys, &mut pairs)?;
+            if let Some(plan) = plan {
                 if !plan.verify(&ring, candidate)? {
                     return Ok(false);
                 }
