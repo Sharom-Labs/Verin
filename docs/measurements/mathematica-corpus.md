@@ -212,3 +212,15 @@ verified the empty basis. The three `Eigensystem` examples remain unsupported.
 The existing benchmark composition of characteristic polynomial and polynomial
 roots still declines the general symbolic `Eigenvalues` example. No Wolfram
 calls were made for this follow-up.
+
+### Systems written as vector equations or conjunctions
+
+The `Solve` adapter lowers explicit flat vector equalities componentwise
+and flattens lists and conjunctions of equalities. It rejects mismatched
+shapes, disjunctions and inequalities rather than dropping constraints.
+This uses the existing solver and does not change the native API.
+
+Replaying the same 1,205 rows prepared eight additional comparisons (two
+former translation failures and six former unsupported rows). Another 17
+rows became valid requests, but the engine did not return complete finite
+solution sets for them. None of these results required a new Wolfram call.
