@@ -8,7 +8,9 @@
 //! is found when the result falls short, and the caller retries with
 //! padding (see [`super::series_of`]).
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, FunctionId, IdMap, NodeView};
+use verin_kernel::{
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FunctionId, IdMap, NodeView, Rational,
+};
 
 use super::coefficient::{Arithmetic, Coefficient};
 use super::point::{Place, Point, Side};
@@ -162,8 +164,15 @@ impl<'c, 'w> Expander<'c, 'w> {
         if is(BuiltinFunction::Add) {
             let mut total = Series::exact(0, 1, Vec::new());
             if arguments.len() >= 16 {
+                let at_zero = arguments.len() >= 64
+                    && matches!(self.place.point, Point::Finite(point)
+                        if matches!(self.ctx.view(point)?, NodeView::Integer(n) if n.is_zero()));
                 for &term in arguments {
-                    let term = self.expand(term, bound)?;
+                    let term = if at_zero && let Some(monomial) = self.rational_monomial(term)? {
+                        monomial
+                    } else {
+                        self.expand(term, bound)?
+                    };
                     total.add_into(&self.arithmetic, term)?;
                 }
                 return Ok(total.normalized());
@@ -192,6 +201,64 @@ impl<'c, 'w> Expander<'c, 'w> {
             return self.rational_power_of(arguments[0], &half, 1, 2, bound);
         }
         self.function(e, function, arguments, bound)
+    }
+
+    /// Read a literal rational monomial at zero without expanding and
+    /// memoizing its power and product separately. Guarded expressions and
+    /// all other terms still go through the ordinary expansion.
+    fn rational_monomial(&self, term: Expr) -> Result<Option<Series>, Error> {
+        let (power, coefficient) = match self.ctx.view(term)? {
+            NodeView::Call {
+                function,
+                arguments: [first, second],
+            } if function == BuiltinFunction::Multiply.id() => {
+                let rational = |e| match self.ctx.view(e)? {
+                    NodeView::Integer(n) => Ok::<_, Error>(Some(Rational::from_integer(n.clone()))),
+                    NodeView::Rational(q) => Ok(Some(q.clone())),
+                    _ => Ok(None),
+                };
+                if let Some(q) = rational(*first)? {
+                    (*second, q)
+                } else if let Some(q) = rational(*second)? {
+                    (*first, q)
+                } else {
+                    return Ok(None);
+                }
+            }
+            _ => (term, Rational::ONE),
+        };
+        let degree = if power == self.place.variable {
+            1
+        } else {
+            let NodeView::Call {
+                function,
+                arguments: [base, exponent],
+            } = self.ctx.view(power)?
+            else {
+                return Ok(None);
+            };
+            if function != BuiltinFunction::Power.id() || *base != self.place.variable {
+                return Ok(None);
+            }
+            let NodeView::Integer(n) = self.ctx.view(*exponent)? else {
+                return Ok(None);
+            };
+            let Some(degree @ 0..=4096) = n.to_i64() else {
+                return Ok(None);
+            };
+            degree
+        };
+        self.ctx.check()?;
+        let coefficient = if self.place.side == Side::Left && degree % 2 != 0 {
+            coefficient.negate()
+        } else {
+            coefficient
+        };
+        Ok(Some(Series::exact(
+            degree,
+            1,
+            vec![Coefficient::Rational(coefficient)],
+        )))
     }
 
     /// The product: each factor asked for the bound less the other
