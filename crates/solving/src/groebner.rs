@@ -15,6 +15,8 @@
 //!   basis is a polynomial graph): eliminate dependent coordinates and
 //!   range the remaining free coordinates over their declared domains.
 
+mod shape_lift;
+
 use verin_kernel::{Error, Expr, Truth, Value};
 
 use crate::build::{self, mentions};
@@ -145,6 +147,12 @@ fn triangular(
     } else {
         vec![false; others.len()]
     };
+    let wide_coordinate = shape.as_ref().is_some_and(|coordinates| {
+        coordinates
+            .iter()
+            .zip(&keep_in_root)
+            .any(|(coordinate, &keep)| keep && shape_lift::worth_reducing(coordinate.row, n - 1))
+    });
     let mut members = Vec::new();
     let mut unsolved = Vec::new();
     let mut fibre_budget = 128;
@@ -153,8 +161,27 @@ fn triangular(
         if let Some(shape) = &shape {
             let mut values = Vec::with_capacity(n);
             let indexed = build::is_call(ctx, root, "root")?;
-            for (&g, &keep) in shape.iter().zip(&keep_in_root) {
-                let Some(v) = build::substitute(ctx, g, &at)? else {
+            let relation = if wide_coordinate && !indexed {
+                shape_lift::Relation::of(ctx, root)?
+            } else {
+                None
+            };
+            for (pivot, (coordinate, &keep)) in shape.iter().zip(&keep_in_root).enumerate() {
+                if keep
+                    && let Some(relation) = &relation
+                    && let Some(lifted) = relation.coordinate(
+                        ctx,
+                        root,
+                        coordinate.row,
+                        pivot,
+                        n - 1,
+                        coordinate.lead,
+                    )?
+                {
+                    values.push(lifted);
+                    continue;
+                }
+                let Some(v) = build::substitute(ctx, coordinate.value, &at)? else {
                     return solver.unsolved_set(forms, unknowns);
                 };
                 values.push(if indexed && keep {
@@ -339,16 +366,23 @@ fn residual_fibre(
 /// For a basis in shape position (`αᵢ·xᵢ + rᵢ(xₙ)` for every other
 /// unknown, `αᵢ` rational), the values `xᵢ = -rᵢ/αᵢ` as polynomials in
 /// the last unknown, in the unknowns' order.
-fn shape(
+#[derive(Clone, Copy)]
+struct Coordinate<'p> {
+    value: Expr,
+    row: &'p Polynomial,
+    lead: Expr,
+}
+
+fn shape<'p>(
     ctx: &verin_kernel::Ctx<'_>,
-    rest: &[&Polynomial],
+    rest: &[&'p Polynomial],
     unknowns: &[Expr],
-) -> Result<Option<Vec<Expr>>, Error> {
+) -> Result<Option<Vec<Coordinate<'p>>>, Error> {
     let others = unknowns.len() - 1;
     if rest.len() != others {
         return Ok(None);
     }
-    let mut values: Vec<Option<Expr>> = vec![None; others];
+    let mut values = vec![None; others];
     for &p in rest {
         let used: Vec<usize> = p
             .used(unknowns.len())
@@ -375,7 +409,11 @@ fn shape(
         }
         let remainder = polynomial::expression(ctx, &Polynomial { terms: remainder }, unknowns)?;
         let value = build::divide(ctx, build::negate(ctx, remainder)?, alpha)?;
-        values[*index] = Some(value);
+        values[*index] = Some(Coordinate {
+            value,
+            row: p,
+            lead: alpha,
+        });
     }
     Ok(values.into_iter().collect())
 }
