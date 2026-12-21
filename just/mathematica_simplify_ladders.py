@@ -3,6 +3,8 @@
 from itertools import combinations
 from math import isqrt
 
+from mathematica_verin import to_wolfram
+
 
 def surd_square(size):
     # The three-surd-square family with independent positive square roots.
@@ -47,3 +49,32 @@ def ladder_cases(families, sizes=()):
             if size < 1:
                 raise ValueError('ladder sizes must be positive')
             yield dict(id=f'ladder-{family}-{size}', family=family, size=size, **FAMILIES[family](size))
+
+
+SEARCH_BUDGET_MS = 4000
+
+
+def _search_sweep(family, size):
+    case, = ladder_cases([family], [size])
+    source = case["expression"]
+    return dict(
+        verin=dict(operation="simplify", expressions=[source], strategy="search",
+                   budget_ms=SEARCH_BUDGET_MS),
+        setup=f"simplifySource = {to_wolfram(source)};",
+        body=f"FullSimplify[simplifySource, TimeConstraint -> {SEARCH_BUDGET_MS}/1000]",
+        check="simplify", simplify_case=case,
+    )
+
+
+def surd_square_search(size):
+    return _search_sweep("surd-square", size)
+
+
+def shifted_double_angles_search(size):
+    return _search_sweep("shifted-double-angles", size)
+
+
+SIMPLIFY_SWEEPS = {
+    "simplify_surd_square": (surd_square_search, RUNGS["surd-square"], "principal square root of an expanded surd square"),
+    "simplify_shifted_double_angles": (shifted_double_angles_search, RUNGS["shifted-double-angles"], "sum of shifted double-angle quotients"),
+}

@@ -347,3 +347,109 @@ At width 224, Mathematica returned `448` and filled sampled poles. Verin
 returned an unchanged value at the search budget, keeping the original
 poles. The comparison is a scaling baseline with different output sizes
 and domains, not an equal-quality speedup claim.
+
+## Ninth batch: rank all 86 workloads by wall-time difference
+
+The comparison now emits two complete rankings, each with 86 workloads,
+ordered by warmed median Verin time minus warmed median Mathematica time.
+This includes negative deltas and labels sampled domain differences. The
+separate clock-gap list is still restricted to equal checked values of no
+larger size with no sampled domain difference. A raw timing rank alone
+is not evidence that two engines did the same work.
+
+Reproduce both rankings with a release build of `verin-benchmarks`'s
+`sweep` example:
+
+```sh
+uv run just/mathematica_simplify.py --repeats 3 --rounds 2 \
+  --output target/simplify-ranked.json
+```
+
+The fresh baseline at `51635240`, with two alternating rounds of three
+warmed calls, had no positive deltas. Its closest raw pairings were
+`verin-haversine-double-angle` (−0.0027 ms against `Simplify`) and
+`zero-over-linear` (−0.0039 ms against `FullSimplify`, which fills the
+pole). An earlier single sweep flagged `log-pythagoras` at +0.123 ms,
+but this did not reproduce before the fix. A probe for
+`cancel-affine-function` now sets `x = -3, y = 1`, where the opaque
+function's probe value makes the denominator zero. Both Mathematica
+modes fill this hole; Verin still excludes it.
+
+The largest opportunities received three general changes: exact checking
+compares a registered elementary head directly with its defining body;
+zero rational numerators bypass the polynomial GCD and removed linear
+factors bypass factorization, without dropping any zero of the old
+denominator; and default search seeds from a compact closed unary
+incumbent instead of also rebuilding the discarded symbolic tree. The
+last change is a search heuristic, not an equality proof. The
+log-Pythagoras test now requires a complete answer within a fixed amount
+of additional engine memory (12 KiB).
+
+The paired release comparison used all six orders of baseline
+(`51635240`), candidate (`ceae7cf4`), and Mathematica 15.0.0, with three
+warmed calls per arm and order. The unchanged haversine leaf is the control:
+its instruction count is unchanged. Both guarded rational workloads
+retain their original poles, unlike Mathematica.
+
+| Workload / strategy | Baseline ms | Candidate ms | Mathematica ms | Baseline M instr. | Candidate M instr. | Mathematica M instr. |
+|---|---:|---:|---:|---:|---:|---:|
+| Haversine double angle / passes | 0.01535 | 0.00531 | 0.02100 | 0.173 | 0.051 | 0.135 |
+| Haversine leaf / passes | 0.00375 | 0.00479 | 0.01450 | 0.034 | 0.034 | 0.078 |
+| Zero over linear / passes | 0.02415 | 0.01617 | 0.03450 | 0.247 | 0.170 | 0.232 |
+| Zero over linear / search | 0.03081 | 0.02277 | 0.03250 | 0.324 | 0.238 | 0.238 |
+| Affine cancellation / passes | 0.03927 | 0.02879 | 0.05950 | 0.354 | 0.283 | 0.512 |
+| Affine cancellation / search | 0.04210 | 0.03435 | 0.05750 | 0.441 | 0.367 | 0.520 |
+| Log-Pythagoras / search | 0.26215 | 0.02121 | 0.50750 | 3.452 | 0.218 | 5.062 |
+
+The merged engine (`f0d6e961`) regenerated all 172 values and conditions.
+They were identical to the strictly audited baseline; the only positive
+size gaps are still the two unrestricted factorials. Its full timing
+rankings use 15 warmed Verin samples per row against the six saved
+Mathematica samples. The only positive raw delta, +0.0081 ms for
+`rational-square-inverse` against `Simplify`, was a different-domain row:
+Verin still requires `x + y ≠ 0`. It did not reproduce in a six-order
+repeat on the merged engine (0.05373 ms Verin vs 0.14050 ms Mathematica,
+0.668 vs 1.109 million instructions). The same repeat confirmed the
+log-Pythagoras improvement: 0.27856 → 0.02196 ms against 0.53100 ms, and
+3.449 → 0.219 million Verin instructions. No equal-result wall-time loss
+was confirmed.
+
+## Tenth batch: timing recheck and shared scaling sweeps
+
+A rerun on the landed engine regenerated all 172 answers and conditions
+unchanged. Both 86-case rankings used 15 fresh warmed Verin samples per
+row against six saved Mathematica samples. Neither ranking had a positive
+wall-time delta. The closest pairings were `verin-haversine-leaf` against
+`Simplify` (−0.01125 ms) and guarded `zero-over-linear` against
+`FullSimplify` (−0.01513 ms). The previous raw leader,
+`rational-square-inverse`, also stayed ahead in four fresh alternating
+rounds of three samples per engine: 0.06029 vs 0.12250 ms against
+`Simplify`, and 0.17571 vs 0.55800 ms against `FullSimplify`. The two
+factorial size gaps and all pole guards remain unchanged. No engine
+change was warranted by these timings.
+
+### Shared scaling sweeps
+
+The two ladders are also in the shared sweep registry as
+`simplify_surd_square` and `simplify_shifted_double_angles`. They reuse
+the same generated expressions and four-second search budgets. On a
+checkout with the scaling-pass command, select both with:
+
+```sh
+just bench-mathematica scaling-pass --only simplify_ \
+  --store target/simplify-scaling.json --prebuilt
+```
+
+Use a matching release `sweep` for `--prebuilt`, or specify a pinned
+executable and its revision. The shared checker records timings even
+when it cannot admit the row to a scaling fit. Admission requires an
+audited equal value, no sampled domain difference, and a Verin value no
+larger than Mathematica's. This uses the same held probes as the fixed
+corpus.
+
+The scaling trial reused the calibrated Mathematica timing of 1.011 s
+at shifted-double-angle width 224. It excluded that pair from scaling
+fits: Mathematica returns 448 and fills sampled holes; Verin retains the
+source's poles. Surd width 6 is off target at 0.621 s, and Verin's value
+has 111 leaves versus Mathematica's 104. Only two smaller surd rungs met
+the comparison criteria, not enough for a three-point slope.

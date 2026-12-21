@@ -11,6 +11,7 @@ from unittest.mock import Mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mathematica_simplify import MissingProbeVariable, check, rankings, report, save
 from mathematica_simplify_ladders import ladder_cases
+from mathematica_sweeps import SWEEPS
 
 
 def case(name, verin_leaves, verin_ms, *, status="value-equal", hole=False):
@@ -57,6 +58,19 @@ class SimplifyRankingsTests(unittest.TestCase):
         self.assertTrue(results["quality"][0]["mathematica_extended_domain"])
         self.assertEqual(results["clock"], [])
 
+    def test_full_timing_rank_retains_noncomparable_and_negative_deltas(self):
+        fast = case("fast", 5, 1)
+        hole = case("hole", 6, 5, hole=True)
+        slower = case("slower", 5, 4)
+        missing = case("missing", 5, 2, status="mathematica-error")
+        missing["mathematica"]["samples"].clear()
+        passes = case("passes", 5, 99) | {"pairing": "passes/Simplify"}
+        results = rankings([fast, hole, slower, missing, passes])
+        self.assertEqual([(r["id"], r["delta_ms"]) for r in results["timing_rank"]["search/FullSimplify"]],
+                         [("hole", 3), ("slower", 2), ("fast", -1), ("missing", None)])
+        self.assertEqual([r["id"] for r in results["timing_rank"]["passes/Simplify"]], ["passes"])
+        self.assertNotIn("hole", [r["id"] for r in results["clock"]])
+
     def test_interleaved_simplification_runs_keep_both_results_and_report(self):
         settings = dict(commit="revision", version="15", full_simplify_budget_ms=50)
         a, b, c = (case(name, 10, ms) for name, ms in (("a", 4), ("b", 6), ("c", 7)))
@@ -81,6 +95,22 @@ class SimplifyLadderTests(unittest.TestCase):
         for case in ladder_cases(["surd-square", "shifted-double-angles"], [1, 3, 7]):
             with self.subTest(rung=case["id"]):
                 self.assertAlmostEqual(eval(case["expression"], scope), eval(case["reference"], scope))
+
+    def test_shared_sweeps_submit_the_calibrated_search_problems(self):
+        scope = {"__builtins__": {}, "sqrt": sqrt, "sin": sin, "cos": cos, "x": 0.28}
+        for name, width, expected in (
+            ("simplify_surd_square", 6, sum(sqrt(p) for p in (2, 3, 5, 7, 11, 13))),
+            ("simplify_shifted_double_angles", 224, 448),
+        ):
+            with self.subTest(name=name):
+                build, sizes, _ = SWEEPS[name]
+                self.assertIn(width, sizes)
+                request = build(width)["verin"]
+                self.assertEqual(request["operation"], "simplify")
+                self.assertEqual(request["strategy"], "search")
+                self.assertEqual(request["budget_ms"], 4000)
+                expression, = request["expressions"]
+                self.assertAlmostEqual(eval(expression, scope), expected)
 
     def test_timing_table_includes_a_rung_that_does_not_rank_as_a_gap(self):
         row = case("ladder-surd-square-6", 5, 1) | {"family": "surd-square", "size": 6}
