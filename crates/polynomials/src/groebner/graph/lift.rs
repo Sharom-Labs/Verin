@@ -115,7 +115,7 @@ pub(super) fn basis(
                 *r = digit_removed;
             }
             sum = sum.multiply(&base, ring.run)?;
-            if step < 4 || (step % 4 != 0 && step != MAX_PRIMES) {
+            if !step.is_multiple_of(4) && step != MAX_PRIMES {
                 continue;
             }
             let mut row = Sparse::with_capacity(4, count + 1);
