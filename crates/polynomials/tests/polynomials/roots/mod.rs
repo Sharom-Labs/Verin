@@ -2,6 +2,8 @@
 //! independent Sturm and winding counts), are disjoint, and come in root
 //! order.
 
+mod clustered_real;
+
 use verin_arithmetic::{Integer, Rational};
 use verin_polynomials::{ComplexBox, IntegerPolynomial, RealInterval, RootIsolation};
 
