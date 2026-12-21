@@ -143,6 +143,10 @@ fn blocked_odd_ratio(
     let block = terms.div_ceil(10);
     let p_power = Integer::from_u64(p * p).power(block as u32, run)?;
     let q_power = Integer::from_u64(q * q).power(block as u32, run)?;
+    // Adjacent blocks have the same geometric multiplier. Evaluate it
+    // once at the finest grid, with the largest inter-block shift folded in.
+    let block_shift = (block * decay).div_ceil(4);
+    let multiplier = approximate(&p_power, &q_power, fine + 8 + block_shift, run)?;
     let mut tail = Integer::ZERO;
     let mut previous_width = 0;
     let ratio = |j| (signed_square * (2 * j + 1) as i64, (2 * j + 3) * q * q);
@@ -157,12 +161,17 @@ fn blocked_odd_ratio(
         tail = if tail.is_zero() {
             lead
         } else {
-            let scaled = approximate(
-                &wide_product(&tail, &p_power, run)?,
-                &q_power,
-                width - previous_width,
-                run,
-            )?;
+            // Keep eight guard bits beyond the maximum of the previous
+            // grid width and eight. Truncating the stored multiplier costs
+            // at most three units on that grid. The normalized exact tail
+            // is at most 2/3; earlier local errors contribute at most
+            // 80 cells (each at most four cells with amplification < 2).
+            // Thus the multiplier error here is < 1 cell, and the final
+            // shift adds < 1 more, as for the original inter-block division.
+            let keep = previous_width.max(8);
+            let prefix = shift_right(&multiplier, fine - keep);
+            let shift = keep + 8 + block_shift - (width - previous_width);
+            let scaled = shift_right(&wide_product(&tail, &prefix, run)?, shift);
             if signed_square < 0 && !block.is_multiple_of(2) {
                 lead.subtract(&scaled)
             } else {
@@ -171,7 +180,7 @@ fn blocked_odd_ratio(
         };
         previous_width = width;
     }
-    // Each of the at most 20 divisions costs <=2 units on its local grid.
+    // Each of the at most 20 approximations costs <=2 units on its local grid.
     // The exact prefactor (p/q)^(2a) <= 2^(-a*decay/4) pays for the
     // coarser grid. The total error including the tail is < 256 fine units.
     Ok(shift_right(&tail, 8))
