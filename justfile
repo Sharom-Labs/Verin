@@ -112,3 +112,7 @@ prune-lean-cache:
 # Check local main in the dedicated detached nightly worktree.
 nightly:
     uv run --offline just/nightly.py
+
+# Compare a stored SymPy simplification call corpus without importing SymPy.
+bench-sympy-simplification *options:
+    uv run --offline just/sympy_simplify_replay.py {{options}}

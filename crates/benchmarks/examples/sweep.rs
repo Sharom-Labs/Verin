@@ -137,6 +137,20 @@ fn small_calls(session: &Session<'_, '_>, count: usize, cancel: bool) -> Result<
 fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
     let ctx = session.ctx();
     let operation = field(request, "operation")?;
+    if let Some(domains) = request.get("symbol_domains").and_then(Value::as_object) {
+        for (name, domain) in domains {
+            let domain = domain
+                .as_str()
+                .ok_or_else(|| invalid("symbol domains must be text"))?;
+            ctx.symbol(
+                name,
+                SymbolOptions {
+                    domain: Some(parse(ctx, domain)?),
+                    ..Default::default()
+                },
+            )?;
+        }
+    }
     let functions = texts(request, "functions");
     if !functions.is_empty() {
         let domain = parse(ctx, "Functions(Complexes, ())")?;
