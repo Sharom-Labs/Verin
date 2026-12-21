@@ -27,7 +27,25 @@ fn dense_rational_characteristic_polynomial_agrees_with_shifted_determinants() {
     with_ctx(|ctx| {
         // Different row scales, including a denominator that vanishes in
         // the largest word-prime image. The odd order checks the sign too.
-        let shifts = [2, 3, 5, 7, 11, 13, 17, 19, 2_147_483_647_i64];
+        let shifts = [
+            2,
+            3,
+            5,
+            7,
+            11,
+            13,
+            17,
+            19,
+            23,
+            29,
+            31,
+            37,
+            41,
+            43,
+            47,
+            53,
+            2_147_483_647_i64,
+        ];
         let n = shifts.len();
         let rows: Vec<Vec<Expr>> = (0..n)
             .map(|i| {
