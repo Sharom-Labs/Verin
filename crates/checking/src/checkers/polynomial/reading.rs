@@ -408,13 +408,14 @@ fn lower_subject(
 }
 
 pub(super) fn prove_identity(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result<bool, Error> {
-    use crate::core::claim::{Subject, proves};
+    use crate::core::claim::Subject;
+    use crate::core::claim_runtime::proves;
     use verin_arithmetic::ArithmeticError;
     let answer = if input == result {
         // The exact same handle can be represented by a single partial atom,
         // including trees too large to traverse or outside the scalar fragment.
         let x = Subject::Value(Kind::Atom(0));
-        proves(1, &x, &x, &[], ctx.run())
+        crate::core::claim::proves(1, &x, &x, &[], ctx.run())
     } else {
         let (l, lg) = super::split(ctx, input)?;
         let (r, rg) = super::split(ctx, result)?;

@@ -316,3 +316,36 @@ fn nested_scales_and_a_constant_share_the_exponential_lattice() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: expands the cross products for a guarded wave quotient"]
+fn multiplicity_does_not_change_which_wave_poles_are_excluded() {
+    with_ctx(|ctx| {
+        let input = parse(ctx, "(exp(x)+1)^5/(exp(x)+1)^4+sin(y)/cos(y)", false)?;
+        let value = parse(ctx, "exp(x)+1+tan(y)", false)?;
+        let pole = parse(ctx, "exp(x) != -1", false)?;
+        assert!(verin_checking::exact_simplification(
+            ctx,
+            input,
+            ctx.guarded(value, &[pole])?
+        )?);
+        assert!(!verin_checking::exact_simplification(ctx, input, value)?);
+        Ok(())
+    });
+}
+
+#[test]
+fn complex_coefficients_do_not_mask_a_wave_pole() {
+    with_ctx(|ctx| {
+        let input = parse(ctx, "((1+I)*cos(x))^2/(1+cos(2*x))", false)?;
+        let value = parse(ctx, "I", false)?;
+        let pole = parse(ctx, "cos(x) != 0", false)?;
+        assert!(verin_checking::exact_simplification(
+            ctx,
+            input,
+            ctx.guarded(value, &[pole])?
+        )?);
+        assert!(!verin_checking::exact_simplification(ctx, input, value)?);
+        Ok(())
+    });
+}

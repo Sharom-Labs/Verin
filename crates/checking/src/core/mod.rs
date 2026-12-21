@@ -3,9 +3,12 @@
 pub(crate) mod algebra;
 pub(crate) mod bareiss;
 pub(crate) mod claim;
+pub(crate) mod claim_runtime;
 pub mod closed;
 pub(crate) mod derivative;
+mod domain_runtime;
 pub(crate) mod euler;
+pub(crate) mod euler_runtime;
 pub mod gaussian;
 pub mod identity;
 pub(crate) mod irreducible;

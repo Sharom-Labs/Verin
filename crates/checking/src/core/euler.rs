@@ -48,8 +48,8 @@ struct Ratio {
     p: Pair,
     q: Pair,
 }
-struct Reading {
-    f: Fraction<Pair>,
+pub(super) struct Reading {
+    pub(super) f: Fraction<Pair>,
     unit: Pair,
 }
 struct Form {
@@ -160,7 +160,7 @@ fn finish(f: Option<Fraction<Pair>>, unit: Pair) -> Checked<Reading> {
         None => Err(Decline),
     }
 }
-fn read(r: &Ring, d: &Gaussian, e: &Term, run: &Run) -> Checked<Reading> {
+pub(super) fn read(r: &Ring, d: &Gaussian, e: &Term, run: &Run) -> Checked<Reading> {
     match e {
         Term::Constant(g) => fraction(r.constant(g.clone()), one(r), one(r)),
         Term::Symbol(i) => fraction(var(r, 3 * *i)?, one(r), one(r)),
