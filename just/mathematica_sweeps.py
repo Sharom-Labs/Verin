@@ -418,20 +418,23 @@ def groebner_parametric_curve(n):
                      ["t", "x", "y"], "lexicographic")
 
 
-def _solve_fibres(equations):
+def _solve_fibres(equations, parameter, projection, lift):
     return dict(
         verin={"operation": "solve", "expressions": equations, "variables": ["x", "y"]},
         setup=f"eqs = {{{', '.join(wolfram(e) + ' == 0' for e in equations)}}}; vs = {{x, y}};",
         body="Solve[eqs, vs]", check="solutions",
+        solution_graph=(parameter, wolfram(projection), wolfram(lift)),
     )
 
 
 def solve_projection_lift(n):
-    return _solve_fibres([f"x**{n} - x - 1", "y - x**2 - x"])
+    return _solve_fibres([f"x**{n} - x - 1", "y - x**2 - x"],
+                         "x", f"x**{n} - x - 1", "x**2 + x")
 
 
 def solve_quadratic_fibres(n):
-    return _solve_fibres([f"x**{n} - x - 1", "y**2 - x"])
+    return _solve_fibres([f"x**{n} - x - 1", "y**2 - x"],
+                         "y", f"y**{2 * n} - y**2 - 1", "y**2")
 
 
 SWEEPS.update({
@@ -446,7 +449,7 @@ SWEEPS.update({
                                   "lexicographic implicitization of a degree-n polynomial plane curve"),
     "solve_projection_lift": (solve_projection_lift, [3, 4, 5, 8, 12, 18, 27, 41, 62, 93, 140, 210],
                               "degree-n algebraic projection with a polynomial lift"),
-    "solve_quadratic_fibres": (solve_quadratic_fibres, [3, 4, 5, 8, 12, 18, 27, 41, 62, 93, 140],
+    "solve_quadratic_fibres": (solve_quadratic_fibres, [3, 4, 5, 8, 12, 18, 27, 41, 62, 93, 140, 210],
                                "two quadratic branches over a degree-n algebraic projection"),
 })
 

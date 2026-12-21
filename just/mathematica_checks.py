@@ -91,6 +91,32 @@ def _finite_set(result: str) -> str:
     raise ValueError("not a complete finite solution set")
 
 
+def _complete_solution_graph(item, listed):
+    """An exact check without converting or ordering individual algebraic roots."""
+    parameter, polynomial, lift = item["solution_graph"]
+    return f"""
+Clear[verinIndexedRoot, verinGraphRoot];
+{{v, q, lift}} = {{{parameter}, {polynomial}, {lift}}};
+w = First[DeleteCases[vs, v]];
+inputs = Subtract @@@ eqs;
+graph = {{q, w - lift}};
+(* Check that the graph presents exactly the original ideal and that
+   every index denotes a distinct point. *)
+conform = GroebnerBasis[inputs, {{w, v}}] === GroebnerBasis[graph, {{w, v}}] &&
+  Exponent[PolynomialGCD[q, D[q, v]], v] === 0;
+verinIndexedRoot[p_, i_Integer] := If[
+  Expand[(p /. verinRootVariable -> v) - q] === 0,
+  verinGraphRoot[i], Throw[$Failed, verinGraphFailure]];
+cs = Catch[ToExpression[{_quote(listed)}], verinGraphFailure];
+indices = Range[0, Exponent[q, v] - 1];
+expected = Table[{{x, y}} /. {{v -> verinGraphRoot[i], w -> (lift /. v -> verinGraphRoot[i])}},
+                 {{i, indices}}];
+expected = Map[Expand, expected, {{2}}];
+ok = conform && ListQ[cs] && Sort[Map[Expand, cs, {{2}}]] === Sort[expected];
+detail = If[ok, "exact complete indexed solution graph", "not the expected full indexed solution graph"];
+"""
+
+
 def stored_check(kind, item, verin):
     """Return setup and an exact witness for cases with a stored timing."""
     if kind == "matrix_algebraic_spectrum" and "root_fibre_witness" in item:
@@ -104,6 +130,10 @@ def stored_check(kind, item, verin):
             f'cs = First[ToExpression[{_quote(values)}]]; '
             'ok = ListQ[cs] && Sort[cs] === Sort[expected]; '
             'detail = If[ok, "exact full root fibres agree", "roots or multiplicities differ"];')
+    if kind == "solutions" and "solution_graph" in item:
+        listed = _solution_code(verin["result"])
+        if "verinIndexedRoot[" in listed:
+            return item["setup"], _complete_solution_graph(item, listed)
     proof = independent_check(kind, item, verin)
     return (item["setup"], proof) if proof is not None else None
 
