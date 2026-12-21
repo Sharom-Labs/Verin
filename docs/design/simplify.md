@@ -144,7 +144,10 @@ Completed passes store the current best expression without a work counter.
   whole is discarded with its steps. The result is a fixed point:
   `simplify(simplify(e)) = simplify(e)` (property test).
 - **Search**: after the passes, seed an e-graph with both the input
-  and the passes' result. Apply local checked rules admitted by the selected
+  and the passes' result. With the default measure, a much smaller pass
+  result can instead seed the graph alone; a unary call on an exact
+  number qualifies after a smaller contraction. This is a search heuristic,
+  not a claim of optimality. Apply local checked rules admitted by the selected
   methods and rebuild equivalent parents through congruence. Each round
   takes a snapshot of the alternatives after the local proposals. One
   rebuilt form per node can travel up enclosing calls immediately, so a

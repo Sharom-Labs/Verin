@@ -57,6 +57,19 @@ class SimplifyRankingsTests(unittest.TestCase):
         self.assertTrue(results["quality"][0]["mathematica_extended_domain"])
         self.assertEqual(results["clock"], [])
 
+    def test_full_timing_rank_retains_noncomparable_and_negative_deltas(self):
+        fast = case("fast", 5, 1)
+        hole = case("hole", 6, 5, hole=True)
+        slower = case("slower", 5, 4)
+        missing = case("missing", 5, 2, status="mathematica-error")
+        missing["mathematica"]["samples"].clear()
+        passes = case("passes", 5, 99) | {"pairing": "passes/Simplify"}
+        results = rankings([fast, hole, slower, missing, passes])
+        self.assertEqual([(r["id"], r["delta_ms"]) for r in results["timing_rank"]["search/FullSimplify"]],
+                         [("hole", 3), ("slower", 2), ("fast", -1), ("missing", None)])
+        self.assertEqual([r["id"] for r in results["timing_rank"]["passes/Simplify"]], ["passes"])
+        self.assertNotIn("hole", [r["id"] for r in results["clock"]])
+
     def test_interleaved_simplification_runs_keep_both_results_and_report(self):
         settings = dict(commit="revision", version="15", full_simplify_budget_ms=50)
         a, b, c = (case(name, 10, ms) for name, ms in (("a", 4), ("b", 6), ("c", 7)))
