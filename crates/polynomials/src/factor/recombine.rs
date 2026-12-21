@@ -3,6 +3,7 @@
 //! After removing it, previously exhausted smaller sizes stay exhausted.
 
 mod constant;
+mod lattice;
 mod log_derivative;
 
 use super::{IrreducibilityEvidence, Piece, composition, lift, prime};
@@ -136,6 +137,11 @@ pub(super) fn certify(
     }
     if log_derivative::excludes_every_split(input, &reduction.factors, &reduction.possible, run)? {
         return Ok(Some(evidence(prime, count, &reduction.primes)));
+    }
+    if let Some(pieces) = lattice::partition(input, &reduction.factors, &reduction.primes, run)?
+        && let [(_, proof)] = pieces.as_slice()
+    {
+        return Ok(Some(proof.clone()));
     }
     Ok(None)
 }
@@ -408,6 +414,16 @@ fn split_with_reduction(
         if let Some(trial) = split_from_masks(search, &masks, factors, run)? {
             return finish_trial(trial, reduction, run, progress);
         }
+    }
+    if let Some(pieces) = lattice::partition(&input, factors, primes, run)? {
+        if let Some(report) = progress.as_deref_mut() {
+            let mut rest = input;
+            for (part, _) in &pieces[..pieces.len() - 1] {
+                rest = rest.divide_exact(part, run)?;
+                report(part, &rest)?;
+            }
+        }
+        return Ok(pieces);
     }
     let filter_bits = if log_derivative::applicable(input.degree().unwrap_or(0), factors.len()) {
         24

@@ -122,12 +122,41 @@ fn degree_one_hundred_twenty_eight_completes_within_budget() {
     assert_irreducible_within_budget(SEVEN_EVEN);
 }
 
-fn assert_irreducible_within_budget(coefficients: &[&str]) {
+#[test]
+#[ignore = "slow: certify a degree-256 polynomial that splits at every good prime"]
+fn degree_two_hundred_fifty_six_completes_within_budget() {
+    let coefficients: Vec<_> = include_str!("swinnerton_dyer_eight.txt").lines().collect();
+    assert_irreducible_within_budget(&coefficients);
+}
+
+fn four_second_run() -> verin_execution::Run {
     use std::time::Duration;
     use verin_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
 
+    Run::new(
+        Limits {
+            time_limit: Some(Duration::from_secs(4)),
+            ..Limits::default()
+        },
+        Clock::system(),
+        CancelToken::new(),
+        EngineMemory::new(),
+        1,
+    )
+}
+
+fn assert_irreducible_within_budget(coefficients: &[&str]) {
+    let input = from_even_coefficients(coefficients);
+    let run = four_second_run();
+    let result = input.factor(&run).unwrap();
+    assert!(result.check(&input, &run).unwrap());
+    assert_eq!(result.content, Integer::ONE);
+    assert_eq!(result.factors, vec![(input, 1)]);
+}
+
+fn from_even_coefficients(coefficients: &[&str]) -> IntegerPolynomial {
     let parse_run = run();
-    let input = IntegerPolynomial::new(
+    IntegerPolynomial::new(
         coefficients
             .iter()
             .flat_map(|&c| {
@@ -137,20 +166,33 @@ fn assert_irreducible_within_budget(coefficients: &[&str]) {
                 ]
             })
             .collect(),
-    );
-    let run = Run::new(
-        Limits {
-            time_limit: Some(Duration::from_secs(4)),
-            ..Limits::default()
+    )
+}
+
+#[test]
+#[ignore = "slow: recombine distinct factors with many modular leaves"]
+fn translates_of_multiquadratic_irreducibles_factor_exactly() {
+    let run = run();
+    let left = from_even_coefficients(SIX_EVEN);
+    // Translation preserves irreducibility but removes the even-power
+    // structure used by the cheaper quadratic-composition check.
+    let step = polynomial(&[1, 1]);
+    let right = left.coefficients().iter().rev().fold(
+        IntegerPolynomial::constant(Integer::ZERO),
+        |value, c| {
+            value
+                .multiply(&step, &run)
+                .unwrap()
+                .add(&IntegerPolynomial::constant(c.clone()))
         },
-        Clock::system(),
-        CancelToken::new(),
-        EngineMemory::new(),
-        1,
     );
+    let expected = [(right, 1), (left, 1)];
+    let input = super::reference_product(Integer::ONE, &expected);
+    let run = four_second_run();
     let result = input.factor(&run).unwrap();
+    assert!(result.check(&input, &run).unwrap());
     assert_eq!(result.content, Integer::ONE);
-    assert_eq!(result.factors, vec![(input, 1)]);
+    assert_eq!(result.factors, expected);
 }
 
 #[test]

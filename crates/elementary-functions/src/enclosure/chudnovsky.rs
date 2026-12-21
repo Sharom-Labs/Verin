@@ -90,13 +90,24 @@ pub(super) fn pi(scale: u64, run: &Run) -> Result<Integer> {
         return Err(ArithmeticError::NotDetermined);
     }
     let s = split::<false>(0, terms, run)?;
-    let radicand = Integer::from_u64(10_005).shift_left(2 * work);
-    let (root, _) = super::fast_root::floor_root(&radicand, run)?;
-    let numerator = multiply(&root.multiply(&Integer::from_u64(426_880), run)?, &s.q, run)?;
-    let value = super::fast_quotient::approximate(&numerator, &s.sum, s.shift, run)?;
-    // S and the finite sum are both above A/2. The root floor changes
-    // the scaled answer by < 426880/(A/2) < 1; the tail (<=2^-work)
-    // changes it by < 8/(A/2) < 1. The quotient adds at most two units
-    // before dropping guard bits, so the final error is < 2 units.
+    let word = 10_005u64;
+    let (root, _) = super::fast_root::enclose_shifted(
+        word,
+        2 * work,
+        2 * work + u64::from(word.ilog2() + 1),
+        run,
+    )?;
+    // Divide the split first, then multiply by the scaled root. This
+    // avoids forming a double-width numerator just to discard its low
+    // half inside the quotient. Keep enough extra bits to absorb the
+    // quotient's error after multiplication by 426880*sqrt(10005).
+    const EXTRA: u64 = 32;
+    let factor = super::fast_quotient::approximate(&s.q, &s.sum, s.shift + work + EXTRA, run)?;
+    let root = root.multiply(&Integer::from_u64(426_880), run)?;
+    let value = root.multiply_wide_high(&factor, work + EXTRA, run)?;
+    // The midpoint root error contributes <1 working cell, as does the
+    // alternating tail. The quotient contributes <2*2^26/2^EXTRA
+    // cells, and the product <2. Dropping GUARD bits keeps the total
+    // error below two cells at the requested scale.
     Ok(shift_right(&value, GUARD))
 }
