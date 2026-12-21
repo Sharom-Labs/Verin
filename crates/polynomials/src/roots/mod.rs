@@ -28,6 +28,7 @@ mod gaussian;
 mod newton;
 mod order;
 mod real;
+mod rounded_real;
 mod sturm;
 mod ties;
 

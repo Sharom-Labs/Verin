@@ -365,6 +365,8 @@ fn big_multiply_stops_when_the_time_limit_has_passed() {
     let b = generator.integer_of_length(2000);
     let interrupt = a.multiply(&b, &expired_run()).unwrap_err();
     assert!(matches!(interrupt.kind, InterruptKind::TimeLimit { .. }));
+    let interrupt = a.multiply_wide(&b, &expired_run()).unwrap_err();
+    assert!(matches!(interrupt.kind, InterruptKind::TimeLimit { .. }));
     // Schoolbook-sized operands stop too.
     let c = generator.integer_of_length(20);
     let interrupt = a.multiply(&c, &expired_run()).unwrap_err();
@@ -412,5 +414,54 @@ fn known_big_floor_division() {
     assert_eq!(
         remainder,
         parse("-148206393390330452465767882268533392470154063")
+    );
+}
+
+#[test]
+fn wide_products_match_reference_at_balanced_crossovers() {
+    check_wide_products(&[(32, 32), (63, 32), (64, 32), (160, 159), (161, 160)]);
+}
+
+#[test]
+fn wide_lopsided_products_match_reference_at_block_crossovers() {
+    check_wide_products(&[(237, 160), (238, 160), (319, 160), (320, 160)]);
+}
+
+fn check_wide_products(widths: &[(usize, usize)]) {
+    let run = run();
+    let mut generator = Generator::new(57);
+    let mut operand = |len, negative| {
+        let mut limbs: Vec<_> = (0..len).map(|_| generator.limb()).collect();
+        *limbs.last_mut().unwrap() |= 1 << 63;
+        Integer::from_sign_and_limbs(negative, limbs)
+    };
+    for &(na, nb) in widths {
+        let a = operand(na, false);
+        let b = operand(nb, true);
+        assert_eq!(
+            a.multiply_wide(&b, &run).unwrap(),
+            a.multiply(&b, &run).unwrap()
+        );
+        assert_eq!(
+            b.multiply_wide(&b, &run).unwrap(),
+            b.multiply(&b, &run).unwrap()
+        );
+    }
+}
+
+#[test]
+fn wide_dense_and_sparse_products_preserve_exact_carries() {
+    let run = run();
+    // All-one limbs stress row carry propagation; the sparse partner yields
+    // zero low halves after splitting and unequal signs at Toom's -1 point.
+    let dense = Integer::ONE.shift_left(64 * 161).subtract(&Integer::ONE);
+    let sparse = Integer::ONE.shift_left(64 * 160);
+    assert_eq!(
+        dense.multiply_wide(&sparse, &run).unwrap(),
+        dense.shift_left(64 * 160)
+    );
+    assert_eq!(
+        dense.multiply_wide(&dense, &run).unwrap(),
+        dense.multiply(&dense, &run).unwrap()
     );
 }

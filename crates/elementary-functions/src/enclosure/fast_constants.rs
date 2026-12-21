@@ -320,25 +320,34 @@ pub(super) fn logarithm_of_two(scale: u64, run: &Run) -> Result<Integer> {
 }
 
 /// Exact factorial sum on [a,b), relative to 1/a!, over the
-/// common denominator b!/a!. The outgoing product's numerator is
-/// one, so concatenating adds the right numerator without a product.
-fn factorial_sum(a: u64, b: u64, run: &Run) -> Result<(Integer, Integer)> {
+/// common denominator b!/a!. Store its odd part and shift separately.
+/// The outgoing product's numerator is one, so concatenating adds the
+/// right numerator without a product.
+fn factorial_sum(a: u64, b: u64, run: &Run) -> Result<(Integer, Integer, u64)> {
     run.check()?;
-    if b - a <= 5 && b <= 1 << 20 {
-        // The product is <= 2^100, and the relative sum is < 3.
+    if (b - a) * u64::from(b.ilog2() + 1) <= 125 {
+        // The product is below 2^125, and the relative sum is < 3.
         let (mut q, mut sum) = (1i128, 0i128);
         for j in a + 1..=b {
             q *= i128::from(j);
             sum = (sum + 1) * i128::from(j);
         }
-        return Ok((Integer::from_i128(sum), Integer::from_i128(q)));
+        let shift = q.trailing_zeros();
+        return Ok((
+            Integer::from_i128(sum),
+            Integer::from_i128(q >> shift),
+            u64::from(shift),
+        ));
     }
     let middle = a + (b - a) / 2;
-    let (left, left_q) = factorial_sum(a, middle, run)?;
-    let (right, right_q) = factorial_sum(middle, b, run)?;
+    let (left, left_q, ls) = factorial_sum(a, middle, run)?;
+    let (right, right_q, rs) = factorial_sum(middle, b, run)?;
     Ok((
-        wide_product(&left, &right_q, run)?.add(&right),
+        wide_product(&left, &right_q, run)?
+            .shift_left(rs)
+            .add(&right),
         wide_product(&left_q, &right_q, run)?,
+        ls + rs,
     ))
 }
 
@@ -346,14 +355,27 @@ fn factorial_sum(a: u64, b: u64, run: &Run) -> Result<(Integer, Integer)> {
 /// and its successors shrink by at least a factor of two.
 pub(super) fn euler(precision: u64, run: &Run) -> Result<Ball> {
     let scale = precision + GUARD;
-    let terms = taylor_length(0, scale + 1);
-    let (sum, q) = if terms <= 1 << 20 {
-        factorial_sum(0, terms, run)?
-    } else {
-        let s = series(terms, scale, |j| (1, j + 1), run)?;
-        (s.sum, s.q)
-    };
+    // Lower-bound log2(n!) in batches instead of dropping the fractional
+    // logarithm of every individual factor. Each batch fits in a word pair.
+    let (mut n, mut log) = (0u64, 0u64);
+    while log <= scale && n + 6 <= 1 << 20 {
+        run.check()?;
+        let block: u128 = (n + 1..=n + 6).map(u128::from).product();
+        log += u64::from(block.ilog2());
+        n += 6;
+    }
     // A two-cell quotient estimate and the omitted tail cost <=3 cells.
-    let value = super::fast_quotient::approximate(&sum, &q, scale, run)?;
+    let value = if log > scale {
+        let (sum, odd, shift) = factorial_sum(0, n, run)?;
+        let grid = scale.saturating_sub(shift);
+        // Moving a denominator power of two into the grid is exact when
+        // scale >= shift. For smaller grids keep it in the divisor.
+        let divisor = odd.shift_left(shift.saturating_sub(scale));
+        super::fast_quotient::approximate(&sum, &divisor, grid, run)?
+    } else {
+        let terms = taylor_length(0, scale + 1);
+        let s = series(terms, scale, |j| (1, j + 1), run)?;
+        super::fast_quotient::approximate(&s.sum, &s.q, scale, run)?
+    };
     to_ball(value, 3, -(scale as i64))
 }

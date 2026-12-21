@@ -9,6 +9,7 @@ mod gcd;
 mod gmp;
 pub(crate) mod owned;
 mod power;
+mod wide;
 
 pub use decimal::ParseIntegerError;
 pub(crate) use gcd::binary_gcd;
