@@ -61,7 +61,7 @@ impl IntegerPolynomial {
         Ok(result)
     }
 
-    /// The interval narrowed by bisection until its width is at most
+    /// The interval narrowed by checked Newton steps or bisection until its width is at most
     /// `2^-bits` (exact roots are returned as they are). The interval must
     /// isolate a root as [`IntegerPolynomial::isolate_real_roots`] gives it.
     pub fn refine_real_root(
@@ -92,6 +92,11 @@ impl IntegerPolynomial {
                     lower: lower.clone(),
                     upper: upper.clone(),
                 };
+                if bits >= 512
+                    && let Some(found) = super::rounded_real::refine(self, &current, bits, run)?
+                {
+                    return Ok(found);
+                }
                 if let Some(found) = super::newton::refine_real(self, &current, bits, run)? {
                     return Ok(found);
                 }

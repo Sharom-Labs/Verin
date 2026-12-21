@@ -130,7 +130,7 @@ fn finish_lift(
     run: &Run,
 ) -> Result<(Integer, Integer)> {
     let y = append_correction(seed, &q, k);
-    let residual = residual.subtract(&q.multiply(&q, run)?);
+    let residual = residual.subtract(&q.multiply_wide(&q, run)?);
     if residual.is_negative() {
         let remainder = residual.add(&y.shift_left(1)).subtract(&Integer::ONE);
         Ok((y.subtract(&Integer::ONE), remainder))

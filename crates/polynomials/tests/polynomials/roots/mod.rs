@@ -2,7 +2,7 @@
 //! independent Sturm and winding counts), are disjoint, and come in root
 //! order.
 
-use verin_arithmetic::Rational;
+use verin_arithmetic::{Integer, Rational};
 use verin_polynomials::{ComplexBox, IntegerPolynomial, RealInterval, RootIsolation};
 
 use crate::support::{CASES, Generator, polynomial, rational, run};
@@ -195,6 +195,44 @@ fn high_precision_refinement_keeps_one_root() {
         .subtract(&area.imaginary_lower, &run())
         .unwrap();
     assert!(height <= rational(1, 1).divide(&power_of_two(200), &run()).unwrap());
+}
+
+#[test]
+fn wide_real_refinement_certifies_both_signs_of_large_irrational_roots() {
+    let _guard = verin_test_support::start();
+    let run = run();
+    let magnitude = Integer::ONE.shift_left(129);
+    let p = IntegerPolynomial::new(vec![magnitude.negate(), Integer::ZERO, Integer::ONE]);
+    // After squaring, the two powers of two bracket 2^129 strictly.
+    let lo = power_of_two(64);
+    let hi = power_of_two(65);
+    let intervals = [
+        RealInterval {
+            lower: hi.negate(),
+            upper: lo.negate(),
+        },
+        RealInterval {
+            lower: lo,
+            upper: hi,
+        },
+    ];
+    let bits = 768;
+    let width = rational(1, 1).divide(&power_of_two(bits), &run).unwrap();
+    let square = |x: &Rational| x.multiply(x, &run).unwrap();
+    let magnitude = Rational::from_integer(magnitude);
+    for (index, original) in intervals.iter().enumerate() {
+        let refined = p.refine_real_root(original, bits, &run).unwrap();
+        assert!(original.lower <= refined.lower && refined.upper <= original.upper);
+        assert!(refined.upper.subtract(&refined.lower, &run).unwrap() <= width);
+        let (inner, outer) = if index == 0 {
+            assert!(refined.upper.signum() < 0);
+            (&refined.upper, &refined.lower)
+        } else {
+            assert!(refined.lower.signum() > 0);
+            (&refined.lower, &refined.upper)
+        };
+        assert!(square(inner) < magnitude && magnitude < square(outer));
+    }
 }
 
 fn power_of_two(bits: u64) -> Rational {
