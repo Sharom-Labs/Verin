@@ -92,15 +92,7 @@ pub(super) fn basis(
                 digits[pivot.column] = value;
                 super::cancel(&mut residues, &pivot.coefficients, value, prime, reciprocal);
             }
-            // Convert from monic pivot columns back to original columns.
-            for (index, &degree) in image.pivot_degrees[..count].iter().enumerate().rev() {
-                let pivot = image.pivots[degree].as_ref().expect("recorded pivot");
-                let digit = digits[index] * pivot.inverse % prime;
-                digits[index] = digit;
-                for &(previous, scale) in &pivot.reductions {
-                    digits[previous] = modulus.subtract(digits[previous], (digit * scale) % prime);
-                }
-            }
+            super::back_substitute(&mut digits, &image.pivot_degrees, &image.pivots, modulus);
             for ((coefficient, column), digit) in coefficients.iter_mut().zip(&exact).zip(digits) {
                 if digit == 0 {
                     continue;
@@ -116,8 +108,11 @@ pub(super) fn basis(
                 }
             }
             for r in &mut residual {
-                debug_assert_eq!(*r % p, 0);
-                *r /= p;
+                let digit_removed = *r / p;
+                if digit_removed * p != *r {
+                    return Ok(None);
+                }
+                *r = digit_removed;
             }
             sum = sum.multiply(&base, ring.run)?;
             if step < 4 || (step % 4 != 0 && step != MAX_PRIMES) {

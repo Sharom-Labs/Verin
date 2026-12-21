@@ -288,25 +288,41 @@ fn relation(
     pivots: &[Option<Pivot>],
     modulus: Modulus,
 ) -> Sparse<u64> {
-    let p = modulus.value();
     let mut weights = vec![0; independent.len()];
     for &(column, factor) in reductions {
         weights[column] = factor;
     }
+    back_substitute(&mut weights, pivot_degrees, pivots, modulus);
     let mut result = Sparse::with_capacity(4, 1 + independent.len());
     result.push(leading, 1);
-    for (column, (&degree, monomial)) in pivot_degrees.iter().zip(independent).enumerate().rev() {
-        if weights[column] == 0 {
-            continue;
-        }
-        let pivot = pivots[degree].as_ref().expect("recorded pivot");
-        let factor = modulus.negate((weights[column] * pivot.inverse) % p);
-        result.push(monomial, factor);
-        for &(earlier, scale) in &pivot.reductions {
-            weights[earlier] = modulus.add(weights[earlier], (factor * scale) % p);
+    for (monomial, weight) in independent.iter().zip(weights).rev() {
+        if weight != 0 {
+            result.push(monomial, modulus.negate(weight));
         }
     }
     result
+}
+
+/// Convert coefficients of pivot columns to coefficients of original columns.
+fn back_substitute(
+    weights: &mut [u64],
+    pivot_degrees: &[usize],
+    pivots: &[Option<Pivot>],
+    modulus: Modulus,
+) {
+    let p = modulus.value();
+    for (column, &degree) in pivot_degrees[..weights.len()].iter().enumerate().rev() {
+        let weight = weights[column];
+        if weight == 0 {
+            continue;
+        }
+        let pivot = pivots[degree].as_ref().expect("recorded pivot");
+        let factor = (weight * pivot.inverse) % p;
+        weights[column] = factor;
+        for &(earlier, scale) in &pivot.reductions {
+            weights[earlier] = modulus.subtract(weights[earlier], (factor * scale) % p);
+        }
+    }
 }
 
 /// Subtract a multiple of a row modulo a 31-bit prime. The reciprocal
