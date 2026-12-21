@@ -55,7 +55,7 @@ fn dense_lift(n: &Integer, run: &Run) -> Result<(Integer, Integer, Integer, u64)
     // Strip the factor 2B from the Newton division by 2sB.
     let low = low_bits(n, 2 * k);
     let dividend = r.shift_left(k - 1).add(&low.shift_right_toward_zero(k + 1));
-    let (q, rem) = dividend.divide_floor(&s, run)?;
+    let (q, rem) = lift_divide(&dividend, &s, run)?;
     Ok((s, q, rem, k))
 }
 
@@ -116,7 +116,7 @@ fn shifted_root(word: u64, shift: u64, run: &Run) -> Result<(Integer, Integer)> 
     // Since sB <= sqrt(n) < sB+B and 2sB >= B², the Newton step
     // overestimates sqrt(n) by <1. The single possible excess is
     // detected by n-y² = 2B·rem - q², where rem = (rB/2) mod s.
-    let (q, rem) = r.shift_left(k - 1).divide_floor(&s, run)?;
+    let (q, rem) = lift_divide(&r.shift_left(k - 1), &s, run)?;
     finish_lift(&s, q, rem.shift_left(k + 1), k, run)
 }
 
@@ -130,7 +130,7 @@ fn finish_lift(
     run: &Run,
 ) -> Result<(Integer, Integer)> {
     let y = append_correction(seed, &q, k);
-    let residual = residual.subtract(&q.multiply(&q, run)?);
+    let residual = residual.subtract(&q.multiply_wide(&q, run)?);
     if residual.is_negative() {
         let remainder = residual.add(&y.shift_left(1)).subtract(&Integer::ONE);
         Ok((y.subtract(&Integer::ONE), remainder))
@@ -173,7 +173,7 @@ fn enclose_shifted(word: u64, shift: u64, bits: u64, run: &Run) -> Result<(Integ
     run.check()?;
     let k = lift_bits(bits);
     let (s, r) = shifted_root(word, shift - 2 * k, run)?;
-    let (q, _) = r.shift_left(k - 1).divide_floor(&s, run)?;
+    let (q, _) = lift_divide(&r.shift_left(k - 1), &s, run)?;
     Ok((append_correction(&s, &q, k), 1))
 }
 
@@ -493,5 +493,28 @@ pub(super) fn complex(z: &Complex, precision: u64, run: &Run) -> Result<Complex>
             real: u,
             imaginary: v,
         })
+    }
+}
+
+fn lift_divide(n: &Integer, d: &Integer, run: &Run) -> Result<(Integer, Integer)> {
+    // A short quotient is better served by Knuth's digit steps. For the
+    // last large lifts, Newton reuses the wide product kernel instead.
+    // At this crossover both operands are also in GMP's native division
+    // range whenever the backend allows a product of the same sizes.
+    let divisor_bits = d.bit_length();
+    if divisor_bits < 8192 {
+        return n.divide_floor(d, run);
+    }
+    let dividend_bits = n.bit_length();
+    if dividend_bits >= divisor_bits + 8192
+        && !Integer::prefers_native_product(
+            divisor_bits.div_ceil(64) as usize,
+            dividend_bits.div_ceil(64) as usize,
+            run,
+        )
+    {
+        super::fast_quotient::divide(n, d, run)
+    } else {
+        n.divide_floor(d, run)
     }
 }

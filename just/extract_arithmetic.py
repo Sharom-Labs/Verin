@@ -12,6 +12,7 @@ ROOTS = ("ball", "dyadic", "integer", "magnitude", "rational")
 EXCLUDED = (
     "integer::decimal",
     "integer::owned",
+    "integer::wide",
     "integer::{impl core::fmt::Display for crate::integer::Integer}",
     "rational::{impl core::fmt::Display for crate::rational::Rational}",
 )

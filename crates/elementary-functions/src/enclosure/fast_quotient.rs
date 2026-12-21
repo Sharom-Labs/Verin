@@ -34,7 +34,7 @@ fn reciprocal(d: &Integer, length: u64, goal: u64, run: &Run) -> Result<Integer>
         // r' = r + r(1 - d*r). Keeping the identity out of the
         // product leaves only the short residual; the exact shift of r
         // does not consume a rounding unit.
-        let residual = power_of_two(next + width).subtract(&prefix.multiply(&r, run)?);
+        let residual = power_of_two(next + width).subtract(&prefix.multiply_wide(&r, run)?);
         // Low residual bits contribute less than 3/64 of an output
         // unit, since r < 3·2^width. Drop them before the product.
         let drop = width - 6;
@@ -70,7 +70,9 @@ pub(super) fn divide_scaled(
         return n.shift_left(scale).divide_floor(d, run);
     }
     let estimate = estimate(n, d, scale, length, qbits as u64, run)?;
-    let rem = n.shift_left(scale).subtract(&estimate.multiply(d, run)?);
+    let rem = n
+        .shift_left(scale)
+        .subtract(&estimate.multiply_wide(d, run)?);
     // Eight guard bits give less than one integer of error before taking
     // the floor. Check the exact remainder even after a correction.
     let (q, rem) = if rem.is_negative() {
