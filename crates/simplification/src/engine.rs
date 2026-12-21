@@ -226,7 +226,7 @@ impl Engine<'_, '_, '_> {
             let rational = 1 << crate::methods::method_index("rational");
             let mut next = current;
             if current == start
-                && current_size >= 128
+                && current_size >= 24
                 && self.tools.measure.is_default()
                 && self.tools.matching_selected
                 && self.method_mask & rational != 0
@@ -399,7 +399,7 @@ impl Engine<'_, '_, '_> {
         mut node: Expr,
         root: bool,
         methods: u64,
-        circular_only: bool,
+        root_preflight_only: bool,
     ) -> Result<Expr, Error> {
         let ctx = self.tools.ctx;
         loop {
@@ -441,8 +441,8 @@ impl Engine<'_, '_, '_> {
                 }
                 let started = self.diagnostic.then(|| ctx.run().clock().elapsed());
                 let propose = |tools: &mut Tools<'_, '_>, equality: &mut EqualityCache| {
-                    if circular_only {
-                        crate::methods::rational::circular_root(tools, value)
+                    if root_preflight_only {
+                        crate::methods::rational::root_preflight(tools, value)
                     } else {
                         checked_proposal(tools, equality, method, value, root)
                     }
@@ -538,7 +538,7 @@ impl Engine<'_, '_, '_> {
             } else {
                 ctx.guarded(rewrite.output, guards)?
             };
-            if circular_only || self.report.budget_exhausted {
+            if root_preflight_only || self.report.budget_exhausted {
                 return Ok(node);
             }
         }

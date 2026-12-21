@@ -3,6 +3,7 @@
 //! kept as a guard) where the tree divides, `factor` where it is a sum
 //! without division. The smaller result is proposed.
 
+mod angle_quotient;
 mod trig_quotient;
 mod wave_zero;
 
@@ -58,14 +59,14 @@ pub(crate) fn rational(
         ));
     }
     let division = divides(ctx, node, &mut 0)?;
-    if (division || is_sum)
-        && let Some(rewrite) = circular(tools, node, division)?
-    {
-        return Ok(Some(rewrite));
-    }
     if is_sum
         && !tools.exploring
         && let Some(rewrite) = wave_zero::prove(ctx, node)?
+    {
+        return Ok(Some(rewrite));
+    }
+    if (division || is_sum)
+        && let Some(rewrite) = circular(tools, node, division)?
     {
         return Ok(Some(rewrite));
     }
@@ -85,13 +86,52 @@ pub(crate) fn rational(
     tools.best(node, candidates)
 }
 
-/// Cheap preflight for a wide expression, before visiting its children.
-/// This only tries the circular coordinate change, not general factoring.
-pub(crate) fn circular_root(
+/// Try normalizing a wide wave expression before traversing all its
+/// children. A shared reciprocal can likewise make a whole sum
+/// small even when none of its numerators simplifies individually.
+pub(crate) fn root_preflight(
     tools: &mut Tools<'_, '_>,
     node: Expr,
 ) -> Result<Option<Rewrite>, Error> {
-    circular(tools, node, divides(tools.ctx, node, &mut 0)?)
+    let ctx = tools.ctx;
+    let size = tools.size(node)?;
+    if size >= 128 {
+        if arguments_of(ctx, node, B::Add.id())?.is_some()
+            && let Some(rewrite) = wave_zero::prove(ctx, node)?
+        {
+            return Ok(Some(rewrite));
+        }
+        if let Some(result) = circular(tools, node, divides(ctx, node, &mut 0)?)? {
+            return Ok(Some(result));
+        }
+    }
+    let Some([first, rest @ ..]) = arguments_of(ctx, node, B::Add.id())? else {
+        return Ok(None);
+    };
+    if !(1..=8).contains(&rest.len()) {
+        return Ok(None);
+    }
+    // A substantial cancellation can otherwise be obscured when child
+    // methods choose different spellings of a shared coefficient.
+    for &factor in factor_slice(ctx, first)?.iter().take(8) {
+        let (_, exponent) = power_parts(ctx, factor)?;
+        if let Some(n) = exponent
+            && small_integer(ctx, n)? == Some(-1)
+        {
+            let mut shared = true;
+            for term in rest {
+                if !factor_slice(ctx, term)?.contains(&factor) {
+                    shared = false;
+                    break;
+                }
+            }
+            if shared {
+                let output = operation(tools, "cancel", node)?;
+                return tools.best(node, vec![Rewrite::new(output, &[])]);
+            }
+        }
+    }
+    Ok(None)
 }
 
 fn circular(
@@ -102,7 +142,13 @@ fn circular(
     if !tools.matching_selected || tools.exploring {
         return Ok(None);
     }
-    match trig_quotient::normalize(tools, node, division) {
+    let result = (|| {
+        if division && let Some(rewrite) = angle_quotient::recover(tools, node)? {
+            return Ok(Some(rewrite));
+        }
+        trig_quotient::normalize(tools, node, division)
+    })();
+    match result {
         Ok(Some(rewrite)) if tools.size(rewrite.output)? < tools.size(node)? => Ok(Some(rewrite)),
         Ok(_) => Ok(None),
         Err(error)

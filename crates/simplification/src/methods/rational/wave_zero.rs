@@ -15,7 +15,7 @@ struct Scan {
 
 pub(super) fn prove(ctx: &Ctx<'_>, input: Expr) -> Result<Option<Rewrite>, Error> {
     let mut scan = Scan::default();
-    if !scan.read(ctx, input, &mut 160)?
+    if !scan.read(ctx, input, &mut 768)?
         || scan.exponentials < 2
         || (scan.exponentials < 3 && !scan.circular)
     {
@@ -63,7 +63,11 @@ impl Scan {
                     }
                     self.read(ctx, *base, remaining)
                 } else {
-                    Ok(small_integer(ctx, *base)? == Some(-1) && *exp == half(ctx)?)
+                    Ok(*exp == half(ctx)?
+                        && matches!(
+                            ctx.view(*base)?,
+                            NodeView::Integer(_) | NodeView::Rational(_)
+                        ))
                 }
             }
             NodeView::Call {
