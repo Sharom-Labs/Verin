@@ -182,6 +182,11 @@ def _solve_request(head, args, scalar):
     domain = None
     if spec and spec[-1].kind == 'symbol' and spec[-1].name in SOLVE_DOMAINS:
         domain = spec.pop().name
+    eliminated = []
+    if head in {'Solve', 'Reduce'} and len(spec) == 2 and spec[-1].name == 'List':
+        eliminated = list(map(symbol, list_args(spec.pop())))
+        if not eliminated:
+            raise UnsupportedOperation('requires a nonempty elimination list')
     if len(spec) == 1:
         node = spec[0]
         variables = list_args(node) if node.name == 'List' else (node,)
@@ -194,21 +199,26 @@ def _solve_request(head, args, scalar):
         raise UnsupportedOperation('requires explicit variables and an optional supported domain')
     if not variables:
         raise UnsupportedOperation('requires nonempty variables')
+    unknowns = variables + eliminated
+    if eliminated and len(unknowns) != len(set(unknowns)):
+        raise UnsupportedOperation('kept and eliminated variables must be distinct')
     comparison_symbols = None
     if head == 'Reduce':
         try:
-            comparison_symbols = list(dict.fromkeys([*variables, *_elementary_variables(formula)]))
+            comparison_symbols = list(dict.fromkeys([*unknowns, *_elementary_variables(formula)]))
         except UnsupportedOperation:
-            if domain in {'Reals', 'Integers'}:
+            if eliminated or domain in {'Reals', 'Integers'}:
                 raise
-        if domain == 'Integers' and set(comparison_symbols) - set(variables):
+        if domain == 'Integers' and set(comparison_symbols) - set(unknowns):
             raise UnsupportedOperation('integer-domain Reduce with free parameters is not compared')
 
     equations, restrictions = [], []
     ordered = set()
     for equality, clause in _solve_clauses(formula, scalar, ordered):
         (equations if equality else restrictions).append(clause)
-    request = dict(operation='solve', expressions=equations, variables=variables)
+    request = dict(operation='solve', expressions=equations, variables=unknowns)
+    if eliminated:
+        request['retained_variables'] = variables
     if head == 'NSolve':
         if not equations or set(_elementary_variables(formula)) - set(variables):
             raise UnsupportedOperation('numerical comparison requires explicit equations without free parameters')
@@ -217,18 +227,19 @@ def _solve_request(head, args, scalar):
         request['restrictions'] = restrictions
     # Reduce over Reals constrains both unknowns and free parameters.
     # Only the requested unknowns go to solve as elimination variables.
-    domain_symbols = comparison_symbols if head == 'Reduce' and domain == 'Reals' else variables
+    domain_symbols = comparison_symbols if head == 'Reduce' and domain == 'Reals' else unknowns
     domains = (dict.fromkeys(domain_symbols, domain) if domain in {'Reals', 'Integers'}
-               else {var: 'Reals' for var in variables if var in ordered})
+               else {var: 'Reals' for var in unknowns if var in ordered})
     if domains:
         request['symbol_domains'] = domains
     if comparison_symbols is not None:
-        request['reduce_case_predicate'] = True
-        request['comparison_symbols'] = comparison_symbols
-        all_real = all(domains.get(name) == 'Reals' for name in comparison_symbols)
+        request['comparison_symbols'] = [name for name in comparison_symbols if name not in eliminated]
+        all_real = all(domains.get(name) == 'Reals' for name in request['comparison_symbols'])
+        if not eliminated:
+            request['reduce_case_predicate'] = True
         if all_real:
             request['comparison_over_reals'] = True
-            if len(variables) == 1:
+            if len(unknowns) == 1:
                 request['real_solution_predicate'] = True
     return request
 

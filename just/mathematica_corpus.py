@@ -9,8 +9,9 @@ from collections import defaultdict
 from hashlib import sha256
 from html.parser import HTMLParser
 import json
-import random
 from pathlib import Path
+import random
+import re
 import sys
 import time
 import xml.etree.ElementTree as ET
@@ -236,7 +237,11 @@ def comparison(expr, request, reference_text, engine_text):
             case_coverage, covered_guards = engine_answer(coverage_text)
             if covered_guards:
                 raise ConditionalAnswer('guarded case coverage')
-    c, guards = engine_answer(engine_text, solve=expr.name in {'Solve', 'Reduce'} and not predicate)
+    variables = request.get('retained_variables', request.get('variables', []))
+    projection = ((len(request['variables']), len(variables))
+                  if 'retained_variables' in request else None)
+    c, guards = engine_answer(engine_text, solve=expr.name in {'Solve', 'Reduce'} and not predicate,
+                              projection=projection)
     premise = 'True'
     if 'assumption' in request:
         node = expr.args[1]
@@ -249,6 +254,12 @@ def comparison(expr, request, reference_text, engine_text):
         raise UnsupportedOperation('guarded result without matching input assumptions')
     answer = validate(parse(reference_text, answer=True), answer=True)
     r = wolfram(answer, local_answer=True)
+    if projection:
+        removed = request['variables'][len(variables):]
+        forms = (c, r) if expr.name == 'Reduce' else (c,)
+        if any(re.search(rf'Global`{re.escape(name)}(?![A-Za-z0-9])', form)
+               for form in forms for name in removed):
+            raise IncompleteAnswer('projected result still refers to an eliminated variable')
     guard_test = 'And[' + ','.join(guards) + ']' if guards else 'True'
     if expr.name == 'Integrate' and 'lower' not in request:
         x = 'Global`' + request['variables'][0]
@@ -280,20 +291,23 @@ def comparison(expr, request, reference_text, engine_text):
                  'MatrixRank[r] === k && MatrixRank[Join[b,r]] === k && '
                  'TrueQ[Simplify[a.Transpose[b] == ConstantArray[0,{Length[a],k}]]]]]]')
     elif expr.name == 'Solve':
-        variables = '{' + ','.join('Global`' + var for var in request['variables']) + '}'
+        variables = '{' + ','.join('Global`' + var for var in variables) + '}'
+        compare_points = ('Union[Map[RootReduce,cs,{2}]] === Union[Map[RootReduce,ms,{2}]]' if projection
+                          else 'Sort[Map[RootReduce,cs,{2}]] === Sort[Map[RootReduce,ms,{2}]]')
         proof = (f'With[{{ms = ({variables} /. # &) /@ r, n = Length[{variables}]}}, '
                  'With[{cs = If[n === 1, If[ListQ[#], #, {#}] & /@ c, c]}, '
                  'If[ListQ[cs] && ListQ[r] && AllTrue[Join[cs,ms], '
                  '(Length[#] === n && VectorQ[#,NumericQ]) &], '
-                 'Sort[Map[RootReduce,cs,{2}]] === Sort[Map[RootReduce,ms,{2}]], Indeterminate]]]')
+                 f'{compare_points}, Indeterminate]]]')
     elif expr.name == 'Reduce':
-        variables = ['Global`' + name for name in request['variables']]
+        scope = request.get('comparison_symbols', variables)
+        variables = ['Global`' + name for name in variables]
         unknowns = '{' + ','.join(variables) + '}'
-        scope = request.get('comparison_symbols', request['variables'])
         symbols = '{' + ','.join('Global`' + name for name in scope) + '}'
         universe = 'Reals' if request.get('comparison_over_reals') else 'Complexes'
         domains = request.get('symbol_domains', {})
-        memberships = [f'Element[Global`{var}, System`{region}]' for var, region in domains.items()]
+        memberships = [f'Element[Global`{var}, System`{region}]'
+                       for var, region in domains.items() if var in scope]
         domain = 'And[' + ','.join(memberships) + ']'
         # Reduce returns a predicate, not a list of replacements. Turn the
         # complete finite tuple set into a predicate over the same variables.

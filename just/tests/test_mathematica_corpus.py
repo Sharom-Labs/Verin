@@ -216,6 +216,29 @@ class CorpusTests(unittest.TestCase):
         self.assertNotIn('Element[Global`vc79, System`Reals]', proof)
         self.assertIn('Complexes]], Indeterminate', proof)
 
+    def test_explicit_elimination_projects_only_complete_finite_tuples(self):
+        source = 'x == 2 && y^2 == 1, x, {y}'
+        tuples = 'solution(Tuple(), Tuple(), FiniteSet(Tuple(2,-1), Tuple(2,1)))'
+        for head, reference in [('Solve', '{{vc78->2}}'), ('Reduce', 'vc78 == 2')]:
+            with self.subTest(head=head):
+                expr = candidate(f'{head}[{source}]')
+                request = translate(expr)
+                self.assertEqual(request['variables'], ['vc78', 'vc79'])
+                self.assertEqual(request['retained_variables'], ['vc78'])
+                _, points, proof, _, _ = comparison(expr, request, reference, tuples)
+                self.assertEqual(points, '{2}')
+                self.assertNotIn('Global`vc79', proof)
+                for incomplete in ('ImageSet(vc79, vc79)', 'FiniteSet(Tuple(2))',
+                                   'FiniteSet(Tuple(vc79, 1))',
+                                   'FiniteSet(Tuple(2, solve(vc79)))'):
+                    with self.subTest(set=incomplete), self.assertRaises(IncompleteAnswer):
+                        comparison(expr, request, reference, incomplete)
+                with self.assertRaises(ConditionalAnswer):
+                    comparison(expr, request, reference,
+                               'FiniteSet(Tuple(2, Integer(1).assume(vc79.not_equal_to(0))))')
+        with self.assertRaises(UnsupportedOperation):
+            translate(candidate('Solve[x == y, x, {x}]'))
+
     def test_solve_lowers_conjoined_vector_equations_componentwise(self):
         request = translate(candidate('Solve[{2*{x,y}+{1,2}=={5,8} && z==x-y}, {x,y,z}, Reals]'))
         self.assertEqual(request['expressions'], ['(((2*vc78)+1)-5)', '(((2*vc79)+2)-8)',
