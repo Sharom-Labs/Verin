@@ -20,8 +20,8 @@ elapsed fit is more sensitive to contention than the instruction fit;
 neither calls for changing the limit algorithm at this anchor.
 
 Neither Taylor-remainder ladder has a measured target-band point.
-The size-32 calls did not complete under the cap; several retries were
-suspended, which is not evidence of an algorithmic cutoff. At the largest
+Neither size-32 Mathematica call completed before the cap on a retry
+that was not suspended. At the largest
 checked size (31), the exponential remainder took 12.7 ms versus 702 ms,
 and the square-root remainder took 8.09 ms versus 335 ms. Both answers
 were checked exactly. At sizes 28, 30, and 31, the elapsed slopes were
@@ -52,6 +52,8 @@ For the graded cyclic ladder, the last completed Mathematica rung was
 0.139 s at size 6, and the size-7 probe hit the cap. Verin returned
 the same size-6 basis in 0.392 s, retiring 1.63 B instructions versus
 2.22 B. This is a wall-time loss, not an instruction-count loss.
+Combining this pair with the stored checked sizes 4 and 5 gives
+elapsed slopes 21.70/14.94 and instruction slopes 19.23/15.38.
 
 The plane-curve input has a different failure mode. Baseline took 1.45 s
 at degree 10 against 0.129 s, timed out at 12 against 0.470 s, finished
