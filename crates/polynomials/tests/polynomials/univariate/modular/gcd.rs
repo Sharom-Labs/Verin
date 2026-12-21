@@ -51,7 +51,7 @@ fn dense_gcd_recovers_a_planted_divisor_across_degree_drops() {
         );
         // The construction is unimodular, so the two cofactors are
         // provably coprime regardless of the chosen quotients.
-        for i in 0..96 {
+        for i in 0..248 {
             let degree = [1, 3, 22][i % 3];
             let q = random
                 .modular_polynomial(m, degree)

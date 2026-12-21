@@ -40,7 +40,7 @@ pub(super) fn try_gcd(
     {
         return Ok(None);
     }
-    if long.saturating_mul(bits) > 260_000 {
+    if long > 12_000 || long.saturating_mul(bits) > 260_000 {
         return reconstruct_with_cofactors(a, b, modulus, run);
     }
     let make_image = |p: &IntegerPolynomial| {

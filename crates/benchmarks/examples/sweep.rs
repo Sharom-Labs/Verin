@@ -214,7 +214,7 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
         }
         "apart" => {
             let e = first()?;
-            let x = parse(ctx, "x")?;
+            let x = variable()?;
             session.measure(|| one(ctx.apart(e, x, ApartOptions::default())?))
         }
         "gcd" => {
@@ -359,7 +359,7 @@ fn fingerprint(ctx: &Ctx<'_>, request: &Value, results: &[Expr]) -> Result<Optio
     }
     if matches!(
         request["operation"].as_str(),
-        Some("expand" | "multiply_expand")
+        Some("expand" | "multiply_expand" | "gcd")
     ) && let [result] = results
         && let Some(value) = integer_point::evaluate(ctx, *result, &replacements)?
     {

@@ -9,15 +9,25 @@ use verin_number_theory::Modulus;
 use super::ModularPolynomial as Poly;
 use crate::PolynomialError;
 
+mod convolution;
+
 type Result<T> = std::result::Result<T, PolynomialError>;
 
 const HALF_CUTOFF: usize = 96;
-pub(super) const GCD_CUTOFF: usize = 768;
+pub(super) const GCD_CUTOFF: usize = 2048;
 pub(super) const QUOTIENT_CUTOFF: usize = 96;
 
 fn product(a: &Poly, b: &Poly, run: &Run) -> Result<Poly> {
     if a.coefficients().len().min(b.coefficients().len()) < 24 {
         return a.multiply(b, run);
+    }
+    if let Some(coefficients) =
+        convolution::multiply(a.coefficients(), b.coefficients(), a.modulus().value(), run)?
+    {
+        let length = super::normalized_length(&coefficients);
+        let mut coefficients = coefficients;
+        coefficients.truncate(length);
+        return Ok(Poly::from_normalized(a.modulus(), coefficients));
     }
     let left = a.to_symmetric_integer_polynomial();
     let right = b.to_symmetric_integer_polynomial();

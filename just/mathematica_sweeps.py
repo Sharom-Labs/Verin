@@ -91,7 +91,7 @@ def apart_univariate(n):
     denominator = "*".join(f"(x - {k})" for k in range(1, n + 1))
     source = f"(x**2 + 1)/({denominator})"
     return dict(
-        verin={"operation": "apart", "expressions": [source]},
+        verin={"operation": "apart", "expressions": [source], "variables": ["x"]},
         setup=_set("f", source), body="Apart[f, x]", check="partial_fractions",
     )
 
@@ -100,10 +100,11 @@ def gcd_univariate(n):
     rng = Random(2000 + n)
     g, a, b = random_dense(rng, n), random_dense(rng, n), random_dense(rng, n)
     f1, f2 = univariate(multiply(g, a)), univariate(multiply(g, b))
+    at = {"x": "11"}
     return dict(
-        verin={"operation": "gcd", "expressions": [f1, f2], "print": False, "point": XYZ},
+        verin={"operation": "gcd", "expressions": [f1, f2], "print": False, "point": at},
         setup=_set("f1", f1) + _set("f2", f2), body="PolynomialGCD[f1, f2]",
-        check="fingerprint_unit", point=XYZ,
+        check="fingerprint_unit", point=at,
     )
 
 
