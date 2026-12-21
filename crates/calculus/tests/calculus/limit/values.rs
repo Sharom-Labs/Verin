@@ -97,6 +97,17 @@ fn a_wide_taylor_subtraction_keeps_the_first_uncancelled_term() {
 }
 
 #[test]
+fn a_wide_geometric_subtraction_keeps_the_odd_term_on_the_left() {
+    let terms: Vec<_> = (0..65).map(|k| format!("x^{k}/{}", 1_u128 << k)).collect();
+    super::with_ctx(|ctx| {
+        let input = format!("(1/(1 - x/2) - ({}))/x^65", terms.join(" + "));
+        let answer = super::limit_in(ctx, &input, "0", LimitSide::Left)?;
+        assert_eq!(answer, super::parse(ctx, &format!("1/{}", 1_u128 << 65)));
+        Ok(())
+    });
+}
+
+#[test]
 fn real_oscillation_times_a_vanishing_amplitude() {
     for (input, to) in [
         ("sin(x)/x", "infinity"),
