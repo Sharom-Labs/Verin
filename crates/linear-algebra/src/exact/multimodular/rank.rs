@@ -8,9 +8,9 @@
 
 use verin_execution::{Interrupt, Run, map_in_order};
 use verin_kernel::{Error, Integer};
-use verin_number_theory::Modulus;
+use verin_number_theory::{Modulus, is_prime_u64};
 
-use super::{LARGEST_PRIME, PRIME_BITS, bound_bits, select_primes};
+use super::{LARGEST_PRIME, PRIME_BITS, blocked, bound_bits, select_primes};
 use crate::exact::modular::{self, ModularMatrix};
 
 /// Below this estimated number of row updates (primes · rows · columns ·
@@ -55,32 +55,64 @@ pub fn rank(rows: usize, columns: usize, entries: &[Integer], run: &Run) -> Resu
     if first == upper {
         return Ok(first);
     }
-    let max_count = prefix[upper].div_ceil(PRIME_BITS).max(1) as usize;
-    let rest = select_primes(max_count - 1, |prime| prime != LARGEST_PRIME, run)?;
-    let mut tested = 1;
+    let left = |bound: u64| bound.saturating_sub(PRIME_BITS);
+    let count = |bound: u64, bits: u64| left(bound).div_ceil(bits) as usize;
+    // Narrow primes require more images but admit a packed, delayed-
+    // reduction panel kernel. Keep the old kernel for small matrices.
+    let mut bits = PRIME_BITS;
+    let mut rest = Vec::new();
+    if full >= 96 {
+        let max = count(prefix[upper], blocked::PRIME_BITS);
+        for candidate in ((1 << blocked::PRIME_BITS)..=blocked::PRIME_MAXIMUM)
+            .rev()
+            .step_by(2)
+        {
+            if rest.len() == max {
+                break;
+            }
+            run.check()?;
+            if is_prime_u64(candidate) {
+                rest.push(candidate);
+            }
+        }
+        if rest.len() == max {
+            bits = blocked::PRIME_BITS;
+        }
+    }
+    if bits == PRIME_BITS {
+        rest = select_primes(count(prefix[upper], bits), |p| p != LARGEST_PRIME, run)?;
+    }
+    let image = |i: usize, &prime: &u64| {
+        if bits == blocked::PRIME_BITS {
+            blocked::rank(rows, columns, entries, prime, run)
+        } else {
+            task(i, &prime)
+        }
+    };
+    let mut tested = 0;
     let mut best = first;
     while best < upper {
-        let count = prefix[best + 1].div_ceil(PRIME_BITS) as usize;
-        if tested >= count {
+        let needed = count(prefix[best + 1], bits);
+        if tested >= needed {
             break;
         }
-        let more = &rest[tested - 1..count - 1];
+        let more = &rest[tested..needed];
         let work = (more.len() as u64)
             .saturating_mul((rows * columns) as u64)
             .saturating_mul(full as u64);
         if run.threads() == 1 || work < PARALLEL_MINIMUM_UPDATES {
             for (index, prime) in more.iter().enumerate() {
-                best = best.max(task(index, prime)?);
+                best = best.max(image(index, prime)?);
                 if best == upper {
                     return Ok(best);
                 }
             }
         } else {
-            for rank in map_in_order(run, more, task)? {
+            for rank in map_in_order(run, more, image)? {
                 best = best.max(rank);
             }
         }
-        tested = count;
+        tested = needed;
     }
     Ok(best)
 }
