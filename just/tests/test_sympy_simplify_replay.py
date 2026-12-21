@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sympy_simplify_capture import Instrument, _BIND
-from sympy_simplify_replay import Scalar, Untranslated, challenge, domain, rank
+from sympy_simplify_replay import Scalar, Untranslated, challenge, domain, literal_audit, rank
 
 
 class CaptureTests(unittest.TestCase):
@@ -33,6 +33,23 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(form.forms(x), (vx, wx))
         self.assertEqual({name: domain(a) for name, a in form.symbols.values()},
                          {vx: 'Reals', vy: 'PositiveReals'})
+
+    def test_replay_translates_only_exact_nsimplify_strings(self):
+        answer = dict(type='Rational', numerator='3', denominator='5')
+        base = dict(status='ok', operation='nsimplify', answer=answer)
+        _, native, wolfram, reference = challenge(base | {'args': [dict(type='str', value=' -6/-10 ')]})
+        self.assertEqual((native, wolfram, reference), ('(3/5)', 'Rational[3,5]', 'Rational[3,5]'))
+        for value in ('1/0', '0.33333333', 'sin(1)', '1 + 2'):
+            with self.subTest(value=value), self.assertRaises(Untranslated):
+                challenge(base | {'args': [dict(type='str', value=value)]})
+
+    def test_literal_audit_cannot_credit_a_wrong_or_guarded_answer(self):
+        verin = dict(simplify=dict(complete=True, conditions=[], value='Rational(4,5)'))
+        results = literal_audit('Rational[3,5]', 'Rational[3,5]', verin, {'result': '3/5'})
+        self.assertEqual(results['verin']['status'], 'wrong-value')
+        self.assertEqual(results['mathematica']['status'], 'value-equal')
+        verin['simplify'].update(value='Rational(3,5)', conditions=['0 != 0'])
+        self.assertIsNone(literal_audit('Rational[3,5]', 'Rational[3,5]', verin, {'result': '3/5'}))
 
     def test_unknown_head_does_not_become_an_opaque_mathematical_function(self):
         with self.assertRaisesRegex(Untranslated, 'exp_polar'):

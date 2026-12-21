@@ -11,9 +11,11 @@ import copy
 import gzip
 import hashlib
 import json
+import re
 import statistics
 import subprocess
 from pathlib import Path
+from fractions import Fraction
 from collections import Counter
 
 import mathematica_kernel as kernel
@@ -216,6 +218,24 @@ class Scalar:
         return '{' + ','.join(dict.fromkeys(points)) + '}'
 
 
+# Expression data is inert. Accept the exact numeric strings exercised by
+# nsimplify, not arbitrary code or an approximation of a decimal string.
+EXACT_STRING = re.compile(r'([+-]?[0-9]{1,4096})(?:/([+-]?[0-9]{1,4096}))?')
+
+
+def exact_string(node):
+    match = EXACT_STRING.fullmatch(node['value'].strip())
+    if not match:
+        raise Untranslated('not an exact integer or rational input string')
+    p, q = int(match[1]), int(match[2]) if match[2] is not None else 1
+    if not q:
+        raise Untranslated('zero denominator in exact input string')
+    value = Fraction(p, q)
+    if value.denominator == 1:
+        return dict(type='Integer', value=str(value.numerator))
+    return dict(type='Rational', numerator=str(value.numerator), denominator=str(value.denominator))
+
+
 def challenge(row):
     if row['status'] != 'ok':
         raise Untranslated('reference ' + row['status'])
@@ -224,7 +244,10 @@ def challenge(row):
     # Arguments such as (numerator, denominator), a list of polynomials or
     # a generator are not automatically interchangeable with one expression.
     form = Scalar()
-    expression, source = form.forms(row['args'][0])
+    first = row['args'][0]
+    if first['type'] == 'str' and row.get('operation') == 'nsimplify':
+        first = exact_string(first)
+    expression, source = form.forms(first)
     # An unsupported reference should not prevent comparison on a supported
     # input. Translate a fresh copy first to avoid leaving partial bindings.
     reference_form = copy.deepcopy(form)
@@ -331,7 +354,39 @@ def native_result(text):
     return wolfram_expression(convert(node), held=True)
 
 
+def literal_number(text):
+    """Read only exact numeric print forms accepted by the literal audit."""
+    text = text.strip()
+    if numeric := EXACT_STRING.fullmatch(text):
+        p, q = numeric[1], numeric[2] or '1'
+    elif numeric := re.fullmatch(r'Integer\(([+-]?[0-9]{1,4096})\)', text):
+        p, q = numeric[1], '1'
+    elif numeric := re.fullmatch(
+        r'Rational(?:(\[)|\()([+-]?[0-9]{1,4096}),\s*([+-]?[0-9]{1,4096})(?(1)\]|\))', text
+    ):
+        p, q = numeric[2], numeric[3]
+    else:
+        return None
+    return Fraction(int(p), int(q)) if int(q) else None
+
+
+def literal_audit(source, expected, vr, mr):
+    # No symbolic session round trip is necessary for closed literals. A
+    # guarded, incomplete, non-literal, or unparsed result takes the usual
+    # audit path; in particular the equality below can never hide a pole.
+    result = vr.get('simplify') or {}
+    if not result.get('complete') or result.get('conditions') != []:
+        return None
+    values = [literal_number(s or '') for s in (source, expected, result.get('value'), mr.get('result'))]
+    if any(v is None for v in values):
+        return None
+    return {name: dict(status='value-equal' if value == values[0] else 'wrong-value', probes=1, size=1)
+            for name, value in zip(('reference', 'verin', 'mathematica'), values[1:])}
+
+
 def audits(session, form, source, expected, vr, mr):
+    if checked := literal_audit(source, expected, vr, mr):
+        return checked
     targets = {}
     if expected is not None:
         targets['reference'] = wolfram_expression(expected, held=True), 'HoldComplete[{}]'
