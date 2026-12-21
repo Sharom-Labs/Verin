@@ -41,18 +41,23 @@ fn basis<const P: u16>(
     let mut image = vec![0; n];
     image[0] = 1;
     let coeff = f[..n].iter().map(|&c| c as u16).collect::<Vec<_>>();
+    let advance = (n >= 1024 && (7..=13).contains(&P)).then(|| ImageStep::<P>::new(&coeff));
     let mut row_to_power = vec![0; n];
     let mut pivots: Vec<Option<Pivot>> = (0..n).map(|_| None).collect();
     let mut kernel = vec![ModularPolynomial::constant(field, 1)];
     for power in 1..n {
         run.check()?;
-        // Advance x^(p*(i-1)) to x^(p*i), reducing one degree at a time.
-        for _ in 0..P {
-            let top = image[n - 1];
-            image.copy_within(..n - 1, 1);
-            image[0] = 0;
-            if top != 0 {
-                accumulate::<P>(&mut image, &coeff, P - top);
+        if let Some(advance) = &advance {
+            advance.apply(&mut image);
+        } else {
+            // Advance x^(p*(i-1)) to x^(p*i), reducing one degree at a time.
+            for _ in 0..P {
+                let top = image[n - 1];
+                image.copy_within(..n - 1, 1);
+                image[0] = 0;
+                if top != 0 {
+                    accumulate::<P>(&mut image, &coeff, P - top);
+                }
             }
         }
         let mut column = image.clone();
@@ -171,6 +176,50 @@ fn accumulate<const P: u16>(output: &mut [u16], row: &[u16], factor: u16) {
 
 const PANEL: usize = 8;
 const WIDE_PANEL: usize = 16;
+
+/// Multiplication by x^P modulo the monic input. Compute the P quotient
+/// coefficients from the top, then apply all shifted divisor rows together.
+/// Adjacent row views share a single padded copy of the divisor.
+struct ImageStep<const P: u16> {
+    padded: Vec<u16>,
+    centered: Vec<i8>,
+}
+
+impl<const P: u16> ImageStep<P> {
+    fn new(coefficients: &[u16]) -> Self {
+        let mut padded = vec![0; WIDE_PANEL - 1];
+        padded.extend_from_slice(coefficients);
+        let centered = if P <= 11 {
+            padded.iter().map(|&x| center::<P>(x)).collect()
+        } else {
+            Vec::new()
+        };
+        Self { padded, centered }
+    }
+
+    fn apply(&self, image: &mut [u16]) {
+        let n = image.len();
+        let step = usize::from(P);
+        let pad = WIDE_PANEL - 1;
+        let mut factors = [0; WIDE_PANEL];
+        for k in (0..step).rev() {
+            let mut top = image[n - step + k];
+            for (j, &factor) in factors[..step].iter().enumerate().skip(k + 1) {
+                top += factor * self.padded[pad + n + k - j];
+            }
+            factors[k] = P - top % P;
+        }
+        image.copy_within(..n - step, step);
+        image[..step].fill(0);
+        if P <= 11 {
+            let rows = std::array::from_fn(|i| &self.centered[pad - i..]);
+            accumulate_centered::<P>(image, rows, factors.map(|a| center::<P>(a % P)));
+        } else {
+            let rows = std::array::from_fn(|i| &self.padded[pad - i..]);
+            accumulate_wide::<P>(image, rows, factors);
+        }
+    }
+}
 
 /// Solve the small triangular leading block first, then apply its combined
 /// update to the rest of the column. This traverses the target only once and
@@ -331,8 +380,8 @@ fn center<const P: u16>(value: u16) -> i8 {
     }
 }
 
-// Centered residues at P <= 11 are in [-5, 5]. Four products
-// fit exactly in each signed byte; widen only their four sums.
+// Centered residues at P <= 11 are in [-5, 5]. Four products fit in
+// each signed byte; at P <= 5 all sixteen products fit without widening.
 // This halves the inner loop's row traffic and doubles the number
 // of multiply-accumulate lanes where byte vectors are available.
 #[inline(never)]
@@ -362,7 +411,7 @@ fn accumulate_centered<const P: u16>(
     ] = rows.map(|row| &row[..length]);
     macro_rules! dot4 {
         ($a:expr, $b:expr, $c:expr, $d:expr) => {
-            i16::from(($a).wrapping_add($b).wrapping_add($c).wrapping_add($d))
+            ($a).wrapping_add($b).wrapping_add($c).wrapping_add($d)
         };
     }
     for (t, x) in output.iter_mut().enumerate() {
@@ -370,7 +419,12 @@ fn accumulate_centered<const P: u16>(
         let s1 = dot4!(e * r4[t], f * r5[t], g * r6[t], h * r7[t]);
         let s2 = dot4!(i * r8[t], j * r9[t], k * r10[t], l * r11[t]);
         let s3 = dot4!(m * r12[t], n * r13[t], o * r14[t], p * r15[t]);
+        let sum = if P <= 5 {
+            i16::from(dot4!(s0, s1, s2, s3))
+        } else {
+            i16::from(s0) + i16::from(s1) + i16::from(s2) + i16::from(s3)
+        };
         // Add a multiple of P so the reduction always takes a nonnegative input.
-        *x = (*x + 40 * P).wrapping_add_signed(s0 + s1 + s2 + s3) % P;
+        *x = (*x + 40 * P).wrapping_add_signed(sum) % P;
     }
 }
