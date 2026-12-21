@@ -4,7 +4,7 @@
 use verin_arithmetic::Integer;
 use verin_execution::{EngineMemory, Run};
 
-use super::{Monomial, PRODUCTS_PER_CHECK, Packing, PolynomialError, dense};
+use super::{Monomial, PRODUCTS_PER_CHECK, Packing, PolynomialError};
 
 pub(super) fn multiply(
     left: &[(Monomial, Integer)],
@@ -42,37 +42,52 @@ pub(super) fn multiply(
     else {
         return Ok(None);
     };
-    let (left, left_bits) = left;
+    let (mut left, left_bits) = left;
     let (right, right_bits) = right;
-    let bits = left_bits
+    if left_bits
         + right_bits
         + left
             .len()
             .min(right.len())
             .next_power_of_two()
-            .trailing_zeros();
-    if bits > 127 {
-        return Ok(None);
-    }
-    let first = left_min + right_min;
-    if let Some(product) = dense::multiply(&left, &right, bits, first, last as usize, packing, run)?
+            .trailing_zeros()
+        > 127
     {
-        return Ok(Some(product));
+        return Ok(None);
     }
     let memory = run.engine_memory();
     memory.allocate(bytes);
     let _account = Account(memory, bytes);
     run.check()?;
     let mut sums = vec![0i128; last as usize + 1];
-    for (offset, a) in left {
-        let sums = &mut sums[offset..];
-        for chunk in right.chunks(PRODUCTS_PER_CHECK) {
-            run.check()?;
-            for &(slot, b) in chunk {
-                sums[slot] += i128::from(a) * i128::from(b);
+    if let Some((differing, count)) = few_differences(&left, &right) {
+        let differing = &differing[..count];
+        let mut exceptions = [0; MAX_EXCEPTIONS];
+        for (&index, saved) in differing.iter().zip(&mut exceptions) {
+            *saved = std::mem::take(&mut left[index].1);
+        }
+        // A doubled off-diagonal term is two original term products,
+        // so the same per-slot absolute bound still applies.
+        for (index, &(offset, a)) in left.iter().enumerate() {
+            if a != 0 {
+                sums[offset + offset] += i128::from(a) * i128::from(a);
+                add_row(&mut sums[offset..], 2 * i128::from(a), &left[..index], run)?;
             }
         }
+        for (&index, a) in differing.iter().zip(exceptions) {
+            let (offset, _) = left[index];
+            // Left exceptions interact with the entire right side; right
+            // exceptions interact with just the common left side.
+            add_row(&mut sums[offset..], i128::from(a), &right, run)?;
+            let (offset, a) = right[index];
+            add_row(&mut sums[offset..], i128::from(a), &left, run)?;
+        }
+    } else {
+        for (offset, a) in left {
+            add_row(&mut sums[offset..], i128::from(a), &right, run)?;
+        }
     }
+    let first = left_min + right_min;
     let mut terms = Vec::new();
     for (slot, sum) in sums.into_iter().enumerate().rev() {
         if slot.is_multiple_of(PRODUCTS_PER_CHECK) {
@@ -83,6 +98,48 @@ pub(super) fn multiply(
         }
     }
     Ok(Some(terms))
+}
+
+#[inline]
+fn add_row(
+    sums: &mut [i128],
+    factor: i128,
+    row: &[(usize, i64)],
+    run: &Run,
+) -> Result<(), PolynomialError> {
+    for chunk in row.chunks(PRODUCTS_PER_CHECK) {
+        run.check()?;
+        for &(slot, b) in chunk {
+            sums[slot] += factor * i128::from(b);
+        }
+    }
+    Ok(())
+}
+
+const MAX_EXCEPTIONS: usize = 4;
+
+/// A common translated support makes every off-diagonal pair of common
+/// terms appear twice. Keep the exception list on the stack, and give up
+/// after a few differences.
+fn few_differences(
+    left: &[(usize, i64)],
+    right: &[(usize, i64)],
+) -> Option<([usize; MAX_EXCEPTIONS], usize)> {
+    if left.len() != right.len() {
+        return None;
+    }
+    let mut indices = [0; MAX_EXCEPTIONS];
+    let mut count = 0;
+    for (i, (&(left_key, a), &(right_key, b))) in left.iter().zip(right).enumerate() {
+        if left_key != right_key {
+            return None;
+        }
+        if a != b {
+            *indices.get_mut(count)? = i;
+            count += 1;
+        }
+    }
+    Some((indices, count))
 }
 
 type SmallTerms = (Vec<(usize, i64)>, u32);
