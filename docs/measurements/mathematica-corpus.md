@@ -20,14 +20,28 @@ just mathematica-corpus compare
 just mathematica-corpus rank
 ```
 
+To use only an existing checkpoint, without starting a Wolfram kernel:
+
+```sh
+just mathematica-corpus --output PATH --rank-by-answer rank
+just mathematica-corpus --output PATH --executable PATH_TO_SWEEP replay
+```
+
+`--rank-by-answer` orders observed unsupported blocks with successful cached
+answers by function and argument form. `replay` reruns the local engine for
+those blocks and prior translation failures. It reports whether each
+comparison can be prepared; preparation is not agreement. Both commands leave
+the checkpoint unchanged.
+
 Omit the sample seed and count for a full reference pass. References and
 results are appendable and resume by post, block, and normalized expression;
 identical inputs reuse a reference. Use a fresh output directory under
 `datasets/` for a different kernel version or to redo earlier classifications.
 The reference pass uses a niced Wolfram kernel, one measurement per distinct
 input, a 10-second and 256 MiB per-call bound, and a two-hour invocation cap.
-Verin timing is one measured call without a warm-up. Neither timing includes
-process startup or result verification. Both are screening measurements, not
+Verin timing is one measured call without a warm-up. For nested calls the
+measured region includes the nested evaluation and its input binding. Neither
+timing includes process startup or result verification. Both are screening measurements, not
 stable speed estimates. No source snippets or reference answer strings belong
 in the repository; attribution is by Stack Exchange post ID and code-block
 number, using the local dump and its CC BY-SA license metadata.
@@ -37,8 +51,10 @@ numeric solution sets or eigenvalue multisets); for indefinite integrals it
 checks the derivative of the difference. `Disagrees` requires the check to
 decide inequality. `Unsupported` also includes missing answers or inconclusive
 checks. `Translation-failed` indicates that an input or output could not be
-represented in the comparison subset. Series order and conditional results
-are not yet compared. `rank` orders operations and forms by eligible blocks
+represented in the comparison subset. Series with explicit reference order
+are checked against both the engine cutoff and the polynomial part. Guards are
+not discarded: a guarded answer without matching input assumptions is outside
+the comparison contract. `rank` orders operations and forms by eligible blocks
 that need an unsupported feature; whole-dump post frequency is shown only as
 context. Wolfram Demonstrations are excluded.
 
@@ -163,3 +179,36 @@ calls in either the 312-shard or 144-shard export. This is a missing input,
 not evidence about Wolfram coverage within The Stack. The adapter was
 checked offline with language-labeled records; a local Wolfram export is
 still needed for a real reference pass.
+
+## Offline coverage follow-up
+
+Ranking the checkpoint by successful cached answers gives 861 previously
+unsupported blocks. The largest groups are `Reduce` (182), `Solve` (123),
+`DSolve` (105), `Simplify` (81), `Integrate` (59), `Limit` (57),
+`FullSimplify` (54), `NSolve` (52), and `Series` (48). The answer-only ranking
+keeps argument forms separate: for example, default finite limits account
+for 41 of the 57 `Limit` blocks, and 39 of the 48 `Series` blocks request
+a single expansion point and order.
+
+Offline replay used all 1,205 blocks from the two relevant groups. These
+columns describe transport and engine coverage, not new comparisons:
+
+| Prior classification | Comparison ready | No complete engine answer | Outside comparison contract | Unsupported input form |
+| --- | ---: | ---: | ---: | ---: |
+| Translation failed (344) | 40 | 203 | 58 | 43 |
+| Unsupported with a cached answer (861) | 177 | 69 | 14 | 601 |
+
+The adapter now carries relational simplification and equality assumptions
+through the native parser and compares predicate results by logical
+equivalence. No replay row with a complete answer inside the comparison contract failed
+answer serialization. Remaining input failures include symbolic-index
+binomial coefficients, unmapped special functions, and nested list-valued
+calls. Conditional or unevaluated results are not counted as agreements.
+
+The existing linear-algebra API covers the cached `LinearSolve` examples
+(vector and matrix right sides) and the generic `NullSpace` example. Exact
+residual checks verified both solve forms, and a nonsingular specialization
+verified the empty basis. The three `Eigensystem` examples remain unsupported.
+The existing benchmark composition of characteristic polynomial and polynomial
+roots still declines the general symbolic `Eigenvalues` example. No Wolfram
+calls were made for this follow-up.

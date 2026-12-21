@@ -21,8 +21,13 @@ FUNCTIONS = frozenset('''Sin Cos Tan Cot Sec Csc ArcSin ArcCos ArcTan Sinh Cosh 
 CONSTANTS = frozenset('''Pi E I Infinity ComplexInfinity Indeterminate True False
     Reals Complexes Integers Rationals PositiveIntegers Assumptions Direction
     GenerateConditions PrincipalValue'''.split())
-ANSWER_HEADS = frozenset({"SeriesData", "DirectedInfinity", "ConditionalExpression", "Piecewise", "Identity"})
-TOKEN = re.compile(r"\s+|[A-Za-z][A-Za-z0-9]*|[0-9]+|==|!=|<=|>=|&&|\|\||->|[+*/^()\[\]{},<>\-']")
+ANSWER_CONSTANTS = frozenset({"EulerGamma", "Catalan", "GoldenRatio"})
+ANSWER_HEADS = frozenset({"SeriesData", "DirectedInfinity", "ConditionalExpression", "Piecewise", "Identity",
+                          "EllipticE", "EllipticK", "ProductLog", "Erfi", "ArcCot", "Arg", "LogIntegral",
+                          "PolyGamma", "BetaRegularized", "Pochhammer", "ExpIntegralEi", "NotElement",
+                          "HypergeometricPFQ", "CosIntegral", "SinIntegral", "QPolyGamma",
+                          "EllipticF", "HurwitzZeta"})
+TOKEN = re.compile(r"\s+|[A-Za-z][A-Za-z0-9]*|[0-9]+|==|!=|<=|>=|&&|\|\||->|#1|[+*/^()\[\]{},<>!&\-']")
 PRECEDENCE = {"->": 1, "||": 2, "&&": 3, "==": 4, "!=": 4, "<": 4,
               "<=": 4, ">": 4, ">=": 4, "+": 5, "-": 5, "*": 6, "/": 6, "^": 8}
 RELATIONS = frozenset({"==", "!=", "<", "<=", ">", ">="})
@@ -62,7 +67,7 @@ def strip_comments(source):
     return "".join(parts)
 
 
-def tokenize(source):
+def tokenize(source, *, answer=False):
     if len(source) > 8192:
         raise UnsupportedSyntax("input too long")
     source = strip_comments(source)
@@ -74,13 +79,14 @@ def tokenize(source):
         if not match[0].isspace():
             tokens.append(match[0])
         cursor = match.end()
-    if len(tokens) > 1024:
+    if len(tokens) > (4096 if answer else 1024):
         raise UnsupportedSyntax("too many tokens")
     return tokens
 
 
 class Parser:
-    def __init__(self, tokens):
+    def __init__(self, tokens, answer):
+        self.answer = answer
         self.tokens = iter(tokens)
         self.token = next(self.tokens, "")
 
@@ -103,6 +109,25 @@ class Parser:
 
     def primary(self):
         token = self.take()
+        if token == '#1' and self.answer:
+            return Expr(token, 'slot')
+        if token == '!' and self.answer:
+            return Expr('Not', 'call', (self.expression(4),))
+        if token == 'Root' and self.answer and self.token == '[':
+            self.take('[')
+            polynomial = self.expression()
+            self.take('&')
+            self.take(',')
+            index = self.primary()
+            tail = ()
+            if self.token == ',':
+                self.take(',')
+                tail = (self.primary(),)
+            self.take(']')
+            if (index.kind != 'integer' or not 1 <= int(index.name) <= 1024
+                    or any(node.kind != 'integer' or node.name != '0' for node in tail)):
+                raise UnsupportedSyntax('unsupported root index')
+            return Expr('Root', 'root', (polynomial, index, *tail))
         if token in {"-", "+"}:
             child = self.expression(7)
             return Expr("-", "prefix", (child,)) if token == "-" else child
@@ -134,7 +159,11 @@ class Parser:
         expr = self.primary()
         while self.token:
             op = self.token
-            implicit = op == "(" or op[0].isalnum()
+            if op == '!' and self.answer and minimum <= 9:
+                self.take('!')
+                expr = Expr('Factorial', 'call', (expr,))
+                continue
+            implicit = op == "(" or op[0].isalnum() or self.answer and op == "#1"
             if implicit:
                 op = "*"
             precedence = PRECEDENCE.get(op, 0)
@@ -149,8 +178,8 @@ class Parser:
         return expr
 
 
-def parse(source):
-    parser = Parser(tokenize(source))
+def parse(source, *, answer=False):
+    parser = Parser(tokenize(source, answer=answer), answer)
     try:
         expr = parser.expression()
     except RecursionError:
@@ -172,18 +201,34 @@ def validate(expr, *, answer=False):
                 if f.name not in FUNCTIONS | CONSTANTS | OPERATIONS:
                     formal.add(f.name)
     allowed = FUNCTIONS | OPERATIONS | (ANSWER_HEADS if answer else set())
-    stack = [(expr, 0)]
+    stack = [(expr, 0, False)]
     while stack:
-        node, depth = stack.pop()
+        node, depth, in_root = stack.pop()
         if depth > 48:
             raise UnsupportedSyntax("input too deeply nested")
+        if node.kind == 'root':
+            if not answer or in_root:
+                raise UnsupportedSyntax('root outside the restricted answer grammar')
+            stack.append((node.args[0], depth + 1, True))
+            continue
+        if node.kind == 'slot' and not in_root:
+            raise UnsupportedSyntax('slot outside a root polynomial')
+        if in_root:
+            if node.kind == 'infix' and node.name not in '+-*/^' or node.kind not in {
+                    'integer', 'slot', 'symbol', 'infix', 'prefix'}:
+                raise UnsupportedSyntax('unsupported root polynomial')
+            if node.kind == 'infix' and node.name == '^' and (
+                    node.args[1].kind != 'integer' or int(node.args[1].name) > 1024):
+                raise UnsupportedSyntax('unsupported root polynomial degree')
+            if node.kind == 'infix' and node.name == '/' and node.args[1].kind != 'integer':
+                raise UnsupportedSyntax('unsupported root polynomial denominator')
         if node.kind == "call" and node.name not in allowed | formal:
             raise UnsupportedSyntax("unrecognized function or external state")
         if node.kind == "derivative" and node.name not in formal:
             raise UnsupportedSyntax("undeclared dependent function")
         if node.kind == "symbol" and node.name in allowed:
             raise UnsupportedSyntax("bare operator is not an input variable")
-        stack.extend((child, depth + 1) for child in node.args)
+        stack.extend((child, depth + 1, in_root) for child in node.args)
     return expr
 
 
@@ -212,10 +257,10 @@ def variable(name):
 def wolfram(expr, *, local_answer=False):
     def render(node):
         name = node.name
-        if node.kind == "integer":
+        if node.kind in {"integer", "slot"}:
             return name
         if node.kind == "symbol":
-            if name in CONSTANTS:
+            if name in CONSTANTS or local_answer and name in ANSWER_CONSTANTS:
                 return "System`" + name
             if local_answer and re.fullmatch(r"vc(?:[0-9a-f]{2})+", name):
                 return "Global`" + name
@@ -225,6 +270,8 @@ def wolfram(expr, *, local_answer=False):
             return f"({args[0]}{name}{args[1]})"
         if node.kind == "prefix":
             return f"(-{args[0]})"
+        if node.kind == "root":
+            return f"System`Root[({args[0]})&,{','.join(args[1:])}]"
         if node.kind == "derivative":
             return f"System`Derivative[{args[0]}][Global`{variable(name)}][{','.join(args[1:])}]"
         if name == "List":

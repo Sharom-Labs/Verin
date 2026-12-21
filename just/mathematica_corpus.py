@@ -10,7 +10,6 @@ from hashlib import sha256
 from html.parser import HTMLParser
 import json
 import random
-import re
 from pathlib import Path
 import sys
 import time
@@ -18,13 +17,14 @@ import xml.etree.ElementTree as ET
 
 from machine_lock import machine_lock
 
-from mathematica_checks import _finite_set
+from mathematica_checks import _VERIN_ROOT_ORDER
+from mathematica_corpus_answers import ConditionalAnswer, IncompleteAnswer, engine_answer
 from mathematica_corpus_coverage import identity, rank_coverage
 from mathematica_corpus_sources import rubi_cases, stack_cases
 from mathematica_corpus_syntax import UnsupportedSyntax, candidate, parse, validate, wolfram
 from mathematica_corpus_translate import UnsupportedOperation, translate
 from mathematica_kernel import Session, busy_reason
-from mathematica_verin import EXECUTABLE, run, to_wolfram
+from mathematica_verin import EXECUTABLE, run
 
 DATASETS = Path.home() / 'ws' / 'symrs-agents' / 'datasets'
 DEFAULT_DATA = DATASETS / 'stackexchange' / 'mathematica'
@@ -184,29 +184,70 @@ def compare(kernel, row, ref, executable):
     metadata['verin_seconds'] = out['wall_nanoseconds'][0] / 1e9
     if metadata['verin_seconds']:
         metadata['wolfram_over_verin'] = ref['seconds'] / metadata['verin_seconds']
-    # Revalidate both serializations. Some evaluated results (e.g. indexed
-    # algebraic roots) have no representation in this restricted grammar.
     try:
-        r = wolfram(validate(parse(ref['answer']), answer=True), local_answer=True)
-        text = out['result']
-        if re.search(r'\.assume\s*\(', text):
-            raise UnsupportedSyntax('conditional Verin result')
-        if expr.name == 'Eigenvalues':
-            text = '[' + text.replace('; ', ', ') + ']'
-        elif expr.name == 'Solve':
-            text = _finite_set(text)
-        c = wolfram(validate(parse(to_wolfram(text)), answer=True), local_answer=True)
-    except ValueError:
-        return dict(metadata, status='translation-failed', reason='answer not comparable in the text subset')
+        r, c, proof, premise, guards = comparison(expr, request, ref['answer'], out['result'])
+    except (ConditionalAnswer, IncompleteAnswer, UnsupportedOperation) as e:
+        return dict(metadata, status='unsupported', reason=str(e))
+    except UnsupportedSyntax as e:
+        return dict(metadata, status='translation-failed', reason=str(e))
+    indexed = 'Global`verinIndexedRoot[' in c
+    preamble = _VERIN_ROOT_ORDER if indexed else ''
+    result = kernel_row(kernel, f'''{preamble}
+        Module[{{proof}},
+          proof = TimeConstrained[Quiet[Catch[
+            If[TrueQ[FullSimplify[{guards}, Assumptions -> {premise}]],
+              Assuming[{premise}, With[{{r = {r}, c = {c}}}, {proof}]], Indeterminate],
+            verinRootOrderFailure]], {PER_CALL}, Indeterminate];
+          verinEmit[<|"status" -> Which[proof === True, "agrees", proof === False,
+             "disagrees", True, "unsupported"]|>]];''')
+    return dict(metadata, status=result.get('status', 'unsupported'))
+
+
+def comparison(expr, request, reference_text, engine_text):
+    """Prepare comparison from already computed answers; no kernel access."""
+    c, guards = engine_answer(engine_text, solve=expr.name == 'Solve')
+    premise = 'True'
+    if 'assumption' in request:
+        node = expr.args[1]
+        if node.name in ('Rule', '->'):
+            node = node.args[1]
+        premise = wolfram(node)
+        if node.name == 'List':
+            premise = f'And @@ {premise}'
+    elif guards:
+        raise UnsupportedOperation('guarded result without matching input assumptions')
+    answer = validate(parse(reference_text, answer=True), answer=True)
+    r = wolfram(answer, local_answer=True)
+    guard_test = 'And[' + ','.join(guards) + ']' if guards else 'True'
     if expr.name == 'Integrate' and 'lower' not in request:
         x = 'Global`' + request['variables'][0]
         proof = f'Simplify[D[r-c,{x}] == 0]'
     elif expr.name == 'Series':
-        # Comparing Normal[r] alone cannot check that the order is correct.
-        return dict(metadata, status='unsupported', reason='series order comparison not implemented')
+        if answer.name != 'SeriesData' or len(answer.args) != 6:
+            raise UnsupportedOperation('reference has no explicit series order')
+        x, point = map(wolfram, expr.args[1].args[:2])
+        proof = (f'If[Head[r] === SeriesData && ListQ[c] && Length[c] === 2, '
+                 f'TrueQ[r[[1]] === {x} && r[[2]] === {point} && r[[5]]/r[[6]] === c[[2]]+1] '
+                 '&& Simplify[Normal[r] == c[[1]]], Indeterminate]')
     elif expr.name == 'Eigenvalues':
         proof = ('If[VectorQ[r, NumericQ] && VectorQ[c, NumericQ], '
                  'Sort[RootReduce /@ r] === Sort[RootReduce /@ c], Indeterminate]')
+    elif expr.name == 'LinearSolve':
+        matrix, rhs = map(wolfram, expr.args)
+        vector = all(item.name != 'List' for item in expr.args[1].args)
+        expected = f'Transpose[{{{matrix}.r}}]' if vector else f'{matrix}.r'
+        right = f'Transpose[{{{rhs}}}]' if vector else rhs
+        proof = f'If[TrueQ[Simplify[{expected} == {right}]], Simplify[{matrix}.c == {right}], Indeterminate]'
+    elif expr.name == 'NullSpace':
+        matrix = wolfram(expr.args[0])
+        # The engine gives columns; the reference gives rows. Do not insist
+        # on the same basis ordering or normalization.
+        proof = (f'With[{{b = If[c === {{}}, {{}}, Flatten /@ c], a = {matrix}}}, '
+                 'With[{k = Length[First[a]]-MatrixRank[a]}, '
+                 'If[k === 0, r === {} && b === {}, '
+                 'Length[b] === k && Length[r] === k && MatrixRank[b] === k && '
+                 'MatrixRank[r] === k && MatrixRank[Join[b,r]] === k && '
+                 'TrueQ[Simplify[a.Transpose[b] == ConstantArray[0,{Length[a],k}]]]]]]')
     elif expr.name == 'Solve':
         variables = '{' + ','.join('Global`' + var for var in request['variables']) + '}'
         proof = (f'With[{{ms = ({variables} /. # &) /@ r, n = Length[{variables}]}}, '
@@ -214,41 +255,88 @@ def compare(kernel, row, ref, executable):
                  'If[ListQ[cs] && ListQ[r] && AllTrue[Join[cs,ms], '
                  '(Length[#] === n && VectorQ[#,NumericQ]) &], '
                  'Sort[Map[RootReduce,cs,{2}]] === Sort[Map[RootReduce,ms,{2}]], Indeterminate]]]')
+    elif request.get('condition_result'):
+        proof = 'If[r === c, True, FullSimplify[Equivalent[r,c]]]'
     elif expr.name in {'Factor', 'Expand'}:
-        # Equivalence alone would accept an unchanged input. Different forms
-        # need a separate structural check; do not claim a disagreement here.
+        # Equivalence alone would accept an unchanged input.
         proof = 'If[r === c, True, Indeterminate]'
     else:
         proof = 'If[r === c, True, Simplify[r == c]]'
-    result = kernel_row(kernel, f'''
-        Module[{{proof}},
-          proof = TimeConstrained[Quiet[With[{{r = {r}, c = {c}}}, {proof}]], {PER_CALL}, Indeterminate];
-          verinEmit[<|"status" -> Which[proof === True, "agrees", proof === False,
-             "disagrees", True, "unsupported"]|>]];''')
-    return dict(metadata, status=result.get('status', 'unsupported'))
+    return r, c, proof, premise, guard_test
+
+
+def replay(snippets, references, results, executable, deadline, count=None):
+    """Recheck translated input and answer transport, not Wolfram agreement."""
+    references = {row['digest']: row for row in references if row.get('status') == 'ok'}
+    by_source = {(*identity(row), row.get('digest')): row for row in snippets}
+    emitted = 0
+    for row in results:
+        if row['status'] not in {'unsupported', 'translation-failed'} or row['digest'] not in references:
+            continue
+        if (count is not None and emitted >= count) or time.monotonic() >= deadline:
+            break
+        source = by_source.get((*identity(row), row['digest']))
+        if source is None:
+            continue
+        emitted += 1
+        entry = dict(provenance(row), previous=row['status'])
+        try:
+            expr = candidate(source['source'])
+            request = translate(expr)
+        except UnsupportedOperation as e:
+            yield dict(entry, status='unsupported-input', reason=str(e))
+            continue
+        except UnsupportedSyntax as e:
+            yield dict(entry, status='input-translation-failed', reason=str(e))
+            continue
+        ref = references[row['digest']]['answer']
+        out = run(request, max(0.01, min(1, deadline - time.monotonic())), executable)
+        if out.get('error') or not out.get('result'):
+            yield dict(entry, status='no-engine-result')
+            continue
+        try:
+            comparison(expr, request, ref, out['result'])
+        except IncompleteAnswer as e:
+            yield dict(entry, status='incomplete-engine-result', reason=str(e))
+        except (ConditionalAnswer, UnsupportedOperation) as e:
+            yield dict(entry, status='outside-comparison-contract', reason=str(e))
+        except UnsupportedSyntax as e:
+            yield dict(entry, status='answer-translation-failed', reason=str(e))
+        else:
+            yield dict(entry, status='comparison-prepared')
 
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--data', type=Path, default=DEFAULT_DATA)
     cli.add_argument('--source-kind', choices=['stackexchange', 'rubi', 'the-stack'], default='stackexchange')
+    cli.add_argument('--rank-by-answer', action='store_true',
+                     help='rank only observed unsupported forms with a successful cached reference')
     cli.add_argument('--observed', type=Path, help='reuse already compared rows in the coverage ranking')
     cli.add_argument('--output', type=Path, help='local data directory; defaults to DATA/corpus')
     cli.add_argument('--count', type=int, help='limit rows processed by this invocation')
     cli.add_argument('--sample-seed', type=int, help='round-robin samples by head using this seed')
     cli.add_argument('--seconds', type=float, default=MAX_RUN, help='wall cap, at most two hours')
     cli.add_argument('--executable', type=Path, default=EXECUTABLE)
-    cli.add_argument('stage', choices=['extract', 'reference', 'compare', 'rank'])
+    cli.add_argument('stage', choices=['extract', 'reference', 'compare', 'rank', 'replay'])
     args = cli.parse_args()
     if not 0 < args.seconds <= MAX_RUN or args.count is not None and args.count < 1:
         cli.error('require 0 < seconds <= 7200 and a positive count when specified')
     if args.source_kind != 'stackexchange' and (args.data == DEFAULT_DATA or args.output is None):
         cli.error('select the local input tree with --data and a separate dataset path with --output')
     output = args.output or args.data / 'corpus'
-    if not output.resolve().is_relative_to(DATASETS.resolve()) and args.stage != 'rank':
+    if not output.resolve().is_relative_to(DATASETS.resolve()) and args.stage not in {'rank', 'replay'}:
         cli.error('write corpus artifacts under the local datasets directory')
-    output.mkdir(parents=True, exist_ok=True)
     snippets, refs, results = (output / f'{name}.jsonl' for name in ('snippets', 'references', 'results'))
+    if args.stage == 'replay':
+        if not all(path.is_file() for path in (snippets, refs, results)):
+            cli.error('replay needs the snippet, cached reference, and observed result files')
+        if not args.executable.is_file():
+            cli.error('replay needs a built sweep example; pass --executable')
+        for row in replay(rows(snippets), rows(refs), rows(results), args.executable,
+                          time.monotonic() + args.seconds, args.count):
+            print(json.dumps(row))
+        return
     if args.stage == 'rank':
         usage = args.data.parent / 'mathematica-function-usage.json'
         if not snippets.is_file():
@@ -258,8 +346,10 @@ def main():
 
         observed = chain(rows(args.observed) if args.observed else (), rows(results) if results.exists() else ())
         print(json.dumps(rank_coverage(rows(snippets), observed, frequency,
-                                       references=rows(refs) if refs.exists() else ()), indent=2))
+                                       references=rows(refs) if refs.exists() else (),
+                                       by_answer=args.rank_by_answer), indent=2))
         return
+    output.mkdir(parents=True, exist_ok=True)
     if args.stage == 'extract':
         if not args.data.is_dir():
             cli.error(f'local input dataset not found: {args.data}')

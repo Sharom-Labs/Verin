@@ -2,7 +2,7 @@
 
 from collections import Counter, defaultdict
 
-from mathematica_corpus_syntax import UnsupportedSyntax, candidate
+from mathematica_corpus_syntax import CONSTANTS, UnsupportedSyntax, candidate
 from mathematica_corpus_translate import UnsupportedOperation, translate
 
 
@@ -17,24 +17,43 @@ def form(expr):
     args = expr.args
     if expr.name in {'Simplify', 'FullSimplify', 'Refine'}:
         return 'with assumptions/options' if len(args) > 1 else 'one expression'
-    if expr.name in {'DSolve', 'NSolve', 'Solve', 'Reduce'} and len(args) >= 2:
-        prefix = 'system' if args[0].name == 'List' else 'one relation'
+    if expr.name == 'DSolve' and len(args) >= 3:
+        equations = 'system' if args[0].name == 'List' else 'one equation'
+        dependent = 'multiple dependents' if args[1].name == 'List' else 'one dependent'
+        return f'{equations}; {dependent}' + ('; options' if len(args) > 3 else '')
+    if expr.name in {'NSolve', 'Solve', 'Reduce'} and len(args) >= 2:
+        relation = args[0]
+        if relation.name == 'List':
+            prefix = 'system'
+        elif relation.name in {'==', 'Equal'}:
+            prefix = 'one equation'
+        elif relation.name in {'||', '&&', 'Or', 'And', 'Not'}:
+            prefix = 'logical combination'
+        elif relation.name in {'!=', '<', '>', '<=', '>=', 'Unequal', 'Less', 'Greater', 'LessEqual', 'GreaterEqual'}:
+            prefix = 'one inequality'
+        else:
+            prefix = 'one expression'
         domain = args[2].name if len(args) == 3 and args[2].name in {'Reals', 'Complexes', 'Integers'} else None
         return prefix + (f'; {domain}' if domain else '; options/domain' if len(args) > 2 else '')
     if expr.name in {'Limit', 'Series', 'Sum', 'Product', 'D', 'Integrate'} and len(args) >= 2:
+        spec = args[1]
         if expr.name == 'Limit':
             if len(args) > 2:
                 return 'explicit direction/options'
-            return 'at infinity' if args[1].kind == 'infix' and any(
-                node.name == 'Infinity' or node.kind == 'prefix' and node.args[0].name == 'Infinity'
-                for node in args[1].args[1:]) else 'finite point, default direction'
+            return 'at infinity' if spec.name in {'->', 'Rule'} and len(spec.args) == 2 and (
+                spec.args[1].name == 'Infinity' or spec.args[1].kind == 'prefix'
+                and spec.args[1].args[0].name == 'Infinity') else 'finite point, default direction'
         if len(args) > 2:
-            return 'multiple specifications/options'
-        if args[1].name == 'List':
+            return 'multiple specifications' if args[2].name not in {'->', 'Rule'} else 'with options'
+        if spec.name == 'List':
             if expr.name == 'D':
                 return 'derivative order/variable list'
             if expr.name == 'Series':
                 return 'expansion point and order'
+            if expr.name in {'Sum', 'Product'} and len(spec.args) == 2:
+                return 'implicit lower bound or explicit values'
+            if expr.name in {'Sum', 'Product'} and len(spec.args) == 4:
+                return 'stepped range'
             return 'explicit range'
         return 'single variable'
     if args and args[0].name == 'List' and args[0].args and all(row.name == 'List' for row in args[0].args):
@@ -42,13 +61,20 @@ def form(expr):
         symbolic = False
         while stack:
             node = stack.pop()
-            symbolic |= node.kind == 'symbol'
+            symbolic |= node.kind == 'symbol' and node.name not in CONSTANTS
             stack.extend(node.args)
-        return 'symbolic matrix' if symbolic else 'explicit matrix'
+        label = 'symbolic matrix' if symbolic else 'numeric matrix'
+        if expr.name == 'LinearSolve' and len(args) > 1:
+            rhs = args[1]
+            if rhs.name != 'List':
+                return label + '; nonliteral right side'
+            return label + ('; matrix right side' if any(row.name == 'List' for row in rhs.args)
+                            else '; vector right side')
+        return label + ('; extra arguments' if len(args) > 1 and expr.name != 'CharacteristicPolynomial' else '')
     return 'one expression' if len(args) == 1 else 'multiple arguments/options'
 
 
-def rank_coverage(snippets, results, usage=(), *, references=()):
+def rank_coverage(snippets, results, usage=(), *, references=(), by_answer=False):
     """Rank by eligible snippet demand, keeping unmeasured cases separate.
 
     Translator preflight may identify a missing operation/form before Wolfram
@@ -86,7 +112,7 @@ def rank_coverage(snippets, results, usage=(), *, references=()):
             mark('translation_failed_preflight')
         missing_ref = bool(result and result.get('reason', '').startswith(
             ('Wolfram reference:', 'no completed Wolfram')))
-        if result and result['status'] == 'unsupported' and not missing_ref:
+        if result and result['status'] == 'unsupported' and not missing_ref and status == 'ok':
             mark('unsupported_with_reference')
         if unsupported_input or result and result['status'] == 'unsupported' and not missing_ref:
             mark('known_unsupported')
@@ -96,10 +122,13 @@ def rank_coverage(snippets, results, usage=(), *, references=()):
             mark(result['status'].replace('-', '_'))
             if missing_ref:
                 mark('no_wolfram_reference')
+    metric = 'unsupported_with_reference' if by_answer else 'known_unsupported'
     return [
         dict(function=name, usage_posts=by_usage.get(name), counts=dict(counts),
              forms=[dict(form=label, **tally) for (_, label), tally in sorted(
                  ((key, tally) for key, tally in forms.items() if key[0] == name),
-                 key=lambda entry: (-entry[1]['known_unsupported'], -entry[1]['snippets'], entry[0][1]))])
-        for name, counts in sorted(heads.items(), key=lambda entry: (-entry[1]['known_unsupported'], -entry[1]['snippets'], entry[0]))
+                 key=lambda entry: (-entry[1][metric], -entry[1]['snippets'], entry[0][1]))
+                    if not by_answer or tally[metric]])
+        for name, counts in sorted(heads.items(), key=lambda entry: (-entry[1][metric], -entry[1]['snippets'], entry[0]))
+        if not by_answer or counts[metric]
     ]
