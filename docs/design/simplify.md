@@ -117,9 +117,10 @@ defined).
 [`operation_count`](rewriting.md)): a guarded value counts its value only.
 A rewrite is kept only when it makes this whole number strictly smaller,
 so the passes stop. By default, an exponential counts as two operations
-and an uncommon trigonometric call counts as three. This lets factoring
-replace an exponential evaluation with arithmetic in an otherwise tied
-form. `cost=` can override per-function weights (use `cost={exp: 1}` to
+and an uncommon trigonometric call counts as three. A binomial `c*x + c`
+with a repeated positive nonunit integer coefficient counts one extra,
+so it can give up that redundant coefficient to an enclosing product.
+This does not change `operation_count`. `cost=` can override per-function weights (use `cost={exp: 1}` to
 count `exp` as one operation) or supply a callable returning a nonnegative
 integer for each expression it measures.
 The same measure must still decrease on an accepted pass. Callable costs and
