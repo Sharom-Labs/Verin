@@ -362,25 +362,35 @@ fn property_distributed_leading_coefficients() {
 #[test]
 #[ignore = "slow: dense polynomial in a weighted linear coordinate"]
 fn weighted_linear_coordinate_preserves_content_and_multiplicities() {
-    let linear = sparse(3, "x - 2*y + 3*z");
-    let left = linear.subtract(&sparse(3, "1")).unwrap();
-    let right = product(&[&linear; 13]).add(&sparse(3, "2")).unwrap();
-    let input = product(&[&sparse(3, "-7"), &left, &left, &right]);
-    let result = assert_factors(&input.with_order(MonomialOrder::GradedReverseLexicographic));
-    assert_eq!(result.content, integer(-7));
-    assert_eq!(
-        result.factors,
-        [
-            (
-                left.with_order(MonomialOrder::GradedReverseLexicographic),
-                2
-            ),
-            (
-                right.with_order(MonomialOrder::GradedReverseLexicographic),
-                1
-            ),
-        ]
-    );
+    let run = run();
+    let order = MonomialOrder::GradedReverseLexicographic;
+    let linear = sparse(3, "x - 2*y + 3*z").with_order(order);
+    let left = linear
+        .subtract(&Polynomial::constant(3, order, integer(1)))
+        .unwrap();
+    // Eisenstein after restriction to x, including a nonzero linear term.
+    for (degree, slope) in [(13, 0), (19, -4)] {
+        let right = linear
+            .power(degree, &run)
+            .unwrap()
+            .add(
+                &linear
+                    .multiply(&Polynomial::constant(3, order, integer(slope)), &run)
+                    .unwrap(),
+            )
+            .unwrap()
+            .add(&Polynomial::constant(3, order, integer(2)))
+            .unwrap();
+        let input = product(&[
+            &Polynomial::constant(3, order, integer(-7)),
+            &left,
+            &left,
+            &right,
+        ]);
+        let result = assert_factors(&input);
+        assert_eq!(result.content, integer(-7));
+        assert_eq!(result.factors, [(left.clone(), 2), (right, 1)]);
+    }
 }
 
 #[test]

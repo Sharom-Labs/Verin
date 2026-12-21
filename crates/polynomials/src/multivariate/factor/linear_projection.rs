@@ -84,6 +84,17 @@ pub(super) fn try_split(
             evidence: factored.evidence.into_iter().map(evaluation).collect(),
         }));
     }
+    let expansion = if degree >= 16 && count <= 16 {
+        let width = factored
+            .factors
+            .iter()
+            .filter_map(|(p, _)| p.degree())
+            .max()
+            .unwrap_or(0);
+        Some(Substitution::new(&weights, width, order, run)?)
+    } else {
+        None
+    };
     let line = MultivariateIntegerPolynomial::new(
         count,
         order,
@@ -96,17 +107,19 @@ pub(super) fn try_split(
     let mut factors = Vec::new();
     for ((factor, multiplicity), evidence) in factored.factors.into_iter().zip(factored.evidence) {
         // Substitute back in the exact checked factorization of F(t,0).
-        let mut mapped = MultivariateIntegerPolynomial::zero(count, order);
-        for coefficient in factor.coefficients().iter().rev() {
-            run.check()?;
-            mapped = mapped
-                .multiply(&line, run)?
-                .add(&MultivariateIntegerPolynomial::constant(
-                    count,
-                    order,
-                    coefficient.clone(),
-                ))?;
-        }
+        let mapped =
+            if let Some(expansion) = &expansion {
+                expansion.expand(&factor, run)?
+            } else {
+                let mut mapped = MultivariateIntegerPolynomial::zero(count, order);
+                for coefficient in factor.coefficients().iter().rev() {
+                    run.check()?;
+                    mapped = mapped.multiply(&line, run)?.add(
+                        &MultivariateIntegerPolynomial::constant(count, order, coefficient.clone()),
+                    )?;
+                }
+                mapped
+            };
         factors.push(((mapped, multiplicity), evaluation(evidence)));
     }
     factors.sort_by(|a, b| compare(&a.0.0, &b.0.0));
@@ -172,5 +185,103 @@ fn proportional(
             }
             _ => return Ok(false),
         }
+    }
+}
+
+/// Expand by total degree. Horner substitution revisits every lower degree
+/// after each multiply by the line. A multinomial tree visits each emitted
+/// monomial once, including when many of the univariate coefficients vanish.
+struct Substitution {
+    binomial: Vec<Vec<Integer>>,
+    powers: Vec<Vec<Integer>>,
+    order: crate::MonomialOrder,
+}
+
+impl Substitution {
+    fn new(
+        weights: &[Integer],
+        degree: usize,
+        order: crate::MonomialOrder,
+        run: &Run,
+    ) -> Result<Self, PolynomialError> {
+        let mut binomial = vec![vec![Integer::ONE]];
+        for d in 1..=degree {
+            run.check()?;
+            let before = &binomial[d - 1];
+            let mut row = Vec::with_capacity(d + 1);
+            row.push(Integer::ONE);
+            row.extend(before.windows(2).map(|pair| pair[0].add(&pair[1])));
+            row.push(Integer::ONE);
+            binomial.push(row);
+        }
+        let mut powers = Vec::with_capacity(weights.len());
+        for weight in weights {
+            let mut row = vec![Integer::ONE];
+            for d in 0..degree {
+                run.check()?;
+                row.push(row[d].multiply(weight, run)?);
+            }
+            powers.push(row);
+        }
+        Ok(Self {
+            binomial,
+            powers,
+            order,
+        })
+    }
+
+    fn expand(
+        &self,
+        p: &IntegerPolynomial,
+        run: &Run,
+    ) -> Result<MultivariateIntegerPolynomial, PolynomialError> {
+        let count = self.powers.len();
+        let mut terms = Vec::new();
+        let mut exponents = vec![0; count];
+        for (degree, coefficient) in p.coefficients().iter().enumerate() {
+            if !coefficient.is_zero() {
+                self.emit(degree, 0, coefficient, &mut exponents, &mut terms, run)?;
+            }
+        }
+        // Each tuple of exponents occurs once; no coefficient merging is needed.
+        terms.sort_unstable_by(|a, b| b.0.compare(&a.0, self.order));
+        Ok(MultivariateIntegerPolynomial::from_sorted_terms(
+            count, self.order, terms,
+        ))
+    }
+
+    fn emit(
+        &self,
+        degree: usize,
+        variable: usize,
+        coefficient: &Integer,
+        exponents: &mut [u32],
+        terms: &mut Vec<(Monomial, Integer)>,
+        run: &Run,
+    ) -> Result<(), PolynomialError> {
+        if variable + 1 == exponents.len() {
+            if terms.len().is_multiple_of(128) {
+                run.check()?;
+            }
+            exponents[variable] = degree as u32;
+            let coefficient = coefficient.multiply(&self.powers[variable][degree], run)?;
+            terms.push((Monomial::from_slice(exponents), coefficient));
+        } else {
+            for exponent in 0..=degree {
+                exponents[variable] = exponent as u32;
+                let coefficient = coefficient
+                    .multiply(&self.binomial[degree][exponent], run)?
+                    .multiply(&self.powers[variable][exponent], run)?;
+                self.emit(
+                    degree - exponent,
+                    variable + 1,
+                    &coefficient,
+                    exponents,
+                    terms,
+                    run,
+                )?;
+            }
+        }
+        Ok(())
     }
 }

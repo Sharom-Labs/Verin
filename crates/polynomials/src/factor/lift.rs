@@ -1,6 +1,7 @@
 //! Multifactor Hensel lifting. All nodes of the product tree
 //! are monic; only the root needs an inverse of the input's leading term.
 
+mod bezout;
 mod packed;
 
 use std::cmp::Reverse;
@@ -139,7 +140,7 @@ fn pair_linear(
     let g0 = left.to_symmetric_integer_polynomial();
     let h0 = right.to_symmetric_integer_polynomial();
     let (mut g, mut h) = (g0.clone(), h0.clone());
-    let (_, s, t) = left.extended_gcd(right, run)?;
+    let (s, t) = bezout::cofactors(left, right, run)?;
     let (s, t) = (
         s.to_symmetric_integer_polynomial(),
         t.to_symmetric_integer_polynomial(),
@@ -174,7 +175,7 @@ fn pair_word(
     run: &Run,
 ) -> Result<(IntegerPolynomial, IntegerPolynomial), PolynomialError> {
     let p = left.modulus().value();
-    let (_, s, t) = left.extended_gcd(right, run)?;
+    let (s, t) = bezout::cofactors(left, right, run)?;
     let mut g = left.coefficients().to_vec();
     let mut h = right.coefficients().to_vec();
     let mut modulus = p;
@@ -201,10 +202,18 @@ fn pair_word(
                 }
             }
         }
+        // At short precision the unreduced convolution sum fits u64:
+        // each product is below 2^48 and there are at most 4,096 terms.
+        let short = modulus <= 1 << 24;
         for (i, slot) in error.iter_mut().enumerate() {
-            let actual = (product[i] % u128::from(next)) as u64;
+            let actual = if short {
+                product[i] as u64 % next
+            } else {
+                (product[i] % u128::from(next)) as u64
+            };
             let expected = target.get(i).copied().unwrap_or(0) % next;
-            *slot = ((expected + next - actual) / modulus % p) as u32;
+            let digit = (expected + next - actual) / modulus;
+            *slot = (if digit >= p { digit - p } else { digit }) as u32;
         }
         t.add(&error, &mut g, modulus, &mut work, run)?;
         s.add(&error, &mut h, modulus, &mut work, run)?;
@@ -278,6 +287,70 @@ impl Digit {
         }
         Ok(())
     }
+}
+
+/// Reconstruct one short-lift candidate while every coefficient still fits
+/// a word. Merge the smallest polynomials first; multiplying a large
+/// prefix by every remaining leaf repeats work in all earlier degrees.
+pub(super) fn short_product(
+    leading: &Integer,
+    leaves: &[IntegerPolynomial],
+    indices: &[usize],
+    modulus: u64,
+    run: &Run,
+) -> Result<IntegerPolynomial, PolynomialError> {
+    let mut rows = Vec::with_capacity(2 * indices.len());
+    let mut sizes = BinaryHeap::new();
+    for &i in indices {
+        run.check()?;
+        let row: Vec<_> = leaves[i]
+            .coefficients()
+            .iter()
+            .map(|c| remainder_u64(c, modulus))
+            .collect();
+        sizes.push(Reverse((row.len(), rows.len())));
+        rows.push(row);
+    }
+    let mut wide = Vec::new();
+    while sizes.len() > 1 {
+        let Reverse((_, i)) = sizes.pop().expect("two candidates");
+        let Reverse((_, j)) = sizes.pop().expect("two candidates");
+        run.check()?;
+        let (a, b) = (std::mem::take(&mut rows[i]), std::mem::take(&mut rows[j]));
+        let length = a.len() + b.len() - 1;
+        let mut values = Vec::with_capacity(length);
+        if a.len().min(b.len()) < 24 {
+            let mut sum = vec![0; length];
+            for (i, &x) in a.iter().enumerate() {
+                for (y, &z) in sum[i..].iter_mut().zip(&b) {
+                    *y += x * z;
+                }
+            }
+            values.extend(sum.into_iter().map(|x| x % modulus));
+        } else {
+            wide.resize(length, 0);
+            packed::multiply(&a, &b, modulus, &mut wide, run)?;
+            // The caller bounds the modulus by 24 bits and the total
+            // degree by 4,096, so each unreduced lane fits a word.
+            values.extend(wide.iter().map(|&x| x as u64 % modulus));
+        }
+        sizes.push(Reverse((length, rows.len())));
+        rows.push(values);
+    }
+    let scale = remainder_u64(leading, modulus);
+    let row = rows.last().expect("nonempty candidate");
+    let coefficients = row
+        .iter()
+        .map(|&c| {
+            let c = c * scale % modulus;
+            Integer::from_i64(if c > modulus / 2 {
+                c as i64 - modulus as i64
+            } else {
+                c as i64
+            })
+        })
+        .collect();
+    Ok(IntegerPolynomial::new(coefficients))
 }
 
 /// Maintain F = gh and sg + th = 1 modulo m, with deg s < deg h and

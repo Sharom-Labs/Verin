@@ -23,19 +23,29 @@ pub(crate) fn primitive_form(
     let mut common = Integer::ONE;
     for (_, coefficient) in polynomial.terms() {
         let denominator = coefficient.denominator();
-        let gcd = common.gcd(denominator, run)?;
-        common = common.multiply(&exact_quotient(ctx, denominator, &gcd)?, run)?;
+        if *denominator != Integer::ONE {
+            let gcd = common.gcd(denominator, run)?;
+            common = common.multiply(&exact_quotient(ctx, denominator, &gcd)?, run)?;
+        }
     }
     let mut numerators = Vec::with_capacity(polynomial.terms().len());
     let mut content = Integer::ZERO;
     for (monomial, coefficient) in polynomial.terms() {
-        let scale = exact_quotient(ctx, &common, coefficient.denominator())?;
-        let value = coefficient.numerator().multiply(&scale, run)?;
-        content = content.gcd(&value, run)?;
+        let value = if common == Integer::ONE {
+            coefficient.numerator().clone()
+        } else {
+            let scale = exact_quotient(ctx, &common, coefficient.denominator())?;
+            coefficient.numerator().multiply(&scale, run)?
+        };
+        if content != Integer::ONE {
+            content = content.gcd(&value, run)?;
+        }
         numerators.push((monomial.clone(), value));
     }
-    for (_, value) in &mut numerators {
-        *value = exact_quotient(ctx, value, &content)?;
+    if content != Integer::ONE {
+        for (_, value) in &mut numerators {
+            *value = exact_quotient(ctx, value, &content)?;
+        }
     }
     let primitive = IntegerPolynomial::new(count, MonomialOrder::Lexicographic, numerators)
         .map_err(from_polynomial)?;

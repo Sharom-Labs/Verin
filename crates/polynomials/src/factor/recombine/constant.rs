@@ -93,30 +93,101 @@ pub(super) fn split(
     if targets.len() * first.len() > 1 << 20 {
         return Ok(None);
     }
-    let mut attempts = 0;
-    for target in targets {
+    let full_mask = (1 << count) - 1;
+    let whole = search.remaining.degree().expect("positive degree");
+    let degrees: Vec<_> = factors
+        .iter()
+        .map(|f| f.degree().expect("monic leaf"))
+        .collect();
+    let heads: Vec<[u64; 3]> = search
+        .leaves
+        .iter()
+        .map(|leaf| {
+            let degree = leaf.degree().expect("monic leaf");
+            std::array::from_fn(|j| {
+                degree
+                    .checked_sub(j + 1)
+                    .map_or(0, |i| remainder_u64(&leaf.coefficient(i), m))
+            })
+        })
+        .collect();
+    let leading = remainder_u64(&leading, m);
+    let mut promising = Vec::new();
+    'targets: for target in targets {
         for (a, &inverse) in first.iter().enumerate() {
             run.check()?;
             let product = modulus.multiply(target, inverse);
             let start = second.partition_point(|&(v, _)| v < product);
             for &(_, b) in second[start..].iter().take_while(|&&(v, _)| v == product) {
                 let mask = (b << middle) | (a << 1) | 1;
-                if mask == (1 << count) - 1 {
+                if mask == full_mask {
                     continue;
                 }
-                attempts += 1;
-                if attempts > 256 {
-                    return Ok(None);
+                let degree: usize = degrees
+                    .iter()
+                    .enumerate()
+                    .filter(|&(i, _)| mask & (1 << i) != 0)
+                    .map(|(_, degree)| degree)
+                    .sum();
+                let first = if degree > whole - degree {
+                    full_mask ^ mask
+                } else {
+                    mask
+                };
+                let other = full_mask ^ first;
+                // A short lift is most likely to reconstruct a small
+                // factor. Rate a subset by the size of its top few lifted
+                // coefficients before multiplying out the whole candidate.
+                // This orders guesses only; it excludes no subset.
+                let score = |subset: usize| {
+                    let mut row = [0; 3];
+                    for (i, [x, y, z]) in heads.iter().copied().enumerate() {
+                        if subset & (1 << i) != 0 {
+                            row = [
+                                modulus.add(row[0], x),
+                                modulus.add(modulus.add(row[1], y), modulus.multiply(row[0], x)),
+                                modulus.add(
+                                    modulus.add(row[2], z),
+                                    modulus.add(
+                                        modulus.multiply(row[1], x),
+                                        modulus.multiply(row[0], y),
+                                    ),
+                                ),
+                            ];
+                        }
+                    }
+                    row.into_iter()
+                        .map(|r| {
+                            let s = modulus.multiply(leading, r);
+                            s.min(m - s)
+                        })
+                        .max()
+                        .expect("three coefficients")
+                };
+                promising.push((
+                    score(first).min(score(other)),
+                    degree.min(whole - degree),
+                    first,
+                ));
+                if promising.len() == 256 {
+                    break 'targets;
                 }
-                let indices: Vec<_> = (0..count).filter(|&i| mask & (1 << i) != 0).collect();
-                if let Some(left) = search.extract(&indices, run)? {
-                    return Ok(Some(TrialSplit::new(
-                        left,
-                        search.remaining,
-                        factors,
-                        &indices,
-                    )));
-                }
+            }
+        }
+    }
+    promising.sort_unstable();
+    for (_, _, first) in promising {
+        // The lower-degree candidate is cheaper to reconstruct. If its
+        // coefficients do not fit the short lift, try the other orientation.
+        for subset in [first, full_mask ^ first] {
+            let indices: Vec<_> = (0..count).filter(|&i| subset & (1 << i) != 0).collect();
+            if let Some(left) = search.extract(&indices, run)? {
+                return Ok(Some(TrialSplit::new(
+                    left,
+                    search.remaining,
+                    factors,
+                    &indices,
+                )));
             }
         }
     }

@@ -75,15 +75,24 @@ impl Search<'_> {
         if !self.plausible(indices, run)? {
             return Ok(None);
         }
-        let mut candidate = IntegerPolynomial::constant(self.remaining.leading_coefficient());
-        for &index in indices {
-            run.check()?;
-            candidate = lift::reduce(
-                &candidate.multiply(&self.leaves[index], run)?,
-                &self.modulus,
-                run,
-            )?;
-        }
+        let leading = self.remaining.leading_coefficient();
+        let candidate = if (1024..=4096).contains(&self.remaining.coefficients().len())
+            && indices.len() > 1
+            && let Some(modulus) = self.modulus.to_i64().filter(|&m| m <= 1 << 24)
+        {
+            lift::short_product(&leading, &self.leaves, indices, modulus as u64, run)?
+        } else {
+            let mut candidate = IntegerPolynomial::constant(leading);
+            for &index in indices {
+                run.check()?;
+                candidate = lift::reduce(
+                    &candidate.multiply(&self.leaves[index], run)?,
+                    &self.modulus,
+                    run,
+                )?;
+            }
+            candidate
+        };
         let primitive = candidate.primitive_part(run)?;
         match self.remaining.divide_exact(&primitive, run) {
             Err(PolynomialError::NotDivisible) => return Ok(None),

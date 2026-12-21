@@ -256,6 +256,9 @@ impl MultivariateIntegerPolynomial {
         let mut index = 0;
         while index < self.terms.len() {
             content = content.gcd(&self.terms[index].1, run)?;
+            if content == Integer::ONE {
+                break;
+            }
             index += 1;
         }
         Ok(content)
