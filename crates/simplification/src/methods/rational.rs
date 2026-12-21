@@ -35,6 +35,13 @@ pub(crate) fn rational(
     }
     let mut candidates = Vec::new();
     if function == B::Multiply.id()
+        && arguments.len() == 2
+        && !tools.exploring
+        && let Some(output) = factor_affine_content(tools, arguments)?
+    {
+        candidates.push(Rewrite::new(output, &[]));
+    }
+    if function == B::Multiply.id()
         && !tools.exploring
         && let Some(output) = absorb_scalar(tools, arguments)?
     {
@@ -101,6 +108,25 @@ fn circular(
         }
         Err(error) => Err(error),
     }
+}
+
+/// Move a repeated coefficient to the enclosing product without expanding
+/// either factor or invoking the polynomial reader on the whole product.
+fn factor_affine_content(tools: &Tools<'_, '_>, factors: &[Expr]) -> Result<Option<Expr>, Error> {
+    let ctx = tools.ctx;
+    for (i, &factor) in factors.iter().enumerate() {
+        super::checkpoint(ctx, i)?;
+        if let Some(terms) = arguments_of(ctx, factor, B::Add.id())?
+            && let Some((coefficient, x)) = crate::measure::repeated_affine_coefficient(ctx, terms)?
+            && ctx.facts(x)?.is_finite_scalar()
+        {
+            let mut output = factors.to_vec();
+            output[i] = ctx.add(x, integer(ctx, 1)?)?;
+            output.push(coefficient);
+            return Ok(Some(product(ctx, &output)?));
+        }
+    }
+    Ok(None)
 }
 
 /// Push an exact scalar into a binomial when both terms already have
