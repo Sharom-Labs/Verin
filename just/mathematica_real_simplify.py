@@ -81,11 +81,25 @@ workloadEntire[HoldComplete[Power[E, exponent_]]] := workloadEntire[HoldComplete
 workloadEntire[h : HoldComplete[(Plus | Times | Sin | Cos | Sinh | Cosh | Exp | Abs | Identity)[args___]]] :=
     AllTrue[Table[Extract[h, {1, i}, HoldComplete], {i, Length[HoldComplete[args]]}], workloadEntire];
 workloadEntire[_] := False;
-(* An axis probe changes just one coordinate of an otherwise ordinary
-   point; setting all coordinates to zero can hide an isolated domain loss. *)
+(* This fallback compares two principal roots through their radicands.
+   Abs[t] can be read as a principal root only when t is real. No numeric
+   approximation or unproved sign test can certify value equality. *)
+workloadRoot[a : Power[_, 1/2]] := {First[a]};
+workloadRoot[Abs[t_]] := If[TrueQ[Refine[Element[t, Reals]]], {t^2}, {}];
+workloadRoot[_] := {};
+workloadEqualRoots[a_, b_] := TimeConstrained[Quiet[Module[{r = workloadRoot[a], s = workloadRoot[b]},
+    r =!= {} && s =!= {} && TrueQ[Expand[TrigToExp[First[r] - First[s]]] === 0]]], .7, False];
+workloadClosedAudit[old_, source_, answer_] := If[old["status"] === "unverified" &&
+    suiteDefined[source] && suiteDefined[answer] &&
+    With[{a = ReleaseHold[source], b = ReleaseHold[answer]},
+        suiteFinite[a] && suiteFinite[b] && workloadEqualRoots[a, b]],
+    Join[old, <|"status" -> "value-equal"|>], old];
+(* Axis probes replace exactly one binding, keeping function rules intact.
+   The unit baseline supplies simple exact products such as 1 * Pi. *)
 workloadAxisPoints[points_, vars_] := If[Length[points] == 0 || Length[vars] == 0, {},
-    Flatten[Table[((Select[Last[points], First[#] =!= x &]) ~Join~ {x -> z}),
-        {x, Take[vars, UpTo[4]]}, {z, {0, Pi/2, I}}], 1]];
+    With[{base = Last[points], unit = Join[Select[Last[points], !MemberQ[vars, First[#]] &],
+        (# -> 1 & /@ vars)]}, Flatten[Table[Join[Select[p, First[#] =!= x &], {x -> z}],
+        {p, {base, unit}}, {x, Take[vars, UpTo[4]]}, {z, {0, Pi/2, Pi, I}}], 2]]];
 (* Search a small, bounded single-variable real slice for exact poles. A
    returned rule is just another probe, never a proof of domain equality. *)
 workloadPolePoints[h_, vars_, set_] := Module[{bases, x, roots},
@@ -125,6 +139,9 @@ def audit(session, case, native, wolfram, deadline):
         verinEmit[TimeConstrained[Module[{{a, b, same}},
             a = suiteAudit[workloadSource, workloadNative, workloadGuards, workloadDomain, workloadPoints];
             b = suiteAudit[workloadSource, workloadWolfram, HoldComplete[{{}}], workloadDomain, workloadPoints];
+            If[{str(not case['domains'] and not case['functions'])},
+                If[workloadGuards === HoldComplete[{{}}], a = workloadClosedAudit[a, workloadSource, workloadNative]];
+                b = workloadClosedAudit[b, workloadSource, workloadWolfram]];
             same = (a["status"] === b["status"] === "value-equal") && (
                 (workloadNative === workloadWolfram && workloadGuards === HoldComplete[{{}}]) ||
                 ({str(not case['domains'] and not case['functions'])}) ||
