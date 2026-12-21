@@ -232,8 +232,8 @@ impl Congruence {
     }
 }
 
-/// A single call on exact literals, not a binder, an opaque body or a
-/// guarded result. The normal graph still gets to explore this seed.
+/// An unguarded unary call on an exact literal. The normal graph still
+/// gets to explore this seed.
 fn closed_literal_call(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
     let NodeView::Call {
         arguments: [argument],

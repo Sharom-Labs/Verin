@@ -7,6 +7,8 @@
 //! still divide the result's denominator need no guard: the result is
 //! already undefined there.
 
+use std::borrow::Cow;
+
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Rational};
 
 use crate::convert::{Generators, to_expression};
@@ -27,16 +29,27 @@ pub(crate) fn removed_definedness(
     let kept_is_constant = is_constant(kept);
     let mut pieces: Vec<IntegerPolynomial> = Vec::new();
     for polynomial in removed {
-        if is_constant(polynomial) {
-            continue;
-        }
-        if kept_is_constant && polynomial.total_degree() == Some(1) {
-            // A linear polynomial is already square-free and irreducible.
-            // A constant denominator excludes none of its zeros.
-            if !pieces.contains(polynomial) {
-                pieces.push(polynomial.clone());
+        match polynomial.total_degree() {
+            None | Some(0) => continue,
+            Some(1) if kept_is_constant => {
+                // The removed polynomials are primitive. A linear one is
+                // already square-free and irreducible, and a constant
+                // denominator excludes none of its zeros. Match the usual
+                // positive-leading convention before merging duplicate guards.
+                let factor = if polynomial
+                    .leading_term()
+                    .is_some_and(|(_, c)| c.is_negative())
+                {
+                    Cow::Owned(polynomial.negate())
+                } else {
+                    Cow::Borrowed(polynomial)
+                };
+                if !pieces.contains(factor.as_ref()) {
+                    pieces.push(factor.into_owned());
+                }
+                continue;
             }
-            continue;
+            _ => {}
         }
         let (_, factors) = square_free_decomposition(ctx, polynomial)?;
         for (factor, _) in factors {
