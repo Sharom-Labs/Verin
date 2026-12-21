@@ -40,7 +40,11 @@ pub(super) fn try_gcd(
     {
         return Ok(None);
     }
-    if long > 12_000 || long.saturating_mul(bits) > 260_000 {
+    // Within the packed bound, the fused small-prime image and wide exact
+    // divisions are cheaper. Outside it, use half-GCD and certify the
+    // reconstructed cofactors directly, without growing the packed slots.
+    let packed_limit = if long <= 50_000 { 1_000_000 } else { 260_000 };
+    if long.saturating_mul(bits) > packed_limit {
         return reconstruct_with_cofactors(a, b, modulus, run);
     }
     let make_image = |p: &IntegerPolynomial| {
@@ -242,7 +246,13 @@ fn gcd_image(
         run.check()?;
         let deg = b.len() - 1;
         let inverse = p.inverse(b[deg] as u64).expect("nonzero residue") as u32;
+        let mut rows = 0;
         while a.len() > deg + 1 {
+            if rows == 64 {
+                run.check()?;
+                rows = 0;
+            }
+            rows += 1;
             let top = a.pop().expect("nonempty dividend");
             let high = PRIME - (top * inverse) % PRIME;
             let next = a.pop().expect("second leading coefficient");

@@ -25,7 +25,7 @@ noncomputable section
 namespace verin_polynomials
 
 /-- [core::mem::take]:
-    Source: '/rustc/library/core/src/mem/mod.rs', lines 896:0-896:56
+    Source: '/rustc/library/core/src/mem/mod.rs'
     Name pattern: [core::mem::take]
     Visibility: public -/
 def core.mem.take
@@ -35,7 +35,7 @@ def core.mem.take
   ok (x, empty)
 
 /-- [core::option::{core::option::Option<&'_0 T>}::cloned]:
-    Source: '/rustc/library/core/src/option.rs', lines 2162:4-2164:17
+    Source: '/rustc/library/core/src/option.rs'
     Name pattern: [core::option::{core::option::Option<&'0 @T>}::cloned]
     Visibility: public -/
 def core.option.OptionShared0T.cloned
@@ -47,19 +47,19 @@ def core.option.OptionShared0T.cloned
     ok (some y)
 
 /-- [core::slice::{[T]}::first]:
-    Source: '/rustc/library/core/src/slice/mod.rs', lines 157:4-157:43
+    Source: '/rustc/library/core/src/slice/mod.rs'
     Name pattern: [core::slice::{[@T]}::first]
     Visibility: public -/
 def core.slice.Slice.first {T : Type _} : Slice T → Result (Option T) := fun s => ok s.val.head?
 
 /-- [core::slice::raw::from_ref]:
-    Source: '/rustc/library/core/src/slice/raw.rs', lines 203:0-203:39
+    Source: '/rustc/library/core/src/slice/raw.rs'
     Name pattern: [core::slice::raw::from_ref]
     Visibility: public -/
 def core.slice.raw.from_ref {T : Type _} : T → Result (Slice T) := fun x => ok (Slice.from [x] (by scalar_tac))
 
 /-- Trait declaration: [alloc::borrow::ToOwned]
-    Source: '/rustc/library/alloc/src/borrow.rs', lines 27:0-27:17
+    Source: '/rustc/library/alloc/src/borrow.rs'
     Name pattern: [alloc::borrow::ToOwned]
     Visibility: public -/
 @[rust_trait "alloc::borrow::ToOwned"
@@ -69,7 +69,7 @@ structure alloc.borrow.ToOwned (Self : Type _) (Self_Owned : Type _) where
   to_owned : Self → Result Self_Owned
 
 /-- [alloc::borrow::{alloc::borrow::Cow<'_0, B, Clause0_Owned>}::into_owned]:
-    Source: '/rustc/library/alloc/src/borrow.rs', lines 332:4-332:52
+    Source: '/rustc/library/alloc/src/borrow.rs'
     Name pattern: [alloc::borrow::{alloc::borrow::Cow<'0, @B, @Clause0_Owned>}::into_owned]
     Visibility: public -/
 def alloc.borrow.Cow.into_owned
@@ -80,14 +80,14 @@ def alloc.borrow.Cow.into_owned
   | .Owned v => ok v
 
 /-- [alloc::slice::{impl core::borrow::Borrow<[T]> for alloc::vec::Vec<T>}::borrow]:
-    Source: '/rustc/library/alloc/src/slice.rs', lines 807:4-807:28
+    Source: '/rustc/library/alloc/src/slice.rs'
     Name pattern: [alloc::slice::{core::borrow::Borrow<alloc::vec::Vec<@T>, [@T]>}::borrow]
     Visibility: public -/
 def alloc.vec.Vec.Insts.CoreBorrowBorrowSlice.borrow
   {T : Type _} (A : Type _) : alloc.vec.Vec T → Result (Slice T) := fun v => ok v.deref
 
 /-- Trait implementation: [alloc::slice::{impl core::borrow::Borrow<[T]> for alloc::vec::Vec<T>}]
-    Source: '/rustc/library/alloc/src/slice.rs', lines 806:0-806:47
+    Source: '/rustc/library/alloc/src/slice.rs'
     Name pattern: [core::borrow::Borrow<alloc::vec::Vec<@T>, [@T]>] -/
 @[reducible, rust_trait_impl "core::borrow::Borrow<alloc::vec::Vec<@T>, [@T]>"]
 def alloc.vec.Vec.Insts.CoreBorrowBorrowSlice (T : Type _) (A : Type _) :
@@ -96,7 +96,7 @@ def alloc.vec.Vec.Insts.CoreBorrowBorrowSlice (T : Type _) (A : Type _) :
 }
 
 /-- [alloc::slice::{impl alloc::borrow::ToOwned<alloc::vec::Vec<T>> for [T]}::to_owned]:
-    Source: '/rustc/library/alloc/src/slice.rs', lines 856:4-856:32
+    Source: '/rustc/library/alloc/src/slice.rs'
     Name pattern: [alloc::slice::{alloc::borrow::ToOwned<[@T], alloc::vec::Vec<@T>>}::to_owned]
     Visibility: public -/
 def Slice.Insts.AllocBorrowToOwnedVec.to_owned
@@ -106,7 +106,7 @@ def Slice.Insts.AllocBorrowToOwnedVec.to_owned
     ok { slice := t }
 
 /-- Trait implementation: [alloc::slice::{impl alloc::borrow::ToOwned<alloc::vec::Vec<T>> for [T]}]
-    Source: '/rustc/library/alloc/src/slice.rs', lines 853:0-853:30
+    Source: '/rustc/library/alloc/src/slice.rs'
     Name pattern: [alloc::borrow::ToOwned<[@T], alloc::vec::Vec<@T>>] -/
 @[reducible, rust_trait_impl
   "alloc::borrow::ToOwned<[@T], alloc::vec::Vec<@T>>"]
@@ -118,7 +118,7 @@ def Slice.Insts.AllocBorrowToOwnedVec {T : Type _} (corecloneCloneInst :
 }
 
 /-- [alloc::vec::{alloc::vec::Vec<T>}::remove]:
-    Source: '/rustc/library/alloc/src/vec/mod.rs', lines 2327:4-2327:47
+    Source: '/rustc/library/alloc/src/vec/mod.rs'
     Name pattern: [alloc::vec::{alloc::vec::Vec<@T>}::remove]
     Visibility: public -/
 def alloc.vec.Vec.remove
@@ -131,14 +131,14 @@ def alloc.vec.Vec.remove
       (Nat.le_trans (List.length_eraseIdx_le _ _) v.property))
 
 /-- [alloc::vec::{impl core::default::Default for alloc::vec::Vec<T>}::default]:
-    Source: '/rustc/library/alloc/src/vec/mod.rs', lines 4616:4-4616:26
+    Source: '/rustc/library/alloc/src/vec/mod.rs'
     Name pattern: [alloc::vec::{core::default::Default<alloc::vec::Vec<@T>>}::default]
     Visibility: public -/
 def alloc.vec.Vec.Insts.CoreDefaultDefault.default
   (T : Type _) : Result (alloc.vec.Vec T) := ok (alloc.vec.Vec.new T)
 
 /-- Trait implementation: [alloc::vec::{impl core::default::Default for alloc::vec::Vec<T>}]
-    Source: '/rustc/library/alloc/src/vec/mod.rs', lines 4612:0-4612:32
+    Source: '/rustc/library/alloc/src/vec/mod.rs'
     Name pattern: [core::default::Default<alloc::vec::Vec<@T>>] -/
 @[reducible, rust_trait_impl "core::default::Default<alloc::vec::Vec<@T>>"]
 def alloc.vec.Vec.Insts.CoreDefaultDefault (T : Type _) : core.default.Default
@@ -147,7 +147,7 @@ def alloc.vec.Vec.Insts.CoreDefaultDefault (T : Type _) : core.default.Default
 }
 
 /-- [verin_number_theory::modular::Modulus]
-    Source: 'crates/number-theory/src/modular/mod.rs', lines 16:0-16:18
+    Source: 'crates/number-theory/src/modular/mod.rs'
     Name pattern: [verin_number_theory::modular::Modulus]
     Visibility: public -/
 @[rust_type "verin_number_theory::modular::Modulus"]
@@ -155,7 +155,7 @@ structure verin_number_theory.modular.Modulus where
   value : Std.U64
 
 /-- [verin_number_theory::modular::{impl core::clone::Clone for verin_number_theory::modular::Modulus}::clone]:
-    Source: 'crates/number-theory/src/modular/mod.rs', lines 15:9-15:14
+    Source: 'crates/number-theory/src/modular/mod.rs'
     Name pattern: [verin_number_theory::modular::{core::clone::Clone<verin_number_theory::modular::Modulus>}::clone]
     Visibility: public -/
 @[rust_fun
@@ -167,7 +167,7 @@ def verin_number_theory.modular.Modulus.Insts.CoreCloneClone.clone
   ok self
 
 /-- [verin_number_theory::modular::{impl core::cmp::PartialEq<verin_number_theory::modular::Modulus> for verin_number_theory::modular::Modulus}::eq]:
-    Source: 'crates/number-theory/src/modular/mod.rs', lines 15:29-15:38
+    Source: 'crates/number-theory/src/modular/mod.rs'
     Name pattern: [verin_number_theory::modular::{core::cmp::PartialEq<verin_number_theory::modular::Modulus, verin_number_theory::modular::Modulus>}::eq]
     Visibility: public -/
 @[rust_fun
@@ -180,7 +180,7 @@ def verin_number_theory.modular.Modulus.Insts.CoreCmpPartialEqModulus.eq
   ok (self.value = other.value)
 
 /-- [verin_number_theory::modular::{verin_number_theory::modular::Modulus}::value]:
-    Source: 'crates/number-theory/src/modular/mod.rs', lines 30:4-30:30
+    Source: 'crates/number-theory/src/modular/mod.rs'
     Name pattern: [verin_number_theory::modular::{verin_number_theory::modular::Modulus}::value]
     Visibility: public -/
 @[rust_fun
@@ -190,7 +190,7 @@ def verin_number_theory.modular.Modulus.impl.value
   ok self.value
 
 /-- [verin_number_theory::modular::{verin_number_theory::modular::Modulus}::reduce]:
-    Source: 'crates/number-theory/src/modular/mod.rs', lines 34:4-34:43
+    Source: 'crates/number-theory/src/modular/mod.rs'
     Name pattern: [verin_number_theory::modular::{verin_number_theory::modular::Modulus}::reduce]
     Visibility: public -/
 @[rust_fun
@@ -202,7 +202,7 @@ def verin_number_theory.modular.Modulus.reduce
   value % self.value
 
 /-- [verin_number_theory::modular::{verin_number_theory::modular::Modulus}::add]:
-    Source: 'crates/number-theory/src/modular/mod.rs', lines 44:4-44:51
+    Source: 'crates/number-theory/src/modular/mod.rs'
     Name pattern: [verin_number_theory::modular::{verin_number_theory::modular::Modulus}::add]
     Visibility: public -/
 @[rust_fun
@@ -224,7 +224,7 @@ def verin_number_theory.modular.Modulus.add
   else ok (UScalar.cast .U64 sum)
 
 /-- [verin_number_theory::modular::{verin_number_theory::modular::Modulus}::subtract]:
-    Source: 'crates/number-theory/src/modular/mod.rs', lines 54:4-54:56
+    Source: 'crates/number-theory/src/modular/mod.rs'
     Name pattern: [verin_number_theory::modular::{verin_number_theory::modular::Modulus}::subtract]
     Visibility: public -/
 @[rust_fun
@@ -240,7 +240,7 @@ def verin_number_theory.modular.Modulus.subtract
        i + left
 
 /-- [verin_number_theory::modular::{verin_number_theory::modular::Modulus}::negate]:
-    Source: 'crates/number-theory/src/modular/mod.rs', lines 63:4-63:43
+    Source: 'crates/number-theory/src/modular/mod.rs'
     Name pattern: [verin_number_theory::modular::{verin_number_theory::modular::Modulus}::negate]
     Visibility: public -/
 @[rust_fun
@@ -254,7 +254,7 @@ def verin_number_theory.modular.Modulus.negate
   else self.value - value
 
 /-- [verin_number_theory::modular::{verin_number_theory::modular::Modulus}::multiply]:
-    Source: 'crates/number-theory/src/modular/mod.rs', lines 67:4-67:56
+    Source: 'crates/number-theory/src/modular/mod.rs'
     Name pattern: [verin_number_theory::modular::{verin_number_theory::modular::Modulus}::multiply]
     Visibility: public -/
 @[rust_fun
@@ -272,7 +272,7 @@ def verin_number_theory.modular.Modulus.multiply
   ok (UScalar.cast .U64 i4)
 
 /-- [verin_polynomials::error::PolynomialError]
-    Source: 'crates/polynomials/src/error.rs', lines 8:0-29:1
+    Source: 'crates/polynomials/src/error.rs'
     Visibility: public -/
 @[discriminant isize]
 inductive error.PolynomialError where
@@ -286,7 +286,7 @@ inductive error.PolynomialError where
 | Interrupted : verin_arithmetic.verin_execution.interrupt.Interrupt → error.PolynomialError
 
 /-- [verin_polynomials::error::{impl core::convert::From<verin_execution::interrupt::Interrupt> for verin_polynomials::error::PolynomialError}::from]:
-    Source: 'crates/polynomials/src/error.rs', lines 32:4-34:5
+    Source: 'crates/polynomials/src/error.rs'
     Visibility: public -/
 def error.PolynomialError.Insts.CoreConvertFromInterrupt.from
   (interrupt : verin_arithmetic.verin_execution.interrupt.Interrupt) :
@@ -295,7 +295,7 @@ def error.PolynomialError.Insts.CoreConvertFromInterrupt.from
   ok (error.PolynomialError.Interrupted interrupt)
 
 /-- Trait implementation: [verin_polynomials::error::{impl core::convert::From<verin_execution::interrupt::Interrupt> for verin_polynomials::error::PolynomialError}]
-    Source: 'crates/polynomials/src/error.rs', lines 31:0-35:1 -/
+    Source: 'crates/polynomials/src/error.rs' -/
 @[reducible]
 def error.PolynomialError.Insts.CoreConvertFromInterrupt : core.convert.From
   error.PolynomialError verin_arithmetic.verin_execution.interrupt.Interrupt := {
@@ -303,7 +303,7 @@ def error.PolynomialError.Insts.CoreConvertFromInterrupt : core.convert.From
 }
 
 /-- [verin_polynomials::error::{impl core::convert::From<verin_arithmetic::error::ArithmeticError> for verin_polynomials::error::PolynomialError}::from]:
-    Source: 'crates/polynomials/src/error.rs', lines 40:4-47:5
+    Source: 'crates/polynomials/src/error.rs'
     Visibility: public -/
 def error.PolynomialError.Insts.CoreConvertFromArithmeticError.from
   (arithmetic_error : verin_arithmetic.error.ArithmeticError) :
@@ -326,7 +326,7 @@ def error.PolynomialError.Insts.CoreConvertFromArithmeticError.from
     ok (error.PolynomialError.Interrupted interrupt)
 
 /-- Trait implementation: [verin_polynomials::error::{impl core::convert::From<verin_arithmetic::error::ArithmeticError> for verin_polynomials::error::PolynomialError}]
-    Source: 'crates/polynomials/src/error.rs', lines 37:0-48:1 -/
+    Source: 'crates/polynomials/src/error.rs' -/
 @[reducible]
 def error.PolynomialError.Insts.CoreConvertFromArithmeticError :
   core.convert.From error.PolynomialError
@@ -335,20 +335,20 @@ def error.PolynomialError.Insts.CoreConvertFromArithmeticError :
 }
 
 /-- [verin_polynomials::multivariate::monomial::Exponents]
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 33:0-36:1 -/
+    Source: 'crates/polynomials/src/multivariate/monomial.rs' -/
 @[discriminant isize]
 inductive multivariate.monomial.Exponents where
 | Inline : Std.U8 → Array Std.U32 7#usize → multivariate.monomial.Exponents
 | Heap : alloc.vec.Vec Std.U32 → multivariate.monomial.Exponents
 
 /-- [verin_polynomials::multivariate::monomial::Monomial]
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 26:0-28:1
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 structure multivariate.monomial.Monomial where
   exponents : multivariate.monomial.Exponents
 
 /-- [verin_polynomials::multivariate::monomial::MonomialOrder]
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 9:0-17:1
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 @[discriminant isize]
 inductive multivariate.monomial.MonomialOrder where
@@ -357,7 +357,7 @@ inductive multivariate.monomial.MonomialOrder where
 | GradedReverseLexicographic : multivariate.monomial.MonomialOrder
 
 /-- [verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial]
-    Source: 'crates/polynomials/src/multivariate/integer.rs', lines 27:0-31:1
+    Source: 'crates/polynomials/src/multivariate/integer.rs'
     Visibility: public -/
 structure multivariate.integer.MultivariateIntegerPolynomial where
   variable_count : Std.Usize
@@ -366,7 +366,7 @@ structure multivariate.integer.MultivariateIntegerPolynomial where
     verin_arithmetic.integer.Integer)
 
 /-- [verin_polynomials::multivariate::monomial::compare_lexicographic]: loop body 0:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 256:4-266:1 -/
+    Source: 'crates/polynomials/src/multivariate/monomial.rs' -/
 @[rust_loop_body]
 def multivariate.monomial.compare_lexicographic_loop.body
   (left : Slice Std.U32) (right : Slice Std.U32) (index : Std.Usize) :
@@ -399,7 +399,7 @@ def multivariate.monomial.compare_lexicographic_loop.body
     ok (done o)
 
 /-- [verin_polynomials::multivariate::monomial::compare_lexicographic]: loop 0:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 256:4-266:1 -/
+    Source: 'crates/polynomials/src/multivariate/monomial.rs' -/
 @[rust_loop]
 def multivariate.monomial.compare_lexicographic_loop
   (left : Slice Std.U32) (right : Slice Std.U32) (index : Std.Usize) :
@@ -411,14 +411,14 @@ def multivariate.monomial.compare_lexicographic_loop
     index
 
 /-- [verin_polynomials::multivariate::monomial::compare_lexicographic]:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 254:0-266:1 -/
+    Source: 'crates/polynomials/src/multivariate/monomial.rs' -/
 @[reducible]
 def multivariate.monomial.compare_lexicographic
   (left : Slice Std.U32) (right : Slice Std.U32) : Result Ordering := do
   multivariate.monomial.compare_lexicographic_loop left right 0#usize
 
 /-- [verin_polynomials::multivariate::monomial::{verin_polynomials::multivariate::monomial::Monomial}::exponents]:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 124:4-129:5
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 def multivariate.monomial.Monomial.impl.exponents
   (self : multivariate.monomial.Monomial) : Result (Slice Std.U32) := do
@@ -432,7 +432,7 @@ def multivariate.monomial.Monomial.impl.exponents
     ok (alloc.vec.Vec.deref values)
 
 /-- [verin_polynomials::multivariate::monomial::{verin_polynomials::multivariate::monomial::Monomial}::total_degree]: loop body 0:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 147:8-150:9
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 @[rust_loop_body]
 def multivariate.monomial.Monomial.total_degree_loop.body
@@ -450,7 +450,7 @@ def multivariate.monomial.Monomial.total_degree_loop.body
   else ok (done total)
 
 /-- [verin_polynomials::multivariate::monomial::{verin_polynomials::multivariate::monomial::Monomial}::total_degree]: loop 0:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 147:8-150:9
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 @[rust_loop]
 def multivariate.monomial.Monomial.total_degree_loop
@@ -464,7 +464,7 @@ def multivariate.monomial.Monomial.total_degree_loop
     (total, index)
 
 /-- [verin_polynomials::multivariate::monomial::{verin_polynomials::multivariate::monomial::Monomial}::total_degree]:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 143:4-152:5
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 def multivariate.monomial.Monomial.total_degree
   (self : multivariate.monomial.Monomial) : Result Std.U64 := do
@@ -472,7 +472,7 @@ def multivariate.monomial.Monomial.total_degree
   multivariate.monomial.Monomial.total_degree_loop exponents 0#u64 0#usize
 
 /-- [verin_polynomials::multivariate::monomial::{verin_polynomials::multivariate::monomial::Monomial}::compare]: loop body 0:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 238:16-247:17
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 @[rust_loop_body]
 def multivariate.monomial.Monomial.compare_loop.body
@@ -502,7 +502,7 @@ def multivariate.monomial.Monomial.compare_loop.body
   else ok (done result)
 
 /-- [verin_polynomials::multivariate::monomial::{verin_polynomials::multivariate::monomial::Monomial}::compare]: loop 0:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 238:16-247:17
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 @[rust_loop]
 def multivariate.monomial.Monomial.compare_loop
@@ -516,7 +516,7 @@ def multivariate.monomial.Monomial.compare_loop
     (result, index)
 
 /-- [verin_polynomials::multivariate::monomial::{verin_polynomials::multivariate::monomial::Monomial}::compare]:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 208:4-251:5
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 def multivariate.monomial.Monomial.compare
   (self : multivariate.monomial.Monomial)
@@ -559,7 +559,7 @@ def multivariate.monomial.Monomial.compare
           index
 
 /-- [verin_polynomials::multivariate::monomial::{impl core::clone::Clone for verin_polynomials::multivariate::monomial::Exponents}::clone]:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 32:9-32:14
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 def multivariate.monomial.Exponents.Insts.CoreCloneClone.clone
   (self : multivariate.monomial.Exponents) :
@@ -575,7 +575,7 @@ def multivariate.monomial.Exponents.Insts.CoreCloneClone.clone
     ok (multivariate.monomial.Exponents.Heap v)
 
 /-- [verin_polynomials::multivariate::monomial::{impl core::clone::Clone for verin_polynomials::multivariate::monomial::Monomial}::clone]:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 25:9-25:14
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 def multivariate.monomial.Monomial.Insts.CoreCloneClone.clone
   (self : multivariate.monomial.Monomial) :
@@ -586,7 +586,7 @@ def multivariate.monomial.Monomial.Insts.CoreCloneClone.clone
   ok { exponents := e }
 
 /-- Trait implementation: [verin_polynomials::multivariate::monomial::{impl core::clone::Clone for verin_polynomials::multivariate::monomial::Monomial}]
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 25:9-25:14 -/
+    Source: 'crates/polynomials/src/multivariate/monomial.rs' -/
 @[reducible]
 def multivariate.monomial.Monomial.Insts.CoreCloneClone : core.clone.Clone
   multivariate.monomial.Monomial := {
@@ -594,7 +594,7 @@ def multivariate.monomial.Monomial.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- [verin_polynomials::multivariate::integer::core::merge]: loop body 0:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 224:4-259:5 -/
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs' -/
 @[rust_loop_body]
 def multivariate.integer.core.merge_loop.body
   (left : Slice (multivariate.monomial.Monomial ×
@@ -749,7 +749,7 @@ def multivariate.integer.core.merge_loop.body
     else ok (done result)
 
 /-- [verin_polynomials::multivariate::integer::core::merge]: loop 0:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 224:4-259:5 -/
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs' -/
 @[rust_loop]
 def multivariate.integer.core.merge_loop
   (left : Slice (multivariate.monomial.Monomial ×
@@ -768,7 +768,7 @@ def multivariate.integer.core.merge_loop
     (result, i, j)
 
 /-- [verin_polynomials::multivariate::integer::core::merge]:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 215:0-261:1 -/
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs' -/
 def multivariate.integer.core.merge
   (left : Slice (multivariate.monomial.Monomial ×
   verin_arithmetic.integer.Integer))
@@ -788,7 +788,7 @@ def multivariate.integer.core.merge
     0#usize
 
 /-- [verin_polynomials::multivariate::integer::core::{verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::with_terms]:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 150:4-159:5 -/
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs' -/
 def multivariate.integer.core.MultivariateIntegerPolynomial.with_terms
   (self : multivariate.integer.MultivariateIntegerPolynomial)
   (terms : alloc.vec.Vec (multivariate.monomial.Monomial ×
@@ -798,7 +798,7 @@ def multivariate.integer.core.MultivariateIntegerPolynomial.with_terms
   ok { self with terms }
 
 /-- [verin_polynomials::multivariate::monomial::{impl core::cmp::PartialEq<verin_polynomials::multivariate::monomial::MonomialOrder> for verin_polynomials::multivariate::monomial::MonomialOrder}::eq]:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 8:29-8:38
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 def multivariate.monomial.MonomialOrder.Insts.CoreCmpPartialEqMonomialOrder.eq
   (self : multivariate.monomial.MonomialOrder)
@@ -810,7 +810,7 @@ def multivariate.monomial.MonomialOrder.Insts.CoreCmpPartialEqMonomialOrder.eq
   ok (self1 = other1)
 
 /-- [verin_polynomials::multivariate::integer::core::{verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::check_ring]:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 139:4-148:5 -/
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs' -/
 def multivariate.integer.core.MultivariateIntegerPolynomial.check_ring
   (self : multivariate.integer.MultivariateIntegerPolynomial)
   (other : multivariate.integer.MultivariateIntegerPolynomial) :
@@ -827,7 +827,7 @@ def multivariate.integer.core.MultivariateIntegerPolynomial.check_ring
   else ok (core.result.Result.Err error.PolynomialError.DifferentRings)
 
 /-- [verin_polynomials::multivariate::integer::core::{verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::add]:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 12:4-18:5
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs'
     Visibility: public -/
 def multivariate.integer.core.MultivariateIntegerPolynomial.add
   (self : multivariate.integer.MultivariateIntegerPolynomial)
@@ -853,7 +853,7 @@ def multivariate.integer.core.MultivariateIntegerPolynomial.add
       error.PolynomialError) residual
 
 /-- [verin_polynomials::multivariate::integer::core::{verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::subtract]:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 20:4-26:5
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs'
     Visibility: public -/
 def multivariate.integer.core.MultivariateIntegerPolynomial.subtract
   (self : multivariate.integer.MultivariateIntegerPolynomial)
@@ -879,7 +879,7 @@ def multivariate.integer.core.MultivariateIntegerPolynomial.subtract
       error.PolynomialError) residual
 
 /-- [verin_polynomials::multivariate::monomial::{verin_polynomials::multivariate::monomial::Monomial}::exponents_mut]:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 131:4-136:5 -/
+    Source: 'crates/polynomials/src/multivariate/monomial.rs' -/
 def multivariate.monomial.Monomial.exponents_mut
   (self : multivariate.monomial.Monomial) :
   Result ((Slice Std.U32) × (Slice Std.U32 →
@@ -908,12 +908,12 @@ def multivariate.monomial.Monomial.exponents_mut
     ok (s, back)
 
 /-- [verin_polynomials::multivariate::monomial::INLINE]
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 21:0-21:24 -/
+    Source: 'crates/polynomials/src/multivariate/monomial.rs' -/
 @[global_simps, irreducible]
 def multivariate.monomial.INLINE : Std.Usize := 7#usize
 
 /-- [verin_polynomials::multivariate::monomial::{verin_polynomials::multivariate::monomial::Monomial}::zeros]:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 92:4-104:5 -/
+    Source: 'crates/polynomials/src/multivariate/monomial.rs' -/
 def multivariate.monomial.Monomial.zeros
   (variable_count : Std.Usize) : Result multivariate.monomial.Monomial := do
   if variable_count > multivariate.monomial.INLINE
@@ -927,7 +927,7 @@ def multivariate.monomial.Monomial.zeros
     ok { exponents := (multivariate.monomial.Exponents.Inline i a) }
 
 /-- [verin_polynomials::multivariate::monomial::{verin_polynomials::multivariate::monomial::Monomial}::multiply]: loop body 0:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 164:8-172:5
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 @[rust_loop_body]
 def multivariate.monomial.Monomial.multiply_loop.body
@@ -955,7 +955,7 @@ def multivariate.monomial.Monomial.multiply_loop.body
     ok (done (core.result.Result.Ok product))
 
 /-- [verin_polynomials::multivariate::monomial::{verin_polynomials::multivariate::monomial::Monomial}::multiply]: loop 0:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 164:8-172:5
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 @[rust_loop]
 def multivariate.monomial.Monomial.multiply_loop
@@ -972,7 +972,7 @@ def multivariate.monomial.Monomial.multiply_loop
     (exponents, index)
 
 /-- [verin_polynomials::multivariate::monomial::{verin_polynomials::multivariate::monomial::Monomial}::multiply]:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 156:4-172:5
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 def multivariate.monomial.Monomial.multiply
   (self : multivariate.monomial.Monomial)
@@ -995,7 +995,7 @@ def multivariate.monomial.Monomial.multiply
       exponents 0#usize
 
 /-- [verin_polynomials::multivariate::monomial::{verin_polynomials::multivariate::monomial::Monomial}::variable_count]:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 138:4-140:5
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 def multivariate.monomial.Monomial.variable_count
   (self : multivariate.monomial.Monomial) : Result Std.Usize := do
@@ -1003,7 +1003,7 @@ def multivariate.monomial.Monomial.variable_count
   ok (Slice.len s)
 
 /-- [verin_polynomials::multivariate::integer::core::{verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::multiply_by_term]: loop body 0:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 43:8-53:5
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs'
     Visibility: public -/
 @[rust_loop_body]
 def
@@ -1059,7 +1059,7 @@ def
     ok (done (core.result.Result.Ok mip))
 
 /-- [verin_polynomials::multivariate::integer::core::{verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::multiply_by_term]: loop 0:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 43:8-53:5
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs'
     Visibility: public -/
 @[rust_loop]
 def
@@ -1082,7 +1082,7 @@ def
     (terms, index)
 
 /-- [verin_polynomials::multivariate::integer::core::{verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::multiply_by_term]:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 29:4-53:5
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs'
     Visibility: public -/
 def multivariate.integer.core.MultivariateIntegerPolynomial.multiply_by_term
   (self : multivariate.integer.MultivariateIntegerPolynomial)
@@ -1114,7 +1114,7 @@ def multivariate.integer.core.MultivariateIntegerPolynomial.multiply_by_term
         terms 0#usize
 
 /-- [verin_polynomials::multivariate::monomial::{impl core::clone::Clone for verin_polynomials::multivariate::monomial::MonomialOrder}::clone]:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 8:9-8:14
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 def multivariate.monomial.MonomialOrder.Insts.CoreCloneClone.clone
   (self : multivariate.monomial.MonomialOrder) :
@@ -1123,7 +1123,7 @@ def multivariate.monomial.MonomialOrder.Insts.CoreCloneClone.clone
   ok self
 
 /-- [verin_polynomials::multivariate::integer::{impl core::clone::Clone for verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::clone]:
-    Source: 'crates/polynomials/src/multivariate/integer.rs', lines 26:9-26:14
+    Source: 'crates/polynomials/src/multivariate/integer.rs'
     Visibility: public -/
 def
   multivariate.integer.MultivariateIntegerPolynomial.Insts.CoreCloneClone.clone
@@ -1140,7 +1140,7 @@ def
   ok { variable_count := i, order := mo, terms := v }
 
 /-- [verin_polynomials::multivariate::monomial::{verin_polynomials::multivariate::monomial::Monomial}::divides]: loop body 0:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 182:8-189:5
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 @[rust_loop_body]
 def multivariate.monomial.Monomial.divides_loop.body
@@ -1159,7 +1159,7 @@ def multivariate.monomial.Monomial.divides_loop.body
   else ok (done true)
 
 /-- [verin_polynomials::multivariate::monomial::{verin_polynomials::multivariate::monomial::Monomial}::divides]: loop 0:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 182:8-189:5
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 @[rust_loop]
 def multivariate.monomial.Monomial.divides_loop
@@ -1172,7 +1172,7 @@ def multivariate.monomial.Monomial.divides_loop
     index
 
 /-- [verin_polynomials::multivariate::monomial::{verin_polynomials::multivariate::monomial::Monomial}::divides]:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 176:4-189:5
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 def multivariate.monomial.Monomial.divides
   (self : multivariate.monomial.Monomial)
@@ -1188,7 +1188,7 @@ def multivariate.monomial.Monomial.divides
   else multivariate.monomial.Monomial.divides_loop left right 0#usize
 
 /-- [verin_polynomials::multivariate::monomial::{verin_polynomials::multivariate::monomial::Monomial}::divide]: loop body 0:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 200:8-203:9
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 @[rust_loop_body]
 def multivariate.monomial.Monomial.divide_loop.body
@@ -1208,7 +1208,7 @@ def multivariate.monomial.Monomial.divide_loop.body
   else ok (done exponents)
 
 /-- [verin_polynomials::multivariate::monomial::{verin_polynomials::multivariate::monomial::Monomial}::divide]: loop 0:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 200:8-203:9
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 @[rust_loop]
 def multivariate.monomial.Monomial.divide_loop
@@ -1223,7 +1223,7 @@ def multivariate.monomial.Monomial.divide_loop
     (exponents, index)
 
 /-- [verin_polynomials::multivariate::monomial::{verin_polynomials::multivariate::monomial::Monomial}::divide]:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 192:4-205:5
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 def multivariate.monomial.Monomial.divide
   (self : multivariate.monomial.Monomial)
@@ -1246,7 +1246,7 @@ def multivariate.monomial.Monomial.divide
   else ok none
 
 /-- [verin_polynomials::multivariate::integer::core::first_division]: loop body 0:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 201:4-212:1 -/
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs' -/
 @[rust_loop_body]
 def multivariate.integer.core.first_division_loop.body
   (monomial : multivariate.monomial.Monomial)
@@ -1294,7 +1294,7 @@ def multivariate.integer.core.first_division_loop.body
   else ok (done (core.result.Result.Ok none))
 
 /-- [verin_polynomials::multivariate::integer::core::first_division]: loop 0:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 201:4-212:1 -/
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs' -/
 @[rust_loop]
 def multivariate.integer.core.first_division_loop
   (monomial : multivariate.monomial.Monomial)
@@ -1311,7 +1311,7 @@ def multivariate.integer.core.first_division_loop
     index
 
 /-- [verin_polynomials::multivariate::integer::core::first_division]:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 194:0-212:1 -/
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs' -/
 @[reducible]
 def multivariate.integer.core.first_division
   (monomial : multivariate.monomial.Monomial)
@@ -1326,7 +1326,7 @@ def multivariate.integer.core.first_division
     run 0#usize
 
 /-- [verin_polynomials::multivariate::integer::{verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::is_zero]:
-    Source: 'crates/polynomials/src/multivariate/integer.rs', lines 128:4-130:5
+    Source: 'crates/polynomials/src/multivariate/integer.rs'
     Visibility: public -/
 def multivariate.integer.MultivariateIntegerPolynomial.is_zero
   (self : multivariate.integer.MultivariateIntegerPolynomial) :
@@ -1335,7 +1335,7 @@ def multivariate.integer.MultivariateIntegerPolynomial.is_zero
   alloc.vec.Vec.is_empty self.terms
 
 /-- [verin_polynomials::multivariate::integer::core::{verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::check_divisors]: loop body 0:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 129:8-137:5 -/
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs' -/
 @[rust_loop_body]
 def
   multivariate.integer.core.MultivariateIntegerPolynomial.check_divisors_loop.body
@@ -1369,7 +1369,7 @@ def
   else ok (done (core.result.Result.Ok ()))
 
 /-- [verin_polynomials::multivariate::integer::core::{verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::check_divisors]: loop 0:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 129:8-137:5 -/
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs' -/
 @[rust_loop]
 def multivariate.integer.core.MultivariateIntegerPolynomial.check_divisors_loop
   (self : multivariate.integer.MultivariateIntegerPolynomial)
@@ -1384,7 +1384,7 @@ def multivariate.integer.core.MultivariateIntegerPolynomial.check_divisors_loop
     index
 
 /-- [verin_polynomials::multivariate::integer::core::{verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::check_divisors]:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 124:4-137:5 -/
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs' -/
 @[reducible]
 def multivariate.integer.core.MultivariateIntegerPolynomial.check_divisors
   (self : multivariate.integer.MultivariateIntegerPolynomial)
@@ -1395,7 +1395,7 @@ def multivariate.integer.core.MultivariateIntegerPolynomial.check_divisors
     self divisors 0#usize
 
 /-- [verin_polynomials::multivariate::integer::core::{verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::divide_by_list]: loop body 0:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 75:8-78:9
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs'
     Visibility: public -/
 @[rust_loop_body]
 def
@@ -1420,7 +1420,7 @@ def
   else ok (done quotient_terms)
 
 /-- [verin_polynomials::multivariate::integer::core::{verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::divide_by_list]: loop 0:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 75:8-78:9
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs'
     Visibility: public -/
 @[rust_loop]
 def
@@ -1439,7 +1439,7 @@ def
     (quotient_terms, index)
 
 /-- [verin_polynomials::multivariate::integer::core::{verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::divide_by_list]: loop body 2:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 100:8-104:9
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs'
     Visibility: public -/
 @[rust_loop_body]
 def
@@ -1475,7 +1475,7 @@ def
   else ok (done quotients)
 
 /-- [verin_polynomials::multivariate::integer::core::{verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::divide_by_list]: loop 2:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 100:8-104:9
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs'
     Visibility: public -/
 @[rust_loop]
 def
@@ -1494,7 +1494,7 @@ def
     (quotient_terms, quotients, index)
 
 /-- [verin_polynomials::multivariate::integer::core::{verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::divide_by_list]: loop body 1:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 81:8-106:5
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs'
     Visibility: public -/
 @[rust_loop_body]
 def
@@ -1608,7 +1608,7 @@ def
       ok (done r1)
 
 /-- [verin_polynomials::multivariate::integer::core::{verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::divide_by_list]: loop 1:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 81:8-106:5
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs'
     Visibility: public -/
 @[rust_loop]
 def
@@ -1632,7 +1632,7 @@ def
     (quotient_terms, remainder_terms, current)
 
 /-- [verin_polynomials::multivariate::integer::core::{verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::divide_by_list]:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 61:4-106:5
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs'
     Visibility: public -/
 def multivariate.integer.core.MultivariateIntegerPolynomial.divide_by_list
   (self : multivariate.integer.MultivariateIntegerPolynomial)
@@ -1669,7 +1669,7 @@ def multivariate.integer.core.MultivariateIntegerPolynomial.divide_by_list
       (core.convert.FromSame error.PolynomialError) residual
 
 /-- [verin_polynomials::multivariate::integer::core::{verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::divide_exact]:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 110:4-120:5
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs'
     Visibility: public -/
 def multivariate.integer.core.MultivariateIntegerPolynomial.divide_exact
   (self : multivariate.integer.MultivariateIntegerPolynomial)
@@ -1700,7 +1700,7 @@ def multivariate.integer.core.MultivariateIntegerPolynomial.divide_exact
       error.PolynomialError) residual
 
 /-- [verin_polynomials::multivariate::integer::core::schoolbook_row]:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 181:0-190:1 -/
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs' -/
 def multivariate.integer.core.schoolbook_row
   (total : multivariate.integer.MultivariateIntegerPolynomial)
   (term : (multivariate.monomial.Monomial × verin_arithmetic.integer.Integer))
@@ -1731,7 +1731,7 @@ def multivariate.integer.core.schoolbook_row
       error.PolynomialError.Insts.CoreConvertFromInterrupt residual
 
 /-- [verin_polynomials::multivariate::integer::core::{verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::multiply_schoolbook]: loop body 0:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 173:8-178:5
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs'
     Visibility: public -/
 @[rust_loop_body]
 def
@@ -1767,7 +1767,7 @@ def
   else ok (done (core.result.Result.Ok result))
 
 /-- [verin_polynomials::multivariate::integer::core::{verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::multiply_schoolbook]: loop 0:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 173:8-178:5
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs'
     Visibility: public -/
 @[rust_loop]
 def
@@ -1787,7 +1787,7 @@ def
     (result, index)
 
 /-- [verin_polynomials::multivariate::integer::core::{verin_polynomials::multivariate::integer::MultivariateIntegerPolynomial}::multiply_schoolbook]:
-    Source: 'crates/polynomials/src/multivariate/integer/core.rs', lines 164:4-178:5
+    Source: 'crates/polynomials/src/multivariate/integer/core.rs'
     Visibility: public -/
 def multivariate.integer.core.MultivariateIntegerPolynomial.multiply_schoolbook
   (self : multivariate.integer.MultivariateIntegerPolynomial)
@@ -1822,14 +1822,14 @@ def multivariate.integer.core.MultivariateIntegerPolynomial.multiply_schoolbook
       error.PolynomialError) residual
 
 /-- [verin_polynomials::multivariate::monomial::{verin_polynomials::multivariate::monomial::Monomial}::one]:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 88:4-90:5
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 def multivariate.monomial.Monomial.one
   (variable_count : Std.Usize) : Result multivariate.monomial.Monomial := do
   multivariate.monomial.Monomial.zeros variable_count
 
 /-- [verin_polynomials::multivariate::monomial::{verin_polynomials::multivariate::monomial::Monomial}::variable]:
-    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 108:4-115:5
+    Source: 'crates/polynomials/src/multivariate/monomial.rs'
     Visibility: public -/
 def multivariate.monomial.Monomial.variable
   (variable_count : Std.Usize) (index : Std.Usize) :
@@ -1846,7 +1846,7 @@ def multivariate.monomial.Monomial.variable
     ok (some monomial1)
 
 /-- [verin_polynomials::multivariate::rational::MultivariateRationalPolynomial]
-    Source: 'crates/polynomials/src/multivariate/rational.rs', lines 23:0-27:1
+    Source: 'crates/polynomials/src/multivariate/rational.rs'
     Visibility: public -/
 structure multivariate.rational.MultivariateRationalPolynomial where
   variable_count : Std.Usize
@@ -1855,7 +1855,7 @@ structure multivariate.rational.MultivariateRationalPolynomial where
     verin_arithmetic.rational.Rational)
 
 /-- [verin_polynomials::multivariate::rational::core::push_nonzero]:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 273:0-281:1 -/
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs' -/
 def multivariate.rational.core.push_nonzero
   (result : alloc.vec.Vec (multivariate.monomial.Monomial ×
   verin_arithmetic.rational.Rational))
@@ -1873,7 +1873,7 @@ def multivariate.rational.core.push_nonzero
     alloc.vec.Vec.push result (m, coefficient)
 
 /-- [verin_polynomials::multivariate::rational::core::combine]:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 259:0-270:1 -/
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs' -/
 def multivariate.rational.core.combine
   (left : verin_arithmetic.rational.Rational)
   (right : verin_arithmetic.rational.Rational) (subtract : Bool)
@@ -1886,7 +1886,7 @@ def multivariate.rational.core.combine
   else verin_arithmetic.rational.Rational.add left right run
 
 /-- [verin_polynomials::multivariate::rational::core::merge]: loop body 0:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 224:4-255:1 -/
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs' -/
 @[rust_loop_body]
 def multivariate.rational.core.merge_loop.body
   (left : Slice (multivariate.monomial.Monomial ×
@@ -2025,7 +2025,7 @@ def multivariate.rational.core.merge_loop.body
     else ok (done (core.result.Result.Ok result))
 
 /-- [verin_polynomials::multivariate::rational::core::merge]: loop 0:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 224:4-255:1 -/
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs' -/
 @[rust_loop]
 def multivariate.rational.core.merge_loop
   (left : Slice (multivariate.monomial.Monomial ×
@@ -2044,7 +2044,7 @@ def multivariate.rational.core.merge_loop
     (result, i, j)
 
 /-- [verin_polynomials::multivariate::rational::core::merge]:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 214:0-255:1 -/
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs' -/
 def multivariate.rational.core.merge
   (left : Slice (multivariate.monomial.Monomial ×
   verin_arithmetic.rational.Rational))
@@ -2065,7 +2065,7 @@ def multivariate.rational.core.merge
     0#usize 0#usize
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::with_terms]:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 151:4-160:5 -/
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs' -/
 def multivariate.rational.core.MultivariateRationalPolynomial.with_terms
   (self : multivariate.rational.MultivariateRationalPolynomial)
   (terms : alloc.vec.Vec (multivariate.monomial.Monomial ×
@@ -2075,7 +2075,7 @@ def multivariate.rational.core.MultivariateRationalPolynomial.with_terms
   ok { self with terms }
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::check_ring]:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 140:4-149:5 -/
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs' -/
 def multivariate.rational.core.MultivariateRationalPolynomial.check_ring
   (self : multivariate.rational.MultivariateRationalPolynomial)
   (other : multivariate.rational.MultivariateRationalPolynomial) :
@@ -2092,7 +2092,7 @@ def multivariate.rational.core.MultivariateRationalPolynomial.check_ring
   else ok (core.result.Result.Err error.PolynomialError.DifferentRings)
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::add]:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 12:4-19:5
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs'
     Visibility: public -/
 def multivariate.rational.core.MultivariateRationalPolynomial.add
   (self : multivariate.rational.MultivariateRationalPolynomial)
@@ -2127,7 +2127,7 @@ def multivariate.rational.core.MultivariateRationalPolynomial.add
       (core.convert.FromSame error.PolynomialError) residual
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::subtract]:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 21:4-28:5
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs'
     Visibility: public -/
 def multivariate.rational.core.MultivariateRationalPolynomial.subtract
   (self : multivariate.rational.MultivariateRationalPolynomial)
@@ -2162,7 +2162,7 @@ def multivariate.rational.core.MultivariateRationalPolynomial.subtract
       (core.convert.FromSame error.PolynomialError) residual
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::multiply_by_term]: loop body 0:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 45:8-55:5
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs'
     Visibility: public -/
 @[rust_loop_body]
 def
@@ -2219,7 +2219,7 @@ def
     ok (done (core.result.Result.Ok mrp))
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::multiply_by_term]: loop 0:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 45:8-55:5
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs'
     Visibility: public -/
 @[rust_loop]
 def
@@ -2242,7 +2242,7 @@ def
     (terms, index)
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::multiply_by_term]:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 31:4-55:5
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs'
     Visibility: public -/
 def multivariate.rational.core.MultivariateRationalPolynomial.multiply_by_term
   (self : multivariate.rational.MultivariateRationalPolynomial)
@@ -2274,7 +2274,7 @@ def multivariate.rational.core.MultivariateRationalPolynomial.multiply_by_term
         terms 0#usize
 
 /-- [verin_polynomials::multivariate::rational::{impl core::clone::Clone for verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::clone]:
-    Source: 'crates/polynomials/src/multivariate/rational.rs', lines 22:9-22:14
+    Source: 'crates/polynomials/src/multivariate/rational.rs'
     Visibility: public -/
 def
   multivariate.rational.MultivariateRationalPolynomial.Insts.CoreCloneClone.clone
@@ -2291,7 +2291,7 @@ def
   ok { variable_count := i, order := mo, terms := v }
 
 /-- [verin_polynomials::multivariate::rational::core::first_division]: loop body 0:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 202:4-211:1 -/
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs' -/
 @[rust_loop_body]
 def multivariate.rational.core.first_division_loop.body
   (monomial : multivariate.monomial.Monomial)
@@ -2333,7 +2333,7 @@ def multivariate.rational.core.first_division_loop.body
   else ok (done (core.result.Result.Ok none))
 
 /-- [verin_polynomials::multivariate::rational::core::first_division]: loop 0:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 202:4-211:1 -/
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs' -/
 @[rust_loop]
 def multivariate.rational.core.first_division_loop
   (monomial : multivariate.monomial.Monomial)
@@ -2350,7 +2350,7 @@ def multivariate.rational.core.first_division_loop
     index
 
 /-- [verin_polynomials::multivariate::rational::core::first_division]:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 195:0-211:1 -/
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs' -/
 @[reducible]
 def multivariate.rational.core.first_division
   (monomial : multivariate.monomial.Monomial)
@@ -2365,7 +2365,7 @@ def multivariate.rational.core.first_division
     run 0#usize
 
 /-- [verin_polynomials::multivariate::rational::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::is_zero]:
-    Source: 'crates/polynomials/src/multivariate/rational.rs', lines 73:4-75:5
+    Source: 'crates/polynomials/src/multivariate/rational.rs'
     Visibility: public -/
 def multivariate.rational.MultivariateRationalPolynomial.is_zero
   (self : multivariate.rational.MultivariateRationalPolynomial) :
@@ -2374,7 +2374,7 @@ def multivariate.rational.MultivariateRationalPolynomial.is_zero
   alloc.vec.Vec.is_empty self.terms
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::check_divisors]: loop body 0:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 130:8-138:5 -/
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs' -/
 @[rust_loop_body]
 def
   multivariate.rational.core.MultivariateRationalPolynomial.check_divisors_loop.body
@@ -2409,7 +2409,7 @@ def
   else ok (done (core.result.Result.Ok ()))
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::check_divisors]: loop 0:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 130:8-138:5 -/
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs' -/
 @[rust_loop]
 def
   multivariate.rational.core.MultivariateRationalPolynomial.check_divisors_loop
@@ -2425,7 +2425,7 @@ def
     index
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::check_divisors]:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 125:4-138:5 -/
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs' -/
 @[reducible]
 def multivariate.rational.core.MultivariateRationalPolynomial.check_divisors
   (self : multivariate.rational.MultivariateRationalPolynomial)
@@ -2436,7 +2436,7 @@ def multivariate.rational.core.MultivariateRationalPolynomial.check_divisors
     self divisors 0#usize
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::divide_by_list]: loop body 0:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 76:8-79:9
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs'
     Visibility: public -/
 @[rust_loop_body]
 def
@@ -2461,7 +2461,7 @@ def
   else ok (done quotient_terms)
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::divide_by_list]: loop 0:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 76:8-79:9
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs'
     Visibility: public -/
 @[rust_loop]
 def
@@ -2480,7 +2480,7 @@ def
     (quotient_terms, index)
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::divide_by_list]: loop body 2:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 101:8-105:9
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs'
     Visibility: public -/
 @[rust_loop_body]
 def
@@ -2517,7 +2517,7 @@ def
   else ok (done quotients)
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::divide_by_list]: loop 2:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 101:8-105:9
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs'
     Visibility: public -/
 @[rust_loop]
 def
@@ -2536,7 +2536,7 @@ def
     (quotient_terms, quotients, index)
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::divide_by_list]: loop body 1:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 82:8-107:5
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs'
     Visibility: public -/
 @[rust_loop_body]
 def
@@ -2652,7 +2652,7 @@ def
       ok (done r1)
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::divide_by_list]: loop 1:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 82:8-107:5
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs'
     Visibility: public -/
 @[rust_loop]
 def
@@ -2677,7 +2677,7 @@ def
     (quotient_terms, remainder_terms, current)
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::divide_by_list]:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 62:4-107:5
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs'
     Visibility: public -/
 def multivariate.rational.core.MultivariateRationalPolynomial.divide_by_list
   (self : multivariate.rational.MultivariateRationalPolynomial)
@@ -2716,7 +2716,7 @@ def multivariate.rational.core.MultivariateRationalPolynomial.divide_by_list
       (core.convert.FromSame error.PolynomialError) residual
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::divide_exact]:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 111:4-121:5
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs'
     Visibility: public -/
 def multivariate.rational.core.MultivariateRationalPolynomial.divide_exact
   (self : multivariate.rational.MultivariateRationalPolynomial)
@@ -2747,7 +2747,7 @@ def multivariate.rational.core.MultivariateRationalPolynomial.divide_exact
       (core.convert.FromSame error.PolynomialError) residual
 
 /-- [verin_polynomials::multivariate::rational::core::schoolbook_row]:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 182:0-191:1 -/
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs' -/
 def multivariate.rational.core.schoolbook_row
   (total : multivariate.rational.MultivariateRationalPolynomial)
   (term : (multivariate.monomial.Monomial ×
@@ -2780,7 +2780,7 @@ def multivariate.rational.core.schoolbook_row
       error.PolynomialError.Insts.CoreConvertFromInterrupt residual
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::multiply_schoolbook]: loop body 0:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 174:8-179:5
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs'
     Visibility: public -/
 @[rust_loop_body]
 def
@@ -2817,7 +2817,7 @@ def
   else ok (done (core.result.Result.Ok result))
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::multiply_schoolbook]: loop 0:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 174:8-179:5
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs'
     Visibility: public -/
 @[rust_loop]
 def
@@ -2837,7 +2837,7 @@ def
     (result, index)
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::multiply_schoolbook]:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 165:4-179:5
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs'
     Visibility: public -/
 def
   multivariate.rational.core.MultivariateRationalPolynomial.multiply_schoolbook
@@ -2873,7 +2873,7 @@ def
       (core.convert.FromSame error.PolynomialError) residual
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::term_count]:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 286:4-288:5
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs'
     Visibility: public -/
 def multivariate.rational.core.MultivariateRationalPolynomial.term_count
   (self : multivariate.rational.MultivariateRationalPolynomial) :
@@ -2882,7 +2882,7 @@ def multivariate.rational.core.MultivariateRationalPolynomial.term_count
   ok (alloc.vec.Vec.len self.terms)
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::constant]:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 292:4-306:5
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs'
     Visibility: public -/
 def multivariate.rational.core.MultivariateRationalPolynomial.constant
   (variable_count : Std.Usize) (order : multivariate.monomial.MonomialOrder)
@@ -2910,7 +2910,7 @@ def multivariate.rational.core.MultivariateRationalPolynomial.constant
     ok { variable_count, order, terms }
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::variable]:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 310:4-325:5
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs'
     Visibility: public -/
 def multivariate.rational.core.MultivariateRationalPolynomial.variable
   (variable_count : Std.Usize) (order : multivariate.monomial.MonomialOrder)
@@ -2928,7 +2928,7 @@ def multivariate.rational.core.MultivariateRationalPolynomial.variable
     ok (some { variable_count, order, terms })
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::witness_exponent]: loop body 0:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 332:8-338:9
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs'
     Visibility: public -/
 @[rust_loop_body]
 def
@@ -2953,7 +2953,7 @@ def
   else ok (done bound)
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::witness_exponent]: loop 0:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 332:8-338:9
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs'
     Visibility: public -/
 @[rust_loop]
 def
@@ -2969,7 +2969,7 @@ def
     (bound, i)
 
 /-- [verin_polynomials::multivariate::rational::core::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::witness_exponent]:
-    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 329:4-340:5
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs'
     Visibility: public -/
 @[reducible]
 def multivariate.rational.core.MultivariateRationalPolynomial.witness_exponent
@@ -2980,17 +2980,17 @@ def multivariate.rational.core.MultivariateRationalPolynomial.witness_exponent
     self 1#u64 0#usize
 
 /-- [verin_polynomials::univariate::integer::arithmetic::PRODUCTS_PER_CHECK]
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 10:0-10:39 -/
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs' -/
 @[global_simps, irreducible]
 def univariate.integer.arithmetic.PRODUCTS_PER_CHECK : Std.Usize := 4096#usize
 
 /-- [verin_polynomials::univariate::integer::arithmetic::KRONECKER_THRESHOLD]
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 14:0-14:38 -/
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs' -/
 @[global_simps, irreducible]
 def univariate.integer.arithmetic.KRONECKER_THRESHOLD : Std.Usize := 16#usize
 
 /-- [verin_polynomials::univariate::integer::normalized_length]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 110:4-112:5 -/
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs' -/
 @[rust_loop_body]
 def univariate.integer.normalized_length_loop.body
   (coefficients : Slice verin_arithmetic.integer.Integer) (length : Std.Usize)
@@ -3008,7 +3008,7 @@ def univariate.integer.normalized_length_loop.body
   else ok (done length)
 
 /-- [verin_polynomials::univariate::integer::normalized_length]: loop 0:
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 110:4-112:5 -/
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs' -/
 @[rust_loop]
 def univariate.integer.normalized_length_loop
   (coefficients : Slice verin_arithmetic.integer.Integer) (length : Std.Usize)
@@ -3021,7 +3021,7 @@ def univariate.integer.normalized_length_loop
     length
 
 /-- [verin_polynomials::univariate::integer::normalized_length]:
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 108:0-114:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs' -/
 def univariate.integer.normalized_length
   (coefficients : Slice verin_arithmetic.integer.Integer) :
   Result Std.Usize
@@ -3030,13 +3030,13 @@ def univariate.integer.normalized_length
   univariate.integer.normalized_length_loop coefficients length
 
 /-- [verin_polynomials::univariate::integer::IntegerPolynomial]
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 22:0-24:1
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs'
     Visibility: public -/
 structure univariate.integer.IntegerPolynomial where
   coefficients : alloc.vec.Vec verin_arithmetic.integer.Integer
 
 /-- [verin_polynomials::univariate::integer::{verin_polynomials::univariate::integer::IntegerPolynomial}::new]:
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 28:4-34:5
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs'
     Visibility: public -/
 def univariate.integer.IntegerPolynomial.new
   (coefficients : alloc.vec.Vec verin_arithmetic.integer.Integer) :
@@ -3051,7 +3051,7 @@ def univariate.integer.IntegerPolynomial.new
   ok { coefficients := coefficients1 }
 
 /-- [verin_polynomials::univariate::integer::arithmetic::add_coefficients]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 113:4-123:5 -/
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs' -/
 @[rust_loop_body]
 def univariate.integer.arithmetic.add_coefficients_loop.body
   (left : Slice verin_arithmetic.integer.Integer)
@@ -3102,7 +3102,7 @@ def univariate.integer.arithmetic.add_coefficients_loop.body
   else ok (done result)
 
 /-- [verin_polynomials::univariate::integer::arithmetic::add_coefficients]: loop 0:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 113:4-123:5 -/
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs' -/
 @[rust_loop]
 def univariate.integer.arithmetic.add_coefficients_loop
   (left : Slice verin_arithmetic.integer.Integer)
@@ -3118,7 +3118,7 @@ def univariate.integer.arithmetic.add_coefficients_loop
     (result, index)
 
 /-- [verin_polynomials::univariate::integer::arithmetic::add_coefficients]:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 109:0-125:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs' -/
 def univariate.integer.arithmetic.add_coefficients
   (left : Slice verin_arithmetic.integer.Integer)
   (right : Slice verin_arithmetic.integer.Integer) :
@@ -3133,7 +3133,7 @@ def univariate.integer.arithmetic.add_coefficients
     0#usize
 
 /-- [verin_polynomials::univariate::integer::arithmetic::{verin_polynomials::univariate::integer::IntegerPolynomial}::add]:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 17:4-19:5
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs'
     Visibility: public -/
 def univariate.integer.arithmetic.IntegerPolynomial.add
   (self : univariate.integer.IntegerPolynomial)
@@ -3146,7 +3146,7 @@ def univariate.integer.arithmetic.IntegerPolynomial.add
   univariate.integer.IntegerPolynomial.new v
 
 /-- [verin_polynomials::univariate::integer::arithmetic::subtract_coefficients]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 132:4-142:5 -/
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs' -/
 @[rust_loop_body]
 def univariate.integer.arithmetic.subtract_coefficients_loop.body
   (left : Slice verin_arithmetic.integer.Integer)
@@ -3197,7 +3197,7 @@ def univariate.integer.arithmetic.subtract_coefficients_loop.body
   else ok (done result)
 
 /-- [verin_polynomials::univariate::integer::arithmetic::subtract_coefficients]: loop 0:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 132:4-142:5 -/
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs' -/
 @[rust_loop]
 def univariate.integer.arithmetic.subtract_coefficients_loop
   (left : Slice verin_arithmetic.integer.Integer)
@@ -3213,7 +3213,7 @@ def univariate.integer.arithmetic.subtract_coefficients_loop
     (result, index)
 
 /-- [verin_polynomials::univariate::integer::arithmetic::subtract_coefficients]:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 128:0-144:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs' -/
 def univariate.integer.arithmetic.subtract_coefficients
   (left : Slice verin_arithmetic.integer.Integer)
   (right : Slice verin_arithmetic.integer.Integer) :
@@ -3228,7 +3228,7 @@ def univariate.integer.arithmetic.subtract_coefficients
     result 0#usize
 
 /-- [verin_polynomials::univariate::integer::arithmetic::{verin_polynomials::univariate::integer::IntegerPolynomial}::subtract]:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 21:4-26:5
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs'
     Visibility: public -/
 def univariate.integer.arithmetic.IntegerPolynomial.subtract
   (self : univariate.integer.IntegerPolynomial)
@@ -3241,7 +3241,7 @@ def univariate.integer.arithmetic.IntegerPolynomial.subtract
   univariate.integer.IntegerPolynomial.new v
 
 /-- [verin_polynomials::univariate::integer::{verin_polynomials::univariate::integer::IntegerPolynomial}::from_normalized]:
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 101:4-104:5 -/
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs' -/
 def univariate.integer.IntegerPolynomial.from_normalized
   (coefficients : alloc.vec.Vec verin_arithmetic.integer.Integer) :
   Result univariate.integer.IntegerPolynomial
@@ -3253,7 +3253,7 @@ def univariate.integer.IntegerPolynomial.from_normalized
   ok { coefficients }
 
 /-- [verin_polynomials::univariate::integer::arithmetic::{verin_polynomials::univariate::integer::IntegerPolynomial}::negate]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 31:8-34:9
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.integer.arithmetic.IntegerPolynomial.negate_loop.body
@@ -3276,7 +3276,7 @@ def univariate.integer.arithmetic.IntegerPolynomial.negate_loop.body
   else ok (done result)
 
 /-- [verin_polynomials::univariate::integer::arithmetic::{verin_polynomials::univariate::integer::IntegerPolynomial}::negate]: loop 0:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 31:8-34:9
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.integer.arithmetic.IntegerPolynomial.negate_loop
@@ -3292,7 +3292,7 @@ def univariate.integer.arithmetic.IntegerPolynomial.negate_loop
     (result, index)
 
 /-- [verin_polynomials::univariate::integer::arithmetic::{verin_polynomials::univariate::integer::IntegerPolynomial}::negate]:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 28:4-36:5
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs'
     Visibility: public -/
 def univariate.integer.arithmetic.IntegerPolynomial.negate
   (self : univariate.integer.IntegerPolynomial) :
@@ -3306,7 +3306,7 @@ def univariate.integer.arithmetic.IntegerPolynomial.negate
   univariate.integer.IntegerPolynomial.from_normalized result1
 
 /-- [verin_polynomials::univariate::integer::{verin_polynomials::univariate::integer::IntegerPolynomial}::{impl core::ops::function::FnOnce<(alloc::vec::Vec<verin_arithmetic::integer::Integer>,), verin_polynomials::univariate::integer::IntegerPolynomial> for verin_polynomials::univariate::integer::{verin_polynomials::univariate::integer::IntegerPolynomial}::new}::call_once]:
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 28:4-34:5
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs'
     Visibility: public -/
 def P.Insts.CoreOpsFunctionFnOnceTupleVecIntegerIntegerPolynomial.call_once
   (f : alloc.vec.Vec verin_arithmetic.integer.Integer → Result
@@ -3317,7 +3317,7 @@ def P.Insts.CoreOpsFunctionFnOnceTupleVecIntegerIntegerPolynomial.call_once
   univariate.integer.IntegerPolynomial.new v
 
 /-- Trait implementation: [verin_polynomials::univariate::integer::{verin_polynomials::univariate::integer::IntegerPolynomial}::{impl core::ops::function::FnOnce<(alloc::vec::Vec<verin_arithmetic::integer::Integer>,), verin_polynomials::univariate::integer::IntegerPolynomial> for verin_polynomials::univariate::integer::{verin_polynomials::univariate::integer::IntegerPolynomial}::new}]
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 28:4-34:5 -/
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs' -/
 @[reducible]
 def P.Insts.CoreOpsFunctionFnOnceTupleVecIntegerIntegerPolynomial :
   core.ops.function.FnOnce (alloc.vec.Vec verin_arithmetic.integer.Integer →
@@ -3328,7 +3328,7 @@ def P.Insts.CoreOpsFunctionFnOnceTupleVecIntegerIntegerPolynomial :
 }
 
 /-- [verin_polynomials::univariate::integer::kronecker::increment]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs', lines 111:4-120:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs' -/
 @[rust_loop_body]
 def univariate.integer.kronecker.increment_loop.body
   (limbs : Slice Std.U64) (index : Std.Usize) :
@@ -3350,7 +3350,7 @@ def univariate.integer.kronecker.increment_loop.body
   else ok (done (true, limbs))
 
 /-- [verin_polynomials::univariate::integer::kronecker::increment]: loop 0:
-    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs', lines 111:4-120:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs' -/
 @[rust_loop]
 def univariate.integer.kronecker.increment_loop
   (limbs : Slice Std.U64) (index : Std.Usize) :
@@ -3362,14 +3362,14 @@ def univariate.integer.kronecker.increment_loop
     (limbs, index)
 
 /-- [verin_polynomials::univariate::integer::kronecker::increment]:
-    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs', lines 109:0-120:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs' -/
 @[reducible]
 def univariate.integer.kronecker.increment
   (limbs : Slice Std.U64) : Result (Bool × (Slice Std.U64)) := do
   univariate.integer.kronecker.increment_loop limbs 0#usize
 
 /-- [verin_polynomials::univariate::integer::kronecker::negate_in_place]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs', lines 125:4-128:5 -/
+    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs' -/
 @[rust_loop_body]
 def univariate.integer.kronecker.negate_in_place_loop.body
   (limbs : Slice Std.U64) (index : Std.Usize) :
@@ -3386,7 +3386,7 @@ def univariate.integer.kronecker.negate_in_place_loop.body
   else ok (done limbs)
 
 /-- [verin_polynomials::univariate::integer::kronecker::negate_in_place]: loop 0:
-    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs', lines 125:4-128:5 -/
+    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs' -/
 @[rust_loop]
 def univariate.integer.kronecker.negate_in_place_loop
   (limbs : Slice Std.U64) (index : Std.Usize) : Result (Slice Std.U64) := do
@@ -3396,7 +3396,7 @@ def univariate.integer.kronecker.negate_in_place_loop
     (limbs, index)
 
 /-- [verin_polynomials::univariate::integer::kronecker::negate_in_place]:
-    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs', lines 123:0-130:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs' -/
 def univariate.integer.kronecker.negate_in_place
   (limbs : Slice Std.U64) : Result (Slice Std.U64) := do
   let limbs1 ←
@@ -3405,7 +3405,7 @@ def univariate.integer.kronecker.negate_in_place
   ok limbs2
 
 /-- [verin_polynomials::univariate::integer::kronecker::unpack]: loop body 1:
-    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs', lines 81:8-87:9 -/
+    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs' -/
 @[rust_loop_body]
 def univariate.integer.kronecker.unpack_loop0_loop0.body
   (slot : Std.Usize) (limbs : alloc.vec.Vec Std.U64) (index : Std.Usize)
@@ -3435,7 +3435,7 @@ def univariate.integer.kronecker.unpack_loop0_loop0.body
   else ok (done digit)
 
 /-- [verin_polynomials::univariate::integer::kronecker::unpack]: loop 1:
-    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs', lines 81:8-87:9 -/
+    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs' -/
 @[rust_loop]
 def univariate.integer.kronecker.unpack_loop0_loop0
   (slot : Std.Usize) (limbs : alloc.vec.Vec Std.U64) (index : Std.Usize)
@@ -3449,7 +3449,7 @@ def univariate.integer.kronecker.unpack_loop0_loop0
     (digit, limb)
 
 /-- [verin_polynomials::univariate::integer::kronecker::unpack]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs', lines 77:4-104:5 -/
+    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs' -/
 @[rust_loop_body]
 def univariate.integer.kronecker.unpack_loop0.body
   (slot : Std.Usize) (count : Std.Usize) (negative : Bool)
@@ -3508,7 +3508,7 @@ def univariate.integer.kronecker.unpack_loop0.body
   else ok (done result)
 
 /-- [verin_polynomials::univariate::integer::kronecker::unpack]: loop 0:
-    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs', lines 77:4-104:5 -/
+    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs' -/
 @[rust_loop]
 def univariate.integer.kronecker.unpack_loop0
   (slot : Std.Usize) (count : Std.Usize) (negative : Bool)
@@ -3524,7 +3524,7 @@ def univariate.integer.kronecker.unpack_loop0
     (result, carry, index)
 
 /-- [verin_polynomials::univariate::integer::kronecker::unpack]:
-    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs', lines 71:0-106:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs' -/
 def univariate.integer.kronecker.unpack
   (value : verin_arithmetic.integer.Integer) (slot : Std.Usize)
   (count : Std.Usize) :
@@ -3541,7 +3541,7 @@ def univariate.integer.kronecker.unpack
     false 0#usize
 
 /-- [verin_polynomials::univariate::integer::kronecker::copy_limbs]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs', lines 64:4-67:5 -/
+    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs' -/
 @[rust_loop_body]
 def univariate.integer.kronecker.copy_limbs_loop.body
   (offset : Std.Usize) (limbs : Slice Std.U64) (target : Slice Std.U64)
@@ -3559,7 +3559,7 @@ def univariate.integer.kronecker.copy_limbs_loop.body
   else ok (done target)
 
 /-- [verin_polynomials::univariate::integer::kronecker::copy_limbs]: loop 0:
-    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs', lines 64:4-67:5 -/
+    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs' -/
 @[rust_loop]
 def univariate.integer.kronecker.copy_limbs_loop
   (target : Slice Std.U64) (offset : Std.Usize) (limbs : Slice Std.U64)
@@ -3572,7 +3572,7 @@ def univariate.integer.kronecker.copy_limbs_loop
     (target, index)
 
 /-- [verin_polynomials::univariate::integer::kronecker::copy_limbs]:
-    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs', lines 62:0-68:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs' -/
 @[reducible]
 def univariate.integer.kronecker.copy_limbs
   (target : Slice Std.U64) (offset : Std.Usize) (limbs : Slice Std.U64) :
@@ -3581,7 +3581,7 @@ def univariate.integer.kronecker.copy_limbs
   univariate.integer.kronecker.copy_limbs_loop target offset limbs 0#usize
 
 /-- [verin_polynomials::univariate::integer::kronecker::pack]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs', lines 48:4-56:5 -/
+    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs' -/
 @[rust_loop_body]
 def univariate.integer.kronecker.pack_loop.body
   (coefficients : Slice verin_arithmetic.integer.Integer) (slot : Std.Usize)
@@ -3622,7 +3622,7 @@ def univariate.integer.kronecker.pack_loop.body
   else ok (done (positive, negative))
 
 /-- [verin_polynomials::univariate::integer::kronecker::pack]: loop 0:
-    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs', lines 48:4-56:5 -/
+    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs' -/
 @[rust_loop]
 def univariate.integer.kronecker.pack_loop
   (coefficients : Slice verin_arithmetic.integer.Integer) (slot : Std.Usize)
@@ -3637,7 +3637,7 @@ def univariate.integer.kronecker.pack_loop
     (positive, negative, index)
 
 /-- [verin_polynomials::univariate::integer::kronecker::pack]:
-    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs', lines 44:0-59:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs' -/
 def univariate.integer.kronecker.pack
   (coefficients : Slice verin_arithmetic.integer.Integer) (slot : Std.Usize) :
   Result verin_arithmetic.integer.Integer
@@ -3658,7 +3658,7 @@ def univariate.integer.kronecker.pack
   verin_arithmetic.integer.arithmetic.Integer.subtract i4 i5
 
 /-- [verin_polynomials::univariate::integer::kronecker::maximum_bits]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs', lines 35:4-38:5 -/
+    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs' -/
 @[rust_loop_body]
 def univariate.integer.kronecker.maximum_bits_loop.body
   (coefficients : Slice verin_arithmetic.integer.Integer) (bits : Std.U64)
@@ -3676,7 +3676,7 @@ def univariate.integer.kronecker.maximum_bits_loop.body
   else ok (done bits)
 
 /-- [verin_polynomials::univariate::integer::kronecker::maximum_bits]: loop 0:
-    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs', lines 35:4-38:5 -/
+    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs' -/
 @[rust_loop]
 def univariate.integer.kronecker.maximum_bits_loop
   (coefficients : Slice verin_arithmetic.integer.Integer) (bits : Std.U64)
@@ -3689,7 +3689,7 @@ def univariate.integer.kronecker.maximum_bits_loop
     (bits, index)
 
 /-- [verin_polynomials::univariate::integer::kronecker::maximum_bits]:
-    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs', lines 32:0-40:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs' -/
 @[reducible]
 def univariate.integer.kronecker.maximum_bits
   (coefficients : Slice verin_arithmetic.integer.Integer) :
@@ -3698,7 +3698,7 @@ def univariate.integer.kronecker.maximum_bits
   univariate.integer.kronecker.maximum_bits_loop coefficients 0#u64 0#usize
 
 /-- [verin_polynomials::univariate::integer::kronecker::multiply]:
-    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs', lines 9:0-30:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/kronecker.rs' -/
 def univariate.integer.kronecker.multiply
   (left : Slice verin_arithmetic.integer.Integer)
   (right : Slice verin_arithmetic.integer.Integer)
@@ -3769,7 +3769,7 @@ def univariate.integer.kronecker.multiply
           (core.convert.FromSame verin_arithmetic.verin_execution.interrupt.Interrupt) residual
 
 /-- [verin_polynomials::univariate::integer::rows::add_scaled_row]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/integer/rows.rs', lines 17:4-23:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/rows.rs' -/
 @[rust_loop_body]
 def univariate.integer.rows.add_scaled_row_loop.body
   (offset : Std.Usize) (factor : verin_arithmetic.integer.Integer)
@@ -3806,7 +3806,7 @@ def univariate.integer.rows.add_scaled_row_loop.body
   else ok (done (core.result.Result.Ok (), target))
 
 /-- [verin_polynomials::univariate::integer::rows::add_scaled_row]: loop 0:
-    Source: 'crates/polynomials/src/univariate/integer/rows.rs', lines 17:4-23:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/rows.rs' -/
 @[rust_loop]
 def univariate.integer.rows.add_scaled_row_loop
   (target : Slice verin_arithmetic.integer.Integer) (offset : Std.Usize)
@@ -3822,7 +3822,7 @@ def univariate.integer.rows.add_scaled_row_loop
     (target, j)
 
 /-- [verin_polynomials::univariate::integer::rows::add_scaled_row]:
-    Source: 'crates/polynomials/src/univariate/integer/rows.rs', lines 9:0-23:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/rows.rs' -/
 @[reducible]
 def univariate.integer.rows.add_scaled_row
   (target : Slice verin_arithmetic.integer.Integer) (offset : Std.Usize)
@@ -3836,7 +3836,7 @@ def univariate.integer.rows.add_scaled_row
     0#usize
 
 /-- [verin_polynomials::univariate::integer::arithmetic::multiply_coefficients]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 159:4-173:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs' -/
 @[rust_loop_body]
 def univariate.integer.arithmetic.multiply_coefficients_loop.body
   (i : verin_arithmetic.integer.Integer)
@@ -3901,7 +3901,7 @@ def univariate.integer.arithmetic.multiply_coefficients_loop.body
     ok (done (core.result.Result.Ok result1))
 
 /-- [verin_polynomials::univariate::integer::arithmetic::multiply_coefficients]: loop 0:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 159:4-173:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs' -/
 @[rust_loop]
 def univariate.integer.arithmetic.multiply_coefficients_loop
   (i : verin_arithmetic.integer.Integer)
@@ -3920,7 +3920,7 @@ def univariate.integer.arithmetic.multiply_coefficients_loop
     (result, since_check, i1)
 
 /-- [verin_polynomials::univariate::integer::arithmetic::multiply_coefficients]:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 147:0-173:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs' -/
 def univariate.integer.arithmetic.multiply_coefficients
   (left : Slice verin_arithmetic.integer.Integer)
   (right : Slice verin_arithmetic.integer.Integer)
@@ -3960,7 +3960,7 @@ def univariate.integer.arithmetic.multiply_coefficients
           (core.convert.FromSame verin_arithmetic.verin_execution.interrupt.Interrupt) residual
 
 /-- [verin_polynomials::univariate::integer::arithmetic::{verin_polynomials::univariate::integer::IntegerPolynomial}::multiply_schoolbook]:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 53:4-63:5
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs'
     Visibility: public -/
 def univariate.integer.arithmetic.IntegerPolynomial.multiply_schoolbook
   (self : univariate.integer.IntegerPolynomial)
@@ -3983,7 +3983,7 @@ def univariate.integer.arithmetic.IntegerPolynomial.multiply_schoolbook
       verin_arithmetic.verin_execution.interrupt.Interrupt) residual
 
 /-- [verin_polynomials::univariate::integer::arithmetic::{verin_polynomials::univariate::integer::IntegerPolynomial}::multiply]:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 39:4-50:5
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs'
     Visibility: public -/
 def univariate.integer.arithmetic.IntegerPolynomial.multiply
   (self : univariate.integer.IntegerPolynomial)
@@ -4008,14 +4008,14 @@ def univariate.integer.arithmetic.IntegerPolynomial.multiply
       other run
 
 /-- [verin_polynomials::univariate::integer::{verin_polynomials::univariate::integer::IntegerPolynomial}::zero]:
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 47:4-51:5
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs'
     Visibility: public -/
 def univariate.integer.IntegerPolynomial.zero
   : Result univariate.integer.IntegerPolynomial := do
   ok { coefficients := (alloc.vec.Vec.new verin_arithmetic.integer.Integer) }
 
 /-- [verin_polynomials::univariate::integer::arithmetic::{verin_polynomials::univariate::integer::IntegerPolynomial}::scale]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 72:8-77:5
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.integer.arithmetic.IntegerPolynomial.scale_loop.body
@@ -4052,7 +4052,7 @@ def univariate.integer.arithmetic.IntegerPolynomial.scale_loop.body
     ok (done (core.result.Result.Ok ip))
 
 /-- [verin_polynomials::univariate::integer::arithmetic::{verin_polynomials::univariate::integer::IntegerPolynomial}::scale]: loop 0:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 72:8-77:5
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.integer.arithmetic.IntegerPolynomial.scale_loop
@@ -4070,7 +4070,7 @@ def univariate.integer.arithmetic.IntegerPolynomial.scale_loop
     (result, index)
 
 /-- [verin_polynomials::univariate::integer::arithmetic::{verin_polynomials::univariate::integer::IntegerPolynomial}::scale]:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 66:4-77:5
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs'
     Visibility: public -/
 def univariate.integer.arithmetic.IntegerPolynomial.scale
   (self : univariate.integer.IntegerPolynomial)
@@ -4091,14 +4091,14 @@ def univariate.integer.arithmetic.IntegerPolynomial.scale
       self.coefficients factor run result 0#usize
 
 /-- [verin_polynomials::univariate::integer::{verin_polynomials::univariate::integer::IntegerPolynomial}::is_zero]:
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 78:4-80:5
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs'
     Visibility: public -/
 def univariate.integer.IntegerPolynomial.is_zero
   (self : univariate.integer.IntegerPolynomial) : Result Bool := do
   alloc.vec.Vec.is_empty self.coefficients
 
 /-- [verin_polynomials::univariate::integer::arithmetic::{verin_polynomials::univariate::integer::IntegerPolynomial}::shift]:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 80:4-88:5
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs'
     Visibility: public -/
 def univariate.integer.arithmetic.IntegerPolynomial.shift
   (self : univariate.integer.IntegerPolynomial) (power : Std.Usize) :
@@ -4123,7 +4123,7 @@ def univariate.integer.arithmetic.IntegerPolynomial.shift
     univariate.integer.IntegerPolynomial.from_normalized result2
 
 /-- [verin_polynomials::univariate::integer::{verin_polynomials::univariate::integer::IntegerPolynomial}::constant]:
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 53:4-55:5
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs'
     Visibility: public -/
 def univariate.integer.IntegerPolynomial.constant
   (value : verin_arithmetic.integer.Integer) :
@@ -4136,7 +4136,7 @@ def univariate.integer.IntegerPolynomial.constant
   univariate.integer.IntegerPolynomial.new ret
 
 /-- [verin_polynomials::univariate::integer::{impl core::clone::Clone for verin_polynomials::univariate::integer::IntegerPolynomial}::clone]:
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 21:9-21:14
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs'
     Visibility: public -/
 def univariate.integer.IntegerPolynomial.Insts.CoreCloneClone.clone
   (self : univariate.integer.IntegerPolynomial) :
@@ -4148,7 +4148,7 @@ def univariate.integer.IntegerPolynomial.Insts.CoreCloneClone.clone
   ok { coefficients := v }
 
 /-- [verin_polynomials::univariate::integer::arithmetic::{verin_polynomials::univariate::integer::IntegerPolynomial}::power]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 95:8-105:5
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.integer.arithmetic.IntegerPolynomial.power_loop.body
@@ -4214,7 +4214,7 @@ def univariate.integer.arithmetic.IntegerPolynomial.power_loop.body
   else ok (done (core.result.Result.Ok result))
 
 /-- [verin_polynomials::univariate::integer::arithmetic::{verin_polynomials::univariate::integer::IntegerPolynomial}::power]: loop 0:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 95:8-105:5
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.integer.arithmetic.IntegerPolynomial.power_loop
@@ -4231,7 +4231,7 @@ def univariate.integer.arithmetic.IntegerPolynomial.power_loop
     (result, square, remaining)
 
 /-- [verin_polynomials::univariate::integer::arithmetic::{verin_polynomials::univariate::integer::IntegerPolynomial}::power]:
-    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 91:4-105:5
+    Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs'
     Visibility: public -/
 def univariate.integer.arithmetic.IntegerPolynomial.power
   (self : univariate.integer.IntegerPolynomial) (exponent : Std.U32)
@@ -4247,7 +4247,7 @@ def univariate.integer.arithmetic.IntegerPolynomial.power
     exponent
 
 /-- [verin_polynomials::univariate::integer::{verin_polynomials::univariate::integer::IntegerPolynomial}::leading_coefficient]:
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 92:4-98:5
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs'
     Visibility: public -/
 def univariate.integer.IntegerPolynomial.leading_coefficient
   (self : univariate.integer.IntegerPolynomial) :
@@ -4265,7 +4265,7 @@ def univariate.integer.IntegerPolynomial.leading_coefficient
     verin_arithmetic.integer.Integer.Insts.CoreCloneClone.clone i2
 
 /-- [verin_polynomials::univariate::integer::{verin_polynomials::univariate::integer::IntegerPolynomial}::degree]:
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 83:4-89:5
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs'
     Visibility: public -/
 def univariate.integer.IntegerPolynomial.degree
   (self : univariate.integer.IntegerPolynomial) :
@@ -4280,7 +4280,7 @@ def univariate.integer.IntegerPolynomial.degree
     ok (some i1)
 
 /-- [verin_polynomials::univariate::integer::rows::subtract_scaled_row]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/integer/rows.rs', lines 35:4-41:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/rows.rs' -/
 @[rust_loop_body]
 def univariate.integer.rows.subtract_scaled_row_loop.body
   (offset : Std.Usize) (factor : verin_arithmetic.integer.Integer)
@@ -4315,7 +4315,7 @@ def univariate.integer.rows.subtract_scaled_row_loop.body
   else ok (done (core.result.Result.Ok (), target))
 
 /-- [verin_polynomials::univariate::integer::rows::subtract_scaled_row]: loop 0:
-    Source: 'crates/polynomials/src/univariate/integer/rows.rs', lines 35:4-41:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/rows.rs' -/
 @[rust_loop]
 def univariate.integer.rows.subtract_scaled_row_loop
   (target : Slice verin_arithmetic.integer.Integer) (offset : Std.Usize)
@@ -4331,7 +4331,7 @@ def univariate.integer.rows.subtract_scaled_row_loop
     (target, j)
 
 /-- [verin_polynomials::univariate::integer::rows::subtract_scaled_row]:
-    Source: 'crates/polynomials/src/univariate/integer/rows.rs', lines 26:0-41:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/rows.rs' -/
 @[reducible]
 def univariate.integer.rows.subtract_scaled_row
   (target : Slice verin_arithmetic.integer.Integer) (offset : Std.Usize)
@@ -4345,7 +4345,7 @@ def univariate.integer.rows.subtract_scaled_row
     count run 0#usize
 
 /-- [verin_polynomials::univariate::integer::division::eliminate_top]:
-    Source: 'crates/polynomials/src/univariate/integer/division.rs', lines 107:0-135:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/division.rs' -/
 def univariate.integer.division.eliminate_top
   (remainder : Slice verin_arithmetic.integer.Integer)
   (quotient : Slice verin_arithmetic.integer.Integer) (step : Std.Usize)
@@ -4412,7 +4412,7 @@ def univariate.integer.division.eliminate_top
     ok (r1, remainder, quotient)
 
 /-- [verin_polynomials::univariate::integer::division::long_division]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/integer/division.rs', lines 161:4-177:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/division.rs' -/
 @[rust_loop_body]
 def univariate.integer.division.long_division_loop.body
   (i : verin_arithmetic.integer.Integer)
@@ -4474,7 +4474,7 @@ def univariate.integer.division.long_division_loop.body
       ok (done (core.result.Result.Ok (ip, ip1)))
 
 /-- [verin_polynomials::univariate::integer::division::long_division]: loop 0:
-    Source: 'crates/polynomials/src/univariate/integer/division.rs', lines 161:4-177:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/division.rs' -/
 @[rust_loop]
 def univariate.integer.division.long_division_loop
   (i : verin_arithmetic.integer.Integer)
@@ -4493,7 +4493,7 @@ def univariate.integer.division.long_division_loop
     (remainder, quotient, step)
 
 /-- [verin_polynomials::univariate::integer::division::long_division]:
-    Source: 'crates/polynomials/src/univariate/integer/division.rs', lines 139:0-177:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/division.rs' -/
 def univariate.integer.division.long_division
   (dividend : univariate.integer.IntegerPolynomial)
   (divisor : univariate.integer.IntegerPolynomial) (exact : Bool)
@@ -4539,7 +4539,7 @@ def univariate.integer.division.long_division
           leading remainder quotient step
 
 /-- [verin_polynomials::univariate::integer::division::{verin_polynomials::univariate::integer::IntegerPolynomial}::divide_with_remainder]:
-    Source: 'crates/polynomials/src/univariate/integer/division.rs', lines 16:4-22:5
+    Source: 'crates/polynomials/src/univariate/integer/division.rs'
     Visibility: public -/
 def univariate.integer.division.IntegerPolynomial.divide_with_remainder
   (self : univariate.integer.IntegerPolynomial)
@@ -4551,7 +4551,7 @@ def univariate.integer.division.IntegerPolynomial.divide_with_remainder
   univariate.integer.division.long_division self divisor false run
 
 /-- [verin_polynomials::univariate::integer::division::{verin_polynomials::univariate::integer::IntegerPolynomial}::divide_exact]:
-    Source: 'crates/polynomials/src/univariate/integer/division.rs', lines 26:4-33:5
+    Source: 'crates/polynomials/src/univariate/integer/division.rs'
     Visibility: public -/
 def univariate.integer.division.IntegerPolynomial.divide_exact
   (self : univariate.integer.IntegerPolynomial)
@@ -4572,7 +4572,7 @@ def univariate.integer.division.IntegerPolynomial.divide_exact
       error.PolynomialError) residual
 
 /-- [verin_polynomials::univariate::integer::rows::scale_prefix]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/integer/rows.rs', lines 51:4-56:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/rows.rs' -/
 @[rust_loop_body]
 def univariate.integer.rows.scale_prefix_loop.body
   (count : Std.Usize) (factor : verin_arithmetic.integer.Integer)
@@ -4603,7 +4603,7 @@ def univariate.integer.rows.scale_prefix_loop.body
   else ok (done (core.result.Result.Ok (), target))
 
 /-- [verin_polynomials::univariate::integer::rows::scale_prefix]: loop 0:
-    Source: 'crates/polynomials/src/univariate/integer/rows.rs', lines 51:4-56:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/rows.rs' -/
 @[rust_loop]
 def univariate.integer.rows.scale_prefix_loop
   (target : Slice verin_arithmetic.integer.Integer) (count : Std.Usize)
@@ -4618,7 +4618,7 @@ def univariate.integer.rows.scale_prefix_loop
     (target, k)
 
 /-- [verin_polynomials::univariate::integer::rows::scale_prefix]:
-    Source: 'crates/polynomials/src/univariate/integer/rows.rs', lines 44:0-56:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/rows.rs' -/
 @[reducible]
 def univariate.integer.rows.scale_prefix
   (target : Slice verin_arithmetic.integer.Integer) (count : Std.Usize)
@@ -4629,7 +4629,7 @@ def univariate.integer.rows.scale_prefix
   univariate.integer.rows.scale_prefix_loop target count factor run 0#usize
 
 /-- [verin_polynomials::univariate::integer::division::pseudo_step]:
-    Source: 'crates/polynomials/src/univariate/integer/division.rs', lines 72:0-99:1 -/
+    Source: 'crates/polynomials/src/univariate/integer/division.rs' -/
 def univariate.integer.division.pseudo_step
   (remainder : Slice verin_arithmetic.integer.Integer)
   (quotient : Slice verin_arithmetic.integer.Integer) (step : Std.Usize)
@@ -4704,7 +4704,7 @@ def univariate.integer.division.pseudo_step
     ok (r1, remainder, quotient)
 
 /-- [verin_polynomials::univariate::integer::division::{verin_polynomials::univariate::integer::IntegerPolynomial}::pseudo_divide]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/integer/division.rs', lines 59:8-67:5
+    Source: 'crates/polynomials/src/univariate/integer/division.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.integer.division.IntegerPolynomial.pseudo_divide_loop.body
@@ -4744,7 +4744,7 @@ def univariate.integer.division.IntegerPolynomial.pseudo_divide_loop.body
     ok (done (core.result.Result.Ok (ip, ip1)))
 
 /-- [verin_polynomials::univariate::integer::division::{verin_polynomials::univariate::integer::IntegerPolynomial}::pseudo_divide]: loop 0:
-    Source: 'crates/polynomials/src/univariate/integer/division.rs', lines 59:8-67:5
+    Source: 'crates/polynomials/src/univariate/integer/division.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.integer.division.IntegerPolynomial.pseudo_divide_loop
@@ -4763,7 +4763,7 @@ def univariate.integer.division.IntegerPolynomial.pseudo_divide_loop
     (remainder, quotient, step)
 
 /-- [verin_polynomials::univariate::integer::division::{verin_polynomials::univariate::integer::IntegerPolynomial}::pseudo_divide]:
-    Source: 'crates/polynomials/src/univariate/integer/division.rs', lines 39:4-67:5
+    Source: 'crates/polynomials/src/univariate/integer/division.rs'
     Visibility: public -/
 def univariate.integer.division.IntegerPolynomial.pseudo_divide
   (self : univariate.integer.IntegerPolynomial)
@@ -4806,7 +4806,7 @@ def univariate.integer.division.IntegerPolynomial.pseudo_divide
           divisor run leading remainder quotient step
 
 /-- [verin_polynomials::univariate::integer::evaluation::{verin_polynomials::univariate::integer::IntegerPolynomial}::evaluate]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/integer/evaluation.rs', lines 13:8-19:5
+    Source: 'crates/polynomials/src/univariate/integer/evaluation.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.integer.evaluation.IntegerPolynomial.evaluate_loop.body
@@ -4849,7 +4849,7 @@ def univariate.integer.evaluation.IntegerPolynomial.evaluate_loop.body
   else ok (done (core.result.Result.Ok value))
 
 /-- [verin_polynomials::univariate::integer::evaluation::{verin_polynomials::univariate::integer::IntegerPolynomial}::evaluate]: loop 0:
-    Source: 'crates/polynomials/src/univariate/integer/evaluation.rs', lines 13:8-19:5
+    Source: 'crates/polynomials/src/univariate/integer/evaluation.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.integer.evaluation.IntegerPolynomial.evaluate_loop
@@ -4866,7 +4866,7 @@ def univariate.integer.evaluation.IntegerPolynomial.evaluate_loop
     (value, index)
 
 /-- [verin_polynomials::univariate::integer::evaluation::{verin_polynomials::univariate::integer::IntegerPolynomial}::evaluate]:
-    Source: 'crates/polynomials/src/univariate/integer/evaluation.rs', lines 10:4-19:5
+    Source: 'crates/polynomials/src/univariate/integer/evaluation.rs'
     Visibility: public -/
 def univariate.integer.evaluation.IntegerPolynomial.evaluate
   (self : univariate.integer.IntegerPolynomial)
@@ -4880,7 +4880,7 @@ def univariate.integer.evaluation.IntegerPolynomial.evaluate
     self.coefficients point run value index
 
 /-- [verin_polynomials::univariate::integer::evaluation::{verin_polynomials::univariate::integer::IntegerPolynomial}::derivative]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/integer/evaluation.rs', lines 28:8-34:5
+    Source: 'crates/polynomials/src/univariate/integer/evaluation.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.integer.evaluation.IntegerPolynomial.derivative_loop.body
@@ -4918,7 +4918,7 @@ def univariate.integer.evaluation.IntegerPolynomial.derivative_loop.body
     ok (done (core.result.Result.Ok ip))
 
 /-- [verin_polynomials::univariate::integer::evaluation::{verin_polynomials::univariate::integer::IntegerPolynomial}::derivative]: loop 0:
-    Source: 'crates/polynomials/src/univariate/integer/evaluation.rs', lines 28:8-34:5
+    Source: 'crates/polynomials/src/univariate/integer/evaluation.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.integer.evaluation.IntegerPolynomial.derivative_loop
@@ -4936,7 +4936,7 @@ def univariate.integer.evaluation.IntegerPolynomial.derivative_loop
     (result, index)
 
 /-- [verin_polynomials::univariate::integer::evaluation::{verin_polynomials::univariate::integer::IntegerPolynomial}::derivative]:
-    Source: 'crates/polynomials/src/univariate/integer/evaluation.rs', lines 22:4-34:5
+    Source: 'crates/polynomials/src/univariate/integer/evaluation.rs'
     Visibility: public -/
 def univariate.integer.evaluation.IntegerPolynomial.derivative
   (self : univariate.integer.IntegerPolynomial) (run : verin_arithmetic.verin_execution.run.Run)
@@ -4958,7 +4958,7 @@ def univariate.integer.evaluation.IntegerPolynomial.derivative
       self.coefficients run result 1#usize
 
 /-- Trait implementation: [verin_polynomials::univariate::integer::{impl core::clone::Clone for verin_polynomials::univariate::integer::IntegerPolynomial}]
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 21:9-21:14 -/
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs' -/
 @[reducible]
 def univariate.integer.IntegerPolynomial.Insts.CoreCloneClone :
   core.clone.Clone univariate.integer.IntegerPolynomial := {
@@ -4966,7 +4966,7 @@ def univariate.integer.IntegerPolynomial.Insts.CoreCloneClone :
 }
 
 /-- [verin_polynomials::univariate::integer::{impl core::fmt::Debug for verin_polynomials::univariate::integer::IntegerPolynomial}::fmt]:
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 21:16-21:21
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs'
     Visibility: public -/
 def univariate.integer.IntegerPolynomial.Insts.CoreFmtDebug.fmt
   (self : univariate.integer.IntegerPolynomial) (f : core.fmt.Formatter) :
@@ -4979,7 +4979,7 @@ def univariate.integer.IntegerPolynomial.Insts.CoreFmtDebug.fmt
     "IntegerPolynomial coefficients") dyn
 
 /-- Trait implementation: [verin_polynomials::univariate::integer::{impl core::fmt::Debug for verin_polynomials::univariate::integer::IntegerPolynomial}]
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 21:16-21:21 -/
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs' -/
 @[reducible]
 def univariate.integer.IntegerPolynomial.Insts.CoreFmtDebug : core.fmt.Debug
   univariate.integer.IntegerPolynomial := {
@@ -4987,7 +4987,7 @@ def univariate.integer.IntegerPolynomial.Insts.CoreFmtDebug : core.fmt.Debug
 }
 
 /-- [verin_polynomials::univariate::integer::{impl core::cmp::PartialEq<verin_polynomials::univariate::integer::IntegerPolynomial> for verin_polynomials::univariate::integer::IntegerPolynomial}::eq]:
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 21:23-21:32
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs'
     Visibility: public -/
 def
   univariate.integer.IntegerPolynomial.Insts.CoreCmpPartialEqIntegerPolynomial.eq
@@ -5000,7 +5000,7 @@ def
     self.coefficients other.coefficients
 
 /-- Trait implementation: [verin_polynomials::univariate::integer::{impl core::cmp::PartialEq<verin_polynomials::univariate::integer::IntegerPolynomial> for verin_polynomials::univariate::integer::IntegerPolynomial}]
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 21:23-21:32 -/
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs' -/
 @[reducible]
 impl_def
   univariate.integer.IntegerPolynomial.Insts.CoreCmpPartialEqIntegerPolynomial
@@ -5013,21 +5013,21 @@ impl_def
 }
 
 /-- Trait implementation: [verin_polynomials::univariate::integer::{impl core::marker::StructuralPartialEq for verin_polynomials::univariate::integer::IntegerPolynomial}]
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 21:23-21:32 -/
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs' -/
 @[reducible]
 def univariate.integer.IntegerPolynomial.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq univariate.integer.IntegerPolynomial := {
 }
 
 /-- [verin_polynomials::univariate::integer::{impl core::cmp::Eq for verin_polynomials::univariate::integer::IntegerPolynomial}::assert_fields_are_eq]:
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 21:34-21:36
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs'
     Visibility: public -/
 def univariate.integer.IntegerPolynomial.Insts.CoreCmpEq.assert_fields_are_eq
   (self : univariate.integer.IntegerPolynomial) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [verin_polynomials::univariate::integer::{impl core::cmp::Eq for verin_polynomials::univariate::integer::IntegerPolynomial}]
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 21:34-21:36 -/
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs' -/
 @[reducible]
 def univariate.integer.IntegerPolynomial.Insts.CoreCmpEq : core.cmp.Eq
   univariate.integer.IntegerPolynomial := {
@@ -5038,7 +5038,7 @@ def univariate.integer.IntegerPolynomial.Insts.CoreCmpEq : core.cmp.Eq
 }
 
 /-- [verin_polynomials::univariate::integer::{impl core::hash::Hash for verin_polynomials::univariate::integer::IntegerPolynomial}::hash]:
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 21:38-21:42
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs'
     Visibility: public -/
 def univariate.integer.IntegerPolynomial.Insts.CoreHashHash.hash
   {__H : Type _} (corehashHasherInst : core.hash.Hasher __H)
@@ -5050,7 +5050,7 @@ def univariate.integer.IntegerPolynomial.Insts.CoreHashHash.hash
     self.coefficients state
 
 /-- Trait implementation: [verin_polynomials::univariate::integer::{impl core::hash::Hash for verin_polynomials::univariate::integer::IntegerPolynomial}]
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 21:38-21:42 -/
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs' -/
 @[reducible]
 def univariate.integer.IntegerPolynomial.Insts.CoreHashHash : core.hash.Hash
   univariate.integer.IntegerPolynomial := {
@@ -5060,7 +5060,7 @@ def univariate.integer.IntegerPolynomial.Insts.CoreHashHash : core.hash.Hash
 }
 
 /-- [verin_polynomials::univariate::integer::{verin_polynomials::univariate::integer::IntegerPolynomial}::from_i64s]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 40:8-43:9
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.integer.IntegerPolynomial.from_i64s_loop.body
@@ -5081,7 +5081,7 @@ def univariate.integer.IntegerPolynomial.from_i64s_loop.body
   else ok (done values)
 
 /-- [verin_polynomials::univariate::integer::{verin_polynomials::univariate::integer::IntegerPolynomial}::from_i64s]: loop 0:
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 40:8-43:9
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.integer.IntegerPolynomial.from_i64s_loop
@@ -5097,7 +5097,7 @@ def univariate.integer.IntegerPolynomial.from_i64s_loop
     (values, index)
 
 /-- [verin_polynomials::univariate::integer::{verin_polynomials::univariate::integer::IntegerPolynomial}::from_i64s]:
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 37:4-45:5
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs'
     Visibility: public -/
 def univariate.integer.IntegerPolynomial.from_i64s
   (coefficients : Slice Std.I64) :
@@ -5111,7 +5111,7 @@ def univariate.integer.IntegerPolynomial.from_i64s
   univariate.integer.IntegerPolynomial.new values1
 
 /-- [verin_polynomials::univariate::integer::{verin_polynomials::univariate::integer::IntegerPolynomial}::variable]:
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 58:4-62:5
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs'
     Visibility: public -/
 def univariate.integer.IntegerPolynomial.variable
   : Result univariate.integer.IntegerPolynomial := do
@@ -5124,7 +5124,7 @@ def univariate.integer.IntegerPolynomial.variable
   ok { coefficients := ret }
 
 /-- [verin_polynomials::univariate::integer::{verin_polynomials::univariate::integer::IntegerPolynomial}::coefficients]:
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 65:4-67:5
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs'
     Visibility: public -/
 def univariate.integer.IntegerPolynomial.impl.coefficients
   (self : univariate.integer.IntegerPolynomial) :
@@ -5133,7 +5133,7 @@ def univariate.integer.IntegerPolynomial.impl.coefficients
   ok (alloc.vec.Vec.deref self.coefficients)
 
 /-- [verin_polynomials::univariate::integer::{verin_polynomials::univariate::integer::IntegerPolynomial}::coefficient]:
-    Source: 'crates/polynomials/src/univariate/integer/mod.rs', lines 70:4-76:5
+    Source: 'crates/polynomials/src/univariate/integer/mod.rs'
     Visibility: public -/
 def univariate.integer.IntegerPolynomial.coefficient
   (self : univariate.integer.IntegerPolynomial) (power : Std.Usize) :
@@ -5149,13 +5149,13 @@ def univariate.integer.IntegerPolynomial.coefficient
   else verin_arithmetic.integer.Integer.ZERO
 
 /-- [verin_polynomials::univariate::modular::arithmetic::PRODUCTS_PER_CHECK]
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 10:0-10:42 -/
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs' -/
 @[global_simps, irreducible]
 def univariate.modular.arithmetic.PRODUCTS_PER_CHECK : Result Std.Usize :=
   1#usize <<< 16#i32
 
 /-- [verin_polynomials::univariate::modular::normalized_length]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/modular/mod.rs', lines 149:4-151:5 -/
+    Source: 'crates/polynomials/src/univariate/modular/mod.rs' -/
 @[rust_loop_body]
 def univariate.modular.normalized_length_loop.body
   (coefficients : Slice Std.U64) (length : Std.Usize) :
@@ -5171,7 +5171,7 @@ def univariate.modular.normalized_length_loop.body
   else ok (done length)
 
 /-- [verin_polynomials::univariate::modular::normalized_length]: loop 0:
-    Source: 'crates/polynomials/src/univariate/modular/mod.rs', lines 149:4-151:5 -/
+    Source: 'crates/polynomials/src/univariate/modular/mod.rs' -/
 @[rust_loop]
 def univariate.modular.normalized_length_loop
   (coefficients : Slice Std.U64) (length : Std.Usize) : Result Std.Usize := do
@@ -5181,21 +5181,21 @@ def univariate.modular.normalized_length_loop
     length
 
 /-- [verin_polynomials::univariate::modular::normalized_length]:
-    Source: 'crates/polynomials/src/univariate/modular/mod.rs', lines 147:0-153:1 -/
+    Source: 'crates/polynomials/src/univariate/modular/mod.rs' -/
 def univariate.modular.normalized_length
   (coefficients : Slice Std.U64) : Result Std.Usize := do
   let length := Slice.len coefficients
   univariate.modular.normalized_length_loop coefficients length
 
 /-- [verin_polynomials::univariate::modular::ModularPolynomial]
-    Source: 'crates/polynomials/src/univariate/modular/mod.rs', lines 20:0-23:1
+    Source: 'crates/polynomials/src/univariate/modular/mod.rs'
     Visibility: public -/
 structure univariate.modular.ModularPolynomial where
   modulus : verin_number_theory.modular.Modulus
   coefficients : alloc.vec.Vec Std.U64
 
 /-- [verin_polynomials::univariate::modular::{verin_polynomials::univariate::modular::ModularPolynomial}::from_normalized]:
-    Source: 'crates/polynomials/src/univariate/modular/mod.rs', lines 138:4-144:5 -/
+    Source: 'crates/polynomials/src/univariate/modular/mod.rs' -/
 def univariate.modular.ModularPolynomial.from_normalized
   (modulus : verin_number_theory.modular.Modulus)
   (coefficients : alloc.vec.Vec Std.U64) :
@@ -5208,7 +5208,7 @@ def univariate.modular.ModularPolynomial.from_normalized
   ok { modulus, coefficients }
 
 /-- [verin_polynomials::univariate::modular::{verin_polynomials::univariate::modular::ModularPolynomial}::coefficient]:
-    Source: 'crates/polynomials/src/univariate/modular/mod.rs', lines 107:4-113:5
+    Source: 'crates/polynomials/src/univariate/modular/mod.rs'
     Visibility: public -/
 def univariate.modular.ModularPolynomial.coefficient
   (self : univariate.modular.ModularPolynomial) (power : Std.Usize) :
@@ -5222,7 +5222,7 @@ def univariate.modular.ModularPolynomial.coefficient
   else ok 0#u64
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::check_modulus]:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 162:4-168:5 -/
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs' -/
 def univariate.modular.arithmetic.ModularPolynomial.check_modulus
   (self : univariate.modular.ModularPolynomial)
   (other : univariate.modular.ModularPolynomial) :
@@ -5236,7 +5236,7 @@ def univariate.modular.arithmetic.ModularPolynomial.check_modulus
   else ok (core.result.Result.Err error.PolynomialError.DifferentModuli)
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::add]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 19:8-22:9
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.modular.arithmetic.ModularPolynomial.add_loop.body
@@ -5262,7 +5262,7 @@ def univariate.modular.arithmetic.ModularPolynomial.add_loop.body
   else ok (done result)
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::add]: loop 0:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 19:8-22:9
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.modular.arithmetic.ModularPolynomial.add_loop
@@ -5279,7 +5279,7 @@ def univariate.modular.arithmetic.ModularPolynomial.add_loop
     (result, index)
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::add]:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 13:4-26:5
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 def univariate.modular.arithmetic.ModularPolynomial.add
   (self : univariate.modular.ModularPolynomial)
@@ -5313,7 +5313,7 @@ def univariate.modular.arithmetic.ModularPolynomial.add
       error.PolynomialError) residual
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::subtract]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 37:8-40:9
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.modular.arithmetic.ModularPolynomial.subtract_loop.body
@@ -5339,7 +5339,7 @@ def univariate.modular.arithmetic.ModularPolynomial.subtract_loop.body
   else ok (done result)
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::subtract]: loop 0:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 37:8-40:9
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.modular.arithmetic.ModularPolynomial.subtract_loop
@@ -5356,7 +5356,7 @@ def univariate.modular.arithmetic.ModularPolynomial.subtract_loop
     (result, index)
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::subtract]:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 28:4-44:5
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 def univariate.modular.arithmetic.ModularPolynomial.subtract
   (self : univariate.modular.ModularPolynomial)
@@ -5390,7 +5390,7 @@ def univariate.modular.arithmetic.ModularPolynomial.subtract
       error.PolynomialError) residual
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::negate]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 49:8-52:9
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.modular.arithmetic.ModularPolynomial.negate_loop.body
@@ -5412,7 +5412,7 @@ def univariate.modular.arithmetic.ModularPolynomial.negate_loop.body
   else ok (done result)
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::negate]: loop 0:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 49:8-52:9
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.modular.arithmetic.ModularPolynomial.negate_loop
@@ -5427,7 +5427,7 @@ def univariate.modular.arithmetic.ModularPolynomial.negate_loop
     (result, index)
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::negate]:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 46:4-54:5
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 def univariate.modular.arithmetic.ModularPolynomial.negate
   (self : univariate.modular.ModularPolynomial) :
@@ -5441,7 +5441,7 @@ def univariate.modular.arithmetic.ModularPolynomial.negate
   univariate.modular.ModularPolynomial.from_normalized self.modulus result1
 
 /-- [verin_polynomials::univariate::modular::{verin_polynomials::univariate::modular::ModularPolynomial}::zero]:
-    Source: 'crates/polynomials/src/univariate/modular/mod.rs', lines 42:4-47:5
+    Source: 'crates/polynomials/src/univariate/modular/mod.rs'
     Visibility: public -/
 def univariate.modular.ModularPolynomial.zero
   (modulus : verin_number_theory.modular.Modulus) :
@@ -5450,7 +5450,7 @@ def univariate.modular.ModularPolynomial.zero
   ok { modulus, coefficients := (alloc.vec.Vec.new Std.U64) }
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::multiply]: loop body 1:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 84:12-92:13
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.modular.arithmetic.ModularPolynomial.multiply_loop0_loop0.body
@@ -5483,7 +5483,7 @@ def univariate.modular.arithmetic.ModularPolynomial.multiply_loop0_loop0.body
   else ok (done (since_check, sum))
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::multiply]: loop 1:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 84:12-92:13
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.modular.arithmetic.ModularPolynomial.multiply_loop0_loop0
@@ -5499,7 +5499,7 @@ def univariate.modular.arithmetic.ModularPolynomial.multiply_loop0_loop0
     (since_check, i, sum)
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::multiply]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 75:8-103:5
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.modular.arithmetic.ModularPolynomial.multiply_loop0.body
@@ -5558,7 +5558,7 @@ def univariate.modular.arithmetic.ModularPolynomial.multiply_loop0.body
     ok (done (core.result.Result.Ok mp))
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::multiply]: loop 0:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 75:8-103:5
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.modular.arithmetic.ModularPolynomial.multiply_loop0
@@ -5576,7 +5576,7 @@ def univariate.modular.arithmetic.ModularPolynomial.multiply_loop0
     (result, since_check, k)
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::multiply]:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 58:4-103:5
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 def univariate.modular.arithmetic.ModularPolynomial.multiply
   (self : univariate.modular.ModularPolynomial)
@@ -5626,7 +5626,7 @@ def univariate.modular.arithmetic.ModularPolynomial.multiply
       error.PolynomialError) residual
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::scale]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 110:8-113:9
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.modular.arithmetic.ModularPolynomial.scale_loop.body
@@ -5648,7 +5648,7 @@ def univariate.modular.arithmetic.ModularPolynomial.scale_loop.body
   else ok (done result)
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::scale]: loop 0:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 110:8-113:9
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.modular.arithmetic.ModularPolynomial.scale_loop
@@ -5663,7 +5663,7 @@ def univariate.modular.arithmetic.ModularPolynomial.scale_loop
     (result, index)
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::scale]:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 106:4-117:5
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 def univariate.modular.arithmetic.ModularPolynomial.scale
   (self : univariate.modular.ModularPolynomial) (factor : Std.U64) :
@@ -5682,14 +5682,14 @@ def univariate.modular.arithmetic.ModularPolynomial.scale
   univariate.modular.ModularPolynomial.from_normalized self.modulus result2
 
 /-- [verin_polynomials::univariate::modular::{verin_polynomials::univariate::modular::ModularPolynomial}::is_zero]:
-    Source: 'crates/polynomials/src/univariate/modular/mod.rs', lines 115:4-117:5
+    Source: 'crates/polynomials/src/univariate/modular/mod.rs'
     Visibility: public -/
 def univariate.modular.ModularPolynomial.is_zero
   (self : univariate.modular.ModularPolynomial) : Result Bool := do
   alloc.vec.Vec.is_empty self.coefficients
 
 /-- [verin_polynomials::univariate::modular::{impl core::clone::Clone for verin_polynomials::univariate::modular::ModularPolynomial}::clone]:
-    Source: 'crates/polynomials/src/univariate/modular/mod.rs', lines 19:9-19:14
+    Source: 'crates/polynomials/src/univariate/modular/mod.rs'
     Visibility: public -/
 def univariate.modular.ModularPolynomial.Insts.CoreCloneClone.clone
   (self : univariate.modular.ModularPolynomial) :
@@ -5701,7 +5701,7 @@ def univariate.modular.ModularPolynomial.Insts.CoreCloneClone.clone
   ok { modulus := m, coefficients := v }
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::shift]:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 120:4-128:5
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 def univariate.modular.arithmetic.ModularPolynomial.shift
   (self : univariate.modular.ModularPolynomial) (power : Std.Usize) :
@@ -5721,7 +5721,7 @@ def univariate.modular.arithmetic.ModularPolynomial.shift
     univariate.modular.ModularPolynomial.from_normalized self.modulus result2
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::evaluate]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 135:8-141:9
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.modular.arithmetic.ModularPolynomial.evaluate_loop.body
@@ -5741,7 +5741,7 @@ def univariate.modular.arithmetic.ModularPolynomial.evaluate_loop.body
   else ok (done value)
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::evaluate]: loop 0:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 135:8-141:9
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.modular.arithmetic.ModularPolynomial.evaluate_loop
@@ -5756,7 +5756,7 @@ def univariate.modular.arithmetic.ModularPolynomial.evaluate_loop
     (value, index)
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::evaluate]:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 131:4-143:5
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 def univariate.modular.arithmetic.ModularPolynomial.evaluate
   (self : univariate.modular.ModularPolynomial) (point : Std.U64) :
@@ -5768,7 +5768,7 @@ def univariate.modular.arithmetic.ModularPolynomial.evaluate
     self.coefficients point1 0#u64 index
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::derivative]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 152:8-156:9
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.modular.arithmetic.ModularPolynomial.derivative_loop.body
@@ -5792,7 +5792,7 @@ def univariate.modular.arithmetic.ModularPolynomial.derivative_loop.body
   else ok (done result)
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::derivative]: loop 0:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 152:8-156:9
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.modular.arithmetic.ModularPolynomial.derivative_loop
@@ -5807,7 +5807,7 @@ def univariate.modular.arithmetic.ModularPolynomial.derivative_loop
     (result, index)
 
 /-- [verin_polynomials::univariate::modular::arithmetic::{verin_polynomials::univariate::modular::ModularPolynomial}::derivative]:
-    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs', lines 146:4-160:5
+    Source: 'crates/polynomials/src/univariate/modular/arithmetic.rs'
     Visibility: public -/
 def univariate.modular.arithmetic.ModularPolynomial.derivative
   (self : univariate.modular.ModularPolynomial) :
@@ -5830,12 +5830,12 @@ def univariate.modular.arithmetic.ModularPolynomial.derivative
     univariate.modular.ModularPolynomial.from_normalized self.modulus result2
 
 /-- [verin_polynomials::univariate::rational::arithmetic::PRODUCTS_PER_CHECK]
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 11:0-11:39 -/
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs' -/
 @[global_simps, irreducible]
 def univariate.rational.arithmetic.PRODUCTS_PER_CHECK : Std.Usize := 1024#usize
 
 /-- [verin_polynomials::univariate::rational::normalized_length]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 117:4-119:5 -/
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs' -/
 @[rust_loop_body]
 def univariate.rational.normalized_length_loop.body
   (coefficients : Slice verin_arithmetic.rational.Rational)
@@ -5853,7 +5853,7 @@ def univariate.rational.normalized_length_loop.body
   else ok (done length)
 
 /-- [verin_polynomials::univariate::rational::normalized_length]: loop 0:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 117:4-119:5 -/
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs' -/
 @[rust_loop]
 def univariate.rational.normalized_length_loop
   (coefficients : Slice verin_arithmetic.rational.Rational)
@@ -5866,7 +5866,7 @@ def univariate.rational.normalized_length_loop
     length
 
 /-- [verin_polynomials::univariate::rational::normalized_length]:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 115:0-121:1 -/
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs' -/
 def univariate.rational.normalized_length
   (coefficients : Slice verin_arithmetic.rational.Rational) :
   Result Std.Usize
@@ -5875,13 +5875,13 @@ def univariate.rational.normalized_length
   univariate.rational.normalized_length_loop coefficients length
 
 /-- [verin_polynomials::univariate::rational::RationalPolynomial]
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 19:0-21:1
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs'
     Visibility: public -/
 structure univariate.rational.RationalPolynomial where
   coefficients : alloc.vec.Vec verin_arithmetic.rational.Rational
 
 /-- [verin_polynomials::univariate::rational::{verin_polynomials::univariate::rational::RationalPolynomial}::new]:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 25:4-30:5
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs'
     Visibility: public -/
 def univariate.rational.RationalPolynomial.new
   (coefficients : alloc.vec.Vec verin_arithmetic.rational.Rational) :
@@ -5897,7 +5897,7 @@ def univariate.rational.RationalPolynomial.new
   ok { coefficients := coefficients1 }
 
 /-- [verin_polynomials::univariate::rational::arithmetic::{verin_polynomials::univariate::rational::RationalPolynomial}::add]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 22:8-34:5
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.rational.arithmetic.RationalPolynomial.add_loop.body
@@ -5980,7 +5980,7 @@ def univariate.rational.arithmetic.RationalPolynomial.add_loop.body
     ok (done (core.result.Result.Ok rp))
 
 /-- [verin_polynomials::univariate::rational::arithmetic::{verin_polynomials::univariate::rational::RationalPolynomial}::add]: loop 0:
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 22:8-34:5
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.rational.arithmetic.RationalPolynomial.add_loop
@@ -5999,7 +5999,7 @@ def univariate.rational.arithmetic.RationalPolynomial.add_loop
     (result, index)
 
 /-- [verin_polynomials::univariate::rational::arithmetic::{verin_polynomials::univariate::rational::RationalPolynomial}::add]:
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 14:4-34:5
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs'
     Visibility: public -/
 def univariate.rational.arithmetic.RationalPolynomial.add
   (self : univariate.rational.RationalPolynomial)
@@ -6017,7 +6017,7 @@ def univariate.rational.arithmetic.RationalPolynomial.add
     other.coefficients run length result 0#usize
 
 /-- [verin_polynomials::univariate::rational::arithmetic::{verin_polynomials::univariate::rational::RationalPolynomial}::subtract]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 44:8-56:5
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.rational.arithmetic.RationalPolynomial.subtract_loop.body
@@ -6100,7 +6100,7 @@ def univariate.rational.arithmetic.RationalPolynomial.subtract_loop.body
     ok (done (core.result.Result.Ok rp))
 
 /-- [verin_polynomials::univariate::rational::arithmetic::{verin_polynomials::univariate::rational::RationalPolynomial}::subtract]: loop 0:
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 44:8-56:5
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.rational.arithmetic.RationalPolynomial.subtract_loop
@@ -6119,7 +6119,7 @@ def univariate.rational.arithmetic.RationalPolynomial.subtract_loop
     (result, index)
 
 /-- [verin_polynomials::univariate::rational::arithmetic::{verin_polynomials::univariate::rational::RationalPolynomial}::subtract]:
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 36:4-56:5
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs'
     Visibility: public -/
 def univariate.rational.arithmetic.RationalPolynomial.subtract
   (self : univariate.rational.RationalPolynomial)
@@ -6137,7 +6137,7 @@ def univariate.rational.arithmetic.RationalPolynomial.subtract
     self.coefficients other.coefficients run length result 0#usize
 
 /-- [verin_polynomials::univariate::rational::{verin_polynomials::univariate::rational::RationalPolynomial}::from_normalized]:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 109:4-112:5 -/
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs' -/
 def univariate.rational.RationalPolynomial.from_normalized
   (coefficients : alloc.vec.Vec verin_arithmetic.rational.Rational) :
   Result univariate.rational.RationalPolynomial
@@ -6149,7 +6149,7 @@ def univariate.rational.RationalPolynomial.from_normalized
   ok { coefficients }
 
 /-- [verin_polynomials::univariate::rational::arithmetic::{verin_polynomials::univariate::rational::RationalPolynomial}::negate]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 61:8-64:9
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.rational.arithmetic.RationalPolynomial.negate_loop.body
@@ -6172,7 +6172,7 @@ def univariate.rational.arithmetic.RationalPolynomial.negate_loop.body
   else ok (done result)
 
 /-- [verin_polynomials::univariate::rational::arithmetic::{verin_polynomials::univariate::rational::RationalPolynomial}::negate]: loop 0:
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 61:8-64:9
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.rational.arithmetic.RationalPolynomial.negate_loop
@@ -6188,7 +6188,7 @@ def univariate.rational.arithmetic.RationalPolynomial.negate_loop
     (result, index)
 
 /-- [verin_polynomials::univariate::rational::arithmetic::{verin_polynomials::univariate::rational::RationalPolynomial}::negate]:
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 58:4-66:5
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs'
     Visibility: public -/
 def univariate.rational.arithmetic.RationalPolynomial.negate
   (self : univariate.rational.RationalPolynomial) :
@@ -6203,7 +6203,7 @@ def univariate.rational.arithmetic.RationalPolynomial.negate
   univariate.rational.RationalPolynomial.from_normalized result1
 
 /-- [verin_polynomials::univariate::rational::rows::add_scaled_row]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/rational/rows.rs', lines 17:4-23:1 -/
+    Source: 'crates/polynomials/src/univariate/rational/rows.rs' -/
 @[rust_loop_body]
 def univariate.rational.rows.add_scaled_row_loop.body
   (offset : Std.Usize) (factor : verin_arithmetic.rational.Rational)
@@ -6248,7 +6248,7 @@ def univariate.rational.rows.add_scaled_row_loop.body
   else ok (done (core.result.Result.Ok (), target))
 
 /-- [verin_polynomials::univariate::rational::rows::add_scaled_row]: loop 0:
-    Source: 'crates/polynomials/src/univariate/rational/rows.rs', lines 17:4-23:1 -/
+    Source: 'crates/polynomials/src/univariate/rational/rows.rs' -/
 @[rust_loop]
 def univariate.rational.rows.add_scaled_row_loop
   (target : Slice verin_arithmetic.rational.Rational) (offset : Std.Usize)
@@ -6264,7 +6264,7 @@ def univariate.rational.rows.add_scaled_row_loop
     (target, j)
 
 /-- [verin_polynomials::univariate::rational::rows::add_scaled_row]:
-    Source: 'crates/polynomials/src/univariate/rational/rows.rs', lines 9:0-23:1 -/
+    Source: 'crates/polynomials/src/univariate/rational/rows.rs' -/
 @[reducible]
 def univariate.rational.rows.add_scaled_row
   (target : Slice verin_arithmetic.rational.Rational) (offset : Std.Usize)
@@ -6278,7 +6278,7 @@ def univariate.rational.rows.add_scaled_row
     0#usize
 
 /-- [verin_polynomials::univariate::rational::arithmetic::multiply_coefficients]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 138:4-152:1 -/
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs' -/
 @[rust_loop_body]
 def univariate.rational.arithmetic.multiply_coefficients_loop.body
   (r : verin_arithmetic.rational.Rational)
@@ -6343,7 +6343,7 @@ def univariate.rational.arithmetic.multiply_coefficients_loop.body
     ok (done (core.result.Result.Ok result1))
 
 /-- [verin_polynomials::univariate::rational::arithmetic::multiply_coefficients]: loop 0:
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 138:4-152:1 -/
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs' -/
 @[rust_loop]
 def univariate.rational.arithmetic.multiply_coefficients_loop
   (r : verin_arithmetic.rational.Rational)
@@ -6362,7 +6362,7 @@ def univariate.rational.arithmetic.multiply_coefficients_loop
     (result, since_check, i)
 
 /-- [verin_polynomials::univariate::rational::arithmetic::multiply_coefficients]:
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 126:0-152:1 -/
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs' -/
 def univariate.rational.arithmetic.multiply_coefficients
   (left : Slice verin_arithmetic.rational.Rational)
   (right : Slice verin_arithmetic.rational.Rational)
@@ -6402,7 +6402,7 @@ def univariate.rational.arithmetic.multiply_coefficients
           (core.convert.FromSame verin_arithmetic.verin_execution.interrupt.Interrupt) residual
 
 /-- [verin_polynomials::univariate::rational::arithmetic::{verin_polynomials::univariate::rational::RationalPolynomial}::multiply]:
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 69:4-79:5
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs'
     Visibility: public -/
 def univariate.rational.arithmetic.RationalPolynomial.multiply
   (self : univariate.rational.RationalPolynomial)
@@ -6425,14 +6425,14 @@ def univariate.rational.arithmetic.RationalPolynomial.multiply
       verin_arithmetic.verin_execution.interrupt.Interrupt) residual
 
 /-- [verin_polynomials::univariate::rational::{verin_polynomials::univariate::rational::RationalPolynomial}::zero]:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 32:4-36:5
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs'
     Visibility: public -/
 def univariate.rational.RationalPolynomial.zero
   : Result univariate.rational.RationalPolynomial := do
   ok { coefficients := (alloc.vec.Vec.new verin_arithmetic.rational.Rational) }
 
 /-- [verin_polynomials::univariate::rational::arithmetic::{verin_polynomials::univariate::rational::RationalPolynomial}::scale]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 88:8-93:5
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.rational.arithmetic.RationalPolynomial.scale_loop.body
@@ -6468,7 +6468,7 @@ def univariate.rational.arithmetic.RationalPolynomial.scale_loop.body
     ok (done (core.result.Result.Ok rp))
 
 /-- [verin_polynomials::univariate::rational::arithmetic::{verin_polynomials::univariate::rational::RationalPolynomial}::scale]: loop 0:
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 88:8-93:5
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.rational.arithmetic.RationalPolynomial.scale_loop
@@ -6486,7 +6486,7 @@ def univariate.rational.arithmetic.RationalPolynomial.scale_loop
     (result, index)
 
 /-- [verin_polynomials::univariate::rational::arithmetic::{verin_polynomials::univariate::rational::RationalPolynomial}::scale]:
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 82:4-93:5
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs'
     Visibility: public -/
 def univariate.rational.arithmetic.RationalPolynomial.scale
   (self : univariate.rational.RationalPolynomial)
@@ -6508,7 +6508,7 @@ def univariate.rational.arithmetic.RationalPolynomial.scale
       self.coefficients factor run result 0#usize
 
 /-- [verin_polynomials::univariate::rational::arithmetic::{verin_polynomials::univariate::rational::RationalPolynomial}::evaluate]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 99:8-107:5
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.rational.arithmetic.RationalPolynomial.evaluate_loop.body
@@ -6559,7 +6559,7 @@ def univariate.rational.arithmetic.RationalPolynomial.evaluate_loop.body
   else ok (done (core.result.Result.Ok value))
 
 /-- [verin_polynomials::univariate::rational::arithmetic::{verin_polynomials::univariate::rational::RationalPolynomial}::evaluate]: loop 0:
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 99:8-107:5
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.rational.arithmetic.RationalPolynomial.evaluate_loop
@@ -6576,7 +6576,7 @@ def univariate.rational.arithmetic.RationalPolynomial.evaluate_loop
     (value, index)
 
 /-- [verin_polynomials::univariate::rational::arithmetic::{verin_polynomials::univariate::rational::RationalPolynomial}::evaluate]:
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 96:4-107:5
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs'
     Visibility: public -/
 def univariate.rational.arithmetic.RationalPolynomial.evaluate
   (self : univariate.rational.RationalPolynomial)
@@ -6591,7 +6591,7 @@ def univariate.rational.arithmetic.RationalPolynomial.evaluate
     self.coefficients point run value index
 
 /-- [verin_polynomials::univariate::rational::arithmetic::{verin_polynomials::univariate::rational::RationalPolynomial}::derivative]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 116:8-122:5
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.rational.arithmetic.RationalPolynomial.derivative_loop.body
@@ -6630,7 +6630,7 @@ def univariate.rational.arithmetic.RationalPolynomial.derivative_loop.body
     ok (done (core.result.Result.Ok rp))
 
 /-- [verin_polynomials::univariate::rational::arithmetic::{verin_polynomials::univariate::rational::RationalPolynomial}::derivative]: loop 0:
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 116:8-122:5
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.rational.arithmetic.RationalPolynomial.derivative_loop
@@ -6648,7 +6648,7 @@ def univariate.rational.arithmetic.RationalPolynomial.derivative_loop
     (result, index)
 
 /-- [verin_polynomials::univariate::rational::arithmetic::{verin_polynomials::univariate::rational::RationalPolynomial}::derivative]:
-    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs', lines 110:4-122:5
+    Source: 'crates/polynomials/src/univariate/rational/arithmetic.rs'
     Visibility: public -/
 def univariate.rational.arithmetic.RationalPolynomial.derivative
   (self : univariate.rational.RationalPolynomial)
@@ -6670,7 +6670,7 @@ def univariate.rational.arithmetic.RationalPolynomial.derivative
       self.coefficients run result 1#usize
 
 /-- [verin_polynomials::univariate::rational::rows::subtract_scaled_row]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/rational/rows.rs', lines 35:4-41:1 -/
+    Source: 'crates/polynomials/src/univariate/rational/rows.rs' -/
 @[rust_loop_body]
 def univariate.rational.rows.subtract_scaled_row_loop.body
   (offset : Std.Usize) (factor : verin_arithmetic.rational.Rational)
@@ -6714,7 +6714,7 @@ def univariate.rational.rows.subtract_scaled_row_loop.body
   else ok (done (core.result.Result.Ok (), target))
 
 /-- [verin_polynomials::univariate::rational::rows::subtract_scaled_row]: loop 0:
-    Source: 'crates/polynomials/src/univariate/rational/rows.rs', lines 35:4-41:1 -/
+    Source: 'crates/polynomials/src/univariate/rational/rows.rs' -/
 @[rust_loop]
 def univariate.rational.rows.subtract_scaled_row_loop
   (target : Slice verin_arithmetic.rational.Rational) (offset : Std.Usize)
@@ -6731,7 +6731,7 @@ def univariate.rational.rows.subtract_scaled_row_loop
     (target, j)
 
 /-- [verin_polynomials::univariate::rational::rows::subtract_scaled_row]:
-    Source: 'crates/polynomials/src/univariate/rational/rows.rs', lines 26:0-41:1 -/
+    Source: 'crates/polynomials/src/univariate/rational/rows.rs' -/
 @[reducible]
 def univariate.rational.rows.subtract_scaled_row
   (target : Slice verin_arithmetic.rational.Rational) (offset : Std.Usize)
@@ -6745,7 +6745,7 @@ def univariate.rational.rows.subtract_scaled_row
     count run 0#usize
 
 /-- [verin_polynomials::univariate::rational::division::eliminate_top]:
-    Source: 'crates/polynomials/src/univariate/rational/division.rs', lines 14:0-42:1 -/
+    Source: 'crates/polynomials/src/univariate/rational/division.rs' -/
 def univariate.rational.division.eliminate_top
   (remainder : Slice verin_arithmetic.rational.Rational)
   (quotient : Slice verin_arithmetic.rational.Rational) (step : Std.Usize)
@@ -6806,7 +6806,7 @@ def univariate.rational.division.eliminate_top
     ok (r1, remainder, quotient)
 
 /-- [verin_polynomials::univariate::rational::{verin_polynomials::univariate::rational::RationalPolynomial}::leading_coefficient]:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 89:4-95:5
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs'
     Visibility: public -/
 def univariate.rational.RationalPolynomial.leading_coefficient
   (self : univariate.rational.RationalPolynomial) :
@@ -6824,7 +6824,7 @@ def univariate.rational.RationalPolynomial.leading_coefficient
     verin_arithmetic.rational.Rational.Insts.CoreCloneClone.clone r
 
 /-- [verin_polynomials::univariate::rational::{verin_polynomials::univariate::rational::RationalPolynomial}::degree]:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 80:4-86:5
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs'
     Visibility: public -/
 def univariate.rational.RationalPolynomial.degree
   (self : univariate.rational.RationalPolynomial) :
@@ -6839,7 +6839,7 @@ def univariate.rational.RationalPolynomial.degree
     ok (some i1)
 
 /-- [verin_polynomials::univariate::rational::{impl core::clone::Clone for verin_polynomials::univariate::rational::RationalPolynomial}::clone]:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 18:9-18:14
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs'
     Visibility: public -/
 def univariate.rational.RationalPolynomial.Insts.CoreCloneClone.clone
   (self : univariate.rational.RationalPolynomial) :
@@ -6851,7 +6851,7 @@ def univariate.rational.RationalPolynomial.Insts.CoreCloneClone.clone
   ok { coefficients := v }
 
 /-- [verin_polynomials::univariate::rational::division::{verin_polynomials::univariate::rational::RationalPolynomial}::divide_with_remainder]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/rational/division.rs', lines 65:8-75:5
+    Source: 'crates/polynomials/src/univariate/rational/division.rs'
     Visibility: public -/
 @[rust_loop_body]
 def
@@ -6901,7 +6901,7 @@ def
     ok (done (core.result.Result.Ok (rp, rp1)))
 
 /-- [verin_polynomials::univariate::rational::division::{verin_polynomials::univariate::rational::RationalPolynomial}::divide_with_remainder]: loop 0:
-    Source: 'crates/polynomials/src/univariate/rational/division.rs', lines 65:8-75:5
+    Source: 'crates/polynomials/src/univariate/rational/division.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.rational.division.RationalPolynomial.divide_with_remainder_loop
@@ -6922,7 +6922,7 @@ def univariate.rational.division.RationalPolynomial.divide_with_remainder_loop
     (remainder, quotient, step)
 
 /-- [verin_polynomials::univariate::rational::division::{verin_polynomials::univariate::rational::RationalPolynomial}::divide_with_remainder]:
-    Source: 'crates/polynomials/src/univariate/rational/division.rs', lines 47:4-75:5
+    Source: 'crates/polynomials/src/univariate/rational/division.rs'
     Visibility: public -/
 def univariate.rational.division.RationalPolynomial.divide_with_remainder
   (self : univariate.rational.RationalPolynomial)
@@ -6975,14 +6975,14 @@ def univariate.rational.division.RationalPolynomial.divide_with_remainder
             error.PolynomialError.Insts.CoreConvertFromArithmeticError residual
 
 /-- [verin_polynomials::univariate::rational::{verin_polynomials::univariate::rational::RationalPolynomial}::is_zero]:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 75:4-77:5
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs'
     Visibility: public -/
 def univariate.rational.RationalPolynomial.is_zero
   (self : univariate.rational.RationalPolynomial) : Result Bool := do
   alloc.vec.Vec.is_empty self.coefficients
 
 /-- [verin_polynomials::univariate::rational::division::{verin_polynomials::univariate::rational::RationalPolynomial}::divide_exact]:
-    Source: 'crates/polynomials/src/univariate/rational/division.rs', lines 79:4-90:5
+    Source: 'crates/polynomials/src/univariate/rational/division.rs'
     Visibility: public -/
 def univariate.rational.division.RationalPolynomial.divide_exact
   (self : univariate.rational.RationalPolynomial)
@@ -7008,7 +7008,7 @@ def univariate.rational.division.RationalPolynomial.divide_exact
       error.PolynomialError) residual
 
 /-- [verin_polynomials::univariate::rational::division::{verin_polynomials::univariate::rational::RationalPolynomial}::make_monic]:
-    Source: 'crates/polynomials/src/univariate/rational/division.rs', lines 93:4-99:5
+    Source: 'crates/polynomials/src/univariate/rational/division.rs'
     Visibility: public -/
 def univariate.rational.division.RationalPolynomial.make_monic
   (self : univariate.rational.RationalPolynomial)
@@ -7044,7 +7044,7 @@ def univariate.rational.division.RationalPolynomial.make_monic
         error.PolynomialError.Insts.CoreConvertFromArithmeticError residual
 
 /-- Trait implementation: [verin_polynomials::univariate::rational::{impl core::clone::Clone for verin_polynomials::univariate::rational::RationalPolynomial}]
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 18:9-18:14 -/
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs' -/
 @[reducible]
 def univariate.rational.RationalPolynomial.Insts.CoreCloneClone :
   core.clone.Clone univariate.rational.RationalPolynomial := {
@@ -7052,7 +7052,7 @@ def univariate.rational.RationalPolynomial.Insts.CoreCloneClone :
 }
 
 /-- [verin_polynomials::univariate::rational::{impl core::fmt::Debug for verin_polynomials::univariate::rational::RationalPolynomial}::fmt]:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 18:16-18:21
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs'
     Visibility: public -/
 def univariate.rational.RationalPolynomial.Insts.CoreFmtDebug.fmt
   (self : univariate.rational.RationalPolynomial) (f : core.fmt.Formatter) :
@@ -7065,7 +7065,7 @@ def univariate.rational.RationalPolynomial.Insts.CoreFmtDebug.fmt
     "RationalPolynomial coefficients") dyn
 
 /-- Trait implementation: [verin_polynomials::univariate::rational::{impl core::fmt::Debug for verin_polynomials::univariate::rational::RationalPolynomial}]
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 18:16-18:21 -/
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs' -/
 @[reducible]
 def univariate.rational.RationalPolynomial.Insts.CoreFmtDebug : core.fmt.Debug
   univariate.rational.RationalPolynomial := {
@@ -7073,7 +7073,7 @@ def univariate.rational.RationalPolynomial.Insts.CoreFmtDebug : core.fmt.Debug
 }
 
 /-- [verin_polynomials::univariate::rational::{impl core::cmp::PartialEq<verin_polynomials::univariate::rational::RationalPolynomial> for verin_polynomials::univariate::rational::RationalPolynomial}::eq]:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 18:23-18:32
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs'
     Visibility: public -/
 def
   univariate.rational.RationalPolynomial.Insts.CoreCmpPartialEqRationalPolynomial.eq
@@ -7086,7 +7086,7 @@ def
     self.coefficients other.coefficients
 
 /-- Trait implementation: [verin_polynomials::univariate::rational::{impl core::cmp::PartialEq<verin_polynomials::univariate::rational::RationalPolynomial> for verin_polynomials::univariate::rational::RationalPolynomial}]
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 18:23-18:32 -/
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs' -/
 @[reducible]
 impl_def
   univariate.rational.RationalPolynomial.Insts.CoreCmpPartialEqRationalPolynomial
@@ -7099,21 +7099,21 @@ impl_def
 }
 
 /-- Trait implementation: [verin_polynomials::univariate::rational::{impl core::marker::StructuralPartialEq for verin_polynomials::univariate::rational::RationalPolynomial}]
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 18:23-18:32 -/
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs' -/
 @[reducible]
 def univariate.rational.RationalPolynomial.Insts.CoreMarkerStructuralPartialEq
   : core.marker.StructuralPartialEq univariate.rational.RationalPolynomial := {
 }
 
 /-- [verin_polynomials::univariate::rational::{impl core::cmp::Eq for verin_polynomials::univariate::rational::RationalPolynomial}::assert_fields_are_eq]:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 18:34-18:36
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs'
     Visibility: public -/
 def univariate.rational.RationalPolynomial.Insts.CoreCmpEq.assert_fields_are_eq
   (self : univariate.rational.RationalPolynomial) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [verin_polynomials::univariate::rational::{impl core::cmp::Eq for verin_polynomials::univariate::rational::RationalPolynomial}]
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 18:34-18:36 -/
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs' -/
 @[reducible]
 def univariate.rational.RationalPolynomial.Insts.CoreCmpEq : core.cmp.Eq
   univariate.rational.RationalPolynomial := {
@@ -7124,7 +7124,7 @@ def univariate.rational.RationalPolynomial.Insts.CoreCmpEq : core.cmp.Eq
 }
 
 /-- [verin_polynomials::univariate::rational::{impl core::hash::Hash for verin_polynomials::univariate::rational::RationalPolynomial}::hash]:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 18:38-18:42
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs'
     Visibility: public -/
 def univariate.rational.RationalPolynomial.Insts.CoreHashHash.hash
   {__H : Type _} (corehashHasherInst : core.hash.Hasher __H)
@@ -7136,7 +7136,7 @@ def univariate.rational.RationalPolynomial.Insts.CoreHashHash.hash
     self.coefficients state
 
 /-- Trait implementation: [verin_polynomials::univariate::rational::{impl core::hash::Hash for verin_polynomials::univariate::rational::RationalPolynomial}]
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 18:38-18:42 -/
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs' -/
 @[reducible]
 def univariate.rational.RationalPolynomial.Insts.CoreHashHash : core.hash.Hash
   univariate.rational.RationalPolynomial := {
@@ -7146,7 +7146,7 @@ def univariate.rational.RationalPolynomial.Insts.CoreHashHash : core.hash.Hash
 }
 
 /-- [verin_polynomials::univariate::rational::{verin_polynomials::univariate::rational::RationalPolynomial}::constant]:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 38:4-40:5
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs'
     Visibility: public -/
 def univariate.rational.RationalPolynomial.constant
   (value : verin_arithmetic.rational.Rational) :
@@ -7159,7 +7159,7 @@ def univariate.rational.RationalPolynomial.constant
   univariate.rational.RationalPolynomial.new ret
 
 /-- [verin_polynomials::univariate::rational::{verin_polynomials::univariate::rational::RationalPolynomial}::variable]:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 43:4-47:5
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs'
     Visibility: public -/
 def univariate.rational.RationalPolynomial.variable
   : Result univariate.rational.RationalPolynomial := do
@@ -7172,7 +7172,7 @@ def univariate.rational.RationalPolynomial.variable
   ok { coefficients := ret }
 
 /-- [verin_polynomials::univariate::rational::{verin_polynomials::univariate::rational::RationalPolynomial}::from_integer_polynomial]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 54:8-57:9
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.rational.RationalPolynomial.from_integer_polynomial_loop.body
@@ -7194,7 +7194,7 @@ def univariate.rational.RationalPolynomial.from_integer_polynomial_loop.body
   else ok (done coefficients)
 
 /-- [verin_polynomials::univariate::rational::{verin_polynomials::univariate::rational::RationalPolynomial}::from_integer_polynomial]: loop 0:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 54:8-57:9
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.rational.RationalPolynomial.from_integer_polynomial_loop
@@ -7210,7 +7210,7 @@ def univariate.rational.RationalPolynomial.from_integer_polynomial_loop
     (coefficients, index)
 
 /-- [verin_polynomials::univariate::rational::{verin_polynomials::univariate::rational::RationalPolynomial}::from_integer_polynomial]:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 50:4-59:5
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs'
     Visibility: public -/
 def univariate.rational.RationalPolynomial.from_integer_polynomial
   (polynomial : univariate.integer.IntegerPolynomial) :
@@ -7227,7 +7227,7 @@ def univariate.rational.RationalPolynomial.from_integer_polynomial
   ok { coefficients := coefficients1 }
 
 /-- [verin_polynomials::univariate::rational::{verin_polynomials::univariate::rational::RationalPolynomial}::coefficients]:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 62:4-64:5
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs'
     Visibility: public -/
 def univariate.rational.RationalPolynomial.impl.coefficients
   (self : univariate.rational.RationalPolynomial) :
@@ -7236,7 +7236,7 @@ def univariate.rational.RationalPolynomial.impl.coefficients
   ok (alloc.vec.Vec.deref self.coefficients)
 
 /-- [verin_polynomials::univariate::rational::{verin_polynomials::univariate::rational::RationalPolynomial}::coefficient]:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 67:4-73:5
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs'
     Visibility: public -/
 def univariate.rational.RationalPolynomial.coefficient
   (self : univariate.rational.RationalPolynomial) (power : Std.Usize) :
@@ -7252,7 +7252,7 @@ def univariate.rational.RationalPolynomial.coefficient
   else verin_arithmetic.rational.Rational.ZERO
 
 /-- [verin_polynomials::univariate::rational::{verin_polynomials::univariate::rational::RationalPolynomial}::has_integer_coefficients]: loop body 0:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 100:8-107:5
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs'
     Visibility: public -/
 @[rust_loop_body]
 def univariate.rational.RationalPolynomial.has_integer_coefficients_loop.body
@@ -7277,7 +7277,7 @@ def univariate.rational.RationalPolynomial.has_integer_coefficients_loop.body
   else ok (done true)
 
 /-- [verin_polynomials::univariate::rational::{verin_polynomials::univariate::rational::RationalPolynomial}::has_integer_coefficients]: loop 0:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 100:8-107:5
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs'
     Visibility: public -/
 @[rust_loop]
 def univariate.rational.RationalPolynomial.has_integer_coefficients_loop
@@ -7291,7 +7291,7 @@ def univariate.rational.RationalPolynomial.has_integer_coefficients_loop
     index
 
 /-- [verin_polynomials::univariate::rational::{verin_polynomials::univariate::rational::RationalPolynomial}::has_integer_coefficients]:
-    Source: 'crates/polynomials/src/univariate/rational/mod.rs', lines 98:4-107:5
+    Source: 'crates/polynomials/src/univariate/rational/mod.rs'
     Visibility: public -/
 @[reducible]
 def univariate.rational.RationalPolynomial.has_integer_coefficients

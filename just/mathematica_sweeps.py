@@ -101,7 +101,8 @@ def gcd_univariate(n):
     rng = Random(2000 + n)
     g, a, b = random_dense(rng, n), random_dense(rng, n), random_dense(rng, n)
     f1, f2 = univariate(multiply(g, a)), univariate(multiply(g, b))
-    at = {"x": "11"}
+    # Retain the stored sweep's coordinate, without unrelated variables.
+    at = {"x": XYZ["x"]}
     return dict(
         verin={"operation": "gcd", "expressions": [f1, f2], "print": False, "point": at},
         setup=_set("f1", f1) + _set("f2", f2), body="PolynomialGCD[f1, f2]",
