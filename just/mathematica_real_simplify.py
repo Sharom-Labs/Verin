@@ -149,7 +149,7 @@ def audit(session, case, native, wolfram, deadline):
                 If[workloadGuards === HoldComplete[{{}}], a = workloadClosedAudit[a, workloadSource, workloadNative]];
                 b = workloadClosedAudit[b, workloadSource, workloadWolfram]];
             same = (a["status"] === b["status"] === "value-equal") && (
-                (workloadNative === workloadWolfram && workloadGuards === HoldComplete[{{}}]) ||
+                (workloadSource === workloadNative === workloadWolfram && workloadGuards === HoldComplete[{{}}]) ||
                 ({str(not case['domains'] and not case['functions'])}) ||
                 ({str("ExtendedReals" not in case["domains"].values())} && workloadGuards === HoldComplete[{{}}] &&
                 AllTrue[{{workloadSource, workloadNative,

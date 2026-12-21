@@ -214,9 +214,13 @@ determinant, solve, and eigenvalue workloads.
 ## Fixed real simplification workloads
 
 `benchmarks/mathematica/real-simplify.json` registers captured scalar calls,
-not size lifts. A row times the general simplifier on the captured argument;
-`source_operation` identifies the original suite call, not the benchmarked
-algorithm. Use one local output for the baseline and candidate:
+not size lifts. The fixed panel takes pairs with stored Mathematica times
+of at least 90 ms, plus the ten highest stored Verin/Mathematica ratios
+per family, coalescing duplicate arguments with the same symbol domains
+and strategy. Tags are not exclusive: a rational quotient of exponentials
+belongs to both groups. A row times the general simplifier on the captured
+argument; `source_operation` identifies the original suite call, not the
+benchmarked algorithm. Use one local output for the baseline and candidate:
 
 ```sh
 just bench-mathematica real-simplify --output target/real-simplify.json \
@@ -232,15 +236,15 @@ those facts are not silently supplied to only one engine. `passes` pairs
 with `Simplify`; `search` pairs with `FullSimplify` with a 9.8 s search
 budget. Repeated timings exclude parsing and warming. The domain audit
 checks both results against the held source, including original subexpression
-poles. The report distinguishes established equality of the two result
-domains from lack of a sampled difference; it separately labels witnessed
-differences from the source and other unverified rows. Identical unguarded
-results have the same domain as each other, but can both differ from the source. A
-filled hole is not a same-domain speed win. A time at the budget cap is a
+poles. The same-domain ranking requires equality to the source on the same
+domain. Identical unguarded answers alone are not enough: both may fill the
+same hole in the source. The report separates rows with no sampled difference
+from those with a witnessed domain change or insufficient evidence. A time at the budget cap is a
 censored observation, not a completed time for ratio ranking.
 
 The one-hour cap counts locked wall time across both revisions and retries
 in the **same** output. Queueing behind a gate or other measurements and
 building pinned executables are outside that budget. Interrupted runs can
 resume using the same output and revision; `--retry-errors` retries transport
-failures and `--script-kernel` uses a fresh local Wolfram kernel per call.
+failures, `--refresh-audit` checks saved answers without repeating their
+timings, and `--script-kernel` uses a fresh local Wolfram kernel per call.
