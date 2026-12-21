@@ -38,7 +38,10 @@ numerical enclosures with a relative tolerance of `10^-12` (absolute floor
 Ambiguous matches are inconclusive. For conditional `Reduce` results,
 comparison treats a result as a relation over unknowns and parameters. It
 requires the engine's cases to cover the comparison domain and respects the
-order of overlapping cases; unsupported solution sets are not dropped. An
+order of overlapping cases; unsupported solution sets are not dropped. Image
+families can be compared as graphs when each free parameter appears unchanged
+in an output coordinate. The resulting relation retains the parameter domains,
+restrictions and equations for dependent coordinates. An
 explicit real domain applies to free parameters as well as to the requested
 unknowns. The comparison binds both, but the solver solves only for the
 requested unknowns. For an explicit legacy elimination list, the adapter

@@ -2,8 +2,8 @@
 //! conditional solution sets. The predicates retain the sets' domains.
 
 use verin::{
-    BuiltinFunction as F, Ctx, Error, Expr, NodeView, SolutionCasesOptions, SolutionSetOptions,
-    SolvingOperations,
+    BuiltinFunction as F, Ctx, Error, Expr, NodeView, RewritingOperations, SolutionCasesOptions,
+    SolutionSetOptions, SolvingOperations,
 };
 
 fn call_is(ctx: &Ctx<'_>, e: Expr, function: F) -> Result<bool, Error> {
@@ -62,23 +62,98 @@ fn set_predicate(
         }
         return combine(ctx, F::Or, &parts).map(Some);
     }
-    let &[x] = variables else {
+    if named("ImageSet") {
+        return graph_predicate(ctx, arguments, variables, assume_real);
+    }
+    Ok(None)
+}
+
+/// An image is a graph when every parameter occurs unchanged in a result
+/// coordinate. Those coordinates uniquely recover the parameters; the
+/// other coordinates, parameter domains and any restriction all remain tests.
+fn graph_predicate(
+    ctx: &Ctx<'_>,
+    arguments: &[Expr],
+    variables: &[Expr],
+    assume_real: bool,
+) -> Result<Option<Expr>, Error> {
+    let Some((&body, mut parameters)) = arguments.split_first() else {
         return Ok(None);
     };
-    let &[body, parameter] = arguments else {
-        return Ok(None);
+    let restriction = match parameters.split_last() {
+        Some((&last, rest)) if !matches!(ctx.view(last)?, NodeView::Symbol(_)) => {
+            parameters = rest;
+            Some(last)
+        }
+        _ => None,
     };
-    if !named("ImageSet") || body != parameter {
+    if parameters.is_empty() {
         return Ok(None);
     }
-    let NodeView::Symbol(parameter) = ctx.view(parameter)? else {
+    let Some(coordinates) = coordinates(ctx, body, variables.len())? else {
         return Ok(None);
     };
-    let domain = match ctx.symbol_definition(parameter)?.domain {
-        Some(domain) => domain,
-        None if !assume_real => return Ok(Some(ctx.construct_builtin(F::True, &[])?)),
-        None => return Ok(None),
-    };
+    let mut replacements = Vec::with_capacity(parameters.len());
+    let mut domains = Vec::with_capacity(parameters.len());
+    for &parameter in parameters {
+        let NodeView::Symbol(id) = ctx.view(parameter)? else {
+            return Ok(None);
+        };
+        let Some(index) = coordinates.iter().position(|&part| part == parameter) else {
+            return Ok(None);
+        };
+        replacements.push((parameter, variables[index]));
+        domains.push(ctx.symbol_definition(id)?.domain);
+    }
+    // Refuse any free unknown that is not a parameter of this image.
+    // Otherwise replacing parameters by the result coordinates could
+    // inadvertently identify two independent quantities.
+    for e in coordinates
+        .iter()
+        .copied()
+        .chain(domains.iter().flatten().copied())
+        .chain(restriction)
+    {
+        if ctx
+            .free_symbols(e, Default::default())?
+            .iter()
+            .any(|s| variables.contains(s) && !parameters.contains(s))
+        {
+            return Ok(None);
+        }
+    }
+    let replace = |e| ctx.substitute(e, &replacements, Default::default());
+    let mut parts = Vec::new();
+    for (&part, &variable) in coordinates.iter().zip(variables) {
+        let value = replace(part)?;
+        if value != variable {
+            parts.push(ctx.construct_builtin(F::Equal, &[variable, value])?);
+        }
+    }
+    for (&(_, x), domain) in replacements.iter().zip(domains) {
+        let Some(domain) = domain else {
+            if assume_real {
+                return Ok(None);
+            }
+            continue;
+        };
+        let Some(test) = domain_predicate(ctx, x, replace(domain)?, assume_real)? else {
+            return Ok(None);
+        };
+        parts.push(test);
+    }
+    if let Some(test) = restriction {
+        parts.push(replace(test)?);
+    }
+    combine(ctx, F::And, &parts).map(Some)
+}
+
+fn domain_predicate(
+    ctx: &Ctx<'_>,
+    x: Expr,
+    domain: Expr,
+    assume_real: bool,
+) -> Result<Option<Expr>, Error> {
     let NodeView::Call {
         function,
         arguments,
@@ -104,6 +179,13 @@ fn set_predicate(
         return Ok(None);
     }
     let mut parts = Vec::new();
+    if !assume_real {
+        let Some(reals) = ctx.registry().function("Reals") else {
+            return Ok(None);
+        };
+        let reals = ctx.construct(reals, &[])?;
+        parts.push(ctx.construct_builtin(F::Element, &[x, reals])?);
+    }
     for (a, b, endpoint, unbounded, open) in [
         (left, x, left, F::NegativeInfinity, open_left),
         (x, right, right, F::Infinity, open_right),
@@ -123,9 +205,9 @@ fn set_predicate(
     combine(ctx, F::And, &parts).map(Some)
 }
 
-fn tuple_predicate(ctx: &Ctx<'_>, point: Expr, variables: &[Expr]) -> Result<Option<Expr>, Error> {
-    if let [x] = variables {
-        return Ok(Some(ctx.construct_builtin(F::Equal, &[*x, point])?));
+fn coordinates(ctx: &Ctx<'_>, point: Expr, arity: usize) -> Result<Option<Vec<Expr>>, Error> {
+    if arity == 1 {
+        return Ok(Some(vec![point]));
     }
     let NodeView::Call {
         function,
@@ -134,12 +216,19 @@ fn tuple_predicate(ctx: &Ctx<'_>, point: Expr, variables: &[Expr]) -> Result<Opt
     else {
         return Ok(None);
     };
-    if function != F::Tuple.id() || arguments.len() != variables.len() {
+    if function != F::Tuple.id() || arguments.len() != arity {
         return Ok(None);
     }
+    Ok(Some(arguments.to_vec()))
+}
+
+fn tuple_predicate(ctx: &Ctx<'_>, point: Expr, variables: &[Expr]) -> Result<Option<Expr>, Error> {
+    let Some(values) = coordinates(ctx, point, variables.len())? else {
+        return Ok(None);
+    };
     let tests = variables
         .iter()
-        .zip(arguments)
+        .zip(&values)
         .map(|(&x, &value)| ctx.construct_builtin(F::Equal, &[x, value]))
         .collect::<Result<Vec<_>, _>>()?;
     combine(ctx, F::And, &tests).map(Some)
@@ -156,17 +245,22 @@ pub(super) fn case_predicate(
         return Ok(None);
     }
     let cases = ctx.solution_cases(solution, SolutionCasesOptions::default())?;
-    if cases.len() <= 1 {
-        return Ok(None);
-    }
     let mut tests = Vec::with_capacity(cases.len());
     let mut conditions = Vec::with_capacity(cases.len());
     let mut excluded = Vec::with_capacity(cases.len());
-    for case in cases {
+    for case in &cases {
         let [condition, branch] = case.as_slice() else {
             return Ok(None);
         };
         let set = ctx.force(ctx.solution_set(*branch, SolutionSetOptions::default())?)?;
+        // Keep using the finite point-set path for ordinary single-case
+        // answers. The relation path adds graph and conditional coverage.
+        if cases.len() == 1
+            && matches!(ctx.view(set)?, NodeView::Call { function, .. }
+                if ctx.registry().function("FiniteSet") == Some(function))
+        {
+            return Ok(None);
+        }
         let Some(membership) = set_predicate(ctx, set, variables, false)? else {
             return Ok(None);
         };

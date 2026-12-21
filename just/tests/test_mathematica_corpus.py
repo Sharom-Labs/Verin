@@ -167,6 +167,9 @@ class CorpusTests(unittest.TestCase):
         engine['case_coverage'] = 'Condition.true.assume(vc61.not_equal_to(0))'
         with self.assertRaises(ConditionalAnswer):
             comparison(expr, request, answer, json.dumps(engine))
+        engine.update(case_coverage='True', case_solution='vc78.equal_to(_0)')
+        with self.assertRaisesRegex(IncompleteAnswer, 'unbound symbol'):
+            comparison(expr, request, answer, json.dumps(engine))
 
     def test_reduce_compares_finite_tuples_as_a_predicate(self):
         expr = candidate('Reduce[{x==y,y==3}, {y,x}, Reals]')

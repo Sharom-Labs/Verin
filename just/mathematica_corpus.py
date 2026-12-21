@@ -314,6 +314,10 @@ def comparison(expr, request, reference_text, engine_text):
                  f'{compare_points}, Indeterminate]]]')
     elif expr.name == 'Reduce':
         scope = request.get('comparison_symbols', variables)
+        if predicate:
+            free = set(re.findall(r'Global`([A-Za-z][A-Za-z0-9]*)', c + (case_coverage or '')))
+            if free - set(scope) - {'verinIndexedRoot', 'verinRootVariable'}:
+                raise IncompleteAnswer('solution predicate contains an unbound symbol')
         variables = ['Global`' + name for name in variables]
         unknowns = '{' + ','.join(variables) + '}'
         symbols = '{' + ','.join('Global`' + name for name in scope) + '}'
