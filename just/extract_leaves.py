@@ -162,14 +162,15 @@ def partition(root, output, manifest, external, text):
 def publish(root, expected, existing_leaves, *, check):
     """Compare both contents and inventory, or update only the files that changed."""
     stale = sorted(set(existing_leaves) - expected.keys())
-    changed = [path for path, text in expected.items()
-               if not (root / path).is_file() or (root / path).read_text(encoding='utf-8') != text]
+    expected_bytes = {path: text.encode('utf-8') for path, text in expected.items()}
+    changed = [path for path, data in expected_bytes.items()
+               if not (root / path).is_file() or (root / path).read_bytes() != data]
     if check:
         return [*changed, *stale]
     for path in changed:
         target = root / path
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(expected[path], encoding='utf-8', newline='\n')
+        target.write_bytes(expected_bytes[path])
     for path in stale:
         (root / path).unlink()
     return []
