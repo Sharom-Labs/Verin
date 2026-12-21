@@ -32,7 +32,14 @@ pub(super) fn denest(
     let Some(&[base, exponent]) = arguments_of(ctx, node, B::Power.id())? else {
         return Ok(None);
     };
-    let Some((a, b, c)) = surd(ctx, base)? else {
+    let simple = match surd(ctx, base)? {
+        Some(form) => Some(form),
+        None => match expand_radical_products(ctx, base, exponent)? {
+            Some(expanded) => surd(ctx, expanded)?,
+            None => None,
+        },
+    };
+    let Some((a, b, c)) = simple else {
         return match arguments_of(ctx, base, B::Add.id())? {
             Some(terms @ [_, _, _, _]) => denest_three_radicals(tools, node, terms, exponent),
             Some(terms) => factor_positive_sum(tools, node, terms, exponent),
@@ -71,6 +78,87 @@ pub(super) fn denest(
             &["Verin.Rules.simplifyRadicalPositiveSquare"],
         )],
     )
+}
+
+/// Limit distributivity inside roots to a small sum of products of
+/// closed surds. Do not expand a generic symbolic radicand to look for a
+/// denesting candidate.
+fn expand_radical_products(ctx: &Ctx<'_>, base: Expr, half: Expr) -> Result<Option<Expr>, Error> {
+    let Some(terms) = arguments_of(ctx, base, B::Add.id())? else {
+        return Ok(None);
+    };
+    if terms.len() > 8 {
+        return Ok(None);
+    }
+    let mut had_sum = false;
+    let mut expanded = Vec::new();
+    for &term in terms {
+        let factors = factor_slice(ctx, &term)?;
+        if factors.len() > 6 {
+            return Ok(None);
+        }
+        let mut choices = Vec::new();
+        for factor in factors {
+            let parts = match ctx.view(*factor)? {
+                NodeView::Call {
+                    function,
+                    arguments,
+                } if function == B::Add.id() => {
+                    had_sum = true;
+                    arguments
+                }
+                _ => std::slice::from_ref(factor),
+            };
+            if parts.len() > 4 {
+                return Ok(None);
+            }
+            for &part in parts {
+                let factors = factor_slice(ctx, &part)?;
+                if factors.len() > 2 {
+                    return Ok(None);
+                }
+                for &f in factors {
+                    if crate::rewrite::is_number(ctx, f)? {
+                        continue;
+                    }
+                    let (radicand, exp) = power_parts(ctx, f)?;
+                    if exp != Some(half)
+                        || !crate::rewrite::is_number(ctx, radicand)?
+                        || !sign(ctx, radicand)?.positive
+                    {
+                        return Ok(None);
+                    }
+                }
+            }
+            choices.push(parts);
+        }
+        if !choices.iter().any(|parts| parts.len() > 1) {
+            expanded.push(term);
+            continue;
+        }
+        let mut term = vec![integer(ctx, 1)?];
+        for parts in choices {
+            if term.len().saturating_mul(parts.len()) > 16 {
+                return Ok(None);
+            }
+            let mut next = Vec::new();
+            for &x in &term {
+                for &y in parts {
+                    next.push(ctx.multiply(x, y)?);
+                }
+            }
+            term = next;
+        }
+        expanded.extend(term);
+        if expanded.len() > 24 {
+            return Ok(None);
+        }
+    }
+    if had_sum {
+        Ok(Some(sum(ctx, &expanded)?))
+    } else {
+        Ok(None)
+    }
 }
 
 /// Look for `(sqrt(A) + sqrt(B))²` in a rational constant plus three

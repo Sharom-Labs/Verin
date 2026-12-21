@@ -602,3 +602,20 @@ fn proportional_positive_binomials_contract_under_a_product_of_square_roots() {
         Ok(())
     });
 }
+
+#[test]
+fn a_factored_closed_radicand_can_denest_without_a_search() {
+    with_ctx(|ctx| {
+        let input = parse(
+            ctx,
+            "sqrt(64*sqrt(3) + (1 + sqrt(3))*(36 + 20*sqrt(3)) + 112)",
+        );
+        let expected = parse(ctx, "10 + 6*sqrt(3)");
+        let options = SimplifyOptions {
+            checked: true,
+            ..Default::default()
+        };
+        assert_eq!(ctx.simplify(input, options)?, expected);
+        Ok(())
+    });
+}

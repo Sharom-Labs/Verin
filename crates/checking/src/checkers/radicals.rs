@@ -57,7 +57,37 @@ pub(super) fn identity(ctx: &Ctx<'_>, input: Expr, output: &[Expr]) -> Result<bo
         return Ok(false);
     }
     let cross = ctx.construct_builtin(B::Multiply, &[two, *a, *b])?;
-    Ok(ctx.construct_builtin(B::Add, &[aa, bb, cross])? == *radicand)
+    let square = ctx.construct_builtin(B::Add, &[aa, bb, cross])?;
+    // The proposal may have distributed the original closed radicand.
+    // Check the squared candidate against the original, not against the
+    // producer's expanded expression. The sign check above is essential.
+    Ok(square == *radicand
+        || (closed_surd_arithmetic(ctx, *radicand, &mut 64)?
+            && super::polynomial::same_rational_function(ctx, *radicand, square)?))
+}
+
+/// Total arithmetic of closed, real surds. No division or symbolic
+/// functions may disappear when using a value-only polynomial identity.
+fn closed_surd_arithmetic(ctx: &Ctx<'_>, e: Expr, left: &mut u32) -> Result<bool, Error> {
+    let Some(remaining) = left.checked_sub(1) else {
+        return Ok(false);
+    };
+    *left = remaining;
+    if let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(e)?
+        && (function == B::Add.id() || function == B::Multiply.id())
+    {
+        for &arg in arguments {
+            if !closed_surd_arithmetic(ctx, arg, left)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    } else {
+        closed_surd_term(ctx, e)
+    }
 }
 
 /// For a positive binomial `a + sqrt(b)`, square both sides after
