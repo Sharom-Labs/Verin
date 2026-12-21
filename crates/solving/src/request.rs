@@ -354,14 +354,27 @@ pub(crate) fn prepare(
         input.guards = parameters;
         let mut coeffs = vec![];
         for &form in &input.forms {
-            let (num, den) = polynomial::fraction(ctx, form)?;
-            let Some(q) = polynomial::read(ctx, den, &[*x])? else {
+            let fraction = polynomial::fraction(ctx, form)?;
+            // Decline unless the newly exposed restrictions only remove
+            // finitely many values of the bound variable.
+            for &guard in &fraction.guards {
+                let Some(&[l, r]) = build::builtin_arguments(ctx, guard, F::NotEqual)? else {
+                    return Ok(true);
+                };
+                let Some(p) = polynomial::read(ctx, build::subtract(ctx, l, r)?, &[*x])? else {
+                    return Ok(true);
+                };
+                if p.terms.is_empty() || !p.is_rational(ctx)? {
+                    return Ok(true);
+                }
+            }
+            let Some(q) = polynomial::read(ctx, fraction.denominator, &[*x])? else {
                 return Ok(true);
             };
             if q.terms.is_empty() || !q.is_rational(ctx)? {
                 return Ok(true);
             }
-            let Some(p) = polynomial::read(ctx, num, &[*x])? else {
+            let Some(p) = polynomial::read(ctx, fraction.numerator, &[*x])? else {
                 return Ok(true);
             };
             coeffs.extend(p.terms.into_iter().map(|(_, c)| c));

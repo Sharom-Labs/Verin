@@ -425,8 +425,13 @@ impl Solver<'_, '_> {
                 result.push(form);
                 continue;
             }
-            let (numerator, denominator) = polynomial::fraction(ctx, form)?;
-            if mentions(ctx, denominator, unknowns)?
+            let polynomial::Fraction {
+                numerator,
+                denominator,
+                guards,
+            } = polynomial::fraction(ctx, form)?;
+            if !guards.is_empty()
+                || mentions(ctx, denominator, unknowns)?
                 || build::rational_value(ctx, denominator)?.is_some()
             {
                 result.push(form);
