@@ -164,12 +164,12 @@ impl IntegerPolynomial {
         run.check()?;
         let mut first = None;
         // Below the small-field GCD's word-accumulation limit, a
-        // degree-preserving square-free image is cheaper than a large-prime
-        // integer GCD. Factorization can also reuse the successful image.
-        let early_layer = if self
-            .degree()
-            .is_some_and(|degree| (2..4096).contains(&degree))
-        {
+        // degree-preserving square-free image can avoid a large-prime GCD.
+        // Keep the small-input path for x-divisible inputs, where testing
+        // several images costs more than ordinary square-free splitting.
+        let early_layer = if self.degree().is_some_and(|degree| {
+            (2..4096).contains(&degree) && (degree > 64 || !self.coefficient(0).is_zero())
+        }) {
             let mut content = self.content(run)?;
             if self.leading_coefficient().is_negative() {
                 content = content.negate();
