@@ -91,17 +91,17 @@ fn includes(target: &Obstruction, sources: &[&Pair], run: &Run) -> Result<bool, 
     if sources.is_empty() {
         return Ok(false);
     }
-    if let [q] = sources {
-        if target.exponent <= 4 || q.real.term_count() + q.imaginary.term_count() <= 2 {
-            return super::identity::vanish_together(
-                std::slice::from_ref(target),
-                &[Obstruction {
-                    polynomial: (*q).clone(),
-                    exponent: 1,
-                }],
-                run,
-            );
-        }
+    if let [q] = sources
+        && (target.exponent <= 4 || q.real.term_count() + q.imaginary.term_count() <= 2)
+    {
+        return super::identity::vanish_together(
+            std::slice::from_ref(target),
+            &[Obstruction {
+                polynomial: (*q).clone(),
+                exponent: 1,
+            }],
+            run,
+        );
     }
     power_divisible(p, sources, target.exponent, run)
 }
