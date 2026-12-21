@@ -46,22 +46,28 @@ fn wide_inverse_functions_enclose_independent_series_bounds() {
         let bits = 17_000;
         let fine = bits + 80;
         let exponent = -(fine as i64);
-        let (angle, angle_error) = odd_series(511, 1024, true, fine, ctx.run());
         let arctan = ctx.registry().function("arctan").unwrap();
-        for sign in [-1, 1] {
-            let point = Region::exact(ctx, &rational(ctx, sign * 511, 1024), &rational(ctx, 0, 1));
-            let value = if sign < 0 {
-                angle.negate()
-            } else {
-                angle.clone()
-            };
-            let centre = Dyadic::from_parts(value, exponent).unwrap();
+        for (p, q) in [(511, 1024), (63, 128)] {
+            let (angle, angle_error) = odd_series(p, q, true, fine, ctx.run());
             let radius = Dyadic::from_parts(Integer::from_u64(angle_error), exponent).unwrap();
-            contains(
-                &Ball::new(centre, &radius)?,
-                &enclose(ctx, arctan, &[point], bits)?,
-                bits,
-            );
+            for sign in [-1, 1] {
+                let point = Region::exact(
+                    ctx,
+                    &rational(ctx, sign * p as i64, q as i64),
+                    &rational(ctx, 0, 1),
+                );
+                let value = if sign < 0 {
+                    angle.negate()
+                } else {
+                    angle.clone()
+                };
+                let centre = Dyadic::from_parts(value, exponent).unwrap();
+                contains(
+                    &Ball::new(centre, &radius)?,
+                    &enclose(ctx, arctan, &[point], bits)?,
+                    bits,
+                );
+            }
         }
         // log(y) = 2 atanh((y - 1)/(y + 1)), with y on both sides of one.
         let log = ctx.registry().function("log").unwrap();

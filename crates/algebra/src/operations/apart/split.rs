@@ -72,10 +72,20 @@ pub(super) fn proper(
     }
     // A non-monic q contributes its leading coefficient to each q'(r).
     let mut reciprocals = Vec::with_capacity(roots.len());
-    if roots.iter().all(|r| r.denominator() == &Integer::ONE) {
+    if let Some((step_scale, weights)) = progression_weights(ctx, &roots)? {
+        let leading = scale.multiply(&step_scale, run)?;
+        for weight in weights {
+            reciprocals.push(
+                leading
+                    .multiply(&Rational::from_integer(weight), run)?
+                    .reciprocal()?,
+            );
+        }
+    } else if roots.iter().all(|r| r.denominator() == &Integer::ONE) {
         let roots = roots.iter().map(Rational::numerator).collect::<Vec<_>>();
         let mut weights = vec![Integer::ONE; roots.len()];
         for (i, r) in roots.iter().enumerate() {
+            ctx.check()?;
             for j in i + 1..roots.len() {
                 let diff = r.subtract(roots[j]);
                 if diff.is_zero() {
@@ -122,4 +132,58 @@ pub(super) fn proper(
         }
     }
     Ok(Some((sum(ctx, &terms)?, guards)))
+}
+
+/// For sorted roots r_i = a + i*h, the monic denominator derivative at
+/// root i is h^m * (-1)^(m-i) * i! * (m-i)!, where m is the last index.
+/// Consecutive derivatives differ by the exact ratio -(i+1)/(m-i).
+/// Return the common scale separately: the recurrence only updates the
+/// integer factorial part, even when the spacing is a nonintegral rational.
+fn progression_weights(
+    ctx: &Ctx<'_>,
+    roots: &[Rational],
+) -> Result<Option<(Rational, Vec<Integer>)>, Error> {
+    if roots.len() < 2 {
+        return Ok(None);
+    }
+    let last = roots.len() - 1;
+    let Ok(exponent) = i64::try_from(last) else {
+        return Ok(None);
+    };
+    let mut order: Vec<_> = (0..roots.len()).collect();
+    order.sort_unstable_by_key(|&i| &roots[i]);
+    let run = ctx.run();
+    let step = roots[order[1]].subtract(&roots[order[0]], run)?;
+    if step.is_zero() {
+        return Ok(None);
+    }
+    for pair in order.windows(2) {
+        ctx.check()?;
+        if roots[pair[1]].subtract(&roots[pair[0]], run)? != step {
+            return Ok(None);
+        }
+    }
+    let step_scale = step.power(exponent, run)?;
+    let mut weight = Integer::ONE;
+    for k in 2..=last {
+        ctx.check()?;
+        weight = weight.multiply(&Integer::from_u64(k as u64), run)?;
+    }
+    if !last.is_multiple_of(2) {
+        weight = weight.negate();
+    }
+    let mut weights = vec![Integer::ZERO; roots.len()];
+    for (i, &index) in order[..last].iter().enumerate() {
+        ctx.check()?;
+        let (next, rest) = weight
+            .multiply(&Integer::from_u64((i + 1) as u64), run)?
+            .divide_floor(&Integer::from_u64((last - i) as u64), run)?;
+        if !rest.is_zero() {
+            return Ok(None);
+        }
+        weights[index] = weight;
+        weight = next.negate();
+    }
+    weights[order[last]] = weight;
+    Ok(Some((step_scale, weights)))
 }

@@ -65,6 +65,9 @@ fn point(m: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
             Ok(result)
         };
     }
+    if precision >= super::dyadic_series::BURST_THRESHOLD && size <= 2 {
+        return direct_burst(m, size.max(0) as u64, precision, run);
+    }
     let (scale, halvings) = parameters(size, precision);
     if scale > 1 << 20 || halvings > scale {
         return Err(ArithmeticError::NotDetermined);
@@ -99,6 +102,35 @@ fn point(m: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
         Dyadic::from_parts(value, exponent)?,
         &Dyadic::from_parts(error, exponent)?,
     )
+}
+
+/// A few dyadic halvings suffice on bounded arguments, without a cold
+/// logarithm-of-two computation. Use the common fixed-grid error proof
+/// for the reconstruction; negative arguments needing squaring use exp(-x).
+fn direct_burst(m: &Dyadic, halvings: u64, precision: u64, run: &Run) -> Result<Ball> {
+    let scale = precision + super::balls::GUARD + 6;
+    let negative = m.is_negative() && halvings != 0;
+    let reduced = from_dyadic(m, scale - halvings);
+    let reduced = if negative { reduced.negate() } else { reduced };
+    let (value, error) = burst(&reduced, scale, run)?;
+    // Truncating the argument on [-1,1] adds <3 cells to the value.
+    let units = error + 3;
+    let exponent = -(scale as i64);
+    if halvings == 0 {
+        return super::fixed::to_ball(value, units, exponent);
+    }
+    // The reconstruction here starts at exp(u) >= 1. Convert the
+    // relative error to absolute using exp(|m|) < exp(4) < 2^6.
+    let (value, relative) = reconstruct(value, units, scale, halvings, run)?;
+    let ball = Ball::new(
+        Dyadic::from_parts(value, exponent)?,
+        &Dyadic::from_parts(relative.shift_left(6), exponent)?,
+    )?;
+    if negative {
+        super::fast_quotient::divide_ball(&one(), &ball, precision + super::balls::GUARD, run)
+    } else {
+        Ok(ball)
+    }
 }
 
 /// Evaluate exp of a full-width reduced argument by multiplying the
