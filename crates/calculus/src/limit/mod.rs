@@ -263,7 +263,7 @@ fn at_positive_infinity(
     let f = exponentials(ctx, f, y)?;
     let omega = gruntz::positive_symbol(ctx, 1)?;
     let mut method = gruntz::Gruntz::new(ctx, y, omega)?;
-    if let Some(amplitude) = bounded::amplitude(ctx, f, y)?
+    if let Some(amplitude) = attempt(bounded::amplitude(ctx, f, y))?.flatten()
         && let Some(Outcome::Value(value)) = soften(method.limit(amplitude))?
         && matches!(ctx.view(value)?, NodeView::Integer(n) if n.is_zero())
     {
