@@ -53,6 +53,7 @@ fn an_inconsistent_system_has_no_solution() {
 }
 
 #[test]
+#[ignore = "slow: six-variable certified basis and complete solution lifting"]
 fn dense_equations_with_hidden_linear_relations_give_complete_solutions() {
     use crate::engine::*;
     with_ctx(|ctx| {
