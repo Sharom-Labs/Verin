@@ -47,6 +47,10 @@ fn wide_integer_products_and_floor_division_agree_with_the_portable_backend() {
                 (q.clone(), r.clone()),
                 dividend.divide_floor(&b, &portable).unwrap()
             );
+            assert_eq!(
+                dividend.divide_floor_wide(&b, &native).unwrap(),
+                (q.clone(), r.clone())
+            );
             assert_eq!(q.multiply(&b, &portable).unwrap().add(&r), *dividend);
             assert!(r.abs() < b.abs());
             assert!(r.is_zero() || r.is_negative() == b.is_negative());
