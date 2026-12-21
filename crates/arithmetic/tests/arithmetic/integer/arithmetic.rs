@@ -125,6 +125,46 @@ fn fused_integer_products_preserve_signed_sums() {
 }
 
 #[test]
+fn fused_products_use_the_spare_word_for_carries_and_sign() {
+    let m = Integer::ONE.shift_left(23 * 64);
+    let n = Integer::ONE.shift_left(24 * 64);
+    let a = m.subtract(&Integer::ONE);
+    let b = n.subtract(&Integer::ONE);
+    // Both inputs have every magnitude word set. The exact sum needs
+    // one more word than either product, for either overall sign.
+    let twice_product = Integer::ONE
+        .shift_left(47 * 64)
+        .subtract(&m)
+        .subtract(&n)
+        .add(&Integer::ONE)
+        .shift_left(1);
+    for (a_signed, expected) in [
+        (a.clone(), twice_product.clone()),
+        (a.negate(), twice_product.negate()),
+    ] {
+        assert_eq!(
+            a_signed.try_sum_products(Some(&b), &a_signed, &b),
+            Some(expected)
+        );
+    }
+    // Opposite signs at the cap: full-width borrow to -1, and the reverse
+    // order gives +1. Equality must canonicalize to ordinary zero.
+    let prev = a.subtract(&Integer::ONE);
+    assert_eq!(
+        m.try_sum_products(Some(&prev), &a.negate(), &a),
+        Some(integer(-1))
+    );
+    assert_eq!(
+        a.try_sum_products(Some(&a), &m.negate(), &prev),
+        Some(Integer::ONE)
+    );
+    assert_eq!(
+        a.try_sum_products(Some(&b), &b.negate(), &a),
+        Some(Integer::ZERO)
+    );
+}
+
+#[test]
 fn big_results_shrink_back_to_small() {
     let run = run();
     let big = integer(1 << 70);
@@ -399,6 +439,10 @@ fn big_multiply_stops_when_the_time_limit_has_passed() {
     assert!(matches!(interrupt.kind, InterruptKind::TimeLimit { .. }));
     let interrupt = a.multiply_wide(&b, &expired_run()).unwrap_err();
     assert!(matches!(interrupt.kind, InterruptKind::TimeLimit { .. }));
+    let interrupt = a
+        .multiply_wide_high(&b, 64 * 1999, &expired_run())
+        .unwrap_err();
+    assert!(matches!(interrupt.kind, InterruptKind::TimeLimit { .. }));
     // Schoolbook-sized operands stop too.
     let c = generator.integer_of_length(20);
     let interrupt = a.multiply(&c, &expired_run()).unwrap_err();
@@ -422,12 +466,18 @@ fn big_division_stops_when_the_time_limit_has_passed() {
     let mut generator = Generator::new(19);
     let a = generator.integer_of_length(400);
     let b = generator.integer_of_length(200);
-    let error = a.divide_floor(&b, &expired_run()).unwrap_err();
-    assert!(matches!(
-        error,
-        ArithmeticError::Interrupted(ref interrupt)
-            if matches!(interrupt.kind, InterruptKind::TimeLimit { .. })
-    ));
+    for error in [
+        a.divide_floor(&b, &expired_run()).unwrap_err(),
+        a.abs()
+            .divide_floor_wide(&b.abs(), &expired_run())
+            .unwrap_err(),
+    ] {
+        assert!(matches!(
+            error,
+            ArithmeticError::Interrupted(ref interrupt)
+                if matches!(interrupt.kind, InterruptKind::TimeLimit { .. })
+        ));
+    }
 }
 
 #[test]
@@ -535,4 +585,43 @@ fn wide_dense_and_sparse_products_preserve_exact_carries() {
         dense.multiply_wide(&dense, &run).unwrap(),
         dense.multiply(&dense, &run).unwrap()
     );
+}
+
+#[test]
+fn wide_scaled_products_are_directed_and_within_two_grid_units() {
+    let mut generator = Generator::new(10);
+    let run = run();
+    for (len_a, len_b, shift) in [
+        (100, 98, 6208),
+        (301, 298, 64 * 297 + 63),
+        (512, 920, 64 * 510 + 7),
+    ] {
+        let a = from_limbs(
+            false,
+            &(0..len_a).map(|_| generator.next_u64()).collect::<Vec<_>>(),
+        );
+        let b = from_limbs(
+            true,
+            &(0..len_b).map(|_| generator.next_u64()).collect::<Vec<_>>(),
+        );
+        let exact = a.multiply(&b, &run).unwrap().abs();
+        let estimate = a.multiply_wide_high(&b, shift, &run).unwrap();
+        assert!(estimate.is_negative());
+        let scaled = estimate.abs().shift_left(shift);
+        assert!(scaled <= exact && exact < scaled.add(&Integer::ONE.shift_left(shift + 1)));
+    }
+}
+
+#[test]
+fn wide_floor_division_recovers_block_quotients_and_remainders() {
+    let run = run();
+    for width in [128, 131, 254] {
+        let block = Integer::ONE.shift_left(64 * width);
+        // Both the normalization shift and an almost-full high digit matter.
+        let d = block.shift_right_toward_zero(7).add(&Integer::from_u64(7));
+        let q = block.subtract(&Integer::ONE);
+        let r = d.subtract(&Integer::ONE);
+        let x = d.multiply(&q, &run).unwrap().add(&r);
+        assert_eq!(x.divide_floor_wide(&d, &run).unwrap(), (q, r));
+    }
 }

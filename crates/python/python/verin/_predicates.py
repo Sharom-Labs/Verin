@@ -2,6 +2,8 @@
 
 from functools import update_wrapper
 
+from verin import _verin
+
 from verin.errors import UsageError
 
 
@@ -27,6 +29,19 @@ class _WithLazy:
     def __init__(self, eager):
         update_wrapper(self, eager)
         self._eager = eager
+
+    @classmethod
+    def deferred_by_default(cls, function):
+        # Both forms publish the same deferred invocation. Keep one function
+        # object and expose it under both names.
+        return cls(function)._deferred(function)
+
+    @classmethod
+    def unary_deferred(cls, name):
+        """A default-deferred unary operation can bind its native entry directly."""
+        def decorate(function):
+            return _verin._unary_deferred(name, function)
+        return decorate
 
     def _deferred(self, lazy):
         self.lazy = lazy
@@ -66,4 +81,7 @@ class _BoundWithLazy:
         return getattr(self.__wrapped__, name)
 
     def __call__(self, *args, **kwargs):
-        return self._operation._eager(self._instance, *args, **kwargs)
+        eager = self._operation._eager
+        if not args and not kwargs:
+            return eager(self._instance)
+        return eager(self._instance, *args, **kwargs)

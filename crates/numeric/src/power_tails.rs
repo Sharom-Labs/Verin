@@ -3,8 +3,8 @@
 //! computations are exact rationals until construction of the output ball.
 
 use verin_arithmetic::{Ball, Dyadic, Integer, Rational, Rounding};
-use verin_calculus::InversePower;
 use verin_checking::checkers::{ClosedEvaluation, RealComponent};
+use verin_discrete::InversePower;
 use verin_kernel::{Ctx, Error};
 
 fn integer(n: i64) -> Rational {

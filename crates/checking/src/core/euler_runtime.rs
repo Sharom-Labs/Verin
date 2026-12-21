@@ -15,6 +15,12 @@ use super::reading::{Fraction, Restrictions};
 
 type Checked<T> = Result<T, ArithmeticError>;
 
+/// Read the numerator only, after the caller has independently matched
+/// every possible pole. Do not expand a product of domain obstructions.
+pub(crate) fn numerator(width: usize, d: &Gaussian, e: &Term, run: &Run) -> Checked<Pair> {
+    Ok(euler::read(&Ring(width), d, e, run)?.f.numerator)
+}
+
 pub(crate) fn proves(width: usize, d: &Gaussian, l: &Side, r: &Side, run: &Run) -> Checked<bool> {
     if d.is_zero() {
         return Ok(false);

@@ -2,10 +2,12 @@
 //! the nonzero tests of the inverted subexpressions, and all other operations
 //! are total. In that case no Laurent-polynomial domain factoring is needed.
 
+use verin_arithmetic::{ArithmeticError, Rational};
 use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView};
+use verin_polynomials::{Monomial, MultivariateRationalPolynomial as Q, PolynomialError};
 
 use super::{
-    Coordinates, Gaussian, Input, MAX_DEPTH, MAX_NODES, Side, euler, finite_symbol, reading,
+    Coordinates, Gaussian, Input, MAX_DEPTH, MAX_NODES, euler_runtime, finite_symbol, reading,
 };
 
 /// `None` means the syntactic domain proof could not be used. Leave it to the
@@ -29,18 +31,24 @@ pub(super) fn shortcut(ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<Optio
     }
     let mut coordinates = Coordinates::new(ctx);
     coordinates.composite_angles = true;
+    coordinates.quadratics = Some(Vec::new());
     let Some(left) = coordinates.lower(ctx, Input::Expr(input), 0)? else {
         return Ok(None);
     };
     if !coordinates.waves {
         return Ok(None);
     }
-    let right = Side::Value(super::Term::Constant(Gaussian::from_i64(0)));
     let width = 3 * (coordinates.symbols.len() + 1);
     let d = Gaussian::from_i64(coordinates.denominator);
-    match euler::agrees(width, &d, &left, &right, ctx.run()) {
+    let check = || -> Result<bool, ArithmeticError> {
+        let p = euler_runtime::numerator(width, &d, &left, ctx.run())?;
+        let relations = coordinates.quadratics.unwrap_or_default();
+        Ok(reduces_to_zero(ctx, &p.real, &relations)?
+            && reduces_to_zero(ctx, &p.imaginary, &relations)?)
+    };
+    match check() {
         Ok(answer) => Ok(Some(answer)),
-        Err(verin_arithmetic::ArithmeticError::Interrupted(i)) => Err(i.into()),
+        Err(ArithmeticError::Interrupted(i)) => Err(i.into()),
         Err(_) => Ok(None),
     }
 }
@@ -64,11 +72,9 @@ fn denominators(
             arguments,
         } => {
             let args = if function == B::Power.id() {
-                if reading::is_imaginary_unit(ctx, arguments)? {
-                    return Ok(true);
-                }
                 let Some(n) = reading::integer_exponent(ctx, arguments)?.filter(|&n| n != 0) else {
-                    return Ok(false);
+                    return Ok(reading::is_imaginary_unit(ctx, arguments)?
+                        || quadratic(ctx, arguments)?.is_some());
                 };
                 let [base, _] = arguments else {
                     return Ok(false);
@@ -94,4 +100,68 @@ fn denominators(
         }
         _ => Ok(false),
     }
+}
+
+/// Introduce only the relation t²=q, true for the exact principal root of
+/// a positive rational q. No branch or algebraic independence is inferred.
+pub(super) fn quadratic(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<Rational>, Error> {
+    let [base, exponent] = arguments else {
+        return Ok(None);
+    };
+    if !matches!(ctx.view(*exponent)?, NodeView::Rational(q)
+        if q.numerator().to_i64() == Some(1) && q.denominator().to_i64() == Some(2))
+    {
+        return Ok(None);
+    }
+    Ok(match ctx.view(*base)? {
+        NodeView::Integer(n) if n.to_i64().is_some_and(|n| n > 0) => {
+            Some(Rational::from_integer(n.clone()))
+        }
+        NodeView::Rational(q)
+            if q.numerator().to_i64().is_some_and(|n| n > 0)
+                && q.denominator().to_i64().is_some() =>
+        {
+            Some(q.clone())
+        }
+        _ => None,
+    })
+}
+
+fn reduces_to_zero(
+    ctx: &Ctx<'_>,
+    p: &Q,
+    relations: &[(usize, Rational)],
+) -> Result<bool, ArithmeticError> {
+    if relations.is_empty() || p.is_zero() {
+        return Ok(p.is_zero());
+    }
+    let run = ctx.run();
+    let terms = p
+        .terms()
+        .iter()
+        .map(|(m, c)| {
+            run.check()?;
+            let mut exponents = m.exponents().to_vec();
+            let mut c = c.clone();
+            for (slot, q) in relations {
+                let exponent = &mut exponents[3 * *slot];
+                let power = *exponent / 2;
+                if power > 128 {
+                    return Err(PolynomialError::Undecided);
+                }
+                if power != 0 {
+                    c = c.multiply(&q.power(i64::from(power), run)?, run)?;
+                    *exponent %= 2;
+                }
+            }
+            Ok((Monomial::new(exponents), c))
+        })
+        .collect::<Result<Vec<_>, _>>();
+    terms
+        .and_then(|terms| Q::new(p.variable_count(), p.order(), terms, run))
+        .map(|p| p.is_zero())
+        .map_err(|e| match e {
+            PolynomialError::Interrupted(i) => ArithmeticError::Interrupted(i),
+            _ => ArithmeticError::NotDetermined,
+        })
 }

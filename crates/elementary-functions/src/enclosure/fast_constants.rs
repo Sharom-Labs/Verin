@@ -141,7 +141,7 @@ pub(super) fn short_odd_ratio(
 /// the common geometric ratio. Equal-size subtrees reuse the same power
 /// of q² instead of multiplying q² into every term ratio.
 struct ReciprocalOdd {
-    q_square: Integer,
+    q_square: u64,
     negative: bool,
     powers: std::collections::BTreeMap<u64, Integer>,
 }
@@ -151,15 +151,37 @@ impl ReciprocalOdd {
         use std::collections::btree_map::Entry;
         Ok(match self.powers.entry(length) {
             Entry::Occupied(entry) => entry.into_mut(),
-            Entry::Vacant(entry) => entry.insert(self.q_square.power(length as u32, run)?),
+            Entry::Vacant(entry) => {
+                entry.insert(Integer::from_u64(self.q_square).power(length as u32, run)?)
+            }
         })
     }
 
     /// On [a,b), sum (±1/q²)^(j-a)/(2j+1). Return a numerator,
     /// the product of the odd factors, and leave q^(2*(b-a-1)) implicit.
     fn split(&mut self, a: u64, b: u64, run: &Run) -> Result<(Integer, Integer)> {
-        if b - a == 1 {
-            return Ok((Integer::ONE, Integer::from_u64(2 * a + 1)));
+        let count = b - a;
+        let odd_bits = u64::from((2 * b - 1).ilog2() + 1);
+        let square_bits = u64::from(self.q_square.ilog2() + 1);
+        if count * odd_bits + (count - 1) * square_bits <= 125 {
+            // With D the product of the odd factors already visited, the
+            // scaled numerator's next term is ±D. Rescale the previous
+            // terms by (2j+1) q². The relative sum is bounded by 4/3,
+            // so the numerator and its intermediates fit in i128.
+            let mut numerator = 0i128;
+            let mut odd = 1i128;
+            let square = i128::from(self.q_square);
+            for j in a..b {
+                let factor = i128::from(2 * j + 1);
+                let term = if self.negative && !(j - a).is_multiple_of(2) {
+                    -odd
+                } else {
+                    odd
+                };
+                numerator = numerator * factor * square + term;
+                odd *= factor;
+            }
+            return Ok((Integer::from_i128(numerator), Integer::from_i128(odd)));
         }
         run.check()?;
         let mid = a + (b - a) / 2;
@@ -201,7 +223,7 @@ fn blocked_odd_ratio(
     let mut previous_width = 0;
     let ratio = |j| (signed_square * (2 * j + 1) as i64, (2 * j + 3) * q * q);
     let mut reciprocal = ReciprocalOdd {
-        q_square: Integer::from_u64(q * q),
+        q_square: q * q,
         negative: signed_square < 0,
         powers: Default::default(),
     };

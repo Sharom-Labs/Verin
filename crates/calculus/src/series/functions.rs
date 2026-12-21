@@ -16,7 +16,7 @@
 //! expansions at branch points (`arccos(1 - x)` at `0` is a Puiseux
 //! series in `√x`) come from the power rule's branch handling.
 
-use verin_kernel::{BuiltinFunction, Error, Expr, FunctionId, Integer, Rational};
+use verin_kernel::{BuiltinFunction, Error, Expr, FunctionId, Integer, NodeView, Rational};
 
 use super::coefficient::Coefficient;
 use super::expand::Expander;
@@ -215,8 +215,48 @@ impl Expander<'_, '_> {
         Ok(result.truncated_to(bound))
     }
 
+    /// The inverse branch through zero reverses its forward function in
+    /// a neighborhood of zero. This is a germ identity, not a global
+    /// simplification: for example arctan(tan(π + t)) is t, not π + t.
+    fn local_inverse(
+        &mut self,
+        named: Named,
+        argument: Expr,
+        bound: Bound,
+    ) -> Result<Option<Series>, Error> {
+        let NodeView::Call {
+            function,
+            arguments: [inner],
+        } = self.ctx.view(argument)?
+        else {
+            return Ok(None);
+        };
+        let matches = match named {
+            Named::Arctan => function == BuiltinFunction::Tan.id(),
+            Named::Arcsin => function == BuiltinFunction::Sin.id(),
+            Named::Arsinh => self.named.of(self.ctx, function) == Some(Named::Sinh),
+            Named::Artanh => self.named.of(self.ctx, function) == Some(Named::Tanh),
+            _ => false,
+        };
+        if !matches {
+            return Ok(None);
+        }
+        let germ = self.expand(*inner, Bound::new(0, 1))?;
+        let vanishes = germ.valuation().map_or(germ.order > 0, |v| v > 0);
+        if vanishes {
+            return self.expand(*inner, bound).map(Some);
+        }
+        Ok(None)
+    }
+
     /// `f(u) = f(u₀) + ∫ f′(u)·u′ dt` for the inverse functions.
     fn inverse(&mut self, named: Named, argument: Expr, bound: Bound) -> Result<Series, Error> {
+        // A short composition does not need a separate branch probe.
+        if bound.units(1) >= 16
+            && let Some(germ) = self.local_inverse(named, argument, bound)?
+        {
+            return Ok(germ);
+        }
         let name = named.name();
         // The integrand loses no precision beyond u′'s one order; probe for
         // u's leading behavior first.
@@ -235,19 +275,22 @@ impl Expander<'_, '_> {
         let integrand_bound = bound.plus_integer(-1);
         // The cut of f is where w ∈ (-∞, 0]; its value at the point decides
         // the guard, as for derivatives.
-        let g = match named {
+        let derivative = recurrences::derivative(&self.arithmetic, &u)?;
+        let integrand = match named {
             Named::Arcsin | Named::Arccos => {
                 self.cut_of_function(&one_minus_square, name)?;
                 let root = self.power_of_series(one_minus_square, &half, -1, 2, integrand_bound)?;
-                if named == Named::Arccos {
+                let root = if named == Named::Arccos {
                     root.negate(&self.arithmetic)?
                 } else {
                     root
-                }
+                };
+                Series::multiply(&self.arithmetic, &root, &derivative)?
             }
             Named::Arsinh => {
                 self.cut_of_function(&one_plus_square, name)?;
-                self.power_of_series(one_plus_square, &half, -1, 2, integrand_bound)?
+                let root = self.power_of_series(one_plus_square, &half, -1, 2, integrand_bound)?;
+                Series::multiply(&self.arithmetic, &root, &derivative)?
             }
             Named::Arctan | Named::Artanh => {
                 let w = if named == Named::Arctan {
@@ -264,7 +307,7 @@ impl Expander<'_, '_> {
                     ));
                 }
                 self.cut_of_function(&w, name)?;
-                recurrences::reciprocal(&self.arithmetic, &w, integrand_bound)?
+                self.quotient(&derivative, &w, integrand_bound)?
             }
             Named::Arcosh => {
                 let shifted = |c: i64, a: &super::coefficient::Arithmetic<'_, '_>| {
@@ -275,12 +318,11 @@ impl Expander<'_, '_> {
                 self.cut_of_function(&minus, name)?;
                 let first = self.power_of_series(plus, &half, -1, 2, integrand_bound)?;
                 let second = self.power_of_series(minus, &half, -1, 2, integrand_bound)?;
-                Series::multiply(&self.arithmetic, &first, &second)?
+                let root = Series::multiply(&self.arithmetic, &first, &second)?;
+                Series::multiply(&self.arithmetic, &root, &derivative)?
             }
             _ => unreachable!("inverse functions only"),
         };
-        let derivative = recurrences::derivative(&self.arithmetic, &u)?;
-        let integrand = Series::multiply(&self.arithmetic, &g, &derivative)?;
         let argument0 = self.arithmetic.to_expr(&u0)?;
         let constant = self
             .arithmetic

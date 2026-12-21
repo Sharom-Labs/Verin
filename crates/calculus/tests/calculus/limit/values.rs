@@ -78,3 +78,46 @@ fn a_symbolic_point_off_the_cut_is_a_condition() {
     );
     assert_eq!(limit("x**2", "a"), "a²");
 }
+
+#[test]
+fn a_wide_taylor_subtraction_keeps_the_first_uncancelled_term() {
+    let mut factorial = 1_u128;
+    let terms: Vec<_> = (0..24)
+        .map(|k| {
+            factorial *= k.max(1);
+            format!("x^{k}/{factorial}")
+        })
+        .collect();
+    super::with_ctx(|ctx| {
+        let input = format!("(exp(x) - ({}))/x^24", terms.join(" + "));
+        let answer = super::limit_in(ctx, &input, "0", LimitSide::Both)?;
+        assert_eq!(answer, super::parse(ctx, &format!("1/{}", factorial * 24)));
+        Ok(())
+    });
+}
+
+#[test]
+fn a_wide_geometric_subtraction_keeps_the_odd_term_on_the_left() {
+    let terms: Vec<_> = (0..65).map(|k| format!("x^{k}/{}", 1_u128 << k)).collect();
+    super::with_ctx(|ctx| {
+        let input = format!("(1/(1 - x/2) - ({}))/x^65", terms.join(" + "));
+        let answer = super::limit_in(ctx, &input, "0", LimitSide::Left)?;
+        assert_eq!(answer, super::parse(ctx, &format!("1/{}", 1_u128 << 65)));
+        Ok(())
+    });
+}
+
+#[test]
+fn real_oscillation_times_a_vanishing_amplitude() {
+    for (input, to) in [
+        ("sin(x)/x", "infinity"),
+        ("exp(-x)*sin(exp(x))", "infinity"),
+        ("exp(-x)*(sin(exp(x)) + cos(log(x))^2)", "infinity"),
+    ] {
+        assert_eq!(limit(input, to), "0", "{input}");
+    }
+    assert_eq!(real_limit("x*sin(1/x)", "0", LimitSide::Both), "0");
+    // These are not bounded, or the approach includes nonreal paths.
+    assert!(limit("tan(x)/x", "infinity").starts_with("limit("));
+    assert!(limit("x*sin(1/x)", "0").starts_with("limit("));
+}

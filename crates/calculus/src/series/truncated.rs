@@ -262,6 +262,53 @@ impl Series {
         .normalized())
     }
 
+    /// Accumulate a wide sum without copying the dense prefix for every
+    /// summand. Leading zeros are kept until the final normalization.
+    pub(crate) fn add_into(
+        &mut self,
+        arithmetic: &Arithmetic<'_, '_>,
+        mut other: Series,
+    ) -> Result<(), Error> {
+        if self.denominator != other.denominator {
+            *self = Self::add(arithmetic, self, &other)?;
+            return Ok(());
+        }
+        if self.start > other.start {
+            std::mem::swap(self, &mut other);
+        }
+        self.order = self.order.min(other.order);
+        self.logs = self.logs.max(other.logs);
+        self.coefficient_logs = self.coefficient_logs.max(other.coefficient_logs);
+        let mut length = other.coefficients.len();
+        if !self.is_exact() {
+            let known =
+                |start: i64| usize::try_from((self.order - start).max(0)).unwrap_or(usize::MAX);
+            self.coefficients.truncate(known(self.start));
+            length = length.min(known(other.start));
+        }
+        if length == 0 {
+            return Ok(());
+        }
+        let offset = (other.start - self.start) as usize;
+        if self.coefficients.len() < offset + length {
+            self.coefficients
+                .resize(offset + length, Coefficient::zero());
+        }
+        for (a, b) in self.coefficients[offset..offset + length]
+            .iter_mut()
+            .zip(other.coefficients)
+        {
+            if !b.is_zero() {
+                *a = if a.is_zero() {
+                    b
+                } else {
+                    arithmetic.add(a, &b)?
+                };
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn negate(&self, arithmetic: &Arithmetic<'_, '_>) -> Result<Series, Error> {
         let mut result = self.clone();
         for c in &mut result.coefficients {
@@ -346,6 +393,36 @@ impl Series {
                 coefficient_logs,
             }
             .normalized());
+        }
+        // With a single known coefficient in either factor, each output
+        // coefficient has at most one contribution. The order above still
+        // accounts for the first unknown coefficient of either factor.
+        if length >= 48 {
+            for (monomial, dense) in [(&a, &b), (&b, &a)] {
+                if let [Coefficient::Rational(unit)] = monomial.coefficients.as_slice()
+                    && unit.is_integer()
+                    && let Some(sign @ (-1 | 1)) = unit.numerator().to_i64()
+                {
+                    let known = &dense.coefficients[..length.min(dense.coefficients.len())];
+                    let coefficients = if sign == 1 {
+                        known.to_vec()
+                    } else {
+                        known
+                            .iter()
+                            .map(|c| arithmetic.negate(c))
+                            .collect::<Result<_, _>>()?
+                    };
+                    return Ok(Series {
+                        denominator: q,
+                        start,
+                        coefficients,
+                        order,
+                        logs,
+                        coefficient_logs,
+                    }
+                    .normalized());
+                }
+            }
         }
         let mut coefficients = Vec::with_capacity(length);
         for k in 0..length {

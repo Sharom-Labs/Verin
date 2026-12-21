@@ -29,6 +29,9 @@ impl ModularPolynomial {
         if degree < divisor_degree {
             return Ok((ModularPolynomial::zero(modulus), self.clone()));
         }
+        if (64..=4096).contains(&(degree + 1)) && modulus.value() <= 61 {
+            return self.divide_delayed(divisor, divisor_degree, inverse, run);
+        }
         let mut remainder = self.coefficients.clone();
         let mut quotient = vec![0u64; degree - divisor_degree + 1];
         let mut step = degree - divisor_degree + 1;
@@ -56,6 +59,40 @@ impl ModularPolynomial {
             ModularPolynomial::from_normalized(modulus, quotient),
             ModularPolynomial::from_normalized(modulus, remainder),
         ))
+    }
+
+    // At most 4096 products smaller than 61² contribute to a slot. Pop
+    // each leading slot when it is reduced; reduce the final remainder
+    // after all the quotient coefficients are known.
+    fn divide_delayed(
+        &self,
+        divisor: &ModularPolynomial,
+        divisor_degree: usize,
+        inverse: u64,
+        run: &Run,
+    ) -> Result<(Self, Self), PolynomialError> {
+        let modulus = self.modulus;
+        let word = modulus.value() as u32;
+        let inverse = inverse as u32;
+        let mut remainder: Vec<_> = self.coefficients.iter().map(|&c| c as u32).collect();
+        let divisor: Vec<_> = divisor.coefficients[..divisor_degree]
+            .iter()
+            .map(|&c| c as u32)
+            .collect();
+        let mut quotient = vec![0; remainder.len() - divisor_degree];
+        for (step, coefficient) in quotient.iter_mut().enumerate().rev() {
+            run.check()?;
+            let top = remainder.pop().expect("nonempty dividend") % word;
+            *coefficient = u64::from(top * inverse % word);
+            if *coefficient != 0 {
+                let scale = word - *coefficient as u32;
+                for (slot, &c) in remainder[step..].iter_mut().zip(&divisor) {
+                    *slot += scale * c;
+                }
+            }
+        }
+        let remainder = remainder.into_iter().map(|c| u64::from(c % word)).collect();
+        Ok((Self::new(modulus, quotient), Self::new(modulus, remainder)))
     }
 
     /// `self / divisor` when the division is exact, otherwise

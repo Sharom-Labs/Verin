@@ -7,12 +7,10 @@
 //! is the old value, and leaving sets it back to the parent. No tokens are
 //! kept, so one settings value can be entered by several threads at once.
 //!
-//! Reading a context variable costs a Python call, so until the first scope
-//! is entered anywhere in the process every call takes the defaults without
-//! looking.
+//! Each variable is created only on entering a scope of that kind. Calls
+//! can take the defaults without a Python lookup until then.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
@@ -20,9 +18,6 @@ use verin::Settings;
 use verin_session::Recording;
 
 use crate::workspaces::Workspace;
-
-/// Set once any scope has been entered; never cleared.
-static USED: AtomicBool = AtomicBool::new(false);
 
 #[derive(Clone, Copy)]
 pub(crate) enum Scope {
@@ -40,13 +35,17 @@ pub(crate) struct ScopeNode {
     parent: Py<PyAny>,
 }
 
-fn variable(py: Python<'_>, scope: Scope) -> PyResult<&Bound<'_, PyAny>> {
+fn variable(scope: Scope) -> (&'static PyOnceLock<Py<PyAny>>, &'static str) {
     static SETTINGS: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
     static WORKSPACE: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
-    let (cell, name) = match scope {
+    match scope {
         Scope::Settings => (&SETTINGS, "verin.settings"),
         Scope::Workspace => (&WORKSPACE, "verin.workspace"),
-    };
+    }
+}
+
+fn enter_variable(py: Python<'_>, scope: Scope) -> PyResult<&Bound<'_, PyAny>> {
+    let (cell, name) = variable(scope);
     cell.get_or_try_init(py, || {
         let class = py.import("contextvars")?.getattr("ContextVar")?;
         let keywords = pyo3::types::PyDict::new(py);
@@ -56,17 +55,11 @@ fn variable(py: Python<'_>, scope: Scope) -> PyResult<&Bound<'_, PyAny>> {
     .map(|variable| variable.bind(py))
 }
 
-/// Whether any scope has been entered in this process yet.
-#[inline]
-pub(crate) fn used() -> bool {
-    USED.load(Ordering::Relaxed)
-}
-
 fn top(py: Python<'_>, scope: Scope) -> PyResult<Option<Bound<'_, ScopeNode>>> {
-    if !used() {
+    let Some(var) = variable(scope).0.get(py) else {
         return Ok(None);
-    }
-    let value = variable(py, scope)?.call_method0("get")?;
+    };
+    let value = var.bind(py).call_method0(pyo3::intern!(py, "get"))?;
     Ok(value.cast_into::<ScopeNode>().ok())
 }
 
@@ -90,28 +83,29 @@ fn enter(
     recording: Option<Arc<Recording>>,
     workspace: Option<Arc<Workspace>>,
 ) -> PyResult<()> {
-    let variable = variable(py, scope)?;
-    let parent = variable.call_method0("get")?.unbind();
+    let variable = enter_variable(py, scope)?;
+    let parent = variable.call_method0(pyo3::intern!(py, "get"))?.unbind();
     let node = ScopeNode {
         settings,
         recording,
         workspace,
         parent,
     };
-    variable.call_method1("set", (node,))?;
-    USED.store(true, Ordering::Relaxed);
+    variable.call_method1(pyo3::intern!(py, "set"), (node,))?;
     Ok(())
 }
 
 /// Leaves the innermost scope of this kind.
 pub(crate) fn leave(py: Python<'_>, scope: Scope) -> PyResult<()> {
-    let variable = variable(py, scope)?;
-    let current = variable.call_method0("get")?;
+    let Some(variable) = variable(scope).0.get(py).map(|var| var.bind(py)) else {
+        return Ok(());
+    };
+    let current = variable.call_method0(pyo3::intern!(py, "get"))?;
     let parent = match current.cast::<ScopeNode>() {
         Ok(node) => node.get().parent.clone_ref(py),
         Err(_) => py.None(),
     };
-    variable.call_method1("set", (parent,))?;
+    variable.call_method1(pyo3::intern!(py, "set"), (parent,))?;
     Ok(())
 }
 

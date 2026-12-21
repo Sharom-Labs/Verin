@@ -66,13 +66,15 @@ def test_evaluate_releases_a_held_parse_and_preserves_its_guard():
     assert not ready.allows(x.equal_to(0))
 
 
-def test_evaluate_combines_holds_in_a_deferred_result():
+@pytest.mark.parametrize("count", [1, 20])
+def test_evaluate_combines_holds_in_a_deferred_result(count):
     from verin import hold
 
     condition = x > 0
-    value = (hold(x) + x).assume.lazy(condition)
+    terms = [x + k for k in range(count)]
+    value = sum(hold(term) + term for term in terms).assume.lazy(condition)
     assert value.is_deferred
-    assert value.evaluate() == (2 * x).assume(condition)
+    assert value.evaluate() == (2 * count * x + count * (count - 1)).assume(condition)
 
 
 def test_evaluate_releases_holds_and_continues_a_stopped_call():

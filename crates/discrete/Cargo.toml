@@ -1,0 +1,19 @@
+[package]
+name = "verin-discrete"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+exclude.workspace = true
+description = "Internal part of Verin: exact discrete folds and the numerical sum bridge. No stability promise; depend on the verin crate instead."
+
+[lib]
+test = false
+
+[dependencies]
+verin-kernel.workspace = true
+verin-rewriting.workspace = true
+verin-sets.workspace = true
+
+[lints]
+workspace = true

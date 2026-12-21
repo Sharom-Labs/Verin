@@ -123,6 +123,23 @@ fn compositions() {
 }
 
 #[test]
+fn inverse_composition_respects_the_local_branch() {
+    use crate::engine::*;
+    use crate::support::parse;
+
+    with_ctx(|ctx| {
+        assert_terms(ctx, "arctan(tan(x+x^2))", "64", "x+x^2");
+        let other_branch =
+            super::series(ctx, "arctan(tan(x))", "pi", "16", SeriesExpansionSide::Both)?;
+        assert_eq!(
+            ctx.without_big_o(other_branch, Default::default())?,
+            parse(ctx, "x-pi")
+        );
+        Ok(())
+    });
+}
+
+#[test]
 fn symbolic_coefficients() {
     with_ctx(|ctx| {
         assert_terms(ctx, "exp(a*x)", "2", "1 + a*x + a^2*x^2/2");
@@ -150,6 +167,38 @@ fn puiseux_series() {
             "exp(x^(2/5) + x^(2/3) + x)",
             "4/5",
             "x^(4/5)/2 + x^(2/3) + x^(2/5) + 1",
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn a_high_order_power_keeps_fractional_coefficients_after_integral_ones() {
+    with_ctx(|ctx| {
+        assert_terms(
+            ctx,
+            "sqrt(1 + 2*x^20 + 3*x^40)",
+            "64",
+            "1 + x^20 + x^40 - x^60",
+        );
+        assert_terms(ctx, "sqrt(1 + x^40)", "64", "1 + x^40/2");
+        Ok(())
+    });
+}
+
+#[test]
+fn a_puiseux_power_keeps_relative_precision_after_a_large_shift() {
+    use crate::engine::*;
+
+    with_ctx(|ctx| {
+        let expand = |input| super::series(ctx, input, "0", "49/2", SeriesExpansionSide::Right);
+        let terms = |jet| ctx.without_big_o(jet, Default::default());
+        let shifted = expand("sqrt(x^41 * exp(x))")?;
+        let factored = expand("x^(41/2) * exp(x/2)")?;
+        assert_eq!(terms(shifted)?, terms(factored)?);
+        assert_eq!(
+            ctx.big_o(shifted, Default::default())?,
+            ctx.big_o(factored, Default::default())?
         );
         Ok(())
     });

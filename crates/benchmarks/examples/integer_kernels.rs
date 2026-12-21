@@ -28,7 +28,7 @@ fn main() {
     }
     let [operation, left, right] = &args[..] else {
         panic!(
-            "usage: integer_kernels multiply|square|wide-multiply|wide-square|divide LEFT_LIMBS RIGHT_LIMBS [--hex]"
+            "usage: integer_kernels multiply|square|wide-multiply|wide-square|divide|wide-divide LEFT_LIMBS RIGHT_LIMBS [--hex]"
         );
     };
     let a: usize = left.parse().unwrap();
@@ -45,6 +45,7 @@ fn main() {
         "wide-multiply" => (x.multiply_wide(&y, &run).unwrap(), Integer::ZERO),
         "wide-square" => (x.multiply_wide(&x, &run).unwrap(), Integer::ZERO),
         "divide" => x.divide_floor(&y, &run).unwrap(),
+        "wide-divide" => x.divide_floor_wide(&y, &run).unwrap(),
         _ => panic!("unknown kernel"),
     };
     let expected = operate();

@@ -19,7 +19,7 @@ fn normalized_prefix(d: &Integer, length: u64, width: u64) -> Integer {
 /// the old width minus eight gives at most one unit of iteration error.
 /// Truncating the divisor costs fewer than nine units (the iterate is
 /// less than three). Truncating the residual and the result together
-/// costs less than two more units.
+/// costs fewer than three more units.
 fn reciprocal(d: &Integer, length: u64, goal: u64, run: &Run) -> Result<Integer> {
     let mut width = 63;
     let mut r = power_of_two(2 * width)
@@ -39,8 +39,7 @@ fn reciprocal(d: &Integer, length: u64, goal: u64, run: &Run) -> Result<Integer>
         // unit, since r < 3·2^width. Drop them before the product.
         let drop = width - 6;
         let residual = shift_right(&residual, drop);
-        let product = super::series_multiply::multiply(&r, &residual, run)?;
-        let correction = shift_right(&product, 2 * width - drop);
+        let correction = r.multiply_wide_high(&residual, 2 * width - drop, run)?;
         r = r.shift_left(next - width).add(&correction);
         width = next;
     }
@@ -69,11 +68,11 @@ pub(super) fn divide_scaled(
     if length < 2_048 || qbits < 2_048 || n.is_negative() || d.is_negative() {
         return n.shift_left(scale).divide_floor(d, run);
     }
-    let estimate = estimate(n, d, scale, length, qbits as u64, run)?;
+    let estimate = estimate(n, d, length, qbits as u64, run)?;
     let rem = n
         .shift_left(scale)
         .subtract(&estimate.multiply_wide(d, run)?);
-    // Eight guard bits give less than one integer of error before taking
+    // The quotient refinement gives less than one integer of error before taking
     // the floor. Check the exact remainder even after a correction.
     let (q, rem) = if rem.is_negative() {
         (estimate.subtract(&Integer::ONE), rem.add(d))
@@ -88,25 +87,35 @@ pub(super) fn divide_scaled(
     Ok((q, rem))
 }
 
-/// Fixed-grid quotient estimate. The reciprocal error contributes less
-/// than 16/256 to the real quotient; dropping low dividend bits contributes
-/// less than 3/65536. Truncating the product costs less than one more unit.
-fn estimate(
-    n: &Integer,
-    d: &Integer,
-    scale: u64,
-    length: u64,
-    qbits: u64,
-    run: &Run,
-) -> Result<Integer> {
-    let goal = qbits + 8;
-    let r = reciprocal(d, length, goal, run)?;
-    // The omitted low bits of n contribute <3/2^16 to the estimate.
-    // Multiplying only its leading bits keeps this product at the size
-    // of the desired quotient, even if both input operands are wider.
-    let drop = bits(n).saturating_sub(goal + 8);
-    let product = super::series_multiply::multiply(&shift_right(n, drop), &r, run)?;
-    Ok(shift_right(&product, length + goal - scale - drop))
+/// Apply the last reciprocal refinement to the quotient itself (the
+/// Karp–Markstein step). A half-width reciprocal suffices: the quotient
+/// residual is already small, so reciprocal error is squared in scale.
+fn estimate(n: &Integer, d: &Integer, length: u64, qbits: u64, run: &Run) -> Result<Integer> {
+    // With N=n/2^nlen, D=d/2^length, the desired quotient is N/D*2^qbits.
+    // r/2^width approximates 1/D within 16*2^-width. The leading quotient
+    // q/2^width is within 18*2^-width of N/D, including both roundings.
+    let width = qbits.div_ceil(2) + 8;
+    let nlen = bits(n);
+    let r = reciprocal(d, length, width, run)?;
+    let q = normalized_prefix(n, nlen, width + 8).multiply_wide_high(&r, width + 8, run)?;
+    let q_shift = qbits - width;
+    let prefix_width = qbits + 10;
+    let prefix_n = normalized_prefix(n, nlen, prefix_width);
+    let prefix_d = normalized_prefix(d, length, prefix_width);
+    let residual = prefix_n
+        .shift_left(width)
+        .subtract(&prefix_d.multiply_wide(&q, run)?);
+
+    // Multiplying the residual by r instead of the full reciprocal costs
+    // at most 18*16*2^(qbits-2*width) grid units. The two prefix floors
+    // cost less than 10/1024 units: q/2^width < 3 and r/2^width < 3,
+    // with the *difference* of the two discarded positive prefix parts.
+    // Shortening the residual costs <3/2^18, and the product keeps a
+    // guard limb, so the total error before the last floor is < 1/8.
+    let drop = width - 8;
+    let correction =
+        shift_right(&residual, drop).multiply_wide_high(&r, 2 * width + 10 - drop, run)?;
+    Ok(q.shift_left(q_shift).add(&correction))
 }
 
 /// Fixed-grid quotient within two units of the exact, unrounded answer.
@@ -116,7 +125,7 @@ pub(super) fn approximate(n: &Integer, d: &Integer, scale: u64, run: &Run) -> Re
     let length = bits(d);
     let qbits = i128::from(bits(n)) + i128::from(scale) - i128::from(length);
     if length >= 2_048 && qbits >= 2_048 && !n.is_negative() && !d.is_negative() {
-        estimate(n, d, scale, length, qbits as u64, run)
+        estimate(n, d, length, qbits as u64, run)
     } else {
         super::fixed::quotient(n, d, scale, run)
     }

@@ -37,10 +37,22 @@ pub(in crate::methods::radicals) fn normalize(
     if !reader.denested {
         return Ok(None);
     }
-    let half = half(ctx)?;
+    Ok(Some(render(ctx, &form, half(ctx)?)?))
+}
+
+pub(super) fn form(ctx: &Ctx<'_>, input: Expr) -> Result<Option<Form>, Error> {
+    Reader {
+        left: MAX_NODES,
+        primes: 1,
+        denested: false,
+    }
+    .read(ctx, input)
+}
+
+pub(super) fn render(ctx: &Ctx<'_>, form: &Form, half: Expr) -> Result<Expr, Error> {
     let mut terms = Vec::with_capacity(form.len());
-    for (d, q) in form {
-        let coefficient = ctx.rational(q)?;
+    for (&d, q) in form {
+        let coefficient = ctx.rational(q.clone())?;
         terms.push(if d == 1 {
             coefficient
         } else {
@@ -53,7 +65,7 @@ pub(in crate::methods::radicals) fn normalize(
             )?
         });
     }
-    Ok(Some(sum(ctx, &terms)?))
+    sum(ctx, &terms)
 }
 
 fn half_exponent(ctx: &Ctx<'_>, e: Expr) -> Result<Option<i64>, Error> {

@@ -40,6 +40,7 @@ fn compose(ctx: &Ctx<'_>, args: &[Value], variable: Option<Expr>) -> Result<Valu
         polynomial_in(ctx, q, x)?
     } else {
         let index = conjugate(ctx, e, q)?;
+        cache::remember_irreducible(q);
         ctx.construct(
             root_function(ctx)?,
             &[
@@ -112,6 +113,31 @@ fn overlaps(a: &ComplexBox, location: &RootLocation) -> bool {
 fn conjugate(ctx: &Ctx<'_>, e: Expr, q: &Poly) -> Result<usize, Error> {
     if q.degree() == Some(1) {
         return Ok(0);
+    }
+    if cache::use_index_cache(q)
+        && area(ctx, e, 48)?
+            .is_some_and(|z| z.imaginary_lower.is_zero() && z.imaginary_upper.is_zero())
+    {
+        let intervals = cache::with_real(ctx, q, |real| real.to_vec())?;
+        let mut roots: Vec<_> = intervals.into_iter().enumerate().collect();
+        for bits in [48, 96, 192, 384, 768, 1536, 3072, 6144] {
+            let Some(b) = area(ctx, e, bits)? else {
+                continue;
+            };
+            roots.retain(|(_, r)| b.real_lower <= r.upper && r.lower <= b.real_upper);
+            if let [(index, _)] = roots.as_slice() {
+                return Ok(*index);
+            }
+            for (_, r) in &mut roots {
+                *r = q
+                    .refine_real_root(r, bits, ctx.run())
+                    .map_err(polynomial_error)?;
+            }
+        }
+        return Err(Error::new(
+            ErrorKind::PrecisionNotReached,
+            "could not separate the real conjugates of the algebraic number",
+        ));
     }
     let isolation = cache::isolation(ctx, q)?;
     let mut roots: Vec<_> = (0..isolation.len())

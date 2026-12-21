@@ -47,11 +47,86 @@ fn squared_linear_circular_coordinates_simplify_without_search() {
 }
 
 #[test]
+fn affine_circular_radicands_keep_their_principal_root() {
+    with_ctx(|ctx| {
+        declare(
+            ctx,
+            &[("x", "Complexes"), ("f", "Functions(Complexes, ())")],
+        );
+        let input = parse(ctx, "sqrt((3+cos(f(x)))^2+sin(f(x))^2)");
+        let expected = parse(ctx, "sqrt(10+6*cos(f(x)))");
+        let options = SimplifyOptions {
+            method: methods(&["trig.matching"]),
+            checked: true,
+            ..Default::default()
+        };
+        assert_eq!(ctx.simplify(input, options)?, expected);
+        Ok(())
+    });
+}
+
+#[test]
+fn contracting_squared_waves_does_not_fill_a_pole_of_the_phase() {
+    with_ctx(|ctx| {
+        declare(
+            ctx,
+            &[("x", "Complexes"), ("f", "Functions(Complexes, ())")],
+        );
+        let input = parse(
+            ctx,
+            "(cos(f(1/x))+sin(f(1/x)))^2+(cos(f(1/x))-sin(f(1/x)))^2",
+        );
+        let output = ctx.simplify(
+            input,
+            SimplifyOptions {
+                method: methods(&["trig.matching"]),
+                checked: true,
+                ..Default::default()
+            },
+        )?;
+        assert_ne!(
+            output,
+            parse(ctx, "2"),
+            "a constant alone drops the pole at x=0"
+        );
+        Ok(())
+    });
+}
+
+#[test]
 fn rearranged_and_hyperbolic_pythagorean_identities() {
     with_ctx(|ctx| {
         for (input, expected) in [("1 - sin(x)^2", "cos(x)²"), ("cosh(x)^2 - sinh(x)^2", "1")] {
             let result = ctx.simplify(parse(ctx, input), verin::SimplifyOptions::default())?;
             assert_eq!(text(ctx, result), expected, "{input}");
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn conjugate_wave_binomials_contract_without_expanding_other_factors() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes"), ("y", "Complexes")]);
+        for (input, expected) in [
+            ("y*(cos(x)-1)*(cos(x)+1)", "-y*sin(x)^2"),
+            ("y*(sin(x)-1)*(sin(x)+1)", "-y*cos(x)^2"),
+            ("y*(cosh(x)-1)*(cosh(x)+1)", "y*sinh(x)^2"),
+        ] {
+            let output = ctx.simplify(
+                parse(ctx, input),
+                SimplifyOptions {
+                    method: methods(&["trig.matching"]),
+                    checked: true,
+                    ..Default::default()
+                },
+            )?;
+            assert_eq!(
+                output,
+                parse(ctx, expected),
+                "{input}: {}",
+                text(ctx, output)
+            );
         }
         Ok(())
     });
@@ -776,6 +851,150 @@ fn exact_closed_surd_arithmetic_uses_the_principal_root() {
                       (9/4-sqrt(5))^(1/2)*(9-4*sqrt(5))^(-1/2)";
         let answer = ctx.simplify(parse(ctx, source), options)?;
         assert_eq!(answer, parse(ctx, "1"), "{}", text(ctx, answer));
+        Ok(())
+    });
+}
+
+fn check_cubic_compaction(input: &str, index: usize) {
+    with_ctx(|ctx| {
+        let output = ctx.simplify(
+            parse(ctx, input),
+            SimplifyOptions {
+                strategy: SimplifyStrategy::Search,
+                checked: true,
+                ..Default::default()
+            },
+        )?;
+        let expected = parse(ctx, &format!("root((t ↦ t^3-3*t-7), {index})"));
+        assert_eq!(output, expected, "{}", text(ctx, output));
+        Ok(())
+    });
+}
+
+#[test]
+fn search_compacts_closed_real_cubic_radicals() {
+    check_cubic_compaction("((7+sqrt(45))/2)^(1/3) + ((7+sqrt(45))/2)^(-1/3)", 0);
+}
+
+#[test]
+#[ignore = "slow: independently isolates a nonreal conjugate after exact reduction"]
+fn search_compacts_closed_complex_cubic_radicals_without_changing_the_conjugate() {
+    check_cubic_compaction(
+        "((-1+I*sqrt(3))/2)*((7+sqrt(45))/2)^(1/3) + (((-1+I*sqrt(3))/2)*((7+sqrt(45))/2)^(1/3))^(-1)",
+        2,
+    );
+}
+
+#[test]
+fn denesting_splits_a_positive_square_over_a_quadratic_field() {
+    with_ctx(|ctx| {
+        let options = SimplifyOptions {
+            checked: true,
+            method: methods(&["radicals.denest", "powers.denest"]),
+            ..Default::default()
+        };
+        for (source, expected) in [
+            (
+                "sqrt(8+5*sqrt(2)+4*sqrt(2+sqrt(2))+2*sqrt(2*(2+sqrt(2))))",
+                "2+sqrt(2)+sqrt(2+sqrt(2))",
+            ),
+            (
+                "sqrt(16-2*sqrt(29)+2*sqrt(55-10*sqrt(29)))",
+                "sqrt(5)+sqrt(11-2*sqrt(29))",
+            ),
+        ] {
+            let result = ctx.simplify(parse(ctx, source), options.clone())?;
+            assert_eq!(
+                result,
+                parse(ctx, expected),
+                "{source}: {}",
+                text(ctx, result)
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn positive_denominator_stays_inside_the_principal_square_root() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("a", "NonnegativeReals"), ("b", "PositiveReals")]);
+        let input = parse(ctx, "sqrt(a)/sqrt(b)");
+        let result = ctx.simplify(
+            input,
+            SimplifyOptions {
+                checked: true,
+                strategy: SimplifyStrategy::Search,
+                ..Default::default()
+            },
+        )?;
+        assert_eq!(result, parse(ctx, "sqrt(a/b)"), "{}", text(ctx, result));
+        Ok(())
+    });
+}
+
+#[test]
+fn a_homogeneous_surd_polynomial_recovers_its_common_rational_factor() {
+    use verin::{AlgebraOperations, ExpandOptions};
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes")]);
+        let factor = parse(ctx, "2*x^2+3*pi*x-pi^2");
+        let rest = parse(
+            ctx,
+            "x^4+(1+sqrt(2))*x^3*pi+(2-sqrt(2))*x^2*pi^2+x*pi^3+pi^4",
+        );
+        let expected = ctx.multiply(factor, rest)?;
+        // Keep the monic leading term that the recognizer receives from
+        // normalized homogeneous expressions.
+        let half = parse(ctx, "1/2");
+        let expanded = ctx.expand(ctx.multiply(half, expected)?, ExpandOptions::default())?;
+        let reduced = ctx.simplify(
+            expanded,
+            SimplifyOptions {
+                checked: true,
+                method: methods(&["rational"]),
+                ..Default::default()
+            },
+        )?;
+        assert_eq!(
+            reduced,
+            ctx.multiply(half, expected)?,
+            "{}",
+            text(ctx, reduced)
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn wide_surd_coefficients_share_a_single_denominator() {
+    with_ctx(|ctx| {
+        let den = "1000000000000000000000000000000";
+        let expanded = parse(
+            ctx,
+            &format!("173/{den}+67*sqrt(2)/{den}+93*sqrt(3)/{den}+129*sqrt(6)/{den}"),
+        );
+        let result = ctx.simplify(
+            expanded,
+            SimplifyOptions {
+                strategy: SimplifyStrategy::Search,
+                checked: true,
+                ..Default::default()
+            },
+        )?;
+        // More than one coordinate partition is valid. Require common
+        // denominator and exact equality, not a specific radical grouping.
+        assert!(
+            verin_checking::checkers::exact_simplification(ctx, expanded, result)?,
+            "{}",
+            text(ctx, result)
+        );
+        assert_eq!(
+            text(ctx, result).matches(den).count(),
+            1,
+            "{}",
+            text(ctx, result)
+        );
         Ok(())
     });
 }

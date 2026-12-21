@@ -30,6 +30,14 @@ pub(crate) struct Expression {
     hash: AtomicU64,
 }
 
+/// Keep the usual expression outcome small as it crosses the detached call.
+/// Only a resumed operation can produce a dynamic, non-expression value.
+enum Evaluation {
+    Expression(crate::classes::Described),
+    Other(Box<conversion::Output>),
+    Unknown,
+}
+
 impl Expression {
     pub(crate) fn new(handle: Expr, workspace: Arc<Workspace>) -> Expression {
         Expression {
@@ -38,6 +46,23 @@ impl Expression {
             hash: AtomicU64::new(0),
         }
     }
+}
+
+#[cold]
+fn dynamic_output(
+    ctx: &Ctx<'_>,
+    value: verin::Value,
+    operation: Option<&str>,
+) -> Result<Evaluation, Error> {
+    if matches!(operation, Some("always" | "allows" | "sometimes"))
+        && matches!(
+            value,
+            verin::Value::Truth(verin::Truth::Unknown) | verin::Value::Nothing
+        )
+    {
+        return Ok(Evaluation::Unknown);
+    }
+    conversion::Output::of(ctx, value).map(|output| Evaluation::Other(Box::new(output)))
 }
 
 fn minus_one(ctx: &Ctx<'_>) -> Result<Expr, Error> {
@@ -344,25 +369,26 @@ impl Expression {
         engine::run_attached(py, &self.workspace, move |ctx| ctx.is_deferred(e))
     }
 
-    fn _evaluate(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+    /// Computes pending operations, continues stopped calls, releases holds, and finishes compact exact arithmetic.
+    fn evaluate(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let handle = self.handle;
-        let (output, decision) = engine::run(py, &self.workspace, move |ctx| {
+        let output = engine::run(py, &self.workspace, move |ctx| {
             let (outcome, operation) = verin::evaluate_dynamic(ctx, handle)?;
-            let decision = matches!(
-                operation.as_deref(),
-                Some("always" | "allows" | "sometimes")
-            );
-            let value = match outcome {
-                verin::CallOutcome::Value(value) => value,
-                verin::CallOutcome::Incomplete(part) => verin::Value::Expr(part),
-            };
-            Ok((crate::conversion::Output::of(ctx, value)?, decision))
+            match outcome {
+                verin::CallOutcome::Value(verin::Value::Expr(e))
+                | verin::CallOutcome::Incomplete(e) => {
+                    crate::classes::Described::of(ctx, e).map(Evaluation::Expression)
+                }
+                verin::CallOutcome::Value(value) => {
+                    dynamic_output(ctx, value, operation.as_deref())
+                }
+            }
         })?;
-        let value = output.into_python(py, &self.workspace)?;
-        if decision && value.bind(py).is_none() {
-            return Ok(py.import("verin._predicates")?.getattr("Unknown")?.unbind());
+        match output {
+            Evaluation::Expression(e) => e.wrap(py, self.workspace.clone()),
+            Evaluation::Other(output) => output.into_python(py, &self.workspace),
+            Evaluation::Unknown => Ok(py.import("verin._predicates")?.getattr("Unknown")?.unbind()),
         }
-        Ok(value)
     }
 
     /// The readable one-line form.

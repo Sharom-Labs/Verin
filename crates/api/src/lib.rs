@@ -36,7 +36,9 @@ pub use call_budget::{
     run_declared_operation, run_intrinsic, run_observing_operation, run_operation,
 };
 #[doc(hidden)]
-pub use call_budget::{RESUME_BUDGETED as BUDGETED_PENDING_OPERATION, pending_budget_source};
+pub use call_budget::{
+    RESUME_BUDGETED as BUDGETED_PENDING_OPERATION, defer_borrowed_operation, pending_budget_source,
+};
 pub use incomplete::{TruthCompleteness, incomplete_error, register_incomplete_calls};
 pub use retry::{evaluate_incomplete, rational as construct_rational, retry_incomplete};
 pub use verin_kernel::{Report, ReportEvidence, ReportStep};
