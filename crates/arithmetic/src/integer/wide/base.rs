@@ -4,7 +4,8 @@ use verin_execution::{Interrupt, Run};
 
 use crate::magnitude::{add, compare, subtract, trim, zeroed};
 
-const KARATSUBA: usize = 64;
+const KARATSUBA: usize = 72;
+const KARATSUBA_SQUARE: usize = 84;
 
 fn significant(mut a: &[u64]) -> &[u64] {
     while let Some((0, rest)) = a.split_last() {
@@ -123,27 +124,26 @@ pub(super) fn square(a: &[u64], run: &Run) -> Result<Vec<u64>, Interrupt> {
     }
     run.check()?;
     let mut out = zeroed(2 * a.len());
-    if a.len() < KARATSUBA {
+    if a.len() < KARATSUBA_SQUARE {
         for (i, &factor) in a.iter().enumerate() {
             let end = i + a.len();
             out[end] = row(&mut out[2 * i + 1..end], &a[i + 1..], factor);
         }
-        let mut carry = 0;
-        for word in &mut out {
-            let next = *word >> 63;
-            *word = (*word << 1) | carry;
+        // Double the off-diagonal terms and add the squares in the same
+        // pass. The doubling and the diagonal addition have separate carries.
+        let mut cross = 0;
+        let mut carry = false;
+        for (pair, &x) in out.as_chunks_mut::<2>().0.iter_mut().zip(a) {
+            let [lo, hi] = *pair;
+            let doubled =
+                (u128::from((hi << 1) | (lo >> 63)) << 64) | u128::from((lo << 1) | cross);
+            cross = hi >> 63;
+            let product = u128::from(x) * u128::from(x);
+            let (sum, next) = doubled.carrying_add(product, carry);
+            *pair = [sum as u64, (sum >> 64) as u64];
             carry = next;
         }
-        let mut carry = 0;
-        for (pair, &x) in out.as_chunks_mut::<2>().0.iter_mut().zip(a) {
-            let product = u128::from(x) * u128::from(x);
-            let low = u128::from(pair[0]) + u128::from(product as u64) + carry;
-            let high = u128::from(pair[1]) + (product >> 64) + (low >> 64);
-            pair[0] = low as u64;
-            pair[1] = high as u64;
-            carry = high >> 64;
-        }
-        debug_assert_eq!(carry, 0);
+        debug_assert!(cross == 0 && !carry);
     } else {
         let half = a.len() / 2;
         let (l, h) = a.split_at(half);
