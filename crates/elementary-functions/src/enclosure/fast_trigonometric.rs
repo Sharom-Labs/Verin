@@ -35,6 +35,27 @@ pub(super) fn evaluate(x: &Ball, precision: u64, run: &Run) -> Result<(Ball, Bal
         let ball = |value| widen(to_ball(value, error, -(scale as i64))?, x.radius());
         return Ok((ball(sine)?, ball(cosine)?));
     }
+    if precision >= super::dyadic_series::BURST_THRESHOLD && size <= 2 {
+        let halves = size.max(0) as u64;
+        let scale = precision + GUARD;
+        let guard = 3 * halves;
+        let work = scale + guard;
+        let reduced = from_dyadic(m, work - halves);
+        let (sine, cosine, error) = burst_pair(&reduced, work, run)?;
+        let (sine, cosine) = square_pair(sine, cosine, halves, work, run)?;
+        // Range reduction truncates the angle by <1 working cell,
+        // which moves its unit rotation by <1 cell in Euclidean norm.
+        // Squaring amplifies this and the component errors by at most
+        // eight per step, as in the short-dyadic path.
+        let radius = 2 * error + 2;
+        let ball = |value| {
+            widen(
+                to_ball(shift_right(&value, guard), radius, -(scale as i64))?,
+                x.radius(),
+            )
+        };
+        return Ok((ball(sine)?, ball(cosine)?));
+    }
     let (scale, extra) = parameters(m, size, precision);
     if size > 62 || scale > 1048576 {
         return Err(ArithmeticError::NotDetermined);
