@@ -180,7 +180,13 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Er
             if lower_magnitudes {
                 equations::lower_magnitudes(ctx, &mut input.forms, &input.magnitudes, &[])?;
             }
-            solver.solve_qualified(&input.forms, &input.constraints, &unknowns, &[], lower_magnitudes)?
+            solver.solve_qualified(
+                &input.forms,
+                &input.constraints,
+                &unknowns,
+                &[],
+                lower_magnitudes,
+            )?
         } else {
             let local = unknowns
                 .iter()
@@ -200,7 +206,13 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Er
             if lower_magnitudes {
                 equations::lower_magnitudes(ctx, &mut forms, &input.magnitudes, &input.local)?;
             }
-            solver.solve_qualified(&forms, &input.constraints, &local, &input.local, lower_magnitudes)?
+            solver.solve_qualified(
+                &forms,
+                &input.constraints,
+                &local,
+                &input.local,
+                lower_magnitudes,
+            )?
         };
         crate::request::filter(
             ctx,
@@ -316,7 +328,9 @@ impl Solver<'_, '_> {
         ordinary: bool,
     ) -> Result<Vec<Case>, Error> {
         let ctx = self.ctx;
-        if ordinary && self.selection.automatic && self.allows(Method::Polynomial)
+        if ordinary
+            && self.selection.automatic
+            && self.allows(Method::Polynomial)
             && (2..=8).contains(&unknowns.len())
             && crate::diophantine::all_integer(ctx, unknowns)?
         {
@@ -324,10 +338,15 @@ impl Solver<'_, '_> {
             let qualifiers = if local.is_empty() {
                 constraints
             } else {
-                translated = constraints.iter().map(|&c| verin_rewriting::substitute_exact(ctx, c, local)).collect::<Result<Vec<_>, _>>()?;
+                translated = constraints
+                    .iter()
+                    .map(|&c| verin_rewriting::substitute_exact(ctx, c, local))
+                    .collect::<Result<Vec<_>, _>>()?;
                 &translated
             };
-            if let Some(cases) = crate::diophantine::solve_bounded(ctx, forms, qualifiers, unknowns)? {
+            if let Some(cases) =
+                crate::diophantine::solve_bounded(ctx, forms, qualifiers, unknowns)?
+            {
                 return Ok(cases);
             }
         }

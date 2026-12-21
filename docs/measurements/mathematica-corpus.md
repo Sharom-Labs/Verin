@@ -41,7 +41,9 @@ requires the engine's cases to cover the comparison domain and respects the
 order of overlapping cases; unsupported solution sets are not dropped. Image
 families can be compared as graphs when each free parameter appears unchanged
 in an output coordinate. The resulting relation retains the parameter domains,
-restrictions and equations for dependent coordinates. An
+restrictions and equations for dependent coordinates. Long flat disjunctions
+in a finite point-set reference remain flat rather than consuming the syntax
+depth limit. An
 explicit real domain applies to free parameters as well as to the requested
 unknowns. The comparison binds both, but the solver solves only for the
 requested unknowns. For an explicit legacy elimination list, the adapter

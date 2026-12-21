@@ -171,6 +171,18 @@ class CorpusTests(unittest.TestCase):
         with self.assertRaisesRegex(IncompleteAnswer, 'unbound symbol'):
             comparison(expr, request, answer, json.dumps(engine))
 
+    def test_reduce_reference_keeps_every_clause_of_a_long_finite_relation(self):
+        expr = candidate('Reduce[x^2+y^2==1,{x,y},Integers]')
+        request = translate(expr)
+        # A wide disjunction is not deep syntax. Conjunctions must stay
+        # inside their respective branches rather than leaking across them.
+        alternatives = ' || '.join(f'(vc78 == {i} && vc79 == 0)' for i in range(60))
+        reference, _, _, _, _ = comparison(
+            expr, request, alternatives, 'solution(Tuple(), Tuple(), FiniteSet())',
+        )
+        self.assertEqual(reference.count('System`And['), 60)
+        self.assertIn('System`And[(Global`vc78==59),(Global`vc79==0)]', reference)
+
     def test_reduce_compares_finite_tuples_as_a_predicate(self):
         expr = candidate('Reduce[{x==y,y==3}, {y,x}, Reals]')
         request = translate(expr)

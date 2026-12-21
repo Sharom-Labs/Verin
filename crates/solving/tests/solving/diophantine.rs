@@ -49,10 +49,25 @@ fn definite_binary_quadratic_keeps_exact_integer_members_only() {
 #[test]
 fn a_shifted_integer_sphere_keeps_all_points_after_qualifiers() {
     with_ctx(|ctx| {
-        declare(ctx, &[("x", "Integers"), ("y", "Integers"), ("z", "Integers")]);
-        let answer = solve_with(ctx, "(x - 1)^2 + (y + 2)^2 + z^2 = 2 ∧ x != 1 ∧ z >= 0", "x,y,z", "auto")?;
+        declare(
+            ctx,
+            &[("x", "Integers"), ("y", "Integers"), ("z", "Integers")],
+        );
+        let answer = solve_with(
+            ctx,
+            "(x - 1)^2 + (y + 2)^2 + z^2 = 2 ∧ x != 1 ∧ z >= 0",
+            "x,y,z",
+            "auto",
+        )?;
         let got = ctx.solution_values(answer, Default::default())?;
-        let expected = [[0,-3,0],[0,-1,0],[2,-3,0],[2,-1,0],[0,-2,1],[2,-2,1]];
+        let expected = [
+            [0, -3, 0],
+            [0, -1, 0],
+            [2, -3, 0],
+            [2, -1, 0],
+            [0, -2, 1],
+            [2, -2, 1],
+        ];
         assert_eq!(got.len(), expected.len());
         for coordinates in expected {
             assert!(got.contains(&coordinates.map(|n| parse(ctx, &n.to_string())).to_vec()));

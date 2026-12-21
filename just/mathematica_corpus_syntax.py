@@ -186,6 +186,15 @@ class Parser:
             if not implicit:
                 self.take()
             right = self.expression(precedence if op == "^" else precedence + 1)
+            if self.answer and op in {'&&', '||'}:
+                # A finite Reduce result can be a long flat disjunction.
+                # Do not charge it as deep syntax by making a left spine.
+                items = [expr, right]
+                while self.token == op:
+                    self.take()
+                    items.append(self.expression(precedence + 1))
+                expr = Expr('And' if op == '&&' else 'Or', 'call', tuple(items))
+                continue
             if op in RELATIONS and (expr.name in RELATIONS or right.name in RELATIONS):
                 raise UnsupportedSyntax("chained relations are not supported")
             expr = Expr(op, "infix", (expr, right))
