@@ -383,6 +383,21 @@ without a trace.
   produced (`.to_lean()`) and checked elsewhere; asking for `lean_certified`
   raises with install instructions.
 - One persistent Lean process per session keeps Mathlib loaded.
+- **Resident checker (direction approved 2026-12-21; not built).** When Verin
+  checks its own results, it uses a resident Lean process. That process pays
+  the import of Mathlib, and of the OSR rules it needs, once. It then checks
+  attempt after attempt: different certificates for the same output, or proofs
+  of new outputs. Each check starts from a snapshot of the loaded environment,
+  so one attempt never leaves declarations behind for the next, and every
+  proof still goes through Lean's kernel.
+  - **Measured cost** (2026-12-21, seven OSR certificates): importing takes
+    about 3 s and 3 GB, and checking one certificate takes 0.4 to 2.5 s. With
+    a resident process, every check after the first costs only its check time.
+  - **As built today:** `crates/lean/src/run.rs` starts one Lean process per
+    batch, with many theorems per file. That shares the import within a batch
+    but not across batches.
+  - **Standalone files stay the record:** anyone can re-check a standalone
+    certificate file with plain `lean`.
 - Verdicts are cached, keyed by the certificate's hash and the pinned Lean and
   Mathlib versions.
 

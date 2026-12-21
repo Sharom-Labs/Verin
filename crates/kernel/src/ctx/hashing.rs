@@ -1,6 +1,6 @@
 use crate::hash::{ContentHasher, tag, value_tag};
 use crate::node::Node;
-use crate::{Ctx, Error, ErrorKind, OperationId, PendingSpec, Value};
+use crate::{Ctx, Error, ErrorKind, OperationId, Settings, Value};
 
 impl<'w> Ctx<'w> {
     /// The content hash of a node about to be interned. Its children,
@@ -237,12 +237,29 @@ impl<'w> Ctx<'w> {
     /// life; limits come from the run that forces it).
     pub(crate) fn pending_key(
         &self,
-        spec: &PendingSpec,
+        operation: OperationId,
+        arguments: &[Value],
+        settings: &Settings,
         stop: Option<&str>,
     ) -> Result<u128, Error> {
+        fn contains_callback(value: &Value) -> bool {
+            match value {
+                Value::CostFunction(_) => true,
+                Value::List(items) => items.iter().any(contains_callback),
+                _ => false,
+            }
+        }
+        if arguments.iter().any(contains_callback) {
+            return Err(Error::new(
+                ErrorKind::InvalidArgument {
+                    parameter: "cost".to_owned(),
+                },
+                "a callable cost needs an eager simplification",
+            ));
+        }
         let mut hasher = ContentHasher::new(tag::PENDING_SPEC);
-        self.hash_call(&mut hasher, spec.operation, &spec.arguments)?;
-        hasher.result_settings(&spec.settings);
+        self.hash_call(&mut hasher, operation, arguments)?;
+        hasher.result_settings(settings);
         if let Some(stop) = stop {
             hasher.text(stop);
         }

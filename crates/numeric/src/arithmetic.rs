@@ -166,20 +166,22 @@ fn round(ctx: &Ctx<'_>, exact: Expr) -> Result<Expr, Error> {
 }
 
 fn exact_operands(ctx: &Ctx<'_>, operands: &[Expr]) -> Result<Option<Vec<Expr>>, Error> {
-    let Some(head) = ctx.registry().function(value::FLOAT) else {
-        return Ok(None);
-    };
-    let mut found = false;
+    let mut head = None;
     for &e in operands {
         match ctx.node_kind(e)? {
-            verin_kernel::NodeKind::Call(function) if function == head => found = true,
+            verin_kernel::NodeKind::Call(function) => {
+                if head.or_else(|| ctx.registry().function(value::FLOAT)) != Some(function) {
+                    return Ok(None);
+                }
+                head = Some(function);
+            }
             verin_kernel::NodeKind::Integer | verin_kernel::NodeKind::Rational => {}
             // Mixed symbolic expressions stay symbolic. No implicit rounding
             // of an unknown expression or assumptions about its value.
             _ => return Ok(None),
         }
     }
-    if !found {
+    if head.is_none() {
         return Ok(None);
     }
     operands

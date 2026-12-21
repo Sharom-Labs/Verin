@@ -132,7 +132,11 @@ class with_report:
         if instance is None:
             return self
         call = partial(self._call, instance)
-        update_wrapper(call, self._call.__get__(instance, owner))
+        bound = self._call.__get__(instance, owner)
+        update_wrapper(call, bound)
+        # Lazy is a behavior of the bound operation, not function metadata.
+        if (lazy := getattr(bound, "lazy", None)) is not None:
+            call.lazy = lazy
         call.report = partial(self.report, instance)
 
         def with_options(**options):

@@ -682,7 +682,7 @@ macro_rules! methods { () => {
 
     fn expand(&self, expression: Expr, options: ExpandOptions) -> Result<Expr, Error> {
         let ExpandOptions { budget } = options;
-        lazy_call(self, &EXPAND, vec![Value::Expr(expression)], budget)
+        lazy_call(self, &EXPAND, &[Value::Expr(expression)], budget)
     }
 
     fn factor(&self, expression: Expr, options: FactorOptions) -> Result<Expr, Error> {
@@ -823,7 +823,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn expand(&self, expression: Expr, options: ExpandOptions) -> Result<Expr, Error> {
         let ExpandOptions { budget } = options;
-        lazy_call(self.ctx, &EXPAND, vec![Value::Expr(expression)], budget)
+        lazy_call(self.ctx, &EXPAND, &[Value::Expr(expression)], budget)
     }
 
     /// Like [`AlgebraOperations::factor`], but returns a pending value that is computed when observed.
@@ -831,7 +831,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn factor(&self, expression: Expr, options: FactorOptions) -> Result<Expr, Error> {
         let FactorOptions { budget } = options;
-        lazy_call(self.ctx, &FACTOR, vec![Value::Expr(expression)], budget)
+        lazy_call(self.ctx, &FACTOR, &[Value::Expr(expression)], budget)
     }
 
     /// Like [`AlgebraOperations::cancel`], but returns a pending value that is computed when observed.
@@ -839,7 +839,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn cancel(&self, expression: Expr, options: CancelOptions) -> Result<Expr, Error> {
         let CancelOptions { budget } = options;
-        lazy_call(self.ctx, &CANCEL, vec![Value::Expr(expression)], budget)
+        lazy_call(self.ctx, &CANCEL, &[Value::Expr(expression)], budget)
     }
 
     /// Like [`AlgebraOperations::together`], but returns a pending value that is computed when observed.
@@ -847,7 +847,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn together(&self, expression: Expr, options: TogetherOptions) -> Result<Expr, Error> {
         let TogetherOptions { budget } = options;
-        lazy_call(self.ctx, &TOGETHER, vec![Value::Expr(expression)], budget)
+        lazy_call(self.ctx, &TOGETHER, &[Value::Expr(expression)], budget)
     }
 
     /// Like [`AlgebraOperations::apart`], but returns a pending value that is computed when observed.
@@ -855,7 +855,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn apart(&self, expression: Expr, variable: Expr, options: ApartOptions) -> Result<Expr, Error> {
         let ApartOptions { budget } = options;
-        lazy_call(self.ctx, &APART, vec![
+        lazy_call(self.ctx, &APART, &[
             Value::Expr(expression),
             Value::Expr(variable),
         ], budget)
@@ -866,7 +866,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn gcd(&self, expression: Expr, other: Expr, options: GcdOptions) -> Result<Expr, Error> {
         let GcdOptions { budget } = options;
-        lazy_call(self.ctx, &GCD, vec![
+        lazy_call(self.ctx, &GCD, &[
             Value::Expr(expression),
             Value::Expr(other),
         ], budget)
@@ -877,7 +877,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn pseudo_remainder(&self, expression: Expr, other: Expr, variable: Expr, options: PseudoRemainderOptions) -> Result<Expr, Error> {
         let PseudoRemainderOptions { budget } = options;
-        lazy_call(self.ctx, &PSEUDO_REMAINDER, vec![
+        lazy_call(self.ctx, &PSEUDO_REMAINDER, &[
             Value::Expr(expression),
             Value::Expr(other),
             Value::Expr(variable),
@@ -889,7 +889,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn resultant(&self, expression: Expr, other: Expr, variable: Expr, options: ResultantOptions) -> Result<Expr, Error> {
         let ResultantOptions { budget } = options;
-        lazy_call(self.ctx, &RESULTANT, vec![
+        lazy_call(self.ctx, &RESULTANT, &[
             Value::Expr(expression),
             Value::Expr(other),
             Value::Expr(variable),
@@ -901,7 +901,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn discriminant(&self, expression: Expr, variable: Expr, options: DiscriminantOptions) -> Result<Expr, Error> {
         let DiscriminantOptions { budget } = options;
-        lazy_call(self.ctx, &DISCRIMINANT, vec![
+        lazy_call(self.ctx, &DISCRIMINANT, &[
             Value::Expr(expression),
             Value::Expr(variable),
         ], budget)
@@ -912,7 +912,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn reduce(&self, expression: Expr, polynomials: &[Expr], variables: &[Expr], options: ReduceOptions) -> Result<Expr, Error> {
         let ReduceOptions { order, modulus, budget } = options;
-        lazy_call(self.ctx, &REDUCE, vec![
+        lazy_call(self.ctx, &REDUCE, &[
             Value::Expr(expression),
             Value::List(polynomials.iter().map(|item| Value::Expr(*item)).collect()),
             Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),

@@ -610,7 +610,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn replace_matching(&self, expression: Expr, pattern: &[Expr], options: ReplaceMatchingOptions) -> Result<Expr, Error> {
         let ReplaceMatchingOptions { becomes, r#where, budget } = options;
-        lazy_call(self.ctx, &REPLACE_MATCHING, vec![
+        lazy_call(self.ctx, &REPLACE_MATCHING, &[
             Value::Expr(expression),
             Value::List(pattern.iter().map(|item| Value::Expr(*item)).collect()),
             match becomes { Some(value) => Value::Expr(value), None => Value::Nothing },
@@ -623,7 +623,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn substitute(&self, expression: Expr, replacements: &[(Expr, Expr)], options: SubstituteOptions) -> Result<Expr, Error> {
         let SubstituteOptions { budget } = options;
-        lazy_call(self.ctx, &SUBSTITUTE, vec![
+        lazy_call(self.ctx, &SUBSTITUTE, &[
             Value::Expr(expression),
             Value::List(replacements.iter().map(|(key, value)| Value::List(vec![Value::Expr(*key), Value::Expr(*value)])).collect()),
         ], budget)
@@ -634,7 +634,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn substitute_exact(&self, expression: Expr, replacements: &[(Expr, Expr)], options: SubstituteExactOptions) -> Result<Expr, Error> {
         let SubstituteExactOptions { budget } = options;
-        lazy_call(self.ctx, &SUBSTITUTE_EXACT, vec![
+        lazy_call(self.ctx, &SUBSTITUTE_EXACT, &[
             Value::Expr(expression),
             Value::List(replacements.iter().map(|(key, value)| Value::List(vec![Value::Expr(*key), Value::Expr(*value)])).collect()),
         ], budget)

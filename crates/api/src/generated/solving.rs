@@ -450,7 +450,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn solve(&self, expression: Expr, unknowns: &[Expr], options: SolveOptions) -> Result<Expr, Error> {
         let SolveOptions { method, domain, given, over, modulus, for_all, method_exclude, budget } = options;
-        lazy_call(self.ctx, &SOLVE, vec![
+        lazy_call(self.ctx, &SOLVE, &[
             Value::Expr(expression),
             Value::List(unknowns.iter().map(|item| Value::Expr(*item)).collect()),
             match method { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
