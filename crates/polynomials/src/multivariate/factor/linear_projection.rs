@@ -5,6 +5,7 @@
 use verin_arithmetic::Integer;
 use verin_execution::Run;
 
+use super::super::integer::sort_terms;
 use super::{MultivariateIntegerFactorization, MultivariateIrreducibilityEvidence, compare};
 use crate::{IntegerPolynomial, Monomial, MultivariateIntegerPolynomial, PolynomialError};
 
@@ -167,8 +168,12 @@ fn proportional(
                     if ac != bc {
                         return Ok(false);
                     }
-                } else if unit && let (Some(ac), Some(bc)) = (ac.to_i64(), bc.to_i64()) {
-                    if i128::from(ac) * i128::from(p) != i128::from(bc) * i128::from(q) {
+                } else if unit
+                    && let (Some(ac), Some(bc)) = (ac.to_i128(), bc.to_i128())
+                    && let (Some(lhs), Some(rhs)) =
+                        (ac.checked_mul(i128::from(p)), bc.checked_mul(i128::from(q)))
+                {
+                    if lhs != rhs {
                         return Ok(false);
                     }
                 } else {
@@ -244,7 +249,7 @@ impl Substitution {
             }
         }
         // Each tuple of exponents occurs once; no coefficient merging is needed.
-        terms.sort_unstable_by(|a, b| b.0.compare(&a.0, self.order));
+        sort_terms(&mut terms, self.order);
         Ok(MultivariateIntegerPolynomial::from_sorted_terms(
             count, self.order, terms,
         ))

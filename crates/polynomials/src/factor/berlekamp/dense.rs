@@ -70,11 +70,27 @@ fn basis<const P: u16>(
                 run.check()?;
                 if n >= 256 && row >= PANEL - 1 {
                     let first = row + 1 - PANEL;
+                    if let Some((first, panel)) = row
+                        .checked_sub(WIDE_PANEL - 1)
+                        .filter(|_| n >= 1024)
+                        .map(|first| (first, &row_to_power[first..first + WIDE_PANEL]))
+                        .filter(|(_, panel)| !panel.contains(&0))
+                    {
+                        eliminate_panel::<P, WIDE_PANEL>(
+                            &mut column,
+                            first,
+                            panel.try_into().expect("full panel"),
+                            &pivots,
+                            &mut used,
+                        );
+                        row = first;
+                        continue;
+                    }
                     let panel = row_to_power[first..]
                         .first_chunk::<PANEL>()
                         .expect("full pivot panel");
                     if !panel.contains(&0) {
-                        eliminate_panel::<P>(&mut column, first, panel, &pivots, &mut used);
+                        eliminate_panel::<P, PANEL>(&mut column, first, panel, &pivots, &mut used);
                         row = first;
                         continue;
                     }
@@ -147,21 +163,22 @@ fn accumulate<const P: u16>(output: &mut [u16], row: &[u16], factor: u16) {
 }
 
 const PANEL: usize = 8;
+const WIDE_PANEL: usize = 16;
 
 /// Solve the small triangular leading block first, then apply its combined
 /// update to the rest of the column. This traverses the target only once and
 /// reduces once per entry, rather than once for every pivot pair.
-fn eliminate_panel<const P: u16>(
+fn eliminate_panel<const P: u16, const N: usize>(
     column: &mut [u16],
     first: usize,
-    powers: &[usize; PANEL],
+    powers: &[usize; N],
     pivots: &[Option<Pivot>],
     used: &mut [u16],
 ) {
-    let mut rows = [&[][..]; PANEL];
-    let mut factors = [0; PANEL];
+    let mut rows = [&[][..]; N];
+    let mut factors = [0; N];
     for (i, &power) in powers.iter().rev().enumerate() {
-        let index = first + PANEL - 1 - i;
+        let index = first + N - 1 - i;
         let mut top = column[index];
         for j in 0..i {
             top += factors[j] * rows[j][index];
@@ -171,7 +188,20 @@ fn eliminate_panel<const P: u16>(
         rows[i] = &pivots[power].as_ref().expect("recorded pivot").row;
         factors[i] = P - top;
     }
-    accumulate_panel::<P>(&mut column[..first], rows, factors);
+    let dst = &mut column[..first];
+    if N == PANEL {
+        accumulate_panel::<P>(
+            dst,
+            rows.as_slice().try_into().unwrap(),
+            factors.as_slice().try_into().unwrap(),
+        );
+    } else {
+        accumulate_wide::<P>(
+            dst,
+            rows.as_slice().try_into().unwrap(),
+            factors.as_slice().try_into().unwrap(),
+        );
+    }
 }
 
 // Eight scaled residues plus the original entry fit in u16 for P <= 61.
@@ -223,5 +253,54 @@ fn scale<const P: u16>(row: &mut [u16], factor: u16) {
         for x in row {
             *x = (*x * factor) % P;
         }
+    }
+}
+
+// Sixteen products below 61² fit u16. Keep this loop straight-line so
+// the same bounded arithmetic can vectorize on different targets.
+#[inline(never)]
+fn accumulate_wide<const P: u16>(
+    output: &mut [u16],
+    rows: [&[u16]; WIDE_PANEL],
+    factors: [u16; WIDE_PANEL],
+) {
+    let n = output.len();
+    let [
+        r0,
+        r1,
+        r2,
+        r3,
+        r4,
+        r5,
+        r6,
+        r7,
+        r8,
+        r9,
+        r10,
+        r11,
+        r12,
+        r13,
+        r14,
+        r15,
+    ] = rows.map(|row| &row[..n]);
+    for (i, x) in output.iter_mut().enumerate() {
+        *x = (*x
+            + factors[0] * r0[i]
+            + factors[1] * r1[i]
+            + factors[2] * r2[i]
+            + factors[3] * r3[i]
+            + factors[4] * r4[i]
+            + factors[5] * r5[i]
+            + factors[6] * r6[i]
+            + factors[7] * r7[i]
+            + factors[8] * r8[i]
+            + factors[9] * r9[i]
+            + factors[10] * r10[i]
+            + factors[11] * r11[i]
+            + factors[12] * r12[i]
+            + factors[13] * r13[i]
+            + factors[14] * r14[i]
+            + factors[15] * r15[i])
+            % P;
     }
 }

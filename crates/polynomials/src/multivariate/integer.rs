@@ -2,7 +2,7 @@
 
 mod core;
 
-use std::cmp::Ordering;
+use std::cmp::{Ordering, Reverse};
 
 use verin_arithmetic::Integer;
 use verin_execution::{Interrupt, Run};
@@ -301,10 +301,23 @@ fn evaluate_term(
     Ok(value)
 }
 
+/// In a large lexicographic sort, compute each packed key once rather
+/// than traversing the exponent vectors on every comparison.
+pub(super) fn sort_terms(terms: &mut [(Monomial, Integer)], order: MonomialOrder) {
+    if order == MonomialOrder::Lexicographic
+        && terms.len() >= 512
+        && let Some(packing) = Packing::for_product(terms, &[], terms[0].0.variable_count())
+    {
+        terms.sort_by_cached_key(|(monomial, _)| Reverse(packing.pack(monomial)));
+    } else {
+        terms.sort_unstable_by(|left, right| right.0.compare(&left.0, order));
+    }
+}
+
 /// Sorts terms in decreasing order, sums repeated monomials, drops zeros.
 fn normalize(terms: Vec<(Monomial, Integer)>, order: MonomialOrder) -> Vec<(Monomial, Integer)> {
     let mut terms = terms;
-    terms.sort_by(|left, right| right.0.compare(&left.0, order));
+    sort_terms(&mut terms, order);
     let mut result: Vec<(Monomial, Integer)> = Vec::with_capacity(terms.len());
     for (monomial, coefficient) in terms {
         let length = result.len();

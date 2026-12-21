@@ -266,10 +266,14 @@ impl Digit {
     ) -> Result<(), PolynomialError> {
         work.clear();
         work.resize(error.len() + self.cofactor.len() - 1, 0);
-        for (i, &a) in self.cofactor.iter().enumerate() {
-            run.check()?;
-            for (slot, &b) in work[i..].iter_mut().zip(error) {
-                *slot += a * b;
+        if self.cofactor.len().min(error.len()) >= 128 {
+            packed::multiply_digits(&self.cofactor, error, self.p, work, run)?;
+        } else {
+            for (i, &a) in self.cofactor.iter().enumerate() {
+                run.check()?;
+                for (slot, &b) in work[i..].iter_mut().zip(error) {
+                    *slot += a * b;
+                }
             }
         }
         while work.len() > self.divisor_tail.len() {
