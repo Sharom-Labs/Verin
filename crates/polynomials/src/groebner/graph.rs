@@ -12,6 +12,8 @@ use super::reduction::{Element, normalize};
 use super::sparse::{Sparse, divides};
 use crate::{IntegerPolynomial, ModularPolynomial, PolynomialError};
 
+mod lift;
+
 const MAX_PRIMES: usize = 128;
 const MAX_POWER: usize = 128;
 const MAX_WEIGHT: usize = 1536;
@@ -46,27 +48,32 @@ pub(super) fn basis(
         p -= 2;
         let image = loop {
             let image = image_basis([&x, &y], weights, weight_limit, modulus, run)?;
-            if image.is_empty() || image.iter().map(Sparse::len).sum::<usize>() > 8_192 {
+            if image.relations.is_empty()
+                || image.relations.iter().map(Sparse::len).sum::<usize>() > 8_192
+            {
                 return Ok(None);
             }
-            if spans_staircase(&image, weights, weight_limit, run)? {
+            if spans_staircase(&image.relations, weights, weight_limit, run)? {
                 break image;
             }
             // Once reconstruction starts, keep the window and support
             // from its first good prime. Skip any incompatible image.
             if !values.is_empty() {
-                break Vec::new();
+                break Image::default();
             }
             if weight_limit == MAX_WEIGHT {
                 return Ok(None);
             }
             weight_limit = (2 * weight_limit).min(MAX_WEIGHT);
         };
-        if image.is_empty() {
+        if image.relations.is_empty() {
             continue;
         }
         if values.is_empty() {
-            for row in &image {
+            if let Some(basis) = lift::basis(&image, [&x, &y], modulus, &ring)? {
+                return Ok(Some(basis));
+            }
+            for row in &image.relations {
                 let mut lifted = Sparse::with_capacity(4, row.len());
                 for j in 0..row.len() {
                     lifted.push(row.row(j), Integer::from_u64(row.coefficients[j]));
@@ -74,11 +81,11 @@ pub(super) fn basis(
                 values.push(lifted);
             }
             combined = Integer::from_u64(prime);
-        } else if compatible(&values, &image) {
+        } else if compatible(&values, &image.relations) {
             let inverse = modulus
                 .inverse(remainder_u64(&combined, prime))
                 .expect("distinct primes");
-            for (lift, entry) in values.iter_mut().zip(&image) {
+            for (lift, entry) in values.iter_mut().zip(&image.relations) {
                 for (residue, &target) in lift.coefficients.iter_mut().zip(&entry.coefficients) {
                     let step = modulus.multiply(
                         inverse,
@@ -163,6 +170,14 @@ struct Pivot {
     reductions: Vec<(usize, u64)>,
 }
 
+#[derive(Default)]
+struct Image {
+    relations: Vec<Sparse<u64>>,
+    independent: Vec<[u32; 4]>,
+    pivot_degrees: Vec<usize>,
+    pivots: Vec<Option<Pivot>>,
+}
+
 /// Enumerate monomials by increasing lexicographic order inside a weighted
 /// degree window. Evaluation on the graph sends each to one univariate
 /// column. A dependency is a candidate relation; its leading monomial
@@ -174,7 +189,7 @@ fn image_basis(
     limit: usize,
     modulus: Modulus,
     run: &Run,
-) -> Result<Vec<Sparse<u64>>, PolynomialError> {
+) -> Result<Image, PolynomialError> {
     let p = modulus.value();
     let reciprocal = ((1u128 << 64) / u128::from(p)) as u64;
     let powers = |f, max| -> Result<Vec<ModularPolynomial>, PolynomialError> {
@@ -253,7 +268,12 @@ fn image_basis(
         }
     }
     basis.reverse();
-    Ok(basis)
+    Ok(Image {
+        relations: basis,
+        independent,
+        pivot_degrees,
+        pivots,
+    })
 }
 
 /// Back-substitute only when a column vanishes. During elimination each
