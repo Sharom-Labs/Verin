@@ -169,3 +169,41 @@ impl<'a> Division<'a> {
         value.multiply(conjugate, run)?.divide_by_integer(norm, run)
     }
 }
+
+/// One divisor prepared for many exact divisions: an integer divides each
+/// part; otherwise multiply by its conjugate and divide by its norm.
+pub(crate) enum Prepared {
+    One,
+    Integer(Wide),
+    Complex { conjugate: Gaussian, norm: Wide },
+}
+
+impl Prepared {
+    pub(crate) fn new(divisor: &Gaussian, run: &Run) -> Result<Prepared, Error> {
+        Ok(if divisor.is_one() {
+            Prepared::One
+        } else if divisor.is_real() {
+            Prepared::Integer(divisor.re.clone())
+        } else {
+            Prepared::Complex {
+                conjugate: divisor.conjugate(),
+                norm: divisor.norm(run)?,
+            }
+        })
+    }
+
+    /// `value / divisor` if it divides exactly.
+    pub(crate) fn divide_exact(
+        &self,
+        value: Gaussian,
+        run: &Run,
+    ) -> Result<Option<Gaussian>, Error> {
+        match self {
+            Prepared::One => Ok(Some(value)),
+            Prepared::Integer(divisor) => value.divide_by_integer(divisor, run),
+            Prepared::Complex { conjugate, norm } => {
+                value.multiply(conjugate, run)?.divide_by_integer(norm, run)
+            }
+        }
+    }
+}
