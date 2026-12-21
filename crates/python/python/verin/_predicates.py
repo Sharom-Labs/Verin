@@ -40,7 +40,7 @@ class _WithLazy:
     def unary_deferred(cls, name):
         """A default-deferred unary operation can bind its native entry directly."""
         def decorate(function):
-            return _verin._UnaryDeferred(name, function)
+            return _verin._unary_deferred(name, function)
         return decorate
 
     def _deferred(self, lazy):

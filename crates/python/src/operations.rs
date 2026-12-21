@@ -70,7 +70,8 @@ fn publish_unary(
     })
 }
 
-/// A receiver-only default-deferred method, with its resolved operation.
+// A receiver-only default-deferred method. Keep the class doc slot empty:
+// callable instances expose the wrapped operation’s documentation.
 #[pyclass(module = "verin._verin", name = "_UnaryDeferred", frozen)]
 pub(crate) struct UnaryDeferred {
     function: Py<PyAny>,
@@ -78,17 +79,17 @@ pub(crate) struct UnaryDeferred {
     operation: OnceLock<OperationId>,
 }
 
+#[pyfunction]
+pub(crate) fn _unary_deferred(name: String, function: Py<PyAny>) -> UnaryDeferred {
+    UnaryDeferred {
+        function,
+        name: name.into_boxed_str(),
+        operation: OnceLock::new(),
+    }
+}
+
 #[pymethods]
 impl UnaryDeferred {
-    #[new]
-    fn new(name: String, function: Py<PyAny>) -> Self {
-        Self {
-            function,
-            name: name.into_boxed_str(),
-            operation: OnceLock::new(),
-        }
-    }
-
     fn __get__(
         slf: &Bound<'_, Self>,
         instance: &Bound<'_, PyAny>,
@@ -137,7 +138,7 @@ impl UnaryDeferred {
     }
 }
 
-/// Binds one expression without making a tuple or re-extracting the operation name.
+// Binds an expression without running a Python forwarding frame.
 #[pyclass(
     module = "verin._verin",
     name = "_BoundUnaryDeferred",

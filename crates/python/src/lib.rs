@@ -85,6 +85,7 @@ fn _verin(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(operations::call, module)?)?;
     module.add_function(wrap_pyfunction!(operations::_defer, module)?)?;
     module.add_function(wrap_pyfunction!(operations::_defer_unary, module)?)?;
+    module.add_function(wrap_pyfunction!(operations::_unary_deferred, module)?)?;
     module.add_class::<operations::UnaryDeferred>()?;
     module.add_class::<operations::BoundUnaryDeferred>()?;
     module.add_function(wrap_pyfunction!(settings::settings, module)?)?;
