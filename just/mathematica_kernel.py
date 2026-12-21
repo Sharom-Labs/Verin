@@ -197,9 +197,12 @@ class Session:
         self.lines = queue.Queue()
 
         def pump(stream, lines):
-            for text in stream:
-                lines.put(text)
-            lines.put(None)
+            try:
+                with stream:
+                    for text in stream:
+                        lines.put(text)
+            finally:
+                lines.put(None)
 
         threading.Thread(target=pump, args=(self.process.stdout, self.lines), daemon=True).start()
         return self._exchange(" ".join(line.strip() for line in PRELUDE.splitlines() if line.strip()), timeout)
@@ -278,4 +281,8 @@ class Session:
         if self.process is not None:
             self.process.kill()
             self.process.wait()
+            try:
+                self.process.stdin.close()
+            except BrokenPipeError:
+                pass
             self.process = None
