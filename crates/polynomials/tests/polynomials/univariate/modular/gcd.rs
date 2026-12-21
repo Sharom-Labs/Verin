@@ -40,6 +40,34 @@ fn cofactors_multiply_back_and_are_coprime() {
 }
 
 #[test]
+#[ignore = "slow: long Euclidean chains over two prime fields"]
+fn dense_gcd_recovers_a_planted_divisor_across_degree_drops() {
+    let run = run();
+    let mut random = Generator::new(34436);
+    for m in [modulus(SMALL_PRIME), modulus(LARGE_PRIME)] {
+        let (mut a, mut b) = (
+            ModularPolynomial::constant(m, 1),
+            ModularPolynomial::zero(m),
+        );
+        // The construction is unimodular, so the two cofactors are
+        // provably coprime regardless of the chosen quotients.
+        for i in 0..96 {
+            let degree = [1, 3, 22][i % 3];
+            let q = random
+                .modular_polynomial(m, degree)
+                .add(&ModularPolynomial::variable(m).shift(degree))
+                .unwrap();
+            let c = q.multiply(&a, &run).unwrap().add(&b).unwrap();
+            (a, b) = (c, a);
+        }
+        let common = random.modular_polynomial(m, 187).make_monic().unwrap();
+        let p = a.multiply(&common, &run).unwrap();
+        let q = b.multiply(&common, &run).unwrap();
+        assert_eq!(p.gcd(&q, &run).unwrap(), (common, a, b));
+    }
+}
+
+#[test]
 fn bezout_coefficients() {
     let _test = verin_test_support::start();
     let run = run();

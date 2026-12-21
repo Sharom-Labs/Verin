@@ -2,6 +2,7 @@
 
 mod arithmetic;
 mod division;
+mod fast;
 mod gcd;
 
 use verin_arithmetic::Integer;
