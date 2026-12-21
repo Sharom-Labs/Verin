@@ -77,23 +77,25 @@ Unsupported: 201625/2, 6191/1, 276767/2, 284788/2, 33917/2, 108884/1,
 
 ## Capped reference run
 
-The two-hour run with Wolfram Engine 15.0 stopped at the shared kernel lock
-with results for **829 of 4,506 blocks**. It returned 616 usable answers,
-120 unevaluated expressions, 71 Wolfram timeouts, 4 failures, 1 oversized
-answer, and 17 driver-level failures without a Wolfram status. Eligibility is
-unchanged: **3,677 blocks have no recorded reference from this run**. Waiting behind
-gates and other Wolfram jobs counted toward the wall-clock cap. The local
-checkpoint can be resumed without repeating those recorded source rows; this was not
-a completed full reference pass.
+Wolfram Engine 15.0 recorded 829 blocks in the first two-hour window and
+975 more after resuming. Both windows reached the wall-clock cap while
+waiting for the shared kernel lock; waiting behind gates also counted toward
+the cap. The checkpoint now has **1,804 of 4,506 blocks** (1,773 distinct
+inputs): 1,308 usable answers, 254 unevaluated expressions, 138 evaluation
+timeouts, 15 failures, 10 oversized answers, and 79 driver-level failures.
+Wolfram reported 33.5 minutes of evaluation time for the distinct inputs
+with recorded timings. **2,702 blocks have no reference row**, so this is
+not a completed full reference pass. The checkpoint can resume without
+repeating the recorded rows.
 
 ## Ranked coverage gaps
 
 The comparison used the release sweep from `5782986f`. Reusing references
-for identical normalized calls let it classify **880 blocks**: 62 agreed,
-0 disagreed, 659 were unsupported, and 159 failed translation. Of the 659
-unsupported rows, **426 had a usable Wolfram answer**; the other 233
-reflect unavailable references, not missing Verin features. The agreement
-subset and its speed ratios are not a correctness rate or a speed benchmark.
+for identical normalized calls let it classify **1,869 blocks**: 145 agreed,
+0 disagreed, 1,380 were unsupported, and 344 failed translation. Of the
+unsupported rows, **861 had a usable Wolfram answer**; the other 519 reflect
+unavailable references, not missing Verin features. The agreement subset and
+its speed ratios are not a correctness rate or a speed benchmark.
 
 `rank` counts real blocks, not distinct normalized inputs or all posts that
 mention a function. “Known unsupported” combines unsupported input forms
@@ -105,29 +107,29 @@ file can seed the ranking when only pilot comparison rows are available.
 
 | Operation | Eligible blocks | Known unsupported | Unsupported with usable reference |
 | --- | ---: | ---: | ---: |
-| Reduce | 556 | 556 | 102 |
-| DSolve | 532 | 532 | 34 |
-| Solve | 918 | 486 | 61 |
-| Integrate | 847 | 322 | 30 |
-| Simplify | 300 | 190 | 43 |
-| Limit | 230 | 143 | 25 |
-| NSolve | 126 | 126 | 25 |
-| FullSimplify | 255 | 112 | 19 |
-| Sum | 236 | 87 | 19 |
-| Series | 151 | 57 | 29 |
+| Reduce | 556 | 556 | 182 |
+| DSolve | 532 | 532 | 105 |
+| Solve | 918 | 491 | 123 |
+| Integrate | 847 | 322 | 59 |
+| Simplify | 300 | 191 | 81 |
+| Limit | 230 | 144 | 57 |
+| NSolve | 126 | 126 | 52 |
+| FullSimplify | 255 | 113 | 54 |
+| Sum | 236 | 87 | 30 |
+| Series | 151 | 74 | 48 |
 
 | Operation and form | Eligible blocks | Known unsupported | Unsupported with usable reference |
 | --- | ---: | ---: | ---: |
-| Integrate, multiple specifications or options | 300 | 300 | 30 |
-| DSolve, system with domain or further arguments | 293 | 293 | 24 |
-| DSolve, one relation with domain or further arguments | 237 | 237 | 10 |
-| Simplify, with assumptions or options | 189 | 189 | 42 |
-| Reduce, one relation | 186 | 186 | 34 |
-| Solve, one relation | 468 | 151 | 16 |
-| Reduce, one relation over the reals | 133 | 133 | 28 |
-| FullSimplify, with assumptions or options | 111 | 111 | 18 |
-| Limit, finite point with default direction | 111 | 111 | 17 |
-| Solve, one relation over the reals | 87 | 87 | 16 |
+| Integrate, multiple specifications or options | 300 | 300 | 58 |
+| DSolve, system with domain or further arguments | 293 | 293 | 68 |
+| DSolve, one relation with domain or further arguments | 237 | 237 | 37 |
+| Simplify, with assumptions or options | 189 | 189 | 79 |
+| Reduce, one relation | 186 | 186 | 59 |
+| Solve, one relation | 468 | 153 | 29 |
+| Reduce, one relation over the reals | 133 | 133 | 46 |
+| FullSimplify, with assumptions or options | 111 | 111 | 52 |
+| Limit, finite point with default direction | 111 | 111 | 41 |
+| Solve, one relation over the reals | 87 | 87 | 32 |
 
 Run `just mathematica-corpus rank --output PATH` for the complete table by
 operation and form, including counts for translation failures, available
@@ -149,11 +151,12 @@ Wolfram only on explicitly Wolfram-labeled rows, and rejects whole files that
 mix recognized calls with executable setup. For either source, pass a
 separate `--output` path under the local datasets directory to every stage.
 
-The cap-limited seed-42 Rubi screening recorded 37 of 60 requested fixtures:
-26 usable Wolfram answers, one evaluation timeout, one unevaluated result,
-and nine driver-level failures. The comparison had one agreement, 25
-translation failures, and 11 cases without usable references. This is a
-pilot, not a result for all Rubi integration tests.
+The seed-42 Rubi pilot screened 60 fixtures: 43 usable Wolfram answers,
+seven evaluation timeouts, one unevaluated expression, and nine driver-level
+failures. The comparison had three agreements, 40 translation failures,
+and 17 cases without usable references. The comparable subset is too small
+to infer an integration success rate. This is a pilot, not a result for
+the full Rubi suite.
 
 The local SymPy-filtered The Stack exports produced no eligible Wolfram
 calls in either the 312-shard or 144-shard export. This is a missing input,
