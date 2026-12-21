@@ -1,0 +1,293 @@
+//! Cross-check the complete graded basis over Q with a small, unoptimized
+//! reference. It uses neither modular images nor pair criteria and performs
+//! its own ordinary multivariate division, including final interreduction.
+
+use std::cmp::Ordering;
+use std::collections::BTreeMap;
+
+use verin_arithmetic::{Integer, Rational};
+use verin_execution::Run;
+use verin_number_theory::Modulus;
+use verin_polynomials::{
+    Monomial, MonomialOrder, MultivariateIntegerPolynomial, MultivariateRationalPolynomial,
+};
+use verin_test_support::start;
+
+const VARIABLES: usize = 6;
+const ORDER: MonomialOrder = MonomialOrder::GradedReverseLexicographic;
+const FIRST_PRIME: u64 = 2_147_483_647;
+const SECOND_PRIME: u64 = 2_147_483_629;
+type Powers = [u32; VARIABLES];
+type Poly = BTreeMap<Term, Rational>;
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+struct Term(Powers);
+
+impl PartialOrd for Term {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Term {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.0
+            .iter()
+            .sum::<u32>()
+            .cmp(&other.0.iter().sum())
+            .then_with(|| other.0.iter().rev().cmp(self.0.iter().rev()))
+    }
+}
+
+fn quotient(a: Term, b: Term) -> Option<Powers> {
+    let mut diff = [0; VARIABLES];
+    for (i, slot) in diff.iter_mut().enumerate() {
+        *slot = a.0[i].checked_sub(b.0[i])?;
+    }
+    Some(diff)
+}
+
+fn subtract_multiple(left: &mut Poly, right: &Poly, shift: Powers, scale: &Rational, run: &Run) {
+    for (&Term(powers), coefficient) in right {
+        let key = Term(std::array::from_fn(|i| powers[i] + shift[i]));
+        let value = scale.multiply(coefficient, run).unwrap();
+        let updated = left
+            .get(&key)
+            .unwrap_or(&Rational::ZERO)
+            .subtract(&value, run)
+            .unwrap();
+        if updated.is_zero() {
+            left.remove(&key);
+        } else {
+            left.insert(key, updated);
+        }
+    }
+}
+
+fn remainder(mut dividend: Poly, divisors: &[&Poly], run: &Run) -> Poly {
+    let mut rem = Poly::new();
+    while let Some((&term, coefficient)) = dividend.last_key_value() {
+        if let Some((divisor, shift, scale)) = divisors.iter().find_map(|&divisor| {
+            let (&leading, lc) = divisor.last_key_value().unwrap();
+            Some((
+                divisor,
+                quotient(term, leading)?,
+                coefficient.divide(lc, run).unwrap(),
+            ))
+        }) {
+            subtract_multiple(&mut dividend, divisor, shift, &scale, run);
+        } else {
+            let (term, coefficient) = dividend.pop_last().unwrap();
+            rem.insert(term, coefficient);
+        }
+    }
+    rem
+}
+
+fn monic(mut p: Poly, run: &Run) -> Poly {
+    if let Some((_, lc)) = p.last_key_value() {
+        let scale = lc.reciprocal().unwrap();
+        for coefficient in p.values_mut() {
+            *coefficient = coefficient.multiply(&scale, run).unwrap();
+        }
+    }
+    p
+}
+
+fn terms(p: &MultivariateRationalPolynomial) -> Poly {
+    p.terms()
+        .iter()
+        .map(|(m, c)| (Term(m.exponents().try_into().unwrap()), c.clone()))
+        .collect()
+}
+
+fn buchberger(inputs: &[MultivariateRationalPolynomial], run: &Run) -> Vec<Poly> {
+    let mut basis = Vec::new();
+    for input in inputs {
+        let rest = remainder(terms(input), &basis.iter().collect::<Vec<_>>(), run);
+        if !rest.is_empty() {
+            basis.push(monic(rest, run));
+        }
+    }
+    let mut j = 1;
+    while j < basis.len() {
+        for i in 0..j {
+            let (f, g) = (&basis[i], &basis[j]);
+            let (&a, _) = f.last_key_value().unwrap();
+            let (&b, _) = g.last_key_value().unwrap();
+            let lcm = Term(std::array::from_fn(|k| a.0[k].max(b.0[k])));
+            let mut s = Poly::new();
+            subtract_multiple(
+                &mut s,
+                f,
+                quotient(lcm, a).unwrap(),
+                &Rational::ONE.negate(),
+                run,
+            );
+            subtract_multiple(&mut s, g, quotient(lcm, b).unwrap(), &Rational::ONE, run);
+            let rest = remainder(s, &basis.iter().collect::<Vec<_>>(), run);
+            if !rest.is_empty() {
+                basis.push(monic(rest, run));
+            }
+        }
+        j += 1;
+    }
+    let minimal: Vec<_> = basis
+        .iter()
+        .enumerate()
+        .filter_map(|(i, p)| {
+            let (&lead, _) = p.last_key_value().unwrap();
+            (!basis.iter().enumerate().any(|(j, q)| {
+                let (&other, _) = q.last_key_value().unwrap();
+                (other != lead || j < i) && quotient(lead, other).is_some()
+            }))
+            .then_some(p)
+        })
+        .collect();
+    let mut reduced: Vec<_> = minimal
+        .iter()
+        .enumerate()
+        .map(|(i, &p)| {
+            let others: Vec<_> = minimal
+                .iter()
+                .enumerate()
+                .filter_map(|(j, &q)| (i != j).then_some(q))
+                .collect();
+            monic(remainder(p.clone(), &others, run), run)
+        })
+        .collect();
+    reduced.sort_by(|a, b| {
+        b.last_key_value()
+            .unwrap()
+            .0
+            .cmp(a.last_key_value().unwrap().0)
+    });
+    reduced
+}
+
+fn powers(indices: &[usize]) -> Powers {
+    let mut result = [0; VARIABLES];
+    for &index in indices {
+        result[index] += 1;
+    }
+    result
+}
+
+fn polynomial(
+    entries: impl IntoIterator<Item = (Powers, Integer)>,
+) -> MultivariateIntegerPolynomial {
+    MultivariateIntegerPolynomial::new(
+        VARIABLES,
+        ORDER,
+        entries
+            .into_iter()
+            .map(|(p, c)| (Monomial::new(p.to_vec()), c))
+            .collect(),
+    )
+    .unwrap()
+}
+
+fn generators(lead: Integer, tail: Integer) -> Vec<MultivariateIntegerPolynomial> {
+    vec![
+        polynomial([
+            (powers(&[0, 0]), Integer::ONE),
+            (powers(&[1, 2]), Integer::ONE),
+        ]),
+        polynomial([(powers(&[0, 1]), lead), (powers(&[2, 2]), tail)]),
+        polynomial([(powers(&[1, 1]), Integer::ONE)]),
+        polynomial([(powers(&[3]), Integer::ONE)]),
+        polynomial([(powers(&[4]), Integer::ONE)]),
+        polynomial([(powers(&[5]), Integer::ONE)]),
+    ]
+}
+
+// Dense but redundant: x5 times the sum of all degree-two monomials.
+// Keep the ideal small enough for a plain all-pairs oracle while supplying
+// enough input to exercise the graded matrix route.
+fn with_redundancy(
+    mut input: Vec<MultivariateIntegerPolynomial>,
+) -> Vec<MultivariateIntegerPolynomial> {
+    input.push(polynomial((0..VARIABLES).flat_map(|i| {
+        (i..VARIABLES).map(move |j| (powers(&[5, i, j]), Integer::ONE))
+    })));
+    input.push(input[0].clone());
+    input
+}
+
+fn verify(
+    input: &[MultivariateIntegerPolynomial],
+    run: &Run,
+) -> Vec<MultivariateRationalPolynomial> {
+    let rational: Vec<_> = input.iter().map(super::to_rational).collect();
+    let expected = buchberger(&rational, run);
+    let actual = MultivariateRationalPolynomial::groebner_basis(&rational, run).unwrap();
+    assert!(
+        actual.iter().map(terms).eq(expected),
+        "unexpected exact basis: {actual:?}"
+    );
+    actual
+}
+
+#[test]
+fn nonradical_basis_is_invariant_under_redundant_generators() {
+    let _guard = start();
+    let run = Run::unlimited();
+    let input = generators(Integer::ONE, Integer::ONE);
+    let baseline = verify(&input, &run);
+    let mut padded = with_redundancy(input);
+    assert_eq!(verify(&padded, &run), baseline);
+    padded.reverse();
+    assert_eq!(verify(&padded, &run), baseline);
+}
+
+#[test]
+fn agreeing_unlucky_primes_do_not_erase_a_necessary_s_pair() {
+    let _guard = start();
+    let run = Run::unlimited();
+    // The first two images agree, but x0*x2² is lost in both because the
+    // x2² coefficient vanishes without changing its generator's lead.
+    let input = with_redundancy(generators(
+        Integer::ONE,
+        Integer::from_u64(FIRST_PRIME * SECOND_PRIME),
+    ));
+    let lost = Monomial::new(powers(&[0, 2, 2]).to_vec());
+    for p in [FIRST_PRIME, SECOND_PRIME] {
+        let modulo = MultivariateIntegerPolynomial::groebner_basis_modulo(
+            &input,
+            Modulus::new(p).unwrap(),
+            &run,
+        )
+        .unwrap();
+        assert!(!modulo.iter().any(|g| g.leading_term().unwrap().0 == lost));
+    }
+    let actual = verify(&input, &run);
+    assert!(actual.iter().any(|p| p.leading_term().unwrap().0 == lost));
+}
+
+#[test]
+#[ignore = "slow: exact rational reconstruction of large numerators and denominators"]
+fn small_modular_coefficients_do_not_certify_a_wrong_rational_lift() {
+    let _guard = start();
+    let run = Run::unlimited();
+    // The first prime sees a ratio of one; over Q the numerator and
+    // denominator are both large and the ratio is not one.
+    let denominator = Integer::ONE.shift_left(145).add(&Integer::ONE);
+    let numerator = denominator.add(&Integer::from_u64(FIRST_PRIME).shift_left(145));
+    let input = with_redundancy(generators(denominator, numerator));
+    verify(&input, &run);
+}
+
+#[test]
+fn unit_ideal_survives_homogenization() {
+    let _guard = start();
+    let run = Run::unlimited();
+    let mut input = generators(Integer::ONE, Integer::ONE);
+    input.push(polynomial([
+        (powers(&[0, 0]), Integer::ONE),
+        (powers(&[1, 2]), Integer::ONE),
+        (powers(&[]), Integer::from_u64(FIRST_PRIME).negate()),
+    ]));
+    let actual = verify(&with_redundancy(input), &run);
+    let one = super::to_rational(&polynomial([(powers(&[]), Integer::ONE)]));
+    assert_eq!(actual, [one]);
+}
