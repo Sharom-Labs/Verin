@@ -248,6 +248,7 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
     // same atoms with the same domain (rational normalization, collecting).
     Ok(direct_elementary_definition(ctx, expression, result)?
         || polynomial::square_instance(ctx, expression, result)?
+        || radicals::inverse_identity(ctx, expression, result)?
         || polynomial::exact_identity(ctx, expression, result)?
         || polynomial::euler::identity(ctx, expression, result)?
         || match ctx.view(result)? {

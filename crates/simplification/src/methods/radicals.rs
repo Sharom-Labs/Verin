@@ -1,6 +1,8 @@
 //! Quadratic surds. Only closed, exact integral coefficients are read;
 //! selection never guesses a sign or substitutes the other square-root branch.
 
+mod field;
+
 use verin_kernel::{
     BuiltinFunction as B, Ctx, Error, Expr, FunctionId, Integer, NodeView, Rational,
 };
@@ -292,7 +294,10 @@ pub(super) fn rationalize(
         return Ok(None);
     };
     let Some((a, b, c)) = surd(ctx, base)? else {
-        return Ok(None);
+        let Some(output) = field::reciprocal(ctx, base)? else {
+            return Ok(None);
+        };
+        return tools.best(node, vec![Rewrite::new(output, &[])]);
     };
     let a = i128::from(a);
     let b = i128::from(b);

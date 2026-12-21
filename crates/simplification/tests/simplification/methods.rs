@@ -342,6 +342,23 @@ fn fu_leaves_hyperbolic_functions_unchanged() {
 #[test]
 fn fu_contracts_morrie_products_without_introducing_poles() {
     assert_fu("sin(x)*cos(x)*cos(2*x)*cos(4*x)", "sin(8*x)/8");
+    assert_fu(
+        "cos(1)*cos(2)*cos(4)*cos(8)*cos(16)*cos(32)*cos(64)*cos(128)*cos(256)*cos(512)",
+        "sin(1024)/(1024*sin(1))",
+    );
+    assert_fu("cos(pi/9)*cos(2*pi/9)*cos(4*pi/9)/2", "1/16");
+}
+
+#[test]
+fn exact_tangent_sums_contract_without_extending_symbolic_domains() {
+    assert_fu(
+        "tan(7*pi/18) + tan(5*pi/18) - sqrt(3)*tan(7*pi/18)*tan(5*pi/18)",
+        "-sqrt(3)",
+    );
+    assert_fu(
+        "tan(pi/5) + tan(2*pi/15) + sqrt(3)*tan(pi/5)*tan(2*pi/15)",
+        "sqrt(3)",
+    );
 }
 
 #[test]
@@ -418,6 +435,28 @@ fn rational_three_radical_square_denests_only_when_the_coefficients_match() {
             "sqrt(3 + 6*sqrt(2)/11 + 6*sqrt(11)/11 + 2*sqrt(22)/11)",
         );
         assert_eq!(ctx.simplify(near_miss, options)?, near_miss);
+        Ok(())
+    });
+}
+
+#[test]
+fn an_expanded_multiquadratic_reciprocal_becomes_shorter() {
+    with_ctx(|ctx| {
+        let input = parse(
+            ctx,
+            concat!(
+                "71/(93 - 61*sqrt(2) - 55*sqrt(3) + 53*sqrt(5) + ",
+                "46*sqrt(6) - 34*sqrt(10) - 26*sqrt(15) + 14*sqrt(30))"
+            ),
+        );
+        let expected = parse(ctx, "1 + sqrt(2) + sqrt(3) + sqrt(5)");
+        let options = SimplifyOptions {
+            method: methods(&["radicals"]),
+            checked: true,
+            ..Default::default()
+        };
+        let result = ctx.simplify(input, options)?;
+        assert_eq!(result, expected, "{}", text(ctx, result));
         Ok(())
     });
 }
