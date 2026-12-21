@@ -108,3 +108,9 @@ characteristic polynomial and suite algebraic spectrum), the median peak
 process RSS changed by less than 1.4% in either direction over six alternate
 runs. This process-level measure includes setup and is separate from the
 runner's deterministic test memory fields.
+
+The 139 targeted Python tests passed. A broader invocation also ran the
+interrupt tests: three failed with “the watcher did not deliver the test
+interrupt.” Rebuilding and running those same three tests on `main` at
+`51635240` reproduced all three failures, so they are not attributed to this
+change.
