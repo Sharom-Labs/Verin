@@ -5,7 +5,10 @@ with sized limit remainders, exact elimination in lexicographic order,
 and algebraic fibres. We used Mathematica 15.0.0 and a release Verin
 control from `f7490441`. We retained stored Mathematica points, probed new sizes
 under a 10-second cutoff per call, and checked answers before using
-them in a fit. A Verin process cutoff includes reading and printing; it
+them in a fit. The saved measurement clocks sum to 2,535 of the allowed
+3,600 seconds even before subtracting shared history in resumed stores.
+Like the first pass, the clock excludes builds and the measurement-lock
+queue. A Verin process cutoff includes reading and printing; it
 is not a measured runtime. A stopped kernel is retried, not counted as
 a polynomial cutoff. Slopes are local log–log fits to three checked
 sizes, not estimates of asymptotic complexity.
