@@ -1,9 +1,8 @@
 //! Binary splitting for constants with small rational series ratios.
 //!
-//! All sums are exact up to the final fixed-point division. The omitted
-//! series tail and that division together cost at most two working units.
-//! Keeping a separate high-precision path leaves the extracted kernels and
-//! the small-input paths unchanged.
+//! Exact split blocks are converted to fixed-point on a grid chosen by
+//! the caller. The error bounds include these conversions and the series
+//! tail. The extracted kernels and the small-input paths are separate.
 
 use verin_arithmetic::{Ball, Integer};
 use verin_execution::Run;
@@ -138,6 +137,45 @@ pub(super) fn short_odd_ratio(
     )
 }
 
+/// For reciprocal inputs, split the odd denominators separately from
+/// the common geometric ratio. Equal-size subtrees reuse the same power
+/// of q² instead of multiplying q² into every term ratio.
+struct ReciprocalOdd {
+    q_square: Integer,
+    negative: bool,
+    powers: std::collections::BTreeMap<u64, Integer>,
+}
+
+impl ReciprocalOdd {
+    fn power(&mut self, length: u64, run: &Run) -> Result<&Integer> {
+        use std::collections::btree_map::Entry;
+        Ok(match self.powers.entry(length) {
+            Entry::Occupied(entry) => entry.into_mut(),
+            Entry::Vacant(entry) => entry.insert(self.q_square.power(length as u32, run)?),
+        })
+    }
+
+    /// On [a,b), sum (±1/q²)^(j-a)/(2j+1). Return a numerator,
+    /// the product of the odd factors, and leave q^(2*(b-a-1)) implicit.
+    fn split(&mut self, a: u64, b: u64, run: &Run) -> Result<(Integer, Integer)> {
+        if b - a == 1 {
+            return Ok((Integer::ONE, Integer::from_u64(2 * a + 1)));
+        }
+        run.check()?;
+        let mid = a + (b - a) / 2;
+        let (l, ql) = self.split(a, mid, run)?;
+        let (r, qr) = self.split(mid, b, run)?;
+        let left = wide_product(&wide_product(&l, &qr, run)?, self.power(b - mid, run)?, run)?;
+        let right = wide_product(&r, &ql, run)?;
+        let sum = if self.negative && !(mid - a).is_multiple_of(2) {
+            left.subtract(&right)
+        } else {
+            left.add(&right)
+        };
+        Ok((sum, wide_product(&ql, &qr, run)?))
+    }
+}
+
 /// Split short-ratio series in blocks, rounding on a coarser grid as
 /// the geometric prefactor shrinks. Combine from the last block back.
 fn blocked_odd_ratio(
@@ -162,13 +200,29 @@ fn blocked_odd_ratio(
     let mut tail = Integer::ZERO;
     let mut previous_width = 0;
     let ratio = |j| (signed_square * (2 * j + 1) as i64, (2 * j + 3) * q * q);
+    let mut reciprocal = ReciprocalOdd {
+        q_square: Integer::from_u64(q * q),
+        negative: signed_square < 0,
+        powers: Default::default(),
+    };
     for i in (0..terms.div_ceil(block)).rev() {
         let a = i * block;
         let b = (a + block).min(terms);
         let width = fine - a * decay / 4;
-        let s = split::<false, true>(a, b, &ratio, run)?;
-        let numerator = s.sum.multiply(&Integer::from_u64(p), run)?;
-        let denominator = s.q.multiply(&Integer::from_u64(q * (2 * a + 1)), run)?;
+        let (numerator, denominator) = if p == 1 {
+            let (sum, odd) = reciprocal.split(a, b, run)?;
+            let geometric = reciprocal.power(b - a - 1, run)?;
+            (
+                sum,
+                wide_product(&odd, geometric, run)?.multiply(&Integer::from_u64(q), run)?,
+            )
+        } else {
+            let s = split::<false, true>(a, b, &ratio, run)?;
+            (
+                s.sum.multiply(&Integer::from_u64(p), run)?,
+                s.q.multiply(&Integer::from_u64(q * (2 * a + 1)), run)?,
+            )
+        };
         let lead = approximate(&numerator, &denominator, width, run)?;
         tail = if tail.is_zero() {
             lead
@@ -265,11 +319,41 @@ pub(super) fn logarithm_of_two(scale: u64, run: &Run) -> Result<Integer> {
     quotient(&s.sum, &denominator, scale + 1, run)
 }
 
+/// Exact factorial sum on [a,b), relative to 1/a!, over the
+/// common denominator b!/a!. The outgoing product's numerator is
+/// one, so concatenating adds the right numerator without a product.
+fn factorial_sum(a: u64, b: u64, run: &Run) -> Result<(Integer, Integer)> {
+    run.check()?;
+    if b - a <= 5 && b <= 1 << 20 {
+        // The product is <= 2^100, and the relative sum is < 3.
+        let (mut q, mut sum) = (1i128, 0i128);
+        for j in a + 1..=b {
+            q *= i128::from(j);
+            sum = (sum + 1) * i128::from(j);
+        }
+        return Ok((Integer::from_i128(sum), Integer::from_i128(q)));
+    }
+    let middle = a + (b - a) / 2;
+    let (left, left_q) = factorial_sum(a, middle, run)?;
+    let (right, right_q) = factorial_sum(middle, b, run)?;
+    Ok((
+        wide_product(&left, &right_q, run)?.add(&right),
+        wide_product(&left_q, &right_q, run)?,
+    ))
+}
+
 /// `E = Σ 1/j!`. The first omitted term at n is at most `2^-(scale+1)`
 /// and its successors shrink by at least a factor of two.
 pub(super) fn euler(precision: u64, run: &Run) -> Result<Ball> {
     let scale = precision + GUARD;
     let terms = taylor_length(0, scale + 1);
-    let s = series(terms, scale, |j| (1, j + 1), run)?;
-    to_ball(quotient(&s.sum, &s.q, scale, run)?, 2, -(scale as i64))
+    let (sum, q) = if terms <= 1 << 20 {
+        factorial_sum(0, terms, run)?
+    } else {
+        let s = series(terms, scale, |j| (1, j + 1), run)?;
+        (s.sum, s.q)
+    };
+    // A two-cell quotient estimate and the omitted tail cost <=3 cells.
+    let value = super::fast_quotient::approximate(&sum, &q, scale, run)?;
+    to_ball(value, 3, -(scale as i64))
 }

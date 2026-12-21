@@ -97,7 +97,7 @@ fn estimate(
     // Multiplying only its leading bits keeps this product at the size
     // of the desired quotient, even if both input operands are wider.
     let drop = bits(n).saturating_sub(goal + 8);
-    let product = shift_right(n, drop).multiply(&r, run)?;
+    let product = super::series_multiply::multiply(&shift_right(n, drop), &r, run)?;
     Ok(shift_right(&product, length + goal - scale - drop))
 }
 
