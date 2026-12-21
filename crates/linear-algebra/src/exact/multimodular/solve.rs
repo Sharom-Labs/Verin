@@ -32,6 +32,12 @@ pub fn solve(
     run: &Run,
 ) -> Result<Option<(Vec<Integer>, Integer)>, Error> {
     run.check()?;
+    if size >= 24
+        && (1..=8).contains(&width)
+        && let Some(solution) = super::narrow_solve::solve(size, width, augmented, run)?
+    {
+        return Ok(Some(solution));
+    }
     let columns = size + width;
     let mut matrix = Vec::with_capacity(size * size);
     for row in 0..size {
@@ -96,7 +102,15 @@ fn collect_images(
     } else {
         map_in_order(run, primes, task)?
     };
-    let count = size * width;
+    reconstruct(size * width, primes, &images, run)
+}
+
+pub(super) fn reconstruct(
+    count: usize,
+    primes: &[u64],
+    images: &[Vec<u64>],
+    run: &Run,
+) -> Result<Vec<Integer>, Error> {
     // Bound the cofactor table by the size of the residue images.
     let use_batch_crt = count >= 32 && (4..=count).contains(&primes.len());
     let batch = use_batch_crt

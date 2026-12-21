@@ -20,6 +20,7 @@ mod crt;
 mod divisor;
 pub(crate) mod garner;
 pub(crate) mod gaussian;
+mod narrow_solve;
 pub(crate) mod pencil;
 mod rank;
 mod solve;
@@ -32,7 +33,7 @@ pub use solve::solve;
 use garner::Garner;
 
 /// The largest prime below `2^63`, so sums of two residues never overflow.
-const LARGEST_PRIME: u64 = 9_223_372_036_854_775_783;
+pub(super) const LARGEST_PRIME: u64 = 9_223_372_036_854_775_783;
 
 /// Every prime used is above `2^62`, so `k` primes multiply to more than
 /// `2^(62 k)`.

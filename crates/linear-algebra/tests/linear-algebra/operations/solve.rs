@@ -114,12 +114,12 @@ fn square_exact_solve_preserves_multiple_right_sides_and_singular_fallback() {
 #[ignore = "slow: checks multiple exact systems above the dense crossover"]
 fn dense_exact_solve_keeps_large_and_small_rational_solutions() {
     with_ctx(|ctx| {
-        let n = 20;
+        let n = 24;
         // The upper-triangular first row makes the exceptional first pivot
         // easy to specify; the other rows mix enough variables to require
         // genuine back substitution and distinguish the two right sides.
-        for first in [7, 1_073_741_827, 2_305_843_009_213_693_951] {
-            let rows: Vec<Vec<i64>> = (0..n)
+        for first in [7, 1_073_741_827, 2_305_843_009_213_693_951, 2_147_483_647] {
+            let mut rows: Vec<Vec<i64>> = (0..n)
                 .map(|i| {
                     (0..n)
                         .map(|j| {
@@ -134,6 +134,8 @@ fn dense_exact_solve_keeps_large_and_small_rational_solutions() {
                         .collect()
                 })
                 .collect();
+            // Force row swaps without changing nonsingularity.
+            rows.rotate_left(1);
             let rhs: Vec<Vec<i64>> = (0..n).map(|i| vec![i as i64, 1 - i as i64]).collect();
             let a = integers(ctx, &rows.iter().map(Vec::as_slice).collect::<Vec<_>>());
             if first == 7 {
