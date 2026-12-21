@@ -1,4 +1,4 @@
-//! Quadratic surds. Only closed, exact integral coefficients are read;
+//! Quadratic surds. Only closed, exact rational coefficients are read;
 //! selection never guesses a sign or substitutes the other square-root branch.
 
 mod field;
@@ -41,6 +41,12 @@ pub(super) fn denest(
     let Some(&[base, exponent]) = arguments_of(ctx, node, B::Power.id())? else {
         return Ok(None);
     };
+    if let Some(terms) = arguments_of(ctx, base, B::Add.id())?
+        && let Some(output) = field::sparse_square::recover(ctx, terms, exponent)?
+        && let Some(rewrite) = tools.best(node, vec![Rewrite::new(output, &[])])?
+    {
+        return Ok(Some(rewrite));
+    }
     let simple = match surd(ctx, base)? {
         Some(form) => Some(form),
         None => match expand_radical_products(ctx, base, exponent)? {

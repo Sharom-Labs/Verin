@@ -71,12 +71,6 @@ pub(crate) fn rational(
     }
     if division {
         if function == B::Multiply.id() {
-            if tools.matching_selected
-                && !tools.exploring
-                && let Some(rewrite) = super::trig::cancel_double_angle(tools, arguments)?
-            {
-                candidates.push(rewrite);
-            }
             if let Some(output) = cancel_magnitudes(tools, arguments)? {
                 candidates.push(Rewrite::new(
                     output,

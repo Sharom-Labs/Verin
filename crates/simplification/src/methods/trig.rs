@@ -1,8 +1,7 @@
 //! `trig.matching`: the Pythagorean identities and their hyperbolic
 //! counterparts, power reduction to double angles, `sin·cos` to a double
-//! angle, and `sin/cos` to `tan`. Every rule holds for complex arguments,
-//! so none needs a condition (`tan` keeps its domain: `sin·cos⁻¹` is
-//! defined exactly where `tan` is).
+//! angle, and `sin/cos` to `tan`. These identities hold for complex
+//! arguments. Cancellation retains the poles of eliminated reciprocals.
 
 use verin_kernel::{BuiltinFunction, Error, Expr, FunctionId, IdMap, NodeView};
 
@@ -405,6 +404,14 @@ pub(super) fn products(
         read.push(item);
     }
     let mut candidates = Vec::new();
+    if hyperbolic && let Some(rewrite) = cancel_double_angle(tools, parts, &read)? {
+        // The cost of a constant is already minimal. In particular, don't
+        // send sums of independent reduced quotients to a global normalizer.
+        if tools.measure.is_default() && tools.size(rewrite.output)? == 0 {
+            return Ok(Some(rewrite));
+        }
+        candidates.push(rewrite);
+    }
     for (i, first) in read.iter().enumerate() {
         super::checkpoint(ctx, i)?;
         let Some((kind, u, a)) = *first else { continue };
@@ -467,18 +474,18 @@ pub(super) fn products(
 /// In a fraction, expand a double angle only when the two factors it
 /// exposes can cancel immediately. A cancelled reciprocal still owns its
 /// original pole, independently of the other reciprocal.
-pub(super) fn cancel_double_angle(
+fn cancel_double_angle(
     tools: &Tools<'_, '_>,
     factors: &[Expr],
+    read: &[Option<(Kind, Expr, i64)>],
 ) -> Result<Option<Rewrite>, Error> {
     // Local factor matching; leave wide products to the general normalizer.
-    if !(3..=16).contains(&factors.len()) {
+    if !(3..=16).contains(&read.len()) {
         return Ok(None);
     }
     let ctx = tools.ctx;
-    for (i, &factor) in factors.iter().enumerate() {
-        super::checkpoint(ctx, i)?;
-        let Some((kind, double, n)) = read_factor(tools, factor)? else {
+    for (i, &item) in read.iter().enumerate() {
+        let Some((kind, double, n)) = item else {
             continue;
         };
         let (partner, theorem) = match kind {
@@ -487,15 +494,15 @@ pub(super) fn cancel_double_angle(
             _ => continue,
         };
         let two = integer(ctx, 2)?;
-        for (j, &first) in factors.iter().enumerate() {
-            let Some((k, angle, a)) = read_factor(tools, first)? else {
+        for (j, &first) in read.iter().enumerate() {
+            let Some((k, angle, a)) = first else {
                 continue;
             };
             if k != kind || a >= 0 || ctx.multiply(two, angle)? != double {
                 continue;
             }
-            for (l, &second) in factors.iter().enumerate() {
-                let Some((k, other, b)) = read_factor(tools, second)? else {
+            for (l, &second) in read.iter().enumerate() {
+                let Some((k, other, b)) = second else {
                     continue;
                 };
                 if k != partner || other != angle || b >= 0 {
