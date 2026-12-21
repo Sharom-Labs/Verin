@@ -1,0 +1,344 @@
+//! Modular lexicographic elimination of a polynomial graph. For generators
+//! `v[i] - f[i](t)`, exact substitution certifies ideal membership without
+//! tracking long Buchberger cofactors through the modular reductions.
+
+use verin_arithmetic::{Integer, Rational};
+use verin_execution::Run;
+use verin_number_theory::{Modulus, is_prime_u64, remainder_u64};
+
+use super::buchberger::reduced_basis;
+use super::coefficients::Integers;
+use super::convert;
+use super::reduction::{Divisor, Divisors, Element, normalize, reduce};
+use super::sparse::{Sparse, divides, mask};
+use crate::{IntegerPolynomial, ModularPolynomial, MonomialOrder, PolynomialError};
+
+const LEX: MonomialOrder = MonomialOrder::Lexicographic;
+const MAX_PRIMES: usize = 12;
+const MAX_POWER: usize = 128;
+
+pub(super) fn basis(
+    inputs: &[Sparse<Integer>],
+    run: &Run,
+) -> Result<Option<Vec<Sparse<Integer>>>, PolynomialError> {
+    let [a, b] = inputs else { return Ok(None) };
+    let Some((x, y)) = graph(a, b).or_else(|| graph(b, a)) else {
+        return Ok(None);
+    };
+    let ring = Integers { run };
+    let mut combined = Integer::ONE;
+    let mut values: Vec<Sparse<Integer>> = Vec::new();
+    let (dx, dy) = (
+        x.degree().unwrap_or(0).max(1),
+        y.degree().unwrap_or(0).max(1),
+    );
+    let weight_limit = 3 * dx * dy;
+    if weight_limit > 768 {
+        return Ok(None);
+    }
+    let mut p = (1u64 << 31) - 1;
+    for _ in 0..MAX_PRIMES {
+        run.check()?;
+        while !is_prime_u64(p) {
+            p -= 2;
+        }
+        let modulus = Modulus::new(p).expect("prime modulus");
+        let prime = p;
+        p -= 2;
+        let image = image_basis([&x, &y], [dx, dy], weight_limit, modulus, run)?;
+        if image.is_empty() || image.iter().map(Sparse::len).sum::<usize>() > 8_192 {
+            return Ok(None);
+        }
+        if values.is_empty() {
+            for row in &image {
+                let mut lifted = Sparse::with_capacity(4, row.len());
+                for j in 0..row.len() {
+                    lifted.push(row.row(j), Integer::from_u64(row.coefficients[j]));
+                }
+                values.push(lifted);
+            }
+            combined = Integer::from_u64(prime);
+        } else if compatible(&values, &image) {
+            let inverse = modulus
+                .inverse(remainder_u64(&combined, prime))
+                .expect("distinct primes");
+            for (lift, entry) in values.iter_mut().zip(&image) {
+                for (residue, &target) in lift.coefficients.iter_mut().zip(&entry.coefficients) {
+                    let step = modulus.multiply(
+                        inverse,
+                        modulus.subtract(target, remainder_u64(residue, prime)),
+                    );
+                    *residue = residue.add(&combined.multiply(&Integer::from_u64(step), run)?);
+                }
+            }
+            combined = combined.multiply(&Integer::from_u64(prime), run)?;
+        } else {
+            continue;
+        }
+        let Some(candidate) = reconstruct(&values, &combined, &ring)? else {
+            continue;
+        };
+        if verify(candidate.as_slice(), inputs, [&x, &y], &ring)? {
+            return Ok(Some(
+                candidate
+                    .into_iter()
+                    .map(|entry| entry.polynomial)
+                    .collect(),
+            ));
+        }
+    }
+    Ok(None)
+}
+
+struct Pivot {
+    /// Monic image in the parameter, indexed by parameter exponent.
+    coefficients: Vec<u64>,
+    /// Its expression in the independent lexicographic monomials.
+    representation: Vec<u64>,
+}
+
+/// Enumerate monomials by increasing lexicographic order inside a weighted
+/// degree window. Evaluation on the graph sends each to one univariate
+/// column. A dependency is a candidate relation; its leading monomial
+/// prunes all multiples. This window is only a search heuristic. The
+/// exact verifier, not the window, decides that the basis is complete.
+fn image_basis(
+    lifts: [&IntegerPolynomial; 2],
+    [dx, dy]: [usize; 2],
+    limit: usize,
+    modulus: Modulus,
+    run: &Run,
+) -> Result<Vec<Sparse<u64>>, PolynomialError> {
+    let p = modulus.value();
+    let powers = |f, max| -> Result<Vec<ModularPolynomial>, PolynomialError> {
+        let f = ModularPolynomial::from_integer_polynomial(f, modulus);
+        let mut powers = vec![ModularPolynomial::constant(modulus, 1)];
+        for _ in 0..max {
+            powers.push(powers.last().unwrap().multiply(&f, run)?);
+        }
+        Ok(powers)
+    };
+    let xs = powers(lifts[0], limit / dx)?;
+    let ys = powers(lifts[1], limit / dy)?;
+    let mut basis: Vec<Sparse<u64>> = Vec::new();
+    let mut independent = Vec::<[u32; 4]>::new();
+    let mut pivots: Vec<Option<Pivot>> = (0..=limit).map(|_| None).collect();
+    let mut products: Vec<Vec<Option<ModularPolynomial>>> = xs
+        .iter()
+        .enumerate()
+        .map(|(j, _)| vec![None; 1 + (limit - dx * j) / dy])
+        .collect();
+    for i in 0..=limit {
+        run.check()?;
+        for j in 0..=(limit - i) / dx {
+            for k in 0..=(limit - i - j * dx) / dy {
+                let row = [(i + j + k) as u32, i as u32, j as u32, k as u32];
+                if basis.iter().any(|g| divides(g.leading(), &row)) {
+                    continue;
+                }
+                let cell = &mut products[j][k];
+                let product = match cell {
+                    Some(found) => found,
+                    None => cell.insert(xs[j].multiply(&ys[k], run)?),
+                };
+                let mut coefficients = vec![0; i];
+                coefficients.extend_from_slice(product.coefficients());
+                let mut representation = vec![0; independent.len()];
+                representation.push(1);
+                loop {
+                    while coefficients.last() == Some(&0) {
+                        coefficients.pop();
+                    }
+                    let Some(&lead) = coefficients.last() else {
+                        let mut relation = Sparse::with_capacity(4, representation.len());
+                        relation.push(&row, 1);
+                        for (monomial, coefficient) in independent.iter().zip(representation).rev()
+                        {
+                            if coefficient != 0 {
+                                relation.push(monomial, coefficient);
+                            }
+                        }
+                        basis.push(relation);
+                        break;
+                    };
+                    let slot = &mut pivots[coefficients.len() - 1];
+                    if let Some(pivot) = slot {
+                        cancel(&mut coefficients, &pivot.coefficients, lead, p);
+                        cancel(&mut representation, &pivot.representation, lead, p);
+                    } else {
+                        let inverse = modulus.inverse(lead).expect("nonzero over prime");
+                        for c in coefficients.iter_mut().chain(&mut representation) {
+                            *c = (*c * inverse) % p;
+                        }
+                        *slot = Some(Pivot {
+                            coefficients,
+                            representation,
+                        });
+                        independent.push(row);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    basis.reverse();
+    Ok(basis)
+}
+
+/// Subtract a multiple of a row modulo a prime that fits in 31 bits.
+fn cancel(row: &mut [u64], pivot: &[u64], factor: u64, p: u64) {
+    for (value, &source) in row.iter_mut().zip(pivot) {
+        if source != 0 {
+            let delta = (source * factor) % p;
+            *value = if delta <= *value {
+                *value - delta
+            } else {
+                *value + p - delta
+            };
+        }
+    }
+}
+
+/// `t` is first in lex order and each other variable occurs once, linearly,
+/// with coefficient ±1. Recognize the whole ideal, not a subset of it.
+fn graph(
+    x: &Sparse<Integer>,
+    y: &Sparse<Integer>,
+) -> Option<(IntegerPolynomial, IntegerPolynomial)> {
+    let lift = |poly: &Sparse<Integer>, v| {
+        let mut scale = None;
+        let mut result = vec![Integer::ZERO; 65];
+        for j in 0..poly.len() {
+            let row = poly.row(j);
+            let coefficient = &poly.coefficients[j];
+            if row[v] == 1 && row[0] == 1 && coefficient.abs() == Integer::ONE {
+                scale = Some(coefficient.signum() > 0);
+            } else if row[2] == 0 && row[3] == 0 && row[1] <= 64 {
+                result[row[1] as usize] = coefficient.clone();
+            } else {
+                return None;
+            }
+        }
+        if scale? {
+            for value in &mut result {
+                *value = value.negate();
+            }
+        }
+        Some(IntegerPolynomial::new(result))
+    };
+    let (x, y) = (lift(x, 2)?, lift(y, 3)?);
+    (x.degree().max(y.degree()) >= Some(7)).then_some((x, y))
+}
+
+fn compatible(values: &[Sparse<Integer>], image: &[Sparse<u64>]) -> bool {
+    values.len() == image.len()
+        && values
+            .iter()
+            .zip(image)
+            .all(|(a, b)| a.len() == b.len() && (0..a.len()).all(|j| a.row(j) == b.row(j)))
+}
+
+fn reconstruct(
+    values: &[Sparse<Integer>],
+    modulus: &Integer,
+    ring: &Integers<'_>,
+) -> Result<Option<Vec<Element<Integer>>>, PolynomialError> {
+    let bound = Integer::ONE.shift_left((modulus.bit_length() - 1) / 2);
+    let mut result = Vec::with_capacity(values.len());
+    for row in values {
+        ring.run.check()?;
+        let mut rational = Sparse::with_capacity(4, row.len());
+        for j in 0..row.len() {
+            // Extended Euclid on (modulus, residue). At every step `r`
+            // is congruent to `s * residue` modulo `modulus`.
+            let (mut r0, mut r) = (modulus.clone(), row.coefficients[j].clone());
+            let (mut s0, mut s) = (Integer::ZERO, Integer::ONE);
+            while r >= bound {
+                let (q, rem) = r0.divide_floor(&r, ring.run)?;
+                (r0, r) = (r, rem);
+                let next = s0.subtract(&q.multiply(&s, ring.run)?);
+                (s0, s) = (s, next);
+            }
+            if s.is_zero() || s.abs() >= bound || r.is_zero() {
+                return Ok(None);
+            }
+            rational.push(row.row(j), Rational::new(r, s, ring.run)?);
+        }
+        let mut entry = plain(convert::cleared(&rational, ring.run)?);
+        normalize(ring, &mut entry)?;
+        result.push(entry);
+    }
+    Ok(Some(result))
+}
+
+fn plain(polynomial: Sparse<Integer>) -> Element<Integer> {
+    Element {
+        polynomial,
+        cofactors: Vec::new(),
+        sugar: 0,
+    }
+}
+
+fn verify(
+    basis: &[Element<Integer>],
+    inputs: &[Sparse<Integer>],
+    lifts: [&IntegerPolynomial; 2],
+    ring: &Integers<'_>,
+) -> Result<bool, PolynomialError> {
+    let mut powers = [
+        vec![IntegerPolynomial::from_i64s(&[1])],
+        vec![IntegerPolynomial::from_i64s(&[1])],
+    ];
+    // Candidate subset of the graph ideal: substitute both graph equations.
+    for entry in basis {
+        let poly = &entry.polynomial;
+        let mut sum = IntegerPolynomial::zero();
+        for j in 0..poly.len() {
+            ring.run.check()?;
+            let row = poly.row(j);
+            if row[0] > MAX_POWER as u32 {
+                return Ok(false);
+            }
+            for (k, powers) in powers.iter_mut().enumerate() {
+                while powers.len() <= row[k + 2] as usize {
+                    powers.push(powers.last().unwrap().multiply(lifts[k], ring.run)?);
+                }
+            }
+            let term =
+                powers[0][row[2] as usize].multiply(&powers[1][row[3] as usize], ring.run)?;
+            let term = term.multiply(
+                &IntegerPolynomial::constant(poly.coefficients[j].clone()),
+                ring.run,
+            )?;
+            sum = sum.add(&term.shift(row[1] as usize));
+        }
+        if !sum.is_zero() {
+            return Ok(false);
+        }
+    }
+    // Reverse containment, followed by an independent characteristic-zero
+    // Buchberger check starting from the reconstructed short basis.
+    let list: Vec<_> = basis
+        .iter()
+        .enumerate()
+        .map(|(element, entry)| Divisor {
+            element,
+            mask: mask(entry.polynomial.leading()),
+        })
+        .collect();
+    let divisors = Divisors {
+        elements: basis,
+        list: &list,
+    };
+    for input in inputs {
+        if !reduce(ring, LEX, plain(input.clone()), 0, &divisors, None)?
+            .polynomial
+            .is_zero()
+        {
+            return Ok(false);
+        }
+    }
+    let generators: Vec<_> = basis.iter().map(|entry| entry.polynomial.clone()).collect();
+    let checked = reduced_basis(ring, LEX, 4, &generators, false)?;
+    Ok(checked.iter().map(|e| &e.polynomial).eq(generators.iter()))
+}

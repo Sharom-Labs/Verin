@@ -378,10 +378,27 @@ fn mixed_bivariate_constraints_give_the_basis_in_the_requested_order() {
 #[ignore = "slow: exact graded basis with substantial intermediate coefficient growth"]
 fn cyclic_six_finishes_and_agrees_with_the_prime_field_basis() {
     use std::time::Duration;
+
+    let inputs = cyclic_six(REVERSE);
+    let exact = MultivariateIntegerPolynomial::groebner_basis(
+        &inputs,
+        &run().within(Duration::from_secs(60)),
+    )
+    .unwrap();
+    assert_eq!(exact.len(), 45);
+    // Independent field reductions start from the original ideal and from
+    // the lifted result. At this good prime their reduced bases must agree.
+    let prime = modulus(2_147_483_647);
+    let image =
+        |polys| MultivariateIntegerPolynomial::groebner_basis_modulo(polys, prime, &run()).unwrap();
+    assert_eq!(image(&exact), image(&inputs));
+}
+
+fn cyclic_six(order: MonomialOrder) -> Vec<MultivariateIntegerPolynomial> {
     use verin_polynomials::Monomial;
 
     const N: usize = 6;
-    let inputs: Vec<_> = (1..=N)
+    (1..=N)
         .map(|degree| {
             let terms = if degree == N {
                 vec![
@@ -399,19 +416,51 @@ fn cyclic_six_finishes_and_agrees_with_the_prime_field_basis() {
                     })
                     .collect()
             };
-            MultivariateIntegerPolynomial::new(N, REVERSE, terms).unwrap()
+            MultivariateIntegerPolynomial::new(N, order, terms).unwrap()
         })
-        .collect();
+        .collect()
+}
+
+#[test]
+#[ignore = "slow: exact lexicographic elimination of a positive-dimensional cyclic ideal"]
+fn cyclic_six_lexicographic_preserves_the_ideal() {
+    let inputs = cyclic_six(LEX);
     let exact = MultivariateIntegerPolynomial::groebner_basis(
         &inputs,
-        &run().within(Duration::from_secs(60)),
+        &run().within(std::time::Duration::from_secs(60)),
     )
     .unwrap();
-    assert_eq!(exact.len(), 45);
-    // Independent field reductions start from the original ideal and from
-    // the lifted result. At this good prime their reduced bases must agree.
-    let prime = modulus(2_147_483_647);
-    let image =
-        |polys| MultivariateIntegerPolynomial::groebner_basis_modulo(polys, prime, &run()).unwrap();
-    assert_eq!(image(&exact), image(&inputs));
+    assert_eq!(exact.len(), 17);
+    for p in [2_147_483_647, 1_000_000_007] {
+        let image = |polynomials: &[MultivariateIntegerPolynomial]| {
+            let graded: Vec<_> = polynomials.iter().map(|f| f.with_order(REVERSE)).collect();
+            MultivariateIntegerPolynomial::groebner_basis_modulo(&graded, modulus(p), &run())
+                .unwrap()
+        };
+        assert_eq!(image(&exact), image(&inputs));
+    }
+}
+
+#[test]
+#[ignore = "slow: exact elimination of a polynomial plane curve"]
+fn polynomial_graph_lexicographic_elimination_preserves_the_ideal() {
+    let inputs = parse_all(LEX, 3, &["x^12+x-y", "x^11+x^2-z"]);
+    let exact = MultivariateIntegerPolynomial::groebner_basis(
+        &inputs,
+        &run().within(std::time::Duration::from_secs(10)),
+    )
+    .unwrap();
+    assert!(
+        exact
+            .iter()
+            .any(|p| p.terms().iter().all(|(m, _)| m.exponents()[0] == 0))
+    );
+    for p in [2_147_483_647, 1_000_000_007] {
+        let image = |polynomials: &[MultivariateIntegerPolynomial]| {
+            let graded: Vec<_> = polynomials.iter().map(|f| f.with_order(REVERSE)).collect();
+            MultivariateIntegerPolynomial::groebner_basis_modulo(&graded, modulus(p), &run())
+                .unwrap()
+        };
+        assert_eq!(image(&exact), image(&inputs));
+    }
 }

@@ -17,7 +17,7 @@ use super::sparse::Sparse;
 
 // Bound the dense linear algebra and the temporary normal-form table, not the
 // size or shape of the input. Larger quotients use direct Buchberger.
-const DIMENSION_LIMIT: usize = 64;
+pub(super) const DIMENSION_LIMIT: usize = 64;
 const NORMAL_FORM_LIMIT: usize = 8192;
 const DEPTH_LIMIT: usize = 256;
 
@@ -27,6 +27,15 @@ pub(super) type Row = Vec<Rational>;
 pub(super) fn lex_basis(
     source: &[Element<Integer>],
     width: usize,
+    run: &Run,
+) -> Result<Option<Basis>, PolynomialError> {
+    lex_basis_bounded(source, width, DIMENSION_LIMIT, run)
+}
+
+pub(super) fn lex_basis_bounded(
+    source: &[Element<Integer>],
+    width: usize,
+    dimension_limit: usize,
     run: &Run,
 ) -> Result<Option<Basis>, PolynomialError> {
     if source.len() == 1 && source[0].polynomial.is_constant() {
@@ -52,7 +61,7 @@ pub(super) fn lex_basis(
                 .any(|g| super::sparse::divides(g.polynomial.leading(), &next))
                 && !positions.contains_key(&next)
             {
-                if staircase.len() == DIMENSION_LIMIT {
+                if staircase.len() == dimension_limit {
                     return Ok(None);
                 }
                 positions.insert(next.clone(), staircase.len());
