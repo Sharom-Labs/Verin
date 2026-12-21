@@ -26,6 +26,11 @@ def main():
     args = parser.parse_args()
     surfaces = ("c", "python") if args.surface == "both" else (args.surface,)
     builds = [("before", args.before.resolve()), ("after", args.after.resolve())]
+    for label, path in builds:
+        if "c" in surfaces and not (path / "libverin_c.dylib").is_file():
+            parser.error(f"{label} has no C shared library: {path}")
+        if "python" in surfaces and not any((path / "verin").glob("_verin*.so")):
+            parser.error(f"{label} has no Python extension: {path}")
     for surface in surfaces:
         ops = COMMON + (PYTHON_ONLY if surface == "python" else ())
         for index, op in enumerate(ops):
