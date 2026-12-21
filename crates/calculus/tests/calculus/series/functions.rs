@@ -118,6 +118,8 @@ fn compositions() {
         assert_terms(ctx, "exp(sin(x))", "4", "1 + x + x^2/2 - x^4/8");
         assert_terms(ctx, "log(cos(x))", "4", "-x^2/2 - x^4/12");
         assert_terms(ctx, "sin(sin(x))", "3", "x - x^3/3");
+        assert_terms(ctx, "arctan(tan(x+x^2))", "64", "x+x^2");
+        assert_terms(ctx, "arctan(tan(pi+x))", "4", "x");
         Ok(())
     });
 }

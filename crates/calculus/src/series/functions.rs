@@ -16,7 +16,7 @@
 //! expansions at branch points (`arccos(1 - x)` at `0` is a Puiseux
 //! series in `√x`) come from the power rule's branch handling.
 
-use verin_kernel::{BuiltinFunction, Error, Expr, FunctionId, Integer, Rational};
+use verin_kernel::{BuiltinFunction, Error, Expr, FunctionId, Integer, NodeView, Rational};
 
 use super::coefficient::Coefficient;
 use super::expand::Expander;
@@ -215,8 +215,45 @@ impl Expander<'_, '_> {
         Ok(result.truncated_to(bound))
     }
 
+    /// The inverse branch through zero reverses its forward function in
+    /// a neighborhood of zero. This is a germ identity, not a global
+    /// simplification: for example arctan(tan(π + t)) is t, not π + t.
+    fn local_inverse(
+        &mut self,
+        named: Named,
+        argument: Expr,
+        bound: Bound,
+    ) -> Result<Option<Series>, Error> {
+        let NodeView::Call {
+            function,
+            arguments: [inner],
+        } = self.ctx.view(argument)?
+        else {
+            return Ok(None);
+        };
+        let matches = match named {
+            Named::Arctan => function == BuiltinFunction::Tan.id(),
+            Named::Arcsin => function == BuiltinFunction::Sin.id(),
+            Named::Arsinh => self.named.of(self.ctx, function) == Some(Named::Sinh),
+            Named::Artanh => self.named.of(self.ctx, function) == Some(Named::Tanh),
+            _ => false,
+        };
+        if !matches {
+            return Ok(None);
+        }
+        let germ = self.expand(*inner, Bound::new(0, 1))?;
+        let vanishes = germ.valuation().map_or(germ.order > 0, |v| v > 0);
+        if vanishes {
+            return self.expand(*inner, bound).map(Some);
+        }
+        Ok(None)
+    }
+
     /// `f(u) = f(u₀) + ∫ f′(u)·u′ dt` for the inverse functions.
     fn inverse(&mut self, named: Named, argument: Expr, bound: Bound) -> Result<Series, Error> {
+        if let Some(germ) = self.local_inverse(named, argument, bound)? {
+            return Ok(germ);
+        }
         let name = named.name();
         // The integrand loses no precision beyond u′'s one order; probe for
         // u's leading behavior first.

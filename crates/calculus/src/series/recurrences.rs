@@ -186,7 +186,7 @@ pub(crate) fn power(
     let relative_wanted = bound.units(a.denominator) - start;
     let n = relative_available.min(relative_wanted).max(0) as usize;
     if a.is_exact() && a.coefficients.len() == 1 && a.coefficient_logs == 0 {
-        return Ok(Series::exact(start, a.denominator, vec![leading]).truncated_to(bound));
+        return Ok(Series::exact(start, a.denominator, vec![leading]));
     }
     let c0 = a.coefficients[0].clone();
     let p_plus_one = arithmetic.add(exponent, &Coefficient::one())?;
