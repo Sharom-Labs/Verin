@@ -7,9 +7,11 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 from xml.sax.saxutils import quoteattr
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from machine_lock import machine_lock
 from mathematica_corpus import extract, stratified
 from mathematica_corpus_coverage import rank_coverage
 from mathematica_corpus_sources import rubi_cases, stack_cases
@@ -18,6 +20,16 @@ from mathematica_corpus_translate import UnsupportedOperation, translate
 
 
 class CorpusTests(unittest.TestCase):
+    def test_expired_lock_wait_does_not_enter_measurement(self):
+        with TemporaryDirectory() as directory, patch('machine_lock._lock_path',
+                                                       return_value=Path(directory) / 'shared.lock'):
+            with machine_lock('mathematica'):
+                with self.assertRaises(TimeoutError):
+                    with machine_lock('mathematica', deadline=0):
+                        self.fail('a busy kernel cannot take measurements after the deadline')
+            with machine_lock('mathematica'):
+                pass  # A timed-out waiter must not interfere with later runs.
+
     def test_extract_only_complete_display_calls_and_keep_attribution(self):
         body = ('<p>Inline <code>Sum[n,{n,1,4}]</code></p>'
                 '<pre><code>Plot[Sin[x],{x,0,1}]</code></pre>'
@@ -62,20 +74,24 @@ class CorpusTests(unittest.TestCase):
         inputs = [
             {'post_id': 4, 'block': 1, 'source': 'Reduce[x>1,x]'},
             {'post_id': 7, 'block': 1, 'source': 'Reduce[x^2<4,x]'},
-            {'post_id': 8, 'block': 1, 'source': 'Det[{{1,2},{3,4}}]'},
-            {'post_id': 9, 'block': 1, 'source': 'Det[{{0,1},{1,0}}]'},
+            {'post_id': 8, 'block': 1, 'digest': 'a', 'source': 'Det[{{1,2},{3,4}}]'},
+            {'post_id': 9, 'block': 1, 'digest': 'b', 'source': 'Det[{{0,1},{1,0}}]'},
         ]
         observed = [
             {'post_id': 4, 'block': 1, 'status': 'unsupported'},
-            {'post_id': 8, 'block': 1, 'status': 'unsupported', 'reason': 'Wolfram reference: timeout'},
+            {'post_id': 8, 'block': 1, 'digest': 'a', 'status': 'unsupported', 'reason': 'Wolfram reference: timeout'},
         ]
-        reduce, determinant = rank_coverage(inputs, observed)
+        reduce, determinant = rank_coverage(inputs, observed, references=[
+            {'digest': 'a', 'status': 'timeout'}, {'digest': 'b', 'status': 'ok'},
+        ])
         self.assertEqual(reduce['function'], 'Reduce')
         self.assertEqual(reduce['forms'][0]['known_unsupported'], 2)
         self.assertEqual(reduce['counts']['unsupported'], 1)
         self.assertNotIn('known_unsupported', determinant['counts'])
         self.assertEqual(determinant['counts']['no_wolfram_reference'], 1)
         self.assertEqual(determinant['counts']['not_compared'], 1)
+        self.assertEqual(determinant['counts']['reference_timeout'], 1)
+        self.assertEqual(determinant['counts']['reference_ok'], 1)
 
     def test_rubi_fixture_keeps_provenance_and_expected_answer_local(self):
         with TemporaryDirectory() as directory:
@@ -99,6 +115,8 @@ class CorpusTests(unittest.TestCase):
                      'hexsha': 'abc', 'content': '(* demo *) Expand[(x+1)^2]; D[Sin[x],x];'},
                     {'lang': 'Mathematica', 'path': 'package.wl', 'repo_name': 'a/b',
                      'hexsha': 'abc', 'content': 'f = x^2; D[f,x];'},
+                    {'lang': 'Python', 'path': 'wrong.wl', 'repo_name': 'c/d',
+                     'content': 'D[x^2,x]'},
                     {'lang': 'MATLAB', 'path': 'examples.m', 'repo_name': 'c/d',
                      'hexsha': 'abc', 'content': 'D[x^2,x]'},
                 ):

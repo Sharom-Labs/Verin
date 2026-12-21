@@ -1,4 +1,4 @@
-# Real Mathematica corpus: Stack Exchange pilot
+# Real Mathematica corpus
 
 The corpus tools read the local Mathematica Stack Exchange XML dump. They keep
 standalone display-code calls in a restricted symbolic grammar. They do not
@@ -38,10 +38,9 @@ checks the derivative of the difference. `Disagrees` requires the check to
 decide inequality. `Unsupported` also includes missing answers or inconclusive
 checks. `Translation-failed` indicates that an input or output could not be
 represented in the comparison subset. Series order and conditional results
-are not yet compared. `rank` orders observed unsupported work with usable
-Wolfram references by whole-dump posting frequency, not by the stratified
-sample's counts. Rubi test fixtures and Wolfram-language files from The Stack
-are follow-up sources; Wolfram Demonstrations are excluded.
+are not yet compared. `rank` orders operations and forms by eligible blocks
+that need an unsupported feature; whole-dump post frequency is shown only as
+context. Wolfram Demonstrations are excluded.
 
 ## Pilot results
 
@@ -75,3 +74,46 @@ Unsupported: 201625/2, 6191/1, 276767/2, 284788/2, 33917/2, 108884/1,
 96836/1, 3263/1, 3263/2, 211878/2, 311108/2, 172099/2, 194707/1, 44943/4,
 297857/2, 172870/5, 87602/2, 87592/2, 56648/3, 157180/2, 288068/1, 154509/1,
 180624/1, 167224/1, 206440/4, 228574/3, 126156/5, 277635/7, 304453/1, 282262/3.
+
+## Coverage by form
+
+`rank` now counts the operation and argument form required by each real
+snippet. The `known_unsupported` count is the union of unsupported argument
+forms established by translator preflight and compared rows with a usable
+Wolfram reference that the comparison could not support. A Wolfram failure
+by itself is not a Verin coverage gap. `not_compared` includes every snippet
+for which there is no comparison row; translation failures are separate.
+An existing pilot results file can be included with `--observed` while new
+references are being collected.
+
+| Stack Exchange operation | Eligible blocks | Known unsupported | Translation failures in preflight |
+| --- | ---: | ---: | ---: |
+| Reduce | 556 | 556 | 0 |
+| DSolve | 532 | 532 | 0 |
+| Solve | 918 | 484 | 46 |
+| Integrate | 847 | 322 | 80 |
+| Simplify | 300 | 189 | 44 |
+| Limit | 230 | 143 | 35 |
+| NSolve | 126 | 126 | 0 |
+| FullSimplify | 255 | 111 | 90 |
+| Sum | 236 | 87 | 59 |
+
+These counts come from preflight on the full extraction plus the pilot, not
+from a completed full Wolfram reference pass. The JSON ranking also gives
+form-level counts, such as Solve with a domain or system of relations,
+Simplify with assumptions, and Limit with an explicit direction.
+
+## Additional local sources
+
+`--source-kind rubi --data PATH` accepts the Open Symbolic Rules Integration
+JSON port of Rubi's test fixtures; use the `tests` directory, not the rule
+catalog. Of the distributed 72,254 tests, 65,804 could be expressed in the
+restricted Wolfram syntax. Original fixture IDs and expected results remain
+local and are not substituted for a Wolfram Engine reference.
+
+`--source-kind the-stack --data PATH` accepts a local directory of `.wl`/`.wls`
+files or a local JSONL/JSONL.GZ export with repository, path, language, and
+content fields. It preserves repository/path/blob IDs, interprets `.m` as
+Wolfram only on explicitly Wolfram-labeled rows, and rejects whole files that
+mix recognized calls with executable setup. For either source, pass a
+separate `--output` path under the local datasets directory to every stage.

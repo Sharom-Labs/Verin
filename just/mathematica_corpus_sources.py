@@ -86,10 +86,14 @@ def stack_files(root):
             with opener(path, 'rt', encoding='utf-8') as stream:
                 for text in stream:
                     row = json.loads(text)
+                    if not isinstance(row, dict):
+                        continue
                     name = row.get('path') or row.get('max_stars_repo_path') or ''
                     language = str(row.get('lang', row.get('language', ''))).lower()
-                    if not wolfram_file(name) or not (language in {'mathematica', 'wolfram', 'wolfram language'}
-                                                       or name.lower().endswith(('.wl', '.wls'))):
+                    if not isinstance(name, str) or not wolfram_file(name):
+                        continue
+                    if language not in {'mathematica', 'wolfram', 'wolfram language'} and not (
+                            not language and name.lower().endswith(('.wl', '.wls'))):
                         continue
                     repo = row.get('repo_name') or row.get('max_stars_repo_name')
                     source = row.get('content')
@@ -127,6 +131,6 @@ def stack_cases(root):
         try:
             accepted = [source_row('the-stack', f'{identifier}#{index}', piece)
                         for index, piece in enumerate(independent_calls(source), start=1)]
-        except UnsupportedSyntax:
+        except (UnsupportedSyntax, RecursionError):
             continue
         yield from accepted

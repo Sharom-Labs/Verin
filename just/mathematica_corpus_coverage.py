@@ -48,19 +48,23 @@ def form(expr):
     return 'one expression' if len(args) == 1 else 'multiple arguments/options'
 
 
-def rank_coverage(snippets, results, usage=()):
+def rank_coverage(snippets, results, usage=(), *, references=()):
     """Rank by eligible snippet demand, keeping unmeasured cases separate.
 
     Translator preflight may identify a missing operation/form before Wolfram
     runs. It is not counted as a completed reference or comparison.
     """
-    observed = {identity(row): row for row in results}
+    def key(row):
+        return (*identity(row), row.get('digest'))
+
+    observed = {key(row): row for row in results}
+    reference_status = {row['digest']: row.get('status', 'kernel-error') for row in references}
     forms = defaultdict(Counter)
     heads = defaultdict(Counter)
     by_usage = {item['function']: item['posts'] for item in usage}
     for row in snippets:
         expr = candidate(row['source'])
-        result = observed.get(identity(row))
+        result = observed.get(key(row))
         group = forms[(expr.name, form(expr))]
         head = heads[expr.name]
 
@@ -69,6 +73,9 @@ def rank_coverage(snippets, results, usage=()):
             head[key] += 1
 
         mark('snippets')
+        status = reference_status.get(row.get('digest'))
+        if status is not None:
+            mark('reference_' + status.replace('-', '_'))
         unsupported_input = False
         try:
             translate(expr)
@@ -79,6 +86,8 @@ def rank_coverage(snippets, results, usage=()):
             mark('translation_failed_preflight')
         missing_ref = bool(result and result.get('reason', '').startswith(
             ('Wolfram reference:', 'no completed Wolfram')))
+        if result and result['status'] == 'unsupported' and not missing_ref:
+            mark('unsupported_with_reference')
         if unsupported_input or result and result['status'] == 'unsupported' and not missing_ref:
             mark('known_unsupported')
         if not result:

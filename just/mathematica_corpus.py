@@ -16,6 +16,8 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 
+from machine_lock import machine_lock
+
 from mathematica_checks import _finite_set
 from mathematica_corpus_coverage import identity, rank_coverage
 from mathematica_corpus_sources import rubi_cases, stack_cases
@@ -120,19 +122,25 @@ class CorpusSession(Session):
         return remaining
 
     def run(self, code, timeout):
-        while busy_reason(None):
-            time.sleep(min(1, self.remaining()))
-        self.remaining()
-        if self.process is None or self.process.poll() is not None:
-            self.close()
-            self._start()
-            if self.process is None:
-                raise RuntimeError('Wolfram kernel exited during startup; check the local kernel with wolframscript -local')
-        return self._exchange(' '.join(code.splitlines()), min(timeout, self.remaining()))
+        while True:
+            while busy_reason(None):
+                time.sleep(min(1, self.remaining()))
+            with machine_lock('mathematica', deadline=self.deadline):
+                if busy_reason(None):
+                    continue
+                self.remaining()
+                return super().run(code, timeout, deadline=self.deadline)
+
+    def check_ready(self):
+        result = self.run('verinEmit[<|"version" -> $Version|>]', PER_CALL)
+        if not result or not result[0].get('version'):
+            raise RuntimeError('Wolfram kernel did not start; check the local kernel with wolframscript -local')
 
 
 def kernel_row(kernel, code, timeout=PER_CALL + 2):
     for row in kernel.run(code, timeout):
+        if row.get('error') == 'kernel exited':
+            raise RuntimeError('Wolfram kernel exited; resume the corpus run after checking the local kernel')
         return row
     return {'error': 'no kernel result'}
 
@@ -213,8 +221,8 @@ def compare(kernel, row, ref, executable):
     else:
         proof = 'If[r === c, True, Simplify[r == c]]'
     result = kernel_row(kernel, f'''
-        Module[{{r = {r}, c = {c}, proof}},
-          proof = TimeConstrained[Quiet[{proof}], {PER_CALL}, Indeterminate];
+        Module[{{proof}},
+          proof = TimeConstrained[Quiet[With[{{r = {r}, c = {c}}}, {proof}]], {PER_CALL}, Indeterminate];
           verinEmit[<|"status" -> Which[proof === True, "agrees", proof === False,
              "disagrees", True, "unsupported"]|>]];''')
     return dict(metadata, status=result.get('status', 'unsupported'))
@@ -249,7 +257,8 @@ def main():
         from itertools import chain
 
         observed = chain(rows(args.observed) if args.observed else (), rows(results) if results.exists() else ())
-        print(json.dumps(rank_coverage(rows(snippets), observed, frequency), indent=2))
+        print(json.dumps(rank_coverage(rows(snippets), observed, frequency,
+                                       references=rows(refs) if refs.exists() else ()), indent=2))
         return
     if args.stage == 'extract':
         if not args.data.is_dir():
@@ -270,6 +279,8 @@ def main():
     total = 0
     with destination.open(mode, encoding='utf-8') as stream, CorpusSession(time.monotonic() + args.seconds) as kernel:
         try:
+            if args.stage in {'compare', 'reference'}:
+                kernel.check_ready()
             for row in source:
                 key = (*identity(row), row['digest'])
                 if key in done:
