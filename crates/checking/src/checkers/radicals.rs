@@ -104,6 +104,21 @@ pub(super) fn mixed_square(
     if function != B::Add.id() || !(3..=12).contains(&arguments.len()) {
         return Ok(false);
     }
+    // This affine branch is for a root with a rational constant, not
+    // a second attempt to check a failed pure square-class candidate.
+    let mut constant = false;
+    for &part in arguments {
+        if matches!(
+            ctx.view(part)?,
+            NodeView::Integer(_) | NodeView::Rational(_)
+        ) {
+            constant = true;
+            break;
+        }
+    }
+    if !constant {
+        return Ok(false);
+    }
     let facts = ctx.facts(z)?;
     if !magnitude && !facts.bits.contains(FactBits::POSITIVE | FactBits::ZERO) {
         return Ok(false);
