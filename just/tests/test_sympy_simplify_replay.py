@@ -77,6 +77,11 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual([r['id'] for r in result['quality']],
                          ['largest', 'larger-than-both', 'hole-filler', 'same-as-mathematica'])
         self.assertEqual([r['id'] for r in result['clock']], ['same-as-mathematica'])
+        # A saved winner disqualified by a new domain probe disappears even
+        # from the signed timing report, which includes negative deltas.
+        audited = result['clock'][0]
+        audited['checks']['mathematica']['status'] = 'extended-domain'
+        self.assertEqual(rank([audited])['timing'], [])
 
 
 if __name__ == '__main__':

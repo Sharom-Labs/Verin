@@ -413,10 +413,15 @@ def audits(session, form, source, expected, vr, mr):
 
 
 def rank(rows):
-    correctness, quality, clock = [], [], []
-    for row in rows:
+    correctness, quality, timing = [], [], []
+    coverage = Counter()
+    for source in rows:
+        # A saved rank can be audited again. Its old annotations cannot
+        # contribute to the new ranks, even when an answer no longer checks.
+        row = {k: v for k, v in source.items() if k not in ('size_gap', 'mathematica_loss_ms')}
         checks = row.get('checks', {})
         v = checks.get('verin', {})
+        coverage[row['strategy'], row.get('detail') or v.get('status', 'no-verified-verin-answer')] += 1
         if v.get('status') in ('wrong-value', 'lost-domain', 'extended-domain'):
             correctness.append(row)
         if v.get('status') != 'value-equal':
@@ -434,16 +439,11 @@ def rank(rows):
         # simplifiers, on equal verified answers without a sampled hole.
         if ('mathematica', v['size']) in oracles and v_ns and samples and not samples[0]['aborted']:
             row['mathematica_loss_ms'] = statistics.median(v_ns) / 1e6 - 1e3 * samples[0]['seconds']
-            if row['mathematica_loss_ms'] > 0:
-                clock.append(row)
-    coverage = Counter((row['strategy'], row.get('detail') or
-                        row.get('checks', {}).get('verin', {}).get('status', 'no-verified-verin-answer'))
-                       for row in rows)
-    timing = sorted((r for r in rows if 'mathematica_loss_ms' in r),
-                    key=lambda r: -r['mathematica_loss_ms'])
+            timing.append(row)
+    timing.sort(key=lambda r: -r['mathematica_loss_ms'])
     return dict(timing=timing, coverage=[dict(strategy=s, outcome=o, count=n) for (s, o), n in sorted(coverage.items())],
                 correctness=correctness, quality=sorted(quality, key=lambda r: -r['size_gap']),
-                clock=sorted(clock, key=lambda r: -r['mathematica_loss_ms']))
+                clock=[r for r in timing if r['mathematica_loss_ms'] > 0])
 
 
 def lines(path):
