@@ -147,27 +147,39 @@ fn log_y(y: &Dyadic, scale: u64, run: &Run) -> Result<(Integer, u64)> {
 }
 
 /// Refine a lower-precision log l using log(y) = l + log(1+u),
-/// where u = y exp(-l) - 1. The quadratic correction triples the
-/// number of accurate bits, and exp uses the short blocks of l.
+/// where u = y exp(-l) - 1. Keeping four terms of log1p can lift
+/// nearly fivefold; exp uses the short blocks of l.
 fn refine(y: &Dyadic, k: i64, scale: u64, run: &Run) -> Result<Ball> {
     let mut width = 2_048;
     let (mut l, mut error) = log_y(y, width, run)?;
     while width < scale {
         // The old truncated argument differs by <1 old unit, and the
         // log derivative is <2 here. Also |exp(h)-1| <= 2|h| for these
-        // small h, so the log1p tail (<= |u|^3) fits in one next unit.
+        // small h, so the log1p tail (<= 2|u|^5) fits in one next unit.
         let accurate = width - bits(&Integer::from_u64(2 * (error + 2)));
         let next = super::fixed::refinement_width(accurate, scale);
         l = l.shift_left(next - width);
         let (inverse, e) = super::fast_exponential::burst(&l.negate(), next, run)?;
         let arg = from_dyadic(y, next);
         let u = shift_right(&arg.multiply(&inverse, run)?, next).subtract(&power_of_two(next));
-        let correction = u.subtract(&shift_right(&u.multiply(&u, run)?, next + 1));
+        let square = shift_right(&u.multiply(&u, run)?, next);
+        let cube = shift_right(&square.multiply(&u, run)?, next);
+        let fourth = shift_right(&square.multiply(&square, run)?, next);
+        let third = super::fast_quotient::short(&cube.abs(), 3);
+        let third = if cube.is_negative() {
+            third.negate()
+        } else {
+            third
+        };
+        let correction = u
+            .subtract(&shift_right(&square, 1))
+            .add(&third)
+            .subtract(&shift_right(&fourth, 2));
         l = l.add(&correction);
         // Multiplication by y (< 3/2) and truncation cost <= 2e+1.
         // The derivative of u - u²/2 is <2; also cover its truncation
         // and Taylor tail, and <2 units for truncating the input.
-        error = 4 * e + 6;
+        error = 4 * e + 12;
         width = next;
     }
     let centre = to_ball(l, error, -(scale as i64))?;
