@@ -107,6 +107,12 @@ same-source-domain ranking. It kept the Mathematica answers, times, and
 original domain classifications unchanged. All 33 native answers completed,
 with stable output and no new guards. No Mathematica kernel was started;
 this is not a fresh Mathematica domain audit of the changed expressions.
+Fifteen native answers changed. The native same-domain checker proved
+seven directly. For six closed expressions it could not prove directly,
+exact conversion of the source and answer selected the same indexed
+algebraic root. For the two real spherical-wave expressions, independently
+compare Laurent coefficients in the two unit exponentials: the shared
+positive radical scale is total, and there is no variable denominator.
 
 The original ranking has 17 apparent size losses. Its held-input counts
 can differ even for the same structure: for example `1/u` versus
