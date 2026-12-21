@@ -103,14 +103,6 @@ fn read_entries<'c, 'r>(
     ctx: &'c Ctx<'r>,
     entries: &[Expr],
 ) -> Result<Option<ReadEntries<'c, 'r>>, Error> {
-    read_entries_with(ctx, entries, |reader, entry| reader.read(entry))
-}
-
-fn read_entries_with<'c, 'r>(
-    ctx: &'c Ctx<'r>,
-    entries: &[Expr],
-    read: impl Fn(&mut Reader<'c, 'r>, Expr) -> Result<Option<Terms>, Error>,
-) -> Result<Option<ReadEntries<'c, 'r>>, Error> {
     let mut reader = Reader {
         ctx,
         variables: Vec::new(),
@@ -118,7 +110,7 @@ fn read_entries_with<'c, 'r>(
     };
     let mut terms = Vec::with_capacity(entries.len());
     for &entry in entries {
-        match read(&mut reader, entry)? {
+        match reader.read_entry(entry)? {
             Some(read) => terms.push(read),
             None => return Ok(None),
         }

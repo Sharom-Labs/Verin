@@ -681,10 +681,7 @@ fn shared_solve_minors(
 /// domain; a singular matrix raises `SingularMatrix`.
 pub(crate) fn inverse(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Guarded>, Error> {
     let n = dense.rows;
-    let Some(read) = super::read_entries_with(ctx, &dense.entries, |reader, entry| {
-        reader.read_inverse_entry(entry)
-    })?
-    else {
+    let Some(read) = super::read_entries(ctx, &dense.entries)? else {
         return Ok(None);
     };
     // For small sparse matrices the shared cofactors beat even scalar
