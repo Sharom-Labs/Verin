@@ -120,9 +120,15 @@ def contains_reference(boxes, reference, digits):
     return True
 
 
-def measure(name, digits, session, budget, executable, stored=None):
-    req, expr, count = request(name, digits)
-    row = {'n': digits, 'check': False, 'verin': {},
+def measure(name, digits, session, budget, executable, stored=None, *, case=None):
+    if case is None:
+        req, expr, count = request(name, digits)
+        setup, timed = '', f'N[{expr},{digits}]'
+        expected = expr if name in MATRICES else f'N[{expr},{digits + 35}]'
+        size = digits
+    else:
+        size, req, count, setup, timed, expected = case
+    row = {'n': size, 'check': False, 'verin': {},
            'mathematica': stored.get('mathematica', {}) if stored else {}}
 
     def exchange(code):
@@ -134,7 +140,7 @@ def measure(name, digits, session, budget, executable, stored=None):
     if not row['mathematica']:
         # The held expression keeps both evaluation and rounding in the
         # measured operation, even when the argument is an exact matrix.
-        out = exchange(f'{{samples, v}} = verinMeasure[N[{expr},{digits}],1,0,{CALL_LIMIT},1];\n'
+        out = exchange(f'{setup}\n{{samples, v}} = verinMeasure[{timed},1,0,{CALL_LIMIT},1];\n'
                        'verinEmit[<|"samples" -> samples|>];')
         if 'error' in out:
             row['mathematica_error'] = out['error']
@@ -178,8 +184,8 @@ def measure(name, digits, session, budget, executable, stored=None):
     # only an exact reference can check. For other values compare the
     # exact stored dyadic of a substantially refined reference; don't
     # search for a nearby rational or round the enclosure endpoints.
-    expected = expr if name in MATRICES else f'N[{expr},{digits + 35}]'
     out = exchange(f'''
+{setup}
 ref = Flatten[{{{expected}}}];
 If[Length[ref] == {count} && AllTrue[ref, NumberQ[#] && TrueQ[Precision[#] >= {digits + 8}] &],
   point[z_] := (ToString[#, InputForm] & /@ SetPrecision[{{Re[z], Im[z]}}, Infinity]);
@@ -205,6 +211,7 @@ def main():
     parser.add_argument('--revision', required=True, help='commit used to build the executable')
     parser.add_argument('--only', choices=FAMILIES, action='append')
     parser.add_argument('--resume', action='store_true')
+    parser.add_argument('--script-kernel', action='store_true', help='use a fresh script-mode kernel per call')
     parser.add_argument('--retry-inconclusive', action='store_true',
                         help='with --resume, recheck incomplete pairs without replacing checked rows')
     parser.add_argument('--reference-store', type=Path,
@@ -259,7 +266,8 @@ def main():
         path.replace(args.store)
 
     budget.checkpoint = checkpoint
-    with kernel.Session() as session:
+    kernel_session = kernel.ScriptSession if args.script_kernel else kernel.Session
+    with kernel_session() as session:
         if budget.left > 0:
             for attempt in range(3):
                 with budget.sample() as deadline:

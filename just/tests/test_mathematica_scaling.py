@@ -14,6 +14,7 @@ from mathematica_scaling import fit, report, sized, target
 from mathematica_scaling_run import Budget, next_action, measure
 from bench_mathematica import side_summary
 from mathematica_numeric_scaling import contains_reference, main as run_numeric, measure as measure_numeric, witness
+from mathematica_numeric_matrix_scaling import pair_sizes, workload
 
 
 def point(n, m, v=None):
@@ -162,6 +163,27 @@ class Scaling(unittest.TestCase):
                   patch('mathematica_scaling_run.kernel.measurement', return_value=nullcontext())):
                 with self.assertRaisesRegex(SystemExit, 'different kernel version'):
                     run_numeric()
+
+    def test_matrix_scaling_keeps_dimensions_separate_from_the_precision(self):
+        class Session:
+            code = []
+
+            def run(self, code, timeout, *, deadline):
+                self.code.append(code)
+                return [{'samples': [{'seconds': .9, 'instructions': 400, 'aborted': False}]}]
+
+        session = Session()
+        with patch('mathematica_scaling_run.kernel.measurement', return_value=nullcontext()):
+            row = measure_numeric('eigenvalues', 10000, session, Budget(60, None), None,
+                                  case=workload('eigenvalues', 4, 10000))
+        self.assertEqual(row['n'], 4)
+        self.assertEqual(row['mathematica']['instructions'], 400)
+        self.assertIn('verinMeasure[Sort[Eigenvalues[N[a,10000]]]', session.code[0])
+
+    def test_matrix_pairing_prefers_stored_target_and_skips_censored_attempts(self):
+        rows = [point(4, .01), point(8, .2), point(16, 1.1), point(32, 11)]
+        rows[1]['verin_attempted'] = True
+        self.assertEqual([r['n'] for r in pair_sizes(rows)], [16, 4])
 
     def test_numeric_witness_requires_all_requested_entries(self):
         with self.assertRaisesRegex(ValueError, 'incorrect number'):

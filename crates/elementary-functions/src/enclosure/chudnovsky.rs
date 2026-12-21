@@ -59,11 +59,13 @@ fn split<const PRODUCT: bool>(a: u64, b: u64, run: &Run) -> Result<Split> {
 pub(super) fn pi(scale: u64, run: &Run) -> Result<Integer> {
     // π = 426880 sqrt(10005) / S, with S the alternating Chudnovsky sum.
     // Consecutive factorial coefficients have absolute ratio < 72/(640320³/24)
-    // < 2^-47. The linear factor A+B*k grows by a factor < 2^6, so the
-    // omitted tail is bounded by its first term, less than 2^(24-41*n).
+    // < 2^-47. The linear factor grows by < 2^6 per step, so the terms
+    // decrease; the alternating tail is bounded by its first term. Charge
+    // the linear weight only at the first omitted term, where A+B*n < 2^48
+    // for n <= 2^18. The term is therefore less than 2^(48-47*n).
     const GUARD: u64 = 8;
     let work = scale + GUARD;
-    let terms = (work + 24).div_ceil(41);
+    let terms = (work + 48).div_ceil(47);
     // This is far above the supported enclosure precisions. It keeps the
     // cubic leaf factors and linear weights within words.
     if terms > 1 << 18 {
