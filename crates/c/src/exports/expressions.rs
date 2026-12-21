@@ -6,7 +6,7 @@
 
 use std::ffi::c_char;
 
-use verin::{Ctx, Error, ErrorKind, Expr, Integer, Rational, SymbolOptions};
+use verin::{Ctx, Error, ErrorKind, Expr, FactBits, Integer, Rational, SymbolOptions};
 
 use crate::calls;
 use crate::context::Context;
@@ -186,6 +186,33 @@ fn divide(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Expr, Error> {
     ctx.multiply(a, ctx.power(b, minus_one(ctx)?)?)
 }
 
+/// Observe operands only if their facts allow an observation to change them.
+/// Matrix dispatch precedes observation so pending inverses can become solves.
+fn operator_operands(
+    ctx: &Ctx<'_>,
+    operation: verin::Arithmetic,
+    a: Expr,
+    b: Expr,
+) -> Result<(Expr, Option<Expr>), Error> {
+    let left = ctx.facts(a)?;
+    let right;
+    if left.domain.shape.is_some() || {
+        right = ctx.facts(b)?;
+        right.domain.shape.is_some()
+    } {
+        let value = verin::matrix_binary(ctx, operation, a, b)?.expect("matrix shape was found");
+        return Ok((value, None));
+    }
+    let observe = |e, bits: FactBits| {
+        if bits.0 & (FactBits::HAS_PENDING | FactBits::PRESENTATION) != 0 {
+            ctx.force(e)
+        } else {
+            Ok(e)
+        }
+    };
+    Ok((observe(a, left.bits)?, Some(observe(b, right.bits)?)))
+}
+
 /// One arithmetic export: two expressions in, one out.
 macro_rules! binary {
     ($(#[$documentation:meta])* $name:ident, $operation:ident, |$ctx:ident, $a:ident, $b:ident| $body:expr) => {
@@ -200,8 +227,11 @@ macro_rules! binary {
             unsafe {
                 calls::expression(ctx, result, |$ctx| {
                     let ($a, $b) = (Expr::from_bits(a), Expr::from_bits(b));
-                    if let Some(value)=verin::matrix_binary($ctx,verin::Arithmetic::$operation,$a,$b)?{return Ok(value)}
-                    let ($a,$b)=($ctx.force($a)?,$ctx.force($b)?);
+                    let (a, b) = operator_operands($ctx, verin::Arithmetic::$operation, $a, $b)?;
+                    let ($a, $b) = match (a, b) {
+                        (a, Some(b)) => (a, b),
+                        (value, None) => return Ok(value),
+                    };
                     if let Some(value) = verin::rounded_binary($ctx, verin::Arithmetic::$operation, $a, $b)? {
                         return Ok(value);
                     }
@@ -283,10 +313,7 @@ pub unsafe extern "C" fn verin_construct(
     unsafe {
         calls::expression(ctx, result, |ctx| {
             let name = raw::text(name, name_length, "name")?;
-            let arguments: Vec<Expr> = raw::slice(arguments, count, "arguments")?
-                .iter()
-                .map(|&bits| Expr::from_bits(bits))
-                .collect();
+            let arguments = raw::slice(arguments, count, "arguments")?;
             let function = ctx.registry().function(name).ok_or_else(|| {
                 let suggestions = verin_hints::elementary_name(name)
                     .filter(|preferred| {
@@ -311,7 +338,16 @@ pub unsafe extern "C" fn verin_construct(
                     message,
                 )
             })?;
-            ctx.construct(function, &arguments)
+            let mut short = [Expr::from_bits(0); 4];
+            if let Some(slice) = short.get_mut(..arguments.len()) {
+                for (slot, &bits) in slice.iter_mut().zip(arguments) {
+                    *slot = Expr::from_bits(bits);
+                }
+                ctx.construct(function, slice)
+            } else {
+                let arguments: Vec<_> = arguments.iter().copied().map(Expr::from_bits).collect();
+                ctx.construct(function, &arguments)
+            }
         })
     }
 }

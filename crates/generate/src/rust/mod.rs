@@ -202,7 +202,7 @@ fn area_file(area: Area, operations: &[&Operation]) -> String {
         if operation.lazy == LazyForm::DeferredByDefault {
             writeln!(
                 out,
-                "        lazy_call(self, &{}, vec!{arguments}, {})",
+                "        lazy_call(self, &{}, &{arguments}, {})",
                 cache_static(operation),
                 budget(operation)
             )
@@ -256,7 +256,7 @@ fn area_file(area: Area, operations: &[&Operation]) -> String {
             destructure_options(&mut out, operation);
             writeln!(
                 out,
-                "        lazy_call(self.ctx, &{}, vec!{}, {})",
+                "        lazy_call(self.ctx, &{}, &{}, {})",
                 cache_static(operation),
                 arguments(operation),
                 budget(operation)

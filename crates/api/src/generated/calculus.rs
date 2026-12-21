@@ -527,7 +527,7 @@ pub trait CalculusOperations {
 macro_rules! methods { () => {
     fn sum(&self, expression: Expr, variables: impl crate::ExpressionOrTuple, over: impl crate::ExpressionOrTuple, options: SumOptions) -> Result<Expr, Error> {
         let SumOptions { budget } = options;
-        lazy_call(self, &SUM, vec![
+        lazy_call(self, &SUM, &[
             Value::Expr(expression),
             variables.into_value(),
             over.into_value(),
@@ -665,7 +665,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn sum(&self, expression: Expr, variables: impl crate::ExpressionOrTuple, over: impl crate::ExpressionOrTuple, options: SumOptions) -> Result<Expr, Error> {
         let SumOptions { budget } = options;
-        lazy_call(self.ctx, &SUM, vec![
+        lazy_call(self.ctx, &SUM, &[
             Value::Expr(expression),
             variables.into_value(),
             over.into_value(),
@@ -677,7 +677,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn product(&self, expression: Expr, variables: impl crate::ExpressionOrTuple, over: impl crate::ExpressionOrTuple, options: ProductOptions) -> Result<Expr, Error> {
         let ProductOptions { budget } = options;
-        lazy_call(self.ctx, &PRODUCT, vec![
+        lazy_call(self.ctx, &PRODUCT, &[
             Value::Expr(expression),
             variables.into_value(),
             over.into_value(),
@@ -689,7 +689,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn derivative(&self, expression: Expr, variable: Expr, options: DerivativeOptions) -> Result<Expr, Error> {
         let DerivativeOptions { order, budget } = options;
-        lazy_call(self.ctx, &DERIVATIVE, vec![
+        lazy_call(self.ctx, &DERIVATIVE, &[
             Value::Expr(expression),
             Value::Expr(variable),
             Value::Integer(order),
@@ -701,7 +701,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn jacobian(&self, matrix: Expr, variables: &[Expr], options: JacobianOptions) -> Result<Expr, Error> {
         let JacobianOptions { budget } = options;
-        lazy_call(self.ctx, &JACOBIAN, vec![
+        lazy_call(self.ctx, &JACOBIAN, &[
             Value::Expr(matrix),
             Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
         ], budget)
@@ -712,7 +712,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn series_expansion(&self, expression: Expr, variable: Expr, options: SeriesExpansionOptions) -> Result<Expr, Error> {
         let SeriesExpansionOptions { at, up_to, side, budget } = options;
-        lazy_call(self.ctx, &SERIES_EXPANSION, vec![
+        lazy_call(self.ctx, &SERIES_EXPANSION, &[
             Value::Expr(expression),
             Value::Expr(variable),
             match at { Some(value) => Value::Expr(value), None => Value::Nothing },
@@ -726,7 +726,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn limit(&self, expression: Expr, variable: Expr, options: LimitOptions) -> Result<Expr, Error> {
         let LimitOptions { to, side, budget } = options;
-        lazy_call(self.ctx, &LIMIT, vec![
+        lazy_call(self.ctx, &LIMIT, &[
             Value::Expr(expression),
             Value::Expr(variable),
             match to { Some(value) => Value::Expr(value), None => Value::Nothing },

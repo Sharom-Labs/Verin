@@ -149,24 +149,26 @@ pub fn run_observing_operation(
         args,
         budget,
         |inner| {
-            // For a flat argument list already free of pending values,
-            // observation would keep every argument. Borrow the original
-            // slice rather than building a second list. If the scan cannot
-            // establish this, normal observation decides what to force
-            // (including errors and structural queries of pending nodes).
-            if args.iter().all(|arg| match arg {
-                Value::Expr(e) => inner
-                    .facts(*e)
-                    .is_ok_and(|f| f.bits.0 & FactBits::HAS_PENDING == 0),
-                Value::List(_) => false,
-                _ => true,
-            }) {
+            // Borrow the original list, including mapping rows, if
+            // observation would leave it intact. Otherwise let normal
+            // observation decide what to force and which errors to report.
+            if already_observed(inner, args) {
                 inner.call(operation, args)
             } else {
                 inner.call_observing(operation, args.to_vec())
             }
         },
     )
+}
+
+fn already_observed(ctx: &Ctx<'_>, args: &[Value]) -> bool {
+    args.iter().all(|arg| match arg {
+        Value::Expr(e) => ctx
+            .facts(*e)
+            .is_ok_and(|f| f.bits.0 & FactBits::HAS_PENDING == 0),
+        Value::List(values) => already_observed(ctx, values),
+        _ => true,
+    })
 }
 
 /// Shared resource handling for a fixed constructor outside the declaration
@@ -274,7 +276,7 @@ fn create_pending(
     args: &[Value],
     budget: CallBudget,
 ) -> Result<Expr, Error> {
-    let original = ctx.defer_operation(operation, args.to_vec())?;
+    let original = ctx.defer_borrowed(operation, args)?;
     if budget == CallBudget::default() {
         return Ok(original);
     }

@@ -1,5 +1,7 @@
 """A deferred value must be interchangeable with its eager result."""
 
+from inspect import signature
+
 import pytest
 
 from verin import (
@@ -91,6 +93,22 @@ def test_deferred_operations_are_observationally_equivalent(tmp_path, operation,
         saved = load(path, merge=True)
         assert saved["deferred"] == saved["eager"] == eager
         assert not saved["deferred"].is_deferred
+
+
+def test_bound_substitution_observes_a_deferred_mapping_value():
+    with Workspace():
+        x, y = Symbol("x"), Symbol("y")
+        substitute = (x + y).substitute
+        replacement = ((y + 1)**2).expand()
+        assert replacement.is_deferred
+        expected = y*y + 3*y + 1
+        assert substitute({x: replacement}) == expected
+        lazy = substitute.lazy({x: replacement})
+        assert lazy.is_deferred
+        assert lazy.evaluate() == expected
+        # Tooling can still find the public signature on a saved bound method.
+        assert "self" not in signature(substitute).parameters
+        assert substitute.__doc__
 
 
 def test_hash_comparison_and_save_each_force_without_prior_printing(tmp_path):
