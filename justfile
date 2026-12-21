@@ -34,6 +34,10 @@ bench *options:
 bench-mathematica *options:
     uv run just/bench_mathematica.py {{options}}
 
+# Local, restricted snippets; see docs/measurements/mathematica-corpus.md.
+mathematica-corpus *options:
+    uv run just/mathematica_corpus.py {{options}}
+
 fmt:
     cargo fmt --all
 
