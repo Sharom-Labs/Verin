@@ -125,3 +125,20 @@ right-sided Puiseux roots. The 59-case small-input control returned
 identical results and used 0.946× instructions and 0.940× wall time
 in geometric mean. The largest isolated changes were +1.7% in
 instructions and +3.3% in wall time, on different cases.
+
+## Short-input gate recheck
+
+The original composition test had acquired two additional
+inverse-branch checks. Those checks now have their own test, preserving
+coverage at the origin and at `π`. Short inverse compositions skip the
+extra branch probe, and short powers use the original integer-prefix
+recurrence with rational fallback rather than scaling the whole lattice.
+
+Against `74204acb`, twelve samples per binary were interleaved A/B/B/A
+with the same warm-up. The minimum instruction count avoids counting
+preemption and page faults; allocation and peak heap counts are medians.
+
+| Matched test | Instructions (min) | Allocations | Peak heap |
+|---|---:|---:|---:|
+| Short compositions | 2,000,052 → 2,000,046 | 546 → 546 | 19,266 → 19,266 B |
+| Fractional coefficients after integral ones | 2,889,906 → 2,527,670 | 394 → 394 | 41,094 → 35,462 B |
