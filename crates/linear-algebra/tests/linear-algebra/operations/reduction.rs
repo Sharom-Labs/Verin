@@ -72,6 +72,37 @@ fn symbolic_null_spaces_are_guarded() {
 }
 
 #[test]
+fn null_space_with_large_alternating_coordinates_satisfies_every_row() {
+    with_ctx(|ctx| {
+        for scale in [101, (1 << 33) + 1] {
+            // x0 = -1, x_i = -scale*x_(i-1). Add dependent rows with both signs
+            // so exact checks must carry across the limbs of huge, cancelling terms.
+            const RANK: usize = 20;
+            let mut rows = vec![vec![0; RANK + 1]; RANK + 2];
+            rows[0][0] = 1;
+            rows[0][RANK] = 1;
+            for (i, row) in rows.iter_mut().enumerate().take(RANK).skip(1) {
+                row[i] = 1;
+                row[i - 1] = scale;
+            }
+            for j in 0..=RANK {
+                rows[RANK][j] = 3 * rows[0][j] - 7 * rows[RANK - 1][j];
+                rows[RANK + 1][j] = 5 * rows[RANK - 2][j] + 2 * rows[RANK - 1][j];
+            }
+            let refs: Vec<_> = rows.iter().map(Vec::as_slice).collect();
+            let a = integers(ctx, &refs);
+            let result = null_space(ctx, a)?;
+            assert_eq!(result.len(), 1);
+            let zero = integers(ctx, &[&[0][..]; RANK + 2]);
+            assert_eq!(product(ctx, a, result[0])?, zero);
+            assert_eq!(rank(ctx, a)?, RANK as i64);
+            assert_ne!(result[0], integers(ctx, &[&[0][..]; RANK + 1]));
+        }
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: exercises modular reduction and both unlucky-prime fallbacks above the dense crossover"]
 fn rational_reduction_preserves_the_kernel_and_earliest_pivots() {
     with_ctx(|ctx| {
