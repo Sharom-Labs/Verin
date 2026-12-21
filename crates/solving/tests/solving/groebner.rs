@@ -57,17 +57,18 @@ fn dense_equations_with_hidden_linear_relations_give_complete_solutions() {
     use crate::engine::*;
     with_ctx(|ctx| {
         let quadratic = "(a^2+b^2+c^2+d^2+e^2+t^2-6*t)";
-        // Subtracting the first equation from the others gives a=...=e=t.
-        // The first equation then gives 6(t^2-t)=0.
-        let system = std::iter::once(format!("{quadratic}=0"))
-            .chain(["a", "b", "c", "d", "e"].map(|x| format!("{quadratic}+{x}-t=0")))
+        // Subtracting the first equation gives a=b=c=d=t and a^2=a.
+        // Substitution into the first gives e^2=t.
+        let system = [format!("{quadratic}=0"), format!("{quadratic}-a^2+a=0")]
+            .into_iter()
+            .chain(["a", "b", "c", "d"].map(|x| format!("{quadratic}+{x}-t=0")))
             .collect::<Vec<_>>()
             .join(" ∧ ");
         let result = solve_with(ctx, &system, "a,b,c,d,e,t", "groebner")?;
         assert!(ctx.is_complete(result, IsCompleteOptions::default())?);
         assert_eq!(
             ctx.solution_set(result, SolutionSetOptions::default())?,
-            parse(ctx, "FiniteSet((0,0,0,0,0,0),(1,1,1,1,1,1))"),
+            parse(ctx, "FiniteSet((0,0,0,0,0,0),(1,1,1,1,-1,1),(1,1,1,1,1,1))"),
         );
         Ok(())
     });

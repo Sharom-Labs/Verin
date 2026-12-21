@@ -289,7 +289,17 @@ fn graded_source(
     count: usize,
     run: &Run,
 ) -> Result<Vec<Element<Integer>>, PolynomialError> {
-    if count >= 6 {
+    // If every nonlinear input has the same quadratic lead, ordinary
+    // reduction cancels those leads immediately. Dense tails alone are
+    // not a reason to pay for a modular lift on such small systems.
+    let mut nonlinear = inputs
+        .iter()
+        .filter(|p| !p.is_zero() && p.leading()[0] >= 2);
+    if count >= 6
+        && nonlinear.next().is_some_and(|first| {
+            first.leading()[0] > 2 || nonlinear.any(|p| p.leading() != first.leading())
+        })
+    {
         match graded::basis(inputs, count, run) {
             Ok(Some(basis)) => return Ok(basis.into_iter().map(graded::plain).collect()),
             Ok(None) | Err(PolynomialError::ExponentOverflow) => {}
