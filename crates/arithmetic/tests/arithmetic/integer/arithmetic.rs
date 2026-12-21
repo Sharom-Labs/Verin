@@ -126,7 +126,6 @@ fn fused_integer_products_preserve_signed_sums() {
 
 #[test]
 fn fused_products_use_the_spare_word_for_carries_and_sign() {
-    let _guard = verin_test_support::start();
     let m = Integer::ONE.shift_left(23 * 64);
     let n = Integer::ONE.shift_left(24 * 64);
     let a = m.subtract(&Integer::ONE);
