@@ -431,14 +431,7 @@ fn cyclic_six_lexicographic_preserves_the_ideal() {
     )
     .unwrap();
     assert_eq!(exact.len(), 17);
-    for p in [2_147_483_647, 1_000_000_007] {
-        let image = |polynomials: &[MultivariateIntegerPolynomial]| {
-            let graded: Vec<_> = polynomials.iter().map(|f| f.with_order(REVERSE)).collect();
-            MultivariateIntegerPolynomial::groebner_basis_modulo(&graded, modulus(p), &run())
-                .unwrap()
-        };
-        assert_eq!(image(&exact), image(&inputs));
-    }
+    assert_same_ideal(&inputs, &exact);
 }
 
 #[test]
@@ -455,12 +448,29 @@ fn polynomial_graph_lexicographic_elimination_preserves_the_ideal() {
             .iter()
             .any(|p| p.terms().iter().all(|(m, _)| m.exponents()[0] == 0))
     );
-    for p in [2_147_483_647, 1_000_000_007] {
-        let image = |polynomials: &[MultivariateIntegerPolynomial]| {
-            let graded: Vec<_> = polynomials.iter().map(|f| f.with_order(REVERSE)).collect();
-            MultivariateIntegerPolynomial::groebner_basis_modulo(&graded, modulus(p), &run())
-                .unwrap()
-        };
-        assert_eq!(image(&exact), image(&inputs));
+    assert_same_ideal(&inputs, &exact);
+}
+
+/// Prove both containments over Q. Starting another basis computation from
+/// the lex polynomials can be much harder than reducing them by an independently
+/// computed graded basis of the original ideal.
+fn assert_same_ideal(
+    inputs: &[MultivariateIntegerPolynomial],
+    lex: &[MultivariateIntegerPolynomial],
+) {
+    let run = run().within(std::time::Duration::from_secs(60));
+    let graded_inputs: Vec<_> = inputs.iter().map(|f| f.with_order(REVERSE)).collect();
+    let graded = MultivariateIntegerPolynomial::groebner_basis(&graded_inputs, &run).unwrap();
+    let graded: Vec<_> = graded.iter().map(to_rational).collect();
+    for f in lex {
+        let (_, remainder) = to_rational(&f.with_order(REVERSE))
+            .divide_by_list(&graded, &run)
+            .unwrap();
+        assert!(remainder.is_zero());
+    }
+    let lex: Vec<_> = lex.iter().map(to_rational).collect();
+    for f in inputs {
+        let (_, remainder) = to_rational(f).divide_by_list(&lex, &run).unwrap();
+        assert!(remainder.is_zero());
     }
 }
