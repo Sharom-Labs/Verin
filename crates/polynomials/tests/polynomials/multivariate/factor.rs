@@ -382,3 +382,21 @@ fn weighted_linear_coordinate_preserves_content_and_multiplicities() {
         ]
     );
 }
+
+#[test]
+#[ignore = "slow: dense nonmonic multivariate factorization"]
+fn linear_leading_coefficient_that_is_a_unit_at_the_origin() {
+    let a = sparse(4, "1 + y + z + w")
+        .power(5, &run())
+        .unwrap()
+        .add(&sparse(4, "x"))
+        .unwrap();
+    let b = sparse(4, "2 + 2*y + 3*z + w")
+        .power(5, &run())
+        .unwrap()
+        .add(&sparse(4, "x*y + x"))
+        .unwrap();
+    let input = product(&[&a, &b]);
+    let got = assert_factors(&input);
+    assert_eq!(factor_list(&got), vec![(a, 1), (b, 1)]);
+}
