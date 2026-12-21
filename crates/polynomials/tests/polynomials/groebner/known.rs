@@ -430,6 +430,53 @@ fn mixed_bivariate_constraints_give_the_basis_in_the_requested_order() {
 }
 
 #[test]
+fn graded_basis_preserves_the_ideal_when_a_prime_loses_rank() {
+    use crate::support::integer;
+    use verin_polynomials::Monomial;
+
+    const WIDTH: usize = 6;
+    const PRIME: i64 = 2_147_483_647;
+    let unit = |i| {
+        let mut powers = vec![0; WIDTH];
+        powers[i] = 1;
+        Monomial::new(powers)
+    };
+    let one = Monomial::new(vec![0; WIDTH]);
+    // All rows reduce to the same nonzero linear equation modulo PRIME.
+    // Over Q, their matrix is PRIME times the identity plus the all-ones
+    // matrix, so the prescribed integer point is the unique solution.
+    let mut inputs: Vec<_> = (0..WIDTH)
+        .map(|i| {
+            let mut terms = (0..WIDTH)
+                .map(|j| (unit(j), integer(if i == j { PRIME + 1 } else { 1 })))
+                .collect::<Vec<_>>();
+            terms.push((one.clone(), integer(-21 - PRIME * (i as i64 + 1))));
+            MultivariateIntegerPolynomial::new(WIDTH, REVERSE, terms).unwrap()
+        })
+        .collect();
+    // Keep a nonlinear input, without changing the ideal.
+    let x = MultivariateIntegerPolynomial::variable(WIDTH, REVERSE, 0).unwrap();
+    inputs.push(inputs[0].multiply(&x, &run()).unwrap());
+    let expected: Vec<_> = (0..WIDTH)
+        .map(|i| {
+            MultivariateIntegerPolynomial::new(
+                WIDTH,
+                REVERSE,
+                vec![
+                    (unit(i), integer(1)),
+                    (one.clone(), integer(-(i as i64 + 1))),
+                ],
+            )
+            .unwrap()
+        })
+        .collect();
+    assert_eq!(
+        MultivariateIntegerPolynomial::groebner_basis(&inputs, &run()).unwrap(),
+        expected,
+    );
+}
+
+#[test]
 #[ignore = "slow: exact graded basis with substantial intermediate coefficient growth"]
 fn cyclic_six_finishes_and_agrees_with_the_prime_field_basis() {
     use std::time::Duration;

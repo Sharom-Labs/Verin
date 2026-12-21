@@ -1,8 +1,6 @@
 //! Buchberger's algorithm with the Gebauer–Möller criteria and the sugar
 //! strategy, ending in the reduced basis.
 
-use std::cmp::Ordering;
-
 use crate::{MonomialOrder, PolynomialError};
 
 use super::coefficients::Coefficients;
@@ -258,27 +256,30 @@ impl<R: Coefficients> Computation<'_, R> {
     /// (the basis is already minimal: the update removes elements whose
     /// leading monomial a newer one divides).
     fn interreduce(self) -> Result<Vec<Element<R::Value>>, PolynomialError> {
-        let mut result = Vec::with_capacity(self.basis.len());
-        for index in 0..self.basis.len() {
-            let mut others = self.basis.clone();
-            others.remove(index);
-            let divisors = Divisors {
-                elements: &self.elements,
-                list: &others,
-            };
-            let element = self.elements[self.basis[index].element].clone();
-            let mut element = reduce(self.ring, self.order, element, 1, &divisors, None)?;
-            normalize(self.ring, &mut element)?;
-            result.push(element);
-        }
-        let order = self.order;
-        result.sort_by(|a, b| {
-            match compare(order, a.polynomial.leading(), b.polynomial.leading()) {
-                Ordering::Less => Ordering::Greater,
-                Ordering::Greater => Ordering::Less,
-                Ordering::Equal => Ordering::Equal,
-            }
-        });
-        Ok(result)
+        interreduce(self.ring, self.order, &self.elements, &self.basis)
     }
+}
+
+/// Interreduce a basis whose leading monomials are already minimal.
+pub(super) fn interreduce<R: Coefficients>(
+    ring: &R,
+    order: MonomialOrder,
+    elements: &[Element<R::Value>],
+    basis: &[Divisor],
+) -> Result<Vec<Element<R::Value>>, PolynomialError> {
+    let mut result = Vec::with_capacity(basis.len());
+    for index in 0..basis.len() {
+        let mut others = basis.to_vec();
+        others.remove(index);
+        let divisors = Divisors {
+            elements,
+            list: &others,
+        };
+        let element = elements[basis[index].element].clone();
+        let mut element = reduce(ring, order, element, 1, &divisors, None)?;
+        normalize(ring, &mut element)?;
+        result.push(element);
+    }
+    result.sort_by(|a, b| compare(order, b.polynomial.leading(), a.polynomial.leading()));
+    Ok(result)
 }
