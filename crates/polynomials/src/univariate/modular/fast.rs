@@ -1,0 +1,182 @@
+//! Large dense Euclidean reductions. Half-GCD computes a block of
+//! Euclidean steps from the leading halves, then applies the resulting
+//! unimodular matrix to the full inputs. Products use exact Kronecker
+//! substitution; long quotients use Newton inversion of reversed series.
+
+use verin_execution::Run;
+use verin_number_theory::Modulus;
+
+use super::ModularPolynomial as Poly;
+use crate::PolynomialError;
+
+mod convolution;
+
+type Result<T> = std::result::Result<T, PolynomialError>;
+
+const HALF_CUTOFF: usize = 96;
+pub(super) const GCD_CUTOFF: usize = 2048;
+pub(super) const QUOTIENT_CUTOFF: usize = 96;
+
+fn product(a: &Poly, b: &Poly, run: &Run) -> Result<Poly> {
+    if a.coefficients().len().min(b.coefficients().len()) < 24 {
+        return a.multiply(b, run);
+    }
+    if let Some(coefficients) =
+        convolution::multiply(a.coefficients(), b.coefficients(), a.modulus().value(), run)?
+    {
+        let length = super::normalized_length(&coefficients);
+        let mut coefficients = coefficients;
+        coefficients.truncate(length);
+        return Ok(Poly::from_normalized(a.modulus(), coefficients));
+    }
+    let left = a.to_symmetric_integer_polynomial();
+    let right = b.to_symmetric_integer_polynomial();
+    let value = left.multiply(&right, run)?;
+    Ok(Poly::from_integer_polynomial(&value, a.modulus()))
+}
+
+fn prefix(p: &Poly, n: usize) -> Poly {
+    Poly::new(
+        p.modulus(),
+        p.coefficients()[..n.min(p.coefficients().len())].to_vec(),
+    )
+}
+
+fn high(p: &Poly, n: usize) -> Poly {
+    if let Some(c) = p.coefficients().get(n..) {
+        Poly::from_normalized(p.modulus(), c.to_vec())
+    } else {
+        Poly::zero(p.modulus())
+    }
+}
+
+fn reversed(p: &Poly, n: usize) -> Poly {
+    Poly::new(
+        p.modulus(),
+        p.coefficients().iter().rev().take(n).copied().collect(),
+    )
+}
+
+pub(super) fn divide(a: &Poly, b: &Poly, run: &Run) -> Result<(Poly, Poly)> {
+    let m = a.modulus();
+    if b.coefficients().len() < QUOTIENT_CUTOFF
+        || a.coefficients()
+            .len()
+            .saturating_add(1)
+            .saturating_sub(b.coefficients().len())
+            < QUOTIENT_CUTOFF
+    {
+        return a.divide_with_remainder(b, run);
+    }
+    let k = a.coefficients().len() - b.coefficients().len() + 1;
+    let inv = m
+        .inverse(b.leading_coefficient())
+        .ok_or(PolynomialError::NotInvertible)?;
+    let rev = reversed(b, k);
+    let mut reciprocal = Poly::constant(m, inv);
+    let two = Poly::constant(m, 2);
+    let mut n = 1usize;
+    while n < k {
+        run.check()?;
+        n = n.saturating_mul(2).min(k);
+        let t = prefix(&product(&prefix(&rev, n), &reciprocal, run)?, n);
+        reciprocal = prefix(&product(&reciprocal, &two.subtract(&t)?, run)?, n);
+    }
+    let reversed_quotient = prefix(&product(&reversed(a, k), &reciprocal, run)?, k);
+    // Reverse with the original precision, not the normalized length.
+    let quotient = Poly::new(
+        m,
+        (0..k)
+            .rev()
+            .map(|i| reversed_quotient.coefficient(i))
+            .collect(),
+    );
+    let remainder = a.subtract(&product(b, &quotient, run)?)?;
+    debug_assert!(remainder.degree() < b.degree());
+    Ok((quotient, remainder))
+}
+
+struct Matrix([[Poly; 2]; 2]);
+
+impl Matrix {
+    fn identity(modulus: Modulus) -> Self {
+        let one = Poly::constant(modulus, 1);
+        let zero = Poly::zero(modulus);
+        Self([[one.clone(), zero.clone()], [zero, one]])
+    }
+
+    fn step(self, q: &Poly, run: &Run) -> Result<Self> {
+        let [[a, b], [c, d]] = self.0;
+        let u = a.subtract(&product(q, &c, run)?)?;
+        let v = b.subtract(&product(q, &d, run)?)?;
+        Ok(Self([[c, d], [u, v]]))
+    }
+
+    fn apply(&self, a: &Poly, b: &Poly, run: &Run) -> Result<(Poly, Poly)> {
+        let row = |[u, v]: &[Poly; 2]| product(u, a, run)?.add(&product(v, b, run)?);
+        Ok((row(&self.0[0])?, row(&self.0[1])?))
+    }
+
+    fn compose(&self, right: &Self, run: &Run) -> Result<Self> {
+        let (a, c) = self.apply(&right.0[0][0], &right.0[1][0], run)?;
+        let (b, d) = self.apply(&right.0[0][1], &right.0[1][1], run)?;
+        Ok(Self([[a, b], [c, d]]))
+    }
+}
+
+/// The transformation up to (and including) the first remainder below
+/// half the degree of `a`, with `deg a > deg b`.
+fn half(a: &Poly, b: &Poly, run: &Run) -> Result<Matrix> {
+    run.check()?;
+    let degree = a.degree().expect("nonzero dividend");
+    let middle = degree.div_ceil(2);
+    let mut mat = Matrix::identity(a.modulus());
+    if b.degree().is_none_or(|d| d < middle) {
+        return Ok(mat);
+    }
+    if degree <= HALF_CUTOFF {
+        let (mut a, mut b) = (a.clone(), b.clone());
+        while b.degree().is_some_and(|d| d >= middle) {
+            let (q, r) = divide(&a, &b, run)?;
+            mat = mat.step(&q, run)?;
+            (a, b) = (b, r);
+        }
+        return Ok(mat);
+    }
+    mat = half(&high(a, middle), &high(b, middle), run)?;
+    let (c, d) = mat.apply(a, b, run)?;
+    let Some(degree_d) = d.degree().filter(|&n| n >= middle) else {
+        return Ok(mat);
+    };
+    let (q, e) = divide(&c, &d, run)?;
+    mat = mat.step(&q, run)?;
+    if e.degree().is_none_or(|n| n < middle) {
+        return Ok(mat);
+    }
+    let shift = 2 * middle - degree_d;
+    half(&high(&d, shift), &high(&e, shift), run)?.compose(&mat, run)
+}
+
+pub(super) fn gcd(a: &Poly, b: &Poly, run: &Run) -> Result<Poly> {
+    let (mut a, mut b) = if a.degree() >= b.degree() {
+        (a.clone(), b.clone())
+    } else {
+        (b.clone(), a.clone())
+    };
+    while let Some(d) = b.degree() {
+        run.check()?;
+        let n = a.degree().expect("degree order");
+        if n < GCD_CUTOFF {
+            return a.gcd_only(&b, run);
+        }
+        if d >= n.div_ceil(2) && d < n {
+            (a, b) = half(&a, &b, run)?.apply(&a, &b, run)?;
+            if b.is_zero() {
+                break;
+            }
+        }
+        let (_, r) = divide(&a, &b, run)?;
+        (a, b) = (b, r);
+    }
+    a.make_monic()
+}

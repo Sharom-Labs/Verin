@@ -85,6 +85,14 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
     OperationInfo {
+        name: c"apart",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+            ParameterInfo { name: c"variable", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"gcd",
         parameters: &[
             ParameterInfo { name: c"expression", kind: c"expression", default: None },
@@ -845,6 +853,97 @@ pub unsafe extern "C" fn verin_together_lazy(
             let expression = Expr::from_bits(expression);
             let options = together_options(ctx, options)?;
             ctx.lazy().together(expression, options)
+        })
+    }
+}
+
+/// Options for `apart`. Start from `verin_apart_options_init`.
+#[repr(C)]
+pub struct verin_apart_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_apart_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_apart_options_init(options: *mut verin_apart_options) {
+    let defaults = verin_apart_options {
+        size: size_of::<verin_apart_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_apart_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_apart_options` of at least its `size` bytes.
+unsafe fn apart_options(ctx: &Ctx<'_>, options: *const verin_apart_options) -> Result<ApartOptions, Error> {
+    let mut chosen = ApartOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_apart_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns this rational function as a polynomial plus partial fractions over the rational numbers. A guard keeps each cancelled pole excluded.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_apart(
+    ctx: *const Context,
+    expression: u64,
+    variable: u64,
+    options: *const verin_apart_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let variable = Expr::from_bits(variable);
+            let options = apart_options(ctx, options)?;
+            ctx.apart(expression, variable, options)
+        })
+    }
+}
+
+/// Returns this rational function as a polynomial plus partial fractions over the rational numbers. A guard keeps each cancelled pole excluded.
+///
+/// The lazy form: returns a pending value, computed when observed.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_apart_lazy(
+    ctx: *const Context,
+    expression: u64,
+    variable: u64,
+    options: *const verin_apart_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let variable = Expr::from_bits(variable);
+            let options = apart_options(ctx, options)?;
+            ctx.lazy().apart(expression, variable, options)
         })
     }
 }

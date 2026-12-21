@@ -39,7 +39,33 @@ def univariate(coefficients: list[int], x: str = "x") -> str:
     return " + ".join(terms) or "0"
 
 
-def multiply(a: list, b: list) -> list:
+def multiply(a: list[int], b: list[int]) -> list[int]:
+    if min(len(a), len(b)) >= 64:
+        # Deterministic workload construction is untimed, but quadratic
+        # Python setup makes even one degree-50,000 probe expensive. Pack
+        # each signed coefficient in a byte-aligned lane wide enough for
+        # every coefficient of the product, then use one integer multiply.
+        bound = min(len(a), len(b)) * max(map(abs, a)) * max(map(abs, b))
+        width = (bound.bit_length() + 8) // 8
+        base = 1 << (8 * width)
+
+        def pack(values):
+            carry = 0
+            data = bytearray()
+            for value in values:
+                carry, digit = divmod(value + carry, base)
+                data.extend(digit.to_bytes(width, 'little'))
+            return int.from_bytes(data, 'little') + (carry << (8 * len(data)))
+
+        count = len(a) + len(b) - 1
+        data = (pack(a) * pack(b)).to_bytes(count * width, 'little', signed=True)
+        product = []
+        carry = 0
+        for i in range(0, len(data), width):
+            digit = int.from_bytes(data[i:i + width], 'little') + carry
+            carry = int(digit >= base // 2)
+            product.append(digit - base * carry)
+        return product
     product = [0] * (len(a) + len(b) - 1)
     for i, p in enumerate(a):
         if p:

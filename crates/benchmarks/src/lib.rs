@@ -11,6 +11,7 @@
 pub mod antiderivative;
 pub mod child;
 pub mod cli;
+pub mod numeric_witness;
 pub mod programs;
 pub mod session;
 pub mod srepr;

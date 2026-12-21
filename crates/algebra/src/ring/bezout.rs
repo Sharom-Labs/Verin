@@ -50,7 +50,7 @@ pub(crate) fn bezout(
     ))
 }
 
-fn dense(polynomial: &Polynomial, index: usize) -> RationalPolynomial {
+pub(crate) fn dense(polynomial: &Polynomial, index: usize) -> RationalPolynomial {
     let degree = polynomial
         .terms()
         .iter()
@@ -64,7 +64,7 @@ fn dense(polynomial: &Polynomial, index: usize) -> RationalPolynomial {
     RationalPolynomial::new(coefficients)
 }
 
-fn sparse(
+pub(crate) fn sparse(
     polynomial: &RationalPolynomial,
     count: usize,
     index: usize,

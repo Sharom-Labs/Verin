@@ -2,7 +2,7 @@
 
 use verin_execution::Run;
 
-use super::ModularPolynomial;
+use super::{ModularPolynomial, fast};
 use crate::PolynomialError;
 
 // Inverse 0 is the sentinel for nonunits, including for composite moduli.
@@ -30,6 +30,61 @@ const fn small_inverses() -> [[u8; 64]; 64] {
 
 static SMALL_INVERSES: [[u8; 64]; 64] = small_inverses();
 
+// For a small fixed modulus, 32-bit lanes suffice for all delayed
+// updates and reduction by a constant can be vectorized. Euclid still
+// accepts a composite modulus as long as the pivots are units.
+fn gcd_small<const M: u32>(
+    left: &ModularPolynomial,
+    right: &ModularPolynomial,
+    run: &Run,
+) -> Result<ModularPolynomial, PolynomialError> {
+    let mut a: Vec<_> = left.coefficients().iter().map(|&c| c as u32).collect();
+    let mut b: Vec<_> = right.coefficients().iter().map(|&c| c as u32).collect();
+    if a.len() < b.len() {
+        std::mem::swap(&mut a, &mut b);
+    }
+    let inverses = &SMALL_INVERSES[M as usize];
+    while let Some(&leading) = b.last() {
+        run.check()?;
+        let inverse = u32::from(inverses[leading as usize]);
+        if inverse == 0 {
+            return Err(PolynomialError::NotInvertible);
+        }
+        if b.len() == 1 {
+            return Ok(ModularPolynomial::constant(left.modulus(), 1));
+        }
+        let row = &b[..b.len() - 1];
+        // At most 4096 products smaller than M² contribute to one slot.
+        while a.len() >= b.len() {
+            run.check()?;
+            let top = a.pop().expect("nonempty dividend") % M;
+            let factor = M - top * inverse % M;
+            if factor != M {
+                let offset = a.len() - row.len();
+                for (slot, &c) in a[offset..].iter_mut().zip(row) {
+                    *slot += factor * c;
+                }
+            }
+        }
+        for slot in &mut a {
+            *slot %= M;
+        }
+        a.truncate(a.iter().rposition(|&c| c != 0).map_or(0, |i| i + 1));
+        std::mem::swap(&mut a, &mut b);
+    }
+    let Some(&leading) = a.last() else {
+        return Ok(ModularPolynomial::zero(left.modulus()));
+    };
+    let inverse = u32::from(inverses[leading as usize]);
+    if inverse == 0 {
+        return Err(PolynomialError::NotInvertible);
+    }
+    Ok(ModularPolynomial::from_normalized(
+        left.modulus(),
+        a.into_iter().map(|c| u64::from(c * inverse % M)).collect(),
+    ))
+}
+
 impl ModularPolynomial {
     /// `(g, self / g, other / g)` with `g` the monic greatest common
     /// divisor, so a checker multiplies back. When both are zero, `g` and
@@ -46,8 +101,11 @@ impl ModularPolynomial {
         if gcd.is_zero() {
             return Ok((gcd.clone(), gcd.clone(), gcd));
         }
-        let left = self.divide_exact(&gcd, run)?;
-        let right = other.divide_exact(&gcd, run)?;
+        let (left, left_remainder) = fast::divide(self, &gcd, run)?;
+        let (right, right_remainder) = fast::divide(other, &gcd, run)?;
+        if !left_remainder.is_zero() || !right_remainder.is_zero() {
+            return Err(PolynomialError::NotDivisible);
+        }
         Ok((gcd, left, right))
     }
 
@@ -58,9 +116,27 @@ impl ModularPolynomial {
         run: &Run,
     ) -> Result<ModularPolynomial, PolynomialError> {
         self.check_modulus(other)?;
-        if self.modulus.value() <= (1 << 26)
-            && self.coefficients().len().max(other.coefficients().len()) <= 4096
-        {
+        let length = self.coefficients().len().max(other.coefficients().len());
+        let modulus = self.modulus.value();
+        // In this range the table of inverses and delayed word updates are
+        // cheaper at small moduli than constructing half-GCD matrices.
+        if length <= 4096 && modulus < SMALL_INVERSES.len() as u64 {
+            macro_rules! dispatch {
+                ($($prime:literal),+) => {
+                    match modulus {
+                        $($prime => gcd_small::<$prime>(self, other, run),)+
+                        _ => self.gcd_delayed(other, run),
+                    }
+                };
+            }
+            return dispatch!(
+                2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61
+            );
+        }
+        if length > fast::GCD_CUTOFF && modulus > 1 && verin_number_theory::is_prime_u64(modulus) {
+            return fast::gcd(self, other, run);
+        }
+        if modulus <= (1 << 26) && length <= 4096 {
             return self.gcd_delayed(other, run);
         }
         let mut larger = self.clone();

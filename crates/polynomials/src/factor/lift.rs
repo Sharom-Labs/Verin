@@ -1,6 +1,11 @@
 //! Multifactor Hensel lifting. All nodes of the product tree
 //! are monic; only the root needs an inverse of the input's leading term.
 
+mod packed;
+
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
+
 use crate::{IntegerPolynomial, ModularPolynomial, PolynomialError};
 use verin_arithmetic::Integer;
 use verin_execution::Run;
@@ -158,9 +163,9 @@ fn pair_linear(
     Ok((g, h))
 }
 
-// For small dense lifts, all intermediate coefficients fit in fixed-size
-// buffers. With precision <= 2^60 and length <= 128, even a full convolution
-// coefficient is below 2^127. Use nonnegative digits until final centering.
+// For moderate precision, all intermediate coefficients fit in fixed-size
+// buffers. With precision <= 2^56 and length <= 4096, even a full convolution
+// coefficient is below 2^124. Use nonnegative digits until final centering.
 fn pair_word(
     target: &IntegerPolynomial,
     left: &ModularPolynomial,
@@ -180,23 +185,29 @@ fn pair_word(
         .map(|c| remainder_u64(c, precision))
         .collect();
     let mut error = vec![0; product.len() - 1];
+    let (s, t) = (Digit::new(&s, right), Digit::new(&t, left));
     let mut work = Vec::new();
     while modulus < precision {
         run.check()?;
         let next = modulus * p;
-        product.fill(0);
-        for (i, &a) in g.iter().enumerate() {
-            for (slot, &b) in product[i..].iter_mut().zip(&h) {
-                *slot += u128::from(a) * u128::from(b);
+        if g.len().min(h.len()) >= 64 {
+            packed::multiply(&g, &h, modulus, &mut product, run)?;
+        } else {
+            product.fill(0);
+            for (i, &a) in g.iter().enumerate() {
+                run.check()?;
+                for (slot, &b) in product[i..].iter_mut().zip(&h) {
+                    *slot += u128::from(a) * u128::from(b);
+                }
             }
         }
         for (i, slot) in error.iter_mut().enumerate() {
             let actual = (product[i] % u128::from(next)) as u64;
             let expected = target.get(i).copied().unwrap_or(0) % next;
-            *slot = (expected + next - actual) / modulus % p;
+            *slot = ((expected + next - actual) / modulus % p) as u32;
         }
-        add_digit(&error, &t, left, &mut g, modulus, &mut work, run)?;
-        add_digit(&error, &s, right, &mut h, modulus, &mut work, run)?;
+        t.add(&error, &mut g, modulus, &mut work, run)?;
+        s.add(&error, &mut h, modulus, &mut work, run)?;
         modulus = next;
     }
     let center = |row: Vec<u64>| {
@@ -215,38 +226,58 @@ fn pair_word(
     Ok((center(g), center(h)))
 }
 
-fn add_digit(
-    error: &[u64],
-    cofactor: &ModularPolynomial,
-    divisor: &ModularPolynomial,
-    output: &mut [u64],
-    place: u64,
-    work: &mut Vec<u64>,
-    run: &Run,
-) -> Result<(), PolynomialError> {
-    let p = divisor.modulus().value();
-    let row = &divisor.coefficients()[..output.len() - 1];
-    work.clear();
-    work.resize(error.len() + cofactor.coefficients().len() - 1, 0);
-    for (i, &a) in cofactor.coefficients().iter().enumerate() {
-        for (slot, &b) in work[i..].iter_mut().zip(error) {
-            *slot += a * b;
+// Fixed correction map modulo p. Delaying reduction allows packed word
+// updates: even product and division together contribute at most 8192
+// terms smaller than p² to a coefficient in the selected degree range.
+struct Digit {
+    p: u32,
+    cofactor: Vec<u32>,
+    divisor_tail: Vec<u32>,
+}
+
+impl Digit {
+    fn new(cofactor: &ModularPolynomial, divisor: &ModularPolynomial) -> Self {
+        let coeff = |p: &ModularPolynomial| p.coefficients().iter().map(|&c| c as u32).collect();
+        let mut divisor_tail: Vec<_> = coeff(divisor);
+        divisor_tail.pop();
+        Self {
+            p: divisor.modulus().value() as u32,
+            cofactor: coeff(cofactor),
+            divisor_tail,
         }
     }
-    while work.len() > row.len() {
-        run.check()?;
-        let top = work.pop().expect("nonempty correction") % p;
-        if top != 0 {
-            let offset = work.len() - row.len();
-            for (slot, &c) in work[offset..].iter_mut().zip(row) {
-                *slot += (p - top) * c;
+
+    fn add(
+        &self,
+        error: &[u32],
+        output: &mut [u64],
+        place: u64,
+        work: &mut Vec<u32>,
+        run: &Run,
+    ) -> Result<(), PolynomialError> {
+        work.clear();
+        work.resize(error.len() + self.cofactor.len() - 1, 0);
+        for (i, &a) in self.cofactor.iter().enumerate() {
+            run.check()?;
+            for (slot, &b) in work[i..].iter_mut().zip(error) {
+                *slot += a * b;
             }
         }
+        while work.len() > self.divisor_tail.len() {
+            run.check()?;
+            let top = work.pop().expect("nonempty correction") % self.p;
+            if top != 0 {
+                let offset = work.len() - self.divisor_tail.len();
+                for (slot, &c) in work[offset..].iter_mut().zip(&self.divisor_tail) {
+                    *slot += (self.p - top) * c;
+                }
+            }
+        }
+        for (slot, &digit) in output.iter_mut().zip(work.iter()) {
+            *slot += u64::from(digit % self.p) * place;
+        }
+        Ok(())
     }
-    for (slot, &digit) in output.iter_mut().zip(work.iter()) {
-        *slot += (digit % p) * place;
-    }
-    Ok(())
 }
 
 /// Maintain F = gh and sg + th = 1 modulo m, with deg s < deg h and
@@ -258,9 +289,9 @@ fn pair(
     precision: &Integer,
     run: &Run,
 ) -> Result<(IntegerPolynomial, IntegerPolynomial), PolynomialError> {
-    if target.coefficients().len() <= 128
+    if target.coefficients().len() <= 4096
         && left.modulus().value() <= 61
-        && precision.bit_length() <= 60
+        && precision.bit_length() <= 56
         && let Some(precision) = precision.to_i64()
     {
         return pair_word(target, left, right, precision as u64, run);
@@ -324,6 +355,71 @@ fn tree(
     tree(h, right, precision, output, run)
 }
 
+struct LiftNode {
+    image: ModularPolynomial,
+    children: Option<(usize, usize)>,
+}
+
+type Forest = (Vec<LiftNode>, usize, usize);
+
+/// Pair the smallest degrees first. This minimizes the total degree lifted
+/// across tree levels, especially when a few large leaves sit among many
+/// small ones. Cache each product so neither child rebuilds it on descent.
+fn degree_tree(parts: &[ModularPolynomial], run: &Run) -> Result<Forest, PolynomialError> {
+    let mut nodes = Vec::with_capacity(parts.len().saturating_mul(2));
+    let mut pending = BinaryHeap::new();
+    for (i, image) in parts.iter().enumerate() {
+        run.check()?;
+        pending.push(Reverse((image.degree().expect("nonconstant factor"), i)));
+        nodes.push(LiftNode {
+            image: image.clone(),
+            children: None,
+        });
+    }
+    while pending.len() > 2 {
+        run.check()?;
+        let Reverse((a, left)) = pending.pop().expect("left factor");
+        let Reverse((b, right)) = pending.pop().expect("right factor");
+        let image = nodes[left].image.multiply(&nodes[right].image, run)?;
+        pending.push(Reverse((a + b, nodes.len())));
+        nodes.push(LiftNode {
+            image,
+            children: Some((left, right)),
+        });
+    }
+    // The root's product is the supplied target modulo the prime; no need
+    // to multiply it again.
+    let Reverse((_, left)) = pending.pop().expect("left root branch");
+    let Reverse((_, right)) = pending.pop().expect("right root branch");
+    Ok((nodes, left, right))
+}
+
+fn lift_degree_tree(
+    target: IntegerPolynomial,
+    nodes: &[LiftNode],
+    index: usize,
+    precision: &Integer,
+    output: &mut [IntegerPolynomial],
+    run: &Run,
+) -> Result<(), PolynomialError> {
+    run.check()?;
+    if let Some((left, right)) = nodes[index].children {
+        let (g, h) = pair(
+            &target,
+            &nodes[left].image,
+            &nodes[right].image,
+            precision,
+            run,
+        )?;
+        lift_degree_tree(g, nodes, left, precision, output, run)?;
+        lift_degree_tree(h, nodes, right, precision, output, run)?;
+    } else {
+        // Leaves keep their original order for recombination masks.
+        output[index] = target;
+    }
+    Ok(())
+}
+
 /// Mignotte gives |g_i| ≤ 2^deg(g) ||F||₂ for each integral divisor g.
 /// Use ||F||₁ instead; allow another lc(F) for nonmonic reconstruction.
 /// Strictly more than twice this bound makes centered recovery unique.
@@ -381,6 +477,20 @@ pub(super) fn lift_above(
     }
     let target = reduce(&input.scale(&inverse, run)?, &modulus, run)?;
     let mut output = Vec::with_capacity(parts.len());
-    tree(target, parts, &modulus, &mut output, run)?;
+    if parts.len() > 2 && input.coefficients().len() > 256 {
+        let (nodes, left, right) = degree_tree(parts, run)?;
+        output.resize_with(parts.len(), IntegerPolynomial::zero);
+        let (g, h) = pair(
+            &target,
+            &nodes[left].image,
+            &nodes[right].image,
+            &modulus,
+            run,
+        )?;
+        lift_degree_tree(g, &nodes, left, &modulus, &mut output, run)?;
+        lift_degree_tree(h, &nodes, right, &modulus, &mut output, run)?;
+    } else {
+        tree(target, parts, &modulus, &mut output, run)?;
+    }
     Ok((modulus, output))
 }

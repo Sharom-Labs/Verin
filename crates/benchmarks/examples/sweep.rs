@@ -137,6 +137,20 @@ fn small_calls(session: &Session<'_, '_>, count: usize, cancel: bool) -> Result<
 fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
     let ctx = session.ctx();
     let operation = field(request, "operation")?;
+    if let Some(domains) = request.get("symbol_domains").and_then(Value::as_object) {
+        for (name, domain) in domains {
+            let domain = domain
+                .as_str()
+                .ok_or_else(|| invalid("symbol domains must be text"))?;
+            ctx.symbol(
+                name,
+                SymbolOptions {
+                    domain: Some(parse(ctx, domain)?),
+                    ..Default::default()
+                },
+            )?;
+        }
+    }
     let functions = texts(request, "functions");
     if !functions.is_empty() {
         let domain = parse(ctx, "Functions(Complexes, ())")?;
@@ -186,6 +200,48 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
     // Forced inside the measured region: a deferred result is not an answer.
     let one = |e: Expr| Ok(vec![ctx.force(e)?]);
     match operation.as_str() {
+        "numeric" | "numeric_determinant" | "numeric_linear_solve" => {
+            let digits = request
+                .get("digits")
+                .and_then(Value::as_u64)
+                .filter(|&digits| digits > 0)
+                .ok_or_else(|| invalid("expected positive digits"))?;
+            let approximate = |e| {
+                ctx.numeric(
+                    e,
+                    NumericOptions {
+                        digits: Some(Integer::from_u64(digits)),
+                        ..Default::default()
+                    },
+                )
+            };
+            if operation == "numeric" {
+                let e = first()?;
+                return session.measure(|| Ok(vec![approximate(e)?]));
+            }
+            let a = matrix(ctx, request, "matrix")?;
+            if operation == "numeric_determinant" {
+                return session.measure(|| {
+                    let value = ctx.force(ctx.determinant(a, DeterminantOptions::default())?)?;
+                    Ok(vec![approximate(value)?])
+                });
+            }
+            let b = matrix(ctx, request, "right_side")?;
+            let len = request["matrix"].as_array().map_or(0, Vec::len);
+            session.measure(|| {
+                let x = ctx.force(ctx.linear_solve(a, b, LinearSolveOptions::default())?)?;
+                (0..len)
+                    .map(|i| {
+                        approximate(ctx.entry(
+                            x,
+                            &Integer::from_u64(i as u64),
+                            &Integer::ZERO,
+                            EntryOptions::default(),
+                        )?)
+                    })
+                    .collect()
+            })
+        }
         "expand" => {
             let e = first()?;
             session.measure(|| one(ctx.expand(e, ExpandOptions::default())?))
@@ -197,6 +253,11 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
         "factor" => {
             let e = first()?;
             session.measure(|| one(ctx.factor(e, FactorOptions::default())?))
+        }
+        "apart" => {
+            let e = first()?;
+            let x = variable()?;
+            session.measure(|| one(ctx.apart(e, x, ApartOptions::default())?))
         }
         "gcd" => {
             let (f, g) = (first()?, expressions[1]);
@@ -404,6 +465,16 @@ fn program(session: &Session<'_, '_>) -> Result<String, Error> {
             *result = ctx.without_big_o(*result, WithoutBigOOptions::default())?;
         }
     }
+    if matches!(
+        request["operation"].as_str(),
+        Some("numeric" | "numeric_determinant" | "numeric_linear_solve")
+    ) {
+        let boxes = results
+            .into_iter()
+            .map(|e| verin_benchmarks::numeric_witness::enclosure_witness(ctx, e))
+            .collect::<Result<Vec<_>, _>>()?;
+        return Ok(json!(boxes).to_string());
+    }
     let print = request
         .get("print")
         .and_then(Value::as_bool)
@@ -448,13 +519,6 @@ fn main() {
     let path = std::env::args().nth(1).expect("usage: sweep REQUEST.json");
     let content = std::fs::read_to_string(&path).expect("cannot read the request");
     let request: Value = serde_json::from_str(&content).expect("the request is not JSON");
-    let repeats = request.get("repeats").and_then(Value::as_u64).unwrap_or(3) as usize;
-    let warm_up = request
-        .get("warm_up")
-        .and_then(Value::as_bool)
-        .unwrap_or(true);
-    let simplify = request.get("operation").and_then(Value::as_str) == Some("simplify");
-    REQUEST.with(|cell| *cell.borrow_mut() = request);
     let floor: Vec<Option<u64>> = (0..3)
         .map(|_| {
             session::execute(session::empty)
@@ -462,6 +526,30 @@ fn main() {
                 .and_then(|e| e.sample.instructions)
         })
         .collect();
+    // The driver bounds the whole batch. Each request still gets its own
+    // fresh session and individually measured operation.
+    let output = match request {
+        Value::Array(requests) => Value::Array(
+            requests
+                .into_iter()
+                .map(|request| measure(request, &floor))
+                .collect(),
+        ),
+        request => measure(request, &floor),
+    };
+    println!("{output}");
+}
+
+fn measure(request: Value, floor: &[Option<u64>]) -> Value {
+    FINGERPRINT.with(|cell| *cell.borrow_mut() = None);
+    SIMPLIFY_RESULT.with(|cell| *cell.borrow_mut() = Value::Null);
+    let repeats = request.get("repeats").and_then(Value::as_u64).unwrap_or(3) as usize;
+    let warm_up = request
+        .get("warm_up")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    let simplify = request.get("operation").and_then(Value::as_str) == Some("simplify");
+    REQUEST.with(|cell| *cell.borrow_mut() = request);
     let mut instructions = Vec::new();
     let mut wall = Vec::new();
     let mut result = None;
@@ -494,17 +582,14 @@ fn main() {
         }
     }
     let fingerprint = FINGERPRINT.with(|cell| cell.borrow().clone());
-    println!(
-        "{}",
-        json!({
-            "floor_instructions": floor,
-            "instructions": instructions,
-            "wall_nanoseconds": wall,
-            "result": result,
-            "fingerprint": fingerprint,
-            "simplify": simplify_result,
-            "simplify_stable": simplify.then_some(simplify_stable),
-            "error": error,
-        })
-    );
+    json!({
+        "floor_instructions": floor,
+        "instructions": instructions,
+        "wall_nanoseconds": wall,
+        "result": result,
+        "fingerprint": fingerprint,
+        "simplify": simplify_result,
+        "simplify_stable": simplify.then_some(simplify_stable),
+        "error": error,
+    })
 }

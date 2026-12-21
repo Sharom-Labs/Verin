@@ -97,6 +97,35 @@ fn search_finishes_a_compact_angle_contraction_within_its_time_budget() {
     });
 }
 
+#[test]
+#[ignore = "slow: checks the time budget of a high-multiplicity pole"]
+fn a_wave_residual_with_a_repeated_pole_finishes_within_budget() {
+    with_ctx(|ctx| {
+        let a = "exp(I*(3*x+2))";
+        let b = "exp(I*(-3*x-2))";
+        let sum = format!("({a}+{b})");
+        let diff = format!("({a}-{b})");
+        let input = parse(
+            ctx,
+            &format!("-4*I*{sum}^3/{diff}^5 + 4*I*{sum}/{diff}^3 + 16*I*{sum}/{diff}^5"),
+        );
+        let expected = ctx.guarded(parse(ctx, "0"), &[parse(ctx, &format!("{diff} != 0"))])?;
+        let options = SimplifyOptions {
+            budget: Some(Budget::Time(std::time::Duration::from_millis(60))),
+            ..Default::default()
+        };
+        let answer = ctx.simplify(input, options)?;
+        assert_eq!(
+            answer,
+            expected,
+            "{} != {}",
+            text(ctx, answer),
+            text(ctx, expected)
+        );
+        Ok(())
+    });
+}
+
 use verin_simplification::Options;
 
 #[test]

@@ -122,6 +122,10 @@ pub(super) fn simplify(
     {
         candidates.push(rewrite);
     }
+    if let Some(replacement) = super::fu_chains::tangent_sum(ctx, arguments)? {
+        candidates.push(Rewrite::new(replacement, &[]));
+        return choose(tools, node, candidates);
+    }
     let pairs = arguments
         .iter()
         .take(64)

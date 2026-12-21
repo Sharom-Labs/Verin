@@ -2,6 +2,7 @@
 //! divisor found cannot split: a proper factor would have used fewer leaves.
 //! After removing it, previously exhausted smaller sizes stay exhausted.
 
+mod constant;
 mod log_derivative;
 
 use super::{IrreducibilityEvidence, Piece, composition, lift, prime};
@@ -128,7 +129,7 @@ pub(super) fn certify(
     if count == 1 {
         return Ok(Some(evidence(prime, count, &reduction.primes)));
     }
-    if !reduction.possible[1..reduction.possible.len() - 1].contains(&true) {
+    if reduction.excludes_split() {
         return Ok(Some(IrreducibilityEvidence::DegreePatterns {
             primes: reduction.primes,
         }));
@@ -157,28 +158,30 @@ pub(super) fn split(
     run: &Run,
     progress: Option<&mut super::Progress<'_>>,
 ) -> Result<Vec<Piece>, PolynomialError> {
-    let reduction = prime::choose(&input, first, run)?;
-    let prime = reduction.factors[0].modulus().value();
+    let (reduction, trial) = prime::choose_or_split(&input, first, run, |parts, possible| {
+        if input.coefficients().len() >= 512 && constant::applicable(&input, parts, run)? {
+            return trial_split(&input, parts, possible, run);
+        }
+        Ok(None)
+    })?;
+    if let Some(trial) = trial {
+        return finish_trial(trial, &reduction, run, progress);
+    }
+    split_with_reduction(input, &reduction, run, progress, false)
+}
+
+fn degree_proof(reduction: &prime::Reduction) -> Option<IrreducibilityEvidence> {
     if reduction.factors.len() == 1 {
-        return Ok(vec![(input, IrreducibilityEvidence::Modular { prime })]);
+        Some(IrreducibilityEvidence::Modular {
+            prime: reduction.factors[0].modulus().value(),
+        })
+    } else if reduction.excludes_split() {
+        Some(IrreducibilityEvidence::DegreePatterns {
+            primes: reduction.primes.clone(),
+        })
+    } else {
+        None
     }
-    if !reduction.possible[1..reduction.possible.len() - 1].contains(&true) {
-        return Ok(vec![(
-            input,
-            IrreducibilityEvidence::DegreePatterns {
-                primes: reduction.primes,
-            },
-        )]);
-    }
-    split_with_reduction(
-        input,
-        &reduction.factors,
-        &reduction.possible,
-        &reduction.primes,
-        run,
-        progress,
-        false,
-    )
 }
 
 // A completely split image may come from a product of rational linear
@@ -253,31 +256,23 @@ fn trial_split(
                 break;
             }
             if attempts == 512 {
-                return Ok(None);
+                return constant::split(search, factors, run);
             }
             attempts += 1;
             if let Some(left) = search.extract(&indices, run)? {
-                let (mut lf, mut rf) = (Vec::new(), Vec::new());
-                for (index, factor) in factors.iter().enumerate() {
-                    if indices.binary_search(&index).is_ok() {
-                        lf.push(factor.clone());
-                    } else {
-                        rf.push(factor.clone());
-                    }
-                }
-                return Ok(Some(TrialSplit {
+                return Ok(Some(TrialSplit::new(
                     left,
-                    right: search.remaining,
-                    lf,
-                    rf,
-                }));
+                    search.remaining,
+                    factors,
+                    &indices,
+                )));
             }
             if !advance(&mut indices, factors.len(), run)? {
                 break;
             }
         }
     }
-    Ok(None)
+    constant::split(search, factors, run)
 }
 
 struct TrialSplit {
@@ -285,21 +280,84 @@ struct TrialSplit {
     right: IntegerPolynomial,
     lf: Vec<ModularPolynomial>,
     rf: Vec<ModularPolynomial>,
+    left_certified: bool,
+    right_certified: bool,
+}
+
+impl TrialSplit {
+    fn new(
+        left: IntegerPolynomial,
+        right: IntegerPolynomial,
+        factors: &[ModularPolynomial],
+        indices: &[usize],
+    ) -> Self {
+        let (mut lf, mut rf) = (Vec::new(), Vec::new());
+        for (index, factor) in factors.iter().enumerate() {
+            if indices.binary_search(&index).is_ok() {
+                lf.push(factor.clone());
+            } else {
+                rf.push(factor.clone());
+            }
+        }
+        Self {
+            left,
+            right,
+            lf,
+            rf,
+            left_certified: false,
+            right_certified: false,
+        }
+    }
+}
+
+fn split_from_masks(
+    mut search: Search<'_>,
+    masks: &[u64],
+    factors: &[ModularPolynomial],
+    run: &Run,
+) -> Result<Option<TrialSplit>, PolynomialError> {
+    let full = (1u64 << factors.len()) - 1;
+    for &mask in masks {
+        run.check()?;
+        let indices: Vec<_> = (0..factors.len())
+            .filter(|i| mask & (1 << i) != 0)
+            .collect();
+        if let Some(left) = search.extract(&indices, run)? {
+            // Any proper divisor of either child was already a divisor of
+            // the parent. Its mask or its complement must therefore be in
+            // the complete filtered list. Reuse that exclusion proof.
+            let certified = |part| {
+                !masks.iter().any(|&candidate| {
+                    [candidate, full ^ candidate]
+                        .into_iter()
+                        .any(|subset| subset != part && subset & part == subset)
+                })
+            };
+            let mut split = TrialSplit::new(left, search.remaining, factors, &indices);
+            split.left_certified = certified(mask);
+            split.right_certified = certified(full ^ mask);
+            return Ok(Some(split));
+        }
+    }
+    Ok(None)
 }
 
 fn split_with_reduction(
     input: IntegerPolynomial,
-    factors: &[ModularPolynomial],
-    possible: &[bool],
-    primes: &[u64],
+    reduction: &prime::Reduction,
     run: &Run,
     mut progress: Option<&mut super::Progress<'_>>,
     child: bool,
 ) -> Result<Vec<Piece>, PolynomialError> {
-    let prime = factors[0].modulus().value();
-    if factors.len() == 1 {
-        return Ok(vec![(input, evidence(prime, 1, primes))]);
+    if let Some(proof) = degree_proof(reduction) {
+        return Ok(vec![(input, proof)]);
     }
+    let (factors, possible, primes) = (
+        &reduction.factors[..],
+        &reduction.possible[..],
+        &reduction.primes[..],
+    );
+    let prime = factors[0].modulus().value();
     if let [first, _] = factors {
         // If there is a split, the integral factor belonging to the first
         // leaf has a scaled constant dividing lc(F) * F(0). This gives a
@@ -321,64 +379,36 @@ fn split_with_reduction(
     {
         return Ok(vec![(input, proof)]);
     }
-    if let Some(TrialSplit {
-        left,
-        right,
-        lf,
-        rf,
-    }) = trial_split(&input, factors, possible, run)?
-    {
-        // Child progress reports a remainder local to that child. Keep the
-        // untouched right child in the reported remainder until its turn.
-        let report_progress = progress.is_some();
-        let mut report_left = |factor: &IntegerPolynomial, rest: &IntegerPolynomial| {
-            if let Some(report) = progress.as_deref_mut() {
-                let remaining = rest.multiply(&right, run)?;
-                report(factor, &remaining)?;
-            }
-            Ok(())
-        };
-        let callback = report_progress.then_some(&mut report_left as &mut super::Progress<'_>);
-        let mut pieces = split_with_reduction(left, &lf, possible, primes, run, callback, true)?;
-        if let Some(report) = progress.as_deref_mut() {
-            report(&pieces.last().expect("nonconstant split").0, &right)?;
-        }
-        pieces.extend(split_with_reduction(
-            right, &rf, possible, primes, run, progress, true,
-        )?);
-        return Ok(pieces);
+    if let Some(trial) = trial_split(&input, factors, possible, run)? {
+        return finish_trial(trial, reduction, run, progress);
     }
-    if log_derivative::excludes_every_split(&input, factors, possible, run)? {
-        return Ok(vec![(input, evidence(prime, factors.len(), primes))]);
-    }
-    let reduction;
-    let (factors, possible, primes) = if child && input.coefficients().len() >= 49 {
-        reduction = prime::choose(&input, None, run)?;
-        if reduction.factors.len() == 1 {
-            let prime = reduction.factors[0].modulus().value();
-            return Ok(vec![(input, evidence(prime, 1, &reduction.primes))]);
+    let refined;
+    let reduction = if child && input.coefficients().len() >= 49 && reduction.primes.len() < 3 {
+        let mut next = reduction.clone();
+        prime::refine(&input, &mut next, run)?;
+        if let Some(proof) = degree_proof(&next) {
+            return Ok(vec![(input, proof)]);
         }
-        if !reduction.possible[1..reduction.possible.len() - 1].contains(&true) {
-            return Ok(vec![(
-                input,
-                IrreducibilityEvidence::DegreePatterns {
-                    primes: reduction.primes,
-                },
-            )]);
-        }
-        if reduction.factors.len() <= factors.len() {
-            (
-                reduction.factors.as_slice(),
-                reduction.possible.as_slice(),
-                reduction.primes.as_slice(),
-            )
-        } else {
-            (factors, possible, primes)
-        }
+        refined = next;
+        &refined
     } else {
-        (factors, possible, primes)
+        reduction
     };
+    let (factors, possible, primes) = (
+        &reduction.factors[..],
+        &reduction.possible[..],
+        &reduction.primes[..],
+    );
     let prime = factors[0].modulus().value();
+    if let Some((search, masks)) = log_derivative::small_candidates(&input, factors, possible, run)?
+    {
+        if masks.is_empty() {
+            return Ok(vec![(input, evidence(prime, factors.len(), primes))]);
+        }
+        if let Some(trial) = split_from_masks(search, &masks, factors, run)? {
+            return finish_trial(trial, reduction, run, progress);
+        }
+    }
     let filter_bits = if log_derivative::applicable(input.degree().unwrap_or(0), factors.len()) {
         24
     } else {
@@ -435,5 +465,63 @@ fn split_with_reduction(
         search.remaining,
         evidence(prime, search.leaves.len(), primes),
     ));
+    Ok(pieces)
+}
+
+fn finish_trial(
+    trial: TrialSplit,
+    parent: &prime::Reduction,
+    run: &Run,
+    mut progress: Option<&mut super::Progress<'_>>,
+) -> Result<Vec<Piece>, PolynomialError> {
+    let TrialSplit {
+        left,
+        right,
+        lf,
+        rf,
+        left_certified,
+        right_certified,
+    } = trial;
+    let prime = parent.factors[0].modulus().value();
+    // Child progress reports a remainder local to that child. Keep the
+    // untouched right child in the reported remainder until its turn.
+    let report_progress = progress.is_some();
+    let mut report_left = |factor: &IntegerPolynomial, rest: &IntegerPolynomial| {
+        if let Some(report) = progress.as_deref_mut() {
+            let remaining = rest.multiply(&right, run)?;
+            report(factor, &remaining)?;
+        }
+        Ok(())
+    };
+    let callback = report_progress.then_some(&mut report_left as &mut super::Progress<'_>);
+    let mut pieces = if left_certified {
+        vec![(left, evidence(prime, lf.len(), &parent.primes))]
+    } else {
+        let reduced = prime::restrict(
+            &left,
+            lf,
+            &parent.possible,
+            &parent.primes,
+            &parent.alternatives,
+            run,
+        )?;
+        split_with_reduction(left, &reduced, run, callback, true)?
+    };
+    if let Some(report) = progress.as_deref_mut() {
+        report(&pieces.last().expect("nonconstant split").0, &right)?;
+    }
+    if right_certified {
+        pieces.push((right, evidence(prime, rf.len(), &parent.primes)));
+    } else {
+        let reduced = prime::restrict(
+            &right,
+            rf,
+            &parent.possible,
+            &parent.primes,
+            &parent.alternatives,
+            run,
+        )?;
+        pieces.extend(split_with_reduction(right, &reduced, run, progress, true)?);
+    }
     Ok(pieces)
 }

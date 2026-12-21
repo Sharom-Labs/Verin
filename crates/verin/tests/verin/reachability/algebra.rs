@@ -101,6 +101,19 @@ fn together_reaches_the_public_rust_api() {
 
 #[test]
 #[rustfmt::skip]
+fn apart_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.apart(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("x", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn gcd_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.gcd(

@@ -18,7 +18,13 @@ pub(crate) fn cancel_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
     let input = one_expression("cancel", arguments)?;
     let (e, mut guards) = split_guards(ctx, input)?;
     let generators = Generators::of(ctx, &[e], Mode::Fraction)?;
-    let fraction = to_fraction(ctx, &generators, e)?;
+    let mut fraction = to_fraction(ctx, &generators, e)?;
+    if super::cancel_radicals::zero(ctx, e, &generators, &fraction)? {
+        fraction.numerator = verin_polynomials::MultivariateRationalPolynomial::zero(
+            fraction.numerator.variable_count(),
+            fraction.numerator.order(),
+        );
+    }
     let reduced = reduce(ctx, &fraction)?;
     let mut removed = reduced.nonzero.clone();
     removed.push(reduced.common.clone());

@@ -130,13 +130,25 @@ fn logarithm_differences_only_move_positive_real_divisors() {
 
 #[test]
 fn hyperbolic_sum_and_difference_change_to_product_coordinates() {
+    assert_checked_hyperbolic(&[
+        ("sinh(x+y)+sinh(x-y)", "2*sinh(x)*cosh(y)"),
+        ("sinh(x+y)-sinh(x-y)", "2*cosh(x)*sinh(y)"),
+        ("cosh(x+y)+cosh(x-y)", "2*cosh(x)*cosh(y)"),
+        ("cosh(x+y)-cosh(x-y)", "2*sinh(x)*sinh(y)"),
+    ]);
+}
+
+#[test]
+fn hyperbolic_products_contract_to_one_sum_or_difference_angle() {
+    assert_checked_hyperbolic(&[
+        ("cosh(x+y)*cosh(x-y)-sinh(x+y)*sinh(x-y)", "cosh(2*y)"),
+        ("cosh(x+y)*cosh(x-y)+sinh(x+y)*sinh(x-y)", "cosh(2*x)"),
+    ]);
+}
+
+fn assert_checked_hyperbolic(cases: &[(&str, &str)]) {
     with_ctx(|ctx| {
-        for (input, expected) in [
-            ("sinh(x+y)+sinh(x-y)", "2*sinh(x)*cosh(y)"),
-            ("sinh(x+y)-sinh(x-y)", "2*cosh(x)*sinh(y)"),
-            ("cosh(x+y)+cosh(x-y)", "2*cosh(x)*cosh(y)"),
-            ("cosh(x+y)-cosh(x-y)", "2*sinh(x)*sinh(y)"),
-        ] {
+        for &(input, expected) in cases {
             let options = SimplifyOptions {
                 method: methods(&["trig"]),
                 checked: true,
@@ -342,6 +354,23 @@ fn fu_leaves_hyperbolic_functions_unchanged() {
 #[test]
 fn fu_contracts_morrie_products_without_introducing_poles() {
     assert_fu("sin(x)*cos(x)*cos(2*x)*cos(4*x)", "sin(8*x)/8");
+    assert_fu(
+        "cos(1)*cos(2)*cos(4)*cos(8)*cos(16)*cos(32)*cos(64)*cos(128)*cos(256)*cos(512)",
+        "sin(1024)/(1024*sin(1))",
+    );
+    assert_fu("cos(pi/9)*cos(2*pi/9)*cos(4*pi/9)/2", "1/16");
+}
+
+#[test]
+fn exact_tangent_sums_contract_without_extending_symbolic_domains() {
+    assert_fu(
+        "tan(7*pi/18) + tan(5*pi/18) - sqrt(3)*tan(7*pi/18)*tan(5*pi/18)",
+        "-sqrt(3)",
+    );
+    assert_fu(
+        "tan(pi/5) + tan(2*pi/15) + sqrt(3)*tan(pi/5)*tan(2*pi/15)",
+        "sqrt(3)",
+    );
 }
 
 #[test]
@@ -418,6 +447,28 @@ fn rational_three_radical_square_denests_only_when_the_coefficients_match() {
             "sqrt(3 + 6*sqrt(2)/11 + 6*sqrt(11)/11 + 2*sqrt(22)/11)",
         );
         assert_eq!(ctx.simplify(near_miss, options)?, near_miss);
+        Ok(())
+    });
+}
+
+#[test]
+fn an_expanded_multiquadratic_reciprocal_becomes_shorter() {
+    with_ctx(|ctx| {
+        let input = parse(
+            ctx,
+            concat!(
+                "71/(93 - 61*sqrt(2) - 55*sqrt(3) + 53*sqrt(5) + ",
+                "46*sqrt(6) - 34*sqrt(10) - 26*sqrt(15) + 14*sqrt(30))"
+            ),
+        );
+        let expected = parse(ctx, "1 + sqrt(2) + sqrt(3) + sqrt(5)");
+        let options = SimplifyOptions {
+            method: methods(&["radicals"]),
+            checked: true,
+            ..Default::default()
+        };
+        let result = ctx.simplify(input, options)?;
+        assert_eq!(result, expected, "{}", text(ctx, result));
         Ok(())
     });
 }
@@ -541,6 +592,78 @@ fn checked_euler_contractions_below_another_call() {
                 "{source}"
             );
         }
+        Ok(())
+    });
+}
+
+#[test]
+fn proportional_positive_binomials_contract_under_a_product_of_square_roots() {
+    with_ctx(|ctx| {
+        let options = SimplifyOptions {
+            method: methods(&["powers"]),
+            checked: true,
+            ..Default::default()
+        };
+        let input = parse(ctx, "sqrt(2 + sqrt(5))*sqrt(18 + 9*sqrt(5))");
+        let expected = parse(ctx, "3*(2 + sqrt(5))");
+        assert_eq!(ctx.simplify(input, options.clone())?, expected);
+        let off_ratio = parse(ctx, "sqrt(2 + sqrt(5))*sqrt(18 + 8*sqrt(5))");
+        assert_ne!(ctx.simplify(off_ratio, options)?, expected);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_factored_closed_radicand_can_denest_without_a_search() {
+    with_ctx(|ctx| {
+        let input = parse(
+            ctx,
+            "sqrt(64*sqrt(3) + (1 + sqrt(3))*(36 + 20*sqrt(3)) + 112)",
+        );
+        let expected = parse(ctx, "10 + 6*sqrt(3)");
+        let options = SimplifyOptions {
+            checked: true,
+            ..Default::default()
+        };
+        assert_eq!(ctx.simplify(input, options)?, expected);
+        Ok(())
+    });
+}
+
+#[test]
+fn mixed_angle_and_exponential_residuals_can_vanish_without_filling_poles() {
+    with_ctx(|ctx| {
+        let options = SimplifyOptions {
+            method: methods(&["rational"]),
+            checked: true,
+            ..Default::default()
+        };
+        let residual = "exp(I*x) + exp(-I*x) - 2*cos(x)";
+        let zero = parse(ctx, "0");
+        assert_eq!(ctx.simplify(parse(ctx, residual), options.clone())?, zero);
+        let partial = parse(ctx, &format!("({residual})/x + ({residual})"));
+        let pole = parse(ctx, "x != 0");
+        let expected = ctx.guarded(zero, &[pole])?;
+        let answer = ctx.simplify(partial, options)?;
+        assert_eq!(answer, expected, "{}", text(ctx, answer));
+        Ok(())
+    });
+}
+
+#[test]
+fn exact_closed_surd_arithmetic_uses_the_principal_root() {
+    with_ctx(|ctx| {
+        let options = SimplifyOptions {
+            method: methods(&["rational"]),
+            checked: true,
+            ..Default::default()
+        };
+        // The conjugate has a negative radical coefficient, but both
+        // radicands are positive. Taking the wrong branch gives zero.
+        let source = "(9/4+sqrt(5))^(1/2)*(9+4*sqrt(5))^(-1/2) + \
+                      (9/4-sqrt(5))^(1/2)*(9-4*sqrt(5))^(-1/2)";
+        let answer = ctx.simplify(parse(ctx, source), options)?;
+        assert_eq!(answer, parse(ctx, "1"), "{}", text(ctx, answer));
         Ok(())
     });
 }

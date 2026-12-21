@@ -65,6 +65,9 @@ fn point(m: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
             Ok(result)
         };
     }
+    if precision >= super::dyadic_series::BURST_THRESHOLD && size <= 2 {
+        return direct_burst(m, size.max(0) as u64, precision, run);
+    }
     let (scale, halvings) = parameters(size, precision);
     if scale > 1 << 20 || halvings > scale {
         return Err(ArithmeticError::NotDetermined);
@@ -101,6 +104,35 @@ fn point(m: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
     )
 }
 
+/// A few dyadic halvings suffice on bounded arguments, without a cold
+/// logarithm-of-two computation. Use the common fixed-grid error proof
+/// for the reconstruction; negative arguments needing squaring use exp(-x).
+fn direct_burst(m: &Dyadic, halvings: u64, precision: u64, run: &Run) -> Result<Ball> {
+    let scale = precision + super::balls::GUARD + 6;
+    let negative = m.is_negative() && halvings != 0;
+    let reduced = from_dyadic(m, scale - halvings);
+    let reduced = if negative { reduced.negate() } else { reduced };
+    let (value, error) = burst(&reduced, scale, run)?;
+    // Truncating the argument on [-1,1] adds <3 cells to the value.
+    let units = error + 3;
+    let exponent = -(scale as i64);
+    if halvings == 0 {
+        return super::fixed::to_ball(value, units, exponent);
+    }
+    // The reconstruction here starts at exp(u) >= 1. Convert the
+    // relative error to absolute using exp(|m|) < exp(4) < 2^6.
+    let (value, relative) = reconstruct(value, units, scale, halvings, run)?;
+    let ball = Ball::new(
+        Dyadic::from_parts(value, exponent)?,
+        &Dyadic::from_parts(relative.shift_left(6), exponent)?,
+    )?;
+    if negative {
+        super::fast_quotient::divide_ball(&one(), &ball, precision + super::balls::GUARD, run)
+    } else {
+        Ok(ball)
+    }
+}
+
 /// Evaluate exp of a full-width reduced argument by multiplying the
 /// exponentials of its exact binary chunks. Long chunks have tiny magnitude:
 /// their exact intermediate products do not grow with both the full input
@@ -117,7 +149,7 @@ pub(super) fn burst(t: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)
         // correction, so neither splitting nor the product carries the
         // exact identity around (or a run of ones just below it).
         if error == 0 {
-            product = super::dyadic_series::sum(
+            product = super::dyadic_series::bounded_sum(
                 0..terms,
                 (&p, d),
                 (&Integer::ONE, 0),
@@ -126,24 +158,30 @@ pub(super) fn burst(t: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)
                 run,
             )?;
         } else {
-            let delta =
-                super::dyadic_series::sum(1..terms, (&p, d), (&p, d), |j| j + 1, work, run)?;
+            let delta = super::dyadic_series::bounded_sum(
+                1..terms,
+                (&p, d),
+                (&p, d),
+                |j| j + 1,
+                work,
+                run,
+            )?;
             // Dropping this many low bits of the prefix product changes
             // the unrounded correction by less than one working unit.
             let drop = work.saturating_sub(delta.bit_length());
             let change = shift_right(
-                &shift_right(&product, drop).multiply(&delta, run)?,
+                &super::series_multiply::multiply(&shift_right(&product, drop), &delta, run)?,
                 work - drop,
             );
             product = product.add(&change);
         }
-        // The factor's tail and truncation together cost <= 2 units.
+        // The factor's tail and evaluation together cost <= 4 units.
         // Exact prefix exponentials are < e, and the approximate ones
         // stay < 4: the bound below stays below 512 units in at most 18
         // chunks. Each later |chunk| < 2^-8, amplifying existing error
         // by at most 1+1/128. Truncating the correction after dropping
         // low prefix bits adds less than two units.
-        error += error.div_ceil(128) + 10;
+        error += error.div_ceil(128) + 18;
     }
     Ok((shift_right(&product, GUARD), error.div_ceil(1 << GUARD) + 1))
 }

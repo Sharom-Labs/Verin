@@ -15,9 +15,6 @@ pub(super) fn identity(ctx: &Ctx<'_>, input: Expr, output: &[Expr]) -> Result<bo
     if function != B::Power.id() {
         return Ok(false);
     }
-    if matches!(ctx.view(*exponent)?, NodeView::Integer(n) if n.to_i64() == Some(-1)) {
-        return inverse_product(ctx, *radicand, *a, *b);
-    }
     if !matches!(ctx.view(*exponent)?, NodeView::Rational(q)
         if q.numerator().to_i64() == Some(1) && q.denominator().to_i64() == Some(2))
     {
@@ -60,7 +57,37 @@ pub(super) fn identity(ctx: &Ctx<'_>, input: Expr, output: &[Expr]) -> Result<bo
         return Ok(false);
     }
     let cross = ctx.construct_builtin(B::Multiply, &[two, *a, *b])?;
-    Ok(ctx.construct_builtin(B::Add, &[aa, bb, cross])? == *radicand)
+    let square = ctx.construct_builtin(B::Add, &[aa, bb, cross])?;
+    // The proposal may have distributed the original closed radicand.
+    // Check the squared candidate against the original, not against the
+    // producer's expanded expression. The sign check above is essential.
+    Ok(square == *radicand
+        || (closed_surd_arithmetic(ctx, *radicand, &mut 64)?
+            && super::polynomial::same_rational_function(ctx, *radicand, square)?))
+}
+
+/// Total arithmetic of closed, real surds. No division or symbolic
+/// functions may disappear when using a value-only polynomial identity.
+fn closed_surd_arithmetic(ctx: &Ctx<'_>, e: Expr, left: &mut u32) -> Result<bool, Error> {
+    let Some(remaining) = left.checked_sub(1) else {
+        return Ok(false);
+    };
+    *left = remaining;
+    if let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(e)?
+        && (function == B::Add.id() || function == B::Multiply.id())
+    {
+        for &arg in arguments {
+            if !closed_surd_arithmetic(ctx, arg, left)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    } else {
+        closed_surd_term(ctx, e)
+    }
 }
 
 /// For a positive binomial `a + sqrt(b)`, square both sides after
@@ -271,34 +298,93 @@ fn simple_root(ctx: &Ctx<'_>, term: Expr, half: Expr) -> Result<Option<(Expr, Ex
     })
 }
 
-/// Confirm that the result is a multiplicative inverse, without reading
-/// or reusing the generator's norm calculation.
-fn inverse_product(ctx: &Ctx<'_>, denominator: Expr, a: Expr, b: Expr) -> Result<bool, Error> {
+/// Confirm a proposed reciprocal by distributively multiplying it back.
+/// Positive square roots multiply to the root of the product, so each
+/// product term is normalized before cancellation. No norm or proposed
+/// choice of field generators is trusted by this check.
+pub(super) fn inverse_identity(ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<bool, Error> {
     let NodeView::Call {
         function,
-        arguments: [c, d],
-    } = ctx.view(denominator)?
+        arguments: [denominator, exponent],
+    } = ctx.view(input)?
     else {
         return Ok(false);
     };
-    if function != B::Add.id() {
+    if function != B::Power.id()
+        || !matches!(ctx.view(*exponent)?, NodeView::Integer(n) if n.to_i64() == Some(-1))
+    {
         return Ok(false);
     }
-    for e in [a, b, *c, *d] {
-        if !closed_surd_term(ctx, e)? {
-            return Ok(false);
+    let NodeView::Call {
+        function,
+        arguments: source,
+    } = ctx.view(*denominator)?
+    else {
+        return Ok(false);
+    };
+    if function != B::Add.id() || source.len() > 32 {
+        return Ok(false);
+    }
+    let one = ctx.integer(Integer::ONE)?;
+    let scaled_sum = |scale: Expr, value: Expr| -> Result<Option<(Expr, Expr)>, Error> {
+        Ok((matches!(
+            ctx.view(scale)?,
+            NodeView::Integer(_) | NodeView::Rational(_)
+        ) && matches!(ctx.view(value)?, NodeView::Call { function, .. } if function == B::Add.id()))
+        .then_some((scale, value)))
+    };
+    let (scale, value) = match ctx.view(output)? {
+        NodeView::Call {
+            function,
+            arguments: [a, b],
+        } if function == B::Multiply.id() => scaled_sum(*a, *b)?
+            .or(scaled_sum(*b, *a)?)
+            .unwrap_or((one, output)),
+        _ => (one, output),
+    };
+    let target = match ctx.view(value)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == B::Add.id() => arguments,
+        _ => std::slice::from_ref(&value),
+    };
+    if target.len() > 32 {
+        return Ok(false);
+    }
+    let half = ctx.rational(Rational::new(
+        Integer::ONE,
+        Integer::from_i64(2),
+        ctx.run(),
+    )?)?;
+    let read = |terms: &[Expr]| -> Result<Option<Vec<_>>, Error> {
+        let mut result = Vec::with_capacity(terms.len());
+        for &term in terms {
+            if matches!(
+                ctx.view(term)?,
+                NodeView::Integer(_) | NodeView::Rational(_)
+            ) {
+                result.push((term, one));
+            } else if let Some(pair) = simple_root(ctx, term, half)? {
+                result.push(pair);
+            } else {
+                return Ok(None);
+            }
+        }
+        Ok(Some(result))
+    };
+    let (Some(a), Some(b)) = (read(source)?, read(target)?) else {
+        return Ok(false);
+    };
+    let mut products = Vec::with_capacity(a.len() * b.len());
+    for (ac, ar) in a {
+        ctx.check()?;
+        for &(bc, br) in &b {
+            let root = ctx.power(ctx.multiply(ar, br)?, half)?;
+            products.push(ctx.construct_builtin(B::Multiply, &[ac, bc, root])?);
         }
     }
-    let product = ctx.construct_builtin(
-        B::Add,
-        &[
-            ctx.multiply(a, *c)?,
-            ctx.multiply(a, *d)?,
-            ctx.multiply(b, *c)?,
-            ctx.multiply(b, *d)?,
-        ],
-    )?;
-    Ok(matches!(ctx.view(product)?, NodeView::Integer(n) if n.to_i64() == Some(1)))
+    Ok(ctx.multiply(ctx.construct_builtin(B::Add, &products)?, scale)? == one)
 }
 
 /// A real rational or a rational multiple of the positive root of a

@@ -34,3 +34,28 @@ fn a_zero_numerator_still_excludes_the_affine_pole() {
         Ok(())
     });
 }
+
+#[test]
+fn a_radical_relation_cancels_the_numerator_without_filling_the_pole() {
+    use verin_kernel::ErrorKind;
+    with_checked_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        let zero = parse(ctx, "0");
+        let pole = parse(ctx, "sqrt(-1)");
+        let input = parse(ctx, "x^2/(x^2+1)^(5/2) + 1/(x^2+1)^(5/2) - 1/(x^2+1)^(3/2)");
+        let output = cancel(ctx, input)?;
+        let verin_kernel::NodeView::Guarded { value, .. } = ctx.view(output)? else {
+            panic!("a zero with the original pole, got {}", text(ctx, output));
+        };
+        assert_eq!(value, zero);
+        let at = |e, point| verin_rewriting::substitute(ctx, e, &[(x, point)]);
+        assert_eq!(at(output, parse(ctx, "2"))?, zero);
+        assert!(matches!(
+            at(output, pole).unwrap_err().kind,
+            ErrorKind::Undefined { .. }
+        ));
+        let near_miss = parse(ctx, "x^2/(x^2+1)^(5/2) + 2/(x^2+1)^(5/2) - 1/(x^2+1)^(3/2)");
+        assert_eq!(at(cancel(ctx, near_miss)?, zero)?, parse(ctx, "1"));
+        Ok(())
+    });
+}

@@ -99,6 +99,37 @@ impl Gaussian {
         Ok(Gaussian { re, im })
     }
 
+    /// `self·other − left·right`, in one pass while every part fits a word.
+    pub(crate) fn multiply_subtract(
+        &self,
+        other: &Gaussian,
+        left: &Gaussian,
+        right: &Gaussian,
+        run: &Run,
+    ) -> Result<Gaussian, Error> {
+        if let (
+            Wide::Small(a),
+            Wide::Small(b),
+            Wide::Small(c),
+            Wide::Small(d),
+            Wide::Small(e),
+            Wide::Small(f),
+            Wide::Small(g),
+            Wide::Small(h),
+        ) = (
+            &self.re, &self.im, &other.re, &other.im, &left.re, &left.im, &right.re, &right.im,
+        ) && let Some(parts) = small_cross([*a, *b, *c, *d], [*e, *f, *g, *h])
+        {
+            return Ok(Gaussian {
+                re: Wide::Small(parts.0),
+                im: Wide::Small(parts.1),
+            });
+        }
+        Ok(self
+            .multiply(other, run)?
+            .subtract(&left.multiply(right, run)?))
+    }
+
     /// `self · factor` for an integer `factor`.
     pub(crate) fn scale(&self, factor: &Wide, run: &Run) -> Result<Gaussian, Error> {
         Ok(Gaussian {
@@ -140,6 +171,20 @@ impl Gaussian {
     }
 }
 
+/// `(a + bi)(c + di) − (e + fi)(g + hi)` as `(re, im)`, if no step overflows.
+#[inline]
+fn small_cross([a, b, c, d]: [i128; 4], [e, f, g, h]: [i128; 4]) -> Option<(i128, i128)> {
+    let re = a
+        .checked_mul(c)?
+        .checked_sub(b.checked_mul(d)?)?
+        .checked_sub(e.checked_mul(g)?.checked_sub(f.checked_mul(h)?)?)?;
+    let im = a
+        .checked_mul(d)?
+        .checked_add(b.checked_mul(c)?)?
+        .checked_sub(e.checked_mul(h)?.checked_add(f.checked_mul(g)?)?)?;
+    Some((re, im))
+}
+
 /// Reuses the conjugate and norm of one divisor across coefficient divisions.
 pub(crate) struct Division<'a> {
     divisor: &'a Gaussian,
@@ -167,5 +212,44 @@ impl<'a> Division<'a> {
         }
         let (conjugate, norm) = self.complex.as_ref().expect("prepared above");
         value.multiply(conjugate, run)?.divide_by_integer(norm, run)
+    }
+}
+
+/// One divisor prepared for many exact divisions: an integer divides each
+/// part; otherwise multiply by its conjugate and divide by its norm.
+pub(crate) enum Prepared {
+    One,
+    Integer(Wide),
+    Complex { conjugate: Gaussian, norm: Wide },
+}
+
+impl Prepared {
+    pub(crate) fn new(divisor: &Gaussian, run: &Run) -> Result<Prepared, Error> {
+        Ok(if divisor.is_one() {
+            Prepared::One
+        } else if divisor.is_real() {
+            Prepared::Integer(divisor.re.clone())
+        } else {
+            Prepared::Complex {
+                conjugate: divisor.conjugate(),
+                norm: divisor.norm(run)?,
+            }
+        })
+    }
+
+    /// `value / divisor` if it divides exactly.
+    #[inline]
+    pub(crate) fn divide_exact(
+        &self,
+        value: Gaussian,
+        run: &Run,
+    ) -> Result<Option<Gaussian>, Error> {
+        match self {
+            Prepared::One => Ok(Some(value)),
+            Prepared::Integer(divisor) => value.divide_by_integer(divisor, run),
+            Prepared::Complex { conjugate, norm } => {
+                value.multiply(conjugate, run)?.divide_by_integer(norm, run)
+            }
+        }
     }
 }

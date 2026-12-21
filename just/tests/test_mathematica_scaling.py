@@ -1,9 +1,11 @@
 """The comparison uses checked observations, never invents pairs or reruns them."""
 
 from contextlib import nullcontext
+import json
 import math
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -11,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mathematica_scaling import fit, report, target
 from mathematica_scaling_run import Budget, next_action, measure
 from bench_mathematica import side_summary
+from mathematica_numeric_scaling import contains_reference, main as run_numeric, measure as measure_numeric, witness
 
 
 def point(n, m, v=None):
@@ -97,3 +100,54 @@ class Scaling(unittest.TestCase):
         self.assertEqual(row['scaling_verin_timeout'], 10)
         self.assertEqual(row['mathematica']['seconds'], 1.1)
         self.assertFalse(row['check'])
+
+    def test_numeric_resume_reuses_timing_but_audits_the_new_enclosure(self):
+        class Session:
+            verification = []
+
+            def run(self, code, timeout, *, deadline):
+                self.verification.append(code)
+                return [{'reference': [['3/2', '0']]}]
+
+        session = Session()
+        stored = {'n': 100, 'check': False, 'verin': {},
+                  'mathematica': {'seconds': 0.02, 'instructions': 70}}
+        answer = {'result': '[[["3/2", "5/3"]]]', 'wall_nanoseconds': [50],
+                  'instructions': [40], 'floor_instructions': [10]}
+        with (patch('mathematica_scaling_run.kernel.measurement', return_value=nullcontext()),
+              patch('mathematica_numeric_scaling.verin.run', return_value=answer)):
+            row = measure_numeric('exp_real', 100, session, Budget(60, None), Path('sweep'), stored)
+        self.assertEqual(row['mathematica'], stored['mathematica'])
+        self.assertEqual(len(session.verification), 1)
+        self.assertIn('N[Exp[5/4],135]', session.verification[0])
+        # Containment alone is not enough: this enclosure is much too wide.
+        self.assertFalse(row['check'])
+
+    def test_numeric_resume_rejects_timings_from_another_kernel_version(self):
+        class NewKernel:
+            def run(self, *args, **kwargs):
+                return [{'version': 'new version'}]
+
+        with TemporaryDirectory() as directory:
+            store = Path(directory) / 'precision.json'
+            store.write_text(json.dumps({'revision': 'baseline', 'families': ['pi'], 'sweeps': {},
+                                         'scaling_passes': {}, 'mathematica': 'old version'}))
+            args = ['precision', '--executable', 'sweep', '--revision', 'baseline',
+                    '--only', 'pi', '--store', str(store), '--resume']
+            with (patch.object(sys, 'argv', args),
+                  patch('mathematica_numeric_scaling.kernel.Session', return_value=nullcontext(NewKernel())),
+                  patch('mathematica_scaling_run.kernel.measurement', return_value=nullcontext())):
+                with self.assertRaisesRegex(SystemExit, 'different kernel version'):
+                    run_numeric()
+
+    def test_numeric_witness_requires_all_requested_entries(self):
+        with self.assertRaisesRegex(ValueError, 'incorrect number'):
+            witness([[['1/3', '1/2']]], 2)
+        with self.assertRaisesRegex(ValueError, 'not an exact rational'):
+            witness([[['0.1', '0.2']]], 1)
+
+    def test_numeric_witness_checks_exact_singletons_at_long_decimal_lengths(self):
+        big = '1' + '0' * 5000
+        boxes = witness([[[f'{big}/{big}', '1']]], 1)
+        self.assertTrue(contains_reference(boxes, [['1', '0']], 10_000))
+        self.assertFalse(contains_reference(boxes, [['2', '0']], 10_000))

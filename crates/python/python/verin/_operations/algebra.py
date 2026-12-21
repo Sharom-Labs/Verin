@@ -97,6 +97,27 @@ class AlgebraMethods:
         return _verin._defer("together", self, budget=budget)
 
     @_WithLazy
+    def apart(self, variable: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns this rational function as a polynomial plus partial fractions over the rational numbers. A guard keeps each cancelled pole excluded.
+
+        Args:
+            variable: The indeterminate.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("apart", self, variable, budget=budget)
+
+    @apart._deferred
+    def apart(self, variable: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns this rational function as a polynomial plus partial fractions over the rational numbers. A guard keeps each cancelled pole excluded.
+
+        Args:
+            variable: The indeterminate.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin._defer("apart", self, variable, budget=budget)
+
+    @_WithLazy
     def discriminant(self, variable: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Returns the discriminant of a polynomial in `variable`, which vanishes exactly when it has a repeated factor.
 

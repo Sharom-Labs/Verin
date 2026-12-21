@@ -10,13 +10,16 @@ use verin_execution::Run;
 
 use super::balls::GUARD;
 use super::fast_quotient::quotient;
-use super::fixed::{Result, shift_left, shift_right, taylor_length, to_ball};
+use super::fixed::{Result, shift_right, taylor_length, to_ball};
 use super::series_multiply::multiply as wide_product;
 
 pub(super) const THRESHOLD: u64 = 1_024;
 
 // Specialize the small split so it does not test limb widths at every node.
 const WIDE_SERIES_BITS: u64 = 8_192;
+// A single exact split accumulates a denominator much wider than the
+// output grid; use the blocked split before its final quotient dominates.
+const ODD_BLOCK_BITS: u64 = 16_384;
 
 /// On [a,b), `p/q` is the product of the ratios t_(j+1)/t_j,
 /// and `sum/q` is the sum of t_j/t_a (j=a,...,b-1).
@@ -80,23 +83,32 @@ fn series(terms: u64, scale: u64, ratio: impl Fn(u64) -> (i64, u64), run: &Run) 
     }
 }
 
-fn atan_reciprocal(k: u64, quarter_bits: u64, scale: u64, run: &Run) -> Result<Integer> {
-    // k^4 >= 2^quarter_bits, so the first omitted term is at most 2^-scale.
-    let terms = (4 * scale).div_ceil(2 * quarter_bits);
-    let s = series(
-        terms,
-        scale,
-        |j| (-((2 * j + 1) as i64), (2 * j + 3) * k * k),
-        run,
-    )?;
-    let denominator = s.q.multiply(&Integer::from_u64(k), run)?;
-    quotient(&s.sum, &denominator, scale, run)
+/// Split a finite sum with exact short ratios and initial term `p/q`.
+/// The midpoint is within two working units of the sum; the caller
+/// bounds the omitted terms separately.
+pub(super) fn short_series(
+    terms: u64,
+    scale: u64,
+    p: u64,
+    q: u64,
+    ratio: impl Fn(u64) -> (i64, u64),
+    run: &Run,
+) -> Result<Integer> {
+    let s = series(terms, scale, ratio, run)?;
+    let numerator = s.sum.abs().multiply(&Integer::from_u64(p), run)?;
+    let denominator = s.q.multiply(&Integer::from_u64(q), run)?;
+    let value = super::fast_quotient::approximate(&numerator, &denominator, scale, run)?;
+    Ok(if s.sum.is_negative() {
+        value.negate()
+    } else {
+        value
+    })
 }
 
 /// Evaluate atan or atanh at a short positive ratio p/q <= 1/2, without
-/// rounding the input onto the working grid. The split holds exact term
-/// products; only the final division rounds. Four units cover truncation
-/// and the geometric majorant of either tail.
+/// rounding the input onto the working grid. Each split holds exact
+/// term products; at wide scales recombine rounded blocks. Four units
+/// cover the arithmetic and the geometric majorant of either tail.
 pub(super) fn short_odd_ratio(
     p: u64,
     q: u64,
@@ -109,7 +121,7 @@ pub(super) fn short_odd_ratio(
     let decay = (u128::from(q).pow(8) / u128::from(p).pow(8)).ilog2() as u64;
     let terms = (8 * (scale + 1)).div_ceil(2 * decay);
     let signed_square = (p * p) as i64 * if alternating { -1 } else { 1 };
-    if scale >= 65_536 {
+    if scale >= ODD_BLOCK_BITS {
         return blocked_odd_ratio(p, q, scale, decay, signed_square, run);
     }
     let s = series(
@@ -143,6 +155,10 @@ fn blocked_odd_ratio(
     let block = terms.div_ceil(10);
     let p_power = Integer::from_u64(p * p).power(block as u32, run)?;
     let q_power = Integer::from_u64(q * q).power(block as u32, run)?;
+    // Adjacent blocks have the same geometric multiplier. Evaluate it
+    // once at the finest grid, with the largest inter-block shift folded in.
+    let block_shift = (block * decay).div_ceil(4);
+    let multiplier = approximate(&p_power, &q_power, fine + 8 + block_shift, run)?;
     let mut tail = Integer::ZERO;
     let mut previous_width = 0;
     let ratio = |j| (signed_square * (2 * j + 1) as i64, (2 * j + 3) * q * q);
@@ -157,12 +173,17 @@ fn blocked_odd_ratio(
         tail = if tail.is_zero() {
             lead
         } else {
-            let scaled = approximate(
-                &wide_product(&tail, &p_power, run)?,
-                &q_power,
-                width - previous_width,
-                run,
-            )?;
+            // Keep eight guard bits beyond the maximum of the previous
+            // grid width and eight. Truncating the stored multiplier costs
+            // at most three units on that grid. The normalized exact tail
+            // is at most 2/3; earlier local errors contribute at most
+            // 80 cells (each at most four cells with amplification < 2).
+            // Thus the multiplier error here is < 1 cell, and the final
+            // shift adds < 1 more, as for the original inter-block division.
+            let keep = previous_width.max(8);
+            let prefix = shift_right(&multiplier, fine - keep);
+            let shift = keep + 8 + block_shift - (width - previous_width);
+            let scaled = shift_right(&wide_product(&tail, &prefix, run)?, shift);
             if signed_square < 0 && !block.is_multiple_of(2) {
                 lead.subtract(&scaled)
             } else {
@@ -171,7 +192,7 @@ fn blocked_odd_ratio(
         };
         previous_width = width;
     }
-    // Each of the at most 20 divisions costs <=2 units on its local grid.
+    // Each of the at most 20 approximations costs <=2 units on its local grid.
     // The exact prefactor (p/q)^(2a) <= 2^(-a*decay/4) pays for the
     // coarser grid. The total error including the tail is < 256 fine units.
     Ok(shift_right(&tail, 8))
@@ -229,21 +250,15 @@ pub(super) fn reciprocal_square_atan(d: u64, scale: u64, run: &Run) -> Result<(I
     Ok((result, 2 * terms.div_ceil(block) + 1))
 }
 
-/// Machin's identity. At the finer scale the error is at most 40 units;
-/// dropping eight bits adds one more unit at the requested scale.
-pub(super) fn pi(scale: u64, run: &Run) -> Result<Integer> {
-    let fine = scale + 8;
-    let fifth = atan_reciprocal(5, 9, fine, run)?;
-    let small = atan_reciprocal(239, 31, fine, run)?;
-    Ok(shift_right(
-        &shift_left(&fifth, 4).subtract(&shift_left(&small, 2)),
-        8,
-    ))
-}
-
 /// `log 2 = 2 atanh(1/3)`. For n >= 1 the tail is at most
 /// `2/(2n+1) · 3^-(2n+1)/(1-1/9) < 2^-3n`.
 pub(super) fn logarithm_of_two(scale: u64, run: &Run) -> Result<Integer> {
+    if scale >= ODD_BLOCK_BITS {
+        // Keep four bits after the factor of two. The short-ratio bound
+        // of four fine units and the final shift cost <2 units here.
+        let value = short_odd_ratio(1, 3, scale + 5, false, run)?;
+        return Ok(shift_right(&value, 4));
+    }
     let terms = scale.div_ceil(3);
     let s = series(terms, scale, |j| ((2 * j + 1) as i64, 9 * (2 * j + 3)), run)?;
     let denominator = s.q.multiply(&Integer::from_u64(3), run)?;

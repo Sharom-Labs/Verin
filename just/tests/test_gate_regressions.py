@@ -85,3 +85,23 @@ class LandingPolicy(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BaselineSnapshot(unittest.TestCase):
+    def test_restore_returns_the_files_to_the_snapshot(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as root:
+            directory = gate.Path(root) / "baselines"
+            directory.mkdir()
+            (directory / "machine.json").write_text('{"a": 1}')
+            kept = gate.snapshot_baselines(directory)
+            (directory / "machine.json").write_text('{"a": 2}')
+            (directory / "other.json").write_text("{}")
+            gate.restore_baselines(directory, kept)
+            self.assertEqual((directory / "machine.json").read_text(), '{"a": 1}')
+            self.assertFalse((directory / "other.json").exists())
+
+    def test_missing_directory_snapshots_empty(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as root:
+            self.assertEqual(gate.snapshot_baselines(gate.Path(root) / "absent"), {})

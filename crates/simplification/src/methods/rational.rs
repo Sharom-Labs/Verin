@@ -4,6 +4,7 @@
 //! without division. The smaller result is proposed.
 
 mod trig_quotient;
+mod wave_zero;
 
 use verin_kernel::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, NodeView, Value};
 
@@ -33,6 +34,12 @@ pub(crate) fn rational(
     if !is_sum && function != B::Multiply.id() && function != B::Power.id() {
         return Ok(None);
     }
+    if (is_sum || function == B::Multiply.id())
+        && !tools.exploring
+        && let Some(rewrite) = super::radicals::closed(tools, node)?
+    {
+        return Ok(Some(rewrite));
+    }
     let mut candidates = Vec::new();
     if function == B::Multiply.id()
         && arguments.len() == 2
@@ -53,6 +60,12 @@ pub(crate) fn rational(
     let division = divides(ctx, node, &mut 0)?;
     if (division || is_sum)
         && let Some(rewrite) = circular(tools, node, division)?
+    {
+        return Ok(Some(rewrite));
+    }
+    if is_sum
+        && !tools.exploring
+        && let Some(rewrite) = wave_zero::prove(ctx, node)?
     {
         return Ok(Some(rewrite));
     }

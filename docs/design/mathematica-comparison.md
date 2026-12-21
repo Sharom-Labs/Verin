@@ -202,3 +202,8 @@ status incrementally. To continue on the original budget, use `--resume`
 with the same store. `--executable PATH --revision COMMIT` pins a separate
 release executable. Note revision differences when interpreting fits
 assembled from stored observations.
+
+For precision rather than input-size scaling, see the [fixed-precision
+comparison](../measurements/2026-12-20-numeric-precision-scaling.md). It
+uses the same cap, anchor and fits, but only uses the four prescribed
+decimal precisions and does not interpolate to extra rungs.

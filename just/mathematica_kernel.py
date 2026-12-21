@@ -192,14 +192,17 @@ class Session:
         self.process = subprocess.Popen(
             kernel_command("-noprompt"),
             env=bench_environment(),
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
         )
         self.lines = queue.Queue()
 
         def pump(stream, lines):
-            for text in stream:
-                lines.put(text)
-            lines.put(None)
+            try:
+                with stream:
+                    for text in stream:
+                        lines.put(text)
+            finally:
+                lines.put(None)
 
         threading.Thread(target=pump, args=(self.process.stdout, self.lines), daemon=True).start()
         return self._exchange(" ".join(line.strip() for line in PRELUDE.splitlines() if line.strip()), timeout)
@@ -233,26 +236,40 @@ class Session:
         return self._exchange(" ".join(code.split("\n")), timeout)
 
     def _exchange(self, line: str, timeout: float) -> list[dict]:
+        from collections import deque
         import queue
 
-        self.process.stdin.write(f"({line}); WriteString[\"stdout\", \"\\n@@DONE\\n\"];\n")
-        self.process.stdin.flush()
+        try:
+            self.process.stdin.write(f"({line}); WriteString[\"stdout\", \"\\n@@DONE\\n\"];\n")
+            self.process.stdin.flush()
+        except BrokenPipeError:
+            # Drain the output pump: initialization may have printed why
+            # it exited before accepting input.
+            pass
         rows, deadline = [], time.monotonic() + timeout
+        diagnostic = deque(maxlen=8)
         while True:
             try:
                 text = self.lines.get(timeout=max(0.0, deadline - time.monotonic()))
             except queue.Empty:
                 self.close()
-                rows.append({"error": "kernel timeout"})
+                rows.append({"error": "kernel timeout", "diagnostic": ''.join(diagnostic).strip()})
                 return rows
             if text is None:
+                try:
+                    status = self.process.wait(timeout=min(0.1, max(0.0, deadline - time.monotonic())))
+                except subprocess.TimeoutExpired:
+                    status = None  # Stdout closed before the process exited.
                 self.close()
-                rows.append({"error": "kernel exited"})
+                rows.append({"error": "kernel exited", "status": status,
+                             "diagnostic": ''.join(diagnostic).strip()})
                 return rows
             if text.startswith("@@DONE"):
                 return rows
             if text.startswith("@@"):
                 rows.append(json.loads(text[2:]))
+            elif text.strip():
+                diagnostic.append(text[-300:])
 
     def __enter__(self):
         return self
@@ -264,4 +281,8 @@ class Session:
         if self.process is not None:
             self.process.kill()
             self.process.wait()
+            try:
+                self.process.stdin.close()
+            except BrokenPipeError:
+                pass
             self.process = None

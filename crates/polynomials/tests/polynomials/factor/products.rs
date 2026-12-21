@@ -66,6 +66,30 @@ fn large_nonmonic_leading_coefficients() {
 }
 
 #[test]
+#[ignore = "slow: dense nonmonic factors with wide coefficients"]
+fn dense_eisenstein_product_with_wide_coefficients() {
+    let run = run();
+    let mut rng = Generator::new(0xa25dc4);
+    let factors: Vec<_> = [(89, 3), (113, 5)]
+        .into_iter()
+        .map(|(degree, leading)| {
+            let mut coefficients = vec![integer(2)];
+            for _ in 1..degree {
+                let high = 2 * rng.below(201) as i64 - 200;
+                let low = 2 * rng.below(201) as i64 - 200;
+                coefficients.push(integer(high).shift_left(110).add(&integer(low)));
+            }
+            coefficients.push(integer(leading));
+            (IntegerPolynomial::new(coefficients), 1)
+        })
+        .collect();
+    let input = factors[0].0.multiply(&factors[1].0, &run).unwrap();
+    let result = input.factor(&run).unwrap();
+    assert_eq!(result.factors, factors);
+    assert!(result.check(&input, &run).unwrap());
+}
+
+#[test]
 fn incompatible_modular_degrees_exclude_every_split() {
     let _test = verin_test_support::start();
     // Modulo 2: x(x³+x+1); modulo 3: (x²+1)(x²+x+2).
@@ -162,4 +186,33 @@ fn every_reported_divisor_leaves_an_exact_retryable_quotient() {
         assert_eq!(resumed.len(), full.factors.len());
         assert!(resumed.iter().all(|piece| full.factors.contains(piece)));
     }
+}
+
+#[test]
+#[ignore = "slow: dense nonmonic factorization above degree 256"]
+fn dense_eisenstein_product_with_distinct_degrees() {
+    let run = run();
+    let mut rng = Generator::new(0x8dde_9734);
+    let factors: Vec<_> = [(23, 5), (73, 7), (179, 3)]
+        .into_iter()
+        .map(|(degree, leading)| {
+            // Eisenstein at 2 determines the expected irreducible factors
+            // independently of any modular elimination or lift strategy.
+            let mut coefficients = vec![2];
+            for _ in 1..degree {
+                coefficients.push(2 * rng.below(17) as i64 - 16);
+            }
+            coefficients.push(leading);
+            (polynomial(&coefficients), 1)
+        })
+        .collect();
+    let input = factors
+        .iter()
+        .fold(polynomial(&[1]), |product, (factor, _)| {
+            product.multiply(factor, &run).unwrap()
+        });
+    let result = input.factor(&run).unwrap();
+    assert_eq!(result.content, integer(1));
+    assert_eq!(result.factors, factors);
+    assert!(result.check(&input, &run).unwrap());
 }

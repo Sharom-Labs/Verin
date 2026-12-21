@@ -66,8 +66,14 @@ fn factor(ctx: &Ctx<'_>, e: Expr, input_guards: &[Expr]) -> Result<(Expr, Vec<Ex
             removed.push(primitive_form(ctx, polynomial)?.1);
         }
         let one = integer_constant(generators.count(), Integer::ONE);
-        let guards = removed_definedness(ctx, &generators, &removed, &one)?;
-        return Ok((ctx.integer(Integer::ZERO)?, guards));
+        let zero = ctx.integer(Integer::ZERO)?;
+        let mut guards = removed_definedness(ctx, &generators, &removed, &one)?;
+        guards.extend(verin_core_functions::generator_guards(
+            ctx,
+            &generators.expressions,
+            &[zero],
+        )?);
+        return Ok((zero, guards));
     }
     let bounded = ctx.run().limits().time_limit.is_some();
     // The bounded path computes domain guards before starting the search, so
