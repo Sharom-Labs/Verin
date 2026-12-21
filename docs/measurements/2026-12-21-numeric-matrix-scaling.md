@@ -42,3 +42,38 @@ The first pass had intermittent kernel-exchange failures. Retrying incomplete ex
 | Eigenvalues | 7 | 3.264 / 1.277 s | 9431.3 / 3074.5 | 6, 7, 8 | 2.382 / 1.833 |
 
 All three anchors are in band. Exact determinant and solve remain ahead in instructions; the eigenvalue pipeline is about 3.1 times as costly. The determinant instruction count at dimension 16 is higher than at 21 on both Verin passes, so its three-point slope should not be extrapolated. Failed exchanges are preserved apart from timed aborts; they are not evidence that the matrix operations took more than ten seconds.
+
+## Follow-up: certified rounded real-root refinement
+
+On the 10,000-digit, dimension-7 case, 594 of 609 samples inside the
+measured operation were in real-root refinement. Exact Newton evaluation
+made intermediate integers grow with the polynomial degree, and rational
+normalization and exact endpoint evaluations added work at that width.
+
+The follow-up keeps the exact characteristic polynomial and its isolating
+intervals. It proposes a narrower interval using dyadic Newton steps with
+increasing precision and bounded-width Horner evaluations. It only accepts
+the proposal if it is inside the old interval and directed Horner evaluations
+prove opposite endpoint signs (or exact signs do so if the bounds are
+inconclusive). The width comes from the chosen dyadic radius, not from a
+Newton convergence estimate. Unsuccessful proposals fall back to the old
+exact refinement and bisection.
+
+Paired cold Verin samples against the stored Mathematica 15.0.0 counts:
+
+| Digits | Dimension | Before, M instr. | After, M instr. | Mathematica, M instr. | Before ratio | After ratio |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1000 | 4 | 74.4 | 22.6 | 19.5 | 3.81× | 1.16× |
+| 1000 | 8 | 357.2 | 75.4 | 134.4 | 2.66× | 0.56× |
+| 1000 | 16 | 2331.3 | 338.8 | 892.8 | 2.61× | 0.38× |
+| 1000 | 24 | 7686.5 | 2204.5 | 2578.1 | 2.98× | 0.86× |
+| 10000 | 4 | 2820.9 | 698.9 | 625.3 | 4.51× | 1.12× |
+| 10000 | 6 | 7141.8 | 1590.6 | 2582.7 | 2.77× | 0.62× |
+| 10000 | 7 | 9423.1 | 2065.3 | 3074.5 | 3.06× | 0.67× |
+| 10000 | 8 | 14302.8 | 2802.9 | 4399.8 | 3.25× | 0.64× |
+
+All 16 Verin outputs independently enclosed the sorted mpmath symmetric
+eigenvalues computed at 45 extra decimal digits and met the requested width.
+The paired phase did not invoke Mathematica. The two near-second anchors
+used 71% and 78% fewer instructions, respectively. This measures the same
+exact-input pipeline, not a replacement numerical eigensolver.
