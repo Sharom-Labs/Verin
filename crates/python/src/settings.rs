@@ -27,9 +27,7 @@ pub(crate) struct Active {
 /// The settings in effect for the calling thread or async task.
 #[inline]
 pub(crate) fn active(py: Python<'_>) -> PyResult<Active> {
-    if scopes::used()
-        && let Some(active) = scopes::settings(py)?
-    {
+    if let Some(active) = scopes::settings(py)? {
         return Ok(active);
     }
     Ok(Active {

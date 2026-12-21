@@ -3,7 +3,7 @@
 //! (which a save file carries).
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use verin_format::RecordedStep;
@@ -20,14 +20,14 @@ use crate::identity::BuildIdentity;
 pub(crate) struct WorkspaceCache {
     disk: Arc<DiskCache>,
     /// Keys of the entries this workspace wrote or answered from, in order.
-    keys: Arc<Mutex<Vec<u128>>>,
+    keys: OnceLock<Arc<Mutex<Vec<u128>>>>,
 }
 
 impl WorkspaceCache {
     pub(crate) fn new(disk: Arc<DiskCache>) -> WorkspaceCache {
         WorkspaceCache {
             disk,
-            keys: Arc::new(Mutex::new(Vec::new())),
+            keys: OnceLock::new(),
         }
     }
 
@@ -36,7 +36,15 @@ impl WorkspaceCache {
     }
 
     pub(crate) fn keys(&self) -> Vec<u128> {
-        lock(&self.keys).clone()
+        self.keys
+            .get()
+            .map_or_else(Vec::new, |keys| lock(keys).clone())
+    }
+
+    // A workspace that never uses the disk cache has no key log to share
+    // with a checkpoint. Allocate it only when an active cache needs it.
+    fn key_log(&self) -> &Arc<Mutex<Vec<u128>>> {
+        self.keys.get_or_init(|| Arc::new(Mutex::new(Vec::new())))
     }
 }
 
@@ -125,7 +133,7 @@ impl ResultCache for WorkspaceCache {
                         replay(recorder.as_ref(), steps);
                     }
                     self.disk.count_hit();
-                    remember(&self.keys, key);
+                    remember(self.key_log(), key);
                     if let Outcome::Finished(output) = stored.output {
                         return output;
                     }
@@ -144,7 +152,7 @@ impl ResultCache for WorkspaceCache {
                 hash.u128(key);
                 let checkpoint = Arc::new(DiskCheckpoint {
                     opened: opened.clone(),
-                    keys: self.keys.clone(),
+                    keys: self.key_log().clone(),
                     key: hash.finish(),
                     identity,
                     operation,
@@ -231,7 +239,7 @@ impl WorkspaceCache {
         };
         if store.write(key, &bytes, &|| ctx.check().is_err()).is_ok() {
             self.disk.count_write();
-            remember(&self.keys, key);
+            remember(self.key_log(), key);
         }
     }
 }

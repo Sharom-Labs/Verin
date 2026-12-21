@@ -236,7 +236,18 @@ pub fn defer_operation(
     args: Vec<Value>,
     budget: CallBudget,
 ) -> Result<Expr, Error> {
-    defer_with(ctx, operation, &args, budget, || {})
+    defer_borrowed_operation(ctx, operation, &args, budget)
+}
+
+/// Shared deferred dispatch for bindings with inline argument storage.
+#[doc(hidden)]
+pub fn defer_borrowed_operation(
+    ctx: &Ctx<'_>,
+    operation: OperationId,
+    args: &[Value],
+    budget: CallBudget,
+) -> Result<Expr, Error> {
+    defer_with(ctx, operation, args, budget, || {})
 }
 
 pub(crate) fn defer_with(
