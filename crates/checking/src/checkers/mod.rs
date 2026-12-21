@@ -248,6 +248,7 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
     // same atoms with the same domain (rational normalization, collecting).
     Ok(direct_elementary_definition(ctx, expression, result)?
         || polynomial::square_instance(ctx, expression, result)?
+        || radicals::inverse_identity(ctx, expression, result)?
         || polynomial::exact_identity(ctx, expression, result)?
         || polynomial::euler::identity(ctx, expression, result)?
         || match ctx.view(result)? {
@@ -279,6 +280,12 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
             _ => false,
         }
         || special_identity(ctx, expression, result)?)
+}
+
+/// Exact equality of bounded expressions with trigonometric and exponential
+/// terms, including both sides' domains. Declines outside the Euler reader.
+pub fn exact_wave_identity(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Result<bool, Error> {
+    polynomial::euler::zero_identity(ctx, expression, result)
 }
 
 /// The registered body is the meaning of this elementary call. An

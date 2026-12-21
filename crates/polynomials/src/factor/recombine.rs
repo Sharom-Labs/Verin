@@ -257,20 +257,12 @@ fn trial_split(
             }
             attempts += 1;
             if let Some(left) = search.extract(&indices, run)? {
-                let (mut lf, mut rf) = (Vec::new(), Vec::new());
-                for (index, factor) in factors.iter().enumerate() {
-                    if indices.binary_search(&index).is_ok() {
-                        lf.push(factor.clone());
-                    } else {
-                        rf.push(factor.clone());
-                    }
-                }
-                return Ok(Some(TrialSplit {
+                return Ok(Some(TrialSplit::new(
                     left,
-                    right: search.remaining,
-                    lf,
-                    rf,
-                }));
+                    search.remaining,
+                    factors,
+                    &indices,
+                )));
             }
             if !advance(&mut indices, factors.len(), run)? {
                 break;
@@ -285,6 +277,53 @@ struct TrialSplit {
     right: IntegerPolynomial,
     lf: Vec<ModularPolynomial>,
     rf: Vec<ModularPolynomial>,
+}
+
+impl TrialSplit {
+    fn new(
+        left: IntegerPolynomial,
+        right: IntegerPolynomial,
+        factors: &[ModularPolynomial],
+        indices: &[usize],
+    ) -> Self {
+        let (mut lf, mut rf) = (Vec::new(), Vec::new());
+        for (index, factor) in factors.iter().enumerate() {
+            if indices.binary_search(&index).is_ok() {
+                lf.push(factor.clone());
+            } else {
+                rf.push(factor.clone());
+            }
+        }
+        Self {
+            left,
+            right,
+            lf,
+            rf,
+        }
+    }
+}
+
+fn split_from_masks(
+    mut search: Search<'_>,
+    masks: &[u64],
+    factors: &[ModularPolynomial],
+    run: &Run,
+) -> Result<Option<TrialSplit>, PolynomialError> {
+    for &mask in masks {
+        run.check()?;
+        let indices: Vec<_> = (0..factors.len())
+            .filter(|i| mask & (1 << i) != 0)
+            .collect();
+        if let Some(left) = search.extract(&indices, run)? {
+            return Ok(Some(TrialSplit::new(
+                left,
+                search.remaining,
+                factors,
+                &indices,
+            )));
+        }
+    }
+    Ok(None)
 }
 
 fn split_with_reduction(
@@ -321,12 +360,22 @@ fn split_with_reduction(
     {
         return Ok(vec![(input, proof)]);
     }
+    let mut trial = trial_split(&input, factors, possible, run)?;
+    if trial.is_none()
+        && let Some((search, masks)) =
+            log_derivative::small_candidates(&input, factors, possible, run)?
+    {
+        if masks.is_empty() {
+            return Ok(vec![(input, evidence(prime, factors.len(), primes))]);
+        }
+        trial = split_from_masks(search, &masks, factors, run)?;
+    }
     if let Some(TrialSplit {
         left,
         right,
         lf,
         rf,
-    }) = trial_split(&input, factors, possible, run)?
+    }) = trial
     {
         // Child progress reports a remainder local to that child. Keep the
         // untouched right child in the reported remainder until its turn.
@@ -347,9 +396,6 @@ fn split_with_reduction(
             right, &rf, possible, primes, run, progress, true,
         )?);
         return Ok(pieces);
-    }
-    if log_derivative::excludes_every_split(&input, factors, possible, run)? {
-        return Ok(vec![(input, evidence(prime, factors.len(), primes))]);
     }
     let reduction;
     let (factors, possible, primes) = if child && input.coefficients().len() >= 49 {

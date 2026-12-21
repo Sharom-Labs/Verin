@@ -265,7 +265,7 @@ pub(crate) fn proves(width: usize, d: &Gaussian, l: &Side, r: &Side, run: &Run) 
 
 /// For claims explicitly restricted to the intersection of two domains.
 /// Never use this for a derivative result: it could introduce new holes.
-pub(super) fn agrees(width: usize, d: &Gaussian, l: &Term, r: &Side, run: &Run) -> Checked<bool> {
+pub(crate) fn agrees(width: usize, d: &Gaussian, l: &Term, r: &Side, run: &Run) -> Checked<bool> {
     if d.is_zero() {
         return Ok(false);
     }

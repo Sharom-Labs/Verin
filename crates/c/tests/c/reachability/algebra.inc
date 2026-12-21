@@ -21,6 +21,9 @@ CHECK_C_SYMBOL(verin_cancel_lazy);
 CHECK_C_SYMBOL(verin_together);
 CHECK_C_SYMBOL(verin_together_options_init);
 CHECK_C_SYMBOL(verin_together_lazy);
+CHECK_C_SYMBOL(verin_apart);
+CHECK_C_SYMBOL(verin_apart_options_init);
+CHECK_C_SYMBOL(verin_apart_lazy);
 CHECK_C_SYMBOL(verin_gcd);
 CHECK_C_SYMBOL(verin_gcd_options_init);
 CHECK_C_SYMBOL(verin_gcd_lazy);
@@ -94,6 +97,10 @@ CHECK_C_SYMBOL(verin_is_zero_dimensional_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_together(ctx, parse(ctx, "1/2"), NULL, &result), "verin_together");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_apart(ctx, parse(ctx, "1/2"), parse(ctx, "x"), NULL, &result), "verin_apart");
 }
 {
     verin_expression result = VERIN_NO_EXPRESSION;

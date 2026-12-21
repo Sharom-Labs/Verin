@@ -146,6 +146,22 @@ verin_status verin_together(verin_context* ctx, verin_expression expression, con
 verin_status verin_together_lazy(verin_context* ctx, verin_expression expression, const verin_together_options* options, verin_expression* result);
 
 /*
+ * apart: Returns this rational function as a polynomial plus partial fractions over the rational numbers. A guard keeps each cancelled pole excluded.
+ *   expression (expression): A rational function with rational coefficients.
+ *   variable (expression): The indeterminate.
+ * Result (expression): an expression.
+ * Claim (equivalence): The result equals `expression` wherever `expression` is defined, and is undefined (by its guards) wherever `expression` is.
+ * Certificate: expansion, checked by polynomial_identity.
+ */
+typedef struct verin_apart_options {
+    size_t size; /* sizeof(verin_apart_options), set by verin_apart_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_apart_options;
+void verin_apart_options_init(verin_apart_options* options);
+verin_status verin_apart(verin_context* ctx, verin_expression expression, verin_expression variable, const verin_apart_options* options, verin_expression* result);
+verin_status verin_apart_lazy(verin_context* ctx, verin_expression expression, verin_expression variable, const verin_apart_options* options, verin_expression* result);
+
+/*
  * gcd: Returns the greatest common divisor of two polynomials over the rationals, or over the Gaussian rationals when either contains `I`.
  *   expression (expression): A polynomial.
  *   other (expression): Another polynomial.

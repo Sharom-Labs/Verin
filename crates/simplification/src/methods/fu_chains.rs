@@ -5,8 +5,8 @@ use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, FactBits, NodeView, V
 
 use super::{Tools, trig};
 use crate::rewrite::{
-    Rewrite, argument_of, arguments_of, factor_slice, factors, integer, power_parts, product,
-    small_integer, sum, terms,
+    Rewrite, argument_of, arguments_of, factor_slice, integer, power_parts, product, small_integer,
+    sum, terms,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -332,62 +332,154 @@ fn switch_cosine_square(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
     switch_square(ctx, e, Wave::Cos, Wave::Sin)
 }
 
+/// The reduced denominator of a literal rational multiple of π.
+fn pi_denominator(ctx: &Ctx<'_>, angle: Expr, pi: Expr) -> Result<Option<i64>, Error> {
+    if angle == pi {
+        return Ok(Some(1));
+    }
+    let Some(parts) = arguments_of(ctx, angle, B::Multiply.id())? else {
+        return Ok(None);
+    };
+    let [a, b] = parts else { return Ok(None) };
+    let number = if *a == pi {
+        *b
+    } else if *b == pi {
+        *a
+    } else {
+        return Ok(None);
+    };
+    Ok(match ctx.view(number)? {
+        NodeView::Integer(_) => Some(1),
+        NodeView::Rational(q) => q.denominator().to_i64(),
+        _ => None,
+    })
+}
+
+fn pi(ctx: &Ctx<'_>) -> Result<Option<Expr>, Error> {
+    ctx.registry()
+        .function("pi")
+        .map(|id| ctx.construct(id, &[]))
+        .transpose()
+}
+
+/// The three-sine addition identity divided by the original cosines:
+/// `tan(a)+tan(b)-tan(c)*tan(a)*tan(b) = -tan(c)` for `c=-(a+b)`.
+/// Only take this form for exact rational turns with all three cosines
+/// nonzero: on symbolic angles it would fill the original tangent poles.
+pub(super) fn tangent_sum(ctx: &Ctx<'_>, list: &[Expr]) -> Result<Option<Expr>, Error> {
+    if !(3..=8).contains(&list.len()) {
+        return Ok(None);
+    }
+    let mut tangents = list.iter().enumerate().filter_map(|(i, &term)| {
+        argument_of(ctx, term, B::Tan.id())
+            .transpose()
+            .map(|result| result.map(|angle| (i, term, angle)))
+    });
+    let Some((i, ta, a)) = tangents.next().transpose()? else {
+        return Ok(None);
+    };
+    let Some((j, tb, b)) = tangents.next().transpose()? else {
+        return Ok(None);
+    };
+    if tangents.next().transpose()?.is_some() {
+        return Ok(None);
+    }
+    let Some(pi) = pi(ctx)? else { return Ok(None) };
+    let c = scale(ctx, ctx.add(a, b)?, -1)?;
+    for angle in [a, b, c] {
+        if pi_denominator(ctx, angle, pi)?.is_none_or(|n| n == 2) {
+            return Ok(None);
+        }
+    }
+    let replacement = scale(ctx, Wave::Tan.call(ctx, c)?, -1)?;
+    let cubic = product(ctx, &[replacement, ta, tb])?;
+    let Some(k) = list.iter().position(|&term| term == cubic) else {
+        return Ok(None);
+    };
+    let mut out: Vec<_> = list
+        .iter()
+        .enumerate()
+        .filter_map(|(index, &term)| (index != i && index != j && index != k).then_some(term))
+        .collect();
+    out.push(replacement);
+    Ok(Some(sum(ctx, &out)?))
+}
+
 fn morrie(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
-    let parts = factors(ctx, e)?;
+    let parts = factor_slice(ctx, &e)?;
     if !(2..=16).contains(&parts.len()) {
         return Ok(e);
     }
-    for (i, &part) in parts.iter().enumerate() {
-        let Some(angle) = argument_of(ctx, part, B::Cos.id())? else {
-            continue;
-        };
+    let angles = parts
+        .iter()
+        .map(|&part| argument_of(ctx, part, B::Cos.id()))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut best = None;
+    let mut best_width = 1;
+    for (i, &angle) in angles.iter().enumerate() {
+        let Some(angle) = angle else { continue };
         let mut chosen = 1u16 << i;
         let mut next = scale(ctx, angle, 2)?;
-        let mut factor = 2;
-        while let Some(j) = parts.iter().enumerate().find_map(|(j, &other)| {
-            if chosen & (1 << j) == 0
-                && argument_of(ctx, other, B::Cos.id()).ok().flatten() == Some(next)
-            {
-                Some(j)
-            } else {
-                None
-            }
-        }) {
+        while let Some(j) = angles
+            .iter()
+            .enumerate()
+            .position(|(j, &other)| chosen & (1 << j) == 0 && other == Some(next))
+        {
             chosen |= 1 << j;
-            factor *= 2;
             next = scale(ctx, next, 2)?;
         }
-        if factor == 2 {
+        let width = chosen.count_ones();
+        if width <= best_width {
             continue;
         }
         let denominator = Wave::Sin.call(ctx, angle)?;
-        let mut sine_factor = false;
-        for (j, &part) in parts.iter().enumerate() {
-            if chosen & (1 << j) == 0 && part == denominator {
-                chosen |= 1 << j;
-                sine_factor = true;
-                break;
-            }
-        }
-        // Use the multiplied identity directly if the sine is present. The
-        // quotient alone creates holes, so require a nonvanishing sine.
-        let divisor = if sine_factor {
-            integer(ctx, factor)?
-        } else if nonzero(ctx, denominator)? {
-            scale(ctx, denominator, factor)?
+        let sine_factor = parts
+            .iter()
+            .enumerate()
+            .position(|(j, &part)| chosen & (1 << j) == 0 && part == denominator);
+        let factor = integer(ctx, 1i64 << width)?;
+        let value = if let Some(j) = sine_factor {
+            chosen |= 1 << j;
+            divide(ctx, Wave::Sin.call(ctx, next)?, factor)?
         } else {
-            continue;
+            let pi = pi(ctx)?;
+            let turn = if let Some(pi) = pi {
+                pi_denominator(ctx, angle, pi)?
+            } else {
+                None
+            };
+            // A nonzero rational number cannot be an integer multiple of
+            // π, and pπ/q (in lowest terms) is a zero exactly when q=1.
+            let literal = match ctx.view(angle)? {
+                NodeView::Integer(z) => !z.is_zero(),
+                NodeView::Rational(q) => !q.is_zero(),
+                _ => false,
+            };
+            if !literal && !turn.is_some_and(|q| q > 1) && !nonzero(ctx, denominator)? {
+                continue;
+            }
+            let numerator = Wave::Sin.call(ctx, next)?;
+            let reflected = if let Some(pi) = pi.filter(|_| turn.is_some()) {
+                Wave::Sin.call(ctx, minus(ctx, pi, next)?)? == denominator
+            } else {
+                false
+            };
+            if numerator == denominator || reflected {
+                ctx.power(factor, integer(ctx, -1)?)?
+            } else {
+                divide(ctx, numerator, ctx.multiply(denominator, factor)?)?
+            }
         };
-        let value = divide(ctx, Wave::Sin.call(ctx, next)?, divisor)?;
         let mut terms: Vec<_> = parts
             .iter()
             .enumerate()
             .filter_map(|(j, &x)| (chosen & (1 << j) == 0).then_some(x))
             .collect();
         terms.push(value);
-        return product(ctx, &terms);
+        best = Some(product(ctx, &terms)?);
+        best_width = width;
     }
-    Ok(e)
+    Ok(best.unwrap_or(e))
 }
 
 fn expanded(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
@@ -410,6 +502,16 @@ pub(super) fn propose(
     // Bounded chains may use TR0's normalization, but never pass a large
     // transient tree to expansion or algebraic factor/cancel.
     if super::super::measure::size(ctx, e)? > 48 {
+        return Ok(());
+    }
+    if let Some(parts) = arguments_of(ctx, e, B::Multiply.id())?
+        && parts.len() <= 16
+        && let Some(morrie) = {
+            let value = morrie(ctx, e)?;
+            (value != e && tools.size(value)? < tools.size(e)?).then_some(value)
+        }
+    {
+        candidates.push(Rewrite::new(morrie, &[]));
         return Ok(());
     }
     let parts = terms(ctx, e)?;
@@ -440,10 +542,6 @@ pub(super) fn propose(
     let contracted = sum_to_product(ctx, e)?;
     if contracted != e {
         alternatives.push(contracted);
-    }
-    let morrie = morrie(ctx, e)?;
-    if morrie != e {
-        alternatives.push(morrie);
     }
     for alternative in alternatives {
         ctx.check()?;

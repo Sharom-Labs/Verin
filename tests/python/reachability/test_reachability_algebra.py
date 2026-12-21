@@ -14,6 +14,7 @@ import verin as v
     ("Expression", "factor", "lazy"),
     ("Expression", "cancel", "lazy"),
     ("Expression", "together", "lazy"),
+    ("Expression", "apart", "lazy"),
     ("verin", "gcd", "lazy"),
     ("verin", "pseudo_remainder", "lazy"),
     ("verin", "subresultants", "call"),
@@ -63,6 +64,10 @@ def test_call_cancel():
 
 def test_call_together():
     v.Expression.parse("1/2").together()
+
+
+def test_call_apart():
+    v.Expression.parse("1/2").apart(v.Expression.parse("x"))
 
 
 def test_call_gcd():
