@@ -33,10 +33,11 @@ pub(super) fn basis(
         return Ok(None);
     };
     let weights = [dx, dy];
-    let mut weight_limit = 3 * dx * dy;
-    if weight_limit > MAX_WEIGHT / 2 {
+    let product_degree = dx * dy;
+    if 6 * product_degree > MAX_WEIGHT {
         return Ok(None);
     }
+    let mut weight_limit = 4 * product_degree;
     let mut p = (1u64 << 31) - 1;
     for _ in 0..MAX_PRIMES {
         run.check()?;
@@ -64,7 +65,7 @@ pub(super) fn basis(
             if weight_limit == MAX_WEIGHT {
                 return Ok(None);
             }
-            weight_limit = (2 * weight_limit).min(MAX_WEIGHT);
+            weight_limit = (weight_limit + weight_limit / 2).min(MAX_WEIGHT);
         };
         if image.relations.is_empty() {
             continue;
