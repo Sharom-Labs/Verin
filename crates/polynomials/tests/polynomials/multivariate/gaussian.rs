@@ -112,3 +112,28 @@ fn interrupted_runs_stop() {
     let b = gaussian(1, "x", "-1");
     assert!(a.gcd(&b, &expired_run()).is_err());
 }
+
+#[test]
+#[ignore = "slow: dense Gaussian products and coprime cofactors"]
+fn monic_quadratics_keep_gaussian_content_and_cofactors() {
+    let real = sparse(4, "y + z + w + 1").power(5, &run()).unwrap();
+    let imaginary = sparse(4, "2*y - z + w + 2").power(5, &run()).unwrap();
+    let shared = Gaussian::new(real.add(&sparse(4, "x")).unwrap(), imaginary).unwrap();
+    let left = gaussian(4, "x + y + 2", "z + w + 3");
+    let right = gaussian(4, "x + 2*y + 2", "z + w + 2");
+    let a = shared
+        .multiply(&left, &run())
+        .unwrap()
+        .multiply(&gaussian(4, "0", "2"), &run())
+        .unwrap();
+    let b = shared
+        .multiply(&right, &run())
+        .unwrap()
+        .multiply(&gaussian(4, "3", "3"), &run())
+        .unwrap();
+    let expected = shared
+        .multiply(&gaussian(4, "1", "1"), &run())
+        .unwrap()
+        .normalized();
+    assert_eq!(assert_gcd(&a, &b), expected);
+}

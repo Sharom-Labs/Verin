@@ -82,6 +82,62 @@ impl MultivariateGaussianPolynomial {
         MultivariateGaussianPolynomial::new(rr.subtract(&ii)?, ri.add(&ir)?)
     }
 
+    fn subtract(&self, other: &Self) -> Result<Self, PolynomialError> {
+        Self::new(
+            self.real.subtract(&other.real)?,
+            self.imaginary.subtract(&other.imaginary)?,
+        )
+    }
+
+    fn term_count(&self) -> usize {
+        self.real
+            .terms()
+            .len()
+            .saturating_add(self.imaginary.terms().len())
+    }
+
+    /// Exact division by a monic linear polynomial in one of the variables.
+    fn linear_quotient(&self, divisor: &Self, run: &Run) -> Result<Option<Self>, PolynomialError> {
+        use super::linear_division as blocks;
+        let Some(x) = blocks::variable(&divisor.real, Some(&divisor.imaginary), 1) else {
+            return Ok(None);
+        };
+        self.linear_quotient_in(divisor, x, run)
+    }
+
+    fn linear_quotient_in(
+        &self,
+        divisor: &Self,
+        x: usize,
+        run: &Run,
+    ) -> Result<Option<Self>, PolynomialError> {
+        use super::linear_division as blocks;
+        let (Some(real), Some(imaginary)) = (
+            blocks::coefficients(&self.real, x),
+            blocks::coefficients(&self.imaginary, x),
+        ) else {
+            return Ok(None);
+        };
+        let tail = Self::new(blocks::tail(&divisor.real, x), divisor.imaginary.clone())?;
+        let mut carry = Self::zero(self.variable_count(), self.order());
+        let mut real_result = Vec::new();
+        let mut imaginary_result = Vec::new();
+        for (r, i) in real.into_iter().zip(imaginary).rev() {
+            carry = Self::new(r, i)?.subtract(&tail.multiply(&carry, run)?)?;
+            real_result.push(carry.real.clone());
+            imaginary_result.push(carry.imaginary.clone());
+        }
+        real_result.pop();
+        imaginary_result.pop();
+        if !carry.is_zero() {
+            return Ok(None);
+        }
+        Ok(Some(Self::new(
+            blocks::assemble(&self.real, x, real_result)?,
+            blocks::assemble(&self.imaginary, x, imaginary_result)?,
+        )?))
+    }
+
     /// `self / divisor` when `divisor` (nonzero) divides exactly, `None`
     /// otherwise.
     pub fn divide_exact(
@@ -99,6 +155,14 @@ impl MultivariateGaussianPolynomial {
                 (Some(real), Some(imaginary)) => Some(Self::new(real, imaginary)?),
                 _ => None,
             });
+        }
+        if self.term_count() >= super::linear_division::MIN_TERMS
+            && let Some(quotient) = match self.linear_quotient(divisor, run) {
+                Err(PolynomialError::ExponentOverflow) => None,
+                result => result?,
+            }
+        {
+            return Ok(Some(quotient));
         }
         let norm = divisor
             .real

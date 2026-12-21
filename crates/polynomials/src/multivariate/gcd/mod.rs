@@ -289,6 +289,15 @@ fn primitive_gcd(
     {
         return Ok(result);
     }
+    if (used >= MANY_VARIABLES || grid >= LARGE_GRID)
+        && left.terms().len().min(right.terms().len()) >= super::linear_division::MIN_TERMS
+    {
+        match quadratic_remainder(left, right, run) {
+            Ok(Some(result)) => return Ok(result),
+            Ok(None) | Err(PolynomialError::ExponentOverflow) => {}
+            Err(error) => return Err(error),
+        }
+    }
     if used >= MANY_VARIABLES || grid >= LARGE_GRID {
         let one = || {
             MultivariateIntegerPolynomial::constant(
@@ -332,13 +341,55 @@ fn leading_cancellation(
     }
     let content = difference.content(run)?;
     let divisor = divide_coefficients(&difference, &content, run)?;
-    let Some(left_quotient) = dense_division::quotient(left, &divisor, run)? else {
-        return Ok(None);
+    let left_quotient = match super::linear_division::quotient(left, &divisor, run) {
+        Ok(Some(quotient)) => quotient,
+        Err(error) if !matches!(error, PolynomialError::ExponentOverflow) => return Err(error),
+        _ => match dense_division::quotient(left, &divisor, run)? {
+            Some(quotient) => quotient,
+            None => return Ok(None),
+        },
     };
     let constant =
         MultivariateIntegerPolynomial::constant(left.variable_count(), left.order(), content);
     let right_quotient = left_quotient.subtract(&constant)?;
     Ok(Some((divisor, left_quotient, right_quotient)))
+}
+
+/// Over the coefficient ring in all variables but `x`, reduce two
+/// monic quadratics by subtraction. A genuine degree-one gcd must be
+/// the monic part of the resulting linear polynomial. Dividing there
+/// first avoids interpolation on the bounds of the other variables.
+fn quadratic_remainder(
+    left: &MultivariateIntegerPolynomial,
+    right: &MultivariateIntegerPolynomial,
+    run: &Run,
+) -> Result<Option<Triple>, PolynomialError> {
+    use super::linear_division as blocks;
+    let x = blocks::variable(left, None, 2);
+    let Some(x) = x.filter(|&x| Some(x) == blocks::variable(right, None, 2)) else {
+        return Ok(None);
+    };
+    let Some([constant, coefficient, _]) = blocks::coefficients(&left.subtract(right)?, x) else {
+        return Ok(None);
+    };
+    if coefficient.is_zero() {
+        return Ok(None);
+    }
+    let Some(h) = divide_exactly(&constant, &coefficient, run)? else {
+        return Ok(None);
+    };
+    let power = Monomial::one(left.variable_count()).with_exponent(x, 1);
+    let linear = MultivariateIntegerPolynomial::new(
+        left.variable_count(),
+        left.order(),
+        vec![(power, Integer::ONE)],
+    )?;
+    let divisor = h.add(&linear)?;
+    let Some(a) = blocks::quotient_in(left, &divisor, x, run)? else {
+        return Ok(None);
+    };
+    let b = a.subtract(&coefficient)?;
+    Ok(Some((divisor, a, b)))
 }
 
 /// The number of variables the inputs use and the size of the dense grid
