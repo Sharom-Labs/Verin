@@ -46,29 +46,43 @@ pub(crate) fn solve(
     {
         return value::always(ctx, value::empty_set(ctx)?);
     }
-    let zero_dimensional = matches!(
-        ctx.call_named(
-            "is_zero_dimensional",
-            &[list(forms), list(unknowns), Value::Nothing]
-        )?,
-        Value::Bool(true)
-    );
-    if !zero_dimensional {
-        let mut polys = Vec::new();
-        for &b in &basis {
-            let Some(p) = polynomial::read(ctx, b, unknowns)? else {
-                return solver.unsolved(forms, unknowns);
-            };
-            polys.push(p);
-        }
+    let mut polys = Vec::with_capacity(basis.len());
+    for &b in &basis {
+        let Some(p) = polynomial::read(ctx, b, unknowns)? else {
+            return solver.unsolved(forms, unknowns);
+        };
+        polys.push(p);
+    }
+    if !has_finite_quotient(&polys, unknowns.len()) {
         if let Some(cases) = crate::elimination::solve(solver, &basis, &polys, unknowns, 0)? {
             return crate::domain::restrict(solver, cases, forms, unknowns);
         }
         return solver.unsolved(forms, unknowns);
     }
-    let set = triangular(solver, forms, &basis, unknowns)?;
+    let set = triangular(solver, forms, &basis, &polys, unknowns)?;
     let cases = value::always(ctx, set)?;
     crate::domain::restrict(solver, cases, forms, unknowns)
+}
+
+/// A proper ideal has finite quotient precisely when its leading ideal
+/// contains a pure power of every variable. The lex basis already exposes
+/// those leaders; no second change of order or basis computation is needed.
+fn has_finite_quotient(basis: &[Polynomial], variables: usize) -> bool {
+    let mut bounded = vec![false; variables];
+    for p in basis {
+        let Some((leader, _)) = p
+            .terms
+            .iter()
+            .max_by(|(left, _), (right, _)| left.cmp(right))
+        else {
+            continue;
+        };
+        let mut support = leader.iter().enumerate().filter(|&(_, &power)| power != 0);
+        if let (Some((index, _)), None) = (support.next(), support.next()) {
+            bounded[index] = true;
+        }
+    }
+    bounded.into_iter().all(|covered| covered)
 }
 
 /// The solutions of a zero-dimensional lexicographic basis.
@@ -76,6 +90,7 @@ fn triangular(
     solver: &Solver<'_, '_>,
     forms: &[Expr],
     basis: &[Expr],
+    polynomials: &[Polynomial],
     unknowns: &[Expr],
 ) -> Result<Expr, Error> {
     let ctx = solver.ctx;
@@ -84,18 +99,27 @@ fn triangular(
     let others = &unknowns[..n - 1];
     let mut last_polynomial = None;
     let mut rest = Vec::new();
-    for &b in basis {
-        if mentions(ctx, b, others)? {
+    let mut rest_polynomials = Vec::new();
+    for (&b, p) in basis.iter().zip(polynomials) {
+        if p.terms
+            .iter()
+            .any(|(powers, _)| powers[..n - 1].iter().any(|&power| power != 0))
+        {
             rest.push(b);
+            rest_polynomials.push(p);
         } else if last_polynomial.is_none() {
-            last_polynomial = Some(b);
+            last_polynomial = Some((b, p));
         }
     }
-    let Some(h) = last_polynomial else {
+    let Some((h, p)) = last_polynomial else {
         return solver.unsolved_set(forms, unknowns);
     };
-    let Some(p) = polynomial::read(ctx, h, &[last])? else {
-        return solver.unsolved_set(forms, unknowns);
+    let p = Polynomial {
+        terms: p
+            .terms
+            .iter()
+            .map(|(powers, coefficient)| (vec![powers[n - 1]], *coefficient))
+            .collect(),
     };
     let roots_cases = crate::univariate::solve(solver, &[h], std::slice::from_ref(&p), last, 0)?;
     let [roots_case] = roots_cases.as_slice() else {
@@ -107,7 +131,7 @@ fn triangular(
     if n == 1 {
         return value::finite_set(ctx, &roots);
     }
-    let shape = shape(ctx, &rest, others, last)?;
+    let shape = shape(ctx, &rest_polynomials, unknowns)?;
     // Keep high-degree projections in the common root when there is no
     // coordinate membership to decide. Small triangular systems retain
     // their compact canonical algebraic values.
@@ -317,24 +341,19 @@ fn residual_fibre(
 /// the last unknown, in the unknowns' order.
 fn shape(
     ctx: &verin_kernel::Ctx<'_>,
-    rest: &[Expr],
-    others: &[Expr],
-    last: Expr,
+    rest: &[&Polynomial],
+    unknowns: &[Expr],
 ) -> Result<Option<Vec<Expr>>, Error> {
-    if rest.len() != others.len() {
+    let others = unknowns.len() - 1;
+    if rest.len() != others {
         return Ok(None);
     }
-    let mut values: Vec<Option<Expr>> = vec![None; others.len()];
-    let mut all = others.to_vec();
-    all.push(last);
-    for &b in rest {
-        let Some(p) = polynomial::read(ctx, b, &all)? else {
-            return Ok(None);
-        };
+    let mut values: Vec<Option<Expr>> = vec![None; others];
+    for &p in rest {
         let used: Vec<usize> = p
-            .used(all.len())
+            .used(unknowns.len())
             .into_iter()
-            .filter(|&i| i < others.len())
+            .filter(|&i| i < others)
             .collect();
         let [index] = used.as_slice() else {
             return Ok(None);
@@ -354,7 +373,7 @@ fn shape(
         if build::rational_value(ctx, alpha)?.is_none() || values[*index].is_some() {
             return Ok(None);
         }
-        let remainder = polynomial::expression(ctx, &Polynomial { terms: remainder }, &all)?;
+        let remainder = polynomial::expression(ctx, &Polynomial { terms: remainder }, unknowns)?;
         let value = build::divide(ctx, build::negate(ctx, remainder)?, alpha)?;
         values[*index] = Some(value);
     }
