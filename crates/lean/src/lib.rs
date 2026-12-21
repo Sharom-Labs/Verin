@@ -1,7 +1,8 @@
 //! Certificates to Lean, the rule-to-theorem table, and the Lean server.
 //!
-//! Built so far: running Lean on generated theorems ([`check`]), with the
-//! verdicts cached on disk ([`VerdictCache`]). Callers (the checking crate)
+//! Built so far: running Lean on generated theorems ([`check`]), through
+//! Angreal's resident checker when it is found ([`resident`]) or in a fresh
+//! Lean process, with the verdicts cached on disk ([`VerdictCache`]). Callers (the checking crate)
 //! write each claim as a [`LeanClaim`]: a theorem statement and its proof.
 //! A claim is accepted only when Lean exits 0 on a file holding it and
 //! reports that its proof uses only Lean's standard axioms (`propext`,
@@ -13,6 +14,7 @@ mod claims;
 mod hash;
 mod output;
 mod project;
+pub mod resident;
 mod run;
 pub mod translation;
 
@@ -20,7 +22,8 @@ pub use cache::VerdictCache;
 pub use claims::{LeanClaim, Verdict};
 pub use output::standard_axioms_only;
 pub use project::{LeanProject, PROJECT_VARIABLE};
-pub use run::{Checked, check};
+pub use resident::{ResidentChecker, stop_resident_checker};
+pub use run::{Checked, check, check_fresh, check_resident};
 
 /// Why Lean could not be run at all (individual claims are rejected with a
 /// [`Verdict`] instead).
