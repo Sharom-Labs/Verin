@@ -149,22 +149,55 @@ fn basis<const P: u16>(
             // image(power) = sum(used[j] * pivot[j]). Substitute each
             // pivot in reverse construction order, yielding the preimage
             // in the original monomial basis.
-            let mut source = vec![0; power + 1];
-            source[power] = 1;
-            for j in (1..power).rev() {
-                let coefficient = used[j];
-                if coefficient != 0 {
-                    run.check()?;
-                    let pivot = pivots[j].as_ref().expect("recorded pivot");
-                    let coefficient = (coefficient * pivot.inverse) % P;
-                    source[j] = u64::from(P - coefficient);
-                    accumulate::<P>(&mut used[..j], &pivot.eliminated_by, P - coefficient);
-                }
-            }
+            let source = preimage::<P>(used, &pivots, run)?;
             kernel.push(ModularPolynomial::new(field, source));
         }
     }
     Ok(kernel)
+}
+
+fn preimage<const P: u16>(
+    mut used: Vec<u16>,
+    pivots: &[Option<Pivot>],
+    run: &Run,
+) -> Result<Vec<u64>, PolynomialError> {
+    let mut end = used.len();
+    let mut source = vec![0; end + 1];
+    source[end] = 1;
+    while end > 1 {
+        if used[end - 1] == 0 {
+            end -= 1;
+            continue;
+        }
+        run.check()?;
+        if let Some(first) = end.checked_sub(PANEL).filter(|&first| first >= 1)
+            && pivots[first..end].iter().all(Option::is_some)
+        {
+            let mut rows = [&[][..]; PANEL];
+            let mut factors = [0; PANEL];
+            for i in 0..PANEL {
+                let j = end - 1 - i;
+                let mut top = used[j];
+                for k in 0..i {
+                    top += factors[k] * rows[k][j];
+                }
+                let pivot = pivots[j].as_ref().expect("recorded pivot");
+                let coefficient = (top % P * pivot.inverse) % P;
+                factors[i] = if coefficient == 0 { 0 } else { P - coefficient };
+                source[j] = u64::from(factors[i]);
+                rows[i] = &pivot.eliminated_by;
+            }
+            accumulate_panel::<P>(&mut used[..first], rows, factors);
+            end = first;
+        } else {
+            end -= 1;
+            let pivot = pivots[end].as_ref().expect("recorded pivot");
+            let coefficient = (used[end] * pivot.inverse) % P;
+            source[end] = u64::from(P - coefficient);
+            accumulate::<P>(&mut used[..end], &pivot.eliminated_by, P - coefficient);
+        }
+    }
+    Ok(source)
 }
 
 #[inline(never)]
