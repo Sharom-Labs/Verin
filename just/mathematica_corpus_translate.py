@@ -205,6 +205,10 @@ def _solve_request(head, args, scalar):
     for equality, clause in _solve_clauses(formula, scalar, ordered):
         (equations if equality else restrictions).append(clause)
     request = dict(operation='solve', expressions=equations, variables=variables)
+    if head == 'NSolve':
+        if not equations or set(_elementary_variables(formula)) - set(variables):
+            raise UnsupportedOperation('numerical comparison requires explicit equations without free parameters')
+        request['numeric_solution_points'] = True
     if restrictions:
         request['restrictions'] = restrictions
     domains = (dict.fromkeys(variables, domain) if domain in {'Reals', 'Integers'}
@@ -350,7 +354,7 @@ def translate_call(expr, scalar):
         request.update(operation=head.lower(), expressions=[scalar(args[0])], variables=[symbol(var)])
     elif head == 'D' and len(args) >= 2:
         request.update(_derivative_request(args, scalar))
-    elif head in {'Solve', 'Reduce'}:
+    elif head in {'Solve', 'Reduce', 'NSolve'}:
         request.update(_solve_request(head, args, scalar))
     elif head == 'Series' and len(args) == 2:
         spec = list_args(args[1])

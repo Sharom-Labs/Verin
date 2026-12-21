@@ -23,6 +23,8 @@ use serde_json::{Value, json};
 use verin::*;
 use verin_benchmarks::session::{self, Session};
 
+#[path = "sweep/numeric_solution.rs"]
+mod numeric_solution;
 #[path = "sweep/rational_point.rs"]
 mod rational_point;
 #[path = "sweep/real_solution.rs"]
@@ -665,6 +667,14 @@ fn program(session: &Session<'_, '_>) -> Result<String, Error> {
         .and_then(Value::as_bool)
         .unwrap_or(true);
     let printed = if print
+        && request["numeric_solution_points"].as_bool() == Some(true)
+        && request["operation"].as_str() == Some("solve")
+        && let [solution] = results.as_slice()
+        && let Some(points) =
+            numeric_solution::enclose(ctx, *solution, texts(&request, "variables").len())?
+    {
+        json!({"numeric_solution": points}).to_string()
+    } else if print
         && request["real_solution_predicate"].as_bool() == Some(true)
         && request["operation"].as_str() == Some("solve")
         && let [solution] = results.as_slice()

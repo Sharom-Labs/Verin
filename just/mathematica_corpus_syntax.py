@@ -28,6 +28,7 @@ ANSWER_HEADS = frozenset({"SeriesData", "DirectedInfinity", "ConditionalExpressi
                           "HypergeometricPFQ", "CosIntegral", "SinIntegral", "QPolyGamma",
                           "EllipticF", "HurwitzZeta"})
 TOKEN = re.compile(r"\s+|[A-Za-z][A-Za-z0-9]*|[0-9]+|==|!=|<=|>=|&&|\|\||->|#1|[+*/^()\[\]{},<>!&\-']")
+DECIMAL_TOKEN = re.compile(r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:\*\^[+-]?[0-9]+)?")
 PRECEDENCE = {"->": 1, "||": 2, "&&": 3, "==": 4, "!=": 4, "<": 4,
               "<=": 4, ">": 4, ">=": 4, "+": 5, "-": 5, "*": 6, "/": 6, "^": 8}
 RELATIONS = frozenset({"==", "!=", "<", "<=", ">", ">="})
@@ -67,13 +68,13 @@ def strip_comments(source):
     return "".join(parts)
 
 
-def tokenize(source, *, answer=False):
+def tokenize(source, *, answer=False, decimal_answer=False):
     if len(source) > 8192:
         raise UnsupportedSyntax("input too long")
     source = strip_comments(source)
     tokens, cursor = [], 0
     while cursor < len(source):
-        match = TOKEN.match(source, cursor)
+        match = (DECIMAL_TOKEN.match(source, cursor) if decimal_answer else None) or TOKEN.match(source, cursor)
         if not match:
             raise UnsupportedSyntax("unsupported token")
         if not match[0].isspace():
@@ -137,6 +138,9 @@ class Parser:
             return expr
         if token == "{":
             return Expr("List", "call", self.args("}"))
+        if (self.answer and ('.' in token or '*^' in token)
+                and DECIMAL_TOKEN.fullmatch(token)):
+            return Expr(token, 'decimal')
         if not token or not token[0].isalnum():
             raise UnsupportedSyntax("expected expression")
         if token[0].isdigit():
@@ -188,8 +192,8 @@ class Parser:
         return expr
 
 
-def parse(source, *, answer=False):
-    parser = Parser(tokenize(source, answer=answer), answer)
+def parse(source, *, answer=False, decimal_answer=False):
+    parser = Parser(tokenize(source, answer=answer, decimal_answer=answer and decimal_answer), answer)
     try:
         expr = parser.expression()
     except RecursionError:

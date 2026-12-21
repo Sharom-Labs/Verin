@@ -15,6 +15,7 @@ from machine_lock import machine_lock
 from mathematica_corpus import comparison, extract, stratified
 from mathematica_corpus_answers import ConditionalAnswer, IncompleteAnswer, engine_answer
 from mathematica_corpus_coverage import rank_coverage
+from mathematica_corpus_numeric import verdict as numeric_verdict
 from mathematica_corpus_sources import rubi_cases, stack_cases
 from mathematica_corpus_syntax import UnsupportedSyntax, candidate, parse, validate, wolfram
 from mathematica_corpus_translate import UnsupportedOperation, translate
@@ -88,6 +89,42 @@ class CorpusTests(unittest.TestCase):
         null_space = translate(candidate('NullSpace[{{1}}]'))
         self.assertTrue(null_space['list_result'])
         self.assertEqual(engine_answer('[]'), ('{}', []))
+
+    def test_nsolve_uses_closed_exact_equations_and_respects_the_requested_domain(self):
+        request = translate(candidate('NSolve[{x^2==2, y==x}, {y,x}, Reals]'))
+        self.assertEqual(request['operation'], 'solve')
+        self.assertEqual(request['variables'], ['vc79', 'vc78'])
+        self.assertEqual(request['symbol_domains'], {'vc79': 'Reals', 'vc78': 'Reals'})
+        self.assertTrue(request['numeric_solution_points'])
+        for source in ('NSolve[x==a,x]', 'NSolve[x^2==2,x,WorkingPrecision->30]',
+                       'NSolve[x>0,x]'):
+            with self.subTest(source=source), self.assertRaises(UnsupportedOperation):
+                translate(candidate(source))
+        with self.assertRaises(UnsupportedSyntax):
+            candidate('NSolve[x==2.5,x]')
+
+    def test_numeric_solution_matching_uses_whole_enclosures_and_both_point_sets(self):
+        answer = ('{{vc79 -> -2.5*^1, vc78 -> 0.3 + 2.*I},'
+                  '{vc78 -> 0.3 + 2.*I, vc79 -> -25.}}')
+        inside = [[["2999999999999/10000000000000", "3000000000001/10000000000000"],
+                   ["2", "2"]], [["-25", "-25"]]]
+        outside = [[["0", "0"], ["2", "2"]], [["-25", "-25"]]]
+        straddling = [[["29/100", "31/100"], ["2", "2"]], [["-25", "-25"]]]
+        for boxes, expected in (([inside], 'agrees'), ([outside], 'disagrees'),
+                                ([straddling], 'inconclusive'), ([], 'disagrees'),
+                                ([inside, outside], 'disagrees'),
+                                ([inside, inside], 'inconclusive')):
+            with self.subTest(expected=expected, boxes=boxes):
+                self.assertEqual(numeric_verdict(answer, json.dumps({'numeric_solution': boxes}),
+                                                 ['vc78', 'vc79']), expected)
+        for ref, output, error in (
+            ('{{vc78 -> 2.}}', {'numeric_solution': [inside]}, UnsupportedSyntax),
+            (answer, {'numeric_solution': [[[["1", "0"]], [["-25", "-25"]]]]}, UnsupportedSyntax),
+            (answer, 'ImageSet(vc78, vc78)', IncompleteAnswer),
+        ):
+            with self.subTest(ref=ref, output=output), self.assertRaises(error):
+                text = output if isinstance(output, str) else json.dumps(output)
+                numeric_verdict(ref, text, ['vc78', 'vc79'])
 
     def test_predicate_simplification_preserves_equations_and_boolean_equivalence(self):
         expr = candidate('FullSimplify[x <= 2 && x != 0, Assumptions -> x == 1]')

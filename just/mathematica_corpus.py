@@ -20,6 +20,7 @@ from machine_lock import machine_lock
 from mathematica_checks import _VERIN_ROOT_ORDER
 from mathematica_corpus_answers import ConditionalAnswer, IncompleteAnswer, engine_answer
 from mathematica_corpus_coverage import identity, rank_coverage
+from mathematica_corpus_numeric import verdict as numeric_verdict
 from mathematica_corpus_sources import rubi_cases, stack_cases
 from mathematica_corpus_syntax import UnsupportedSyntax, candidate, parse, validate, wolfram
 from mathematica_corpus_translate import UnsupportedOperation, translate
@@ -185,6 +186,12 @@ def compare(kernel, row, ref, executable):
     if metadata['verin_seconds']:
         metadata['wolfram_over_verin'] = ref['seconds'] / metadata['verin_seconds']
     try:
+        if request.get('numeric_solution_points'):
+            status = numeric_verdict(ref['answer'], out['result'], request['variables'])
+            metadata['comparison'] = 'numerical-point-set'
+            if status == 'inconclusive':
+                return dict(metadata, status='unsupported', reason='ambiguous numerical point matching')
+            return dict(metadata, status=status)
         r, c, proof, premise, guards = comparison(expr, request, ref['answer'], out['result'])
     except (ConditionalAnswer, IncompleteAnswer, UnsupportedOperation) as e:
         return dict(metadata, status='unsupported', reason=str(e))
@@ -293,7 +300,7 @@ def comparison(expr, request, reference_text, engine_text):
 
 
 def replay(snippets, references, results, executable, deadline, count=None):
-    """Recheck translated input and answer transport, not Wolfram agreement."""
+    """Recheck answer transport and, for numerical point sets, compare locally."""
     references = {row['digest']: row for row in references if row.get('status') == 'ok'}
     by_source = {(*identity(row), row.get('digest')): row for row in snippets}
     emitted = 0
@@ -322,6 +329,10 @@ def replay(snippets, references, results, executable, deadline, count=None):
             yield dict(entry, status='no-engine-result')
             continue
         try:
+            if request.get('numeric_solution_points'):
+                status = numeric_verdict(ref, out['result'], request['variables'])
+                yield dict(entry, status='numerical-' + status)
+                continue
             comparison(expr, request, ref, out['result'])
         except IncompleteAnswer as e:
             yield dict(entry, status='incomplete-engine-result', reason=str(e))

@@ -29,9 +29,14 @@ just mathematica-corpus --output PATH --executable PATH_TO_SWEEP replay
 
 `--rank-by-answer` orders observed unsupported blocks with successful cached
 answers by function and argument form. `replay` reruns the local engine for
-those blocks and prior translation failures. It reports whether each
-comparison can be prepared; preparation is not agreement. Both commands leave
-the checkpoint unchanged.
+those blocks and prior translation failures. It usually reports whether a
+comparison can be prepared; preparation is not agreement. Closed `NSolve`
+inputs that return a complete finite set through the exact solver can also be
+compared offline. That check matches the distinct cached points against
+numerical enclosures with a relative tolerance of `10^-12` (absolute floor
+`10^-12`); it does not check root multiplicities or claim exact equality.
+Ambiguous matches are inconclusive. Both commands leave the checkpoint
+unchanged.
 
 Omit the sample seed and count for a full reference pass. References and
 results are appendable and resume by post, block, and normalized expression;
