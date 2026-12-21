@@ -154,3 +154,42 @@ replacing the JSON use a separate short-lived lock. Different sweep sizes
 and workload IDs coexist; a repeat replaces only its own row. Concurrent
 simplification comparisons can share an output when their measurement
 settings agree; otherwise, use distinct `--output` paths.
+
+## Size scaling and the one-second comparison
+
+Start with the stored results, without starting either engine:
+
+```sh
+just bench-mathematica scaling-report
+```
+
+The scaling report fits log cost against log size on the three largest
+checked paired points for each metric. A steeper Verin slope is flagged
+even when Verin is currently ahead. The crossing is where the fitted
+lines meet; future crossovers rank by distance from the largest fitted
+size, not by absolute size across unrelated workload families. A fit over
+three points is a local signal, not a claim about asymptotic complexity.
+An item number (such as the Gruntz suite index) is not a size.
+
+For an extended pass, copy the existing results to a working store and
+run the following. `--only NAME` can restrict the families; `--prebuilt`
+uses a release sweep example already built from this revision.
+
+```sh
+cp benchmarks/mathematica/sweeps.json target/scaling.json
+just bench-mathematica scaling-pass --store target/scaling.json
+just bench-mathematica scaling-report --store target/scaling.json
+```
+
+The pass reuses observations in 0.75–1.5 s and probes missing sizes using
+bounded ladders, shortening the next step when a local fit predicts the
+one-second crossing. The first observation above the band is reported
+as off target rather than repeated. New calls use one sample, with a
+10-second limit on each engine, and reuse stored Mathematica timings even
+when the exact answer has to be recomputed to check a new Verin result.
+The report records if Verin reaches the 10-second limit (over 10× the
+nominal one-second target). Queue waits and build time are not charged to
+the single one-hour measurement budget; time under the sample lock,
+including setup and checking, is charged. Results and family status are
+saved incrementally. Note revision differences when interpreting stored
+fits assembled from separate runs.

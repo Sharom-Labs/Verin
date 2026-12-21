@@ -1,0 +1,69 @@
+"""The comparison uses checked observations, never invents pairs or reruns them."""
+
+from contextlib import nullcontext
+import math
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from mathematica_scaling import fit, report, target
+from mathematica_scaling_run import Budget, next_action, measure
+from bench_mathematica import side_summary
+
+
+def point(n, m, v=None):
+    return {'n': n, 'check': v is not None, 'mathematica': {'seconds': m},
+            'verin': {'seconds': v} if v is not None else {}}
+
+
+class Scaling(unittest.TestCase):
+    def test_faster_today_but_steeper_has_a_future_crossover(self):
+        rows = [point(n, n**2, n**3 / 100) for n in (2, 4, 8, 16)]
+        rows += [point(32, 1)]  # unchecked, so not a paired fit point
+        wall = fit(rows, 'seconds')
+        self.assertEqual(wall.sizes, (4, 8, 16))
+        self.assertAlmostEqual(wall.verin, 3)
+        self.assertAlmostEqual(wall.mathematica, 2)
+        self.assertAlmostEqual(math.exp(wall.log_crossing), 100)
+        self.assertIsNone(fit(rows, 'instructions'))
+        text = report({'sweeps': {'family': {'rows': rows}}})
+        self.assertIn('steeper; future crossover', text)
+        self.assertIn('insufficient data', text)
+
+    def test_stored_pair_is_reused(self):
+        self.assertEqual(next_action([point(30, 0.96, 0.1)], [20, 30, 45]),
+                         (None, 'reused stored result'))
+        self.assertEqual(next_action([point(30, 0.96)], [20, 30, 45]),
+                         (30, 'reuse Mathematica timing'))
+
+    def test_new_size_from_a_mathematica_bracket_respects_stride(self):
+        n, reason = target([point(12, 0.25), point(36, 2.25)], [12, 36, 54])
+        self.assertEqual((n, reason), (24, 'interpolate'))
+
+    def test_budget_bounds_each_call_and_excludes_queue_time(self):
+        with (patch('mathematica_scaling_run.kernel.measurement', return_value=nullcontext()),
+              patch('mathematica_scaling_run.time.monotonic', side_effect=[100, 107, 200, 205])):
+            b = Budget(12, 8)
+            with b.sample() as deadline:
+                self.assertEqual(deadline, 110)
+            with b.sample() as deadline:
+                self.assertEqual(deadline, 205)
+            with b.sample() as deadline:
+                self.assertIsNone(deadline)
+            self.assertEqual(b.used, 12)
+
+    def test_verin_timeout_keeps_the_mathematica_point(self):
+        class Session:
+            def run(self, code, timeout, *, deadline):
+                return [{'samples': [{'seconds': 1.1, 'instructions': 7, 'aborted': False}]}]
+
+        item = dict(setup='', body='1', verin={})
+        with (patch('mathematica_scaling_run.kernel.measurement', return_value=nullcontext()),
+              patch('mathematica_scaling_run.verin.run', return_value={'error': 'timeout after 10 s'}) as run):
+            row = measure(20, item, None, Session(), Budget(60, 8), side_summary=side_summary)
+        self.assertEqual(run.call_args.kwargs['timeout'], 10)
+        self.assertEqual(row['scaling_verin_timeout'], 10)
+        self.assertEqual(row['mathematica']['seconds'], 1.1)
+        self.assertFalse(row['check'])

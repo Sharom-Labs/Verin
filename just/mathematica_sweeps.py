@@ -8,6 +8,7 @@ compared (`check`, see `mathematica_checks.py`).
 """
 
 from functools import partial
+from math import gcd
 from random import Random as PythonRandom
 
 from mathematica_inputs import (
@@ -293,6 +294,17 @@ SWEEPS = {
 # Bounds prevent unbounded input/setup growth when no timed call reaches
 # the target. Keep the existing small increases on exponential families.
 for family, ceiling in {
+    "suite_lu_solve": 900,
+    "corpus_lu_solve": 800,
+    "suite_nullspace": 400,
+    "corpus_nullspace": 600,
+    "suite_rank": 400,
+    "corpus_rank": 600,
+    "suite_charpoly": 120,
+    "corpus_charpoly": 108,
+    "suite_algebraic_eigenvalues": 119,
+    "suite_eigenvalues": 120,
+    "corpus_eigenvalues": 120,
     "matrix_solve_exact": 864,
     "matrix_rank_exact": 864,
     "matrix_null_space_exact": 324,
@@ -314,9 +326,10 @@ for family, ceiling in {
     "series_log_quotient": 3240,
 }.items():
     run, sizes, title = SWEEPS[family]
+    step = gcd(*sizes) if family in REAL_MATRIX_SWEEPS else 1
     sizes = list(sizes)
     while sizes[-1] < ceiling:
-        sizes.append(min(ceiling, (3 * sizes[-1] + 1) // 2))
+        sizes.append(min(ceiling, ((3 * sizes[-1] + 2 * step - 1) // (2 * step)) * step))
     SWEEPS[family] = (run, sizes, title)
 
 # Gruntz's thesis evaluation examples Verin decides (crates/calculus/tests/

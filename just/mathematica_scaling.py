@@ -1,7 +1,7 @@
 """Local scaling fits and target selection for checked size sweeps."""
 
 from dataclasses import dataclass
-from math import exp, isfinite, log
+from math import exp, gcd, isfinite, log
 from statistics import mean
 
 
@@ -83,6 +83,7 @@ def target(rows, ladder):
     if n is not None and NEAR[0] <= points[n] <= NEAR[1]:
         return None, "near target (stored pair)"
     tried = {r["n"] for r in rows}
+    step = gcd(*ladder)
     candidates = [n for n in ladder if n not in tried]
     if not candidates:
         return None, "size ladder exhausted"
@@ -103,7 +104,7 @@ def target(rows, ladder):
         if not interior:
             # Matrix dimensions (and other integer sizes) can be measured
             # within the declared ladder's bounds even between its rungs.
-            guess = min(hi - 1, max(lo + 1, round(exp(x))))
+            guess = min(hi - step, max(lo + step, round(exp(x) / step) * step))
             if lo < guess < hi and guess not in tried:
                 return guess, "interpolate"
             return None, "target bracketed by stored sizes"
@@ -121,7 +122,7 @@ def target(rows, ladder):
         if growth > 0:
             estimate = mean(xs) - mean(ys) / growth
             if log(top) < estimate < log(higher[0]):
-                guess = round(exp(estimate))
+                guess = round(exp(estimate) / step) * step
                 if top < guess < higher[0] and guess not in tried:
                     return guess, "shorten next step using Mathematica slope"
     return higher[0], "next size"
@@ -163,7 +164,8 @@ def report(store):
            "| Family | Size near 1 s | Verin s | Mathematica s | Metric | Fitted sizes | Verin slope | Mathematica slope | Crossover size | Risk |",
            "|---|---:|---:|---:|---|---|---:|---:|---:|---|"]
     for _, name, time, instructions, rows in sorted(analyses):
-        n = nearest(rows)
+        selected = [r for r in rows if r.get("scaling_target")]
+        n = nearest(selected or rows)
         row = next((r for r in rows if r["n"] == n), {})
         m = row.get("mathematica", {}).get("seconds")
         v = row.get("verin", {}).get("seconds") if row.get("check") is True else None

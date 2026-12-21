@@ -73,8 +73,11 @@ def measure(n, item, stored, session, budget, *, side_summary, need_pair=False):
         row['mathematica'] = side_summary(samples, 'seconds')
         if row['mathematica']['seconds'] < NEAR[0] and not need_pair:
             return row
+        if row['mathematica']['seconds'] >= NEAR[0]:
+            row['scaling_target'] = True
     else:
         row['mathematica'] = stored['mathematica']
+        row['scaling_target'] = True
         row['mathematica_run'] = stored.get('mathematica_run') or stored.get('run')
         # The store has timings, not the full Wolfram answer needed for a
         # fresh Verin check. Recompute only the witness, without retiming.
@@ -143,7 +146,8 @@ def run(options, *, load_store, store_point, save_pass, run_record, side_summary
                 if record is None:
                     # Do not hold the measurement lock during a Rust build.
                     kernel.wait_until_quiet()
-                    verin.build()
+                    if not options.prebuilt:
+                        verin.build()
                     record = run_record('version unavailable')
                     with clock.sample() as cutoff:
                         version = session.run('verinEmit[<|"version" -> $Version|>];', CALL_LIMIT, deadline=cutoff)
