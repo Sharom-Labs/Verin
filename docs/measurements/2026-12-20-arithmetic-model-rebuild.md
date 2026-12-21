@@ -47,3 +47,29 @@ extractor's output layout.
 All five uncached extraction checks passed on the normalization branch:
 arithmetic, polynomials, elementary functions, Gaussian checking, and
 Lean translation. The theorem-generation check also passed.
+
+## Deployed extractor layout
+
+The five extractors now partition the linked, location-normalized Aeneas
+output. Each core manifest records the declarations already available to
+proofs. A new independent declaration goes under the model's `Leaves`
+namespace; mutually recursive declarations share a leaf. Existing core
+definitions and any new prerequisites they actually call remain together.
+The split does not move existing declarations on adoption. A proof that
+needs an independent leaf imports that leaf directly. Lake builds every
+leaf as part of `Verin`, without making unrelated proofs import it.
+
+`just extract-arithmetic --check` (and the other four extraction checks)
+compares the core and the complete leaf inventory byte for byte. Missing,
+changed and surplus leaves invalidate both freshness-cache stages.
+Regeneration only writes changed files and removes obsolete generated
+leaves. Do not add a leaf to a shared prelude or list an independent new
+function in a core manifest.
+
+Replaying the same `c38d73e8` addition through the deployed splitter and
+ordinary `lake build Verin Verin.Audit`, with Lake artifact caching off
+and all old outputs for the leaf removed, took **9.37 s**. Exactly one
+module compiled, and all **409** prior proof artifacts and the core model
+were byte-identical. The no-edit comparison was **10.93 s**. Putting the
+same declaration in the shared core took **3,788.02 s** and rebuilt
+**388 proof modules** in the completed control above.

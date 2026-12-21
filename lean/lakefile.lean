@@ -8,4 +8,11 @@ package verin
 require aeneas from git "https://github.com/AeneasVerif/aeneas" @ "ab0f2177190919e93e9ad19ede397c239ab229eb" / "backends/lean"
 
 @[default_target]
-lean_lib Verin
+lean_lib Verin where
+  -- Build the leaves without making any existing proof import them.
+  globs := #[.one `Verin,
+    .submodules `Verin.Extracted.Arithmetic.Leaves,
+    .submodules `Verin.Extracted.Polynomials.Leaves,
+    .submodules `Verin.Extracted.Elementary.Leaves,
+    .submodules `Verin.Extracted.Translation.Leaves,
+    .submodules `Verin.Extracted.Checking.Leaves]

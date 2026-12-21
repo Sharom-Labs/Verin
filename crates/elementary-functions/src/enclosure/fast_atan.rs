@@ -86,7 +86,7 @@ fn atan_series(x: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)> {
         // is >= 1/2. Each of n and d (on their common grid) has
         // error <= 3e/2 in output units. The small tangent is < 1,
         // so their quotient is within 6e units, plus its rounding.
-        let delta = quotient(&n.abs(), &d, next, run)?;
+        let delta = super::fast_quotient::approximate(&n.abs(), &d, next, run)?;
         let square = shift_right(&delta.multiply(&delta, run)?, next);
         let cube = shift_right(&delta.multiply(&square, run)?, next);
         let correction = delta.subtract(&super::fast_quotient::short(&cube, 3));
@@ -97,8 +97,8 @@ fn atan_series(x: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)> {
         };
         // The cubic polynomial is 1-Lipschitz on [-1,1]. Two
         // products and a short division contribute at most 3 units;
-        // include one for the Taylor tail as well as division rounding.
-        error = 6 * e + 6;
+        // include one for the Taylor tail and two for the quotient.
+        error = 6 * e + 7;
         width = next;
     }
     Ok((angle, error))

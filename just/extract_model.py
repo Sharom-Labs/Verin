@@ -9,8 +9,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from extract_cache import (
-    EXTRACTIONS, ROOT, llbc_fingerprint, normalize_llbc, passed_before, record_pass,
+    EXTRACTIONS, ROOT, core_manifest, leaf_paths, llbc_fingerprint, normalize_llbc,
+    passed_before, record_pass, upstream_leaves,
 )
+from extract_leaves import partition, publish
 from lean_environment import artifact_cache
 from machine_lock import machine_lock
 from toolchain import problem as toolchain_problem
@@ -36,7 +38,7 @@ def extract(step, flags, transform, description):
     if (wrong := toolchain_problem()) is not None:
         parser.exit(1, f"toolchain: {wrong}\n")
     package, _, output = EXTRACTIONS[step]
-    output = ROOT / output
+    output = Path(output)
     cwd = ROOT / "crates" / package.removeprefix("verin-")
     (ROOT / "target").mkdir(exist_ok=True)
     environment = artifact_cache(dict(os.environ))
@@ -64,14 +66,12 @@ def extract(step, flags, transform, description):
             compare = time.perf_counter()
             model = normalize_source_locations(
                 transform((work / "Model.lean").read_text(encoding="utf-8"))
-            ).encode("utf-8")
-            unchanged = output.exists() and output.read_bytes() == model
-            if args.check:
-                if not unchanged:
-                    raise SystemExit(f"Stale {output}; run just {step}")
-            elif not unchanged:
-                output.parent.mkdir(parents=True, exist_ok=True)
-                output.write_bytes(model)
+            )
+            expected = partition(ROOT, output, core_manifest(step), upstream_leaves(step), model)
+            stale = publish(ROOT, expected, leaf_paths(step), check=args.check)
+            if stale:
+                paths = "\n  ".join(str(path) for path in stale)
+                raise SystemExit(f"Stale generated Lean; run just {step}:\n  {paths}")
             compare_seconds = time.perf_counter() - compare
             if key is not None and key == llbc_fingerprint(step, llbc):
                 record_pass(args.gate_cache, entry, key)

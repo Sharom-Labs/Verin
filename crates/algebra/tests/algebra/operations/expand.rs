@@ -103,14 +103,23 @@ fn an_expanded_integer_polynomial_has_the_same_canonical_form_as_its_written_ter
 #[test]
 #[ignore = "slow: builds both a wide expanded integer sum and its written terms"]
 fn a_wide_expansion_agrees_with_the_written_sum_of_signed_terms() {
-    for third in ["1", "a*b^2*c*d^3*e"] {
+    let wide_positive = "1361129467683753853853498429727072845831";
+    let wide_negative = "-1361129467683753853853498429727072845832";
+    for (third, positive, negative) in [
+        ("1", "2", "-1"),
+        ("a*b^2*c*d^3*e", "2", "-1"),
+        ("1", wide_positive, wide_negative),
+        ("a*b^2*c*d^3*e", wide_positive, wide_negative),
+    ] {
         with_ctx(|ctx| {
             let powers = (1..=512).map(|i| format!("y^{i}")).collect::<Vec<_>>();
-            let prefix = format!("2*x^2 - x + {third}");
+            let prefix = format!("{positive}*x^2 + ({negative})*x + {third}");
             let source = format!("({prefix})*(1+{})", powers.join("+"));
             let mut written = prefix;
             for power in powers {
-                written.push_str(&format!(" + 2*x^2*{power} - x*{power} + {third}*{power}"));
+                written.push_str(&format!(
+                    " + {positive}*x^2*{power} + ({negative})*x*{power} + {third}*{power}"
+                ));
             }
             assert_eq!(expand(ctx, parse(ctx, &source))?, parse(ctx, &written));
             Ok(())
