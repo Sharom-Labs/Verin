@@ -180,7 +180,7 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Er
             if lower_magnitudes {
                 equations::lower_magnitudes(ctx, &mut input.forms, &input.magnitudes, &[])?;
             }
-            solver.solve(&input.forms, &unknowns, 0)?
+            solver.solve_qualified(&input.forms, &input.constraints, &unknowns, &[], lower_magnitudes)?
         } else {
             let local = unknowns
                 .iter()
@@ -200,7 +200,7 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Er
             if lower_magnitudes {
                 equations::lower_magnitudes(ctx, &mut forms, &input.magnitudes, &input.local)?;
             }
-            solver.solve(&forms, &local, 0)?
+            solver.solve_qualified(&forms, &input.constraints, &local, &input.local, lower_magnitudes)?
         };
         crate::request::filter(
             ctx,
@@ -307,6 +307,33 @@ impl Solver<'_, '_> {
     fn only(&self, m: Method) -> bool {
         self.selection.allowed == m.bit()
     }
+    fn solve_qualified(
+        &self,
+        forms: &[Expr],
+        constraints: &[Expr],
+        unknowns: &[Expr],
+        local: &[(Expr, Expr)],
+        ordinary: bool,
+    ) -> Result<Vec<Case>, Error> {
+        let ctx = self.ctx;
+        if ordinary && self.selection.automatic && self.allows(Method::Polynomial)
+            && (2..=8).contains(&unknowns.len())
+            && crate::diophantine::all_integer(ctx, unknowns)?
+        {
+            let translated;
+            let qualifiers = if local.is_empty() {
+                constraints
+            } else {
+                translated = constraints.iter().map(|&c| verin_rewriting::substitute_exact(ctx, c, local)).collect::<Result<Vec<_>, _>>()?;
+                &translated
+            };
+            if let Some(cases) = crate::diophantine::solve_bounded(ctx, forms, qualifiers, unknowns)? {
+                return Ok(cases);
+            }
+        }
+        self.solve(forms, unknowns, 0)
+    }
+
     /// The cases of `forms = 0` solved for `unknowns`.
     pub(crate) fn solve(
         &self,

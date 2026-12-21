@@ -47,6 +47,40 @@ fn definite_binary_quadratic_keeps_exact_integer_members_only() {
 }
 
 #[test]
+fn a_shifted_integer_sphere_keeps_all_points_after_qualifiers() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Integers"), ("y", "Integers"), ("z", "Integers")]);
+        let answer = solve_with(ctx, "(x - 1)^2 + (y + 2)^2 + z^2 = 2 ∧ x != 1 ∧ z >= 0", "x,y,z", "auto")?;
+        let got = ctx.solution_values(answer, Default::default())?;
+        let expected = [[0,-3,0],[0,-1,0],[2,-3,0],[2,-1,0],[0,-2,1],[2,-2,1]];
+        assert_eq!(got.len(), expected.len());
+        for coordinates in expected {
+            assert!(got.contains(&coordinates.map(|n| parse(ctx, &n.to_string())).to_vec()));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn linear_bounds_make_a_strict_integer_system_finite() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Integers"), ("y", "Integers")]);
+        for (problem, expected) in [
+            ("x >= 1 ∧ y >= 1 ∧ 2*x + y < 5", vec![[1, 1], [1, 2]]),
+            ("x >= 1 ∧ y >= 1 ∧ 2*x + y <= 2", vec![]),
+        ] {
+            let answer = solve_with(ctx, problem, "x,y", "auto")?;
+            let got = ctx.solution_values(answer, Default::default())?;
+            assert_eq!(got.len(), expected.len());
+            for coordinates in expected {
+                assert!(got.contains(&coordinates.map(|n| parse(ctx, &n.to_string())).to_vec()));
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn a_positive_pell_unit_does_not_imply_a_negative_norm_solution() {
     assert_eq!(
         solved_declared(
