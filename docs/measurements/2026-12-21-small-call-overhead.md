@@ -283,10 +283,10 @@ fewer bytes, with unchanged peak heap.
 ### Native unary descriptors
 
 On the same workload and using the same repair baseline, `6f2735b`
-retired 69,321 → 51,665 Python instructions for a varying expansion,
+retired 69,207 → 51,590 Python instructions for a varying expansion,
 a 25.5% reduction. This is below both the original C and stored
-Mathematica counts. The comparison with the updated C implementation is
-separate: the earlier pair measured that implementation at 44,271.
+Mathematica counts. The same paired run measured C at 52,380 → 44,348;
+Python still costs about 7,200 instructions more than the updated C build.
 
 The native descriptor binds the receiver without making a Python
 forwarder or a `partial`. It resolves the operation on first use; the
@@ -300,18 +300,21 @@ arithmetic slower.
 
 | Python path | Repair baseline | Native descriptor series |
 | --- | ---: | ---: |
-| Warm publication | 12,793 | 5,991 |
-| Warm expansion and observation | 31,120 | 18,519 |
-| Varying expansion and observation | 69,321 | 51,665 |
-| Recurring workspace | 10,933 | 10,495 |
+| Warm publication | 12,778 | 5,973 |
+| Warm expansion and observation | 31,002 | 18,512 |
+| Varying expansion and observation | 69,207 | 51,590 |
+| Recurring workspace | 10,970 | 10,516 |
 
-The phase probe put `product.expand` lookup alone at 1,559 instructions
-(previously 3,378 at `200683e3`) and calling an already bound method at
-4,870 (previously 5,216). Host integer extraction and wrapper allocation
-remain visible in the arithmetic paths, and stale-handle conversion and
-catching the exception cost 8,019 instructions (previously 10,123). The
-GIL handoff control is reported separately from those phase costs.
+The phase probe put `product.expand` lookup alone at about 1,600
+instructions (previously 3,378 at `200683e3`) and calling an already bound
+method at about 4,900 (previously 5,216). Host integer extraction and
+wrapper allocation remain visible in the arithmetic paths. Converting a
+stale-handle error and catching the exception costs about 8,100
+instructions (previously 10,123). The GIL handoff control is separate
+from those phase costs.
 
-In 61 interleaved fresh-process pairs, the median import counts differed
-by 0.01%; first workspace creation fell from 21,411 to 21,235 and the
-first scoped symbol from 740,525 to 728,985. Peak RSS was within 0.1 MiB.
+In 61 interleaved fresh-process pairs, median import fell by roughly
+1,000 instructions out of 178 million; first workspace creation fell
+from 21,354 to 21,144 and the first scoped symbol from 739,752 to 724,311.
+Peak RSS was unchanged. The C context probe was within two instructions
+per lifetime (2,321 versus 2,322, rounded).
