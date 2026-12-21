@@ -53,6 +53,15 @@ class Scaling(unittest.TestCase):
         n, reason = target([point(96, 0.3), capped], [64, 96, 144, 216])
         self.assertEqual((n, reason), (120, 'bisect below capped probe'))
 
+    def test_historical_timing_beyond_cap_is_not_fit_as_a_completed_run(self):
+        rows = [point(10, .04, 1), point(20, .29, 3), point(30, .96, 25)]
+        store = {'sweeps': {'family': {'rows': rows}},
+                 'scaling_passes': {'pass': {'seconds': 0, 'cap_seconds': 3600, 'families': {}}}}
+        text = report(store)
+        self.assertIn('>10 s (historical)', text)
+        self.assertNotIn('10, 20, 30', text)
+        self.assertEqual(next_action(rows, [10, 20, 30]), (30, 'reuse Mathematica timing'))
+
     def test_budget_bounds_each_call_and_excludes_queue_time(self):
         with (patch('mathematica_scaling_run.kernel.measurement', return_value=nullcontext()),
               patch('mathematica_scaling_run.time.monotonic', side_effect=[100, 107, 200, 205])):

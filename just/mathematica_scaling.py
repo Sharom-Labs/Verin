@@ -7,6 +7,7 @@ from statistics import mean
 
 # Near enough to compare without remeasuring a stored point.
 NEAR = (0.75, 1.5)
+CALL_LIMIT = 10.0
 SIDES = ("verin", "mathematica")
 
 
@@ -17,6 +18,11 @@ def positive(value):
 def sized(name):
     # Gruntz's n is a case index, not input size.
     return not name.startswith("limit_")
+
+
+def under_cap(row):
+    """Historical sweeps allowed longer calls; don't fit those in a capped pass."""
+    return all(not positive(t) or t <= CALL_LIMIT for t in (row.get(s, {}).get('seconds') for s in SIDES))
 
 
 def samples(rows, metric):
@@ -162,13 +168,15 @@ def report(store):
         if not sized(name):
             continue
         rows = sweep["rows"]
-        time, instructions = (fit(rows, metric) for metric in ("seconds", "instructions"))
+        eligible = [r for r in rows if under_cap(r)] if store.get("scaling_passes") else rows
+        time, instructions = (fit(eligible, metric) for metric in ("seconds", "instructions"))
         risks = [f.risk for f in (time, instructions) if f is not None]
         analyses.append((min(risks, default=(3, 0)), name, time, instructions, rows))
     out = ["# Scaling against Mathematica", "",
            "Log–log least-squares slopes over the largest three checked sizes with both values. "
            "The 1 s column uses the closest completed Mathematica observation (0.75–1.5 s is near). "
-           "Unverified Verin results are not compared. Stored points may come from different runs.", "",
+           "Unverified Verin results are not compared. In a capped pass, historical values beyond the "
+           "call limit are not used as fit points. Stored points may come from different runs.", "",
            "Steeper fits already behind rank first, then future crossings nearest the fitted "
            "range (crossover size divided by its largest fitted size). These are local fits, "
            "not asymptotic complexity claims.", "",
@@ -181,7 +189,12 @@ def report(store):
         v = row.get("verin", {}).get("seconds") if row.get("check") is True else None
         size = "—" if n is None else str(n) if NEAR[0] <= m <= NEAR[1] else f"{n} (off target)"
         deadline = row.get("scaling_verin_timeout")
-        verin_time = (f">{deadline:g} s (>10× the 1 s target)" if deadline else _value(v))
+        if deadline:
+            verin_time = f">{deadline:g} s (call cap)"
+        elif store.get("scaling_passes") and positive(v) and v > CALL_LIMIT:
+            verin_time = f">{CALL_LIMIT:g} s (historical)"
+        else:
+            verin_time = _value(v)
         out.append(f"| `{name}` | {size} | {verin_time} | {_value(m)} | wall | {_fit_columns(time)} |")
         out.append(f"| | | | | instructions | {_fit_columns(instructions)} |")
     for key, run in sorted(store.get("scaling_passes", {}).items()):

@@ -10,10 +10,9 @@ import mathematica_kernel as kernel
 import mathematica_verin as verin
 from mathematica_checks import check_code
 from mathematica_matrix_sweeps import independent_check
-from mathematica_scaling import NEAR, mathematica_points, nearest, samples, sized, target
+from mathematica_scaling import CALL_LIMIT, NEAR, mathematica_points, nearest, samples, sized, target, under_cap
 from mathematica_sweeps import SCALING_SWEEPS
 
-CALL_LIMIT = 10.0
 PASS_LIMIT = 3600.0
 
 
@@ -52,7 +51,7 @@ def next_action(rows, ladder):
     near = n is not None and NEAR[0] <= points[n] <= NEAR[1]
     if near:
         row = next(r for r in rows if r['n'] == n)
-        if not (row.get('check') is True or row.get('scaling_verin_timeout')
+        if not ((row.get('check') is True and under_cap(row)) or row.get('scaling_verin_timeout')
                 or row.get('scaling_target')):
             return n, 'reuse Mathematica timing'
         stop = 'reused stored result' if row.get('check') is True else (
@@ -61,7 +60,7 @@ def next_action(rows, ladder):
         probe, stop = target(rows, ladder)
         if probe is not None:
             return probe, stop
-    if n is not None and len(samples(rows, 'seconds')) < 3:
+    if n is not None and len(samples([r for r in rows if under_cap(r)], 'seconds')) < 3:
         unused = [r['n'] for r in rows if r['n'] != n and r['n'] in points and points[r['n']] <= CALL_LIMIT
                   and not (r.get('verin') or r.get('verin_error') or r.get('scaling_target'))]
         if unused:
