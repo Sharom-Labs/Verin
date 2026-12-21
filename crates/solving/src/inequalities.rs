@@ -109,7 +109,14 @@ fn cuts(
     {
         return Ok(false);
     }
-    let difference = build::subtract(ctx, *l, *r)?;
+    let (mut left, mut right, mut test) = (*l, *r, test);
+    if let Some(comparison) = crate::magnitude::Comparison::read(ctx, left, right)?
+        && let Some((a, b)) = comparison.squares(ctx, &[])?
+    {
+        (left, right) = (a, b);
+        test = ctx.construct(function, &[left, right])?;
+    }
+    let difference = build::subtract(ctx, left, right)?;
     if matches!(ctx.view(difference)?, NodeView::Guarded { .. }) {
         return Ok(false);
     }

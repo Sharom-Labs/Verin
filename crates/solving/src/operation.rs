@@ -173,7 +173,13 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Er
             crate::function::unsolved(ctx, &input.equations, &unknowns)?,
         )?
     } else {
+        // Squaring preserves equality over the reals, not congruence.
+        // Universal preparation also changes the original form indices.
+        let lower_magnitudes = matches!((modulus, for_all), (Value::Nothing, Value::Nothing));
         let cases = if input.local.is_empty() {
+            if lower_magnitudes {
+                equations::lower_magnitudes(ctx, &mut input.forms, &input.magnitudes, &[])?;
+            }
             solver.solve(&input.forms, &unknowns, 0)?
         } else {
             let local = unknowns
@@ -186,11 +192,14 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Er
                         .map_or(*x, |(_, u)| *u)
                 })
                 .collect::<Vec<_>>();
-            let forms = input
+            let mut forms = input
                 .forms
                 .iter()
                 .map(|&f| verin_rewriting::substitute_exact(ctx, f, &input.local))
                 .collect::<Result<Vec<_>, _>>()?;
+            if lower_magnitudes {
+                equations::lower_magnitudes(ctx, &mut forms, &input.magnitudes, &input.local)?;
+            }
             solver.solve(&forms, &local, 0)?
         };
         crate::request::filter(

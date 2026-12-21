@@ -46,10 +46,45 @@ fn distinct_close_cuts_are_not_merged() {
 }
 
 #[test]
+fn real_magnitude_equation_has_both_exact_roots() {
+    use crate::engine::{SolveOptions, Truth};
+
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let declared = solve_with(ctx, "7 = abs(2*x - 3)", "x", "auto")?;
+        let residual = solve_with(ctx, "21 - 3*abs(2*x - 3) = 0", "x", "auto")?;
+        let y = parse(ctx, "y");
+        let requested = ctx.solve(
+            parse(ctx, "abs(2*y - 3) = 7"),
+            &[y],
+            SolveOptions {
+                domain: Some(vec![(y, parse(ctx, "Reals"))]),
+                ..Default::default()
+            },
+        )?;
+        for solution in [declared, residual, requested] {
+            let roots = ctx.solution_values(solution, Default::default())?;
+            assert_eq!(roots.len(), 2);
+            assert!(roots.contains(&vec![parse(ctx, "-2")]));
+            assert!(roots.contains(&vec![parse(ctx, "5")]));
+        }
+        let complex_circle = solve_with(ctx, "abs(z) = 2", "z", "auto")?;
+        assert_ne!(
+            ctx.solution_is_finite(complex_circle, Default::default())?,
+            Truth::True,
+            "the complex circle is not a pair of real roots"
+        );
+        Ok(())
+    });
+}
+
+#[test]
 fn rational_sign_cells_exclude_poles_and_preserve_closed_endpoints() {
     use crate::engine::NodeView;
 
     for (inequality, interval) in [
+        ("abs(x - 3) < 4", "Interval(-1, 7, true, true)"),
+        ("4 >= abs(x - 3)", "Interval(-1, 7, false, false)"),
         ("1/x + x^2 < 0", "Interval(-1, 0, true, true)"),
         (
             "1/(1 + 1/(x - 1)) >= 0 ∧ x >= 0 ∧ x <= 2",
@@ -92,7 +127,12 @@ fn an_everywhere_true_on_its_domain_constraint_still_excludes_the_pole() {
             parse(ctx, "Interval(-infinity, 0, true, true)"),
             parse(ctx, "Interval(0, infinity, true, true)"),
         ];
-        for input in ["1/x ∈ Reals", "1/x^2 > 0", "log(x) ∈ Complexes"] {
+        for input in [
+            "1/x ∈ Reals",
+            "1/x^2 > 0",
+            "abs(1/x) >= 0",
+            "log(x) ∈ Complexes",
+        ] {
             let result = solve_with(ctx, input, "x", "auto")?;
             let domains = ctx
                 .solution_introduced_symbols(result, Default::default())?
