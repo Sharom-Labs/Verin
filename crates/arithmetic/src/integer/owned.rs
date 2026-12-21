@@ -6,6 +6,58 @@ use super::{Integer, Representation};
 use crate::magnitude;
 
 impl Integer {
+    /// Computes `scale * self + other_scale * other` in one bounded limb
+    /// buffer. An absent scale is one. Returns `None` for a large span, so
+    /// the caller can use the ordinary cancellable multiplication kernels.
+    #[doc(hidden)]
+    pub fn try_sum_products(
+        &self,
+        scale: Option<&Integer>,
+        other_scale: &Integer,
+        other: &Integer,
+    ) -> Option<Integer> {
+        const MAX_WORDS: usize = 48;
+        let one = Self::ONE;
+        let scale = scale.unwrap_or(&one);
+        let left_negative = self.is_negative() != scale.is_negative();
+        let right_negative = other.is_negative() != other_scale.is_negative();
+        let mut a = [0];
+        let mut b = [0];
+        let mut c = [0];
+        let mut d = [0];
+        let a = self.words(&mut a);
+        let b = scale.words(&mut b);
+        let c = other.words(&mut c);
+        let d = other_scale.words(&mut d);
+        // One high word is enough to contain both carries and the sign.
+        let width = 1 + (a.len() + b.len()).max(c.len() + d.len());
+        if width > MAX_WORDS {
+            return None;
+        }
+        let mut out = vec![0; width];
+        if b == [1] {
+            out[..a.len()].copy_from_slice(a);
+        } else {
+            accumulate_product::<false>(&mut out, a, b);
+        }
+        if left_negative == right_negative {
+            accumulate_product::<false>(&mut out, c, d);
+        } else {
+            accumulate_product::<true>(&mut out, c, d);
+        }
+        // The accumulator is relative to the sign of the first product.
+        // Each partial sum is computed modulo 2^(64*width), but the spare
+        // word exposes the sign and makes the final signed sum unique.
+        let negative = out[width - 1] >> 63 != 0;
+        if negative {
+            let mut carry = true;
+            for word in &mut out {
+                (*word, carry) = (!*word).overflowing_add(u64::from(carry));
+            }
+        }
+        Some(Self::from_sign_magnitude(left_negative != negative, out))
+    }
+
     /// Multiply by `other`, reusing an owned magnitude for a one-limb factor.
     pub fn multiply_assign(&mut self, other: &Integer, run: &Run) -> Result<(), Interrupt> {
         let mut word = [0];
@@ -83,6 +135,42 @@ impl Integer {
             }
         }
         Self::from_sign_magnitude(negative, limbs)
+    }
+}
+
+/// Add or subtract a magnitude product in place, wrapping only into the
+/// spare sign word. `out` is longer than either product's maximum span.
+fn accumulate_product<const SUBTRACT: bool>(out: &mut [u64], a: &[u64], b: &[u64]) {
+    let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
+    for (i, &factor) in short.iter().enumerate() {
+        let mut carry = 0_u64;
+        let (row, tail) = out[i..].split_at_mut(long.len());
+        for (slot, &word) in row.iter_mut().zip(long) {
+            let product = u128::from(factor) * u128::from(word) + u128::from(carry);
+            if SUBTRACT {
+                let (difference, borrow) = slot.overflowing_sub(product as u64);
+                *slot = difference;
+                // A maximal high word implies a zero low word, which
+                // cannot borrow, so the carry fits in one word.
+                carry = (product >> 64) as u64 + u64::from(borrow);
+            } else {
+                let product = product + u128::from(*slot);
+                *slot = product as u64;
+                carry = (product >> 64) as u64;
+            }
+        }
+        for slot in tail {
+            if carry == 0 {
+                break;
+            }
+            let (result, next) = if SUBTRACT {
+                slot.overflowing_sub(carry)
+            } else {
+                slot.overflowing_add(carry)
+            };
+            *slot = result;
+            carry = u64::from(next);
+        }
     }
 }
 
