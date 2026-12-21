@@ -9,10 +9,16 @@ fn division_identity_modulo_primes() {
     let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(220);
-    for _ in 0..CASES {
-        for m in [modulus(SMALL_PRIME), modulus(LARGE_PRIME)] {
-            let a = generator.modular_polynomial(m, 8);
-            let b = generator.modular_polynomial(m, 4);
+    for (prime, dividend_len, divisor_len, cases) in [
+        (SMALL_PRIME, 8, 4, CASES),
+        (LARGE_PRIME, 8, 4, CASES),
+        (11, 192, 65, 3),
+        (61, 192, 65, 3),
+    ] {
+        let m = modulus(prime);
+        for _ in 0..cases {
+            let a = generator.modular_polynomial(m, dividend_len);
+            let b = generator.modular_polynomial(m, divisor_len);
             if b.is_zero() {
                 assert_eq!(
                     a.divide_with_remainder(&b, &run),
