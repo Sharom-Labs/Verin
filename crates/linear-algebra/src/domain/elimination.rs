@@ -160,6 +160,7 @@ impl<'r> Numbers<'r> {
         }
     }
 
+    #[inline]
     fn product(&self, pivot: &Gaussian, entry: &Gaussian) -> Result<Gaussian, Error> {
         if self.unit_pivot {
             Ok(entry.clone())
@@ -182,6 +183,7 @@ impl Ring for Numbers<'_> {
         Ok(())
     }
 
+    #[inline]
     fn cross(
         &mut self,
         step: &Step<'_, Gaussian>,
@@ -189,14 +191,17 @@ impl Ring for Numbers<'_> {
         left: &Gaussian,
         above: &Gaussian,
     ) -> Result<Gaussian, Error> {
-        let top = self
-            .product(step.pivot, entry)?
-            .subtract(&left.multiply(above, self.run)?);
+        let top = if self.unit_pivot {
+            entry.subtract(&left.multiply(above, self.run)?)
+        } else {
+            step.pivot.multiply_subtract(entry, left, above, self.run)?
+        };
         self.divisor
             .divide_exact(top, self.run)?
             .ok_or_else(not_exact)
     }
 
+    #[inline]
     fn rescale(&mut self, step: &Step<'_, Gaussian>, entry: &Gaussian) -> Result<Gaussian, Error> {
         let top = self.product(step.pivot, entry)?;
         self.divisor
@@ -344,6 +349,7 @@ pub(crate) fn eliminate<R: Ring>(
 /// `target ← (pivot·target − target[at]·pivot_row) / previous`, on the
 /// tails of two rows from the same column; `at` is the pivot's column in
 /// them.
+#[inline]
 fn update_row<R: Ring>(
     ring: &mut R,
     step: &Step<'_, R::Value>,
