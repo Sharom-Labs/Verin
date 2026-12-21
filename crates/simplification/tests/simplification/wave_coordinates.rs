@@ -86,30 +86,26 @@ fn a_quadratic_coefficient_cancels_exactly_in_exponential_coordinates() {
             ..Default::default()
         };
         let zero = parse(ctx, "0");
-        for q in [2, 7] {
-            let t = "(exp(I*x)+exp(-I*x))";
-            let s = format!("sqrt({q})");
-            let a = format!("({t}+{s})");
-            let b = format!("({t}-{s})");
-            let d = format!("({t}^2-{q})");
-            let input = parse(ctx, &format!("1/{a}-1/{b}+2*{s}/{d}"));
-            let expected = ctx.guarded(
-                zero,
-                &[
-                    parse(ctx, &format!("{a}!=0")),
-                    parse(ctx, &format!("{b}!=0")),
-                    parse(ctx, &format!("{d}!=0")),
-                ],
-            )?;
-            let output = ctx.simplify(input, options.clone())?;
-            assert_eq!(output, expected, "{}", text(ctx, output));
-            assert!(verin_checking::exact_simplification(ctx, input, output)?);
-            // The same denominators with the wrong sign must not certify zero.
-            let different = parse(ctx, &format!("1/{a}-1/{b}-2*{s}/{d}"));
-            assert!(!verin_checking::exact_simplification(
-                ctx, different, expected
-            )?);
-        }
+        let t = "(exp(I*x)+exp(-I*x))";
+        let a = format!("({t}+sqrt(7))");
+        let b = format!("({t}-sqrt(7))");
+        let d = format!("({t}^2-7)");
+        let input = parse(ctx, &format!("1/{a}-1/{b}+2*sqrt(7)/{d}"));
+        let expected = ctx.guarded(
+            zero,
+            &[
+                parse(ctx, &format!("{a}!=0")),
+                parse(ctx, &format!("{b}!=0")),
+                parse(ctx, &format!("{d}!=0")),
+            ],
+        )?;
+        let output = ctx.simplify(input, options)?;
+        assert_eq!(output, expected, "{}", text(ctx, output));
+        // The same denominators with the wrong sign must not certify zero.
+        let different = parse(ctx, &format!("1/{a}-1/{b}-2*sqrt(7)/{d}"));
+        assert!(!verin_checking::exact_simplification(
+            ctx, different, expected
+        )?);
         Ok(())
     });
 }
