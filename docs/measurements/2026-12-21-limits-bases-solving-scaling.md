@@ -83,6 +83,16 @@ projection is square-free. They then check every root index and its
 corresponding lifted tuple. This verifies the complete solution set
 without converting the two engines' different orders of non-real roots.
 
+Before caching irreducibility across root constructions, a prototype
+completed projection size 210 in 6.478 s versus the stored 1.154 s,
+and quadratic size 140 in 7.332 s versus 0.692 s. Both controls hit
+the process cap. The prototype still hit the cap at quadratic size 210
+(Mathematica 1.68 s in that run). The largest checked three-point fits
+were 5.85/1.88 elapsed and 6.09/1.92 instructions for projection
+(93, 140, 210), and 2.46/1.94 elapsed and 2.56/1.73 instructions for
+quadratic fibres (27, 93, 140). These fits include the prototype's
+high-degree slowdown; they are not fits for the final cache change.
+
 ## Other sized checks in the area
 
 - The independent-circle ladder already has a stored Mathematica anchor
