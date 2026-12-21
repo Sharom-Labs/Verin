@@ -26,7 +26,7 @@ noncomputable section
 namespace verin_checking
 
 /-- [verin_polynomials::multivariate::rational::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::variable_count]:
-    Source: 'crates/polynomials/src/multivariate/rational.rs', lines 60:4-60:41
+    Source: 'crates/polynomials/src/multivariate/rational.rs'
     Name pattern: [verin_polynomials::multivariate::rational::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::variable_count]
     Visibility: public -/
 @[rust_fun
@@ -40,7 +40,7 @@ def
   ok self.variable_count
 
 /-- [verin_polynomials::multivariate::rational::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::terms]:
-    Source: 'crates/polynomials/src/multivariate/rational.rs', lines 69:4-69:50
+    Source: 'crates/polynomials/src/multivariate/rational.rs'
     Name pattern: [verin_polynomials::multivariate::rational::{verin_polynomials::multivariate::rational::MultivariateRationalPolynomial}::terms]
     Visibility: public -/
 @[rust_fun
@@ -55,7 +55,7 @@ def
   ok (alloc.vec.Vec.deref self.terms)
 
 /-- Trait implementation: [verin_polynomials::univariate::modular::{impl core::clone::Clone for verin_polynomials::univariate::modular::ModularPolynomial}]
-    Source: 'crates/polynomials/src/univariate/modular/mod.rs', lines 19:9-19:14
+    Source: 'crates/polynomials/src/univariate/modular/mod.rs'
     Name pattern: [core::clone::Clone<verin_polynomials::univariate::modular::ModularPolynomial>] -/
 @[reducible, rust_trait_impl
   "core::clone::Clone<verin_polynomials::univariate::modular::ModularPolynomial>"]
@@ -67,7 +67,7 @@ def verin_polynomials.univariate.modular.ModularPolynomial.Insts.CoreCloneClone
 }
 
 /-- [verin_polynomials::univariate::modular::{verin_polynomials::univariate::modular::ModularPolynomial}::modulus]:
-    Source: 'crates/polynomials/src/univariate/modular/mod.rs', lines 97:4-97:36
+    Source: 'crates/polynomials/src/univariate/modular/mod.rs'
     Name pattern: [verin_polynomials::univariate::modular::{verin_polynomials::univariate::modular::ModularPolynomial}::modulus]
     Visibility: public -/
 @[rust_fun
@@ -79,7 +79,7 @@ def verin_polynomials.univariate.modular.ModularPolynomial.impl.modulus
   ok self.modulus
 
 /-- [verin_polynomials::univariate::modular::{verin_polynomials::univariate::modular::ModularPolynomial}::coefficients]:
-    Source: 'crates/polynomials/src/univariate/modular/mod.rs', lines 102:4-102:40
+    Source: 'crates/polynomials/src/univariate/modular/mod.rs'
     Name pattern: [verin_polynomials::univariate::modular::{verin_polynomials::univariate::modular::ModularPolynomial}::coefficients]
     Visibility: public -/
 @[rust_fun
@@ -91,14 +91,14 @@ def verin_polynomials.univariate.modular.ModularPolynomial.impl.coefficients
   ok (alloc.vec.Vec.deref self.coefficients)
 
 /-- [verin_checking::core::gaussian::Gaussian]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 13:0-16:1
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 structure core.gaussian.Gaussian where
   real : verin_arithmetic.rational.Rational
   imaginary : verin_arithmetic.rational.Rational
 
 /-- Trait declaration: [verin_checking::core::reading::ReadingAlgebra]
-    Source: 'crates/checking/src/core/reading.rs', lines 15:0-23:1 -/
+    Source: 'crates/checking/src/core/reading.rs' -/
 structure core.reading.ReadingAlgebra (Self : Type _) (P : Type _) where
   constant : Self → core.gaussian.Gaussian → Result P
   «variable» : Self → Std.Usize → Result (Option P)
@@ -112,13 +112,13 @@ structure core.reading.ReadingAlgebra (Self : Type _) (P : Type _) where
     (core.result.Result (Option P) verin_arithmetic.error.ArithmeticError)
 
 /-- Trait declaration: [verin_checking::core::algebra::CertificateAlgebra]
-    Source: 'crates/checking/src/core/algebra.rs', lines 11:0-13:1 -/
+    Source: 'crates/checking/src/core/algebra.rs' -/
 structure core.algebra.CertificateAlgebra (Self : Type _) (P : Type _) where
   readingReadingAlgebraInst : core.reading.ReadingAlgebra Self P
   equal : Self → P → P → Result Bool
 
 /-- [verin_checking::core::algebra::degree]: loop body 0:
-    Source: 'crates/checking/src/core/algebra.rs', lines 19:4-24:5 -/
+    Source: 'crates/checking/src/core/algebra.rs' -/
 @[rust_loop_body]
 def core.algebra.degree_loop.body
   (orders : Slice Std.U64) (d : Std.U64) (i : Std.Usize) :
@@ -136,7 +136,7 @@ def core.algebra.degree_loop.body
   else ok (done d)
 
 /-- [verin_checking::core::algebra::degree]: loop 0:
-    Source: 'crates/checking/src/core/algebra.rs', lines 19:4-24:5 -/
+    Source: 'crates/checking/src/core/algebra.rs' -/
 @[rust_loop]
 def core.algebra.degree_loop
   (orders : Slice Std.U64) (d : Std.U64) (i : Std.Usize) : Result Std.U64 := do
@@ -145,13 +145,13 @@ def core.algebra.degree_loop
     (d, i)
 
 /-- [verin_checking::core::algebra::degree]:
-    Source: 'crates/checking/src/core/algebra.rs', lines 16:0-26:1 -/
+    Source: 'crates/checking/src/core/algebra.rs' -/
 @[reducible]
 def core.algebra.degree (orders : Slice Std.U64) : Result Std.U64 := do
   core.algebra.degree_loop orders 0#u64 0#usize
 
 /-- [verin_checking::core::algebra::degree_certificate]:
-    Source: 'crates/checking/src/core/algebra.rs', lines 30:0-36:1 -/
+    Source: 'crates/checking/src/core/algebra.rs' -/
 def core.algebra.degree_certificate
   (orders : Slice Std.U64) (witness : Option Std.U64) (claimed : Std.U64) :
   Result Bool
@@ -165,7 +165,7 @@ def core.algebra.degree_certificate
     else ok false
 
 /-- [verin_checking::core::algebra::Cofactors]
-    Source: 'crates/checking/src/core/algebra.rs', lines 38:0-44:1 -/
+    Source: 'crates/checking/src/core/algebra.rs' -/
 structure core.algebra.Cofactors (P : Type _) where
   a : P
   b : P
@@ -174,7 +174,7 @@ structure core.algebra.Cofactors (P : Type _) where
   b_cofactor : P
 
 /-- [verin_checking::core::algebra::gcd_cofactors]:
-    Source: 'crates/checking/src/core/algebra.rs', lines 48:0-74:1 -/
+    Source: 'crates/checking/src/core/algebra.rs' -/
 def core.algebra.gcd_cofactors
   {P : Type _} {A : Type _} (CertificateAlgebraInst :
   core.algebra.CertificateAlgebra A P) (algebra : A)
@@ -263,7 +263,7 @@ def core.algebra.gcd_cofactors
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::algebra::Pseudo]
-    Source: 'crates/checking/src/core/algebra.rs', lines 76:0-86:1 -/
+    Source: 'crates/checking/src/core/algebra.rs' -/
 structure core.algebra.Pseudo (P : Type _) where
   dividend : P
   divisor : P
@@ -275,7 +275,7 @@ structure core.algebra.Pseudo (P : Type _) where
   remainder_degree : Option Std.U64
 
 /-- [verin_checking::core::algebra::pseudo_division]:
-    Source: 'crates/checking/src/core/algebra.rs', lines 90:0-116:1 -/
+    Source: 'crates/checking/src/core/algebra.rs' -/
 def core.algebra.pseudo_division
   {P : Type _} {A : Type _} (CertificateAlgebraInst :
   core.algebra.CertificateAlgebra A P) (algebra : A)
@@ -410,7 +410,7 @@ def core.algebra.pseudo_division
               verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::algebra::short_pseudo]:
-    Source: 'crates/checking/src/core/algebra.rs', lines 120:0-127:1 -/
+    Source: 'crates/checking/src/core/algebra.rs' -/
 def core.algebra.short_pseudo
   {P : Type _} {A : Type _} (CertificateAlgebraInst :
   core.algebra.CertificateAlgebra A P) (algebra : A) (dividend : P)
@@ -425,7 +425,7 @@ def core.algebra.short_pseudo
   else ok false
 
 /-- [verin_checking::core::identity::GaussianPolynomial]
-    Source: 'crates/checking/src/core/identity.rs', lines 12:0-15:1
+    Source: 'crates/checking/src/core/identity.rs'
     Visibility: public -/
 structure core.identity.GaussianPolynomial where
   real : verin_polynomials.multivariate.rational.MultivariateRationalPolynomial
@@ -433,13 +433,13 @@ structure core.identity.GaussianPolynomial where
     verin_polynomials.multivariate.rational.MultivariateRationalPolynomial
 
 /-- [verin_checking::core::bareiss::Square]
-    Source: 'crates/checking/src/core/bareiss.rs', lines 11:0-14:1 -/
+    Source: 'crates/checking/src/core/bareiss.rs' -/
 structure core.bareiss.Square where
   size : Std.Usize
   entries : alloc.vec.Vec core.identity.GaussianPolynomial
 
 /-- [verin_checking::core::bareiss::{verin_checking::core::bareiss::Square}::at]:
-    Source: 'crates/checking/src/core/bareiss.rs', lines 17:4-19:5 -/
+    Source: 'crates/checking/src/core/bareiss.rs' -/
 def core.bareiss.Square.at
   (self : core.bareiss.Square) (i : Std.Usize) (j : Std.Usize) :
   Result core.identity.GaussianPolynomial
@@ -450,13 +450,13 @@ def core.bareiss.Square.at
     core.identity.GaussianPolynomial) self.entries i2
 
 /-- [verin_checking::core::bareiss::Signed]
-    Source: 'crates/checking/src/core/bareiss.rs', lines 22:0-25:1 -/
+    Source: 'crates/checking/src/core/bareiss.rs' -/
 structure core.bareiss.Signed where
   magnitude : core.identity.GaussianPolynomial
   negative : Bool
 
 /-- [verin_checking::core::identity::{verin_checking::core::identity::GaussianPolynomial}::is_zero]:
-    Source: 'crates/checking/src/core/identity.rs', lines 43:4-45:5
+    Source: 'crates/checking/src/core/identity.rs'
     Visibility: public -/
 def core.identity.GaussianPolynomial.is_zero
   (self : core.identity.GaussianPolynomial) : Result Bool := do
@@ -470,7 +470,7 @@ def core.identity.GaussianPolynomial.is_zero
   else ok false
 
 /-- [verin_checking::core::bareiss::pivot]: loop body 0:
-    Source: 'crates/checking/src/core/bareiss.rs', lines 30:4-37:1 -/
+    Source: 'crates/checking/src/core/bareiss.rs' -/
 @[rust_loop_body]
 def core.bareiss.pivot_loop.body
   (a : core.bareiss.Square) (i : Std.Usize) :
@@ -487,7 +487,7 @@ def core.bareiss.pivot_loop.body
   else ok (done i)
 
 /-- [verin_checking::core::bareiss::pivot]: loop 0:
-    Source: 'crates/checking/src/core/bareiss.rs', lines 30:4-37:1 -/
+    Source: 'crates/checking/src/core/bareiss.rs' -/
 @[rust_loop]
 def core.bareiss.pivot_loop
   (a : core.bareiss.Square) (i : Std.Usize) : Result Std.Usize := do
@@ -496,13 +496,13 @@ def core.bareiss.pivot_loop
     i
 
 /-- [verin_checking::core::bareiss::pivot]:
-    Source: 'crates/checking/src/core/bareiss.rs', lines 28:0-37:1 -/
+    Source: 'crates/checking/src/core/bareiss.rs' -/
 @[reducible]
 def core.bareiss.pivot (a : core.bareiss.Square) : Result Std.Usize := do
   core.bareiss.pivot_loop a 0#usize
 
 /-- [verin_checking::core::identity::{verin_checking::core::identity::GaussianPolynomial}::over_real]:
-    Source: 'crates/checking/src/core/identity.rs', lines 87:4-95:5 -/
+    Source: 'crates/checking/src/core/identity.rs' -/
 def core.identity.GaussianPolynomial.over_real
   (self : core.identity.GaussianPolynomial)
   (divisor :
@@ -542,7 +542,7 @@ def core.identity.GaussianPolynomial.over_real
         verin_polynomials.error.PolynomialError) residual
 
 /-- [verin_checking::core::identity::budget]:
-    Source: 'crates/checking/src/core/identity.rs', lines 24:0-31:1 -/
+    Source: 'crates/checking/src/core/identity.rs' -/
 def core.identity.budget
   (a : verin_polynomials.multivariate.rational.MultivariateRationalPolynomial)
   (b : verin_polynomials.multivariate.rational.MultivariateRationalPolynomial)
@@ -573,7 +573,7 @@ def core.identity.budget
       else ok (core.result.Result.Ok ())
 
 /-- [verin_checking::core::identity::times]:
-    Source: 'crates/checking/src/core/identity.rs', lines 33:0-40:1 -/
+    Source: 'crates/checking/src/core/identity.rs' -/
 def core.identity.times
   (a : verin_polynomials.multivariate.rational.MultivariateRationalPolynomial)
   (b : verin_polynomials.multivariate.rational.MultivariateRationalPolynomial)
@@ -611,7 +611,7 @@ def core.identity.times
       (core.convert.FromSame verin_polynomials.error.PolynomialError) residual
 
 /-- [verin_checking::core::identity::{verin_checking::core::identity::GaussianPolynomial}::divide_exact]:
-    Source: 'crates/checking/src/core/identity.rs', lines 99:4-115:5
+    Source: 'crates/checking/src/core/identity.rs'
     Visibility: public -/
 def core.identity.GaussianPolynomial.divide_exact
   (self : core.identity.GaussianPolynomial)
@@ -707,7 +707,7 @@ def core.identity.GaussianPolynomial.divide_exact
         verin_polynomials.error.PolynomialError) residual
 
 /-- [verin_checking::core::identity::{verin_checking::core::identity::GaussianPolynomial}::multiply]:
-    Source: 'crates/checking/src/core/identity.rs', lines 69:4-84:5
+    Source: 'crates/checking/src/core/identity.rs'
     Visibility: public -/
 def core.identity.GaussianPolynomial.multiply
   (self : core.identity.GaussianPolynomial)
@@ -832,7 +832,7 @@ def core.identity.GaussianPolynomial.multiply
       verin_polynomials.error.PolynomialError) residual
 
 /-- [verin_checking::core::identity::{verin_checking::core::identity::GaussianPolynomial}::subtract]:
-    Source: 'crates/checking/src/core/identity.rs', lines 54:4-59:5
+    Source: 'crates/checking/src/core/identity.rs'
     Visibility: public -/
 def core.identity.GaussianPolynomial.subtract
   (self : core.identity.GaussianPolynomial)
@@ -863,7 +863,7 @@ def core.identity.GaussianPolynomial.subtract
       verin_polynomials.error.PolynomialError) residual
 
 /-- [verin_checking::core::bareiss::entry]:
-    Source: 'crates/checking/src/core/bareiss.rs', lines 39:0-57:1 -/
+    Source: 'crates/checking/src/core/bareiss.rs' -/
 def core.bareiss.entry
   (a : core.bareiss.Square) (row : Std.Usize) (i : Std.Usize) (j : Std.Usize)
   (previous : Option core.identity.GaussianPolynomial)
@@ -908,7 +908,7 @@ def core.bareiss.entry
       verin_polynomials.error.PolynomialError) residual
 
 /-- [verin_checking::core::bareiss::trailing]: loop body 0:
-    Source: 'crates/checking/src/core/bareiss.rs', lines 64:4-69:1 -/
+    Source: 'crates/checking/src/core/bareiss.rs' -/
 @[rust_loop_body]
 def core.bareiss.trailing_loop.body
   (i : Std.Usize) (v : alloc.vec.Vec core.identity.GaussianPolynomial)
@@ -942,7 +942,7 @@ def core.bareiss.trailing_loop.body
   else ok (done (core.result.Result.Ok { size, entries }))
 
 /-- [verin_checking::core::bareiss::trailing]: loop 0:
-    Source: 'crates/checking/src/core/bareiss.rs', lines 64:4-69:1 -/
+    Source: 'crates/checking/src/core/bareiss.rs' -/
 @[rust_loop]
 def core.bareiss.trailing_loop
   (i : Std.Usize) (v : alloc.vec.Vec core.identity.GaussianPolynomial)
@@ -958,7 +958,7 @@ def core.bareiss.trailing_loop
     (entries, k)
 
 /-- [verin_checking::core::bareiss::trailing]:
-    Source: 'crates/checking/src/core/bareiss.rs', lines 59:0-69:1 -/
+    Source: 'crates/checking/src/core/bareiss.rs' -/
 def core.bareiss.trailing
   (a : core.bareiss.Square) (row : Std.Usize)
   (previous : Option core.identity.GaussianPolynomial)
@@ -974,7 +974,7 @@ def core.bareiss.trailing
     entries 0#usize
 
 /-- [verin_checking::core::identity::{impl core::clone::Clone for verin_checking::core::identity::GaussianPolynomial}::clone]:
-    Source: 'crates/checking/src/core/identity.rs', lines 11:9-11:14
+    Source: 'crates/checking/src/core/identity.rs'
     Visibility: public -/
 def core.identity.GaussianPolynomial.Insts.CoreCloneClone.clone
   (self : core.identity.GaussianPolynomial) :
@@ -989,7 +989,7 @@ def core.identity.GaussianPolynomial.Insts.CoreCloneClone.clone
   ok { real := mrp, imaginary := mrp1 }
 
 /-- [verin_checking::core::bareiss::eliminate]:
-    Source: 'crates/checking/src/core/bareiss.rs', lines 71:0-95:1 -/
+    Source: 'crates/checking/src/core/bareiss.rs' -/
 def core.bareiss.eliminate
   (a : core.bareiss.Square)
   (previous : Option core.identity.GaussianPolynomial)
@@ -1036,7 +1036,7 @@ def core.bareiss.eliminate
 partial_fixpoint
 
 /-- [verin_checking::core::bareiss::determinant]:
-    Source: 'crates/checking/src/core/bareiss.rs', lines 99:0-110:1 -/
+    Source: 'crates/checking/src/core/bareiss.rs' -/
 def core.bareiss.determinant
   (a : core.bareiss.Square) (one : core.identity.GaussianPolynomial)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -1069,7 +1069,7 @@ def core.bareiss.determinant
             verin_polynomials.error.PolynomialError) residual
 
 /-- [verin_checking::core::bareiss::coefficient]:
-    Source: 'crates/checking/src/core/bareiss.rs', lines 112:0-118:1 -/
+    Source: 'crates/checking/src/core/bareiss.rs' -/
 def core.bareiss.coefficient
   (p : Slice core.identity.GaussianPolynomial) (shift : Std.Usize)
   (col : Std.Usize) (zero : core.identity.GaussianPolynomial) :
@@ -1089,7 +1089,7 @@ def core.bareiss.coefficient
   else ok zero
 
 /-- [verin_checking::core::bareiss::sylvester]: loop body 0:
-    Source: 'crates/checking/src/core/bareiss.rs', lines 154:4-169:5 -/
+    Source: 'crates/checking/src/core/bareiss.rs' -/
 @[rust_loop_body]
 def core.bareiss.sylvester_loop0.body
   (f : Slice core.identity.GaussianPolynomial)
@@ -1126,7 +1126,7 @@ def core.bareiss.sylvester_loop0.body
   else ok (done entries)
 
 /-- [verin_checking::core::bareiss::sylvester]: loop 0:
-    Source: 'crates/checking/src/core/bareiss.rs', lines 154:4-169:5 -/
+    Source: 'crates/checking/src/core/bareiss.rs' -/
 @[rust_loop]
 def core.bareiss.sylvester_loop0
   (f : Slice core.identity.GaussianPolynomial)
@@ -1142,7 +1142,7 @@ def core.bareiss.sylvester_loop0
     (entries, k)
 
 /-- [verin_checking::core::bareiss::sylvester]: loop body 1:
-    Source: 'crates/checking/src/core/bareiss.rs', lines 154:4-169:5 -/
+    Source: 'crates/checking/src/core/bareiss.rs' -/
 @[rust_loop_body]
 def core.bareiss.sylvester_loop1.body
   (f : Slice core.identity.GaussianPolynomial)
@@ -1179,7 +1179,7 @@ def core.bareiss.sylvester_loop1.body
   else ok (done entries)
 
 /-- [verin_checking::core::bareiss::sylvester]: loop 1:
-    Source: 'crates/checking/src/core/bareiss.rs', lines 154:4-169:5 -/
+    Source: 'crates/checking/src/core/bareiss.rs' -/
 @[rust_loop]
 def core.bareiss.sylvester_loop1
   (f : Slice core.identity.GaussianPolynomial)
@@ -1195,7 +1195,7 @@ def core.bareiss.sylvester_loop1
     (entries, k)
 
 /-- [verin_checking::core::bareiss::sylvester]:
-    Source: 'crates/checking/src/core/bareiss.rs', lines 122:0-171:1 -/
+    Source: 'crates/checking/src/core/bareiss.rs' -/
 def core.bareiss.sylvester
   (f : Slice core.identity.GaussianPolynomial)
   (g : Slice core.identity.GaussianPolynomial) (j : Std.Usize)
@@ -1294,7 +1294,7 @@ def core.bareiss.sylvester
                       run
 
 /-- [verin_checking::core::bareiss::discriminant_value]:
-    Source: 'crates/checking/src/core/bareiss.rs', lines 174:0-193:1 -/
+    Source: 'crates/checking/src/core/bareiss.rs' -/
 def core.bareiss.discriminant_value
   (resultant : core.bareiss.Signed)
   (leading : core.identity.GaussianPolynomial) (degree : Std.Usize)
@@ -1330,7 +1330,7 @@ def core.bareiss.discriminant_value
           verin_polynomials.error.PolynomialError) residual
 
 /-- [verin_checking::core::claim::checked]:
-    Source: 'crates/checking/src/core/claim.rs', lines 17:0-23:1 -/
+    Source: 'crates/checking/src/core/claim.rs' -/
 def core.claim.checked
   {T : Type _}
   (x : core.result.Result T verin_polynomials.error.PolynomialError) :
@@ -1366,12 +1366,12 @@ def core.claim.checked
         (verin_arithmetic.error.ArithmeticError.Interrupted i))
 
 /-- [verin_checking::core::claim::Ring]
-    Source: 'crates/checking/src/core/claim.rs', lines 25:0-25:41 -/
+    Source: 'crates/checking/src/core/claim.rs' -/
 @[reducible]
 def core.claim.Ring := Std.Usize
 
 /-- [verin_checking::core::identity::{verin_checking::core::identity::GaussianPolynomial}::positive_power]: loop body 0:
-    Source: 'crates/checking/src/core/identity.rs', lines 123:8-128:5
+    Source: 'crates/checking/src/core/identity.rs'
     Visibility: public -/
 @[rust_loop_body]
 def core.identity.GaussianPolynomial.positive_power_loop.body
@@ -1399,7 +1399,7 @@ def core.identity.GaussianPolynomial.positive_power_loop.body
   else ok (done (core.result.Result.Ok result))
 
 /-- [verin_checking::core::identity::{verin_checking::core::identity::GaussianPolynomial}::positive_power]: loop 0:
-    Source: 'crates/checking/src/core/identity.rs', lines 123:8-128:5
+    Source: 'crates/checking/src/core/identity.rs'
     Visibility: public -/
 @[rust_loop]
 def core.identity.GaussianPolynomial.positive_power_loop
@@ -1416,7 +1416,7 @@ def core.identity.GaussianPolynomial.positive_power_loop
     (result, i)
 
 /-- [verin_checking::core::identity::{verin_checking::core::identity::GaussianPolynomial}::positive_power]:
-    Source: 'crates/checking/src/core/identity.rs', lines 117:4-128:5
+    Source: 'crates/checking/src/core/identity.rs'
     Visibility: public -/
 def core.identity.GaussianPolynomial.positive_power
   (self : core.identity.GaussianPolynomial) (n : Std.U64)
@@ -1440,7 +1440,7 @@ def core.identity.GaussianPolynomial.positive_power
         1#u64
 
 /-- [verin_checking::core::gaussian::{verin_checking::core::gaussian::Gaussian}::ONE]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 37:4-40:6
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 @[global_simps, irreducible]
 def core.gaussian.Gaussian.ONE : Result core.gaussian.Gaussian := do
@@ -1449,7 +1449,7 @@ def core.gaussian.Gaussian.ONE : Result core.gaussian.Gaussian := do
   ok { real := r, imaginary := r1 }
 
 /-- [verin_checking::core::claim::{impl verin_checking::core::reading::ReadingAlgebra<verin_checking::core::identity::GaussianPolynomial> for verin_checking::core::claim::Ring}::constant]:
-    Source: 'crates/checking/src/core/claim.rs', lines 28:4-33:5 -/
+    Source: 'crates/checking/src/core/claim.rs' -/
 def
   core.claim.Ring.Insts.Verin_checkingCoreReadingReadingAlgebraGaussianPolynomial.constant
   (self : core.claim.Ring) (g : core.gaussian.Gaussian) :
@@ -1466,7 +1466,7 @@ def
   ok { real := mrp, imaginary := mrp1 }
 
 /-- [verin_checking::core::claim::{impl verin_checking::core::reading::ReadingAlgebra<verin_checking::core::identity::GaussianPolynomial> for verin_checking::core::claim::Ring}::natural_power]:
-    Source: 'crates/checking/src/core/claim.rs', lines 63:4-68:5 -/
+    Source: 'crates/checking/src/core/claim.rs' -/
 def
   core.claim.Ring.Insts.Verin_checkingCoreReadingReadingAlgebraGaussianPolynomial.natural_power
   (self : core.claim.Ring) (a : core.identity.GaussianPolynomial) (n : Std.U64)
@@ -1494,7 +1494,7 @@ def
         verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::claim::{impl verin_checking::core::reading::ReadingAlgebra<verin_checking::core::identity::GaussianPolynomial> for verin_checking::core::claim::Ring}::product]:
-    Source: 'crates/checking/src/core/claim.rs', lines 59:4-61:5 -/
+    Source: 'crates/checking/src/core/claim.rs' -/
 def
   core.claim.Ring.Insts.Verin_checkingCoreReadingReadingAlgebraGaussianPolynomial.product
   (self : core.claim.Ring) (a : core.identity.GaussianPolynomial)
@@ -1514,7 +1514,7 @@ def
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::identity::{verin_checking::core::identity::GaussianPolynomial}::add]:
-    Source: 'crates/checking/src/core/identity.rs', lines 47:4-52:5
+    Source: 'crates/checking/src/core/identity.rs'
     Visibility: public -/
 def core.identity.GaussianPolynomial.add
   (self : core.identity.GaussianPolynomial)
@@ -1545,7 +1545,7 @@ def core.identity.GaussianPolynomial.add
       verin_polynomials.error.PolynomialError) residual
 
 /-- [verin_checking::core::claim::{impl verin_checking::core::reading::ReadingAlgebra<verin_checking::core::identity::GaussianPolynomial> for verin_checking::core::claim::Ring}::sum]:
-    Source: 'crates/checking/src/core/claim.rs', lines 55:4-57:5 -/
+    Source: 'crates/checking/src/core/claim.rs' -/
 def
   core.claim.Ring.Insts.Verin_checkingCoreReadingReadingAlgebraGaussianPolynomial.sum
   (self : core.claim.Ring) (a : core.identity.GaussianPolynomial)
@@ -1557,7 +1557,7 @@ def
   core.claim.checked r
 
 /-- [verin_checking::core::claim::{impl verin_checking::core::reading::ReadingAlgebra<verin_checking::core::identity::GaussianPolynomial> for verin_checking::core::claim::Ring}::one_polynomial]:
-    Source: 'crates/checking/src/core/claim.rs', lines 51:4-53:5 -/
+    Source: 'crates/checking/src/core/claim.rs' -/
 def
   core.claim.Ring.Insts.Verin_checkingCoreReadingReadingAlgebraGaussianPolynomial.one_polynomial
   (self : core.claim.Ring) (gp : core.identity.GaussianPolynomial) :
@@ -1566,7 +1566,7 @@ def
   ok false
 
 /-- [verin_checking::core::claim::{impl verin_checking::core::reading::ReadingAlgebra<verin_checking::core::identity::GaussianPolynomial> for verin_checking::core::claim::Ring}::zero_polynomial]:
-    Source: 'crates/checking/src/core/claim.rs', lines 45:4-47:5 -/
+    Source: 'crates/checking/src/core/claim.rs' -/
 def
   core.claim.Ring.Insts.Verin_checkingCoreReadingReadingAlgebraGaussianPolynomial.zero_polynomial
   (self : core.claim.Ring) (p : core.identity.GaussianPolynomial) :
@@ -1575,7 +1575,7 @@ def
   core.identity.GaussianPolynomial.is_zero p
 
 /-- [verin_checking::core::claim::{impl verin_checking::core::reading::ReadingAlgebra<verin_checking::core::identity::GaussianPolynomial> for verin_checking::core::claim::Ring}::variable]:
-    Source: 'crates/checking/src/core/claim.rs', lines 35:4-43:5 -/
+    Source: 'crates/checking/src/core/claim.rs' -/
 def
   core.claim.Ring.Insts.Verin_checkingCoreReadingReadingAlgebraGaussianPolynomial.variable
   (self : core.claim.Ring) (i : Std.Usize) :
@@ -1596,7 +1596,7 @@ def
     ok (some { real, imaginary := mrp })
 
 /-- Trait implementation: [verin_checking::core::claim::{impl verin_checking::core::reading::ReadingAlgebra<verin_checking::core::identity::GaussianPolynomial> for verin_checking::core::claim::Ring}]
-    Source: 'crates/checking/src/core/claim.rs', lines 27:0-69:1 -/
+    Source: 'crates/checking/src/core/claim.rs' -/
 @[reducible]
 def
   core.claim.Ring.Insts.Verin_checkingCoreReadingReadingAlgebraGaussianPolynomial
@@ -1619,7 +1619,7 @@ def
 }
 
 /-- [verin_checking::core::closed::Comparison]
-    Source: 'crates/checking/src/core/closed.rs', lines 13:0-18:1
+    Source: 'crates/checking/src/core/closed.rs'
     Visibility: public -/
 @[discriminant isize]
 inductive core.closed.Comparison where
@@ -1629,7 +1629,7 @@ inductive core.closed.Comparison where
 | LessEqual : core.closed.Comparison
 
 /-- [verin_checking::core::closed::Op]
-    Source: 'crates/checking/src/core/closed.rs', lines 20:0-26:1
+    Source: 'crates/checking/src/core/closed.rs'
     Visibility: public -/
 @[discriminant isize]
 inductive core.closed.Op where
@@ -1639,7 +1639,7 @@ inductive core.closed.Op where
 | Compare : core.closed.Comparison → Bool → core.closed.Op
 
 /-- [verin_checking::core::closed::ClosedKind]
-    Source: 'crates/checking/src/core/closed.rs', lines 28:0-35:1
+    Source: 'crates/checking/src/core/closed.rs'
     Visibility: public -/
 @[discriminant isize]
 inductive core.closed.ClosedKind where
@@ -1659,7 +1659,7 @@ inductive core.closed.ClosedKind where
   core.closed.ClosedKind
 
 /-- [verin_checking::core::claim::Subject]
-    Source: 'crates/checking/src/core/claim.rs', lines 73:0-76:1 -/
+    Source: 'crates/checking/src/core/claim.rs' -/
 @[discriminant isize]
 inductive core.claim.Subject where
 | Value : core.closed.ClosedKind → core.claim.Subject
@@ -1670,7 +1670,7 @@ inductive core.claim.Subject where
   core.claim.Subject
 
 /-- [verin_checking::core::claim::contains]:
-    Source: 'crates/checking/src/core/claim.rs', lines 78:0-84:1 -/
+    Source: 'crates/checking/src/core/claim.rs' -/
 def core.claim.contains
   (e : core.closed.ClosedKind) (i : Std.Usize) : Result Bool := do
   match e with
@@ -1687,7 +1687,7 @@ def core.claim.contains
 partial_fixpoint
 
 /-- [verin_checking::core::claim::covered]:
-    Source: 'crates/checking/src/core/claim.rs', lines 86:0-93:1 -/
+    Source: 'crates/checking/src/core/claim.rs' -/
 def core.claim.covered
   (e : core.closed.ClosedKind) («by» : core.closed.ClosedKind) :
   Result Bool
@@ -1706,7 +1706,7 @@ def core.claim.covered
 partial_fixpoint
 
 /-- [verin_checking::core::claim::value]:
-    Source: 'crates/checking/src/core/claim.rs', lines 95:0-100:1 -/
+    Source: 'crates/checking/src/core/claim.rs' -/
 def core.claim.value
   (s : core.claim.Subject) : Result core.closed.ClosedKind := do
   match s with
@@ -1715,7 +1715,7 @@ def core.claim.value
 partial_fixpoint
 
 /-- [verin_checking::core::reading::Restrictions]
-    Source: 'crates/checking/src/core/reading.rs', lines 27:0-31:1 -/
+    Source: 'crates/checking/src/core/reading.rs' -/
 @[discriminant isize]
 inductive core.reading.Restrictions (P : Type _) where
 | Empty : core.reading.Restrictions P
@@ -1726,7 +1726,7 @@ inductive core.reading.Restrictions (P : Type _) where
 | Nonzero : P → core.reading.Restrictions P → core.reading.Restrictions P
 
 /-- [verin_checking::core::claim::collect]:
-    Source: 'crates/checking/src/core/claim.rs', lines 102:0-108:1 -/
+    Source: 'crates/checking/src/core/claim.rs' -/
 def core.claim.collect
   (rs : core.reading.Restrictions core.identity.GaussianPolynomial)
   (acc : core.identity.GaussianPolynomial) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -1759,14 +1759,14 @@ def core.claim.collect
 partial_fixpoint
 
 /-- [verin_checking::core::claim::Form]
-    Source: 'crates/checking/src/core/claim.rs', lines 110:0-114:1 -/
+    Source: 'crates/checking/src/core/claim.rs' -/
 structure core.claim.Form where
   top : core.identity.GaussianPolynomial
   bottom : core.identity.GaussianPolynomial
   domain : core.identity.GaussianPolynomial
 
 /-- [verin_checking::core::reading::integer]:
-    Source: 'crates/checking/src/core/reading.rs', lines 144:0-155:1 -/
+    Source: 'crates/checking/src/core/reading.rs' -/
 def core.reading.integer
   (e : core.closed.ClosedKind)
   (literals : Slice verin_arithmetic.rational.Rational) :
@@ -1796,14 +1796,14 @@ def core.reading.integer
   | core.closed.ClosedKind.Select _ _ _ => ok none
 
 /-- [verin_checking::core::reading::Fraction]
-    Source: 'crates/checking/src/core/reading.rs', lines 33:0-37:1 -/
+    Source: 'crates/checking/src/core/reading.rs' -/
 structure core.reading.Fraction (P : Type _) where
   numerator : P
   denominator : P
   restrictions : core.reading.Restrictions P
 
 /-- [verin_checking::core::reading::raised]:
-    Source: 'crates/checking/src/core/reading.rs', lines 96:0-142:1 -/
+    Source: 'crates/checking/src/core/reading.rs' -/
 def core.reading.raised
   {P : Type _} {A : Type _} (ReadingAlgebraInst : core.reading.ReadingAlgebra A
   P) (algebra : A) (a : core.reading.Fraction P) (exponent : Std.I64)
@@ -1939,7 +1939,7 @@ def core.reading.raised
             verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::reading::sum]:
-    Source: 'crates/checking/src/core/reading.rs', lines 69:0-93:1 -/
+    Source: 'crates/checking/src/core/reading.rs' -/
 def core.reading.sum
   {P : Type _} {A : Type _} (ReadingAlgebraInst : core.reading.ReadingAlgebra A
   P) (algebra : A) (a : core.reading.Fraction P) (b : core.reading.Fraction P)
@@ -2006,7 +2006,7 @@ def core.reading.sum
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::reading::product]:
-    Source: 'crates/checking/src/core/reading.rs', lines 47:0-67:1 -/
+    Source: 'crates/checking/src/core/reading.rs' -/
 def core.reading.product
   {P : Type _} {A : Type _} (ReadingAlgebraInst : core.reading.ReadingAlgebra A
   P) (algebra : A) (a : core.reading.Fraction P) (b : core.reading.Fraction P)
@@ -2052,7 +2052,7 @@ def core.reading.product
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::reading::whole]:
-    Source: 'crates/checking/src/core/reading.rs', lines 39:0-45:1 -/
+    Source: 'crates/checking/src/core/reading.rs' -/
 def core.reading.whole
   {P : Type _} {A : Type _} (ReadingAlgebraInst : core.reading.ReadingAlgebra A
   P) (algebra : A) (numerator : P) :
@@ -2068,13 +2068,13 @@ def core.reading.whole
     }
 
 /-- [verin_checking::core::gaussian::zero]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 28:0-30:1 -/
+    Source: 'crates/checking/src/core/gaussian.rs' -/
 def core.gaussian.zero : Result verin_arithmetic.rational.Rational := do
   let i ← verin_arithmetic.integer.Integer.ZERO
   verin_arithmetic.rational.Rational.from_integer i
 
 /-- [verin_checking::core::gaussian::{verin_checking::core::gaussian::Gaussian}::real]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 47:4-52:5
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 def core.gaussian.Gaussian.impl.real
   (value : verin_arithmetic.rational.Rational) :
@@ -2084,7 +2084,7 @@ def core.gaussian.Gaussian.impl.real
   ok { real := value, imaginary := r }
 
 /-- [verin_checking::core::closed::Exact]
-    Source: 'crates/checking/src/core/closed.rs', lines 37:0-42:1
+    Source: 'crates/checking/src/core/closed.rs'
     Visibility: public -/
 @[discriminant isize]
 inductive core.closed.Exact where
@@ -2094,7 +2094,7 @@ inductive core.closed.Exact where
 | Unknown : core.closed.Exact
 
 /-- [verin_checking::core::closed::missing]:
-    Source: 'crates/checking/src/core/closed.rs', lines 123:0-128:1 -/
+    Source: 'crates/checking/src/core/closed.rs' -/
 def core.closed.missing (op : core.closed.Op) : Result core.closed.Exact := do
   match op with
   | core.closed.Op.Add => ok core.closed.Exact.Undefined
@@ -2106,14 +2106,14 @@ def core.closed.missing (op : core.closed.Op) : Result core.closed.Exact := do
     else ok (core.closed.Exact.Boolean false)
 
 /-- [verin_checking::core::gaussian::{verin_checking::core::gaussian::Gaussian}::is_real]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 62:4-64:5
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 def core.gaussian.Gaussian.is_real
   (self : core.gaussian.Gaussian) : Result Bool := do
   verin_arithmetic.rational.Rational.is_zero self.imaginary
 
 /-- [verin_checking::core::gaussian::{verin_checking::core::gaussian::Gaussian}::multiply]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 87:4-100:5
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 def core.gaussian.Gaussian.multiply
   (self : core.gaussian.Gaussian) (other : core.gaussian.Gaussian)
@@ -2268,7 +2268,7 @@ def core.gaussian.Gaussian.multiply
         residual
 
 /-- [verin_checking::core::gaussian::{verin_checking::core::gaussian::Gaussian}::add]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 66:4-74:5
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 def core.gaussian.Gaussian.add
   (self : core.gaussian.Gaussian) (other : core.gaussian.Gaussian)
@@ -2339,7 +2339,7 @@ def core.gaussian.Gaussian.add
         residual
 
 /-- [verin_checking::core::gaussian::{impl core::cmp::PartialEq<verin_checking::core::gaussian::Gaussian> for verin_checking::core::gaussian::Gaussian}::eq]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 12:23-12:32
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 def core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian.eq
   (self : core.gaussian.Gaussian) (other : core.gaussian.Gaussian) :
@@ -2355,7 +2355,7 @@ def core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian.eq
   else ok false
 
 /-- Trait implementation: [verin_checking::core::gaussian::{impl core::cmp::PartialEq<verin_checking::core::gaussian::Gaussian> for verin_checking::core::gaussian::Gaussian}]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 12:23-12:32 -/
+    Source: 'crates/checking/src/core/gaussian.rs' -/
 @[reducible]
 impl_def core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian :
   core.cmp.PartialEq core.gaussian.Gaussian core.gaussian.Gaussian := {
@@ -2365,7 +2365,7 @@ impl_def core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian :
 }
 
 /-- [verin_checking::core::closed::truth]:
-    Source: 'crates/checking/src/core/closed.rs', lines 90:0-112:1 -/
+    Source: 'crates/checking/src/core/closed.rs' -/
 def core.closed.truth
   (r : core.closed.Comparison) (x : core.gaussian.Gaussian)
   (y : core.gaussian.Gaussian) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -2429,7 +2429,7 @@ def core.closed.truth
     else ok (core.result.Result.Ok core.closed.Exact.Unknown)
 
 /-- [verin_checking::core::gaussian::{verin_checking::core::gaussian::Gaussian}::natural_power]: loop body 0:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 127:8-132:5 -/
+    Source: 'crates/checking/src/core/gaussian.rs' -/
 @[rust_loop_body]
 def core.gaussian.Gaussian.natural_power_loop.body
   (self : core.gaussian.Gaussian) (run : verin_arithmetic.verin_execution.run.Run)
@@ -2454,7 +2454,7 @@ def core.gaussian.Gaussian.natural_power_loop.body
   else ok (done (core.result.Result.Ok result))
 
 /-- [verin_checking::core::gaussian::{verin_checking::core::gaussian::Gaussian}::natural_power]: loop 0:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 127:8-132:5 -/
+    Source: 'crates/checking/src/core/gaussian.rs' -/
 @[rust_loop]
 def core.gaussian.Gaussian.natural_power_loop
   (self : core.gaussian.Gaussian) (run : verin_arithmetic.verin_execution.run.Run)
@@ -2469,7 +2469,7 @@ def core.gaussian.Gaussian.natural_power_loop
     (remaining, result)
 
 /-- [verin_checking::core::gaussian::{verin_checking::core::gaussian::Gaussian}::natural_power]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 124:4-132:5 -/
+    Source: 'crates/checking/src/core/gaussian.rs' -/
 def core.gaussian.Gaussian.natural_power
   (self : core.gaussian.Gaussian) (n : Std.U64) (run : verin_arithmetic.verin_execution.run.Run)
   :
@@ -2480,7 +2480,7 @@ def core.gaussian.Gaussian.natural_power
   core.gaussian.Gaussian.natural_power_loop self run n result
 
 /-- [verin_checking::core::gaussian::{verin_checking::core::gaussian::Gaussian}::valid_root]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 220:4-226:5 -/
+    Source: 'crates/checking/src/core/gaussian.rs' -/
 def core.gaussian.Gaussian.valid_root
   (self : core.gaussian.Gaussian) (degree : Std.I64)
   (root : verin_arithmetic.rational.Rational) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -2514,7 +2514,7 @@ def core.gaussian.Gaussian.valid_root
           residual
 
 /-- [verin_checking::core::gaussian::{verin_checking::core::gaussian::Gaussian}::reciprocal]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 111:4-120:5
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 def core.gaussian.Gaussian.reciprocal
   (self : core.gaussian.Gaussian) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -2570,7 +2570,7 @@ def core.gaussian.Gaussian.reciprocal
       residual
 
 /-- [verin_checking::core::gaussian::{verin_checking::core::gaussian::Gaussian}::is_zero]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 58:4-60:5
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 def core.gaussian.Gaussian.is_zero
   (self : core.gaussian.Gaussian) : Result Bool := do
@@ -2580,7 +2580,7 @@ def core.gaussian.Gaussian.is_zero
   else ok false
 
 /-- [verin_checking::core::gaussian::{verin_checking::core::gaussian::Gaussian}::ZERO]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 33:4-36:6
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 @[global_simps, irreducible]
 def core.gaussian.Gaussian.ZERO : Result core.gaussian.Gaussian := do
@@ -2588,7 +2588,7 @@ def core.gaussian.Gaussian.ZERO : Result core.gaussian.Gaussian := do
   ok { real := r, imaginary := r }
 
 /-- [verin_checking::core::gaussian::PowerResult]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 20:0-26:1
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 @[discriminant isize]
 inductive core.gaussian.PowerResult where
@@ -2597,12 +2597,12 @@ inductive core.gaussian.PowerResult where
 | NotExact : core.gaussian.PowerResult
 
 /-- [verin_checking::core::gaussian::LARGEST_EXPONENT]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 10:0-10:33 -/
+    Source: 'crates/checking/src/core/gaussian.rs' -/
 @[global_simps, irreducible]
 def core.gaussian.LARGEST_EXPONENT : Std.I64 := 64#i64
 
 /-- [verin_checking::core::gaussian::{verin_checking::core::gaussian::Gaussian}::integer_power]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 136:4-157:5
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 def core.gaussian.Gaussian.integer_power
   (self : core.gaussian.Gaussian) (exponent : Std.I64)
@@ -2666,7 +2666,7 @@ def core.gaussian.Gaussian.integer_power
                 verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::gaussian::{verin_checking::core::gaussian::Gaussian}::real_power]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 192:4-218:5 -/
+    Source: 'crates/checking/src/core/gaussian.rs' -/
 def core.gaussian.Gaussian.real_power
   (self : core.gaussian.Gaussian) (numerator : Std.I64) (degree : Std.I64)
   (candidate : Option verin_arithmetic.rational.Rational)
@@ -2728,7 +2728,7 @@ def core.gaussian.Gaussian.real_power
           verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::gaussian::{verin_checking::core::gaussian::Gaussian}::power_with_root]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 163:4-190:5
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 def core.gaussian.Gaussian.power_with_root
   (self : core.gaussian.Gaussian) (numerator : Std.I64) (degree : Std.I64)
@@ -2766,7 +2766,7 @@ def core.gaussian.Gaussian.power_with_root
           else ok (core.result.Result.Ok core.gaussian.PowerResult.NotExact)
 
 /-- [verin_checking::core::closed::power]:
-    Source: 'crates/checking/src/core/closed.rs', lines 51:0-88:1 -/
+    Source: 'crates/checking/src/core/closed.rs' -/
 def core.closed.power
   (x : core.gaussian.Gaussian) (y : core.gaussian.Gaussian)
   (root : Option verin_arithmetic.rational.Rational)
@@ -2834,7 +2834,7 @@ def core.closed.power
     else ok (core.result.Result.Ok core.closed.Exact.Unknown)
 
 /-- [verin_checking::core::closed::apply]:
-    Source: 'crates/checking/src/core/closed.rs', lines 114:0-121:1 -/
+    Source: 'crates/checking/src/core/closed.rs' -/
 def core.closed.apply
   (op : core.closed.Op) (x : core.gaussian.Gaussian)
   (y : core.gaussian.Gaussian) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -2866,7 +2866,7 @@ def core.closed.apply
   | core.closed.Op.Compare r _ => core.closed.truth r x y run
 
 /-- [verin_checking::core::closed::binary]:
-    Source: 'crates/checking/src/core/closed.rs', lines 130:0-136:1 -/
+    Source: 'crates/checking/src/core/closed.rs' -/
 def core.closed.binary
   (op : core.closed.Op) (a : core.closed.Exact) (b : core.closed.Exact)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -2911,7 +2911,7 @@ def core.closed.binary
       ok (core.result.Result.Ok core.closed.Exact.Unknown)
 
 /-- [verin_checking::core::closed::eval]:
-    Source: 'crates/checking/src/core/closed.rs', lines 138:0-160:1
+    Source: 'crates/checking/src/core/closed.rs'
     Visibility: public -/
 def core.closed.eval
   (e : core.closed.ClosedKind)
@@ -2978,7 +2978,7 @@ def core.closed.eval
 partial_fixpoint
 
 /-- [verin_checking::core::reading::read]:
-    Source: 'crates/checking/src/core/reading.rs', lines 157:0-208:1 -/
+    Source: 'crates/checking/src/core/reading.rs' -/
 def core.reading.read
   {P : Type _} {A : Type _} (ReadingAlgebraInst : core.reading.ReadingAlgebra A
   P) (algebra : A) (e : core.closed.ClosedKind)
@@ -3117,7 +3117,7 @@ def core.reading.read
 partial_fixpoint
 
 /-- [verin_checking::core::claim::read]:
-    Source: 'crates/checking/src/core/claim.rs', lines 116:0-129:1 -/
+    Source: 'crates/checking/src/core/claim.rs' -/
 def core.claim.read
   (ring : core.claim.Ring) (e : core.closed.ClosedKind)
   (other : core.closed.ClosedKind)
@@ -3163,7 +3163,7 @@ def core.claim.read
       verin_arithmetic.error.ArithmeticError.NotDetermined)
 
 /-- [verin_checking::core::identity::cross_difference]:
-    Source: 'crates/checking/src/core/identity.rs', lines 132:0-142:1
+    Source: 'crates/checking/src/core/identity.rs'
     Visibility: public -/
 def core.identity.cross_difference
   (a : core.identity.GaussianPolynomial) (b : core.identity.GaussianPolynomial)
@@ -3191,7 +3191,7 @@ def core.identity.cross_difference
       verin_polynomials.error.PolynomialError) residual
 
 /-- [verin_checking::core::claim::inspect]:
-    Source: 'crates/checking/src/core/claim.rs', lines 131:0-149:1 -/
+    Source: 'crates/checking/src/core/claim.rs' -/
 def core.claim.inspect
   (ring : core.claim.Ring) (s : core.claim.Subject)
   (other : core.closed.ClosedKind)
@@ -3273,14 +3273,14 @@ def core.claim.inspect
 partial_fixpoint
 
 /-- [verin_checking::core::identity::Obstruction]
-    Source: 'crates/checking/src/core/identity.rs', lines 19:0-22:1
+    Source: 'crates/checking/src/core/identity.rs'
     Visibility: public -/
 structure core.identity.Obstruction where
   polynomial : core.identity.GaussianPolynomial
   exponent : Std.U64
 
 /-- [verin_checking::core::claim::factor]:
-    Source: 'crates/checking/src/core/claim.rs', lines 151:0-158:1 -/
+    Source: 'crates/checking/src/core/claim.rs' -/
 def core.claim.factor
   (p : core.identity.GaussianPolynomial) :
   Result core.identity.Obstruction
@@ -3296,7 +3296,7 @@ def core.claim.factor
   else ok { polynomial := p, exponent := b }
 
 /-- [verin_checking::core::identity::witness]:
-    Source: 'crates/checking/src/core/identity.rs', lines 170:0-174:1 -/
+    Source: 'crates/checking/src/core/identity.rs' -/
 def core.identity.witness
   (p : core.identity.Obstruction) (base : core.identity.GaussianPolynomial)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -3322,7 +3322,7 @@ def core.identity.witness
       residual
 
 /-- [verin_checking::core::identity::product]: loop body 0:
-    Source: 'crates/checking/src/core/identity.rs', lines 163:4-168:1 -/
+    Source: 'crates/checking/src/core/identity.rs' -/
 @[rust_loop_body]
 def core.identity.product_loop.body
   (factors : Slice core.identity.Obstruction) (run : verin_arithmetic.verin_execution.run.Run)
@@ -3350,7 +3350,7 @@ def core.identity.product_loop.body
   else ok (done (core.result.Result.Ok value))
 
 /-- [verin_checking::core::identity::product]: loop 0:
-    Source: 'crates/checking/src/core/identity.rs', lines 163:4-168:1 -/
+    Source: 'crates/checking/src/core/identity.rs' -/
 @[rust_loop]
 def core.identity.product_loop
   (factors : Slice core.identity.Obstruction) (run : verin_arithmetic.verin_execution.run.Run)
@@ -3363,7 +3363,7 @@ def core.identity.product_loop
     (value, i)
 
 /-- [verin_checking::core::identity::product]:
-    Source: 'crates/checking/src/core/identity.rs', lines 157:0-168:1 -/
+    Source: 'crates/checking/src/core/identity.rs' -/
 def core.identity.product
   (factors : Slice core.identity.Obstruction) (run : verin_arithmetic.verin_execution.run.Run) :
   Result (core.result.Result core.identity.GaussianPolynomial
@@ -3381,7 +3381,7 @@ def core.identity.product
     core.identity.product_loop factors run value 1#usize
 
 /-- [verin_checking::core::identity::vanish_together]: loop body 0:
-    Source: 'crates/checking/src/core/identity.rs', lines 184:4-189:1
+    Source: 'crates/checking/src/core/identity.rs'
     Visibility: public -/
 @[rust_loop_body]
 def core.identity.vanish_together_loop.body
@@ -3409,7 +3409,7 @@ def core.identity.vanish_together_loop.body
   else ok (done (core.result.Result.Ok true))
 
 /-- [verin_checking::core::identity::vanish_together]: loop 0:
-    Source: 'crates/checking/src/core/identity.rs', lines 184:4-189:1
+    Source: 'crates/checking/src/core/identity.rs'
     Visibility: public -/
 @[rust_loop]
 def core.identity.vanish_together_loop
@@ -3422,7 +3422,7 @@ def core.identity.vanish_together_loop
     i
 
 /-- [verin_checking::core::identity::vanish_together]:
-    Source: 'crates/checking/src/core/identity.rs', lines 178:0-189:1
+    Source: 'crates/checking/src/core/identity.rs'
     Visibility: public -/
 def core.identity.vanish_together
   (these : Slice core.identity.Obstruction)
@@ -3444,7 +3444,7 @@ def core.identity.vanish_together
         residual
 
 /-- [verin_checking::core::identity::cross_products]:
-    Source: 'crates/checking/src/core/identity.rs', lines 144:0-155:1
+    Source: 'crates/checking/src/core/identity.rs'
     Visibility: public -/
 def core.identity.cross_products
   (a : core.identity.GaussianPolynomial) (b : core.identity.GaussianPolynomial)
@@ -3472,7 +3472,7 @@ def core.identity.cross_products
           residual
 
 /-- [verin_checking::core::claim::proves]:
-    Source: 'crates/checking/src/core/claim.rs', lines 160:0-181:1 -/
+    Source: 'crates/checking/src/core/claim.rs' -/
 def core.claim.proves
   (width : Std.Usize) (l : core.claim.Subject) (r : core.claim.Subject)
   (lits : Slice verin_arithmetic.rational.Rational)
@@ -3531,7 +3531,7 @@ def core.claim.proves
       residual
 
 /-- [verin_checking::core::closed::Property]
-    Source: 'crates/checking/src/core/closed.rs', lines 44:0-49:1
+    Source: 'crates/checking/src/core/closed.rs'
     Visibility: public -/
 @[discriminant isize]
 inductive core.closed.Property where
@@ -3556,7 +3556,7 @@ inductive core.closed.Property where
   core.closed.Property
 
 /-- [verin_checking::core::closed::agrees]:
-    Source: 'crates/checking/src/core/closed.rs', lines 162:0-167:1 -/
+    Source: 'crates/checking/src/core/closed.rs' -/
 def core.closed.agrees
   (x : core.gaussian.Gaussian) (y : core.closed.Exact) : Result Bool := do
   match y with
@@ -3567,7 +3567,7 @@ def core.closed.agrees
   | core.closed.Exact.Unknown => ok false
 
 /-- [verin_checking::core::closed::equation]:
-    Source: 'crates/checking/src/core/closed.rs', lines 169:0-185:1 -/
+    Source: 'crates/checking/src/core/closed.rs' -/
 def core.closed.equation
   (c : core.closed.ClosedKind) (a : core.closed.ClosedKind)
   (b : core.closed.ClosedKind) (assume : Bool)
@@ -3632,7 +3632,7 @@ def core.closed.equation
       residual
 
 /-- [verin_checking::core::closed::eval_property]:
-    Source: 'crates/checking/src/core/closed.rs', lines 187:0-199:1
+    Source: 'crates/checking/src/core/closed.rs'
     Visibility: public -/
 def core.closed.eval_property
   (p : core.closed.Property)
@@ -3660,7 +3660,7 @@ def core.closed.eval_property
         residual
 
 /-- [verin_checking::core::closed::sine_cosine]:
-    Source: 'crates/checking/src/core/closed.rs', lines 203:0-209:1
+    Source: 'crates/checking/src/core/closed.rs'
     Visibility: public -/
 def core.closed.sine_cosine
   (x : core.gaussian.Gaussian) :
@@ -3675,7 +3675,7 @@ def core.closed.sine_cosine
   else ok none
 
 /-- [verin_checking::core::derivative::Oscillation]
-    Source: 'crates/checking/src/core/derivative.rs', lines 9:0-13:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 @[discriminant isize]
 inductive core.derivative.Oscillation where
 | Exp : core.derivative.Oscillation
@@ -3683,7 +3683,7 @@ inductive core.derivative.Oscillation where
 | Cos : core.derivative.Oscillation
 
 /-- [verin_checking::core::euler::Linear]
-    Source: 'crates/checking/src/core/euler.rs', lines 17:0-21:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 @[discriminant isize]
 inductive core.euler.Linear where
 | Basis : Std.Usize → core.euler.Linear
@@ -3691,7 +3691,7 @@ inductive core.euler.Linear where
 | Scale : core.gaussian.Gaussian → core.euler.Linear → core.euler.Linear
 
 /-- [verin_checking::core::derivative::Input]
-    Source: 'crates/checking/src/core/derivative.rs', lines 14:0-24:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 @[discriminant isize]
 inductive core.derivative.Input where
 | Constant : core.gaussian.Gaussian → core.derivative.Input
@@ -3721,7 +3721,7 @@ inductive core.derivative.Input where
 | Power : core.derivative.Input → Std.I64 → core.derivative.Input
 
 /-- [verin_checking::core::derivative::Needs]
-    Source: 'crates/checking/src/core/derivative.rs', lines 28:0-32:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 @[discriminant isize]
 inductive core.derivative.Needs where
 | None : core.derivative.Needs
@@ -3732,7 +3732,7 @@ inductive core.derivative.Needs where
   core.derivative.Needs
 
 /-- [verin_checking::core::derivative::needs]:
-    Source: 'crates/checking/src/core/derivative.rs', lines 33:0-42:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 def core.derivative.needs
   (e : core.derivative.Input) : Result core.derivative.Needs := do
   match e with
@@ -3759,7 +3759,7 @@ def core.derivative.needs
 partial_fixpoint
 
 /-- [verin_checking::core::euler::Wave]
-    Source: 'crates/checking/src/core/euler.rs', lines 23:0-31:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 @[discriminant isize]
 inductive core.euler.Wave where
 | Exp : core.euler.Wave
@@ -3771,7 +3771,7 @@ inductive core.euler.Wave where
 | Tanh : core.euler.Wave
 
 /-- [verin_checking::core::euler::Term]
-    Source: 'crates/checking/src/core/euler.rs', lines 33:0-40:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 @[discriminant isize]
 inductive core.euler.Term where
 | Constant : core.gaussian.Gaussian → core.euler.Term
@@ -3782,32 +3782,32 @@ inductive core.euler.Term where
 | Power : core.euler.Term → Std.I64 → core.euler.Term
 
 /-- [verin_checking::core::derivative::add]:
-    Source: 'crates/checking/src/core/derivative.rs', lines 43:0-45:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 def core.derivative.add
   (a : core.euler.Term) (b : core.euler.Term) : Result core.euler.Term := do
   ok (core.euler.Term.Add a b)
 
 /-- [verin_checking::core::derivative::mul]:
-    Source: 'crates/checking/src/core/derivative.rs', lines 46:0-48:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 def core.derivative.mul
   (a : core.euler.Term) (b : core.euler.Term) : Result core.euler.Term := do
   ok (core.euler.Term.Multiply a b)
 
 /-- [verin_checking::core::derivative::pow]:
-    Source: 'crates/checking/src/core/derivative.rs', lines 49:0-51:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 def core.derivative.pow
   (a : core.euler.Term) (n : Std.I64) : Result core.euler.Term := do
   ok (core.euler.Term.Power a n)
 
 /-- [verin_checking::core::derivative::div]:
-    Source: 'crates/checking/src/core/derivative.rs', lines 52:0-54:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 def core.derivative.div
   (a : core.euler.Term) (b : core.euler.Term) : Result core.euler.Term := do
   let t ← core.derivative.pow b (-1)#i64
   core.derivative.mul a t
 
 /-- [verin_checking::core::gaussian::{verin_checking::core::gaussian::Gaussian}::from_i64]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 54:4-56:5
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 def core.gaussian.Gaussian.from_i64
   (value : Std.I64) : Result core.gaussian.Gaussian := do
@@ -3816,13 +3816,13 @@ def core.gaussian.Gaussian.from_i64
   core.gaussian.Gaussian.impl.real r
 
 /-- [verin_checking::core::derivative::neg]:
-    Source: 'crates/checking/src/core/derivative.rs', lines 55:0-57:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 def core.derivative.neg (a : core.euler.Term) : Result core.euler.Term := do
   let g ← core.gaussian.Gaussian.from_i64 (-1)#i64
   core.derivative.mul (core.euler.Term.Constant g) a
 
 /-- [verin_checking::core::derivative::seed]:
-    Source: 'crates/checking/src/core/derivative.rs', lines 58:0-64:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 def core.derivative.seed (i : Std.Usize) : Result core.euler.Term := do
   if i = 1#usize
   then let g ← core.gaussian.Gaussian.ONE
@@ -3831,7 +3831,7 @@ def core.derivative.seed (i : Std.Usize) : Result core.euler.Term := do
        ok (core.euler.Term.Constant g)
 
 /-- [verin_checking::core::gaussian::{impl core::clone::Clone for verin_checking::core::gaussian::Gaussian}::clone]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 12:9-12:14
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 def core.gaussian.Gaussian.Insts.CoreCloneClone.clone
   (self : core.gaussian.Gaussian) : Result core.gaussian.Gaussian := do
@@ -3843,7 +3843,7 @@ def core.gaussian.Gaussian.Insts.CoreCloneClone.clone
   ok { real := r, imaginary := r1 }
 
 /-- [verin_checking::core::derivative::copy]:
-    Source: 'crates/checking/src/core/derivative.rs', lines 65:0-71:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 def core.derivative.copy
   (x : core.euler.Linear) : Result core.euler.Linear := do
   match x with
@@ -3859,7 +3859,7 @@ def core.derivative.copy
 partial_fixpoint
 
 /-- [verin_checking::core::derivative::rate]:
-    Source: 'crates/checking/src/core/derivative.rs', lines 72:0-78:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 def core.derivative.rate (x : core.euler.Linear) : Result core.euler.Term := do
   match x with
   | core.euler.Linear.Basis i => core.derivative.seed i
@@ -3874,7 +3874,7 @@ def core.derivative.rate (x : core.euler.Linear) : Result core.euler.Term := do
 partial_fixpoint
 
 /-- [verin_checking::core::derivative::wave]:
-    Source: 'crates/checking/src/core/derivative.rs', lines 79:0-88:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 def core.derivative.wave
   (f : core.derivative.Oscillation) (x : core.euler.Linear) :
   Result core.euler.Term
@@ -3888,7 +3888,7 @@ def core.derivative.wave
     ok (core.euler.Term.Wave core.euler.Wave.Cos x)
 
 /-- [verin_checking::core::derivative::wave_slope]:
-    Source: 'crates/checking/src/core/derivative.rs', lines 89:0-95:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 def core.derivative.wave_slope
   (f : core.derivative.Oscillation) (x : core.euler.Linear) :
   Result core.euler.Term
@@ -3902,7 +3902,7 @@ def core.derivative.wave_slope
     core.derivative.neg (core.euler.Term.Wave core.euler.Wave.Sin x)
 
 /-- [verin_checking::core::derivative::value]:
-    Source: 'crates/checking/src/core/derivative.rs', lines 96:0-107:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 def core.derivative.value
   (e : core.derivative.Input) : Result core.euler.Term := do
   match e with
@@ -3934,7 +3934,7 @@ def core.derivative.value
 partial_fixpoint
 
 /-- [verin_checking::core::derivative::slope]:
-    Source: 'crates/checking/src/core/derivative.rs', lines 108:0-135:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 def core.derivative.slope
   (e : core.derivative.Input) : Result core.euler.Term := do
   match e with
@@ -3993,7 +3993,7 @@ def core.derivative.slope
 partial_fixpoint
 
 /-- [verin_checking::core::euler::domain_inclusion]: loop body 0:
-    Source: 'crates/checking/src/core/euler.rs', lines 227:4-243:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 @[rust_loop_body]
 def core.euler.domain_inclusion_loop.body
   (gp : core.identity.GaussianPolynomial) (run : verin_arithmetic.verin_execution.run.Run)
@@ -4034,7 +4034,7 @@ def core.euler.domain_inclusion_loop.body
         ok (done (result, i))
 
 /-- [verin_checking::core::euler::domain_inclusion]: loop 0:
-    Source: 'crates/checking/src/core/euler.rs', lines 227:4-243:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 @[rust_loop]
 def core.euler.domain_inclusion_loop
   (gp : core.identity.GaussianPolynomial) (i : Std.U64)
@@ -4048,7 +4048,7 @@ def core.euler.domain_inclusion_loop
     i
 
 /-- [verin_checking::core::euler::domain_inclusion]:
-    Source: 'crates/checking/src/core/euler.rs', lines 223:0-243:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 def core.euler.domain_inclusion
   (target : core.identity.Obstruction) (source : core.identity.Obstruction)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -4062,13 +4062,13 @@ def core.euler.domain_inclusion
   ok (r, { target with exponent := i })
 
 /-- [verin_checking::core::euler::Reading]
-    Source: 'crates/checking/src/core/euler.rs', lines 51:0-54:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 structure core.euler.Reading where
   f : core.reading.Fraction core.identity.GaussianPolynomial
   unit : core.identity.GaussianPolynomial
 
 /-- [verin_checking::core::euler::finish]:
-    Source: 'crates/checking/src/core/euler.rs', lines 157:0-162:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 def core.euler.finish
   (f : Option (core.reading.Fraction core.identity.GaussianPolynomial))
   (unit : core.identity.GaussianPolynomial) :
@@ -4082,7 +4082,7 @@ def core.euler.finish
   | some f1 => ok (core.result.Result.Ok { f := f1, unit })
 
 /-- [verin_checking::core::gaussian::{verin_checking::core::gaussian::Gaussian}::UNIT]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 42:4-45:6
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 @[global_simps, irreducible]
 def core.gaussian.Gaussian.UNIT : Result core.gaussian.Gaussian := do
@@ -4091,7 +4091,7 @@ def core.gaussian.Gaussian.UNIT : Result core.gaussian.Gaussian := do
   ok { real := r, imaginary := r1 }
 
 /-- [verin_checking::core::euler::fraction]:
-    Source: 'crates/checking/src/core/euler.rs', lines 118:0-130:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 def core.euler.fraction
   (p : core.identity.GaussianPolynomial) (q : core.identity.GaussianPolynomial)
   (unit : core.identity.GaussianPolynomial) :
@@ -4116,7 +4116,7 @@ def core.euler.fraction
       })
 
 /-- [verin_checking::core::euler::mul]:
-    Source: 'crates/checking/src/core/euler.rs', lines 71:0-73:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 def core.euler.mul
   (a : core.identity.GaussianPolynomial) (b : core.identity.GaussianPolynomial)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -4127,13 +4127,13 @@ def core.euler.mul
   core.claim.checked r
 
 /-- [verin_checking::core::euler::Ratio]
-    Source: 'crates/checking/src/core/euler.rs', lines 47:0-50:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 structure core.euler.Ratio where
   p : core.identity.GaussianPolynomial
   q : core.identity.GaussianPolynomial
 
 /-- [verin_checking::core::euler::join]:
-    Source: 'crates/checking/src/core/euler.rs', lines 101:0-106:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 def core.euler.join
   (a : core.euler.Ratio) (b : core.euler.Ratio) (run : verin_arithmetic.verin_execution.run.Run)
   :
@@ -4159,7 +4159,7 @@ def core.euler.join
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::euler::var]:
-    Source: 'crates/checking/src/core/euler.rs', lines 65:0-70:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 def core.euler.var
   (r : core.claim.Ring) (i : Std.Usize) :
   Result (core.result.Result core.identity.GaussianPolynomial
@@ -4175,7 +4175,7 @@ def core.euler.var
   | some x => ok (core.result.Result.Ok x)
 
 /-- [verin_checking::core::euler::one]:
-    Source: 'crates/checking/src/core/euler.rs', lines 62:0-64:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 def core.euler.one
   (r : core.claim.Ring) : Result core.identity.GaussianPolynomial := do
   let g ← core.gaussian.Gaussian.ONE
@@ -4183,7 +4183,7 @@ def core.euler.one
     r g
 
 /-- [verin_checking::core::euler::mode]:
-    Source: 'crates/checking/src/core/euler.rs', lines 75:0-100:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 def core.euler.mode
   (r : core.claim.Ring) (i : Std.Usize)
   (k : verin_arithmetic.rational.Rational) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -4259,7 +4259,7 @@ def core.euler.mode
         verin_arithmetic.error.ArithmeticError.NotDetermined)
 
 /-- [verin_checking::core::euler::linear]:
-    Source: 'crates/checking/src/core/euler.rs', lines 107:0-117:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 def core.euler.linear
   (r : core.claim.Ring) (x : core.euler.Linear) (k : core.gaussian.Gaussian)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -4319,7 +4319,7 @@ def core.euler.linear
 partial_fixpoint
 
 /-- [verin_checking::core::euler::wave]:
-    Source: 'crates/checking/src/core/euler.rs', lines 131:0-156:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 def core.euler.wave
   (r : core.claim.Ring) (d : core.gaussian.Gaussian) (w : core.euler.Wave)
   (x : core.euler.Linear) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -4568,7 +4568,7 @@ def core.euler.wave
         verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::euler::read]:
-    Source: 'crates/checking/src/core/euler.rs', lines 163:0-186:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 def core.euler.read
   (r : core.claim.Ring) (d : core.gaussian.Gaussian) (e : core.euler.Term)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -4694,7 +4694,7 @@ def core.euler.read
 partial_fixpoint
 
 /-- [verin_checking::core::euler::Form]
-    Source: 'crates/checking/src/core/euler.rs', lines 55:0-60:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 structure core.euler.Form where
   top : core.identity.GaussianPolynomial
   bottom : core.identity.GaussianPolynomial
@@ -4702,7 +4702,7 @@ structure core.euler.Form where
   unit : core.identity.GaussianPolynomial
 
 /-- [verin_checking::core::euler::form]:
-    Source: 'crates/checking/src/core/euler.rs', lines 187:0-196:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 def core.euler.form
   (r : core.claim.Ring) (d : core.gaussian.Gaussian) (e : core.euler.Term)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -4737,7 +4737,7 @@ def core.euler.form
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::euler::Side]
-    Source: 'crates/checking/src/core/euler.rs', lines 42:0-45:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 @[discriminant isize]
 inductive core.euler.Side where
 | Value : core.euler.Term → core.euler.Side
@@ -4748,7 +4748,7 @@ inductive core.euler.Side where
   core.euler.Side
 
 /-- [verin_checking::core::euler::inspect]:
-    Source: 'crates/checking/src/core/euler.rs', lines 197:0-218:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 def core.euler.inspect
   (r : core.claim.Ring) (d : core.gaussian.Gaussian) (s : core.euler.Side)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -4838,7 +4838,7 @@ def core.euler.inspect
 partial_fixpoint
 
 /-- [verin_checking::core::euler::proves]:
-    Source: 'crates/checking/src/core/euler.rs', lines 247:0-264:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 def core.euler.proves
   (width : Std.Usize) (d : core.gaussian.Gaussian) (l : core.euler.Side)
   (r : core.euler.Side) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -4919,7 +4919,7 @@ def core.euler.proves
         residual
 
 /-- [verin_checking::core::derivative::check]:
-    Source: 'crates/checking/src/core/derivative.rs', lines 137:0-157:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 def core.derivative.check
   (width : Std.Usize) (d : core.gaussian.Gaussian) (e : core.derivative.Input)
   (answer : core.euler.Side) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -4945,7 +4945,7 @@ def core.derivative.check
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::euler::agrees]:
-    Source: 'crates/checking/src/core/euler.rs', lines 268:0-276:1 -/
+    Source: 'crates/checking/src/core/euler.rs' -/
 def core.euler.agrees
   (width : Std.Usize) (d : core.gaussian.Gaussian) (l : core.euler.Term)
   (r : core.euler.Side) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -4977,7 +4977,7 @@ def core.euler.agrees
         residual
 
 /-- [verin_checking::core::derivative::primitive]:
-    Source: 'crates/checking/src/core/derivative.rs', lines 161:0-173:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 def core.derivative.primitive
   (width : Std.Usize) (d : core.gaussian.Gaussian) (e : core.derivative.Input)
   (integrand : core.euler.Side) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -4999,7 +4999,7 @@ def core.derivative.primitive
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::derivative::Partial]
-    Source: 'crates/checking/src/core/derivative.rs', lines 177:0-182:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 structure core.derivative.Partial where
   width : Std.Usize
   scale : core.gaussian.Gaussian
@@ -5007,7 +5007,7 @@ structure core.derivative.Partial where
   answer : core.euler.Side
 
 /-- [verin_checking::core::derivative::Grid]
-    Source: 'crates/checking/src/core/derivative.rs', lines 184:0-187:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 @[discriminant isize]
 inductive core.derivative.Grid where
 | End : core.derivative.Grid
@@ -5017,7 +5017,7 @@ inductive core.derivative.Grid where
   core.derivative.Grid
 
 /-- [verin_checking::core::derivative::cut_free]:
-    Source: 'crates/checking/src/core/derivative.rs', lines 191:0-197:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 def core.derivative.cut_free (n : core.derivative.Needs) : Result Bool := do
   match n with
   | core.derivative.Needs.None => ok true
@@ -5030,7 +5030,7 @@ def core.derivative.cut_free (n : core.derivative.Needs) : Result Bool := do
 partial_fixpoint
 
 /-- [verin_checking::core::derivative::cells]:
-    Source: 'crates/checking/src/core/derivative.rs', lines 199:0-221:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 def core.derivative.cells
   (grid : core.derivative.Grid) (count : Std.Usize)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -5062,7 +5062,7 @@ def core.derivative.cells
 partial_fixpoint
 
 /-- [verin_checking::core::derivative::grid]:
-    Source: 'crates/checking/src/core/derivative.rs', lines 223:0-236:1 -/
+    Source: 'crates/checking/src/core/derivative.rs' -/
 def core.derivative.grid
   (rows : Std.Usize) (columns : Std.Usize) (entries : core.derivative.Grid)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -5080,7 +5080,7 @@ def core.derivative.grid
       | some count => core.derivative.cells entries count run
 
 /-- Trait implementation: [verin_checking::core::gaussian::{impl core::clone::Clone for verin_checking::core::gaussian::Gaussian}]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 12:9-12:14 -/
+    Source: 'crates/checking/src/core/gaussian.rs' -/
 @[reducible]
 def core.gaussian.Gaussian.Insts.CoreCloneClone : core.clone.Clone
   core.gaussian.Gaussian := {
@@ -5088,21 +5088,21 @@ def core.gaussian.Gaussian.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [verin_checking::core::gaussian::{impl core::marker::StructuralPartialEq for verin_checking::core::gaussian::Gaussian}]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 12:23-12:32 -/
+    Source: 'crates/checking/src/core/gaussian.rs' -/
 @[reducible]
 def core.gaussian.Gaussian.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq core.gaussian.Gaussian := {
 }
 
 /-- [verin_checking::core::gaussian::{impl core::cmp::Eq for verin_checking::core::gaussian::Gaussian}::assert_fields_are_eq]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 12:34-12:36
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 def core.gaussian.Gaussian.Insts.CoreCmpEq.assert_fields_are_eq
   (self : core.gaussian.Gaussian) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [verin_checking::core::gaussian::{impl core::cmp::Eq for verin_checking::core::gaussian::Gaussian}]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 12:34-12:36 -/
+    Source: 'crates/checking/src/core/gaussian.rs' -/
 @[reducible]
 def core.gaussian.Gaussian.Insts.CoreCmpEq : core.cmp.Eq core.gaussian.Gaussian
   := {
@@ -5112,7 +5112,7 @@ def core.gaussian.Gaussian.Insts.CoreCmpEq : core.cmp.Eq core.gaussian.Gaussian
 }
 
 /-- [verin_checking::core::gaussian::{impl core::clone::Clone for verin_checking::core::gaussian::PowerResult}::clone]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 19:9-19:14
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 def core.gaussian.PowerResult.Insts.CoreCloneClone.clone
   (self : core.gaussian.PowerResult) : Result core.gaussian.PowerResult := do
@@ -5125,7 +5125,7 @@ def core.gaussian.PowerResult.Insts.CoreCloneClone.clone
   | core.gaussian.PowerResult.NotExact => ok core.gaussian.PowerResult.NotExact
 
 /-- Trait implementation: [verin_checking::core::gaussian::{impl core::clone::Clone for verin_checking::core::gaussian::PowerResult}]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 19:9-19:14 -/
+    Source: 'crates/checking/src/core/gaussian.rs' -/
 @[reducible]
 def core.gaussian.PowerResult.Insts.CoreCloneClone : core.clone.Clone
   core.gaussian.PowerResult := {
@@ -5133,7 +5133,7 @@ def core.gaussian.PowerResult.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- [verin_checking::core::gaussian::{impl core::cmp::PartialEq<verin_checking::core::gaussian::PowerResult> for verin_checking::core::gaussian::PowerResult}::eq]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 19:23-19:32
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 def core.gaussian.PowerResult.Insts.CoreCmpPartialEqPowerResult.eq
   (self : core.gaussian.PowerResult) (other : core.gaussian.PowerResult) :
@@ -5156,7 +5156,7 @@ def core.gaussian.PowerResult.Insts.CoreCmpPartialEqPowerResult.eq
   else ok false
 
 /-- Trait implementation: [verin_checking::core::gaussian::{impl core::cmp::PartialEq<verin_checking::core::gaussian::PowerResult> for verin_checking::core::gaussian::PowerResult}]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 19:23-19:32 -/
+    Source: 'crates/checking/src/core/gaussian.rs' -/
 @[reducible]
 impl_def core.gaussian.PowerResult.Insts.CoreCmpPartialEqPowerResult :
   core.cmp.PartialEq core.gaussian.PowerResult core.gaussian.PowerResult := {
@@ -5166,21 +5166,21 @@ impl_def core.gaussian.PowerResult.Insts.CoreCmpPartialEqPowerResult :
 }
 
 /-- Trait implementation: [verin_checking::core::gaussian::{impl core::marker::StructuralPartialEq for verin_checking::core::gaussian::PowerResult}]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 19:23-19:32 -/
+    Source: 'crates/checking/src/core/gaussian.rs' -/
 @[reducible]
 def core.gaussian.PowerResult.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq core.gaussian.PowerResult := {
 }
 
 /-- [verin_checking::core::gaussian::{impl core::cmp::Eq for verin_checking::core::gaussian::PowerResult}::assert_fields_are_eq]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 19:34-19:36
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 def core.gaussian.PowerResult.Insts.CoreCmpEq.assert_fields_are_eq
   (self : core.gaussian.PowerResult) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [verin_checking::core::gaussian::{impl core::cmp::Eq for verin_checking::core::gaussian::PowerResult}]
-    Source: 'crates/checking/src/core/gaussian.rs', lines 19:34-19:36 -/
+    Source: 'crates/checking/src/core/gaussian.rs' -/
 @[reducible]
 def core.gaussian.PowerResult.Insts.CoreCmpEq : core.cmp.Eq
   core.gaussian.PowerResult := {
@@ -5190,7 +5190,7 @@ def core.gaussian.PowerResult.Insts.CoreCmpEq : core.cmp.Eq
 }
 
 /-- [verin_checking::core::gaussian::{verin_checking::core::gaussian::Gaussian}::negate]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 76:4-81:5
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 def core.gaussian.Gaussian.negate
   (self : core.gaussian.Gaussian) : Result core.gaussian.Gaussian := do
@@ -5199,7 +5199,7 @@ def core.gaussian.Gaussian.negate
   ok { real := r, imaginary := r1 }
 
 /-- [verin_checking::core::gaussian::{verin_checking::core::gaussian::Gaussian}::subtract]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 83:4-85:5
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 def core.gaussian.Gaussian.subtract
   (self : core.gaussian.Gaussian) (other : core.gaussian.Gaussian)
@@ -5211,7 +5211,7 @@ def core.gaussian.Gaussian.subtract
   core.gaussian.Gaussian.add self g run
 
 /-- [verin_checking::core::gaussian::{verin_checking::core::gaussian::Gaussian}::divide]:
-    Source: 'crates/checking/src/core/gaussian.rs', lines 103:4-108:5
+    Source: 'crates/checking/src/core/gaussian.rs'
     Visibility: public -/
 def core.gaussian.Gaussian.divide
   (self : core.gaussian.Gaussian) (other : core.gaussian.Gaussian)
@@ -5258,7 +5258,7 @@ def core.gaussian.Gaussian.divide
         verin_arithmetic.error.ArithmeticError) residual
 
 /-- Trait implementation: [verin_checking::core::identity::{impl core::clone::Clone for verin_checking::core::identity::GaussianPolynomial}]
-    Source: 'crates/checking/src/core/identity.rs', lines 11:9-11:14 -/
+    Source: 'crates/checking/src/core/identity.rs' -/
 @[reducible]
 def core.identity.GaussianPolynomial.Insts.CoreCloneClone : core.clone.Clone
   core.identity.GaussianPolynomial := {
@@ -5266,7 +5266,7 @@ def core.identity.GaussianPolynomial.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- [verin_checking::core::identity::{verin_checking::core::identity::GaussianPolynomial}::scale]:
-    Source: 'crates/checking/src/core/identity.rs', lines 62:4-67:5
+    Source: 'crates/checking/src/core/identity.rs'
     Visibility: public -/
 def core.identity.GaussianPolynomial.scale
   (self : core.identity.GaussianPolynomial)
@@ -5298,7 +5298,7 @@ def core.identity.GaussianPolynomial.scale
       verin_polynomials.error.PolynomialError) residual
 
 /-- [verin_checking::core::irreducible::bound::coefficient_norm]: loop body 0:
-    Source: 'crates/checking/src/core/irreducible/bound.rs', lines 9:4-12:5 -/
+    Source: 'crates/checking/src/core/irreducible/bound.rs' -/
 @[rust_loop_body]
 def core.irreducible.bound.coefficient_norm_loop.body
   (coefficients : Slice verin_arithmetic.integer.Integer)
@@ -5317,7 +5317,7 @@ def core.irreducible.bound.coefficient_norm_loop.body
   else ok (done norm)
 
 /-- [verin_checking::core::irreducible::bound::coefficient_norm]: loop 0:
-    Source: 'crates/checking/src/core/irreducible/bound.rs', lines 9:4-12:5 -/
+    Source: 'crates/checking/src/core/irreducible/bound.rs' -/
 @[rust_loop]
 def core.irreducible.bound.coefficient_norm_loop
   (coefficients : Slice verin_arithmetic.integer.Integer)
@@ -5330,7 +5330,7 @@ def core.irreducible.bound.coefficient_norm_loop
     (norm, i)
 
 /-- [verin_checking::core::irreducible::bound::coefficient_norm]:
-    Source: 'crates/checking/src/core/irreducible/bound.rs', lines 6:0-14:1 -/
+    Source: 'crates/checking/src/core/irreducible/bound.rs' -/
 def core.irreducible.bound.coefficient_norm
   (coefficients : Slice verin_arithmetic.integer.Integer) :
   Result verin_arithmetic.integer.Integer
@@ -5339,7 +5339,7 @@ def core.irreducible.bound.coefficient_norm
   core.irreducible.bound.coefficient_norm_loop coefficients norm 0#usize
 
 /-- [verin_checking::core::irreducible::bound::bound]: loop body 0:
-    Source: 'crates/checking/src/core/irreducible/bound.rs', lines 18:4-21:5 -/
+    Source: 'crates/checking/src/core/irreducible/bound.rs' -/
 @[rust_loop_body]
 def core.irreducible.bound.bound_loop.body
   (norm : verin_arithmetic.integer.Integer) (half : Std.Usize) :
@@ -5354,7 +5354,7 @@ def core.irreducible.bound.bound_loop.body
   else ok (done norm)
 
 /-- [verin_checking::core::irreducible::bound::bound]: loop 0:
-    Source: 'crates/checking/src/core/irreducible/bound.rs', lines 18:4-21:5 -/
+    Source: 'crates/checking/src/core/irreducible/bound.rs' -/
 @[rust_loop]
 def core.irreducible.bound.bound_loop
   (norm : verin_arithmetic.integer.Integer) (half : Std.Usize) :
@@ -5365,7 +5365,7 @@ def core.irreducible.bound.bound_loop
     (norm, half)
 
 /-- [verin_checking::core::irreducible::bound::bound]:
-    Source: 'crates/checking/src/core/irreducible/bound.rs', lines 16:0-23:1 -/
+    Source: 'crates/checking/src/core/irreducible/bound.rs' -/
 def core.irreducible.bound.bound
   (norm : verin_arithmetic.integer.Integer) (half : Std.Usize) :
   Result verin_arithmetic.integer.Integer
@@ -5374,7 +5374,7 @@ def core.irreducible.bound.bound
   core.irreducible.bound.bound_loop norm1 half
 
 /-- [verin_checking::core::irreducible::bound::lift_modulus]: loop body 0:
-    Source: 'crates/checking/src/core/irreducible/bound.rs', lines 37:4-41:1 -/
+    Source: 'crates/checking/src/core/irreducible/bound.rs' -/
 @[rust_loop_body]
 def core.irreducible.bound.lift_modulus_loop.body
   (run : verin_arithmetic.verin_execution.run.Run) (prime : verin_arithmetic.integer.Integer)
@@ -5403,7 +5403,7 @@ def core.irreducible.bound.lift_modulus_loop.body
   else ok (done (core.result.Result.Ok (some m)))
 
 /-- [verin_checking::core::irreducible::bound::lift_modulus]: loop 0:
-    Source: 'crates/checking/src/core/irreducible/bound.rs', lines 37:4-41:1 -/
+    Source: 'crates/checking/src/core/irreducible/bound.rs' -/
 @[rust_loop]
 def core.irreducible.bound.lift_modulus_loop
   (run : verin_arithmetic.verin_execution.run.Run) (prime : verin_arithmetic.integer.Integer)
@@ -5418,7 +5418,7 @@ def core.irreducible.bound.lift_modulus_loop
     m
 
 /-- [verin_checking::core::irreducible::bound::lift_modulus]:
-    Source: 'crates/checking/src/core/irreducible/bound.rs', lines 25:0-41:1 -/
+    Source: 'crates/checking/src/core/irreducible/bound.rs' -/
 def core.irreducible.bound.lift_modulus
   (coefficients : Slice verin_arithmetic.integer.Integer)
   (characteristic : Std.U64) (half : Std.Usize) (run : verin_arithmetic.verin_execution.run.Run)
@@ -5436,7 +5436,7 @@ def core.irreducible.bound.lift_modulus
     core.irreducible.bound.lift_modulus_loop run prime target m
 
 /-- [verin_checking::core::irreducible::capacity::bounded]: loop body 0:
-    Source: 'crates/checking/src/core/irreducible/capacity.rs', lines 11:4-18:1 -/
+    Source: 'crates/checking/src/core/irreducible/capacity.rs' -/
 @[rust_loop_body]
 def core.irreducible.capacity.bounded_loop.body
   (bits : Std.U64) (coefficients : Slice verin_arithmetic.integer.Integer)
@@ -5455,7 +5455,7 @@ def core.irreducible.capacity.bounded_loop.body
   else ok (done true)
 
 /-- [verin_checking::core::irreducible::capacity::bounded]: loop 0:
-    Source: 'crates/checking/src/core/irreducible/capacity.rs', lines 11:4-18:1 -/
+    Source: 'crates/checking/src/core/irreducible/capacity.rs' -/
 @[rust_loop]
 def core.irreducible.capacity.bounded_loop
   (bits : Std.U64) (coefficients : Slice verin_arithmetic.integer.Integer)
@@ -5468,7 +5468,7 @@ def core.irreducible.capacity.bounded_loop
     i
 
 /-- [verin_checking::core::irreducible::capacity::bounded]:
-    Source: 'crates/checking/src/core/irreducible/capacity.rs', lines 5:0-18:1 -/
+    Source: 'crates/checking/src/core/irreducible/capacity.rs' -/
 def core.irreducible.capacity.bounded
   (p : verin_polynomials.univariate.integer.IntegerPolynomial)
   (length : Std.Usize) (bits : Std.U64) :
@@ -5482,7 +5482,7 @@ def core.irreducible.capacity.bounded
   else core.irreducible.capacity.bounded_loop bits coefficients 0#usize
 
 /-- [verin_checking::core::irreducible::field::canonical]: loop body 0:
-    Source: 'crates/checking/src/core/irreducible/field.rs', lines 22:4-29:1 -/
+    Source: 'crates/checking/src/core/irreducible/field.rs' -/
 @[rust_loop_body]
 def core.irreducible.field.canonical_loop0.body
   (p : Std.U64) (coefficients : Slice Std.U64) (length : Std.Usize)
@@ -5499,7 +5499,7 @@ def core.irreducible.field.canonical_loop0.body
   else ok (done true)
 
 /-- [verin_checking::core::irreducible::field::canonical]: loop 0:
-    Source: 'crates/checking/src/core/irreducible/field.rs', lines 22:4-29:1 -/
+    Source: 'crates/checking/src/core/irreducible/field.rs' -/
 @[rust_loop]
 def core.irreducible.field.canonical_loop0
   (p : Std.U64) (coefficients : Slice Std.U64) (length : Std.Usize)
@@ -5512,7 +5512,7 @@ def core.irreducible.field.canonical_loop0
     i
 
 /-- [verin_checking::core::irreducible::field::canonical]: loop body 1:
-    Source: 'crates/checking/src/core/irreducible/field.rs', lines 22:4-29:1 -/
+    Source: 'crates/checking/src/core/irreducible/field.rs' -/
 @[rust_loop_body]
 def core.irreducible.field.canonical_loop1.body
   (p : Std.U64) (coefficients : Slice Std.U64) (length : Std.Usize)
@@ -5529,7 +5529,7 @@ def core.irreducible.field.canonical_loop1.body
   else ok (done true)
 
 /-- [verin_checking::core::irreducible::field::canonical]: loop 1:
-    Source: 'crates/checking/src/core/irreducible/field.rs', lines 22:4-29:1 -/
+    Source: 'crates/checking/src/core/irreducible/field.rs' -/
 @[rust_loop]
 def core.irreducible.field.canonical_loop1
   (p : Std.U64) (coefficients : Slice Std.U64) (length : Std.Usize)
@@ -5542,7 +5542,7 @@ def core.irreducible.field.canonical_loop1
     i
 
 /-- [verin_checking::core::irreducible::field::canonical]:
-    Source: 'crates/checking/src/core/irreducible/field.rs', lines 12:0-29:1 -/
+    Source: 'crates/checking/src/core/irreducible/field.rs' -/
 def core.irreducible.field.canonical
   (f : verin_polynomials.univariate.modular.ModularPolynomial) (p : Std.U64) :
   Result Bool
@@ -5571,7 +5571,7 @@ def core.irreducible.field.canonical
       else core.irreducible.field.canonical_loop1 p coefficients length 0#usize
 
 /-- [verin_checking::core::irreducible::modular_bezout]:
-    Source: 'crates/checking/src/core/irreducible.rs', lines 47:0-59:1 -/
+    Source: 'crates/checking/src/core/irreducible.rs' -/
 def core.irreducible.modular_bezout
   (p : verin_polynomials.univariate.modular.ModularPolynomial)
   (q : verin_polynomials.univariate.modular.ModularPolynomial)
@@ -5621,7 +5621,7 @@ def core.irreducible.modular_bezout
       residual
 
 /-- [verin_checking::core::irreducible::field::checked_bezout]:
-    Source: 'crates/checking/src/core/irreducible/field.rs', lines 31:0-37:1 -/
+    Source: 'crates/checking/src/core/irreducible/field.rs' -/
 def core.irreducible.field.checked_bezout
   (f : verin_polynomials.univariate.modular.ModularPolynomial)
   (d : verin_polynomials.univariate.modular.ModularPolynomial)
@@ -5659,7 +5659,7 @@ def core.irreducible.field.checked_bezout
       verin_polynomials.error.PolynomialError.Undecided)
 
 /-- Trait declaration: [verin_checking::core::irreducible::field::FieldHints]
-    Source: 'crates/checking/src/core/irreducible/field.rs', lines 39:0-48:1 -/
+    Source: 'crates/checking/src/core/irreducible/field.rs' -/
 structure core.irreducible.field.FieldHints (Self : Type _) where
   reduction : Self → verin_polynomials.univariate.modular.ModularPolynomial
     → verin_polynomials.univariate.modular.ModularPolynomial →
@@ -5676,21 +5676,21 @@ structure core.irreducible.field.FieldHints (Self : Type _) where
     verin_polynomials.error.PolynomialError)
 
 /-- [verin_checking::core::irreducible::field::FieldTest]
-    Source: 'crates/checking/src/core/irreducible/field.rs', lines 50:0-54:1 -/
+    Source: 'crates/checking/src/core/irreducible/field.rs' -/
 structure core.irreducible.field.FieldTest (H : Type _) where
   f : verin_polynomials.univariate.modular.ModularPolynomial
   hints : H
   run : verin_arithmetic.verin_execution.run.Run
 
 /-- Trait declaration: [verin_checking::core::irreducible::frobenius::Frobenius]
-    Source: 'crates/checking/src/core/irreducible/frobenius.rs', lines 3:0-7:1 -/
+    Source: 'crates/checking/src/core/irreducible/frobenius.rs' -/
 structure core.irreducible.frobenius.Frobenius (Self : Type _) (P : Type _) (E
   : Type _) where
   product : Self → P → P → Result (core.result.Result (Option P) E)
   coprime_difference : Self → P → P → Result (core.result.Result Bool E)
 
 /-- [verin_checking::core::irreducible::field::{impl verin_checking::core::irreducible::frobenius::Frobenius<verin_polynomials::univariate::modular::ModularPolynomial, verin_polynomials::error::PolynomialError> for verin_checking::core::irreducible::field::FieldTest<'_0, H>}::coprime_difference]:
-    Source: 'crates/checking/src/core/irreducible/field.rs', lines 75:4-79:5 -/
+    Source: 'crates/checking/src/core/irreducible/field.rs' -/
 def
   core.irreducible.field.FieldTest.Insts.Verin_checkingCoreIrreducibleFrobeniusFrobeniusModularPolynomialPolynomialError.coprime_difference
   {H : Type _} (FieldHintsInst : core.irreducible.field.FieldHints H)
@@ -5721,7 +5721,7 @@ def
       residual
 
 /-- [verin_checking::core::irreducible::modular_equal]: loop body 0:
-    Source: 'crates/checking/src/core/irreducible.rs', lines 72:4-79:1 -/
+    Source: 'crates/checking/src/core/irreducible.rs' -/
 @[rust_loop_body]
 def core.irreducible.modular_equal_loop.body
   (p : Slice Std.U64) (q : Slice Std.U64) (i : Std.Usize) :
@@ -5739,7 +5739,7 @@ def core.irreducible.modular_equal_loop.body
   else ok (done true)
 
 /-- [verin_checking::core::irreducible::modular_equal]: loop 0:
-    Source: 'crates/checking/src/core/irreducible.rs', lines 72:4-79:1 -/
+    Source: 'crates/checking/src/core/irreducible.rs' -/
 @[rust_loop]
 def core.irreducible.modular_equal_loop
   (p : Slice Std.U64) (q : Slice Std.U64) (i : Std.Usize) : Result Bool := do
@@ -5748,7 +5748,7 @@ def core.irreducible.modular_equal_loop
     i
 
 /-- [verin_checking::core::irreducible::modular_equal]:
-    Source: 'crates/checking/src/core/irreducible.rs', lines 62:0-79:1 -/
+    Source: 'crates/checking/src/core/irreducible.rs' -/
 def core.irreducible.modular_equal
   (p : verin_polynomials.univariate.modular.ModularPolynomial)
   (q : verin_polynomials.univariate.modular.ModularPolynomial) :
@@ -5765,7 +5765,7 @@ def core.irreducible.modular_equal
   else core.irreducible.modular_equal_loop p1 q1 0#usize
 
 /-- [verin_checking::core::irreducible::modular_reduction]:
-    Source: 'crates/checking/src/core/irreducible.rs', lines 82:0-94:1 -/
+    Source: 'crates/checking/src/core/irreducible.rs' -/
 def core.irreducible.modular_reduction
   (a : verin_polynomials.univariate.modular.ModularPolynomial)
   (b : verin_polynomials.univariate.modular.ModularPolynomial)
@@ -5809,7 +5809,7 @@ def core.irreducible.modular_reduction
       residual
 
 /-- [verin_checking::core::irreducible::field::{impl verin_checking::core::irreducible::frobenius::Frobenius<verin_polynomials::univariate::modular::ModularPolynomial, verin_polynomials::error::PolynomialError> for verin_checking::core::irreducible::field::FieldTest<'_0, H>}::product]:
-    Source: 'crates/checking/src/core/irreducible/field.rs', lines 57:4-73:5 -/
+    Source: 'crates/checking/src/core/irreducible/field.rs' -/
 def
   core.irreducible.field.FieldTest.Insts.Verin_checkingCoreIrreducibleFrobeniusFrobeniusModularPolynomialPolynomialError.product
   {H : Type _} (FieldHintsInst : core.irreducible.field.FieldHints H)
@@ -5879,7 +5879,7 @@ def
       (core.convert.FromSame verin_polynomials.error.PolynomialError) residual
 
 /-- Trait implementation: [verin_checking::core::irreducible::field::{impl verin_checking::core::irreducible::frobenius::Frobenius<verin_polynomials::univariate::modular::ModularPolynomial, verin_polynomials::error::PolynomialError> for verin_checking::core::irreducible::field::FieldTest<'_0, H>}]
-    Source: 'crates/checking/src/core/irreducible/field.rs', lines 56:0-80:1 -/
+    Source: 'crates/checking/src/core/irreducible/field.rs' -/
 @[reducible]
 def
   core.irreducible.field.FieldTest.Insts.Verin_checkingCoreIrreducibleFrobeniusFrobeniusModularPolynomialPolynomialError
@@ -5896,7 +5896,7 @@ def
 }
 
 /-- [verin_checking::core::irreducible::frobenius::power]: loop body 0:
-    Source: 'crates/checking/src/core/irreducible/frobenius.rs', lines 16:4-32:1 -/
+    Source: 'crates/checking/src/core/irreducible/frobenius.rs' -/
 @[rust_loop_body]
 def core.irreducible.frobenius.power_loop.body
   {P : Type _} {E : Type _} {A : Type _} (FrobeniusInst :
@@ -5957,7 +5957,7 @@ def core.irreducible.frobenius.power_loop.body
   else ok (done (core.result.Result.Ok (some acc)))
 
 /-- [verin_checking::core::irreducible::frobenius::power]: loop 0:
-    Source: 'crates/checking/src/core/irreducible/frobenius.rs', lines 16:4-32:1 -/
+    Source: 'crates/checking/src/core/irreducible/frobenius.rs' -/
 @[rust_loop]
 def core.irreducible.frobenius.power_loop
   {P : Type _} {E : Type _} {A : Type _} (FrobeniusInst :
@@ -5971,7 +5971,7 @@ def core.irreducible.frobenius.power_loop
     (acc, base, exponent)
 
 /-- [verin_checking::core::irreducible::frobenius::power]:
-    Source: 'crates/checking/src/core/irreducible/frobenius.rs', lines 10:0-32:1 -/
+    Source: 'crates/checking/src/core/irreducible/frobenius.rs' -/
 @[reducible]
 def core.irreducible.frobenius.power
   {P : Type _} {E : Type _} {A : Type _} (corecloneCloneInst : core.clone.Clone
@@ -5982,7 +5982,7 @@ def core.irreducible.frobenius.power
   core.irreducible.frobenius.power_loop FrobeniusInst ops acc base exponent
 
 /-- [verin_checking::core::irreducible::frobenius::accepts]: loop body 0:
-    Source: 'crates/checking/src/core/irreducible/frobenius.rs', lines 42:4-53:1 -/
+    Source: 'crates/checking/src/core/irreducible/frobenius.rs' -/
 @[rust_loop_body]
 def core.irreducible.frobenius.accepts_loop.body
   {P : Type _} {E : Type _} {A : Type _} (corecloneCloneInst : core.clone.Clone
@@ -6024,7 +6024,7 @@ def core.irreducible.frobenius.accepts_loop.body
   else ok (done (core.result.Result.Ok true))
 
 /-- [verin_checking::core::irreducible::frobenius::accepts]: loop 0:
-    Source: 'crates/checking/src/core/irreducible/frobenius.rs', lines 42:4-53:1 -/
+    Source: 'crates/checking/src/core/irreducible/frobenius.rs' -/
 @[rust_loop]
 def core.irreducible.frobenius.accepts_loop
   {P : Type _} {E : Type _} {A : Type _} (corecloneCloneInst : core.clone.Clone
@@ -6040,7 +6040,7 @@ def core.irreducible.frobenius.accepts_loop
     (tests, current)
 
 /-- [verin_checking::core::irreducible::frobenius::accepts]:
-    Source: 'crates/checking/src/core/irreducible/frobenius.rs', lines 34:0-53:1 -/
+    Source: 'crates/checking/src/core/irreducible/frobenius.rs' -/
 def core.irreducible.frobenius.accepts
   {P : Type _} {E : Type _} {A : Type _} (corecloneCloneInst : core.clone.Clone
   P) (FrobeniusInst : core.irreducible.frobenius.Frobenius A P E) (ops : A)
@@ -6052,7 +6052,7 @@ def core.irreducible.frobenius.accepts
     one «variable» characteristic tests current
 
 /-- [verin_checking::core::irreducible::field::accepts]:
-    Source: 'crates/checking/src/core/irreducible/field.rs', lines 82:0-98:1 -/
+    Source: 'crates/checking/src/core/irreducible/field.rs' -/
 def core.irreducible.field.accepts
   {H : Type _} (FieldHintsInst : core.irreducible.field.FieldHints H)
   (f : verin_polynomials.univariate.modular.ModularPolynomial)
@@ -6068,7 +6068,7 @@ def core.irreducible.field.accepts
     FieldHintsInst) { f, hints, run } one «variable» characteristic tests
 
 /-- [verin_checking::core::irreducible::field::separable]:
-    Source: 'crates/checking/src/core/irreducible/field.rs', lines 100:0-108:1 -/
+    Source: 'crates/checking/src/core/irreducible/field.rs' -/
 def core.irreducible.field.separable
   {H : Type _} (FieldHintsInst : core.irreducible.field.FieldHints H)
   (f : verin_polynomials.univariate.modular.ModularPolynomial) (hints : H)
@@ -6090,7 +6090,7 @@ def core.irreducible.field.separable
       residual
 
 /-- [verin_checking::core::irreducible::image::matches]: loop body 0:
-    Source: 'crates/checking/src/core/irreducible/image.rs', lines 28:4-35:1 -/
+    Source: 'crates/checking/src/core/irreducible/image.rs' -/
 @[rust_loop_body]
 def core.irreducible.image.matches_loop0.body
   (characteristic : Std.U64) (run : verin_arithmetic.verin_execution.run.Run)
@@ -6136,7 +6136,7 @@ def core.irreducible.image.matches_loop0.body
   else ok (done (core.result.Result.Ok «matches»))
 
 /-- [verin_checking::core::irreducible::image::matches]: loop 0:
-    Source: 'crates/checking/src/core/irreducible/image.rs', lines 28:4-35:1 -/
+    Source: 'crates/checking/src/core/irreducible/image.rs' -/
 @[rust_loop]
 def core.irreducible.image.matches_loop0
   (characteristic : Std.U64) (run : verin_arithmetic.verin_execution.run.Run)
@@ -6151,7 +6151,7 @@ def core.irreducible.image.matches_loop0
     (i, «matches»)
 
 /-- [verin_checking::core::irreducible::image::matches]: loop body 1:
-    Source: 'crates/checking/src/core/irreducible/image.rs', lines 28:4-35:1 -/
+    Source: 'crates/checking/src/core/irreducible/image.rs' -/
 @[rust_loop_body]
 def core.irreducible.image.matches_loop1.body
   (characteristic : Std.U64) (run : verin_arithmetic.verin_execution.run.Run)
@@ -6197,7 +6197,7 @@ def core.irreducible.image.matches_loop1.body
   else ok (done (core.result.Result.Ok «matches»))
 
 /-- [verin_checking::core::irreducible::image::matches]: loop 1:
-    Source: 'crates/checking/src/core/irreducible/image.rs', lines 28:4-35:1 -/
+    Source: 'crates/checking/src/core/irreducible/image.rs' -/
 @[rust_loop]
 def core.irreducible.image.matches_loop1
   (characteristic : Std.U64) (run : verin_arithmetic.verin_execution.run.Run)
@@ -6212,7 +6212,7 @@ def core.irreducible.image.matches_loop1
     (i, «matches»)
 
 /-- [verin_checking::core::irreducible::image::matches]:
-    Source: 'crates/checking/src/core/irreducible/image.rs', lines 8:0-35:1 -/
+    Source: 'crates/checking/src/core/irreducible/image.rs' -/
 def core.irreducible.image.matches
   (source : verin_polynomials.univariate.integer.IntegerPolynomial)
   (image : verin_polynomials.univariate.modular.ModularPolynomial)
@@ -6259,7 +6259,7 @@ def core.irreducible.image.matches
               image1 field 0#usize true
 
 /-- [verin_checking::core::irreducible::centered_coefficient]:
-    Source: 'crates/checking/src/core/irreducible.rs', lines 37:0-44:1 -/
+    Source: 'crates/checking/src/core/irreducible.rs' -/
 def core.irreducible.centered_coefficient
   (x : verin_arithmetic.integer.Integer) (m : verin_arithmetic.integer.Integer)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -6286,7 +6286,7 @@ def core.irreducible.centered_coefficient
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::irreducible::lifted::centered]: loop body 0:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 17:4-22:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs' -/
 @[rust_loop_body]
 def core.irreducible.lifted.centered_loop.body
   (modulus : verin_arithmetic.integer.Integer) (run : verin_arithmetic.verin_execution.run.Run)
@@ -6322,7 +6322,7 @@ def core.irreducible.lifted.centered_loop.body
     ok (done (core.result.Result.Ok ip))
 
 /-- [verin_checking::core::irreducible::lifted::centered]: loop 0:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 17:4-22:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs' -/
 @[rust_loop]
 def core.irreducible.lifted.centered_loop
   (modulus : verin_arithmetic.integer.Integer) (run : verin_arithmetic.verin_execution.run.Run)
@@ -6339,7 +6339,7 @@ def core.irreducible.lifted.centered_loop
     (coefficients, i)
 
 /-- [verin_checking::core::irreducible::lifted::centered]:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 9:0-22:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs' -/
 def core.irreducible.lifted.centered
   (polynomial : verin_polynomials.univariate.integer.IntegerPolynomial)
   (modulus : verin_arithmetic.integer.Integer) (run : verin_arithmetic.verin_execution.run.Run)
@@ -6355,7 +6355,7 @@ def core.irreducible.lifted.centered
     verin_arithmetic.integer.Integer) 0#usize
 
 /-- [verin_checking::core::irreducible::lifted::centered_product]:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 24:0-40:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs' -/
 def core.irreducible.lifted.centered_product
   (left : verin_polynomials.univariate.integer.IntegerPolynomial)
   (right : verin_polynomials.univariate.integer.IntegerPolynomial)
@@ -6406,7 +6406,7 @@ def core.irreducible.lifted.centered_product
       verin_polynomials.error.PolynomialError.Undecided)
 
 /-- [verin_checking::core::irreducible::lifted::extend_and_exclude]:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 42:0-58:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs' -/
 def core.irreducible.lifted.extend_and_exclude
   (f : verin_polynomials.univariate.integer.IntegerPolynomial)
   (left : verin_polynomials.univariate.integer.IntegerPolynomial)
@@ -6457,14 +6457,14 @@ def core.irreducible.lifted.extend_and_exclude
       (core.convert.FromSame verin_polynomials.error.PolynomialError) residual
 
 /-- [verin_checking::core::irreducible::lifted::Exclusion]
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 59:0-63:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs' -/
 structure core.irreducible.lifted.Exclusion where
   f : verin_polynomials.univariate.integer.IntegerPolynomial
   m : verin_arithmetic.integer.Integer
   run : verin_arithmetic.verin_execution.run.Run
 
 /-- Trait declaration: [verin_checking::core::irreducible::traversal::Recombination]
-    Source: 'crates/checking/src/core/irreducible/traversal.rs', lines 4:0-9:1 -/
+    Source: 'crates/checking/src/core/irreducible/traversal.rs' -/
 structure core.irreducible.traversal.Recombination (Self : Type _) (P : Type _)
   (E : Type _) where
   check : Self → Result (core.result.Result Unit E)
@@ -6473,7 +6473,7 @@ structure core.irreducible.traversal.Recombination (Self : Type _) (P : Type _)
     P) E)
 
 /-- [verin_checking::core::irreducible::lifted::{impl verin_checking::core::irreducible::traversal::Recombination<verin_polynomials::univariate::integer::IntegerPolynomial, verin_polynomials::error::PolynomialError> for verin_checking::core::irreducible::lifted::Exclusion<'_0>}::extend_and_exclude]:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 75:4-81:5 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs' -/
 def
   core.irreducible.lifted.Exclusion.Insts.Verin_checkingCoreIrreducibleTraversalRecombinationIntegerPolynomialPolynomialError.extend_and_exclude
   (self : core.irreducible.lifted.Exclusion)
@@ -6487,7 +6487,7 @@ def
     self.run
 
 /-- [verin_checking::core::irreducible::lifted::{impl verin_checking::core::irreducible::traversal::Recombination<verin_polynomials::univariate::integer::IntegerPolynomial, verin_polynomials::error::PolynomialError> for verin_checking::core::irreducible::lifted::Exclusion<'_0>}::degree]:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 71:4-73:5 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs' -/
 def
   core.irreducible.lifted.Exclusion.Insts.Verin_checkingCoreIrreducibleTraversalRecombinationIntegerPolynomialPolynomialError.degree
   (self : core.irreducible.lifted.Exclusion)
@@ -6498,7 +6498,7 @@ def
   ok (core.option.Option.unwrap_or o 0#usize)
 
 /-- [verin_checking::core::irreducible::lifted::{impl verin_checking::core::irreducible::traversal::Recombination<verin_polynomials::univariate::integer::IntegerPolynomial, verin_polynomials::error::PolynomialError> for verin_checking::core::irreducible::lifted::Exclusion<'_0>}::check]:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 66:4-69:5 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs' -/
 def
   core.irreducible.lifted.Exclusion.Insts.Verin_checkingCoreIrreducibleTraversalRecombinationIntegerPolynomialPolynomialError.check
   (self : core.irreducible.lifted.Exclusion) :
@@ -6516,7 +6516,7 @@ def
       residual
 
 /-- Trait implementation: [verin_checking::core::irreducible::lifted::{impl verin_checking::core::irreducible::traversal::Recombination<verin_polynomials::univariate::integer::IntegerPolynomial, verin_polynomials::error::PolynomialError> for verin_checking::core::irreducible::lifted::Exclusion<'_0>}]
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 65:0-82:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs' -/
 @[reducible]
 def
   core.irreducible.lifted.Exclusion.Insts.Verin_checkingCoreIrreducibleTraversalRecombinationIntegerPolynomialPolynomialError
@@ -6534,7 +6534,7 @@ def
 mutual
 
 /-- [verin_checking::core::irreducible::traversal::excludes]: loop 0:
-    Source: 'crates/checking/src/core/irreducible/traversal.rs', lines 20:4-35:1 -/
+    Source: 'crates/checking/src/core/irreducible/traversal.rs' -/
 @[rust_loop]
 def core.irreducible.traversal.excludes_loop
   {P : Type _} {E : Type _} {A : Type _} (RecombinationInst :
@@ -6549,7 +6549,7 @@ def core.irreducible.traversal.excludes_loop
 partial_fixpoint
 
 /-- [verin_checking::core::irreducible::traversal::excludes]: loop body 0:
-    Source: 'crates/checking/src/core/irreducible/traversal.rs', lines 20:4-35:1 -/
+    Source: 'crates/checking/src/core/irreducible/traversal.rs' -/
 @[rust_loop_body]
 def core.irreducible.traversal.excludes_loop.body
   {P : Type _} {E : Type _} {A : Type _} (RecombinationInst :
@@ -6611,7 +6611,7 @@ def core.irreducible.traversal.excludes_loop.body
 partial_fixpoint
 
 /-- [verin_checking::core::irreducible::traversal::excludes]:
-    Source: 'crates/checking/src/core/irreducible/traversal.rs', lines 11:0-35:1 -/
+    Source: 'crates/checking/src/core/irreducible/traversal.rs' -/
 def core.irreducible.traversal.excludes
   {P : Type _} {E : Type _} {A : Type _} (RecombinationInst :
   core.irreducible.traversal.Recombination A P E) (ops : A) (parts : Slice P)
@@ -6626,7 +6626,7 @@ partial_fixpoint
 end
 
 /-- [verin_checking::core::irreducible::lifted::excludes]:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 84:0-93:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs' -/
 def core.irreducible.lifted.excludes
   (f : verin_polynomials.univariate.integer.IntegerPolynomial)
   (m : verin_arithmetic.integer.Integer) (run : verin_arithmetic.verin_execution.run.Run)
@@ -6640,7 +6640,7 @@ def core.irreducible.lifted.excludes
     { f, m, run } parts initial half 0#usize
 
 /-- [verin_checking::core::irreducible::lifted::matches_product]: loop body 0:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 104:4-109:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs' -/
 @[rust_loop_body]
 def core.irreducible.lifted.matches_product_loop.body
   (f : verin_polynomials.univariate.integer.IntegerPolynomial)
@@ -6675,7 +6675,7 @@ def core.irreducible.lifted.matches_product_loop.body
     ok (done (core.result.Result.Ok b))
 
 /-- [verin_checking::core::irreducible::lifted::matches_product]: loop 0:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 104:4-109:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs' -/
 @[rust_loop]
 def core.irreducible.lifted.matches_product_loop
   (f : verin_polynomials.univariate.integer.IntegerPolynomial)
@@ -6691,7 +6691,7 @@ def core.irreducible.lifted.matches_product_loop
     (product, i)
 
 /-- [verin_checking::core::irreducible::lifted::matches_product]:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 95:0-109:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs' -/
 def core.irreducible.lifted.matches_product
   (f : verin_polynomials.univariate.integer.IntegerPolynomial)
   (initial : verin_polynomials.univariate.integer.IntegerPolynomial)
@@ -6705,7 +6705,7 @@ def core.irreducible.lifted.matches_product
   core.irreducible.lifted.matches_product_loop f parts m run product 0#usize
 
 /-- [verin_checking::core::irreducible::lifted::accepts]:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 112:0-124:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs' -/
 def core.irreducible.lifted.accepts
   (f : verin_polynomials.univariate.integer.IntegerPolynomial)
   (parts : Slice verin_polynomials.univariate.integer.IntegerPolynomial)
@@ -6731,7 +6731,7 @@ def core.irreducible.lifted.accepts
       residual
 
 /-- [verin_checking::core::irreducible::prime::small_prime]: loop body 0:
-    Source: 'crates/checking/src/core/irreducible/prime.rs', lines 10:4-17:1 -/
+    Source: 'crates/checking/src/core/irreducible/prime.rs' -/
 @[rust_loop_body]
 def core.irreducible.prime.small_prime_loop.body
   (p : Std.U64) (d : Std.U64) : Result (ControlFlow Std.U64 Bool) := do
@@ -6746,7 +6746,7 @@ def core.irreducible.prime.small_prime_loop.body
   else ok (done true)
 
 /-- [verin_checking::core::irreducible::prime::small_prime]: loop 0:
-    Source: 'crates/checking/src/core/irreducible/prime.rs', lines 10:4-17:1 -/
+    Source: 'crates/checking/src/core/irreducible/prime.rs' -/
 @[rust_loop]
 def core.irreducible.prime.small_prime_loop
   (p : Std.U64) (d : Std.U64) : Result Bool := do
@@ -6755,7 +6755,7 @@ def core.irreducible.prime.small_prime_loop
     d
 
 /-- [verin_checking::core::irreducible::prime::small_prime]:
-    Source: 'crates/checking/src/core/irreducible/prime.rs', lines 5:0-17:1 -/
+    Source: 'crates/checking/src/core/irreducible/prime.rs' -/
 def core.irreducible.prime.small_prime (p : Std.U64) : Result Bool := do
   if p < 2#u64
   then ok false
@@ -6765,7 +6765,7 @@ def core.irreducible.prime.small_prime (p : Std.U64) : Result Bool := do
     else core.irreducible.prime.small_prime_loop p 2#u64
 
 /-- [verin_checking::core::irreducible::quadratic]:
-    Source: 'crates/checking/src/core/irreducible.rs', lines 15:0-34:1 -/
+    Source: 'crates/checking/src/core/irreducible.rs' -/
 def core.irreducible.quadratic
   (a : Std.I64) (b : Std.I64) (c : Std.I64) (k : Std.I64) : Result Bool := do
   if a = 0#i64
@@ -6811,7 +6811,7 @@ def core.irreducible.quadratic
                       else ok false
 
 /-- [verin_checking::core::irreducible::quartic_shift]:
-    Source: 'crates/checking/src/core/irreducible.rs', lines 99:0-117:1 -/
+    Source: 'crates/checking/src/core/irreducible.rs' -/
 def core.irreducible.quartic_shift
   (a : Std.I64) (b : Std.I64) (c : Std.I64) (d : Std.I64) (r : Std.I64) :
   Result (Option (Std.I64 × Std.I64))
@@ -6865,7 +6865,7 @@ def core.irreducible.quartic_shift
                       ok (some (i7, i14))
 
 /-- [verin_checking::core::irreducible::quartic_square_sides]:
-    Source: 'crates/checking/src/core/irreducible.rs', lines 121:0-126:1 -/
+    Source: 'crates/checking/src/core/irreducible.rs' -/
 def core.irreducible.quartic_square_sides
   (b : Std.I64) (c : Std.I64) (s : Std.I64) :
   Result (Option (Std.I64 × Std.I64))
@@ -6892,26 +6892,26 @@ def core.irreducible.quartic_square_sides
             ok (some (i2, i3))
 
 /-- [verin_checking::core::isolation::Interval]
-    Source: 'crates/checking/src/core/isolation.rs', lines 85:0-88:1 -/
+    Source: 'crates/checking/src/core/isolation.rs' -/
 structure core.isolation.Interval where
   lo : verin_arithmetic.rational.Rational
   hi : verin_arithmetic.rational.Rational
 
 /-- [verin_checking::core::isolation::complex::Rectangle]
-    Source: 'crates/checking/src/core/isolation/complex.rs', lines 5:0-8:1 -/
+    Source: 'crates/checking/src/core/isolation/complex.rs' -/
 structure core.isolation.complex.Rectangle where
   re : core.isolation.Interval
   im : core.isolation.Interval
 
 /-- [verin_checking::core::isolation::complex::Newton]
-    Source: 'crates/checking/src/core/isolation/complex.rs', lines 10:0-14:1 -/
+    Source: 'crates/checking/src/core/isolation/complex.rs' -/
 structure core.isolation.complex.Newton where
   center : core.gaussian.Gaussian
   radius : verin_arithmetic.rational.Rational
   step : core.gaussian.Gaussian
 
 /-- [verin_checking::core::isolation::complex::norm]:
-    Source: 'crates/checking/src/core/isolation/complex.rs', lines 16:0-18:1 -/
+    Source: 'crates/checking/src/core/isolation/complex.rs' -/
 def core.isolation.complex.norm
   (z : core.gaussian.Gaussian) (run : verin_arithmetic.verin_execution.run.Run) :
   Result (core.result.Result verin_arithmetic.rational.Rational
@@ -6931,21 +6931,21 @@ def core.isolation.complex.norm
       residual
 
 /-- [verin_checking::core::isolation::complex::Jet]
-    Source: 'crates/checking/src/core/isolation/complex.rs', lines 20:0-24:1 -/
+    Source: 'crates/checking/src/core/isolation/complex.rs' -/
 structure core.isolation.complex.Jet where
   value : core.gaussian.Gaussian
   slope : core.gaussian.Gaussian
   error : verin_arithmetic.rational.Rational
 
 /-- [verin_checking::core::solutions::Coeffs]
-    Source: 'crates/checking/src/core/solutions.rs', lines 143:0-146:1 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 @[discriminant isize]
 inductive core.solutions.Coeffs where
 | Last : Std.Usize → core.solutions.Coeffs
 | More : Std.Usize → core.solutions.Coeffs → core.solutions.Coeffs
 
 /-- [verin_checking::core::isolation::complex::horner]:
-    Source: 'crates/checking/src/core/isolation/complex.rs', lines 29:0-51:1 -/
+    Source: 'crates/checking/src/core/isolation/complex.rs' -/
 def core.isolation.complex.horner
   (p : core.solutions.Coeffs) (c : core.gaussian.Gaussian)
   (cn : verin_arithmetic.rational.Rational)
@@ -7077,7 +7077,7 @@ def core.isolation.complex.horner
 partial_fixpoint
 
 /-- [verin_checking::core::isolation::less]:
-    Source: 'crates/checking/src/core/isolation.rs', lines 82:0-84:1 -/
+    Source: 'crates/checking/src/core/isolation.rs' -/
 def core.isolation.less
   (a : verin_arithmetic.rational.Rational)
   (b : verin_arithmetic.rational.Rational) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -7097,7 +7097,7 @@ def core.isolation.less
       residual
 
 /-- [verin_checking::core::isolation::complex::fits]:
-    Source: 'crates/checking/src/core/isolation/complex.rs', lines 53:0-60:1 -/
+    Source: 'crates/checking/src/core/isolation/complex.rs' -/
 def core.isolation.complex.fits
   (center : verin_arithmetic.rational.Rational)
   (radius : verin_arithmetic.rational.Rational) (a : core.isolation.Interval)
@@ -7135,7 +7135,7 @@ def core.isolation.complex.fits
       residual
 
 /-- [verin_checking::core::isolation::complex::isolate]:
-    Source: 'crates/checking/src/core/isolation/complex.rs', lines 62:0-90:1 -/
+    Source: 'crates/checking/src/core/isolation/complex.rs' -/
 def core.isolation.complex.isolate
   (p : core.solutions.Coeffs) (a : core.isolation.complex.Rectangle)
   (hint : core.isolation.complex.Newton)
@@ -7414,7 +7414,7 @@ def core.isolation.complex.isolate
       residual
 
 /-- [verin_checking::core::isolation::Chain]
-    Source: 'crates/checking/src/core/isolation.rs', lines 14:0-17:1 -/
+    Source: 'crates/checking/src/core/isolation.rs' -/
 @[discriminant isize]
 inductive core.isolation.Chain where
 | End : core.isolation.Chain
@@ -7425,7 +7425,7 @@ inductive core.isolation.Chain where
   core.isolation.Chain
 
 /-- [verin_checking::core::solutions::coefficient]:
-    Source: 'crates/checking/src/core/solutions.rs', lines 153:0-158:1 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 def core.solutions.coefficient
   (i : Std.Usize) (lits : Slice verin_arithmetic.rational.Rational) :
   Result (core.result.Result core.gaussian.Gaussian
@@ -7443,7 +7443,7 @@ def core.solutions.coefficient
     ok (core.result.Result.Ok g)
 
 /-- [verin_checking::core::solutions::Dual]
-    Source: 'crates/checking/src/core/solutions.rs', lines 147:0-152:1 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 structure core.solutions.Dual where
   tree : core.closed.ClosedKind
   p : core.identity.GaussianPolynomial
@@ -7451,7 +7451,7 @@ structure core.solutions.Dual where
   degree : Std.Usize
 
 /-- [verin_checking::core::solutions::binary]:
-    Source: 'crates/checking/src/core/solutions.rs', lines 36:0-38:1 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 def core.solutions.binary
   (op : core.closed.Op) (a : core.closed.ClosedKind)
   (b : core.closed.ClosedKind) :
@@ -7460,7 +7460,7 @@ def core.solutions.binary
   ok (core.closed.ClosedKind.Binary op a b)
 
 /-- [verin_checking::core::solutions::horner]:
-    Source: 'crates/checking/src/core/solutions.rs', lines 159:0-194:1 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 def core.solutions.horner
   (a : core.solutions.Coeffs) (nonzero : Bool)
   (lits : Slice verin_arithmetic.rational.Rational)
@@ -7593,12 +7593,12 @@ def core.solutions.horner
 partial_fixpoint
 
 /-- [verin_checking::core::solutions::ExactRing]
-    Source: 'crates/checking/src/core/solutions.rs', lines 109:0-109:52 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 @[reducible]
 def core.solutions.ExactRing := verin_arithmetic.verin_execution.run.Run
 
 /-- [verin_checking::core::solutions::{impl verin_checking::core::algebra::CertificateAlgebra<verin_checking::core::identity::GaussianPolynomial> for verin_checking::core::solutions::ExactRing<'_0>}::equal]:
-    Source: 'crates/checking/src/core/solutions.rs', lines 134:4-139:5 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 def
   core.solutions.ExactRing.Insts.Verin_checkingCoreAlgebraCertificateAlgebraGaussianPolynomial.equal
   (self : core.solutions.ExactRing) (x : core.identity.GaussianPolynomial)
@@ -7611,7 +7611,7 @@ def
   | core.result.Result.Err _ => ok false
 
 /-- [verin_checking::core::isolation::sequence]:
-    Source: 'crates/checking/src/core/isolation.rs', lines 21:0-42:1 -/
+    Source: 'crates/checking/src/core/isolation.rs' -/
 def core.isolation.sequence
   (p : core.solutions.Dual) (chain : core.isolation.Chain)
   (lits : Slice verin_arithmetic.rational.Rational)
@@ -7692,7 +7692,7 @@ def core.isolation.sequence
 partial_fixpoint
 
 /-- [verin_checking::core::isolation::at]:
-    Source: 'crates/checking/src/core/isolation.rs', lines 43:0-60:1 -/
+    Source: 'crates/checking/src/core/isolation.rs' -/
 def core.isolation.at
   (p : core.solutions.Coeffs) (x : verin_arithmetic.rational.Rational)
   (lits : Slice verin_arithmetic.rational.Rational)
@@ -7750,7 +7750,7 @@ def core.isolation.at
 partial_fixpoint
 
 /-- [verin_checking::core::isolation::variations]:
-    Source: 'crates/checking/src/core/isolation.rs', lines 61:0-74:1 -/
+    Source: 'crates/checking/src/core/isolation.rs' -/
 def core.isolation.variations
   (chain : core.isolation.Chain) (x : verin_arithmetic.rational.Rational)
   (negative : Bool) (lits : Slice verin_arithmetic.rational.Rational)
@@ -7789,7 +7789,7 @@ def core.isolation.variations
 partial_fixpoint
 
 /-- [verin_checking::core::isolation::endpoint]:
-    Source: 'crates/checking/src/core/isolation.rs', lines 75:0-81:1 -/
+    Source: 'crates/checking/src/core/isolation.rs' -/
 def core.isolation.endpoint
   (p : core.solutions.Coeffs) (chain : core.isolation.Chain)
   (x : verin_arithmetic.rational.Rational)
@@ -7816,7 +7816,7 @@ def core.isolation.endpoint
       residual
 
 /-- [verin_checking::core::isolation::isolate]:
-    Source: 'crates/checking/src/core/isolation.rs', lines 89:0-112:1 -/
+    Source: 'crates/checking/src/core/isolation.rs' -/
 def core.isolation.isolate
   (p : core.solutions.Coeffs) (chain : core.isolation.Chain)
   (area : core.isolation.Interval)
@@ -7897,7 +7897,7 @@ def core.isolation.isolate
         residual
 
 /-- [verin_checking::core::isolation::separated]:
-    Source: 'crates/checking/src/core/isolation.rs', lines 115:0-126:1 -/
+    Source: 'crates/checking/src/core/isolation.rs' -/
 def core.isolation.separated
   (a : core.isolation.Interval) (b : core.isolation.Interval)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -7934,7 +7934,7 @@ def core.isolation.separated
       residual
 
 /-- [verin_checking::core::solutions::Combination]
-    Source: 'crates/checking/src/core/solutions.rs', lines 69:0-73:1 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 @[discriminant isize]
 inductive core.solutions.Combination where
 | Zero : Std.Usize → core.solutions.Combination
@@ -7946,7 +7946,7 @@ inductive core.solutions.Combination where
   core.solutions.Combination
 
 /-- [verin_checking::core::solutions::combine]:
-    Source: 'crates/checking/src/core/solutions.rs', lines 74:0-90:1 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 def core.solutions.combine
   (c : core.solutions.Combination)
   (lits : Slice verin_arithmetic.rational.Rational) :
@@ -7997,7 +7997,7 @@ def core.solutions.combine
 partial_fixpoint
 
 /-- [verin_checking::core::solutions::residual]:
-    Source: 'crates/checking/src/core/solutions.rs', lines 91:0-105:1 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 def core.solutions.residual
   (width : Std.Usize) (e : core.closed.ClosedKind)
   (c : core.solutions.Combination)
@@ -8017,7 +8017,7 @@ def core.solutions.residual
       residual
 
 /-- [verin_checking::core::solutions::copy]:
-    Source: 'crates/checking/src/core/solutions.rs', lines 15:0-35:1 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 def core.solutions.copy (op : core.closed.Op) : Result core.closed.Op := do
   match op with
   | core.closed.Op.Add => ok core.closed.Op.Add
@@ -8037,7 +8037,7 @@ def core.solutions.copy (op : core.closed.Op) : Result core.closed.Op := do
     | core.closed.Comparison.LessEqual => ok op
 
 /-- [verin_checking::core::solutions::rebuild]:
-    Source: 'crates/checking/src/core/solutions.rs', lines 39:0-62:1 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 def core.solutions.rebuild
   (e : core.closed.ClosedKind) (values : Slice core.closed.ClosedKind)
   (replace : Bool) :
@@ -8070,7 +8070,7 @@ def core.solutions.rebuild
 partial_fixpoint
 
 /-- [verin_checking::core::solutions::substitute]:
-    Source: 'crates/checking/src/core/solutions.rs', lines 63:0-65:1 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 def core.solutions.substitute
   (e : core.closed.ClosedKind) (values : Slice core.closed.ClosedKind) :
   Result core.closed.ClosedKind
@@ -8078,7 +8078,7 @@ def core.solutions.substitute
   core.solutions.rebuild e values true
 
 /-- [verin_checking::core::isolation::annuls]:
-    Source: 'crates/checking/src/core/isolation.rs', lines 133:0-144:1 -/
+    Source: 'crates/checking/src/core/isolation.rs' -/
 def core.isolation.annuls
   (width : Std.Usize) (p : core.solutions.Coeffs) (e : core.closed.ClosedKind)
   (c : core.solutions.Combination)
@@ -8099,7 +8099,7 @@ def core.isolation.annuls
       residual
 
 /-- [verin_checking::core::isolation::inside]:
-    Source: 'crates/checking/src/core/isolation.rs', lines 148:0-156:1 -/
+    Source: 'crates/checking/src/core/isolation.rs' -/
 def core.isolation.inside
   (x : verin_arithmetic.rational.Rational) (a : core.isolation.Interval)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -8129,7 +8129,7 @@ def core.isolation.inside
       residual
 
 /-- [verin_checking::core::isolation::contains]:
-    Source: 'crates/checking/src/core/isolation.rs', lines 157:0-165:1 -/
+    Source: 'crates/checking/src/core/isolation.rs' -/
 def core.isolation.contains
   (a : core.isolation.Interval) (b : core.isolation.Interval)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -8159,7 +8159,7 @@ def core.isolation.contains
       residual
 
 /-- [verin_checking::core::isolation::sum]:
-    Source: 'crates/checking/src/core/isolation.rs', lines 166:0-175:1 -/
+    Source: 'crates/checking/src/core/isolation.rs' -/
 def core.isolation.sum
   (a : core.isolation.Interval) (b : core.isolation.Interval)
   (c : core.isolation.Interval) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -8186,7 +8186,7 @@ def core.isolation.sum
       residual
 
 /-- [verin_checking::core::isolation::corner]:
-    Source: 'crates/checking/src/core/isolation.rs', lines 176:0-178:1 -/
+    Source: 'crates/checking/src/core/isolation.rs' -/
 def core.isolation.corner
   (x : verin_arithmetic.rational.Rational)
   (y : verin_arithmetic.rational.Rational) (c : core.isolation.Interval)
@@ -8205,7 +8205,7 @@ def core.isolation.corner
       residual
 
 /-- [verin_checking::core::isolation::product]:
-    Source: 'crates/checking/src/core/isolation.rs', lines 179:0-190:1 -/
+    Source: 'crates/checking/src/core/isolation.rs' -/
 def core.isolation.product
   (a : core.isolation.Interval) (b : core.isolation.Interval)
   (c : core.isolation.Interval) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -8246,7 +8246,7 @@ def core.isolation.product
       residual
 
 /-- [verin_checking::core::isolation::radical]:
-    Source: 'crates/checking/src/core/isolation.rs', lines 191:0-206:1 -/
+    Source: 'crates/checking/src/core/isolation.rs' -/
 def core.isolation.radical
   (a : core.isolation.Interval) (c : core.isolation.Interval)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -8283,7 +8283,7 @@ def core.isolation.radical
           residual
 
 /-- [verin_checking::core::isolation::Rows]
-    Source: 'crates/checking/src/core/isolation.rs', lines 208:0-211:1 -/
+    Source: 'crates/checking/src/core/isolation.rs' -/
 @[discriminant isize]
 inductive core.isolation.Rows where
 | End : core.isolation.Rows
@@ -8295,7 +8295,7 @@ inductive core.isolation.Rows where
   core.isolation.Rows
 
 /-- [verin_checking::core::isolation::rows]:
-    Source: 'crates/checking/src/core/isolation.rs', lines 212:0-227:1 -/
+    Source: 'crates/checking/src/core/isolation.rs' -/
 def core.isolation.rows
   (xs : core.isolation.Rows) (lits : Slice verin_arithmetic.rational.Rational)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -8356,7 +8356,7 @@ def core.isolation.rows
 partial_fixpoint
 
 /-- [verin_checking::core::solutions::Witness]
-    Source: 'crates/checking/src/core/solutions.rs', lines 195:0-202:1 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 structure core.solutions.Witness where
   p : core.solutions.Coeffs
   g : core.solutions.Coeffs
@@ -8366,7 +8366,7 @@ structure core.solutions.Witness where
   t : core.solutions.Coeffs
 
 /-- [verin_checking::core::solutions::{impl verin_checking::core::reading::ReadingAlgebra<verin_checking::core::identity::GaussianPolynomial> for verin_checking::core::solutions::ExactRing<'_0>}::natural_power]:
-    Source: 'crates/checking/src/core/solutions.rs', lines 129:4-131:5 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 def
   core.solutions.ExactRing.Insts.Verin_checkingCoreReadingReadingAlgebraGaussianPolynomial.natural_power
   (self : core.solutions.ExactRing) (x : core.identity.GaussianPolynomial)
@@ -8378,7 +8378,7 @@ def
     1#usize x n r
 
 /-- [verin_checking::core::solutions::{impl verin_checking::core::reading::ReadingAlgebra<verin_checking::core::identity::GaussianPolynomial> for verin_checking::core::solutions::ExactRing<'_0>}::product]:
-    Source: 'crates/checking/src/core/solutions.rs', lines 126:4-128:5 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 def
   core.solutions.ExactRing.Insts.Verin_checkingCoreReadingReadingAlgebraGaussianPolynomial.product
   (self : core.solutions.ExactRing) (x : core.identity.GaussianPolynomial)
@@ -8390,7 +8390,7 @@ def
     1#usize x y r
 
 /-- [verin_checking::core::solutions::{impl verin_checking::core::reading::ReadingAlgebra<verin_checking::core::identity::GaussianPolynomial> for verin_checking::core::solutions::ExactRing<'_0>}::sum]:
-    Source: 'crates/checking/src/core/solutions.rs', lines 123:4-125:5 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 def
   core.solutions.ExactRing.Insts.Verin_checkingCoreReadingReadingAlgebraGaussianPolynomial.sum
   (self : core.solutions.ExactRing) (x : core.identity.GaussianPolynomial)
@@ -8402,7 +8402,7 @@ def
     1#usize x y r
 
 /-- [verin_checking::core::solutions::{impl verin_checking::core::reading::ReadingAlgebra<verin_checking::core::identity::GaussianPolynomial> for verin_checking::core::solutions::ExactRing<'_0>}::one_polynomial]:
-    Source: 'crates/checking/src/core/solutions.rs', lines 120:4-122:5 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 def
   core.solutions.ExactRing.Insts.Verin_checkingCoreReadingReadingAlgebraGaussianPolynomial.one_polynomial
   (self : core.solutions.ExactRing) (gp : core.identity.GaussianPolynomial) :
@@ -8411,7 +8411,7 @@ def
   ok false
 
 /-- [verin_checking::core::solutions::{impl verin_checking::core::reading::ReadingAlgebra<verin_checking::core::identity::GaussianPolynomial> for verin_checking::core::solutions::ExactRing<'_0>}::zero_polynomial]:
-    Source: 'crates/checking/src/core/solutions.rs', lines 117:4-119:5 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 def
   core.solutions.ExactRing.Insts.Verin_checkingCoreReadingReadingAlgebraGaussianPolynomial.zero_polynomial
   (self : core.solutions.ExactRing) (p : core.identity.GaussianPolynomial) :
@@ -8420,7 +8420,7 @@ def
   core.identity.GaussianPolynomial.is_zero p
 
 /-- [verin_checking::core::solutions::{impl verin_checking::core::reading::ReadingAlgebra<verin_checking::core::identity::GaussianPolynomial> for verin_checking::core::solutions::ExactRing<'_0>}::variable]:
-    Source: 'crates/checking/src/core/solutions.rs', lines 114:4-116:5 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 def
   core.solutions.ExactRing.Insts.Verin_checkingCoreReadingReadingAlgebraGaussianPolynomial.variable
   (self : core.solutions.ExactRing) (i : Std.Usize) :
@@ -8430,7 +8430,7 @@ def
     1#usize i
 
 /-- [verin_checking::core::solutions::{impl verin_checking::core::reading::ReadingAlgebra<verin_checking::core::identity::GaussianPolynomial> for verin_checking::core::solutions::ExactRing<'_0>}::constant]:
-    Source: 'crates/checking/src/core/solutions.rs', lines 111:4-113:5 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 def
   core.solutions.ExactRing.Insts.Verin_checkingCoreReadingReadingAlgebraGaussianPolynomial.constant
   (self : core.solutions.ExactRing) (g : core.gaussian.Gaussian) :
@@ -8440,7 +8440,7 @@ def
     1#usize g
 
 /-- Trait implementation: [verin_checking::core::solutions::{impl verin_checking::core::reading::ReadingAlgebra<verin_checking::core::identity::GaussianPolynomial> for verin_checking::core::solutions::ExactRing<'_0>}]
-    Source: 'crates/checking/src/core/solutions.rs', lines 110:0-132:1 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 @[reducible]
 def
   core.solutions.ExactRing.Insts.Verin_checkingCoreReadingReadingAlgebraGaussianPolynomial
@@ -8463,7 +8463,7 @@ def
 }
 
 /-- Trait implementation: [verin_checking::core::solutions::{impl verin_checking::core::algebra::CertificateAlgebra<verin_checking::core::identity::GaussianPolynomial> for verin_checking::core::solutions::ExactRing<'_0>}]
-    Source: 'crates/checking/src/core/solutions.rs', lines 133:0-140:1 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 @[reducible]
 def
   core.solutions.ExactRing.Insts.Verin_checkingCoreAlgebraCertificateAlgebraGaussianPolynomial
@@ -8476,7 +8476,7 @@ def
 }
 
 /-- [verin_checking::core::solutions::count]:
-    Source: 'crates/checking/src/core/solutions.rs', lines 203:0-227:1 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 def core.solutions.count
   (e : core.closed.ClosedKind) (w : core.solutions.Witness)
   (lits : Slice verin_arithmetic.rational.Rational)
@@ -8583,7 +8583,7 @@ def core.solutions.count
       residual
 
 /-- [verin_checking::core::isolation::verify]:
-    Source: 'crates/checking/src/core/isolation.rs', lines 231:0-240:1 -/
+    Source: 'crates/checking/src/core/isolation.rs' -/
 def core.isolation.verify
   (product : core.closed.ClosedKind) (w : core.solutions.Witness)
   (xs : core.isolation.Rows) (lits : Slice verin_arithmetic.rational.Rational)
@@ -8609,7 +8609,7 @@ def core.isolation.verify
       residual
 
 /-- [verin_checking::core::jet::Mono]
-    Source: 'crates/checking/src/core/jet.rs', lines 12:0-17:1 -/
+    Source: 'crates/checking/src/core/jet.rs' -/
 structure core.jet.Mono where
   degree : Std.Usize
   logs : Std.Usize
@@ -8617,14 +8617,14 @@ structure core.jet.Mono where
   scalar : core.gaussian.Gaussian
 
 /-- [verin_checking::core::jet::Sparse]
-    Source: 'crates/checking/src/core/jet.rs', lines 19:0-22:1 -/
+    Source: 'crates/checking/src/core/jet.rs' -/
 @[discriminant isize]
 inductive core.jet.Sparse where
 | End : core.jet.Sparse
 | More : core.jet.Mono → core.jet.Sparse → core.jet.Sparse
 
 /-- [verin_checking::core::jet::Germ]
-    Source: 'crates/checking/src/core/jet.rs', lines 25:0-33:1 -/
+    Source: 'crates/checking/src/core/jet.rs' -/
 @[discriminant isize]
 inductive core.jet.Germ where
 | Leaf : core.jet.Mono → core.jet.Germ
@@ -8634,7 +8634,7 @@ inductive core.jet.Germ where
 | Compose : Bool → core.jet.Germ → core.jet.Germ
 
 /-- [verin_checking::core::jet::cons]:
-    Source: 'crates/checking/src/core/jet.rs', lines 35:0-40:1 -/
+    Source: 'crates/checking/src/core/jet.rs' -/
 def core.jet.cons
   (m : core.jet.Mono) (tail : core.jet.Sparse) :
   Result (core.result.Result core.jet.Sparse
@@ -8646,7 +8646,7 @@ def core.jet.cons
   else ok (core.result.Result.Ok (core.jet.Sparse.More m tail))
 
 /-- [verin_checking::core::jet::insert]:
-    Source: 'crates/checking/src/core/jet.rs', lines 41:0-56:1 -/
+    Source: 'crates/checking/src/core/jet.rs' -/
 def core.jet.insert
   (m : core.jet.Mono) (s : core.jet.Sparse) (fuel : Std.Usize)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -8712,7 +8712,7 @@ def core.jet.insert
 partial_fixpoint
 
 /-- [verin_checking::core::jet::sum]:
-    Source: 'crates/checking/src/core/jet.rs', lines 57:0-62:1 -/
+    Source: 'crates/checking/src/core/jet.rs' -/
 def core.jet.sum
   (a : core.jet.Sparse) (b : core.jet.Sparse) (run : verin_arithmetic.verin_execution.run.Run) :
   Result (core.result.Result core.jet.Sparse
@@ -8732,12 +8732,12 @@ def core.jet.sum
 partial_fixpoint
 
 /-- [verin_checking::core::jet::unit]:
-    Source: 'crates/checking/src/core/jet.rs', lines 63:0-70:1 -/
+    Source: 'crates/checking/src/core/jet.rs' -/
 def core.jet.unit (c : core.gaussian.Gaussian) : Result core.jet.Mono := do
   ok { degree := 0#usize, logs := 0#usize, param := 0#usize, scalar := c }
 
 /-- [verin_checking::core::jet::row]:
-    Source: 'crates/checking/src/core/jet.rs', lines 71:0-88:1 -/
+    Source: 'crates/checking/src/core/jet.rs' -/
 def core.jet.row
   (x : core.jet.Mono) (b : core.jet.Sparse) (out : core.jet.Sparse)
   (cap : Std.Usize) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -8775,7 +8775,7 @@ def core.jet.row
 partial_fixpoint
 
 /-- [verin_checking::core::jet::product]:
-    Source: 'crates/checking/src/core/jet.rs', lines 89:0-94:1 -/
+    Source: 'crates/checking/src/core/jet.rs' -/
 def core.jet.product
   (a : core.jet.Sparse) (b : core.jet.Sparse) (out : core.jet.Sparse)
   (cap : Std.Usize) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -8797,7 +8797,7 @@ def core.jet.product
 partial_fixpoint
 
 /-- [verin_checking::core::jet::remove]:
-    Source: 'crates/checking/src/core/jet.rs', lines 95:0-111:1 -/
+    Source: 'crates/checking/src/core/jet.rs' -/
 def core.jet.remove
   (k : Std.Usize) (a : core.jet.Sparse) :
   Result (core.result.Result core.jet.Sparse
@@ -8825,7 +8825,7 @@ def core.jet.remove
 partial_fixpoint
 
 /-- [verin_checking::core::jet::fits]:
-    Source: 'crates/checking/src/core/jet.rs', lines 112:0-125:1 -/
+    Source: 'crates/checking/src/core/jet.rs' -/
 def core.jet.fits
   (a : core.jet.Sparse) (k : Std.Usize) (l : Std.Usize) : Result Bool := do
   match a with
@@ -8842,14 +8842,14 @@ def core.jet.fits
 partial_fixpoint
 
 /-- [verin_checking::core::jet::State]
-    Source: 'crates/checking/src/core/jet.rs', lines 126:0-130:1 -/
+    Source: 'crates/checking/src/core/jet.rs' -/
 structure core.jet.State where
   power : core.jet.Sparse
   weight : core.gaussian.Gaussian
   total : core.jet.Sparse
 
 /-- [verin_checking::core::jet::taylor]:
-    Source: 'crates/checking/src/core/jet.rs', lines 133:0-161:1 -/
+    Source: 'crates/checking/src/core/jet.rs' -/
 def core.jet.taylor
   (log : Bool) (u : core.jet.Sparse) (n : Std.I64) (cap : Std.Usize)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -8928,7 +8928,7 @@ def core.jet.taylor
 partial_fixpoint
 
 /-- [verin_checking::core::jet::read]:
-    Source: 'crates/checking/src/core/jet.rs', lines 162:0-185:1 -/
+    Source: 'crates/checking/src/core/jet.rs' -/
 def core.jet.read
   (e : core.jet.Germ) (cap : Std.Usize) (run : verin_arithmetic.verin_execution.run.Run) :
   Result (core.result.Result core.jet.Sparse
@@ -9017,7 +9017,7 @@ def core.jet.read
 partial_fixpoint
 
 /-- [verin_checking::core::jet::check]:
-    Source: 'crates/checking/src/core/jet.rs', lines 187:0-193:1 -/
+    Source: 'crates/checking/src/core/jet.rs' -/
 def core.jet.check
   (source : core.jet.Germ) (claimed : core.jet.Germ) (k : Std.Usize)
   (l : Std.Usize) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -9054,7 +9054,7 @@ def core.jet.check
       residual
 
 /-- [verin_checking::core::jet::finite]:
-    Source: 'crates/checking/src/core/jet.rs', lines 200:0-205:1 -/
+    Source: 'crates/checking/src/core/jet.rs' -/
 def core.jet.finite
   (e : core.jet.Germ) (answer : core.closed.ClosedKind)
   (literals : Slice verin_arithmetic.rational.Rational)
@@ -9078,7 +9078,7 @@ def core.jet.finite
       residual
 
 /-- [verin_checking::core::jet::Direction]
-    Source: 'crates/checking/src/core/jet.rs', lines 207:0-211:1 -/
+    Source: 'crates/checking/src/core/jet.rs' -/
 @[discriminant isize]
 inductive core.jet.Direction where
 | Positive : core.jet.Direction
@@ -9086,7 +9086,7 @@ inductive core.jet.Direction where
 | Unsigned : core.jet.Direction
 
 /-- [verin_checking::core::jet::pole]:
-    Source: 'crates/checking/src/core/jet.rs', lines 215:0-228:1 -/
+    Source: 'crates/checking/src/core/jet.rs' -/
 def core.jet.pole
   (e : core.jet.Germ) (p : Std.Usize) (c : core.gaussian.Gaussian)
   (dir : core.jet.Direction) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -9161,7 +9161,7 @@ def core.jet.pole
           residual
 
 /-- [verin_checking::core::lifted::LiftTree]
-    Source: 'crates/checking/src/core/lifted.rs', lines 7:0-16:1 -/
+    Source: 'crates/checking/src/core/lifted.rs' -/
 @[discriminant isize]
 inductive core.lifted.LiftTree where
 | Leaf : Std.Usize → core.lifted.LiftTree
@@ -9173,13 +9173,13 @@ inductive core.lifted.LiftTree where
 | Nil : core.lifted.LiftTree
 
 /-- Trait declaration: [verin_checking::core::lifted::OrderTrees]
-    Source: 'crates/checking/src/core/lifted.rs', lines 20:0-22:1 -/
+    Source: 'crates/checking/src/core/lifted.rs' -/
 structure core.lifted.OrderTrees (Self : Type _) where
   before : Self → core.lifted.LiftTree → core.lifted.LiftTree → Result
     Bool
 
 /-- [verin_checking::core::lifted::insert]:
-    Source: 'crates/checking/src/core/lifted.rs', lines 24:0-34:1 -/
+    Source: 'crates/checking/src/core/lifted.rs' -/
 def core.lifted.insert
   {A : Type _} (OrderTreesInst : core.lifted.OrderTrees A) (order : A)
   (a : core.lifted.LiftTree) (xs : core.lifted.LiftTree) :
@@ -9203,7 +9203,7 @@ def core.lifted.insert
 partial_fixpoint
 
 /-- [verin_checking::core::lifted::sort]:
-    Source: 'crates/checking/src/core/lifted.rs', lines 36:0-42:1 -/
+    Source: 'crates/checking/src/core/lifted.rs' -/
 def core.lifted.sort
   {A : Type _} (OrderTreesInst : core.lifted.OrderTrees A) (order : A)
   (xs : core.lifted.LiftTree) :
@@ -9222,7 +9222,7 @@ def core.lifted.sort
 partial_fixpoint
 
 /-- [verin_checking::core::lifted::push]:
-    Source: 'crates/checking/src/core/lifted.rs', lines 46:0-52:1 -/
+    Source: 'crates/checking/src/core/lifted.rs' -/
 def core.lifted.push
   (a : core.lifted.LiftTree) (tail : core.lifted.LiftTree) (room : Std.Usize) :
   Result (Option (core.lifted.LiftTree × Std.Usize))
@@ -9233,7 +9233,7 @@ def core.lifted.push
        ok (some (core.lifted.LiftTree.Cons a tail, i))
 
 /-- [verin_checking::core::lifted::prepend]:
-    Source: 'crates/checking/src/core/lifted.rs', lines 54:0-65:1 -/
+    Source: 'crates/checking/src/core/lifted.rs' -/
 def core.lifted.prepend
   (xs : core.lifted.LiftTree) (tail : core.lifted.LiftTree) (room : Std.Usize)
   :
@@ -9255,7 +9255,7 @@ def core.lifted.prepend
 partial_fixpoint
 
 /-- [verin_checking::core::lifted::regroup]:
-    Source: 'crates/checking/src/core/lifted.rs', lines 67:0-79:1 -/
+    Source: 'crates/checking/src/core/lifted.rs' -/
 def core.lifted.regroup
   (tag : Std.Usize) (xs : core.lifted.LiftTree) (room : Std.Usize) :
   Result (Option (core.lifted.LiftTree × Std.Usize))
@@ -9288,7 +9288,7 @@ def core.lifted.regroup
 partial_fixpoint
 
 /-- [verin_checking::core::lifted::normalize]:
-    Source: 'crates/checking/src/core/lifted.rs', lines 83:0-140:1 -/
+    Source: 'crates/checking/src/core/lifted.rs' -/
 def core.lifted.normalize
   {A : Type _} (OrderTreesInst : core.lifted.OrderTrees A) (order : A)
   (tree : core.lifted.LiftTree) (definitions : Slice core.lifted.LiftTree)
@@ -9371,7 +9371,7 @@ def core.lifted.normalize
 partial_fixpoint
 
 /-- [verin_checking::core::lifted::same]:
-    Source: 'crates/checking/src/core/lifted.rs', lines 142:0-154:1 -/
+    Source: 'crates/checking/src/core/lifted.rs' -/
 def core.lifted.same
   (a : core.lifted.LiftTree) (b : core.lifted.LiftTree) : Result Bool := do
   match a with
@@ -9446,7 +9446,7 @@ def core.lifted.same
 partial_fixpoint
 
 /-- [verin_checking::core::lifted::check]:
-    Source: 'crates/checking/src/core/lifted.rs', lines 156:0-171:1 -/
+    Source: 'crates/checking/src/core/lifted.rs' -/
 def core.lifted.check
   {A : Type _} (OrderTreesInst : core.lifted.OrderTrees A) (order : A)
   (input : core.lifted.LiftTree) (reduced : core.lifted.LiftTree)
@@ -9472,7 +9472,7 @@ def core.lifted.check
       ok (some b)
 
 /-- [verin_checking::core::matrix::PointMatrix]
-    Source: 'crates/checking/src/core/matrix.rs', lines 8:0-12:1
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 structure core.matrix.PointMatrix where
   rows : Std.Usize
@@ -9480,7 +9480,7 @@ structure core.matrix.PointMatrix where
   entries : alloc.vec.Vec core.gaussian.Gaussian
 
 /-- Trait declaration: [verin_checking::core::matrix::Grid]
-    Source: 'crates/checking/src/core/matrix.rs', lines 14:0-23:1 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 structure core.matrix.Grid (Self : Type _) where
   cell : Self → core.matrix.PointMatrix → core.matrix.PointMatrix →
     Std.Usize → Std.Usize → verin_arithmetic.verin_execution.run.Run → Result
@@ -9488,7 +9488,7 @@ structure core.matrix.Grid (Self : Type _) where
     verin_arithmetic.error.ArithmeticError)
 
 /-- [verin_checking::core::matrix::build]: loop body 0:
-    Source: 'crates/checking/src/core/matrix.rs', lines 36:4-45:1 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 @[rust_loop_body]
 def core.matrix.build_loop.body
   {G : Type _} (GridInst : core.matrix.Grid G) (grid : G)
@@ -9520,7 +9520,7 @@ def core.matrix.build_loop.body
   else ok (done (core.result.Result.Ok { rows, columns, entries }))
 
 /-- [verin_checking::core::matrix::build]: loop 0:
-    Source: 'crates/checking/src/core/matrix.rs', lines 36:4-45:1 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 @[rust_loop]
 def core.matrix.build_loop
   {G : Type _} (GridInst : core.matrix.Grid G) (grid : G)
@@ -9537,7 +9537,7 @@ def core.matrix.build_loop
     (entries, k)
 
 /-- [verin_checking::core::matrix::build]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 25:0-45:1 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 def core.matrix.build
   {G : Type _} (GridInst : core.matrix.Grid G) (grid : G)
   (a : core.matrix.PointMatrix) (b : core.matrix.PointMatrix)
@@ -9551,12 +9551,12 @@ def core.matrix.build
     0#usize
 
 /-- [verin_checking::core::matrix::Product]
-    Source: 'crates/checking/src/core/matrix.rs', lines 47:0-47:15 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 @[reducible]
 def core.matrix.Product := Unit
 
 /-- [verin_checking::core::matrix::accumulate]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 204:0-211:1 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 def core.matrix.accumulate
   (s : core.gaussian.Gaussian) (x : core.gaussian.Gaussian)
   (y : core.gaussian.Gaussian) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -9574,7 +9574,7 @@ def core.matrix.accumulate
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::at]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 86:4-88:5
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 def core.matrix.PointMatrix.at
   (self : core.matrix.PointMatrix) (row : Std.Usize) (column : Std.Usize) :
@@ -9586,7 +9586,7 @@ def core.matrix.PointMatrix.at
     core.gaussian.Gaussian) self.entries i1
 
 /-- [verin_checking::core::matrix::{impl verin_checking::core::matrix::Grid for verin_checking::core::matrix::Product}::cell]: loop body 0:
-    Source: 'crates/checking/src/core/matrix.rs', lines 59:8-64:5 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 @[rust_loop_body]
 def core.matrix.Product.Insts.Verin_checkingCoreMatrixGrid.cell_loop.body
   (a : core.matrix.PointMatrix) (b : core.matrix.PointMatrix) (i : Std.Usize)
@@ -9614,7 +9614,7 @@ def core.matrix.Product.Insts.Verin_checkingCoreMatrixGrid.cell_loop.body
   else ok (done (core.result.Result.Ok sum))
 
 /-- [verin_checking::core::matrix::{impl verin_checking::core::matrix::Grid for verin_checking::core::matrix::Product}::cell]: loop 0:
-    Source: 'crates/checking/src/core/matrix.rs', lines 59:8-64:5 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 @[rust_loop]
 def core.matrix.Product.Insts.Verin_checkingCoreMatrixGrid.cell_loop
   (a : core.matrix.PointMatrix) (b : core.matrix.PointMatrix) (i : Std.Usize)
@@ -9630,7 +9630,7 @@ def core.matrix.Product.Insts.Verin_checkingCoreMatrixGrid.cell_loop
     (sum, k)
 
 /-- [verin_checking::core::matrix::{impl verin_checking::core::matrix::Grid for verin_checking::core::matrix::Product}::cell]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 49:4-64:5 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 def core.matrix.Product.Insts.Verin_checkingCoreMatrixGrid.cell
   (self : core.matrix.Product) (a : core.matrix.PointMatrix)
   (b : core.matrix.PointMatrix) (i : Std.Usize) (j : Std.Usize)
@@ -9643,7 +9643,7 @@ def core.matrix.Product.Insts.Verin_checkingCoreMatrixGrid.cell
     sum 0#usize
 
 /-- Trait implementation: [verin_checking::core::matrix::{impl verin_checking::core::matrix::Grid for verin_checking::core::matrix::Product}]
-    Source: 'crates/checking/src/core/matrix.rs', lines 48:0-65:1 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 @[reducible]
 def core.matrix.Product.Insts.Verin_checkingCoreMatrixGrid : core.matrix.Grid
   core.matrix.Product := {
@@ -9651,12 +9651,12 @@ def core.matrix.Product.Insts.Verin_checkingCoreMatrixGrid : core.matrix.Grid
 }
 
 /-- [verin_checking::core::matrix::Identity]
-    Source: 'crates/checking/src/core/matrix.rs', lines 67:0-67:16 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 @[reducible]
 def core.matrix.Identity := Unit
 
 /-- [verin_checking::core::matrix::{impl verin_checking::core::matrix::Grid for verin_checking::core::matrix::Identity}::cell]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 69:4-82:5 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 def core.matrix.Identity.Insts.Verin_checkingCoreMatrixGrid.cell
   (self : core.matrix.Identity) (pm : core.matrix.PointMatrix)
   (pm1 : core.matrix.PointMatrix) (i : Std.Usize) (j : Std.Usize)
@@ -9671,7 +9671,7 @@ def core.matrix.Identity.Insts.Verin_checkingCoreMatrixGrid.cell
        ok (core.result.Result.Ok g)
 
 /-- Trait implementation: [verin_checking::core::matrix::{impl verin_checking::core::matrix::Grid for verin_checking::core::matrix::Identity}]
-    Source: 'crates/checking/src/core/matrix.rs', lines 68:0-83:1 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 @[reducible]
 def core.matrix.Identity.Insts.Verin_checkingCoreMatrixGrid : core.matrix.Grid
   core.matrix.Identity := {
@@ -9679,7 +9679,7 @@ def core.matrix.Identity.Insts.Verin_checkingCoreMatrixGrid : core.matrix.Grid
 }
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::multiply]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 89:4-92:5
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 def core.matrix.PointMatrix.multiply
   (self : core.matrix.PointMatrix) (other : core.matrix.PointMatrix)
@@ -9700,7 +9700,7 @@ def core.matrix.PointMatrix.multiply
       residual
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::identity]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 93:4-95:5
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 def core.matrix.PointMatrix.identity
   (self : core.matrix.PointMatrix) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -9711,7 +9711,7 @@ def core.matrix.PointMatrix.identity
     self self self.rows self.rows run
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::power]: loop body 0:
-    Source: 'crates/checking/src/core/matrix.rs', lines 98:8-103:5
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 @[rust_loop_body]
 def core.matrix.PointMatrix.power_loop.body
@@ -9738,7 +9738,7 @@ def core.matrix.PointMatrix.power_loop.body
   else ok (done (core.result.Result.Ok value))
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::power]: loop 0:
-    Source: 'crates/checking/src/core/matrix.rs', lines 98:8-103:5
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 @[rust_loop]
 def core.matrix.PointMatrix.power_loop
@@ -9753,7 +9753,7 @@ def core.matrix.PointMatrix.power_loop
     (n, value)
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::power]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 96:4-103:5
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 def core.matrix.PointMatrix.power
   (self : core.matrix.PointMatrix) (n : Std.Usize)
@@ -9772,7 +9772,7 @@ def core.matrix.PointMatrix.power
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::is_zero]: loop body 0:
-    Source: 'crates/checking/src/core/matrix.rs', lines 106:8-111:9
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 @[rust_loop_body]
 def core.matrix.PointMatrix.is_zero_loop.body
@@ -9794,7 +9794,7 @@ def core.matrix.PointMatrix.is_zero_loop.body
   else ok (done (self.entries, k))
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::is_zero]: loop 0:
-    Source: 'crates/checking/src/core/matrix.rs', lines 106:8-111:9
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 @[rust_loop]
 def core.matrix.PointMatrix.is_zero_loop
@@ -9806,7 +9806,7 @@ def core.matrix.PointMatrix.is_zero_loop
     k
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::is_zero]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 104:4-113:5
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 def core.matrix.PointMatrix.is_zero
   (self : core.matrix.PointMatrix) : Result Bool := do
@@ -9815,7 +9815,7 @@ def core.matrix.PointMatrix.is_zero
   ok (k = i)
 
 /-- [verin_checking::core::matrix::Pivot]
-    Source: 'crates/checking/src/core/matrix.rs', lines 117:0-122:1 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 structure core.matrix.Pivot where
   row : Std.Usize
   column : Std.Usize
@@ -9823,7 +9823,7 @@ structure core.matrix.Pivot where
   scale : core.gaussian.Gaussian
 
 /-- [verin_checking::core::matrix::{impl verin_checking::core::matrix::Grid for verin_checking::core::matrix::Pivot}::cell]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 124:4-140:5 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 def core.matrix.Pivot.Insts.Verin_checkingCoreMatrixGrid.cell
   (self : core.matrix.Pivot) (a : core.matrix.PointMatrix)
   (pm : core.matrix.PointMatrix) (i : Std.Usize) (j : Std.Usize)
@@ -9860,7 +9860,7 @@ def core.matrix.Pivot.Insts.Verin_checkingCoreMatrixGrid.cell
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- Trait implementation: [verin_checking::core::matrix::{impl verin_checking::core::matrix::Grid for verin_checking::core::matrix::Pivot}]
-    Source: 'crates/checking/src/core/matrix.rs', lines 123:0-141:1 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 @[reducible]
 def core.matrix.Pivot.Insts.Verin_checkingCoreMatrixGrid : core.matrix.Grid
   core.matrix.Pivot := {
@@ -9868,7 +9868,7 @@ def core.matrix.Pivot.Insts.Verin_checkingCoreMatrixGrid : core.matrix.Grid
 }
 
 /-- [verin_checking::core::matrix::search]: loop body 0:
-    Source: 'crates/checking/src/core/matrix.rs', lines 144:4-149:5 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 @[rust_loop_body]
 def core.matrix.search_loop.body
   (a : core.matrix.PointMatrix) (j : Std.Usize) (i : Std.Usize) :
@@ -9885,7 +9885,7 @@ def core.matrix.search_loop.body
   else ok (done i)
 
 /-- [verin_checking::core::matrix::search]: loop 0:
-    Source: 'crates/checking/src/core/matrix.rs', lines 144:4-149:5 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 @[rust_loop]
 def core.matrix.search_loop
   (a : core.matrix.PointMatrix) (i : Std.Usize) (j : Std.Usize) :
@@ -9896,7 +9896,7 @@ def core.matrix.search_loop
     i
 
 /-- [verin_checking::core::matrix::search]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 143:0-151:1 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 @[reducible]
 def core.matrix.search
   (a : core.matrix.PointMatrix) (i : Std.Usize) (j : Std.Usize) :
@@ -9905,7 +9905,7 @@ def core.matrix.search
   core.matrix.search_loop a i j
 
 /-- [verin_checking::core::matrix::PointReduction]
-    Source: 'crates/checking/src/core/matrix.rs', lines 153:0-157:1
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 structure core.matrix.PointReduction where
   reduced : core.matrix.PointMatrix
@@ -9913,7 +9913,7 @@ structure core.matrix.PointReduction where
   determinant : core.gaussian.Gaussian
 
 /-- [verin_checking::core::matrix::advance]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 159:0-184:1 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 def core.matrix.advance
   (state : core.matrix.PointReduction) (j : Std.Usize)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -9972,7 +9972,7 @@ def core.matrix.advance
       residual
 
 /-- [verin_checking::core::matrix::row_reduce]: loop body 0:
-    Source: 'crates/checking/src/core/matrix.rs', lines 194:4-202:1
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 @[rust_loop_body]
 def core.matrix.row_reduce_loop.body
@@ -10005,7 +10005,7 @@ def core.matrix.row_reduce_loop.body
     else ok (done (core.result.Result.Ok state))
 
 /-- [verin_checking::core::matrix::row_reduce]: loop 0:
-    Source: 'crates/checking/src/core/matrix.rs', lines 194:4-202:1
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 @[rust_loop]
 def core.matrix.row_reduce_loop
@@ -10019,7 +10019,7 @@ def core.matrix.row_reduce_loop
     (state, j)
 
 /-- [verin_checking::core::matrix::row_reduce]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 186:0-202:1
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 def core.matrix.row_reduce
   (a : core.matrix.PointMatrix) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -10032,13 +10032,13 @@ def core.matrix.row_reduce
     0#usize
 
 /-- [verin_checking::core::matrix::Minor]
-    Source: 'crates/checking/src/core/matrix.rs', lines 215:0-218:1 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 structure core.matrix.Minor where
   row : Std.Usize
   column : Std.Usize
 
 /-- [verin_checking::core::matrix::skip]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 220:0-222:1 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 def core.matrix.skip
   (index : Std.Usize) (removed : Std.Usize) : Result Std.Usize := do
   if index < removed
@@ -10046,7 +10046,7 @@ def core.matrix.skip
   else index + 1#usize
 
 /-- [verin_checking::core::matrix::{impl verin_checking::core::matrix::Grid for verin_checking::core::matrix::Minor}::cell]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 225:4-234:5 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 def core.matrix.Minor.Insts.Verin_checkingCoreMatrixGrid.cell
   (self : core.matrix.Minor) (a : core.matrix.PointMatrix)
   (pm : core.matrix.PointMatrix) (i : Std.Usize) (j : Std.Usize)
@@ -10061,7 +10061,7 @@ def core.matrix.Minor.Insts.Verin_checkingCoreMatrixGrid.cell
   ok (core.result.Result.Ok g1)
 
 /-- Trait implementation: [verin_checking::core::matrix::{impl verin_checking::core::matrix::Grid for verin_checking::core::matrix::Minor}]
-    Source: 'crates/checking/src/core/matrix.rs', lines 224:0-235:1 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 @[reducible]
 def core.matrix.Minor.Insts.Verin_checkingCoreMatrixGrid : core.matrix.Grid
   core.matrix.Minor := {
@@ -10069,7 +10069,7 @@ def core.matrix.Minor.Insts.Verin_checkingCoreMatrixGrid : core.matrix.Grid
 }
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::cofactor]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 238:4-252:5
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 def core.matrix.PointMatrix.cofactor
   (self : core.matrix.PointMatrix) (row : Std.Usize) (column : Std.Usize)
@@ -10105,7 +10105,7 @@ def core.matrix.PointMatrix.cofactor
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::same]: loop body 0:
-    Source: 'crates/checking/src/core/matrix.rs', lines 259:8-264:9
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 @[rust_loop_body]
 def core.matrix.PointMatrix.same_loop.body
@@ -10132,7 +10132,7 @@ def core.matrix.PointMatrix.same_loop.body
   else ok (done k)
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::same]: loop 0:
-    Source: 'crates/checking/src/core/matrix.rs', lines 259:8-264:9
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 @[rust_loop]
 def core.matrix.PointMatrix.same_loop
@@ -10145,7 +10145,7 @@ def core.matrix.PointMatrix.same_loop
     k
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::same]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 254:4-266:5
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 def core.matrix.PointMatrix.same
   (self : core.matrix.PointMatrix) (other : core.matrix.PointMatrix) :
@@ -10163,7 +10163,7 @@ def core.matrix.PointMatrix.same
       ok (k = i)
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::solves]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 268:4-275:5
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 def core.matrix.PointMatrix.solves
   (self : core.matrix.PointMatrix) (x : core.matrix.PointMatrix)
@@ -10182,7 +10182,7 @@ def core.matrix.PointMatrix.solves
       residual
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::inverse_of]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 277:4-279:5
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 def core.matrix.PointMatrix.inverse_of
   (self : core.matrix.PointMatrix) (a : core.matrix.PointMatrix)
@@ -10200,7 +10200,7 @@ def core.matrix.PointMatrix.inverse_of
       residual
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::check_power]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 281:4-293:5
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 def core.matrix.PointMatrix.check_power
   (self : core.matrix.PointMatrix) (n : Std.Usize) (negative : Bool)
@@ -10222,7 +10222,7 @@ def core.matrix.PointMatrix.check_power
       residual
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::lead]: loop body 0:
-    Source: 'crates/checking/src/core/matrix.rs', lines 297:8-302:9 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 @[rust_loop_body]
 def core.matrix.PointMatrix.lead_loop.body
   (self : core.matrix.PointMatrix) (i : Std.Usize) (j : Std.Usize) :
@@ -10239,7 +10239,7 @@ def core.matrix.PointMatrix.lead_loop.body
   else ok (done j)
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::lead]: loop 0:
-    Source: 'crates/checking/src/core/matrix.rs', lines 297:8-302:9 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 @[rust_loop]
 def core.matrix.PointMatrix.lead_loop
   (self : core.matrix.PointMatrix) (i : Std.Usize) (j : Std.Usize) :
@@ -10250,14 +10250,14 @@ def core.matrix.PointMatrix.lead_loop
     j
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::lead]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 295:4-304:5 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 @[reducible]
 def core.matrix.PointMatrix.lead
   (self : core.matrix.PointMatrix) (i : Std.Usize) : Result Std.Usize := do
   core.matrix.PointMatrix.lead_loop self i 0#usize
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::is_echelon]: loop body 0:
-    Source: 'crates/checking/src/core/matrix.rs', lines 310:8-317:9
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 @[rust_loop_body]
 def core.matrix.PointMatrix.is_echelon_loop.body
@@ -10278,7 +10278,7 @@ def core.matrix.PointMatrix.is_echelon_loop.body
   else ok (done (self.rows, i))
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::is_echelon]: loop 0:
-    Source: 'crates/checking/src/core/matrix.rs', lines 310:8-317:9
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 @[rust_loop]
 def core.matrix.PointMatrix.is_echelon_loop
@@ -10291,7 +10291,7 @@ def core.matrix.PointMatrix.is_echelon_loop
     (i, minimum)
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::is_echelon]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 307:4-319:5
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 def core.matrix.PointMatrix.is_echelon
   (self : core.matrix.PointMatrix) : Result Bool := do
@@ -10299,12 +10299,12 @@ def core.matrix.PointMatrix.is_echelon
   ok (i1 = i)
 
 /-- [verin_checking::core::matrix::Projection]
-    Source: 'crates/checking/src/core/matrix.rs', lines 324:0-326:1 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 structure core.matrix.Projection where
   first : Std.Usize
 
 /-- [verin_checking::core::matrix::{impl verin_checking::core::matrix::Grid for verin_checking::core::matrix::Projection}::cell]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 328:4-337:5 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 def core.matrix.Projection.Insts.Verin_checkingCoreMatrixGrid.cell
   (self : core.matrix.Projection) (a : core.matrix.PointMatrix)
   (pm : core.matrix.PointMatrix) (i : Std.Usize) (j : Std.Usize)
@@ -10318,7 +10318,7 @@ def core.matrix.Projection.Insts.Verin_checkingCoreMatrixGrid.cell
   ok (core.result.Result.Ok g1)
 
 /-- Trait implementation: [verin_checking::core::matrix::{impl verin_checking::core::matrix::Grid for verin_checking::core::matrix::Projection}]
-    Source: 'crates/checking/src/core/matrix.rs', lines 327:0-338:1 -/
+    Source: 'crates/checking/src/core/matrix.rs' -/
 @[reducible]
 def core.matrix.Projection.Insts.Verin_checkingCoreMatrixGrid :
   core.matrix.Grid core.matrix.Projection := {
@@ -10326,7 +10326,7 @@ def core.matrix.Projection.Insts.Verin_checkingCoreMatrixGrid :
 }
 
 /-- [verin_checking::core::matrix::{verin_checking::core::matrix::PointMatrix}::column_is]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 341:4-343:5
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 def core.matrix.PointMatrix.column_is
   (self : core.matrix.PointMatrix) (j : Std.Usize)
@@ -10347,7 +10347,7 @@ def core.matrix.PointMatrix.column_is
       residual
 
 /-- [verin_checking::core::matrix::kernel_size]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 347:0-357:1
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 def core.matrix.kernel_size
   (a : core.matrix.PointMatrix) (stacked : core.matrix.PointMatrix)
@@ -10379,7 +10379,7 @@ def core.matrix.kernel_size
       residual
 
 /-- [verin_checking::core::matrix::row_basis]:
-    Source: 'crates/checking/src/core/matrix.rs', lines 361:0-374:1
+    Source: 'crates/checking/src/core/matrix.rs'
     Visibility: public -/
 def core.matrix.row_basis
   (a : core.matrix.PointMatrix) (stacked : core.matrix.PointMatrix)
@@ -10426,7 +10426,7 @@ def core.matrix.row_basis
       residual
 
 /-- Trait declaration: [verin_checking::core::radical::RadicalAlgebra]
-    Source: 'crates/checking/src/core/radical.rs', lines 11:0-20:1 -/
+    Source: 'crates/checking/src/core/radical.rs' -/
 structure core.radical.RadicalAlgebra (Self : Type _) (P : Type _) where
   readingReadingAlgebraInst : core.reading.ReadingAlgebra Self P
   scaled_shift : Self → P → core.gaussian.Gaussian → Std.Usize →
@@ -10434,7 +10434,7 @@ structure core.radical.RadicalAlgebra (Self : Type _) (P : Type _) where
     verin_arithmetic.error.ArithmeticError)
 
 /-- [verin_checking::core::radical::reduce]: loop body 0:
-    Source: 'crates/checking/src/core/radical.rs', lines 37:4-48:1 -/
+    Source: 'crates/checking/src/core/radical.rs' -/
 @[rust_loop_body]
 def core.radical.reduce_loop.body
   {P : Type _} {A : Type _} (RadicalAlgebraInst : core.radical.RadicalAlgebra A
@@ -10519,7 +10519,7 @@ def core.radical.reduce_loop.body
   else ok (done (core.result.Result.Ok (some total)))
 
 /-- [verin_checking::core::radical::reduce]: loop 0:
-    Source: 'crates/checking/src/core/radical.rs', lines 37:4-48:1 -/
+    Source: 'crates/checking/src/core/radical.rs' -/
 @[rust_loop]
 def core.radical.reduce_loop
   {P : Type _} {A : Type _} (RadicalAlgebraInst : core.radical.RadicalAlgebra A
@@ -10536,7 +10536,7 @@ def core.radical.reduce_loop
     (total, factor, residue, i)
 
 /-- [verin_checking::core::radical::reduce]:
-    Source: 'crates/checking/src/core/radical.rs', lines 22:0-48:1 -/
+    Source: 'crates/checking/src/core/radical.rs' -/
 def core.radical.reduce
   {P : Type _} {A : Type _} (RadicalAlgebraInst : core.radical.RadicalAlgebra A
   P) (algebra : A) (coefficients : Slice P) («variable» : Std.Usize)
@@ -10559,7 +10559,7 @@ def core.radical.reduce
         «variable» degree radicand run total factor 0#u32 0#usize
 
 /-- [verin_checking::core::solutions::Members]
-    Source: 'crates/checking/src/core/solutions.rs', lines 229:0-232:1 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 @[discriminant isize]
 inductive core.solutions.Members where
 | End : core.solutions.Members
@@ -10569,7 +10569,7 @@ inductive core.solutions.Members where
   core.solutions.Members
 
 /-- [verin_checking::core::solutions::number]:
-    Source: 'crates/checking/src/core/solutions.rs', lines 233:0-238:1 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 def core.solutions.number
   (e : core.closed.ClosedKind)
   (lits : Slice verin_arithmetic.rational.Rational)
@@ -10598,7 +10598,7 @@ def core.solutions.number
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::solutions::distinct]:
-    Source: 'crates/checking/src/core/solutions.rs', lines 239:0-249:1 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 def core.solutions.distinct
   (x : core.gaussian.Gaussian) (rest : core.solutions.Members)
   (lits : Slice verin_arithmetic.rational.Rational)
@@ -10631,7 +10631,7 @@ def core.solutions.distinct
 partial_fixpoint
 
 /-- [verin_checking::core::solutions::members]:
-    Source: 'crates/checking/src/core/solutions.rs', lines 250:0-262:1 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 def core.solutions.members
   (e : core.closed.ClosedKind) (roots : core.solutions.Members)
   (lits : Slice verin_arithmetic.rational.Rational)
@@ -10691,7 +10691,7 @@ def core.solutions.members
 partial_fixpoint
 
 /-- [verin_checking::core::solutions::solve]:
-    Source: 'crates/checking/src/core/solutions.rs', lines 267:0-281:1 -/
+    Source: 'crates/checking/src/core/solutions.rs' -/
 def core.solutions.solve
   (e : core.closed.ClosedKind) (roots : core.solutions.Members)
   (w : core.solutions.Witness)
@@ -10734,7 +10734,7 @@ def core.solutions.solve
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::structure::independent]: loop body 0:
-    Source: 'crates/checking/src/core/structure.rs', lines 14:4-17:5 -/
+    Source: 'crates/checking/src/core/structure.rs' -/
 @[rust_loop_body]
 def core.structure.independent_loop.body
   (terms : Slice (verin_polynomials.multivariate.monomial.Monomial ×
@@ -10756,7 +10756,7 @@ def core.structure.independent_loop.body
   else ok (done zero)
 
 /-- [verin_checking::core::structure::independent]: loop 0:
-    Source: 'crates/checking/src/core/structure.rs', lines 14:4-17:5 -/
+    Source: 'crates/checking/src/core/structure.rs' -/
 @[rust_loop]
 def core.structure.independent_loop
   (terms : Slice (verin_polynomials.multivariate.monomial.Monomial ×
@@ -10770,7 +10770,7 @@ def core.structure.independent_loop
     (i, zero)
 
 /-- [verin_checking::core::structure::independent]:
-    Source: 'crates/checking/src/core/structure.rs', lines 11:0-19:1 -/
+    Source: 'crates/checking/src/core/structure.rs' -/
 @[reducible]
 def core.structure.independent
   (terms : Slice (verin_polynomials.multivariate.monomial.Monomial ×
@@ -10780,7 +10780,7 @@ def core.structure.independent
   core.structure.independent_loop terms axis 0#usize true
 
 /-- [verin_checking::core::structure::local_bezout]:
-    Source: 'crates/checking/src/core/structure.rs', lines 24:0-37:1 -/
+    Source: 'crates/checking/src/core/structure.rs' -/
 def core.structure.local_bezout
   (p : core.identity.GaussianPolynomial) (q : core.identity.GaussianPolynomial)
   (a : core.identity.GaussianPolynomial) (b : core.identity.GaussianPolynomial)
@@ -10835,7 +10835,7 @@ def core.structure.local_bezout
         residual
 
 /-- [verin_checking::core::structure::bezout]:
-    Source: 'crates/checking/src/core/structure.rs', lines 40:0-50:1 -/
+    Source: 'crates/checking/src/core/structure.rs' -/
 def core.structure.bezout
   (p : core.identity.GaussianPolynomial) (q : core.identity.GaussianPolynomial)
   (a : core.identity.GaussianPolynomial) (b : core.identity.GaussianPolynomial)
@@ -10878,7 +10878,7 @@ def core.structure.bezout
       residual
 
 /-- [verin_checking::core::structure::lowered]: loop body 0:
-    Source: 'crates/checking/src/core/structure.rs', lines 58:4-62:5 -/
+    Source: 'crates/checking/src/core/structure.rs' -/
 @[rust_loop_body]
 def core.structure.lowered_loop.body
   (x : Slice Std.U32) (y : Slice Std.U32) (axis : Std.Usize) (e : Std.U32)
@@ -10900,7 +10900,7 @@ def core.structure.lowered_loop.body
   else ok (done same)
 
 /-- [verin_checking::core::structure::lowered]: loop 0:
-    Source: 'crates/checking/src/core/structure.rs', lines 58:4-62:5 -/
+    Source: 'crates/checking/src/core/structure.rs' -/
 @[rust_loop]
 def core.structure.lowered_loop
   (x : Slice Std.U32) (y : Slice Std.U32) (axis : Std.Usize) (e : Std.U32)
@@ -10912,7 +10912,7 @@ def core.structure.lowered_loop
     (i, same)
 
 /-- [verin_checking::core::structure::lowered]:
-    Source: 'crates/checking/src/core/structure.rs', lines 52:0-64:1 -/
+    Source: 'crates/checking/src/core/structure.rs' -/
 def core.structure.lowered
   (x : Slice Std.U32) (y : Slice Std.U32) (axis : Std.Usize) (e : Std.U32) :
   Result Bool
@@ -10924,7 +10924,7 @@ def core.structure.lowered
   else core.structure.lowered_loop x y axis e 0#usize true
 
 /-- [verin_checking::core::structure::derivative_term]:
-    Source: 'crates/checking/src/core/structure.rs', lines 66:0-89:1 -/
+    Source: 'crates/checking/src/core/structure.rs' -/
 def core.structure.derivative_term
   (term : (verin_polynomials.multivariate.monomial.Monomial ×
   verin_arithmetic.rational.Rational))
@@ -10972,7 +10972,7 @@ def core.structure.derivative_term
       else ok (core.result.Result.Ok none)
 
 /-- [verin_checking::core::structure::derivative_terms]: loop body 0:
-    Source: 'crates/checking/src/core/structure.rs', lines 98:4-109:1 -/
+    Source: 'crates/checking/src/core/structure.rs' -/
 @[rust_loop_body]
 def core.structure.derivative_terms_loop.body
   (terms : Slice (verin_polynomials.multivariate.monomial.Monomial ×
@@ -11011,7 +11011,7 @@ def core.structure.derivative_terms_loop.body
       ok (done (core.result.Result.Ok (j = i2)))
 
 /-- [verin_checking::core::structure::derivative_terms]: loop 0:
-    Source: 'crates/checking/src/core/structure.rs', lines 98:4-109:1 -/
+    Source: 'crates/checking/src/core/structure.rs' -/
 @[rust_loop]
 def core.structure.derivative_terms_loop
   (terms : Slice (verin_polynomials.multivariate.monomial.Monomial ×
@@ -11027,7 +11027,7 @@ def core.structure.derivative_terms_loop
     (i, next)
 
 /-- [verin_checking::core::structure::derivative_terms]:
-    Source: 'crates/checking/src/core/structure.rs', lines 91:0-109:1 -/
+    Source: 'crates/checking/src/core/structure.rs' -/
 @[reducible]
 def core.structure.derivative_terms
   (terms : Slice (verin_polynomials.multivariate.monomial.Monomial ×
@@ -11041,7 +11041,7 @@ def core.structure.derivative_terms
     0#usize)
 
 /-- [verin_checking::core::structure::partial]:
-    Source: 'crates/checking/src/core/structure.rs', lines 113:0-126:1 -/
+    Source: 'crates/checking/src/core/structure.rs' -/
 def core.structure.partial
   (p : core.identity.GaussianPolynomial)
   (out : core.identity.GaussianPolynomial) (axis : Std.Usize)
@@ -11094,14 +11094,14 @@ def core.structure.partial
           residual
 
 /-- [verin_checking::core::sylvester::LastColumn]
-    Source: 'crates/checking/src/core/sylvester.rs', lines 10:0-13:1 -/
+    Source: 'crates/checking/src/core/sylvester.rs' -/
 @[discriminant isize]
 inductive core.sylvester.LastColumn where
 | At : core.gaussian.Gaussian → core.sylvester.LastColumn
 | Coefficient : Std.Usize → core.sylvester.LastColumn
 
 /-- [verin_checking::core::sylvester::Sylvester]
-    Source: 'crates/checking/src/core/sylvester.rs', lines 15:0-20:1 -/
+    Source: 'crates/checking/src/core/sylvester.rs' -/
 structure core.sylvester.Sylvester where
   first_rows : Std.Usize
   width : Std.Usize
@@ -11109,7 +11109,7 @@ structure core.sylvester.Sylvester where
   mode : core.sylvester.LastColumn
 
 /-- [verin_checking::core::sylvester::entry]:
-    Source: 'crates/checking/src/core/sylvester.rs', lines 22:0-30:1 -/
+    Source: 'crates/checking/src/core/sylvester.rs' -/
 def core.sylvester.entry
   (a : core.matrix.PointMatrix) (leading_column : Std.Usize)
   (column : Std.Usize) :
@@ -11128,7 +11128,7 @@ def core.sylvester.entry
   else core.gaussian.Gaussian.ZERO
 
 /-- [verin_checking::core::sylvester::{verin_checking::core::sylvester::Sylvester}::coefficient]:
-    Source: 'crates/checking/src/core/sylvester.rs', lines 33:4-39:5 -/
+    Source: 'crates/checking/src/core/sylvester.rs' -/
 def core.sylvester.Sylvester.coefficient
   (self : core.sylvester.Sylvester) (a : core.matrix.PointMatrix)
   (b : core.matrix.PointMatrix) (i : Std.Usize) (j : Std.Usize) :
@@ -11140,7 +11140,7 @@ def core.sylvester.Sylvester.coefficient
        core.sylvester.entry b i1 j
 
 /-- [verin_checking::core::sylvester::{impl verin_checking::core::matrix::Grid for verin_checking::core::sylvester::Sylvester}::cell]: loop body 0:
-    Source: 'crates/checking/src/core/sylvester.rs', lines 58:16-69:5 -/
+    Source: 'crates/checking/src/core/sylvester.rs' -/
 @[rust_loop_body]
 def core.sylvester.Sylvester.Insts.Verin_checkingCoreMatrixGrid.cell_loop.body
   (i : Std.Usize) (i1 : Std.Usize) (column : Std.Usize)
@@ -11186,7 +11186,7 @@ def core.sylvester.Sylvester.Insts.Verin_checkingCoreMatrixGrid.cell_loop.body
   else ok (done (core.result.Result.Ok sum))
 
 /-- [verin_checking::core::sylvester::{impl verin_checking::core::matrix::Grid for verin_checking::core::sylvester::Sylvester}::cell]: loop 0:
-    Source: 'crates/checking/src/core/sylvester.rs', lines 58:16-69:5 -/
+    Source: 'crates/checking/src/core/sylvester.rs' -/
 @[rust_loop]
 def core.sylvester.Sylvester.Insts.Verin_checkingCoreMatrixGrid.cell_loop
   (i : Std.Usize) (i1 : Std.Usize) (column : Std.Usize)
@@ -11204,7 +11204,7 @@ def core.sylvester.Sylvester.Insts.Verin_checkingCoreMatrixGrid.cell_loop
     (column1, sum)
 
 /-- [verin_checking::core::sylvester::{impl verin_checking::core::matrix::Grid for verin_checking::core::sylvester::Sylvester}::cell]:
-    Source: 'crates/checking/src/core/sylvester.rs', lines 43:4-69:5 -/
+    Source: 'crates/checking/src/core/sylvester.rs' -/
 def core.sylvester.Sylvester.Insts.Verin_checkingCoreMatrixGrid.cell
   (self : core.sylvester.Sylvester) (a : core.matrix.PointMatrix)
   (b : core.matrix.PointMatrix) (i : Std.Usize) (j : Std.Usize)
@@ -11229,7 +11229,7 @@ def core.sylvester.Sylvester.Insts.Verin_checkingCoreMatrixGrid.cell
       ok (core.result.Result.Ok g)
 
 /-- Trait implementation: [verin_checking::core::sylvester::{impl verin_checking::core::matrix::Grid for verin_checking::core::sylvester::Sylvester}]
-    Source: 'crates/checking/src/core/sylvester.rs', lines 42:0-70:1 -/
+    Source: 'crates/checking/src/core/sylvester.rs' -/
 @[reducible]
 def core.sylvester.Sylvester.Insts.Verin_checkingCoreMatrixGrid :
   core.matrix.Grid core.sylvester.Sylvester := {
@@ -11237,7 +11237,7 @@ def core.sylvester.Sylvester.Insts.Verin_checkingCoreMatrixGrid :
 }
 
 /-- [verin_checking::core::sylvester::determinant]:
-    Source: 'crates/checking/src/core/sylvester.rs', lines 78:0-117:1 -/
+    Source: 'crates/checking/src/core/sylvester.rs' -/
 def core.sylvester.determinant
   (a : core.matrix.PointMatrix) (b : core.matrix.PointMatrix) (j : Std.Usize)
   (mode : core.sylvester.LastColumn) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -11453,7 +11453,7 @@ def core.sylvester.determinant
                               verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::sylvester::discriminant_value]:
-    Source: 'crates/checking/src/core/sylvester.rs', lines 121:0-137:1 -/
+    Source: 'crates/checking/src/core/sylvester.rs' -/
 def core.sylvester.discriminant_value
   (resultant : core.gaussian.Gaussian) (leading : core.gaussian.Gaussian)
   (degree : Std.Usize) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -11497,7 +11497,7 @@ def core.sylvester.discriminant_value
             verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::units::MonomialKind]
-    Source: 'crates/checking/src/core/units.rs', lines 15:0-20:1
+    Source: 'crates/checking/src/core/units.rs'
     Visibility: public -/
 @[discriminant isize]
 inductive core.units.MonomialKind where
@@ -11510,7 +11510,7 @@ inductive core.units.MonomialKind where
   core.units.MonomialKind
 
 /-- [verin_checking::core::units::Node]
-    Source: 'crates/checking/src/core/units.rs', lines 9:0-13:1
+    Source: 'crates/checking/src/core/units.rs'
     Visibility: public -/
 structure core.units.Node where
   kind : core.units.MonomialKind
@@ -11518,13 +11518,13 @@ structure core.units.Node where
   nonzero : Bool
 
 /-- [verin_checking::core::units::Monomial]
-    Source: 'crates/checking/src/core/units.rs', lines 22:0-25:1 -/
+    Source: 'crates/checking/src/core/units.rs' -/
 structure core.units.Monomial where
   coefficient : verin_arithmetic.rational.Rational
   exponents : alloc.vec.Vec verin_arithmetic.rational.Rational
 
 /-- [verin_checking::core::units::whole]:
-    Source: 'crates/checking/src/core/units.rs', lines 27:0-33:1 -/
+    Source: 'crates/checking/src/core/units.rs' -/
 def core.units.whole
   (q : verin_arithmetic.rational.Rational) : Result (Option Std.I64) := do
   let b ← verin_arithmetic.rational.Rational.is_integer q
@@ -11535,7 +11535,7 @@ def core.units.whole
   else ok none
 
 /-- [verin_checking::core::units::scale]:
-    Source: 'crates/checking/src/core/units.rs', lines 35:0-56:1 -/
+    Source: 'crates/checking/src/core/units.rs' -/
 def core.units.scale
   (base : verin_arithmetic.rational.Rational)
   (p : verin_arithmetic.rational.Rational) (acc : core.units.Monomial)
@@ -11602,7 +11602,7 @@ def core.units.scale
         ok (r3, acc)
 
 /-- [verin_checking::core::units::raise_axis]:
-    Source: 'crates/checking/src/core/units.rs', lines 58:0-66:1 -/
+    Source: 'crates/checking/src/core/units.rs' -/
 def core.units.raise_axis
   (acc : core.units.Monomial) (i : Std.Usize)
   (p : verin_arithmetic.rational.Rational) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -11630,7 +11630,7 @@ def core.units.raise_axis
     ok (r2, acc)
 
 /-- [verin_checking::core::units::domain]:
-    Source: 'crates/checking/src/core/units.rs', lines 69:0-71:1 -/
+    Source: 'crates/checking/src/core/units.rs' -/
 def core.units.domain
   (p : verin_arithmetic.rational.Rational) (node : core.units.Node) :
   Result Bool
@@ -11641,7 +11641,7 @@ def core.units.domain
   else ok node.nonzero
 
 /-- [verin_checking::core::units::product_branch]:
-    Source: 'crates/checking/src/core/units.rs', lines 73:0-75:1 -/
+    Source: 'crates/checking/src/core/units.rs' -/
 def core.units.product_branch
   (p : verin_arithmetic.rational.Rational) (left : core.units.Node)
   (right : core.units.Node) :
@@ -11655,7 +11655,7 @@ def core.units.product_branch
        else ok false
 
 /-- [verin_checking::core::units::power_branch]:
-    Source: 'crates/checking/src/core/units.rs', lines 77:0-79:1 -/
+    Source: 'crates/checking/src/core/units.rs' -/
 def core.units.power_branch
   (p : verin_arithmetic.rational.Rational) (base : core.units.Node) :
   Result Bool
@@ -11666,7 +11666,7 @@ def core.units.power_branch
   else ok base.nonnegative
 
 /-- [verin_checking::core::units::accumulate]:
-    Source: 'crates/checking/src/core/units.rs', lines 81:0-133:1 -/
+    Source: 'crates/checking/src/core/units.rs' -/
 def core.units.accumulate
   (nodes : Slice core.units.Node) (root : Std.Usize)
   (p : verin_arithmetic.rational.Rational) (fuel : Std.Usize)
@@ -11763,7 +11763,7 @@ def core.units.accumulate
 partial_fixpoint
 
 /-- [verin_checking::core::units::read]: loop body 0:
-    Source: 'crates/checking/src/core/units.rs', lines 146:4-149:5 -/
+    Source: 'crates/checking/src/core/units.rs' -/
 @[rust_loop_body]
 def core.units.read_loop.body
   (width : Std.Usize) (v : alloc.vec.Vec verin_arithmetic.rational.Rational)
@@ -11780,7 +11780,7 @@ def core.units.read_loop.body
   else ok (done v)
 
 /-- [verin_checking::core::units::read]: loop 0:
-    Source: 'crates/checking/src/core/units.rs', lines 146:4-149:5 -/
+    Source: 'crates/checking/src/core/units.rs' -/
 @[rust_loop]
 def core.units.read_loop
   (width : Std.Usize) (v : alloc.vec.Vec verin_arithmetic.rational.Rational)
@@ -11792,7 +11792,7 @@ def core.units.read_loop
     (v, i)
 
 /-- [verin_checking::core::units::read]:
-    Source: 'crates/checking/src/core/units.rs', lines 135:0-154:1 -/
+    Source: 'crates/checking/src/core/units.rs' -/
 def core.units.read
   (nodes : Slice core.units.Node) (root : Std.Usize) (width : Std.Usize)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -11817,7 +11817,7 @@ def core.units.read
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::units::equivalent]: loop body 0:
-    Source: 'crates/checking/src/core/units.rs', lines 179:4-182:5
+    Source: 'crates/checking/src/core/units.rs'
     Visibility: public -/
 @[rust_loop_body]
 def core.units.equivalent_loop.body
@@ -11845,7 +11845,7 @@ def core.units.equivalent_loop.body
   else ok (done same)
 
 /-- [verin_checking::core::units::equivalent]: loop 0:
-    Source: 'crates/checking/src/core/units.rs', lines 179:4-182:5
+    Source: 'crates/checking/src/core/units.rs'
     Visibility: public -/
 @[rust_loop]
 def core.units.equivalent_loop
@@ -11859,7 +11859,7 @@ def core.units.equivalent_loop
     (i, same)
 
 /-- [verin_checking::core::units::equivalent]:
-    Source: 'crates/checking/src/core/units.rs', lines 158:0-184:1
+    Source: 'crates/checking/src/core/units.rs'
     Visibility: public -/
 def core.units.equivalent
   (nodes : Slice core.units.Node) (left : Std.Usize) (right : Std.Usize)

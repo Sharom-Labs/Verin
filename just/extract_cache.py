@@ -173,9 +173,10 @@ def normalize_llbc(llbc: Path) -> bool:
     """Strip only embedded source-file contents, not names, spans or AST fields.
 
     Known Charon JSON schema. Aeneas reads these contents only for diagnostics;
-    it does use file names and spans in the emitted Lean comments. Feed the
-    very same normalized file to Aeneas that is hashed here. On an unknown
-    format, leave the original alone and run without a stage-two key.
+    keep spans in the translation input for diagnostics, even though the
+    model writer removes their coordinates from the emitted Lean comments.
+    Hash exactly the input that Aeneas reads. On an unknown format, leave
+    the original alone and run without a stage-two key.
     """
     try:
         data = json.loads(llbc.read_bytes())
