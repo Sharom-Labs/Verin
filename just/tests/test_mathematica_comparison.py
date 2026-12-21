@@ -1,6 +1,7 @@
 """The offline report never labels an unchecked CAS result as a speed win."""
 
 import sys
+import time
 import unittest
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -23,13 +24,17 @@ class ComparisonTests(unittest.TestCase):
     def test_kernel_exit_during_initialization_is_not_a_python_error(self):
         from unittest.mock import Mock
 
-        process = Mock(stdout=iter(()))
-        with patch('mathematica_kernel.subprocess.Popen', return_value=process), \
-             patch('mathematica_kernel.kernel_command', return_value=['test-kernel']), \
-             patch('mathematica_kernel.wait_until_quiet'):
-            with Session() as session:
-                self.assertEqual(session.run('1 + 1', 1), [{'error': 'kernel exited'}])
-        process.wait.assert_called_once()
+        for deadline, expected in [(None, 'kernel exited'),
+                                   (time.monotonic() + 5, 'kernel startup: kernel exited')]:
+            with self.subTest(deadline=deadline):
+                process = Mock(stdout=iter(()))
+                with patch('mathematica_kernel.subprocess.Popen', return_value=process), \
+                     patch('mathematica_kernel.kernel_command', return_value=['test-kernel']), \
+                     patch('mathematica_kernel.wait_until_quiet'):
+                    with Session() as session:
+                        self.assertEqual(session.run('1 + 1', 1, deadline=deadline),
+                                         [{'error': expected}])
+                process.wait.assert_called_once()
 
     def test_dense_workload_inputs_preserve_signed_convolution(self):
         rng = Random(88)

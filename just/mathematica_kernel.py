@@ -217,6 +217,10 @@ class Session:
                 return [{"error": "measurement budget exhausted"}]
             errors = self._start(remaining(900))
             if errors:
+                if deadline is None:
+                    return errors
+                # An absolute deadline covers startup and the call. Report
+                # which failed so an interrupted startup is not a size cap.
                 return [{"error": f"kernel startup: {errors[-1].get('error', 'unexpected output')}"}]
         timeout = remaining(timeout)
         if timeout <= 0:
