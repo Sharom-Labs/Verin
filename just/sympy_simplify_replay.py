@@ -305,20 +305,24 @@ suiteProbe[source_, candidate_, guards_, point_] := Module[{a, b, g},
         (suiteFinite[a] || suiteFinite[b]) && !AllTrue[g, MatchQ[#, True | False] &], "unverified-guard",
         suiteFinite[a] && suiteFinite[b] && AllTrue[g, TrueQ], "defined-pair",
         True, "no-witness"]];
-suiteAudit[source_, candidate_, guards_, assumptions_, points_] := Module[{bindings, evidence, a, b},
+suiteAudit[source_, candidate_, guards_, assumptions_, points_] := Module[
+    {bindings, evidence, a, b, status, position, summary},
     If[points === {}, Return[<|"status" -> "unverified", "probes" -> 0|>]];
     bindings = comparisonUnbound[{source, candidate, guards} /. #] & /@ points;
     If[AnyTrue[bindings, # =!= {} &], Return[<|"status" -> "unbound", "missing" -> bindings|>]];
-    evidence = DeleteDuplicates[(suiteProbe[source, candidate, guards, #] &) /@ points];
+    evidence = (suiteProbe[source, candidate, guards, #] &) /@ points;
     {a, b} = ReleaseHold /@ {source, candidate};
-    <|"status" -> Which[
+    status = Which[
         MemberQ[evidence, "wrong-value"], "wrong-value",
         MemberQ[evidence, "lost-domain"], "lost-domain",
         MemberQ[evidence, "extended-domain"], "extended-domain",
         MemberQ[evidence, "unverified-guard"], "unverified-guard",
         MemberQ[evidence, "defined-pair"] && suiteEqual[a, b, assumptions], "value-equal",
-        True, "unverified"],
-      "probes" -> Length[points], "size" -> suiteSize[candidate]|>];
+        True, "unverified"];
+    summary = <|"status" -> status, "probes" -> Length[points], "size" -> suiteSize[candidate]|>;
+    position = FirstPosition[evidence, status, Missing[]];
+    If[MissingQ[position], summary, Append[summary,
+        "witness" -> ToString[Extract[points, position], InputForm]]]];
 '''
 
 
