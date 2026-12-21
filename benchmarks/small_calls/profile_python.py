@@ -5,6 +5,8 @@ VERIN_CACHE=off. Native entry points here are diagnostics, not public API.
 """
 
 import argparse
+import ctypes
+import os
 import sys
 from pathlib import Path
 
@@ -67,6 +69,18 @@ def main():
     workspace.restart()
     report("stale_call()")
     report("unknown()")
+
+    # A control for GIL handoff, not an isolated PyO3 measurement. Both
+    # ctypes call paths invoke the same C function; only PyDLL keeps the GIL.
+    held = ctypes.PyDLL(None).getpid
+    released = ctypes.CDLL(None).getpid
+    for entry in (held, released):
+        entry.argtypes = []
+        entry.restype = ctypes.c_int
+        assert entry() == os.getpid()
+    namespace.update(gil_held=held, gil_released=released)
+    report("gil_held()")
+    report("gil_released()")
 
 
 if __name__ == "__main__":
