@@ -63,19 +63,21 @@ fn signature_bound(f: &[Integer], width: usize, run: &Run) -> Result<Integer, Po
     Ok(mahler.min(total))
 }
 
-// An empty exhaustive filter proves irreducibility even at a precision
-// insufficient for coefficient reconstruction. Large but short modular
-// factorizations in particular need far fewer digits to reach this point.
-pub(super) fn excludes_every_split(
+/// A low-precision lift and every proper split that could satisfy the
+/// coefficient bound. A surviving subset may already reconstruct an
+/// exact divisor. No survivors proves irreducibility without the full
+/// coefficient bound; a surviving subset that fails division proves
+/// nothing (the lift may simply be too short to reconstruct it).
+pub(super) fn small_candidates<'a>(
     f: &IntegerPolynomial,
     factors: &[crate::ModularPolynomial],
-    possible: &[bool],
+    possible: &'a [bool],
     run: &Run,
-) -> Result<bool, PolynomialError> {
+) -> Result<Option<(Search<'a>, Vec<u64>)>, PolynomialError> {
     let n = f.coefficients().len() - 1;
     let count = factors.len();
     if !(32..=4096).contains(&n) || count > 32 {
-        return Ok(false);
+        return Ok(None);
     }
     let width = if count < 14 { 4 } else { 6 };
     let bound =
@@ -88,25 +90,30 @@ pub(super) fn excludes_every_split(
         remaining: f.clone(),
     };
     let Some(filter) = Filter::with_bound(&search, width, run)? else {
-        return Ok(false);
+        return Ok(None);
     };
-    let Some(candidates) = filter.subsets(run)? else {
-        return Ok(false);
+    let Some(mut candidates) = filter.subsets(run)? else {
+        return Ok(None);
     };
-    let degree = f.degree().expect("nonconstant input");
-    for mask in candidates {
-        run.check()?;
-        let size = factors
+    candidates.retain(|&mask| {
+        let degree = factors
             .iter()
             .enumerate()
             .filter(|(i, _)| mask & (1 << i) != 0)
             .map(|(_, factor)| factor.degree().expect("nonconstant factor"))
             .sum::<usize>();
-        if possible[size] && possible[degree - size] {
-            return Ok(false);
-        }
-    }
-    Ok(true)
+        possible[degree] && possible[n - degree]
+    });
+    Ok(Some((search, candidates)))
+}
+
+pub(super) fn excludes_every_split(
+    f: &IntegerPolynomial,
+    factors: &[crate::ModularPolynomial],
+    possible: &[bool],
+    run: &Run,
+) -> Result<bool, PolynomialError> {
+    Ok(small_candidates(f, factors, possible, run)?.is_some_and(|(_, masks)| masks.is_empty()))
 }
 
 pub(super) struct Filter {
