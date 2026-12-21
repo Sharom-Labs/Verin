@@ -115,3 +115,19 @@ fn an_everywhere_true_on_its_domain_constraint_still_excludes_the_pole() {
         Ok(())
     });
 }
+
+#[test]
+fn order_filter_returns_the_defined_indexed_root_without_a_guard() {
+    use crate::engine::AlgebraicNumbersOperations;
+
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let result = solve_with(ctx, "x^4 - x^2 - 5 = 0 ∧ x > 0", "x", "auto")?;
+        let expected = ctx.to_root(parse(ctx, "sqrt((1 + sqrt(21))/2)"), Default::default())?;
+        assert_eq!(
+            ctx.solution_general(result, Default::default())?,
+            vec![vec![parse(ctx, "x"), expected]],
+        );
+        Ok(())
+    });
+}

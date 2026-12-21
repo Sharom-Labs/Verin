@@ -261,7 +261,9 @@ fn join_conditions(
                         match decide(ctx, guard)? {
                             Truth::True => {}
                             Truth::False => return Ok(None),
-                            _ if !kept.contains(&guard) => kept.push(guard),
+                            _ if !kept.contains(&guard) && !defined_algebraic(ctx, guard)? => {
+                                kept.push(guard);
+                            }
                             _ => {}
                         }
                     }
@@ -281,6 +283,25 @@ fn join_conditions(
         1 => kept[0],
         _ => ctx.construct_builtin(BuiltinFunction::And, &kept)?,
     }))
+}
+
+// The domain walker represents an erased opaque value by `value = value`.
+// An exact algebraic conversion proves that such a value exists even when
+// the walker cannot inspect its representation (e.g. an indexed root).
+fn defined_algebraic(ctx: &Ctx<'_>, condition: Expr) -> Result<bool, Error> {
+    let Some(&[left, right]) = builtin_arguments(ctx, condition, BuiltinFunction::Equal)? else {
+        return Ok(false);
+    };
+    if left != right {
+        return Ok(false);
+    }
+    match operation(ctx, "to_root", &[Value::Expr(left)]) {
+        Ok(_) => Ok(true),
+        Err(error) if matches!(error.kind, verin_kernel::ErrorKind::Interrupted { .. }) => {
+            Err(error)
+        }
+        Err(_) => Ok(false),
+    }
 }
 
 fn operand_definedness(ctx: &Ctx<'_>, test: Expr) -> Result<Vec<Expr>, Error> {
