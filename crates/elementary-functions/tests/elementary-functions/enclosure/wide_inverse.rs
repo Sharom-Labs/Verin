@@ -91,7 +91,9 @@ fn short_ratios_enclose_independent_series_at_blocked_precision() {
         let exponent = -(fine as i64);
         for (name, argument, p, q, alternating) in [
             ("arctan", rational(ctx, 1, 64), 1, 64, true),
+            ("arctan", rational(ctx, 3, 64), 3, 64, true),
             ("log", rational(ctx, 63, 64), 1, 127, false),
+            ("log", rational(ctx, 61, 64), 3, 125, false),
         ] {
             let function = ctx.registry().function(name).unwrap();
             let (sum, error) = odd_series(p, q, alternating, fine, ctx.run());
