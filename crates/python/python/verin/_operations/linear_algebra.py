@@ -114,7 +114,7 @@ class LinearAlgebraMethods:
         Args:
             budget: Time and/or process memory caps for this call.
         """
-        return _verin._defer("determinant", self, budget=budget)
+        return _verin._defer_unary("determinant", self, budget=budget)
 
     @determinant._deferred
     def determinant(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
@@ -124,7 +124,7 @@ class LinearAlgebraMethods:
         Args:
             budget: Time and/or process memory caps for this call.
         """
-        return _verin._defer("determinant", self, budget=budget)
+        return _verin._defer_unary("determinant", self, budget=budget)
 
     @_WithLazy
     def inverse(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix | Expression]:
@@ -134,7 +134,7 @@ class LinearAlgebraMethods:
         Args:
             budget: Time and/or process memory caps for this call.
         """
-        return _verin._defer("inverse", self, budget=budget)
+        return _verin._defer_unary("inverse", self, budget=budget)
 
     @inverse._deferred
     def inverse(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix | Expression]:
@@ -144,7 +144,7 @@ class LinearAlgebraMethods:
         Args:
             budget: Time and/or process memory caps for this call.
         """
-        return _verin._defer("inverse", self, budget=budget)
+        return _verin._defer_unary("inverse", self, budget=budget)
 
     @_WithLazy
     def linear_solve(self, right_side: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix | Expression:
@@ -184,7 +184,7 @@ class LinearAlgebraMethods:
         Args:
             budget: Time and/or process memory caps for this call.
         """
-        return _verin._defer("row_reduce", self, budget=budget)
+        return _verin._defer_unary("row_reduce", self, budget=budget)
 
     def pivot_columns(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[int] | Expression:
         """Returns the pivot columns of the reduced row echelon form, counted from 0.
@@ -270,7 +270,7 @@ class LinearAlgebraMethods:
         Args:
             budget: Time and/or process memory caps for this call.
         """
-        return _verin._defer("echelon_form", self, budget=budget)
+        return _verin._defer_unary("echelon_form", self, budget=budget)
 
     def row_space(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
         """Returns a basis of the row space as row vectors: the nonzero rows of echelon_form.
@@ -306,7 +306,7 @@ class LinearAlgebraMethods:
         Args:
             budget: Time and/or process memory caps for this call.
         """
-        return _verin._defer("cofactor_matrix", self, budget=budget)
+        return _verin._defer_unary("cofactor_matrix", self, budget=budget)
 
     @cofactor_matrix._deferred
     def cofactor_matrix(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix | Expression]:
@@ -316,7 +316,7 @@ class LinearAlgebraMethods:
         Args:
             budget: Time and/or process memory caps for this call.
         """
-        return _verin._defer("cofactor_matrix", self, budget=budget)
+        return _verin._defer_unary("cofactor_matrix", self, budget=budget)
 
     @_WithLazy
     def adjugate(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix | Expression]:
@@ -326,7 +326,7 @@ class LinearAlgebraMethods:
         Args:
             budget: Time and/or process memory caps for this call.
         """
-        return _verin._defer("adjugate", self, budget=budget)
+        return _verin._defer_unary("adjugate", self, budget=budget)
 
     @adjugate._deferred
     def adjugate(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix | Expression]:
@@ -336,7 +336,7 @@ class LinearAlgebraMethods:
         Args:
             budget: Time and/or process memory caps for this call.
         """
-        return _verin._defer("adjugate", self, budget=budget)
+        return _verin._defer_unary("adjugate", self, budget=budget)
 
     def is_nilpotent(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition | Expression:
         """Returns the condition that a square matrix is nilpotent: `True` or `False` for numbers, otherwise the vanishing of its characteristic coefficients.

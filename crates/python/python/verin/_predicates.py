@@ -66,4 +66,7 @@ class _BoundWithLazy:
         return getattr(self.__wrapped__, name)
 
     def __call__(self, *args, **kwargs):
-        return self._operation._eager(self._instance, *args, **kwargs)
+        eager = self._operation._eager
+        if not args and not kwargs:
+            return eager(self._instance)
+        return eager(self._instance, *args, **kwargs)

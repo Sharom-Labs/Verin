@@ -290,11 +290,7 @@ impl Described {
     ) -> Result<Described, Error> {
         Ok(Described {
             handle,
-            kind: if verin::binder::names(ctx, handle)?.is_some() {
-                kind_of(ctx, handle)?
-            } else {
-                class_of(ctx, handle, node)?
-            },
+            kind: classify(ctx, handle, node)?,
         })
     }
 
@@ -407,8 +403,22 @@ fn any<T>(object: PyResult<Py<T>>) -> PyResult<Py<PyAny>> {
 /// The class a value belongs in. Cheap: one node read for most values.
 #[inline]
 pub(crate) fn kind_of(ctx: &Ctx<'_>, e: Expr) -> Result<Kind, Error> {
-    let e = verin::binder::names(ctx, e)?.map_or(e, |(value, _)| value);
-    class_of(ctx, e, ctx.node_kind(e)?)
+    classify(ctx, e, ctx.node_kind(e)?)
+}
+
+/// A binder presentation is a call. The common arithmetic heads always
+/// select the base wrapper and cannot be binder presentations.
+#[inline]
+fn classify(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
+    if let NodeKind::Call(head) = node {
+        if head == BuiltinFunction::Add.id() || head == BuiltinFunction::Multiply.id() {
+            return Ok(Kind::Expression);
+        }
+        if let Some((value, _)) = verin::binder::names(ctx, e)? {
+            return class_of(ctx, value, ctx.node_kind(value)?);
+        }
+    }
+    class_of(ctx, e, node)
 }
 
 /// The class of `e`, whose node is of kind `node`.

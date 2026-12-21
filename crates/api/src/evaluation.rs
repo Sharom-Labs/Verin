@@ -2,8 +2,7 @@
 //! then releases holds and finishes compact exact computations.
 //! Ordinary observation never releases holds.
 
-use std::collections::HashMap;
-use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, NodeView, Value};
 
 use crate::{CallOutcome, evaluate_incomplete, run_intrinsic};
 
@@ -29,7 +28,7 @@ pub fn evaluate_dynamic(ctx: &Ctx<'_>, e: Expr) -> Result<(CallOutcome, Option<S
 
 fn materialize(ctx: &Ctx<'_>, root: Expr) -> Result<Expr, Error> {
     let stopped = ctx.registry().property_key("unevaluated_operation");
-    let mut memo = HashMap::new();
+    let mut memo = IdMap::default();
     let mut stack = vec![(root, false)];
     while let Some((e, rebuilding)) = stack.pop() {
         if memo.contains_key(&e) {

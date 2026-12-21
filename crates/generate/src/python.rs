@@ -708,7 +708,15 @@ fn write_function(
     if operation.name == "polynomial_ring.apply" {
         writeln!(out,"{indent}    if variables is not None and not isinstance(variables, dict):\n{indent}        variables = {{variables: _verin.construct(\"Indeterminate\", self)}}").unwrap();
     }
-    let entry = if deferred { "_defer" } else { "call" };
+    let deferred_entry = if method
+        && operation.parameters.len() == 1
+        && operation.parameters[0].kind == Type::Expression
+    {
+        "_defer_unary"
+    } else {
+        "_defer"
+    };
+    let entry = if deferred { deferred_entry } else { "call" };
     let dispatch = format!("_verin.{entry}({arguments})");
     let conversion = if operation.name == "characters" {
         Some("_character_table(result)")
@@ -738,7 +746,11 @@ fn write_function(
         )
         .unwrap();
         write_docstring(out, operation, method, indent, true);
-        writeln!(out, "{indent}    return _verin._defer({arguments})").unwrap();
+        writeln!(
+            out,
+            "{indent}    return _verin.{deferred_entry}({arguments})"
+        )
+        .unwrap();
     }
 }
 

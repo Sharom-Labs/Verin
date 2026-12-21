@@ -27,7 +27,7 @@ class AlgebraMethods:
         Args:
             budget: Time and/or process memory caps for this call.
         """
-        return _verin._defer("expand", self, budget=budget)
+        return _verin._defer_unary("expand", self, budget=budget)
 
     @expand._deferred
     def expand(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
@@ -37,7 +37,7 @@ class AlgebraMethods:
         Args:
             budget: Time and/or process memory caps for this call.
         """
-        return _verin._defer("expand", self, budget=budget)
+        return _verin._defer_unary("expand", self, budget=budget)
 
     @_WithLazy
     def factor(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
@@ -56,7 +56,7 @@ class AlgebraMethods:
         Args:
             budget: Time and/or process memory caps for this call.
         """
-        return _verin._defer("factor", self, budget=budget)
+        return _verin._defer_unary("factor", self, budget=budget)
 
     @_WithLazy
     def cancel(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
@@ -75,7 +75,7 @@ class AlgebraMethods:
         Args:
             budget: Time and/or process memory caps for this call.
         """
-        return _verin._defer("cancel", self, budget=budget)
+        return _verin._defer_unary("cancel", self, budget=budget)
 
     @_WithLazy
     def together(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
@@ -94,7 +94,7 @@ class AlgebraMethods:
         Args:
             budget: Time and/or process memory caps for this call.
         """
-        return _verin._defer("together", self, budget=budget)
+        return _verin._defer_unary("together", self, budget=budget)
 
     @_WithLazy
     def apart(self, variable: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:

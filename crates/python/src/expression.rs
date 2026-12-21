@@ -344,7 +344,8 @@ impl Expression {
         engine::run_attached(py, &self.workspace, move |ctx| ctx.is_deferred(e))
     }
 
-    fn _evaluate(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+    /// Computes pending operations, continues stopped calls, releases holds, and finishes compact exact arithmetic.
+    fn evaluate(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let handle = self.handle;
         let (output, decision) = engine::run(py, &self.workspace, move |ctx| {
             let (outcome, operation) = verin::evaluate_dynamic(ctx, handle)?;
@@ -363,6 +364,10 @@ impl Expression {
             return Ok(py.import("verin._predicates")?.getattr("Unknown")?.unbind());
         }
         Ok(value)
+    }
+
+    fn _evaluate(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        self.evaluate(py)
     }
 
     /// The readable one-line form.
