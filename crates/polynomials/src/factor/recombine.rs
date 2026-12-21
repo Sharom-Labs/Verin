@@ -277,6 +277,8 @@ struct TrialSplit {
     right: IntegerPolynomial,
     lf: Vec<ModularPolynomial>,
     rf: Vec<ModularPolynomial>,
+    left_certified: bool,
+    right_certified: bool,
 }
 
 impl TrialSplit {
@@ -299,6 +301,8 @@ impl TrialSplit {
             right,
             lf,
             rf,
+            left_certified: false,
+            right_certified: false,
         }
     }
 }
@@ -309,18 +313,27 @@ fn split_from_masks(
     factors: &[ModularPolynomial],
     run: &Run,
 ) -> Result<Option<TrialSplit>, PolynomialError> {
+    let full = (1u64 << factors.len()) - 1;
     for &mask in masks {
         run.check()?;
         let indices: Vec<_> = (0..factors.len())
             .filter(|i| mask & (1 << i) != 0)
             .collect();
         if let Some(left) = search.extract(&indices, run)? {
-            return Ok(Some(TrialSplit::new(
-                left,
-                search.remaining,
-                factors,
-                &indices,
-            )));
+            // Any proper divisor of either child was already a divisor of
+            // the parent. Its mask or its complement must therefore be in
+            // the complete filtered list. Reuse that exclusion proof.
+            let certified = |part| {
+                !masks.iter().any(|&candidate| {
+                    [candidate, full ^ candidate]
+                        .into_iter()
+                        .any(|subset| subset != part && subset & part == subset)
+                })
+            };
+            let mut split = TrialSplit::new(left, search.remaining, factors, &indices);
+            split.left_certified = certified(mask);
+            split.right_certified = certified(full ^ mask);
+            return Ok(Some(split));
         }
     }
     Ok(None)
@@ -375,6 +388,8 @@ fn split_with_reduction(
         right,
         lf,
         rf,
+        left_certified,
+        right_certified,
     }) = trial
     {
         // Child progress reports a remainder local to that child. Keep the
@@ -388,13 +403,21 @@ fn split_with_reduction(
             Ok(())
         };
         let callback = report_progress.then_some(&mut report_left as &mut super::Progress<'_>);
-        let mut pieces = split_with_reduction(left, &lf, possible, primes, run, callback, true)?;
+        let mut pieces = if left_certified {
+            vec![(left, evidence(prime, lf.len(), primes))]
+        } else {
+            split_with_reduction(left, &lf, possible, primes, run, callback, true)?
+        };
         if let Some(report) = progress.as_deref_mut() {
             report(&pieces.last().expect("nonconstant split").0, &right)?;
         }
-        pieces.extend(split_with_reduction(
-            right, &rf, possible, primes, run, progress, true,
-        )?);
+        if right_certified {
+            pieces.push((right, evidence(prime, rf.len(), primes)));
+        } else {
+            pieces.extend(split_with_reduction(
+                right, &rf, possible, primes, run, progress, true,
+            )?);
+        }
         return Ok(pieces);
     }
     let reduction;
