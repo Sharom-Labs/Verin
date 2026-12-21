@@ -110,6 +110,19 @@ def target(rows, ladder):
             return None, "target bracketed by stored sizes"
         return min(interior, key=lambda n: abs(log(n) - x)), "interpolate"
     top = max(points)
+    # Censored calls are not fit points. They do bound the next safe
+    # probe: never jump above a size that already used the call budget.
+    capped = [r['n'] for r in rows if r['n'] > top and (
+        r.get('mathematica_timeout') or r.get('mathematica_error') == 'kernel timeout')]
+    if capped:
+        ceiling = min(capped)
+        interior = [n for n in candidates if top < n < ceiling]
+        guess = round(exp((log(top) + log(ceiling)) / 2) / step) * step
+        if top < guess < ceiling and guess not in tried:
+            return guess, "bisect below capped probe"
+        if interior:
+            return interior[-1], "bisect below capped probe"
+        return None, "target not reached below capped probe"
     higher = [n for n in candidates if n > top]
     if not higher:
         return None, "size ladder exhausted below 1 s"

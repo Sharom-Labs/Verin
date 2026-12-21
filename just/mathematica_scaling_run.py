@@ -148,7 +148,8 @@ def run(options, *, load_store, store_point, save_pass, run_record, side_summary
     clock.checkpoint = checkpoint
     checkpoint()
     for name in names:
-        if options.resume and status.get(name, 'not visited') != 'not visited' and not status[name].startswith(('probe at ', 'budget reached')):
+        pending = ('not visited', 'probe at ', 'budget reached', 'Mathematica probe did not complete')
+        if options.resume and not status.get(name, 'not visited').startswith(pending):
             continue
         if clock.left <= 0:
             break
@@ -184,7 +185,11 @@ def run(options, *, load_store, store_point, save_pass, run_record, side_summary
                 status[name] = f'probe at {n}'
                 print(f'{name}[{n}] ({reason}, {clock.used:.1f}/{clock.limit:g} s): {json.dumps(row)}', flush=True)
                 math = row.get('mathematica', {}).get('seconds')
-                if row.get('mathematica_timeout') or row.get('mathematica_error'):
+                capped = row.get('mathematica_timeout') or row.get('mathematica_error') == 'kernel timeout'
+                if capped and clock.left > 0 and next_action(family, sizes)[0] is not None:
+                    checkpoint()
+                    continue
+                if capped or row.get('mathematica_error'):
                     status[name] = ('budget reached during probe' if clock.left <= 0
                                     else 'Mathematica probe did not complete')
                     break

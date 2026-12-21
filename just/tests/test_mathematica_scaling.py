@@ -42,6 +42,11 @@ class Scaling(unittest.TestCase):
         n, reason = target([point(12, 0.25), point(36, 2.25)], [12, 36, 54])
         self.assertEqual((n, reason), (24, 'interpolate'))
 
+    def test_capped_probe_is_not_used_as_a_timing_or_retried(self):
+        capped = {'n': 144, 'mathematica_error': 'kernel timeout'}
+        n, reason = target([point(96, 0.3), capped], [64, 96, 144, 216])
+        self.assertEqual((n, reason), (120, 'bisect below capped probe'))
+
     def test_budget_bounds_each_call_and_excludes_queue_time(self):
         with (patch('mathematica_scaling_run.kernel.measurement', return_value=nullcontext()),
               patch('mathematica_scaling_run.time.monotonic', side_effect=[100, 107, 200, 205])):
