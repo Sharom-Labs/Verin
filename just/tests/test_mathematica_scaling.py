@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mathematica_scaling import fit, report, target
 from mathematica_scaling_run import Budget, next_action, measure
 from bench_mathematica import side_summary
+from mathematica_numeric_scaling import measure as measure_numeric, witness
 
 
 def point(n, m, v=None):
@@ -97,3 +98,31 @@ class Scaling(unittest.TestCase):
         self.assertEqual(row['scaling_verin_timeout'], 10)
         self.assertEqual(row['mathematica']['seconds'], 1.1)
         self.assertFalse(row['check'])
+
+    def test_numeric_resume_reuses_timing_but_audits_the_new_enclosure(self):
+        class Session:
+            verification = []
+
+            def run(self, code, timeout, *, deadline):
+                self.verification.append(code)
+                return [{'ok': False}]
+
+        session = Session()
+        stored = {'n': 100, 'check': False, 'verin': {},
+                  'mathematica': {'seconds': 0.02, 'instructions': 70}}
+        answer = {'result': '[[["3/2", "5/3"]]]', 'wall_nanoseconds': [50],
+                  'instructions': [40], 'floor_instructions': [10]}
+        with (patch('mathematica_scaling_run.kernel.measurement', return_value=nullcontext()),
+              patch('mathematica_numeric_scaling.verin.run', return_value=answer)):
+            row = measure_numeric('exp_real', 100, session, Budget(60, None), Path('sweep'), stored)
+        self.assertEqual(row['mathematica'], stored['mathematica'])
+        self.assertEqual(len(session.verification), 1)
+        self.assertIn('N[Exp[5/4],135]', session.verification[0])
+        self.assertIn('{{{3/2,5/3},{0,0}}}', session.verification[0])
+        self.assertFalse(row['check'])
+
+    def test_numeric_witness_requires_all_requested_entries(self):
+        with self.assertRaisesRegex(ValueError, 'incorrect number'):
+            witness([[['1/3', '1/2']]], 2)
+        with self.assertRaisesRegex(ValueError, 'not an exact rational interval'):
+            witness([[['0.1', '0.2']]], 1)

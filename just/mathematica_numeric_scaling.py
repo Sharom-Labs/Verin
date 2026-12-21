@@ -87,9 +87,11 @@ def witness(boxes, count):
     return '{' + ','.join(rows) + '}'
 
 
-def measure(name, digits, session, budget, executable):
+def measure(name, digits, session, budget, executable, stored=None):
     req, expr, count = request(name, digits)
-    row = {'n': digits, 'check': False, 'verin': {}, 'mathematica': {}}
+    row = dict(stored) if stored is not None else {
+        'n': digits, 'check': False, 'verin': {}, 'mathematica': {},
+    }
 
     def exchange(code):
         with budget.sample() as deadline:
@@ -97,17 +99,21 @@ def measure(name, digits, session, budget, executable):
                 return {'error': 'measurement budget exhausted'}
             return (session.run(code, CALL_LIMIT, deadline=deadline) or [{'error': 'no output'}])[-1]
 
-    # Setting up the held expression keeps both evaluation and rounding in
-    # the measured operation, even when the argument is an exact matrix.
-    out = exchange(f'{{samples, v}} = verinMeasure[N[{expr},{digits}],1,0,{CALL_LIMIT},1];\n'
-                   'verinEmit[<|"samples" -> samples|>];')
-    if 'error' in out:
-        row['mathematica_error'] = out['error']
-    elif not out['samples'] or out['samples'][0].get('aborted'):
-        row['mathematica_timeout'] = CALL_LIMIT
-    else:
-        row['mathematica'] = side_summary(out['samples'], 'seconds')
+    if stored is None:
+        # The held expression keeps both evaluation and rounding in the
+        # measured operation, even when the argument is an exact matrix.
+        out = exchange(f'{{samples, v}} = verinMeasure[N[{expr},{digits}],1,0,{CALL_LIMIT},1];\n'
+                       'verinEmit[<|"samples" -> samples|>];')
+        if 'error' in out:
+            row['mathematica_error'] = out['error']
+        elif not out['samples'] or out['samples'][0].get('aborted'):
+            row['mathematica_timeout'] = CALL_LIMIT
+        else:
+            row['mathematica'] = side_summary(out['samples'], 'seconds')
 
+    if executable is None:
+        return row
+    row['verin_attempted'] = True
     with budget.sample() as deadline:
         remaining = 0 if deadline is None else deadline - time.monotonic()
         if remaining <= 0:
@@ -156,11 +162,16 @@ verinEmit[<|"ok" -> TrueQ[ok]|>];''')
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--store', type=Path, required=True)
-    parser.add_argument('--executable', type=Path, required=True)
+    parser.add_argument('--executable', type=Path)
+    parser.add_argument('--mathematica-only', action='store_true',
+                        help='save reference timings, then use --resume to pair them')
     parser.add_argument('--revision', required=True, help='commit used to build the executable')
     parser.add_argument('--only', choices=FAMILIES, action='append')
     parser.add_argument('--resume', action='store_true')
     args = parser.parse_args()
+    if args.mathematica_only == (args.executable is not None):
+        parser.error('provide either --executable or --mathematica-only')
+    executable = None if args.mathematica_only else args.executable.resolve()
     names = tuple(args.only or FAMILIES)
     if args.resume:
         store = json.loads(args.store.read_text())
@@ -199,11 +210,17 @@ def main():
                 if budget.left <= 0:
                     break
                 rows = store['sweeps'].setdefault(name, {'rows': []})['rows']
-                if any(row['n'] == digits for row in rows):
+                slot = next((i for i, row in enumerate(rows) if row['n'] == digits), None)
+                if slot is not None and (executable is None or rows[slot].get('verin_attempted')):
                     continue
-                row = measure(name, digits, session, budget, args.executable.resolve())
-                rows.append(row)
-                states[name] = f'{len(rows)}/{len(DIGITS)} requested precisions attempted'
+                row = measure(name, digits, session, budget, executable,
+                              None if slot is None else rows[slot])
+                if slot is None:
+                    rows.append(row)
+                else:
+                    rows[slot] = row
+                attempted = sum(r.get('verin_attempted', False) for r in rows)
+                states[name] = f'{len(rows)}/{len(DIGITS)} Mathematica, {attempted}/{len(DIGITS)} Verin attempted'
                 checkpoint()
                 print(f'{name}[{digits}] ({budget.used:.1f}/{budget.limit:g} s): {json.dumps(row)}', flush=True)
     checkpoint()
