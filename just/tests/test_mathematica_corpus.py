@@ -1,13 +1,18 @@
 """Offline tests for the accepted Wolfram input and benchmark request subset."""
 
+import gzip
 import io
+import json
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 from xml.sax.saxutils import quoteattr
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mathematica_corpus import extract, stratified
+from mathematica_corpus_coverage import rank_coverage
+from mathematica_corpus_sources import rubi_cases, stack_cases
 from mathematica_corpus_syntax import UnsupportedSyntax, candidate, wolfram
 from mathematica_corpus_translate import UnsupportedOperation, translate
 
@@ -52,6 +57,56 @@ class CorpusTests(unittest.TestCase):
         sampled = list(stratified(data, 42))
         self.assertCountEqual([r['head'] for r in sampled[:2]], ['Det', 'Integrate'])
         self.assertCountEqual([r['head'] for r in sampled], [r['head'] for r in data])
+
+    def test_rank_counts_real_demand_without_treating_missing_references_as_verin_gaps(self):
+        inputs = [
+            {'post_id': 4, 'block': 1, 'source': 'Reduce[x>1,x]'},
+            {'post_id': 7, 'block': 1, 'source': 'Reduce[x^2<4,x]'},
+            {'post_id': 8, 'block': 1, 'source': 'Det[{{1,2},{3,4}}]'},
+            {'post_id': 9, 'block': 1, 'source': 'Det[{{0,1},{1,0}}]'},
+        ]
+        observed = [
+            {'post_id': 4, 'block': 1, 'status': 'unsupported'},
+            {'post_id': 8, 'block': 1, 'status': 'unsupported', 'reason': 'Wolfram reference: timeout'},
+        ]
+        reduce, determinant = rank_coverage(inputs, observed)
+        self.assertEqual(reduce['function'], 'Reduce')
+        self.assertEqual(reduce['forms'][0]['known_unsupported'], 2)
+        self.assertEqual(reduce['counts']['unsupported'], 1)
+        self.assertNotIn('known_unsupported', determinant['counts'])
+        self.assertEqual(determinant['counts']['no_wolfram_reference'], 1)
+        self.assertEqual(determinant['counts']['not_compared'], 1)
+
+    def test_rubi_fixture_keeps_provenance_and_expected_answer_local(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / 'powers.json'
+            path.write_text(json.dumps({'tests': [
+                {'id': 'power', 'expression': ['Power', 'x', 2], 'variable': 'x',
+                 'expected_result': ['Divide', ['Power', 'x', 3], 3]},
+                {'id': 'unrecognized', 'expression': ['Get', 'x'], 'variable': 'x'},
+            ]}), encoding='utf-8')
+            row, = rubi_cases(Path(directory))
+            self.assertEqual(row['case_id'], 'powers.json#power')
+            self.assertEqual(row['fixture_answer'][0], 'Divide')
+            self.assertEqual(translate(candidate(row['source']))['operation'], 'integrate')
+
+    def test_stack_shard_accepts_pure_wolfram_sequences_but_not_package_state(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            with gzip.open(root / 'data.jsonl.gz', 'wt', encoding='utf-8') as stream:
+                for row in (
+                    {'lang': 'Mathematica', 'path': 'examples.m', 'repo_name': 'a/b',
+                     'hexsha': 'abc', 'content': '(* demo *) Expand[(x+1)^2]; D[Sin[x],x];'},
+                    {'lang': 'Mathematica', 'path': 'package.wl', 'repo_name': 'a/b',
+                     'hexsha': 'abc', 'content': 'f = x^2; D[f,x];'},
+                    {'lang': 'MATLAB', 'path': 'examples.m', 'repo_name': 'c/d',
+                     'hexsha': 'abc', 'content': 'D[x^2,x]'},
+                ):
+                    stream.write(json.dumps(row) + '\n')
+            first, second = stack_cases(root)
+            self.assertEqual((first['head'], second['head']), ('Expand', 'D'))
+            self.assertEqual((first['case_id'], second['case_id']),
+                             ('a/b/examples.m@abc#1', 'a/b/examples.m@abc#2'))
 
 
 if __name__ == '__main__':

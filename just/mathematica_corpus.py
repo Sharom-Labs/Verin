@@ -5,7 +5,7 @@
 """Extract, reference and compare local Mathematica Stack Exchange snippets."""
 
 import argparse
-from collections import Counter, defaultdict
+from collections import defaultdict
 from hashlib import sha256
 from html.parser import HTMLParser
 import json
@@ -17,6 +17,8 @@ import time
 import xml.etree.ElementTree as ET
 
 from mathematica_checks import _finite_set
+from mathematica_corpus_coverage import identity, rank_coverage
+from mathematica_corpus_sources import rubi_cases, stack_cases
 from mathematica_corpus_syntax import UnsupportedSyntax, candidate, parse, validate, wolfram
 from mathematica_corpus_translate import UnsupportedOperation, translate
 from mathematica_kernel import Session, busy_reason
@@ -124,6 +126,8 @@ class CorpusSession(Session):
         if self.process is None or self.process.poll() is not None:
             self.close()
             self._start()
+            if self.process is None:
+                raise RuntimeError('Wolfram kernel exited during startup; check the local kernel with wolframscript -local')
         return self._exchange(' '.join(code.splitlines()), min(timeout, self.remaining()))
 
 
@@ -148,9 +152,13 @@ def reference(kernel, row):
               True, "ok"], "answer" -> StringTake[text, UpTo[8192]]|>]];''')
 
 
+def provenance(row):
+    fields = ('post_id', 'block', 'head', 'digest', 'source_kind', 'case_id')
+    return {key: row[key] for key in fields if key in row}
+
+
 def compare(kernel, row, ref, executable):
-    metadata = {'post_id': row['post_id'], 'block': row['block'], 'head': row['head'],
-                'digest': row['digest']}
+    metadata = provenance(row)
     if not ref or ref.get('status') != 'ok':
         status = ref.get('status', 'kernel-error') if ref else 'missing'
         return dict(metadata, status='unsupported', reason=f'Wolfram reference: {status}')
@@ -212,19 +220,11 @@ def compare(kernel, row, ref, executable):
     return dict(metadata, status=result.get('status', 'unsupported'))
 
 
-def rank(results, usage):
-    counts = Counter(row['head'] for row in rows(results)
-                     if row['status'] == 'unsupported'
-                     and not row.get('reason', '').startswith('Wolfram reference:'))
-    return [dict(row, corpus_unsupported=counts[row['function']])
-            for row in sorted(json.loads(usage.read_text(encoding='utf-8')),
-                              key=lambda row: (-row['posts'], -row['calls'], row['function']))
-            if row['function'] in counts]
-
-
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--data', type=Path, default=DEFAULT_DATA)
+    cli.add_argument('--source-kind', choices=['stackexchange', 'rubi', 'the-stack'], default='stackexchange')
+    cli.add_argument('--observed', type=Path, help='reuse already compared rows in the coverage ranking')
     cli.add_argument('--output', type=Path, help='local data directory; defaults to DATA/corpus')
     cli.add_argument('--count', type=int, help='limit rows processed by this invocation')
     cli.add_argument('--sample-seed', type=int, help='round-robin samples by head using this seed')
@@ -234,6 +234,8 @@ def main():
     args = cli.parse_args()
     if not 0 < args.seconds <= MAX_RUN or args.count is not None and args.count < 1:
         cli.error('require 0 < seconds <= 7200 and a positive count when specified')
+    if args.source_kind != 'stackexchange' and (args.data == DEFAULT_DATA or args.output is None):
+        cli.error('select the local input tree with --data and a separate dataset path with --output')
     output = args.output or args.data / 'corpus'
     if not output.resolve().is_relative_to(DATASETS.resolve()) and args.stage != 'rank':
         cli.error('write corpus artifacts under the local datasets directory')
@@ -241,14 +243,24 @@ def main():
     snippets, refs, results = (output / f'{name}.jsonl' for name in ('snippets', 'references', 'results'))
     if args.stage == 'rank':
         usage = args.data.parent / 'mathematica-function-usage.json'
-        print(json.dumps(rank(results, usage), indent=2))
+        if not snippets.is_file():
+            cli.error('extract the selected corpus before ranking it')
+        frequency = json.loads(usage.read_text(encoding='utf-8')) if usage.is_file() else ()
+        from itertools import chain
+
+        observed = chain(rows(args.observed) if args.observed else (), rows(results) if results.exists() else ())
+        print(json.dumps(rank_coverage(rows(snippets), observed, frequency), indent=2))
         return
     if args.stage == 'extract':
-        source, destination, mode = extract(args.data / 'Posts.xml'), snippets, 'w'
+        if not args.data.is_dir():
+            cli.error(f'local input dataset not found: {args.data}')
+        source = {'stackexchange': lambda: extract(args.data / 'Posts.xml'),
+                  'rubi': lambda: rubi_cases(args.data), 'the-stack': lambda: stack_cases(args.data)}[args.source_kind]()
+        destination, mode = snippets, 'w'
     else:
         source, mode = rows(snippets), 'a'
         destination = refs if args.stage == 'reference' else results
-    done = {(r['post_id'], r['block'], r['digest']) for r in rows(destination)} if mode == 'a' and destination.exists() else set()
+    done = {(*identity(r), r['digest']) for r in rows(destination)} if mode == 'a' and destination.exists() else set()
     references = {r['digest']: r for r in rows(refs)} if args.stage == 'compare' else {}
     cached = {r['digest']: r for r in rows(refs)} if args.stage == 'reference' and refs.exists() else {}
     if args.sample_seed is not None and args.stage == 'reference':
@@ -259,7 +271,7 @@ def main():
     with destination.open(mode, encoding='utf-8') as stream, CorpusSession(time.monotonic() + args.seconds) as kernel:
         try:
             for row in source:
-                key = row['post_id'], row['block'], row['digest']
+                key = (*identity(row), row['digest'])
                 if key in done:
                     continue
                 if args.stage == 'extract':
@@ -268,7 +280,7 @@ def main():
                     digest = row['digest']
                     if digest not in cached:
                         cached[digest] = reference(kernel, row)
-                    result = {**cached[digest], **{k: row[k] for k in ('post_id', 'block', 'digest', 'head')}}
+                    result = {**cached[digest], **provenance(row)}
                 else:
                     if row['digest'] not in references:
                         continue
@@ -280,6 +292,8 @@ def main():
                 kernel.remaining()
         except TimeoutError as error:
             print(error, file=sys.stderr)
+        except (RuntimeError, BrokenPipeError) as error:
+            cli.exit(1, f'{error}\n')
     print(f'{args.stage}: wrote {total} rows to {destination}', file=sys.stderr)
 
 
