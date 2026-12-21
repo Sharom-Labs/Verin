@@ -64,13 +64,35 @@ pub(super) fn identity(ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<bool,
         let Some([k, s, c]) = reader.affine(base)? else {
             return Ok(false);
         };
-        let weighted = |a, b| ctx.multiply(weight, ctx.multiply(a, b)?);
-        ss = ctx.add(ss, weighted(s, s)?)?;
-        cc = ctx.add(cc, weighted(c, c)?)?;
-        sc = ctx.add(sc, weighted(s, c)?)?;
-        reduced[0] = ctx.add(reduced[0], weighted(k, k)?)?;
-        reduced[1] = ctx.add(reduced[1], ctx.multiply(two, weighted(k, s)?)?)?;
-        reduced[2] = ctx.add(reduced[2], ctx.multiply(two, weighted(k, c)?)?)?;
+        let weighted = |value| {
+            if weight == one {
+                Ok(value)
+            } else {
+                ctx.multiply(weight, value)
+            }
+        };
+        let square = |a| weighted(ctx.power(a, two)?);
+        let product = |a, b| weighted(ctx.multiply(a, b)?);
+        if s != zero {
+            ss = ctx.add(ss, square(s)?)?;
+        }
+        if c != zero {
+            cc = ctx.add(cc, square(c)?)?;
+        }
+        if s != zero && c != zero {
+            sc = ctx.add(sc, product(s, c)?)?;
+        }
+        // These are finite numeric coefficients. Only an offset contributes
+        // affine terms; do not construct products with a zero coefficient.
+        if k != zero {
+            reduced[0] = ctx.add(reduced[0], square(k)?)?;
+            if s != zero {
+                reduced[1] = ctx.add(reduced[1], ctx.multiply(two, product(k, s)?)?)?;
+            }
+            if c != zero {
+                reduced[2] = ctx.add(reduced[2], ctx.multiply(two, product(k, c)?)?)?;
+            }
+        }
     }
     if sc != zero || ss != cc || reader.angle.is_none() {
         return Ok(false);
@@ -131,7 +153,11 @@ impl Reader<'_, '_> {
                     return Ok(None);
                 }
             }
-            coefficients[wave] = ctx.add(coefficients[wave], coefficient)?;
+            coefficients[wave] = if coefficients[wave] == self.zero {
+                coefficient
+            } else {
+                ctx.add(coefficients[wave], coefficient)?
+            };
         }
         Ok(Some(coefficients))
     }
