@@ -40,6 +40,10 @@ fn exact_update(
     let numerator = pivot
         .multiply(entry, run)?
         .subtract(&left.multiply(above, run)?);
+    // The first step's divisor is one.
+    if *previous == Integer::ONE {
+        return Ok(numerator);
+    }
     let (quotient, remainder) = numerator.divide_floor(previous, run)?;
     if !remainder.is_zero() {
         return Err(Error::new(
