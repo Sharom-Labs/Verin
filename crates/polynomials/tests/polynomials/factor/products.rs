@@ -191,7 +191,6 @@ fn every_reported_divisor_leaves_an_exact_retryable_quotient() {
 #[test]
 #[ignore = "slow: dense nonmonic factorization above degree 256"]
 fn dense_eisenstein_product_with_distinct_degrees() {
-    let run = run();
     let mut rng = Generator::new(0x8dde_9734);
     let factors: Vec<_> = [(23, 5), (73, 7), (179, 3)]
         .into_iter()
@@ -206,13 +205,39 @@ fn dense_eisenstein_product_with_distinct_degrees() {
             (polynomial(&coefficients), 1)
         })
         .collect();
-    let input = factors
-        .iter()
-        .fold(polynomial(&[1]), |product, (factor, _)| {
-            product.multiply(factor, &run).unwrap()
-        });
-    let result = input.factor(&run).unwrap();
-    assert_eq!(result.content, integer(1));
-    assert_eq!(result.factors, factors);
-    assert!(result.check(&input, &run).unwrap());
+    super::assert_reference_factorization(integer(1), &factors);
+}
+
+#[test]
+#[ignore = "slow: repeated nonmonic factors with 151-bit leading coefficients"]
+fn repeated_nonlinear_factors_with_wide_leading_coefficients() {
+    let _test = verin_test_support::start();
+    let wide = integer(1).shift_left(150).add(&integer(1));
+    // Both quadratics are primitive Eisenstein polynomials at 2, but
+    // the leading coefficient of the layer is much wider than a word.
+    let factors = [
+        (
+            IntegerPolynomial::new(vec![integer(-2), integer(4), wide.clone()]),
+            2,
+        ),
+        (
+            IntegerPolynomial::new(vec![integer(2), integer(-2), wide.add(&integer(2))]),
+            2,
+        ),
+    ];
+    super::assert_reference_factorization(integer(-30), &factors);
+}
+
+#[test]
+#[ignore = "slow: certifying a quadratic assembled from two modular leaves"]
+fn irreducible_quadratic_reuses_exclusion_of_its_modular_singletons() {
+    // Discriminant -1143 over Q, but two distinct linear factors mod 2.
+    // The companion is Eisenstein at 3 and irreducible mod 2; hence the
+    // quadratic can be split out by lifting the complementary singleton.
+    let mut companion = [0; 32];
+    companion[0] = 105;
+    companion[3] = 105;
+    companion[31] = 1;
+    let factors = [(polynomial(&[286, -1, 1]), 1), (polynomial(&companion), 1)];
+    super::assert_reference_factorization(integer(1), &factors);
 }
