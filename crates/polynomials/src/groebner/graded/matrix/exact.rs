@@ -78,7 +78,7 @@ impl Plan {
                         *slot = if slot.is_zero() {
                             negative.multiply(coefficient, ring.run)?
                         } else {
-                            ring.scaled_sum_owned(Some(s), slot, &negative, coefficient)?
+                            scaled_sum(ring, Some(s), slot, &negative, coefficient)?
                         };
                         start = column + 1;
                     }
@@ -87,7 +87,7 @@ impl Plan {
                     for (&column, coefficient) in pivot.columns.iter().zip(&g.coefficients).skip(1)
                     {
                         let slot = &mut scratch[column as usize];
-                        *slot = ring.scaled_sum_owned(None, slot, &negative, coefficient)?;
+                        *slot = scaled_sum(ring, None, slot, &negative, coefficient)?;
                     }
                 }
                 steps += 1;
@@ -112,4 +112,22 @@ fn scale_run(
         }
     }
     Ok(())
+}
+
+/// The fit check is only a scheduling decision: both paths compute the
+/// same exact signed sum, and a wide result is never truncated.
+fn scaled_sum(
+    ring: &Integers<'_>,
+    scale: Option<&Integer>,
+    value: &mut Integer,
+    multiplier: &Integer,
+    reducer: &Integer,
+) -> Result<Integer, PolynomialError> {
+    if value.bit_length() >= 64
+        && !multiplier.is_zero()
+        && let Some(result) = value.try_sum_products(scale, multiplier, reducer)
+    {
+        return Ok(result);
+    }
+    ring.scaled_sum_owned(scale, value, multiplier, reducer)
 }

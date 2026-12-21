@@ -4,7 +4,8 @@ use verin_arithmetic::{ArithmeticError, ExactDivisor, Integer};
 use verin_execution::InterruptKind;
 
 use crate::support::{
-    CASES, Generator, MANY_CASES, expired_run, from_limbs, integer, parse, run, unexpired_run,
+    CASES, FEW_CASES, Generator, MANY_CASES, expired_run, from_limbs, integer, parse, run,
+    unexpired_run,
 };
 
 /// Floor division on `i128`, the reference.
@@ -90,6 +91,37 @@ fn small_operations_overflow_into_big() {
     let (quotient, remainder) = minimum.divide_floor(&integer(-1), &run).unwrap();
     assert_eq!(quotient, Integer::from_u64(1 << 63));
     assert_eq!(remainder, Integer::ZERO);
+}
+
+#[test]
+fn fused_integer_products_preserve_signed_sums() {
+    let run = run();
+    let mut generator = Generator::new(91);
+    for _ in 0..FEW_CASES {
+        let a = generator.integer(8);
+        let b = generator.integer(8);
+        let c = generator.integer(8);
+        let d = generator.integer(8);
+        let expected = a
+            .multiply(&b, &run)
+            .unwrap()
+            .add(&c.multiply(&d, &run).unwrap());
+        assert_eq!(a.try_sum_products(Some(&b), &c, &d), Some(expected));
+        let expected = a.add(&c.multiply(&d, &run).unwrap());
+        assert_eq!(a.try_sum_products(None, &c, &d), Some(expected));
+    }
+    let large = from_limbs(false, &[u64::MAX; 8]);
+    let next = large.add(&Integer::ONE);
+    // A difference of two wide products collapses to a signed unit:
+    // (a+1)(a-1) - a*a = -1.
+    assert_eq!(
+        next.try_sum_products(
+            Some(&large.subtract(&Integer::ONE)),
+            &large.negate(),
+            &large
+        ),
+        Some(integer(-1)),
+    );
 }
 
 #[test]
