@@ -12,6 +12,7 @@ static uint64_t instructions(void) {
         abort();
     return info.ri_instructions;
 }
+static verin_workspace *workspace;
 static verin_context *ctx;
 static verin_expression two, x, y, sum, product, radical, to_expand, expanded,
     subbed, seven, interval;
@@ -68,6 +69,11 @@ static void one(const char *name, unsigned loops, int check) {
         return;                                                                \
     }
     CASE(loop, keep = i)
+    CASE(workspace, verin_workspace * created;
+         ok(verin_workspace_new(&created)); verin_workspace_free(created))
+    CASE(context, verin_context * created;
+         ok(verin_context_new(workspace, &created));
+         verin_context_free(created))
     CASE(integer, ok(verin_integer(ctx, 7, &out));
          if (check) assert(out == seven))
     CASE(symbol, ok(verin_symbol(ctx, "x", 1, NULL, &out));
@@ -98,7 +104,6 @@ static void one(const char *name, unsigned loops, int check) {
 int main(int argc, char **argv) {
     assert(argc >= 2);
     verin_use_cache(false);
-    verin_workspace *workspace;
     ok(verin_workspace_new(&workspace));
     ok(verin_context_new(workspace, &ctx));
     ok(verin_symbol(ctx, "x", 1, NULL, &x));

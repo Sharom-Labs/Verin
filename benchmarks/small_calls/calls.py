@@ -6,7 +6,7 @@ import sys
 
 sys.path.insert(0, str(Path.cwd() / "just"))
 from measure_python_calls import instructions, measure
-from verin import Expression, Integer, Symbol, _verin, sqrt
+from verin import Expression, Integer, Symbol, Workspace, _verin, sqrt
 
 
 def main():
@@ -24,6 +24,7 @@ def main():
     )
     rows = {
         "loop": ("pass", None),
+        "workspace": ("Workspace()", None),
         "integer": ("Integer(7)", seven),
         "symbol": ('Symbol("x")', x),
         "construct": ("sqrt(two)", r),

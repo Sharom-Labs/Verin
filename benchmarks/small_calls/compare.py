@@ -11,7 +11,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 COMMON = (
-    "loop", "integer", "symbol", "construct", "add", "mul", "expand",
+    "loop", "workspace", "integer", "symbol", "construct", "add", "mul", "expand",
     "expand_observed", "subs", "numeric", "print", "expand_varying",
 )
 PYTHON_ONLY = ("generic_print", "lookup", "no_entry")
@@ -32,7 +32,7 @@ def main():
         if "python" in surfaces and not any((path / "verin").glob("_verin*.so")):
             parser.error(f"{label} has no Python extension: {path}")
     for surface in surfaces:
-        ops = COMMON + (PYTHON_ONLY if surface == "python" else ())
+        ops = COMMON + (PYTHON_ONLY if surface == "python" else ("context",))
         for index, op in enumerate(ops):
             command = (
                 [sys.executable, HERE / "calls.py", op]
