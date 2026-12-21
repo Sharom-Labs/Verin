@@ -52,7 +52,8 @@ python just/python_wheels.py check dist/*.whl
 The builder checks the SHA-256 of the original GMP 6.3.0 source archive (pass
 `--source` to use an offline copy). It configures GMP with `--enable-shared
 --disable-static --disable-cxx`, enabling runtime CPU selection on x86-64 with
-`--enable-fat`. There are no source patches. On Linux, Maturin repairs the
+`--enable-fat`. Both the GMP and Rust builds are limited to two jobs (pass
+`--jobs 1` to reduce that further). There are no source patches. On Linux, Maturin repairs the
 wheel with `patchelf`; on macOS, `delocate-wheel` repairs it. This copies GMP
 into the wheel and rewrites the extension's dependency to resolve there.
 After the build prefix is removed, the builder installs the repaired wheel

@@ -30,6 +30,7 @@ jobs:
         with:
           ref: ${{ inputs.tag }}
       - name: Set up build tools
+        shell: bash
         run: |
           curl -fsSL https://sh.rustup.rs | sh -s -- -y --no-modify-path --default-toolchain none
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"

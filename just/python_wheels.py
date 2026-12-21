@@ -189,13 +189,11 @@ def main() -> None:
     build_parser = sub.add_parser("build")
     build_parser.add_argument("--out", type=Path, default=ROOT / "target/published-wheels")
     build_parser.add_argument("--source", type=Path, help=f"local copy of the pinned {ARCHIVE}")
-    build_parser.add_argument("--jobs", type=int, default=2)
+    build_parser.add_argument("--jobs", type=int, choices=(1, 2), default=2)
     check = sub.add_parser("check")
     check.add_argument("wheels", type=Path, nargs="+")
     args = parser.parse_args()
     if args.command == "build":
-        if args.jobs < 1:
-            parser.error("--jobs must be positive")
         build(args.out, args.source, args.jobs)
     else:
         for wheel in args.wheels:
