@@ -1,4 +1,4 @@
-# Real Mathematica corpus: Stack Exchange pilot
+# Real Mathematica corpus
 
 The corpus tools read the local Mathematica Stack Exchange XML dump. They keep
 standalone display-code calls in a restricted symbolic grammar. They do not
@@ -38,10 +38,9 @@ checks the derivative of the difference. `Disagrees` requires the check to
 decide inequality. `Unsupported` also includes missing answers or inconclusive
 checks. `Translation-failed` indicates that an input or output could not be
 represented in the comparison subset. Series order and conditional results
-are not yet compared. `rank` orders observed unsupported work with usable
-Wolfram references by whole-dump posting frequency, not by the stratified
-sample's counts. Rubi test fixtures and Wolfram-language files from The Stack
-are follow-up sources; Wolfram Demonstrations are excluded.
+are not yet compared. `rank` orders operations and forms by eligible blocks
+that need an unsupported feature; whole-dump post frequency is shown only as
+context. Wolfram Demonstrations are excluded.
 
 ## Pilot results
 
@@ -75,3 +74,92 @@ Unsupported: 201625/2, 6191/1, 276767/2, 284788/2, 33917/2, 108884/1,
 96836/1, 3263/1, 3263/2, 211878/2, 311108/2, 172099/2, 194707/1, 44943/4,
 297857/2, 172870/5, 87602/2, 87592/2, 56648/3, 157180/2, 288068/1, 154509/1,
 180624/1, 167224/1, 206440/4, 228574/3, 126156/5, 277635/7, 304453/1, 282262/3.
+
+## Capped reference run
+
+Wolfram Engine 15.0 recorded 829 blocks in the first two-hour window and
+975 more after resuming. Both windows reached the wall-clock cap while
+waiting for the shared kernel lock; waiting behind gates also counted toward
+the cap. The checkpoint now has **1,804 of 4,506 blocks** (1,773 distinct
+inputs): 1,308 usable answers, 254 unevaluated expressions, 138 evaluation
+timeouts, 15 failures, 10 oversized answers, and 79 driver-level failures.
+Wolfram reported 33.5 minutes of evaluation time for the distinct inputs
+with recorded timings. **2,702 blocks have no reference row**, so this is
+not a completed full reference pass. The checkpoint can resume without
+repeating the recorded rows.
+
+## Ranked coverage gaps
+
+The comparison used the release sweep from `5782986f`. Reusing references
+for identical normalized calls let it classify **1,869 blocks**: 145 agreed,
+0 disagreed, 1,380 were unsupported, and 344 failed translation. Of the
+unsupported rows, **861 had a usable Wolfram answer**; the other 519 reflect
+unavailable references, not missing Verin features. The agreement subset and
+its speed ratios are not a correctness rate or a speed benchmark.
+
+`rank` counts real blocks, not distinct normalized inputs or all posts that
+mention a function. “Known unsupported” combines unsupported input forms
+proved by translator preflight over all 4,506 blocks with unsupported
+comparison rows that had a usable reference. These overlap and must not be
+added together. The count includes comparison limitations, such as unchecked
+series orders. Translation failures are separate. An optional `--observed`
+file can seed the ranking when only pilot comparison rows are available.
+
+| Operation | Eligible blocks | Known unsupported | Unsupported with usable reference |
+| --- | ---: | ---: | ---: |
+| Reduce | 556 | 556 | 182 |
+| DSolve | 532 | 532 | 105 |
+| Solve | 918 | 491 | 123 |
+| Integrate | 847 | 322 | 59 |
+| Simplify | 300 | 191 | 81 |
+| Limit | 230 | 144 | 57 |
+| NSolve | 126 | 126 | 52 |
+| FullSimplify | 255 | 113 | 54 |
+| Sum | 236 | 87 | 30 |
+| Series | 151 | 74 | 48 |
+
+| Operation and form | Eligible blocks | Known unsupported | Unsupported with usable reference |
+| --- | ---: | ---: | ---: |
+| Integrate, multiple specifications or options | 300 | 300 | 58 |
+| DSolve, system with domain or further arguments | 293 | 293 | 68 |
+| DSolve, one relation with domain or further arguments | 237 | 237 | 37 |
+| Simplify, with assumptions or options | 189 | 189 | 79 |
+| Reduce, one relation | 186 | 186 | 59 |
+| Solve, one relation | 468 | 153 | 29 |
+| Reduce, one relation over the reals | 133 | 133 | 46 |
+| FullSimplify, with assumptions or options | 111 | 111 | 52 |
+| Limit, finite point with default direction | 111 | 111 | 41 |
+| Solve, one relation over the reals | 87 | 87 | 32 |
+
+Run `just mathematica-corpus rank --output PATH` for the complete table by
+operation and form, including counts for translation failures, available
+reference answers, and blocks not compared. Reference-backed counts reflect
+only the completed part of the capped pass, not a stratified sample.
+
+## Additional local sources
+
+`--source-kind rubi --data PATH` accepts the Open Symbolic Rules Integration
+JSON port of Rubi's test fixtures; use the `tests` directory, not the rule
+catalog. Of the distributed 72,254 tests, 65,804 could be expressed in the
+restricted Wolfram syntax. Original fixture IDs and expected results remain
+local and are not substituted for a Wolfram Engine reference.
+
+`--source-kind the-stack --data PATH` accepts a local directory of `.wl`/`.wls`
+files or a local JSONL/JSONL.GZ export with repository, path, language, and
+content fields. It preserves repository/path/blob IDs, interprets `.m` as
+Wolfram only on explicitly Wolfram-labeled rows, and rejects whole files that
+mix recognized calls with executable setup. For either source, pass a
+separate `--output` path under the local datasets directory to every stage.
+
+The seed-42 Rubi pilot screened 60 fixtures: 43 usable Wolfram answers,
+seven evaluation timeouts, one unevaluated expression, and nine driver-level
+failures. The comparison had three agreements, 40 translation failures,
+and 17 cases without usable references. The comparable subset is too small
+to infer an integration success rate. This is a pilot, not a result for
+the full Rubi suite.
+
+The local SymPy-filtered The Stack exports produced no eligible Wolfram
+calls in either the 312-shard or 144-shard export. This is a missing input,
+not evidence about Wolfram coverage within The Stack. The adapter was
+checked offline with language-labeled records; a local Wolfram export is
+still needed for a real reference pass.
