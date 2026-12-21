@@ -20,19 +20,15 @@ elapsed fit is more sensitive to contention than the instruction fit;
 neither calls for changing the limit algorithm at this anchor.
 
 Neither Taylor-remainder ladder has a measured target-band point.
-The initial size-32 calls hit the process deadline; retries included
-kernel suspensions, so the cutoff is not confirmed. At the largest
-completed size (30),
-Mathematica took 87 ms for the exponential and 200 ms for the square
-root. Verin returned the same exact rational values at the checked
-rungs and operated in less than 3 ms there. The nearby Mathematica
-exponential points are nonmonotonic in both seconds and instructions,
-so the fitted wall slopes at 22, 26, and 28 (−2.14/−4.64) and
-instruction slopes (−0.42/−5.51) are not useful growth predictions. In the
-binomial fit at 26, 28, and 30, the elapsed slopes are 4.27/1.03 and
-the instruction slopes are 1.35/0.31; three adjacent sizes make the
-elapsed exponent especially sensitive to one sample. Neither family
-shows a checked Verin loss.
+The size-32 calls did not complete under the cap; several retries were
+suspended, which is not evidence of an algorithmic cutoff. At the largest
+checked size (31), the exponential remainder took 12.7 ms versus 702 ms,
+and the square-root remainder took 8.09 ms versus 335 ms. Both answers
+were checked exactly. At sizes 28, 30, and 31, the elapsed slopes were
+16.87/13.57 and 24.00/3.66, respectively; the instruction slopes were
+5.20/6.29 and 6.33/3.43. The interval is narrow and some wall samples
+were contended. These slopes describe local jumps, not a reliable
+extrapolation or a checked Verin loss.
 
 ## Gröbner bases
 
@@ -92,6 +88,22 @@ were 5.85/1.88 elapsed and 6.09/1.92 instructions for projection
 (93, 140, 210), and 2.46/1.94 elapsed and 2.56/1.73 instructions for
 quadratic fibres (27, 93, 140). These fits include the prototype's
 high-degree slowdown; they are not fits for the final cache change.
+
+The final lazy-root path matched the complete indexed graph at all nine
+checked sizes, including both near-second anchors. The quadratic size
+169 was interpolated from stored sizes 140 and 210; its Mathematica time
+was then measured live. The projection anchor and the other quadratic
+reference timings were reused.
+
+| Graph | Anchor | Verin / Mathematica wall (s) | Retired instructions (M) | Fit sizes | Wall slopes (V/M) | Instruction slopes (V/M) |
+| --- | ---: | ---: | ---: | --- | ---: | ---: |
+| Projection and lift | 210 | 0.0576 / 1.154 | 229 / 5433 | 93, 140, 210 | 2.72 / 1.88 | 2.31 / 1.92 |
+| Quadratic fibres | 169 | 0.0438 / 1.394 | 247 / 3974 | 140, 169, 210 | 3.07 / 1.95 | 2.05 / 1.92 |
+
+At quadratic size 210, the final path also completed in 0.259 s versus
+the stored 1.549 s, against the control's process cap. Single-sample wall
+times at 140 and 169 are not monotonic; the instruction fits are the more
+stable signal. Neither fit establishes asymptotic scaling.
 
 ## Other sized checks in the area
 
