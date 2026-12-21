@@ -5,9 +5,9 @@ use verin_execution::{Interrupt, Run, map_in_order};
 use verin_kernel::Error;
 use verin_number_theory::remainder_u64;
 
-use super::interpolate_determinant::{Evaluation, lift};
-use super::polynomial::Polynomial;
-use crate::exact::multimodular::{garner::Garner, word};
+use super::interpolate_determinant::Evaluation;
+use super::{Gaussian, Wide, polynomial::Polynomial};
+use crate::exact::multimodular::{crt::BatchCrt, word};
 
 /// Adjugate (row-major) and determinant. An empty adjugate is returned
 /// for a singular matrix; `None` elects the fraction-free fallback.
@@ -45,19 +45,35 @@ pub(super) fn adjugate(
     .collect::<Option<Vec<_>>>() else {
         return Ok(None);
     };
-    let crt = Garner::new(&primes, run)?;
+    let crt = BatchCrt::new(&primes, run)?;
     // Hadamard bounds each (n−1)-row minor by the product of those row
     // bounds; the full product still bounds them (all row norms ≥ 1).
-    let entries = (0..cells)
-        .map(|cell| {
-            lift(
-                &crt,
-                degree,
-                |prime, power| images[prime][power * cells + cell],
-                run,
-            )
-        })
-        .collect::<Result<Vec<_>, _>>()?;
+    let chunks: Vec<_> = (0..cells).step_by(16).collect();
+    let entries = map_in_order(run, &chunks, |_, &start| -> Result<Vec<_>, Error> {
+        let mut entries = Vec::new();
+        for cell in start..(start + 16).min(cells) {
+            let mut terms = Vec::with_capacity(degree + 1);
+            // Domain polynomials keep the leading term first.
+            for power in (0..=degree).rev() {
+                let coefficient =
+                    crt.reconstruct(|prime| u64::from(images[prime][power * cells + cell]), run)?;
+                if !coefficient.is_zero() {
+                    terms.push((
+                        power as u64,
+                        Gaussian {
+                            re: Wide::from_integer(&coefficient),
+                            im: Wide::ZERO,
+                        },
+                    ));
+                }
+            }
+            entries.push(Polynomial { terms });
+        }
+        Ok(entries)
+    })?
+    .into_iter()
+    .flatten()
+    .collect();
     Ok(Some((entries, determinant)))
 }
 
@@ -75,9 +91,10 @@ fn image(
     let mut values = Vec::with_capacity(points_needed * cells);
     let mut left = vec![0; cells];
     let mut right = vec![0; cells];
+    let mut columns = vec![0; n];
     for point in 0..=2 * degree as u32 {
         field.at(point, &mut left);
-        if word::adjugate(&mut left, &mut right, n, p, run)? {
+        if word::adjugate(&mut left, &mut right, &mut columns, p, run)? {
             points.push(point);
             values.extend_from_slice(&right);
             if points.len() == points_needed {
