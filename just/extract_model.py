@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -15,6 +16,16 @@ from extract_leaves import partition, publish
 from lean_environment import artifact_cache
 from machine_lock import machine_lock
 from toolchain import problem as toolchain_problem
+
+
+def normalize_source_locations(text: str) -> str:
+    """Keep source paths but drop declaration and macro span coordinates."""
+    return re.sub(
+        r"^[ \t]+Source: '[^\n]*$",
+        lambda match: re.sub(r", lines \d+:\d+-\d+:\d+", "", match[0]),
+        text,
+        flags=re.M,
+    )
 
 
 def extract(step, flags, transform, description):
@@ -53,7 +64,9 @@ def extract(step, flags, transform, description):
             subprocess.run(["aeneas", "-backend", "lean", llbc, "-dest", work],
                            env=environment, check=True)
             compare = time.perf_counter()
-            model = transform((work / "Model.lean").read_text(encoding="utf-8"))
+            model = normalize_source_locations(
+                transform((work / "Model.lean").read_text(encoding="utf-8"))
+            )
             expected = partition(ROOT, output, core_manifest(step), upstream_leaves(step), model)
             stale = publish(ROOT, expected, leaf_paths(step), check=args.check)
             if stale:
