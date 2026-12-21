@@ -950,3 +950,35 @@ fn affine_square_does_not_fill_a_reciprocal_pole() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: checked search on the captured mixed radical and cosine square"]
+fn captured_radical_and_cosine_square_has_a_positive_root() {
+    with_ctx(|ctx| {
+        let input = parse(
+            ctx,
+            concat!(
+                "sqrt(2+sqrt(3)+cos(2)^2+cos(3)^2+2*sqrt(1+sqrt(3))+2*cos(2)+2*cos(3)",
+                "+2*sqrt(1+sqrt(3))*cos(2)+2*sqrt(1+sqrt(3))*cos(3)+2*cos(2)*cos(3))"
+            ),
+        );
+        // The radicand is the square of this sum; it is positive
+        // because each cosine is >= -1 and the inner root is > 1.
+        let root = parse(ctx, "1+sqrt(1+sqrt(3))+cos(2)+cos(3)");
+        let magnitude = parse(ctx, "abs(1+sqrt(1+sqrt(3))+cos(2)+cos(3))");
+        let output = ctx.simplify(
+            input,
+            SimplifyOptions {
+                strategy: SimplifyStrategy::Search,
+                checked: true,
+                ..Default::default()
+            },
+        )?;
+        assert!(
+            output == root || output == magnitude,
+            "{}",
+            text(ctx, output)
+        );
+        Ok(())
+    });
+}
