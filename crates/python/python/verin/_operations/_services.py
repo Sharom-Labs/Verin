@@ -7,14 +7,6 @@ class WorkspaceMethods:
         self._restart()
 
 
-class EvaluationMethods:
-    __slots__ = ()
-
-    def evaluate(self):
-        """Computes pending operations, continues stopped calls, releases holds, and finishes compact exact arithmetic."""
-        return self._evaluate()
-
-
 class RecordingMethods:
     __slots__ = ()
 

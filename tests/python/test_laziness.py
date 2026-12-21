@@ -169,13 +169,20 @@ def test_chaining_falls_back_to_observing_a_lazy_operand():
     assert p.factor() == (x + 1)**2 and not p.is_deferred
 
 
-def test_observing_a_lazy_operation_honors_its_budget():
+@pytest.mark.parametrize("form", ["bound", "bound_lazy", "unbound", "unbound_lazy"])
+def test_observing_a_lazy_operation_honors_its_budget(form):
     from datetime import timedelta
 
     from verin import LazyExpression, Symbol
 
     expression = (Symbol("x") + 1) ** 3
-    lazy = expression.expand(budget=timedelta(0))
+    unbound = form.startswith("unbound")
+    expand = Expression.expand if unbound else expression.expand
+    call = expand.lazy if form.endswith("lazy") else expand
+    args = (expression,) if unbound else ()
+    assert list(signature(call).parameters) == (["self", "budget"] if unbound else ["budget"])
+    assert "products" in call.__doc__
+    lazy = call(*args, budget=timedelta(0))
     assert isinstance(lazy, LazyExpression)
     partial = lazy.evaluate()
     assert not partial.is_complete()
