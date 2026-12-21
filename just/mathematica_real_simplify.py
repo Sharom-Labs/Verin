@@ -68,15 +68,27 @@ def wolfram_measure(session, case, repeats, deadline):
 # other open cases absence of a counterexample is only probe evidence.
 ENTIRE = r'''
 workloadEntire[HoldComplete[_Integer | _Rational | _Symbol]] := True;
-workloadEntire[HoldComplete[Rational[_Integer, _Integer] | Times[_Integer, Power[_Integer, -1]]]] := True;
-workloadEntire[HoldComplete[Power[base_, n_Integer]]] := n > 0 && workloadEntire[HoldComplete[base]];
+workloadEntire[HoldComplete[Rational[_Integer, n_Integer]]] := n != 0;
+workloadEntire[HoldComplete[Times[_Integer, Power[n_Integer, -1]]]] := n != 0;
+workloadPositive[h_] := TrueQ[TimeConstrained[Quiet[Refine[ReleaseHold[h] > 0, workloadDomain]], .1, False]];
+workloadNonzero[h_] := TrueQ[TimeConstrained[Quiet[Refine[ReleaseHold[h] != 0, workloadDomain]], .1, False]];
+workloadEntire[HoldComplete[Power[base_, n_Integer]]] := workloadEntire[HoldComplete[base]] &&
+    (n > 0 || workloadNonzero[HoldComplete[base]]);
+workloadEntire[HoldComplete[Log[base_]]] := workloadEntire[HoldComplete[base]] && workloadPositive[HoldComplete[base]];
+workloadEntire[HoldComplete[Power[base_, p_Rational]]] := workloadEntire[HoldComplete[base]] &&
+    workloadPositive[HoldComplete[base]];
 workloadEntire[HoldComplete[Power[E, exponent_]]] := workloadEntire[HoldComplete[exponent]];
-workloadEntire[h : HoldComplete[(Plus | Times | Sin | Cos | Sinh | Cosh | Exp)[args___]]] :=
+workloadEntire[h : HoldComplete[(Plus | Times | Sin | Cos | Sinh | Cosh | Exp | Abs)[args___]]] :=
     AllTrue[Table[Extract[h, {1, i}, HoldComplete], {i, Length[HoldComplete[args]]}], workloadEntire];
 workloadEntire[_] := False;
+(* An axis probe changes just one coordinate of an otherwise ordinary
+   point; setting all coordinates to zero can hide an isolated domain loss. *)
+workloadAxisPoints[points_, vars_] := If[Length[points] == 0 || Length[vars] < 2, {},
+    Flatten[Table[((DeleteCases[Last[points], HoldPattern[x -> _]]) ~Join~ {x -> z}),
+        {x, Take[vars, UpTo[4]]}, {z, {0, Pi/2}}], 1]];
 (* Search a small, bounded single-variable real slice for exact poles. A
    returned rule is just another probe, never a proof of domain equality. *)
-workloadPolePoints[h_, vars_] := Module[{bases, x, roots},
+workloadPolePoints[h_, vars_, set_] := Module[{bases, x, roots},
     If[Length[vars] != 1, Return[{}]];
     x = First[vars];
     bases = DeleteDuplicates[Join[
@@ -84,8 +96,8 @@ workloadPolePoints[h_, vars_] := Module[{bases, x, roots},
         Cases[h, (Tan | Sec)[t_] :> HoldComplete[Cos[t]], {0, Infinity}],
         Cases[h, (Cot | Csc)[t_] :> HoldComplete[Sin[t]], {0, Infinity}]]];
     bases = Take[Select[bases, LeafCount[#] <= 45 && !FreeQ[#, x] &], UpTo[10]];
-    roots = Table[TimeConstrained[Quiet[FindInstance[ReleaseHold[b] == 0, x, Reals]], .1, {}], {b, bases}];
-    DeleteDuplicates[Cases[roots, {r_Rule} :> {r}, {2}]]];
+    roots = Table[TimeConstrained[Quiet[FindInstance[ReleaseHold[b] == 0, x, set]], .1, {}], {b, bases}];
+    DeleteDuplicates[Select[Cases[roots, {r_Rule} :> {r}, {2}], FreeQ[#, _Real] &]]];
 '''
 
 
@@ -103,9 +115,13 @@ def audit(session, case, native, wolfram, deadline):
         workloadNative = {value}; workloadGuards = {guards};
         workloadWolfram = {wolfram_expression(wolfram['result'], held=True)};
         workloadDomain = {assumptions(case)};
-        workloadPoints = Select[DeleteDuplicates[Join[{probe_rules(case)},
-            workloadPolePoints[workloadSource, {{{', '.join(case['domains'])}}}]]],
-            TrueQ[Quiet[workloadDomain /. #]] &];
+        workloadVars = {{{', '.join(case['domains'])}}};
+        workloadAllowed = (TrueQ[Quiet[workloadDomain /. #]] &);
+        workloadGeneric = Select[{probe_rules(case)}, workloadAllowed];
+        workloadPoints = Select[DeleteDuplicates[Join[workloadGeneric,
+            workloadAxisPoints[workloadGeneric, workloadVars], workloadPolePoints[workloadSource, workloadVars,
+                {"Complexes" if list(case['domains'].values()) == ["Complexes"] else "Reals"}]]],
+            workloadAllowed];
         verinEmit[TimeConstrained[Module[{{a, b, same}},
             a = suiteAudit[workloadSource, workloadNative, workloadGuards, workloadDomain, workloadPoints];
             b = suiteAudit[workloadSource, workloadWolfram, HoldComplete[{{}}], workloadDomain, workloadPoints];
