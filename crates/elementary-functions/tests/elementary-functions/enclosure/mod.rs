@@ -3,6 +3,7 @@
 
 mod boxes;
 mod constants;
+mod error_functions;
 
 mod hyperbolic;
 mod inverse_hyperbolic;
