@@ -187,6 +187,30 @@ fn wide_complex_arctan_and_artanh_keep_the_principal_branches() {
 }
 
 #[test]
+#[ignore = "slow: short-square arctangent and trigonometric round trip at 9,000 bits"]
+fn wide_arctangent_round_trips_near_a_short_dyadic_square() {
+    use verin_arithmetic::{Ball, Dyadic};
+
+    with_ctx(|ctx| {
+        let precision = 9_000;
+        let root = single(ctx, "sqrt", &point(ctx, "0.125", "0"), precision + 64)?;
+        let perturbation = Dyadic::power_of_two(-((precision - 10) as i64));
+        for x in [
+            root.real.midpoint().subtract(&perturbation)?,
+            root.real.midpoint().add(&perturbation)?.negate(),
+        ] {
+            let input = Region::real(Ball::from_dyadic(x));
+            let angle = single(ctx, "arctan", &input, precision)?;
+            assert!(*angle.real.radius() < Dyadic::power_of_two(-(precision as i64)));
+            assert!(angle.real.midpoint().abs() < Dyadic::power_of_two(-1));
+            let recovered = single(ctx, "tan", &angle, precision)?;
+            assert!(recovered.overlaps(&input));
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn poles_are_undefined() {
     with_ctx(|ctx| {
         for (function, real, imaginary) in [

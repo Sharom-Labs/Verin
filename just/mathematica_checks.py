@@ -24,7 +24,7 @@ import ast
 import json
 import re
 
-from mathematica_matrix_sweeps import EXACT_MATRIX_CHECKS, exact_check
+from mathematica_matrix_sweeps import EXACT_MATRIX_CHECKS, exact_check, independent_check
 from mathematica_verin import to_wolfram
 
 
@@ -89,6 +89,23 @@ def _finite_set(result: str) -> str:
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "FiniteSet":
         return ast.get_source_segment(result, node)
     raise ValueError("not a complete finite solution set")
+
+
+def stored_check(kind, item, verin):
+    """Return setup and an exact witness for cases with a stored timing."""
+    if kind == "matrix_algebraic_spectrum" and "root_fibre_witness" in item:
+        # Every root index of each shifted quintic is present exactly once.
+        # Index permutations are irrelevant for complete fibres, so do not
+        # isolate individual roots merely to compare the two orders.
+        roots = ", ".join(verin["result"].split("; "))
+        values = _solution_code(f"FiniteSet(Tuple({roots}))")
+        return item["root_fibre_witness"], (
+            'Clear[verinIndexedRoot]; verinIndexedRoot[p_,i_Integer] := {Expand[p],i}; '
+            f'cs = First[ToExpression[{_quote(values)}]]; '
+            'ok = ListQ[cs] && Sort[cs] === Sort[expected]; '
+            'detail = If[ok, "exact full root fibres agree", "roots or multiplicities differ"];')
+    proof = independent_check(kind, item, verin)
+    return (item["setup"], proof) if proof is not None else None
 
 
 def check_code(kind: str, item: dict, verin: dict) -> str:

@@ -8,6 +8,7 @@ compared (`check`, see `mathematica_checks.py`).
 """
 
 from functools import partial
+from math import gcd
 from random import Random as PythonRandom
 
 from mathematica_inputs import (
@@ -381,3 +382,64 @@ SWEEPS.update({
     "overhead_expand": (overhead_expand, [1000, 10000, 100000], "loop: expand((x+k)(y+k)) for k = 1..n"),
     "overhead_cancel": (overhead_cancel, [1000, 10000, 100000], "loop: cancel((x^2-k^2)/(x-k)) for k = 1..n"),
 })
+
+
+SCALING_SWEEPS = dict(SWEEPS)
+
+# Bounds prevent unbounded input/setup growth when no timed call reaches
+# the target. Keep the existing small increases on exponential families.
+for family, ceiling in {
+    "suite_lu_solve": 900,
+    "corpus_lu_solve": 800,
+    "suite_nullspace": 400,
+    "corpus_nullspace": 600,
+    "suite_rank": 400,
+    "corpus_rank": 600,
+    "suite_charpoly": 120,
+    "corpus_charpoly": 108,
+    "suite_algebraic_eigenvalues": 119,
+    "suite_eigenvalues": 120,
+    "corpus_eigenvalues": 120,
+    "matrix_solve_exact": 864,
+    "matrix_rank_exact": 864,
+    "matrix_null_space_exact": 324,
+    "matrix_spectrum_exact": 122,
+    "matrix_charpoly_exact": 182,
+    "determinant_gaussian_dense": 548,
+    "inverse_gaussian_dense": 243,
+    "determinant_rational_mixed": 729,
+    "inverse_rational_mixed": 324,
+    "determinant_rational": 1215,
+    "inverse_rational": 608,
+    "determinant_polynomial": 405,
+    "gcd_univariate": 24_300,
+    "factor_univariate": 1620,
+    "integrate_polynomial_exponential": 1620,
+    "integrate_logarithm_power": 1620,
+    "series_exp_sin": 3240,
+    "series_tan": 3240,
+    "series_log_quotient": 3240,
+    "expand_fateman": 90,
+    "factor_multivariate": 33,
+    "gcd_multivariate": 85,
+    "inverse_polynomial": 28,
+    "integrate_partial_fractions": 216,
+    "integrate_hermite": 108,
+    "overhead_expand": 1_000_000,
+    "overhead_cancel": 1_000_000,
+    "factor_swinnerton_dyer": 8,
+    "solve_katsura": 6,
+    "solve_circles": 14,
+    "determinant_symbolic": 12,
+    "groebner_cyclic": 8,
+    "expand_sparse": 24,
+}.items():
+    run, sizes, title = SWEEPS[family]
+    step = gcd(*sizes) if family in REAL_MATRIX_SWEEPS else 1
+    sizes = list(sizes)
+    while sizes[-1] < ceiling:
+        following = (sizes[-1] + 1 if family in {"factor_swinnerton_dyer", "solve_katsura", "solve_circles",
+                                               "determinant_symbolic", "groebner_cyclic"}
+                     else ((3 * sizes[-1] + 2 * step - 1) // (2 * step)) * step)
+        sizes.append(min(ceiling, following))
+    SCALING_SWEEPS[family] = (run, sizes, title)

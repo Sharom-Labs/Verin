@@ -13,6 +13,7 @@ The kernel prints one `@@`-prefixed JSON line per measured item.
 
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -84,11 +85,15 @@ def kernel_path() -> str:
     sys.exit("no Wolfram kernel found; set WOLFRAM_KERNEL")
 
 
-PRIORITY = "nice -n 10; load-governor exemption on the Wolfram kernel only"
+BACKGROUND = (shutil.which("taskpolicy") or None) if platform.system() == "Darwin" else None
+PRIORITY = ("background QoS; " if BACKGROUND else "") + "nice -n 10; load-governor exemption on the Wolfram kernel only"
 
 
 def low_priority(command: list[str]) -> list[str]:
-    return ["nice", "-n", "10", *command] if os.name == "posix" else command
+    if os.name != "posix":
+        return command
+    prefix = [BACKGROUND, "-b"] if BACKGROUND else []
+    return [*prefix, "nice", "-n", "10", *command]
 
 
 def kernel_command(*args: str) -> list[str]:
@@ -180,7 +185,7 @@ class Session:
         self.process = None
         self.lines = None
 
-    def _start(self):
+    def _start(self, timeout):
         import queue
         import threading
 
@@ -197,16 +202,24 @@ class Session:
             lines.put(None)
 
         threading.Thread(target=pump, args=(self.process.stdout, self.lines), daemon=True).start()
-        prelude = " ".join(line.strip() for line in PRELUDE.splitlines() if line.strip())
-        return self._exchange(prelude, 900)
+        return self._exchange(" ".join(line.strip() for line in PRELUDE.splitlines() if line.strip()), timeout)
 
-    def run(self, code: str, timeout: float) -> list[dict]:
-        wait_until_quiet()
+    def run(self, code: str, timeout: float, *, deadline: float | None = None) -> list[dict]:
+        if deadline is None:
+            wait_until_quiet()
+        def remaining(limit):
+            return limit if deadline is None else min(limit, deadline - time.monotonic())
+
         if self.process is None or self.process.poll() is not None:
             self.close()
-            startup = self._start()
-            if self.process is None:
-                return startup or [{"error": "kernel exited during initialization"}]
+            if remaining(900) <= 0:
+                return [{"error": "measurement budget exhausted"}]
+            errors = self._start(remaining(900))
+            if errors:
+                return errors
+        timeout = remaining(timeout)
+        if timeout <= 0:
+            return [{"error": "measurement budget exhausted"}]
         # The interactive line reader is not intended for size-sweep results
         # or local fixture translations of hundreds of kilobytes.
         if len(code) >= 65536:

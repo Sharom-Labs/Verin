@@ -21,8 +21,8 @@ use serde_json::{Value, json};
 use verin::*;
 use verin_benchmarks::session::{self, Session};
 
-#[path = "sweep/integer_point.rs"]
-mod integer_point;
+#[path = "sweep/rational_point.rs"]
+mod rational_point;
 
 thread_local! {
     static REQUEST: RefCell<Value> = const { RefCell::new(Value::Null) };
@@ -296,9 +296,43 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
                 }
             })
         }
+        "derivative" => {
+            let (e, x) = (first()?, variable()?);
+            let order = request
+                .get("derivative_order")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| invalid("derivative_order must be a nonnegative integer"))?;
+            let options = DerivativeOptions {
+                order: Integer::from_u64(order),
+                ..Default::default()
+            };
+            session.measure(|| one(ctx.derivative(e, x, options)?))
+        }
+        "sum" => {
+            let (e, x) = (first()?, variable()?);
+            let bounds = (
+                optional("lower")?.ok_or_else(|| invalid("sum needs a lower endpoint"))?,
+                optional("upper")?.ok_or_else(|| invalid("sum needs an upper endpoint"))?,
+            );
+            session.measure(|| one(ctx.sum(e, x, bounds, SumOptions::default())?))
+        }
         "integrate" => {
             let (e, x) = (first()?, variable()?);
-            session.measure(|| one(ctx.integrate(e, x, IntegrateOptions::default())?))
+            let over = match (optional("lower")?, optional("upper")?) {
+                (None, None) => None,
+                (Some(lo), Some(hi)) => Some((lo, hi).into_value()),
+                _ => return Err(invalid("definite integration needs both endpoints")),
+            };
+            session.measure(|| {
+                one(ctx.integrate(
+                    e,
+                    x,
+                    IntegrateOptions {
+                        over: over.clone(),
+                        ..Default::default()
+                    },
+                )?)
+            })
         }
         "solve" => {
             let zero = ctx.integer(Integer::from_i64(0))?;
@@ -361,9 +395,9 @@ fn fingerprint(ctx: &Ctx<'_>, request: &Value, results: &[Expr]) -> Result<Optio
         request["operation"].as_str(),
         Some("expand" | "multiply_expand" | "gcd")
     ) && let [result] = results
-        && let Some(value) = integer_point::evaluate(ctx, *result, &replacements)?
+        && let Some(value) = rational_point::evaluate(ctx, *result, &replacements)?
     {
-        return Ok(Some(code(ctx, ctx.integer(value)?)?));
+        return Ok(Some(code(ctx, ctx.rational(value)?)?));
     }
     let mut values = Vec::with_capacity(results.len());
     for &result in results {

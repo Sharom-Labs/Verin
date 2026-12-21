@@ -65,6 +65,9 @@ until the bones exist:
 - symbolic regression;
 - external systems (`method="maple"` and similar);
 - the Wolfram dialect;
+- notebooks built on marimo, including a converter from Wolfram notebooks
+  (`.nb`) to Verin marimo notebooks (builds on the Wolfram dialect and on
+  plotting);
 - the special-function catalog beyond the elementary functions;
 - units beyond the core: other unit systems, quantity kinds, offset and
   logarithmic units, the full catalog.

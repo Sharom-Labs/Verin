@@ -1,0 +1,287 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# ///
+"""Extract, reference and compare local Mathematica Stack Exchange snippets."""
+
+import argparse
+from collections import Counter, defaultdict
+from hashlib import sha256
+from html.parser import HTMLParser
+import json
+import random
+import re
+from pathlib import Path
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+from mathematica_checks import _finite_set
+from mathematica_corpus_syntax import UnsupportedSyntax, candidate, parse, validate, wolfram
+from mathematica_corpus_translate import UnsupportedOperation, translate
+from mathematica_kernel import Session, busy_reason
+from mathematica_verin import EXECUTABLE, run, to_wolfram
+
+DATASETS = Path.home() / 'ws' / 'symrs-agents' / 'datasets'
+DEFAULT_DATA = DATASETS / 'stackexchange' / 'mathematica'
+MAX_RUN = 7200
+PER_CALL = 10
+MEMORY_LIMIT = 256 * 1024 * 1024
+
+
+class CodeBlocks(HTMLParser):
+    """Collect display code only; inline mentions contribute no workloads."""
+
+    def __init__(self):
+        super().__init__()
+        self.pre = self.code = False
+        self.blocks = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == 'pre':
+            self.pre = True
+        elif tag == 'code' and self.pre:
+            self.code = True
+            self.blocks.append([])
+
+    def handle_endtag(self, tag):
+        if tag == 'pre':
+            self.pre = self.code = False
+        elif tag == 'code':
+            self.code = False
+
+    def handle_data(self, data):
+        if self.code:
+            self.blocks[-1].append(data)
+
+
+def extract(posts):
+    """One candidate per standalone code block; never execute post text."""
+    events = ET.iterparse(posts, events=('start', 'end'))
+    _, root = next(events)
+    for event, element in events:
+        if event != 'end' or element.tag != 'row':
+            continue
+        body = element.get('Body', '')
+        if '<pre' in body:
+            parser = CodeBlocks()
+            parser.feed(body)
+            parser.close()
+            for index, parts in enumerate(parser.blocks, start=1):
+                source = ''.join(parts).strip()
+                try:
+                    expr = candidate(source)
+                except UnsupportedSyntax:
+                    continue
+                canonical = wolfram(expr)
+                yield {'post_id': int(element.attrib['Id']), 'block': index, 'head': expr.name,
+                       'digest': sha256(canonical.encode()).hexdigest(), 'source': source}
+        root.clear()
+
+
+def rows(path):
+    with path.open(encoding='utf-8') as stream:
+        for line in stream:
+            yield json.loads(line)
+
+
+def stratified(source, seed):
+    """Select across operation heads before spending the budget on one head."""
+    groups = defaultdict(list)
+    for row in source:
+        groups[row['head']].append(row)
+    rng = random.Random(seed)
+    for group in groups.values():
+        rng.shuffle(group)
+    while groups:
+        for key in sorted(groups):
+            yield groups[key].pop()
+            if not groups[key]:
+                del groups[key]
+
+
+def emit(stream, row):
+    print(json.dumps(row, ensure_ascii=True, separators=(',', ':')), file=stream, flush=True)
+
+
+class CorpusSession(Session):
+    """Bound kernel startup, gate waits and response reads by the run deadline."""
+
+    def __init__(self, deadline):
+        super().__init__()
+        self.deadline = deadline
+
+    def remaining(self):
+        remaining = self.deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError('corpus run reached its wall-clock cap')
+        return remaining
+
+    def run(self, code, timeout):
+        while busy_reason(None):
+            time.sleep(min(1, self.remaining()))
+        self.remaining()
+        if self.process is None or self.process.poll() is not None:
+            self.close()
+            self._start()
+        return self._exchange(' '.join(code.splitlines()), min(timeout, self.remaining()))
+
+
+def kernel_row(kernel, code, timeout=PER_CALL + 2):
+    for row in kernel.run(code, timeout):
+        return row
+    return {'error': 'no kernel result'}
+
+
+def reference(kernel, row):
+    expr = candidate(row['source'])
+    body = wolfram(expr)
+    return kernel_row(kernel, f'''
+        Module[{{t, r, text}},
+          {{t,r}} = AbsoluteTiming[MemoryConstrained[
+            TimeConstrained[Quiet[{body}], {PER_CALL}, $Aborted], {MEMORY_LIMIT}, $MemoryLimit]];
+          text = ToString[r, InputForm];
+          verinEmit[<|"seconds" -> t, "version" -> $Version,
+            "status" -> Which[r === $Aborted, "timeout", r === $MemoryLimit, "memory",
+              r === $Failed || !FreeQ[r, Indeterminate], "failed",
+              !FreeQ[r, _System`{expr.name}], "unevaluated", StringLength[text] > 8192, "oversize",
+              True, "ok"], "answer" -> StringTake[text, UpTo[8192]]|>]];''')
+
+
+def compare(kernel, row, ref, executable):
+    metadata = {'post_id': row['post_id'], 'block': row['block'], 'head': row['head'],
+                'digest': row['digest']}
+    if not ref or ref.get('status') != 'ok':
+        status = ref.get('status', 'kernel-error') if ref else 'missing'
+        return dict(metadata, status='unsupported', reason=f'Wolfram reference: {status}')
+    metadata['wolfram_seconds'] = ref['seconds']
+    try:
+        expr = candidate(row['source'])
+        request = translate(expr)
+    except UnsupportedOperation as e:
+        return dict(metadata, status='unsupported', reason=str(e))
+    except UnsupportedSyntax as e:
+        return dict(metadata, status='translation-failed', reason=str(e))
+    out = run(request, min(PER_CALL, kernel.remaining()), executable)
+    if out.get('error') or not out.get('result'):
+        return dict(metadata, status='unsupported', reason='no completed Verin result')
+    metadata['verin_seconds'] = out['wall_nanoseconds'][0] / 1e9
+    if metadata['verin_seconds']:
+        metadata['wolfram_over_verin'] = ref['seconds'] / metadata['verin_seconds']
+    # Revalidate both serializations. Some evaluated results (e.g. indexed
+    # algebraic roots) have no representation in this restricted grammar.
+    try:
+        r = wolfram(validate(parse(ref['answer']), answer=True), local_answer=True)
+        text = out['result']
+        if re.search(r'\.assume\s*\(', text):
+            raise UnsupportedSyntax('conditional Verin result')
+        if expr.name == 'Eigenvalues':
+            text = '[' + text.replace('; ', ', ') + ']'
+        elif expr.name == 'Solve':
+            text = _finite_set(text)
+        c = wolfram(validate(parse(to_wolfram(text)), answer=True), local_answer=True)
+    except ValueError:
+        return dict(metadata, status='translation-failed', reason='answer not comparable in the text subset')
+    if expr.name == 'Integrate' and 'lower' not in request:
+        x = 'Global`' + request['variables'][0]
+        proof = f'Simplify[D[r-c,{x}] == 0]'
+    elif expr.name == 'Series':
+        # Comparing Normal[r] alone cannot check that the order is correct.
+        return dict(metadata, status='unsupported', reason='series order comparison not implemented')
+    elif expr.name == 'Eigenvalues':
+        proof = ('If[VectorQ[r, NumericQ] && VectorQ[c, NumericQ], '
+                 'Sort[RootReduce /@ r] === Sort[RootReduce /@ c], Indeterminate]')
+    elif expr.name == 'Solve':
+        variables = '{' + ','.join('Global`' + var for var in request['variables']) + '}'
+        proof = (f'With[{{ms = ({variables} /. # &) /@ r, n = Length[{variables}]}}, '
+                 'With[{cs = If[n === 1, If[ListQ[#], #, {#}] & /@ c, c]}, '
+                 'If[ListQ[cs] && ListQ[r] && AllTrue[Join[cs,ms], '
+                 '(Length[#] === n && VectorQ[#,NumericQ]) &], '
+                 'Sort[Map[RootReduce,cs,{2}]] === Sort[Map[RootReduce,ms,{2}]], Indeterminate]]]')
+    elif expr.name in {'Factor', 'Expand'}:
+        # Equivalence alone would accept an unchanged input. Different forms
+        # need a separate structural check; do not claim a disagreement here.
+        proof = 'If[r === c, True, Indeterminate]'
+    else:
+        proof = 'If[r === c, True, Simplify[r == c]]'
+    result = kernel_row(kernel, f'''
+        Module[{{r = {r}, c = {c}, proof}},
+          proof = TimeConstrained[Quiet[{proof}], {PER_CALL}, Indeterminate];
+          verinEmit[<|"status" -> Which[proof === True, "agrees", proof === False,
+             "disagrees", True, "unsupported"]|>]];''')
+    return dict(metadata, status=result.get('status', 'unsupported'))
+
+
+def rank(results, usage):
+    counts = Counter(row['head'] for row in rows(results)
+                     if row['status'] == 'unsupported'
+                     and not row.get('reason', '').startswith('Wolfram reference:'))
+    return [dict(row, corpus_unsupported=counts[row['function']])
+            for row in sorted(json.loads(usage.read_text(encoding='utf-8')),
+                              key=lambda row: (-row['posts'], -row['calls'], row['function']))
+            if row['function'] in counts]
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--data', type=Path, default=DEFAULT_DATA)
+    cli.add_argument('--output', type=Path, help='local data directory; defaults to DATA/corpus')
+    cli.add_argument('--count', type=int, help='limit rows processed by this invocation')
+    cli.add_argument('--sample-seed', type=int, help='round-robin samples by head using this seed')
+    cli.add_argument('--seconds', type=float, default=MAX_RUN, help='wall cap, at most two hours')
+    cli.add_argument('--executable', type=Path, default=EXECUTABLE)
+    cli.add_argument('stage', choices=['extract', 'reference', 'compare', 'rank'])
+    args = cli.parse_args()
+    if not 0 < args.seconds <= MAX_RUN or args.count is not None and args.count < 1:
+        cli.error('require 0 < seconds <= 7200 and a positive count when specified')
+    output = args.output or args.data / 'corpus'
+    if not output.resolve().is_relative_to(DATASETS.resolve()) and args.stage != 'rank':
+        cli.error('write corpus artifacts under the local datasets directory')
+    output.mkdir(parents=True, exist_ok=True)
+    snippets, refs, results = (output / f'{name}.jsonl' for name in ('snippets', 'references', 'results'))
+    if args.stage == 'rank':
+        usage = args.data.parent / 'mathematica-function-usage.json'
+        print(json.dumps(rank(results, usage), indent=2))
+        return
+    if args.stage == 'extract':
+        source, destination, mode = extract(args.data / 'Posts.xml'), snippets, 'w'
+    else:
+        source, mode = rows(snippets), 'a'
+        destination = refs if args.stage == 'reference' else results
+    done = {(r['post_id'], r['block'], r['digest']) for r in rows(destination)} if mode == 'a' and destination.exists() else set()
+    references = {r['digest']: r for r in rows(refs)} if args.stage == 'compare' else {}
+    cached = {r['digest']: r for r in rows(refs)} if args.stage == 'reference' and refs.exists() else {}
+    if args.sample_seed is not None and args.stage == 'reference':
+        source = stratified(source, args.sample_seed)
+    if args.stage == 'compare' and not args.executable.is_file():
+        cli.error('build the sweep example or pass --executable before comparing')
+    total = 0
+    with destination.open(mode, encoding='utf-8') as stream, CorpusSession(time.monotonic() + args.seconds) as kernel:
+        try:
+            for row in source:
+                key = row['post_id'], row['block'], row['digest']
+                if key in done:
+                    continue
+                if args.stage == 'extract':
+                    result = row
+                elif args.stage == 'reference':
+                    digest = row['digest']
+                    if digest not in cached:
+                        cached[digest] = reference(kernel, row)
+                    result = {**cached[digest], **{k: row[k] for k in ('post_id', 'block', 'digest', 'head')}}
+                else:
+                    if row['digest'] not in references:
+                        continue
+                    result = compare(kernel, row, references[row['digest']], args.executable.resolve())
+                emit(stream, result)
+                total += 1
+                if args.count is not None and total == args.count:
+                    break
+                kernel.remaining()
+        except TimeoutError as error:
+            print(error, file=sys.stderr)
+    print(f'{args.stage}: wrote {total} rows to {destination}', file=sys.stderr)
+
+
+if __name__ == '__main__':
+    main()

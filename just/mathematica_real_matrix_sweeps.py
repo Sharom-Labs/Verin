@@ -60,7 +60,7 @@ def solve(n, *, corpus):
     m, setup = matrix_setup(a)
     return dict(verin=dict(operation='linear_solve', matrix=m, right_side=rhs),
                 setup=setup+f'b = {wolfram_matrix(rhs)};', body='LinearSolve[m,b]',
-                check='matrix_solve_exact')
+                check='matrix_solve_exact', known_solution=wolfram_matrix(matrix_text([[x] for x in truth])))
 
 
 def subspaces(n, *, corpus, nullspace):
@@ -116,23 +116,34 @@ def algebraic_spectrum(n):
     m, setup = matrix_setup(a)
     # The seed polynomial is (x-1)(x-2) times the quintic below.
     # Construct the witness independently of the measured Eigenvalues call.
+    root_polynomial = 'z^5-5z^4+8z^3-7z^2+14z-26'
     setup += ('expected = Flatten[Table[Join[{1+5k,2+5k}, '
-              'Table[Root[Function[z, z^5-5z^4+8z^3-7z^2+14z-26], j]+5k, {j,5}]],'
+              f'Table[Root[Function[z, {root_polynomial}], j]+5k, {{j,5}}]],'
               f'{{k,0,{copies-1}}}]];')
+    witness = (f'expected = Join @@ Table[Join[{{1+5k,2+5k}}, '
+               f'Table[{{Expand[({root_polynomial}) /. z -> verinRootVariable - 5k], j}}, {{j,0,4}}]],'
+               f'{{k,0,{copies-1}}}];')
     return dict(verin=dict(operation='matrix_spectrum', matrix=m, variables=['x']),
-                setup=setup, body='Eigenvalues[m]', check='matrix_algebraic_spectrum')
+                setup=setup, body='Eigenvalues[m]', check='matrix_algebraic_spectrum',
+                root_fibre_witness=witness)
+
+
+
+# Keep the source and previously measured points, then increase in steps
+# of about 1.4× (in whole seed blocks). This lets a reference run bracket
+# a wall-time target without requiring the largest Verin point to finish.
 
 
 REAL_MATRIX_SWEEPS = {
-    'suite_lu_solve': (partial(solve, corpus=False), [3, 30, 72], 'SymPy LU test and exact dense lifts'),
-    'corpus_lu_solve': (partial(solve, corpus=True), [10, 40, 100], 'matrix-solve corpus BIG and exact dense lifts'),
-    'suite_nullspace': (partial(subspaces, corpus=False, nullspace=True), [5, 40, 100], 'SymPy null space test and rectangular lifts'),
-    'corpus_nullspace': (partial(subspaces, corpus=True, nullspace=True), [6, 36, 72], 'null space of corpus B at x=0 and square lifts'),
-    'suite_rank': (partial(subspaces, corpus=False, nullspace=False), [5, 40, 100], 'rank of the SymPy null space test and rectangular lifts'),
-    'corpus_rank': (partial(subspaces, corpus=True, nullspace=False), [6, 36, 72], 'rank of corpus B at x=0 and square lifts'),
-    'suite_charpoly': (partial(spectrum, corpus=False, charpoly=True), [3, 15, 30], 'characteristic polynomial of the SymPy eigenvalue test and dense lifts'),
-    'corpus_charpoly': (partial(spectrum, corpus=True, charpoly=True), [6, 18, 36], 'characteristic polynomial of corpus A at x=2 and dense lifts'),
-    'suite_algebraic_eigenvalues': (algebraic_spectrum, [7, 14, 28], 'SymPy 7×7 exact eigenvalue test and dense lifts with algebraic roots'),
-    'suite_eigenvalues': (partial(spectrum, corpus=False, charpoly=False), [3, 12, 24], 'SymPy eigenvalue test and dense lifts'),
-    'corpus_eigenvalues': (partial(spectrum, corpus=True, charpoly=False), [6, 12, 24], 'eigenvalues of corpus A at x=2 and dense lifts'),
+    'suite_lu_solve': (partial(solve, corpus=False), [3, 30, 72, 108, 156, 222, 315, 450, 630, 720, 900], 'SymPy LU test and exact dense lifts'),
+    'corpus_lu_solve': (partial(solve, corpus=True), [10, 40, 100, 140, 200, 280, 400, 560, 660, 800], 'matrix-solve corpus BIG and exact dense lifts'),
+    'suite_nullspace': (partial(subspaces, corpus=False, nullspace=True), [5, 40, 100, 140, 200, 280, 300, 325, 400, 560, 800], 'SymPy null space test and rectangular lifts'),
+    'corpus_nullspace': (partial(subspaces, corpus=True, nullspace=True), [6, 36, 72, 108, 150, 216, 300, 420, 600, 840], 'null space of corpus B at x=0 and square lifts'),
+    'suite_rank': (partial(subspaces, corpus=False, nullspace=False), [5, 40, 100, 140, 200, 280, 400, 560, 800], 'rank of the SymPy null space test and rectangular lifts'),
+    'corpus_rank': (partial(subspaces, corpus=True, nullspace=False), [6, 36, 72, 108, 150, 216, 300, 420, 450, 480, 600, 840], 'rank of corpus B at x=0 and square lifts'),
+    'suite_charpoly': (partial(spectrum, corpus=False, charpoly=True), [3, 15, 30, 42, 60, 84, 120, 168, 240], 'characteristic polynomial of the SymPy eigenvalue test and dense lifts'),
+    'corpus_charpoly': (partial(spectrum, corpus=True, charpoly=True), [6, 18, 36, 54, 78, 108, 150, 210, 300], 'characteristic polynomial of corpus A at x=2 and dense lifts'),
+    'suite_algebraic_eigenvalues': (algebraic_spectrum, [7, 14, 28, 42, 56, 84, 105, 119, 168], 'SymPy 7×7 exact eigenvalue test and dense lifts with algebraic roots'),
+    'suite_eigenvalues': (partial(spectrum, corpus=False, charpoly=False), [3, 12, 24, 36, 51, 72, 102, 117, 144, 204], 'SymPy eigenvalue test and dense lifts'),
+    'corpus_eigenvalues': (partial(spectrum, corpus=True, charpoly=False), [6, 12, 24, 36, 54, 78, 108, 150, 210], 'eigenvalues of corpus A at x=2 and dense lifts'),
 }

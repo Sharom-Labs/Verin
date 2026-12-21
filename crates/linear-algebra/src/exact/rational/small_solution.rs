@@ -6,7 +6,7 @@ use verin_execution::{Interrupt, Run};
 use verin_kernel::{Error, Integer, Rational};
 use verin_number_theory::Modulus;
 
-use crate::exact::multimodular::{Multiplier, select_primes, subtract_scaled};
+use crate::exact::multimodular::{LARGEST_PRIME, Multiplier, select_primes, subtract_scaled};
 
 const PRIME: u64 = (1 << 61) - 1;
 const HALF: i64 = 1 << 30; // 2 * (HALF - 1)^2 < PRIME.
@@ -111,6 +111,7 @@ impl Image {
                 .max()
                 .unwrap_or(0),
         );
+        let prefix = self.pivots.iter().copied().eq(0..rank);
         let mut coordinates = Vec::with_capacity(width);
         for (j, &column) in right.iter().enumerate() {
             run.check()?;
@@ -120,12 +121,106 @@ impl Image {
             else {
                 return Ok(None);
             };
-            if !self.verify_column(column, &ratios, entry_bound) {
+            if !self.verify_column(column, &ratios, entry_bound, prefix) {
                 return Ok(None);
             }
             coordinates.push(ratios);
         }
         Ok(Some(coordinates))
+    }
+
+    pub(super) fn free_columns(&self) -> Vec<usize> {
+        (0..self.columns)
+            .filter(|column| self.pivots.binary_search(column).is_err())
+            .collect()
+    }
+
+    /// Use the direction with smaller median L1 norm and try its shorter
+    /// vectors first. Reordering is purely a heuristic for the size of the
+    /// recovered coordinates, not a claim about exact rank.
+    pub(super) fn short_basis(&self, run: &Run) -> Result<Self, Interrupt> {
+        let w = self.columns;
+        let h = self.original.len() / w;
+        let mut row_order = Vec::with_capacity(h);
+        let mut column_order: Vec<_> = (0..w).map(|j| (0u128, j)).collect();
+        for (i, row) in self.original.chunks_exact(w).enumerate() {
+            run.check()?;
+            let mut norm = 0;
+            for (&entry, (column_norm, _)) in row.iter().zip(&mut column_order) {
+                let magnitude = u128::from(entry.unsigned_abs());
+                norm += magnitude;
+                *column_norm += magnitude;
+            }
+            row_order.push((norm, i));
+        }
+        row_order.sort_unstable();
+        column_order.sort_unstable();
+        let (data, rows, columns) = if row_order[h / 2].0 < column_order[w / 2].0 {
+            let data = (0..w)
+                .flat_map(|j| {
+                    row_order
+                        .iter()
+                        .map(move |&(_, i)| self.original[i * w + j])
+                })
+                .collect();
+            (data, w, h)
+        } else {
+            let data = self
+                .original
+                .chunks_exact(w)
+                .flat_map(|row| column_order.iter().map(|&(_, j)| row[j]))
+                .collect();
+            (data, h, w)
+        };
+        Self::at_prime(data, rows, columns, columns, PRIME, run)
+    }
+
+    /// When the short lift is inconclusive, try a second image with the
+    /// same profile. The rows used by the two images may differ: a genuine
+    /// column relation has unique coordinates in either image. Acceptance
+    /// still requires exact integer residuals on every original row.
+    pub(super) fn certifies_span(&self, right: &[usize], run: &Run) -> Result<bool, Interrupt> {
+        if self.coordinates(right, run)?.is_some() {
+            return Ok(true);
+        }
+        let other = Self::at_prime(
+            self.original.clone(),
+            self.original.len() / self.columns,
+            self.columns,
+            self.columns,
+            LARGEST_PRIME,
+            run,
+        )?;
+        if self.pivots != other.pivots {
+            return Ok(false);
+        }
+        let left = self.residues(right, run)?;
+        let second = other.residues(right, run)?;
+        let Some(ratios) = combine_images(self.prime, &left, other.prime, &second) else {
+            return Ok(false);
+        };
+        let entry_bound = u128::from(
+            self.original
+                .iter()
+                .map(|a| a.unsigned_abs())
+                .max()
+                .unwrap_or(0),
+        );
+        let rank = self.pivots.len();
+        let prefix = self.pivots.iter().copied().eq(0..rank);
+        for (j, &column) in right.iter().enumerate() {
+            run.check()?;
+            let coords: Vec<_> = ratios
+                .iter()
+                .skip(j)
+                .step_by(right.len())
+                .copied()
+                .collect();
+            if !self.verify_column(column, &coords, entry_bound, prefix) {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// Back substitution at the image's own prime.
@@ -152,7 +247,13 @@ impl Image {
         Ok(block)
     }
 
-    fn verify_column(&self, column: usize, ratios: &[Ratio], entry_bound: u128) -> bool {
+    fn verify_column(
+        &self,
+        column: usize,
+        ratios: &[Ratio],
+        entry_bound: u128,
+        prefix: bool,
+    ) -> bool {
         let Some(scale) = ratios.iter().try_fold(1, |scale, ratio| {
             (scale / gcd(scale, ratio.denominator)).checked_mul(ratio.denominator)
         }) else {
@@ -173,6 +274,32 @@ impl Image {
             .is_some_and(|b| b <= i128::MAX as u128)
         {
             return false;
+        }
+        // The same absolute-sum bound also permits a cheaper native dot
+        // product on small coordinates. For a leading pivot block, both
+        // operands are contiguous, giving the compiler a vectorizable loop.
+        if bound * entry_bound <= i64::MAX as u128
+            && let Some(weights) = weights
+                .iter()
+                .map(|&w| i64::try_from(w).ok())
+                .collect::<Option<Vec<_>>>()
+        {
+            return self.original.chunks_exact(self.columns).all(|row| {
+                let lhs = if prefix {
+                    row[..weights.len()]
+                        .iter()
+                        .zip(&weights)
+                        .map(|(&a, &w)| a * w)
+                        .sum::<i64>()
+                } else {
+                    self.pivots
+                        .iter()
+                        .zip(&weights)
+                        .map(|(&k, &w)| row[k] * w)
+                        .sum()
+                };
+                lhs == row[column] * scale
+            });
         }
         self.original.chunks_exact(self.columns).all(|row| {
             self.pivots
@@ -269,23 +396,24 @@ pub(super) fn wide_coordinates(
     let [(p, left), (q, right)] = images.as_slice() else {
         return Ok(None);
     };
-    let modulus = Modulus::new(*q).expect("a prime is a modulus");
-    let inverse = Multiplier::new(modulus.inverse(*p % *q).expect("distinct primes"), *q);
-    let product = i128::from(*p) * i128::from(*q);
-    let ratios = left
-        .iter()
+    Ok(combine_images(*p, left, *q, right))
+}
+
+fn combine_images(p: u64, left: &[u64], q: u64, right: &[u64]) -> Option<Vec<Ratio>> {
+    let modulus = Modulus::new(q).expect("a prime is a modulus");
+    let inverse = Multiplier::new(modulus.inverse(p % q).expect("distinct primes"), q);
+    let product = i128::from(p) * i128::from(q);
+    left.iter()
         .zip(right)
         .map(|(&a, &b)| {
-            let digit = inverse.apply(modulus.subtract(b, a % *q), *q);
-            reconstruct_wide(i128::from(a) + i128::from(*p) * i128::from(digit), product)
+            let digit = inverse.apply(modulus.subtract(b, a % q), q);
+            reconstruct_wide(i128::from(a) + i128::from(p) * i128::from(digit), product)
         })
-        .collect();
-    Ok(ratios)
+        .collect()
 }
 
 // The Euclidean remainders keep r ≡ value · d (mod modulus). The
-// asymmetric bounds are unique: cross differences have magnitude below
-// 2^125, smaller than the product of the two selected primes.
+// recovered ratio is only a candidate: the caller verifies its equations.
 fn reconstruct_wide(value: i128, modulus: i128) -> Option<Ratio> {
     let (mut r0, mut r1) = (modulus, value);
     let (mut d0, mut d1) = (0_i128, 1_i128);
