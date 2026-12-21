@@ -27,8 +27,6 @@ incomplete result; cancellation still raises. The result inspection API and reas
 
 ## Deferred decisions
 
-- FLINT: opt-in, or on by default in published wheels; licensing and packaging
-  to confirm.
 - Whether recording is on by default: decided by measured cost.
 - Whether conditions convert to `bool`: currently they raise; revisit with real
   users.
