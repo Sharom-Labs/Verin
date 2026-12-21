@@ -28,3 +28,8 @@ spread on each backend; complex power was unchanged at that tolerance.
 With the default backend, power and arcsine still have the largest
 absolute instruction gaps among these workloads. With GMP, the residual
 5,000-digit algebraic log gap is smaller than the measurement tolerance.
+
+Both builds returned identical exact endpoints on all 56 numeric cases,
+including the new refinements. Each enclosure retained the requested width
+and contained the refined reference. Independent wide series checks for
+arctangent and logarithm passed as well.
