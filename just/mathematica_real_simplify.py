@@ -151,7 +151,8 @@ def ranking(rows):
     groups = {label: [] for label in ('same domain', 'no sampled difference', 'not comparable')}
     for key, row in rows.items():
         m, v = timing(row)
-        evidence = row['audit'].get('domain', 'unverified')
+        audit = row['audit']
+        evidence = audit.get('domain', 'unverified')
         capped = v is not None and v >= .99 * BUDGET_MS
         wolfram_capped = any(sample['aborted'] for sample in row['mathematica'].get('samples', []))
         if not m or v is None or capped or wolfram_capped:
@@ -164,7 +165,9 @@ def ranking(rows):
             group = 'not comparable'
         groups[group].append(dict(key=key, mathematica_ms=m, verin_ms=v, evidence=evidence,
                                   ratio=v / m if m and v is not None and not wolfram_capped else None,
-                                  capped=capped, mathematica_capped=wolfram_capped))
+                                  capped=capped, mathematica_capped=wolfram_capped,
+                                  source_verin=audit.get('verin', {}).get('status', '—'),
+                                  source_mathematica=audit.get('mathematica', {}).get('status', '—')))
     for group in groups.values():
         group.sort(key=lambda r: (r['ratio'] is None, -(r['ratio'] or 0), r['key']))
     return groups
@@ -177,8 +180,9 @@ def report(output):
     for revision, rows in data['revisions'].items():
         print(f'\n## {revision} ({len(rows)}/{len(cases)} pairs)')
         for title, group in ranking(rows).items():
-            print(f'\n### {title.capitalize()}\n\n| Source | Pairing | Mathematica ms | Verin ms | V/M | Domain audit |')
-            print('|---|---|---:|---:|---:|---|')
+            print(f'\n### {title.capitalize()} ({len(group)})\n\n'
+                  '| Source | Pairing | Mathematica ms | Verin ms | V/M | Domain audit | Verin vs source | Mathematica vs source |')
+            print('|---|---|---:|---:|---:|---|---|---|')
             for row in group:
                 case = cases[row['key']]
                 evidence = row['evidence'] + ('; Mathematica aborted' if row['mathematica_capped'] else '')
@@ -188,7 +192,8 @@ def report(output):
                 cap = '≥' if row['capped'] else ''
                 pairing = f"{case['strategy']}/{MODES[case['strategy']]}"
                 print(f"| `{case['site']}` | {pairing} | {number(m)} | {cap}{number(v)} | "
-                      f"{cap if ratio is not None else ''}{number(ratio)} | {evidence} |")
+                      f"{cap if ratio is not None else ''}{number(ratio)} | {evidence} | "
+                      f"{row['source_verin']} | {row['source_mathematica']} |")
 
 
 def atomic_save(path, data):
@@ -240,33 +245,42 @@ def measure(options):
             if budget.left <= 0:
                 break
             key = f"{case['id']}/{case['strategy']}"
-            if key in rows and not (options.retry_errors and any(rows[key][side].get('error')
-                                         for side in ('verin', 'mathematica', 'audit'))):
+            row = rows.get(key)
+            if options.refresh_audit and row is None:
                 continue
-            with budget.sample(68) as deadline:
+            if row is not None and not options.refresh_audit and not (
+                options.retry_errors and any(row[side].get('error') for side in ('verin', 'mathematica', 'audit'))
+            ):
+                continue
+            with budget.sample(10 if options.refresh_audit else 68) as deadline:
                 if deadline is None:
                     break
-                def measure_native():
-                    return verin.run(native_request(case, options.repeats),
-                                     max(0, min(58, deadline - time.monotonic())), options.executable)
-
-                stored = reference.get(key, {}).get('mathematica', {})
-                if stored.get('samples') and not stored.get('error'):
-                    wolfram = stored
-                    native = measure_native()
-                elif index % 2:
-                    native = measure_native()
-                    wolfram = wolfram_measure(session, case, options.repeats, deadline)
+                if options.refresh_audit:
+                    assert row is not None
+                    row['audit'] = audit(session, case, row['verin'], row['mathematica'], deadline)
                 else:
-                    wolfram = wolfram_measure(session, case, options.repeats, deadline)
-                    native = measure_native()
-                checked = audit(session, case, native, wolfram, deadline)
-            row = rows[key] = dict(verin=native, mathematica=wolfram, audit=checked)
-            if wolfram is stored:
-                row['mathematica_from'] = options.mathematica_from
+                    def measure_native():
+                        return verin.run(native_request(case, options.repeats),
+                                         max(0, min(58, deadline - time.monotonic())), options.executable)
+
+                    stored = reference.get(key, {}).get('mathematica', {})
+                    if stored.get('samples') and not stored.get('error'):
+                        wolfram = stored
+                        native = measure_native()
+                    elif index % 2:
+                        native = measure_native()
+                        wolfram = wolfram_measure(session, case, options.repeats, deadline)
+                    else:
+                        wolfram = wolfram_measure(session, case, options.repeats, deadline)
+                        native = measure_native()
+                    checked = audit(session, case, native, wolfram, deadline)
+                    row = rows[key] = dict(verin=native, mathematica=wolfram, audit=checked)
+                    if wolfram is stored:
+                        row['mathematica_from'] = options.mathematica_from
+            checked = row['audit']
             checkpoint()
             m, v = timing(row)
             print(f'{key}: Mathematica {m} ms; Verin {v} ms; {checked.get("domain", checked)} '
                   f'({budget.used:.1f}/{budget.limit:g} s)', flush=True)
-    if any(f"{case['id']}/{case['strategy']}" not in rows for case in cases):
+    if not options.refresh_audit and any(f"{case['id']}/{case['strategy']}" not in rows for case in cases):
         raise SystemExit('measurement cap reached; unmeasured rows are not wins')

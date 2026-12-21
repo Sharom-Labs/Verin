@@ -1,12 +1,15 @@
 """Ranking answer quality must not reward a worse or unverified answer."""
 
+from contextlib import nullcontext
+import hashlib
 import json
 import sys
 import unittest
 from math import cos, sin, sqrt
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import Mock
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mathematica_simplify import MissingProbeVariable, check, rankings, report, save
@@ -137,6 +140,30 @@ class RealSimplifyComparisons(unittest.TestCase):
         self.assertEqual([r['key'] for r in groups['no sampled difference']], ['probe-only'])
         self.assertEqual([r['key'] for r in groups['not comparable']], ['capped', 'filled-hole'])
         self.assertTrue(groups['not comparable'][0]['capped'])
+
+    def test_refresh_audit_preserves_existing_timings_under_the_same_cap(self):
+        from mathematica_real_simplify import measure
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory)
+            fixture, output = path / 'fixture.json', path / 'output.json'
+            fixture.write_text(json.dumps({'cases': [{'id': 'closed', 'strategy': 'search'}]}))
+            row = {'mathematica': {'samples': [{'seconds': .25, 'aborted': False}]},
+                   'verin': {'wall_nanoseconds': [50_000]}, 'audit': {'domain': 'unverified'}}
+            output.write_text(json.dumps({'fixture': hashlib.sha256(fixture.read_bytes()).hexdigest(),
+                                          'seconds': 30, 'revisions': {'old': {'closed/search': row}}}))
+            options = SimpleNamespace(output=output, revision='old', mathematica_from=None,
+                                      repeats=3, only=[], load=8, script_kernel=False,
+                                      refresh_audit=True, retry_errors=False)
+            with (patch('mathematica_real_simplify.FIXTURE', fixture),
+                  patch('mathematica_real_simplify.kernel.measurement', return_value=nullcontext()),
+                  patch('mathematica_real_simplify.audit', return_value={'domain': 'same'}),
+                  patch('mathematica_real_simplify.verin.run', side_effect=AssertionError('unexpected new timing'))):
+                measure(options)
+            recorded = json.loads(output.read_text())
+            self.assertGreater(recorded['seconds'], 30)
+            self.assertEqual(recorded['revisions']['old']['closed/search'], row | {'audit': {'domain': 'same'}})
+
 
 if __name__ == "__main__":
     unittest.main()
