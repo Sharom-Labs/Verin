@@ -13,7 +13,10 @@ const CUBE_OVER_24: u64 = 10_939_058_860_032_000;
 
 struct Split {
     p: Integer,
+    // Denominator q · 2^shift. Keeping the power of two implicit
+    // shortens products in the split without changing the sum.
     q: Integer,
+    shift: u64,
     sum: Integer,
 }
 
@@ -23,15 +26,27 @@ fn split<const PRODUCT: bool>(a: u64, b: u64, run: &Run) -> Result<Split> {
             return Ok(Split {
                 p: Integer::ONE,
                 q: Integer::ONE,
+                shift: 0,
                 sum: Integer::from_u64(A),
             });
         }
-        let p = Integer::from_u64((6 * a - 5) * (2 * a - 1) * (6 * a - 1));
-        let q = Integer::from_u64(a.pow(3)).multiply(&Integer::from_u64(CUBE_OVER_24), run)?;
+        let p = (6 * a - 5) * (2 * a - 1) * (6 * a - 1);
+        // The term cap keeps the full denominator below 2^108. Reduce
+        // the leaf ratio before any multiprecision products are needed.
+        let q = u128::from(a).pow(3) * u128::from(CUBE_OVER_24);
+        let shift = q.trailing_zeros();
+        let q = q >> shift;
+        let (mut common, mut rest) = (p, (q % u128::from(p)) as u64);
+        while rest != 0 {
+            (common, rest) = (rest, common % rest);
+        }
+        let p = Integer::from_u64(p / common);
+        let q = Integer::from_i128((q / u128::from(common)) as i128);
         let sum = p.multiply(&Integer::from_u64(A + B * a), run)?;
         return Ok(Split {
             p: if PRODUCT { p } else { Integer::ZERO },
             q,
+            shift: u64::from(shift),
             sum: if a.is_multiple_of(2) {
                 sum
             } else {
@@ -43,7 +58,9 @@ fn split<const PRODUCT: bool>(a: u64, b: u64, run: &Run) -> Result<Split> {
     let middle = a + (b - a) / 2;
     let left = split::<true>(a, middle, run)?;
     let right = split::<PRODUCT>(middle, b, run)?;
-    let sum = multiply(&left.sum, &right.q, run)?.add(&multiply(&left.p, &right.sum, run)?);
+    let sum = multiply(&left.sum, &right.q, run)?
+        .shift_left(right.shift)
+        .add(&multiply(&left.p, &right.sum, run)?);
     Ok(Split {
         p: if PRODUCT {
             multiply(&left.p, &right.p, run)?
@@ -51,6 +68,7 @@ fn split<const PRODUCT: bool>(a: u64, b: u64, run: &Run) -> Result<Split> {
             Integer::ZERO
         },
         q: multiply(&left.q, &right.q, run)?,
+        shift: left.shift + right.shift,
         sum,
     })
 }
@@ -75,7 +93,7 @@ pub(super) fn pi(scale: u64, run: &Run) -> Result<Integer> {
     let radicand = Integer::from_u64(10_005).shift_left(2 * work);
     let (root, _) = super::fast_root::floor_root(&radicand, run)?;
     let numerator = multiply(&root.multiply(&Integer::from_u64(426_880), run)?, &s.q, run)?;
-    let value = super::fast_quotient::approximate(&numerator, &s.sum, 0, run)?;
+    let value = super::fast_quotient::approximate(&numerator, &s.sum, s.shift, run)?;
     // S and the finite sum are both above A/2. The root floor changes
     // the scaled answer by < 426880/(A/2) < 1; the tail (<=2^-work)
     // changes it by < 8/(A/2) < 1. The quotient adds at most two units

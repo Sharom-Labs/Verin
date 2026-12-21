@@ -18,7 +18,8 @@ fn normalized_prefix(d: &Integer, length: u64, width: u64) -> Integer {
 /// on the old grid, Newton squares the error. Growing to at most twice
 /// the old width minus eight gives at most one unit of iteration error.
 /// Truncating the divisor costs fewer than nine units (the iterate is
-/// less than three), and truncating the result costs one more.
+/// less than three). Truncating the residual and the result together
+/// costs less than two more units.
 fn reciprocal(d: &Integer, length: u64, goal: u64, run: &Run) -> Result<Integer> {
     let mut width = 63;
     let mut r = power_of_two(2 * width)
@@ -34,7 +35,12 @@ fn reciprocal(d: &Integer, length: u64, goal: u64, run: &Run) -> Result<Integer>
         // product leaves only the short residual; the exact shift of r
         // does not consume a rounding unit.
         let residual = power_of_two(next + width).subtract(&prefix.multiply(&r, run)?);
-        let correction = shift_right(&r.multiply(&residual, run)?, 2 * width);
+        // Low residual bits contribute less than 3/64 of an output
+        // unit, since r < 3·2^width. Drop them before the product.
+        let drop = width - 6;
+        let residual = shift_right(&residual, drop);
+        let product = super::series_multiply::multiply(&r, &residual, run)?;
+        let correction = shift_right(&product, 2 * width - drop);
         r = r.shift_left(next - width).add(&correction);
         width = next;
     }
