@@ -1,8 +1,10 @@
 //! Compact columns for the integer graded reverse lexicographic reducer.
 //!
 //! Store the total degree followed by `degree - exponent`, from last
-//! variable to first. Unsigned order is then the monomial order, and
-//! multiplying by a monomial is one addition when the degree fits.
+//! variable to second. The first variable's exponent is determined by
+//! total degree and the remaining exponents, so it need not take a field.
+//! Unsigned comparisons still give the monomial order. The packed fields are
+//! additive under monomial multiplication as long as the total degree fits.
 
 use std::cmp::Ordering;
 
@@ -13,7 +15,7 @@ use super::reduction::{
 use super::sparse::{MergeCoefficients, Sparse, quotient_into};
 use crate::PolynomialError;
 
-const MAX_WIDTH: usize = 12;
+const MAX_WIDTH: usize = 13;
 
 #[derive(Clone, Copy)]
 pub(super) struct Layout {
@@ -35,7 +37,7 @@ impl Layout {
         if !(4..=MAX_WIDTH).contains(&width) {
             return None;
         }
-        let bits = u64::BITS / width as u32;
+        let bits = u64::BITS / (width as u32 - 1);
         let mask = (1u64 << bits) - 1;
         (u64::from(degree) <= mask).then_some(Self { bits, width, mask })
     }
@@ -47,19 +49,22 @@ impl Layout {
     pub(super) fn pack(self, row: &[u32]) -> u64 {
         let degree = row[0];
         let mut key = u64::from(degree);
-        for &power in row[1..].iter().rev() {
+        for &power in row[2..].iter().rev() {
             key = (key << self.bits) | u64::from(degree - power);
         }
         key
     }
 
     pub(super) fn unpack(self, mut key: u64, row: &mut [u32]) {
-        let degree = (key >> (self.bits * (self.width as u32 - 1))) as u32;
+        let degree = (key >> (self.bits * (self.width as u32 - 2))) as u32;
         row[0] = degree;
-        for power in &mut row[1..] {
+        let mut first = degree;
+        for power in &mut row[2..] {
             *power = degree - (key & self.mask) as u32;
+            first -= *power;
             key >>= self.bits;
         }
+        row[1] = first;
     }
 
     fn columns<V>(self, polynomial: &Sparse<V>) -> Vec<u64> {

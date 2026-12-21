@@ -30,7 +30,7 @@ pub(super) fn basis(
     variables: usize,
     run: &Run,
 ) -> Result<Option<Vec<Sparse<Integer>>>, PolynomialError> {
-    if !(6..=10).contains(&variables) {
+    if !(6..=11).contains(&variables) {
         return Ok(None);
     }
     let nonzero = inputs.iter().filter(|p| !p.is_zero());
@@ -438,7 +438,7 @@ impl Field {
     }
 }
 
-fn plain<V: Clone>(polynomial: Sparse<V>) -> Element<V> {
+pub(super) fn plain<V: Clone>(polynomial: Sparse<V>) -> Element<V> {
     let sugar = u64::from(polynomial.leading()[0]);
     Element {
         polynomial,

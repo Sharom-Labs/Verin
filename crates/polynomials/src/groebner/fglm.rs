@@ -146,6 +146,13 @@ pub(super) fn lex_basis_bounded(
             result.push(relation);
         }
     }
+    // Each relation has zero image by the exact column operations. Queue
+    // pruning visits every monomial not divisible by a relation's lead;
+    // these survivors are independent and must exhaust the source quotient.
+    // Thus the relations generate the same ideal and are a reduced basis.
+    if standard.len() != dimension {
+        return Ok(None);
+    }
     result.reverse();
     Ok(Some(result))
 }
