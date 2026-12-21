@@ -194,11 +194,15 @@ def _solve_request(head, args, scalar):
         raise UnsupportedOperation('requires explicit variables and an optional supported domain')
     if not variables:
         raise UnsupportedOperation('requires nonempty variables')
-    if head == 'Reduce' and domain in {'Reals', 'Integers'}:
-        # Do not equate Solve and Reduce on a restricted parameter domain
-        # without a comparison contract for the free parameters as well.
-        if set(_elementary_variables(formula)) - set(variables):
-            raise UnsupportedOperation('explicit-domain Reduce with free parameters is not compared')
+    comparison_symbols = None
+    if head == 'Reduce':
+        try:
+            comparison_symbols = list(dict.fromkeys([*variables, *_elementary_variables(formula)]))
+        except UnsupportedOperation:
+            if domain in {'Reals', 'Integers'}:
+                raise
+        if domain == 'Integers' and set(comparison_symbols) - set(variables):
+            raise UnsupportedOperation('integer-domain Reduce with free parameters is not compared')
 
     equations, restrictions = [], []
     ordered = set()
@@ -211,25 +215,21 @@ def _solve_request(head, args, scalar):
         request['numeric_solution_points'] = True
     if restrictions:
         request['restrictions'] = restrictions
-    domains = (dict.fromkeys(variables, domain) if domain in {'Reals', 'Integers'}
+    # Reduce over Reals constrains both unknowns and free parameters.
+    # Only the requested unknowns go to solve as elimination variables.
+    domain_symbols = comparison_symbols if head == 'Reduce' and domain == 'Reals' else variables
+    domains = (dict.fromkeys(domain_symbols, domain) if domain in {'Reals', 'Integers'}
                else {var: 'Reals' for var in variables if var in ordered})
     if domains:
         request['symbol_domains'] = domains
-    if head == 'Reduce':
-        try:
-            comparison_symbols = list(dict.fromkeys([*variables, *_elementary_variables(formula)]))
-        except UnsupportedOperation:
-            pass  # No closed comparison scope for nested computations.
-        else:
-            request['reduce_case_predicate'] = True
-            request['comparison_symbols'] = comparison_symbols
-    if head == 'Reduce' and len(variables) == 1 and domains.get(variables[0]) == 'Reals':
-        try:
-            closed = not (set(_elementary_variables(formula)) - set(variables))
-        except UnsupportedOperation:
-            closed = False
-        if closed:
-            request['real_solution_predicate'] = True
+    if comparison_symbols is not None:
+        request['reduce_case_predicate'] = True
+        request['comparison_symbols'] = comparison_symbols
+        all_real = all(domains.get(name) == 'Reals' for name in comparison_symbols)
+        if all_real:
+            request['comparison_over_reals'] = True
+            if len(variables) == 1:
+                request['real_solution_predicate'] = True
     return request
 
 

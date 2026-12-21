@@ -185,12 +185,36 @@ class CorpusTests(unittest.TestCase):
         with self.assertRaises(IncompleteAnswer):
             comparison(expr, request, 'True', 'solution(Tuple(), Tuple(), ImageSet(x, x))')
 
-    def test_reduce_infers_variables_without_binders_and_does_not_guess_parameter_domains(self):
+    def test_reduce_infers_variables_only_without_binders(self):
         request = translate(candidate('Reduce[y==2 && x==y]'))
         self.assertEqual(request['variables'], ['vc79', 'vc78'])
-        for source in ('Reduce[Sum[k,{k,n}]==0]', 'Reduce[x==y,x,Reals]'):
+        for source in ('Reduce[Sum[k,{k,n}]==0]', 'Reduce[x==y,x,Integers]'):
             with self.subTest(source=source), self.assertRaises(UnsupportedOperation):
                 translate(candidate(source))
+
+    def test_reduce_real_domain_binds_parameters_without_solving_for_them(self):
+        expr = candidate('Reduce[x == y, x, Reals]')
+        request = translate(expr)
+        self.assertEqual(request['variables'], ['vc78'])
+        self.assertEqual(request['symbol_domains'], {'vc78': 'Reals', 'vc79': 'Reals'})
+        _, _, proof, _, _ = comparison(
+            expr, request, 'vc78 == vc79', 'solution(Tuple(), Tuple(), FiniteSet(vc79))',
+        )
+        self.assertIn('MapThread[Equal, {{Global`vc78}, #}]', proof)
+        self.assertIn('Apply[ForAll, {{Global`vc78,Global`vc79}', proof)
+        self.assertIn('Element[Global`vc79, System`Reals]', proof)
+        self.assertIn('Reals]], Indeterminate', proof)
+
+        mixed = candidate('Reduce[x > 0 && x == y, x]')
+        mixed_request = translate(mixed)
+        self.assertEqual(mixed_request['symbol_domains'], {'vc78': 'Reals'})
+        _, _, proof, _, _ = comparison(
+            mixed, mixed_request, 'vc78 == vc79 && vc78 > 0',
+            'solution(Tuple(), Tuple(), FiniteSet(vc79))',
+        )
+        self.assertIn('Apply[ForAll, {{Global`vc78,Global`vc79}', proof)
+        self.assertNotIn('Element[Global`vc79, System`Reals]', proof)
+        self.assertIn('Complexes]], Indeterminate', proof)
 
     def test_solve_lowers_conjoined_vector_equations_componentwise(self):
         request = translate(candidate('Solve[{2*{x,y}+{1,2}=={5,8} && z==x-y}, {x,y,z}, Reals]'))

@@ -38,7 +38,10 @@ numerical enclosures with a relative tolerance of `10^-12` (absolute floor
 Ambiguous matches are inconclusive. For conditional `Reduce` results,
 comparison treats a result as a relation over unknowns and parameters. It
 requires the engine's cases to cover the comparison domain and respects the
-order of overlapping cases; unsupported solution sets are not dropped.
+order of overlapping cases; unsupported solution sets are not dropped. An
+explicit real domain applies to free parameters as well as to the requested
+unknowns. The comparison binds both, but the solver eliminates only the
+requested unknowns.
 Both commands leave the checkpoint unchanged.
 
 Omit the sample seed and count for a full reference pass. References and

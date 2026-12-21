@@ -288,7 +288,10 @@ def comparison(expr, request, reference_text, engine_text):
                  'Sort[Map[RootReduce,cs,{2}]] === Sort[Map[RootReduce,ms,{2}]], Indeterminate]]]')
     elif expr.name == 'Reduce':
         variables = ['Global`' + name for name in request['variables']]
-        symbols = '{' + ','.join(variables) + '}'
+        unknowns = '{' + ','.join(variables) + '}'
+        scope = request.get('comparison_symbols', request['variables'])
+        symbols = '{' + ','.join('Global`' + name for name in scope) + '}'
+        universe = 'Reals' if request.get('comparison_over_reals') else 'Complexes'
         domains = request.get('symbol_domains', {})
         memberships = [f'Element[Global`{var}, System`{region}]' for var, region in domains.items()]
         domain = 'And[' + ','.join(memberships) + ']'
@@ -298,12 +301,9 @@ def comparison(expr, request, reference_text, engine_text):
         # variables away from the symbols in the reference or point predicate.
         arity = len(variables)
         if case_coverage is not None:
-            all_symbols = ['Global`' + name for name in request['comparison_symbols']]
-            # Quantify all input parameters, not only the requested unknowns.
             # A gap in the case partition makes the comparison inconclusive.
-            symbols = '{' + ','.join(all_symbols) + '}'
-            covered = f'Resolve[Apply[ForAll, {{{symbols}, Implies[{domain}, {case_coverage}]}}], Complexes]'
-            equivalent = f'Resolve[Apply[ForAll, {{{symbols}, Implies[{domain}, Equivalent[r,c]]}}], Complexes]'
+            covered = f'Resolve[Apply[ForAll, {{{symbols}, Implies[{domain}, {case_coverage}]}}], {universe}]'
+            equivalent = f'Resolve[Apply[ForAll, {{{symbols}, Implies[{domain}, Equivalent[r,c]]}}], {universe}]'
             proof = f'If[TrueQ[{covered}], {equivalent}, Indeterminate]'
             return r, c, proof, premise, guard_test
         if predicate:
@@ -311,9 +311,9 @@ def comparison(expr, request, reference_text, engine_text):
             return r, c, proof, premise, guard_test
         proof = (f'With[{{cs = If[{arity} === 1, List /@ c, c]}}, '
                  f'If[ListQ[cs] && AllTrue[cs, (ListQ[#] && Length[#] === {arity}) &], '
-                 f'With[{{points = Or @@ ((And @@ MapThread[Equal, {{{symbols}, #}}]) & /@ cs)}}, '
+                 f'With[{{points = Or @@ ((And @@ MapThread[Equal, {{{unknowns}, #}}]) & /@ cs)}}, '
                  f'Resolve[Apply[ForAll, {{{symbols}, Implies[{domain}, Equivalent[r, points]]}}], '
-                 'Complexes]], Indeterminate]]')
+                 f'{universe}]], Indeterminate]]')
     elif request.get('condition_result'):
         proof = 'If[r === c, True, FullSimplify[Equivalent[r,c]]]'
     elif expr.name in {'Factor', 'Expand'}:
