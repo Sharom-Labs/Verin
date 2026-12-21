@@ -1,4 +1,4 @@
-use crate::support::{polynomial, run};
+use crate::support::{integer, polynomial, run};
 use verin_arithmetic::Integer;
 use verin_polynomials::{IntegerPolynomial, IrreducibilityEvidence};
 
@@ -233,3 +233,19 @@ const SEVEN_EVEN: &[&str] = &[
     "-3712",
     "1",
 ];
+
+#[test]
+#[ignore = "slow: exact recombination with several multiquadratic divisors"]
+fn several_irreducible_factors_each_split_modulo_every_good_prime() {
+    // The two quartics generate Q(sqrt(2),sqrt(3)) and
+    // Q(sqrt(2),sqrt(5)); the degree-32 factor is the minimal polynomial
+    // of sqrt(2)+sqrt(3)+sqrt(5)+sqrt(7)+sqrt(11). In each field the
+    // independent sign flips give a full orbit and all automorphisms
+    // have order at most two. At a good prime, no leaf has degree > 2.
+    let factors = [
+        (polynomial(TWO), 1),
+        (polynomial(&[9, 0, -14, 0, 1]), 1),
+        (polynomial(FIVE), 1),
+    ];
+    super::assert_reference_factorization(integer(1), &factors);
+}

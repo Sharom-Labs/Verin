@@ -1,7 +1,7 @@
 //! What each method simplifies, and what it leaves alone because a fact
 //! is missing.
 use crate::support::*;
-use verin::{SimplificationOperations, SimplifyOptions, SimplifyStrategy};
+use verin::{RewritingOperations, SimplificationOperations, SimplifyOptions, SimplifyStrategy};
 
 #[test]
 fn pythagorean_identities() {
@@ -776,6 +776,209 @@ fn exact_closed_surd_arithmetic_uses_the_principal_root() {
                       (9/4-sqrt(5))^(1/2)*(9-4*sqrt(5))^(-1/2)";
         let answer = ctx.simplify(parse(ctx, source), options)?;
         assert_eq!(answer, parse(ctx, "1"), "{}", text(ctx, answer));
+        Ok(())
+    });
+}
+
+#[test]
+fn affine_square_recovery_preserves_sign_on_both_sides_of_zero() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("y", "Reals")]);
+        let input = parse(ctx, "sqrt(9+x^2+4*y^2+6*x+12*y+4*x*y)");
+        let output = ctx.simplify(
+            input,
+            SimplifyOptions {
+                method: methods(&["radicals"]),
+                checked: true,
+                ..Default::default()
+            },
+        )?;
+        assert_ne!(output, input, "the recoverable square should simplify");
+        // With y=1 the radicand is (x+5)^2. Check the value rather
+        // than requiring a particular spelling of the sign correction.
+        for (x, expected) in [
+            ("-5-1/1024", "1/1024"),
+            ("-5", "0"),
+            ("-5+1/1024", "1/1024"),
+        ] {
+            let at = [
+                (parse(ctx, "x"), parse(ctx, x)),
+                (parse(ctx, "y"), parse(ctx, "1")),
+            ];
+            assert_eq!(
+                ctx.substitute_exact(output, &at, Default::default())?,
+                parse(ctx, expected)
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn affine_square_recovery_does_not_turn_the_negative_axis_into_a_magnitude() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes"), ("y", "Reals")]);
+        let input = parse(ctx, "sqrt(9+x^2+4*y^2+6*x+12*y+4*x*y)");
+        let at = [
+            (parse(ctx, "x"), parse(ctx, "-I")),
+            (parse(ctx, "y"), parse(ctx, "-3/2")),
+        ];
+        // z=-i, so sqrt(z^2)=+i, not z or |z|.
+        for checked in [false, true] {
+            let output = ctx.simplify(
+                input,
+                SimplifyOptions {
+                    method: methods(&["radicals"]),
+                    checked,
+                    ..Default::default()
+                },
+            )?;
+            let value = ctx.substitute_exact(output, &at, Default::default())?;
+            assert_eq!(
+                value,
+                parse(ctx, "I"),
+                "{} -> {}",
+                text(ctx, output),
+                text(ctx, value)
+            );
+        }
+        assert!(!verin_checking::exact_simplification(
+            ctx,
+            input,
+            parse(ctx, "abs(3+x+2*y)")
+        )?);
+        Ok(())
+    });
+}
+
+#[test]
+fn affine_square_recovery_rejects_a_negative_radicand_near_a_real_square() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("y", "Reals")]);
+        // Subtract 1/1048576 from an expanded square; at its zero the
+        // principal root is positive imaginary, not zero.
+        let input = parse(ctx, "sqrt(9437183/1048576+x^2+4*y^2+6*x+12*y+4*x*y)");
+        let output = ctx.simplify(
+            input,
+            SimplifyOptions {
+                method: methods(&["radicals"]),
+                checked: true,
+                ..Default::default()
+            },
+        )?;
+        let at = [
+            (parse(ctx, "x"), parse(ctx, "-5")),
+            (parse(ctx, "y"), parse(ctx, "1")),
+        ];
+        assert_eq!(
+            ctx.substitute_exact(output, &at, Default::default())?,
+            parse(ctx, "I/1024")
+        );
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: certified numerical enclosures on both sides of the complex cut"]
+fn affine_root_keeps_the_principal_value_on_both_sides_of_the_cut() {
+    use verin::{BuiltinFunction, Integer, NodeView, NumericOperations, Rational};
+
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes"), ("y", "Reals")]);
+        let input = parse(ctx, "sqrt(9+x^2+4*y^2+6*x+12*y+4*x*y)");
+        let output = ctx.simplify(input, SimplifyOptions::default())?;
+        // At x=i, choose y so z=3+x+2y is ±1/1024+i. The correct
+        // roots have the same positive real part and opposite imaginary
+        // parts, as follows by squaring and taking the root in Re > 0.
+        for (y, negative_root) in [("-3/2-1/2048", "-1/1024+I"), ("-3/2+1/2048", "-1/1024-I")] {
+            let at = [
+                (parse(ctx, "x"), parse(ctx, "I")),
+                (parse(ctx, "y"), parse(ctx, y)),
+            ];
+            let value = ctx.substitute_exact(output, &at, Default::default())?;
+            let error = ctx.add(value, parse(ctx, negative_root))?;
+            let distance = ctx.construct_builtin(BuiltinFunction::Magnitude, &[error])?;
+            let numeric = ctx.numeric(distance, Default::default())?;
+            let enclosure = ctx.enclosure(numeric, Default::default())?;
+            let NodeView::Call {
+                arguments: [_, upper, ..],
+                ..
+            } = ctx.view(enclosure)?
+            else {
+                panic!("expected an interval, got {}", text(ctx, enclosure));
+            };
+            let upper = match ctx.view(*upper)? {
+                NodeView::Integer(n) => Rational::from_integer(n.clone()),
+                NodeView::Rational(q) => q.clone(),
+                _ => panic!("expected an exact endpoint"),
+            };
+            assert!(upper < Rational::new(Integer::ONE, Integer::from_i64(4096), ctx.run())?);
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn affine_square_does_not_fill_a_reciprocal_pole() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("y", "Reals")]);
+        let input = parse(ctx, "sqrt(9+1/x^2+4*y^2+6/x+12*y+4*y/x)");
+        let output = ctx.simplify(
+            input,
+            SimplifyOptions {
+                method: methods(&["radicals"]),
+                checked: true,
+                ..Default::default()
+            },
+        )?;
+        let at = |x| {
+            [
+                (parse(ctx, "x"), parse(ctx, x)),
+                (parse(ctx, "y"), parse(ctx, "-3/2")),
+            ]
+        };
+        assert_eq!(
+            ctx.substitute_exact(output, &at("-2"), Default::default())?,
+            parse(ctx, "1/2")
+        );
+        for expression in [input, output] {
+            let result = ctx.substitute_exact(expression, &at("0"), Default::default());
+            assert!(
+                matches!(result, Err(error) if matches!(error.kind, verin::ErrorKind::Undefined { .. }))
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: checked search on the captured mixed radical and cosine square"]
+fn captured_radical_and_cosine_square_has_a_positive_root() {
+    with_ctx(|ctx| {
+        let input = parse(
+            ctx,
+            concat!(
+                "sqrt(2+sqrt(3)+cos(2)^2+cos(3)^2+2*sqrt(1+sqrt(3))+2*cos(2)+2*cos(3)",
+                "+2*sqrt(1+sqrt(3))*cos(2)+2*sqrt(1+sqrt(3))*cos(3)+2*cos(2)*cos(3))"
+            ),
+        );
+        // The radicand is the square of this sum; it is positive
+        // because each cosine is >= -1 and the inner root is > 1.
+        let root = parse(ctx, "1+sqrt(1+sqrt(3))+cos(2)+cos(3)");
+        let magnitude = parse(ctx, "abs(1+sqrt(1+sqrt(3))+cos(2)+cos(3))");
+        let output = ctx.simplify(
+            input,
+            SimplifyOptions {
+                strategy: SimplifyStrategy::Search,
+                checked: true,
+                ..Default::default()
+            },
+        )?;
+        assert!(
+            output == root || output == magnitude,
+            "{}",
+            text(ctx, output)
+        );
         Ok(())
     });
 }
