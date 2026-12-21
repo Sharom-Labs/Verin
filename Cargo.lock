@@ -326,6 +326,7 @@ dependencies = [
  "verin-checking",
  "verin-conditions",
  "verin-core-functions",
+ "verin-discrete",
  "verin-elementary-functions",
  "verin-execution",
  "verin-format",
@@ -401,6 +402,15 @@ name = "verin-declarations"
 version = "0.0.1"
 dependencies = [
  "verin-test-support",
+]
+
+[[package]]
+name = "verin-discrete"
+version = "0.0.1"
+dependencies = [
+ "verin-kernel",
+ "verin-rewriting",
+ "verin-sets",
 ]
 
 [[package]]
@@ -535,8 +545,8 @@ name = "verin-numeric"
 version = "0.0.1"
 dependencies = [
  "verin-arithmetic",
- "verin-calculus",
  "verin-checking",
+ "verin-discrete",
  "verin-integration",
  "verin-kernel",
  "verin-rewriting",

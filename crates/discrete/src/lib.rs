@@ -4,13 +4,16 @@
 use verin_rewriting::binder;
 mod domain;
 mod geometric;
-pub(super) mod numerical;
+mod numerical;
+
+#[doc(hidden)]
+pub use numerical::{InversePower, NumericSum, numeric_sum, pending_sum};
 mod polynomial;
 mod powers;
 mod rational_folds;
 
 use verin_kernel::{
-    BuiltinFunction as B, Construction, Ctx, Decorations, Error, Expr, FactBits,
+    BuiltinFunction as B, Construction, Ctx, Decorations, Error, ErrorKind, Expr, FactBits,
     FunctionDescriptor, FunctionProperties, Integer, NodeView, PropertyValue, RegistrationError,
     RegistryBuilder, RuleOutcome, Truth, Value,
 };
@@ -21,7 +24,13 @@ use verin_kernel::StandardDomain;
 const SUM: &str = "sum";
 const PRODUCT: &str = "product";
 
-pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+// These heads are supplied by calculus. Folds need only their registry names,
+// not a dependency on the limit algorithm or its registration.
+const NO_LIMIT: &str = "no_limit";
+const OSCILLATION_BOUNDS: &str = "oscillation_bounds";
+
+/// Register the discrete fold operations and their scoped expression heads.
+pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     binder::register_names(builder)?;
     numerical::register(builder)?;
     let incomplete = builder.property_key(verin_rewriting::UNEVALUATED_OPERATION);
@@ -640,4 +649,13 @@ fn combine(ctx: &Ctx<'_>, a: Expr, b: Expr, product: bool) -> Result<Expr, Error
     } else {
         ctx.add(a, b)
     }
+}
+
+fn invalid(parameter: &str, message: impl Into<String>) -> Error {
+    Error::new(
+        ErrorKind::InvalidArgument {
+            parameter: parameter.into(),
+        },
+        message,
+    )
 }

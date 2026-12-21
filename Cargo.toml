@@ -26,6 +26,7 @@ verin-checking = { path = "crates/checking", version = "=0.0.1" }
 verin-conditions = { path = "crates/conditions", version = "=0.0.1" }
 verin-core-functions = { path = "crates/core-functions", version = "=0.0.1" }
 verin-declarations = { path = "crates/declarations" }
+verin-discrete = { path = "crates/discrete", version = "=0.0.1" }
 verin-elementary-functions = { path = "crates/elementary-functions", version = "=0.0.1" }
 verin-execution = { path = "crates/execution", version = "=0.0.1" }
 verin-format = { path = "crates/format", version = "=0.0.1" }

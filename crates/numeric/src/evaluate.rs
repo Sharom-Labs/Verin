@@ -185,7 +185,7 @@ pub(crate) fn numeric_source(ctx: &Ctx<'_>, source: Expr) -> Result<Expr, Error>
         if let Some(integral) = verin_integration::pending_integral(ctx, source)? {
             return Ok(integral);
         }
-        if let Some(sum) = verin_calculus::pending_sum(ctx, source)? {
+        if let Some(sum) = verin_discrete::pending_sum(ctx, source)? {
             return Ok(sum);
         }
     }
@@ -419,7 +419,7 @@ fn refine_binder<T>(
     target: u64,
     test: impl Fn(ClosedEvaluation) -> Result<Option<T>, Error>,
 ) -> Result<Option<T>, Error> {
-    if let Some(sum) = verin_calculus::numeric_sum(ctx, source)? {
+    if let Some(sum) = verin_discrete::numeric_sum(ctx, source)? {
         return refine_with(
             ctx,
             target,
