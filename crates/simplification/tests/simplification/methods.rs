@@ -644,7 +644,7 @@ fn mixed_angle_and_exponential_residuals_can_vanish_without_filling_poles() {
 fn exact_closed_surd_arithmetic_uses_the_principal_root() {
     with_ctx(|ctx| {
         let options = SimplifyOptions {
-            method: methods(&["radicals"]),
+            method: methods(&["rational"]),
             checked: true,
             ..Default::default()
         };

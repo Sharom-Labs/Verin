@@ -189,16 +189,6 @@ pub static METHODS: &[Method] = &[
         applies: Some(piecewise::applies),
     },
     Method {
-        name: "radicals.closed",
-        family: "radicals",
-        description: "Reduce closed real products and sums in a bounded multiquadratic field.",
-        run: radicals::closed,
-        heads: &[B::Add, B::Multiply],
-        named: false,
-        base_head: None,
-        applies: None,
-    },
-    Method {
         name: "radicals.denest",
         family: "radicals",
         description: "Denest a real quadratic surd with a square discriminant.",

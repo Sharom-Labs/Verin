@@ -34,6 +34,12 @@ pub(crate) fn rational(
     if !is_sum && function != B::Multiply.id() && function != B::Power.id() {
         return Ok(None);
     }
+    if (is_sum || function == B::Multiply.id())
+        && !tools.exploring
+        && let Some(rewrite) = super::radicals::closed(tools, node)?
+    {
+        return Ok(Some(rewrite));
+    }
     let mut candidates = Vec::new();
     if function == B::Multiply.id()
         && arguments.len() == 2

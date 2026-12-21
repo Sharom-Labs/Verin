@@ -14,14 +14,7 @@ use crate::rewrite::{
 
 /// A closed expression with denestable roots need not be simplified one
 /// denominator at a time: evaluate it in the common exact field.
-pub(super) fn closed(
-    tools: &mut Tools<'_, '_>,
-    node: Expr,
-    root: bool,
-) -> Result<Option<Rewrite>, Error> {
-    if !root || tools.exploring {
-        return Ok(None);
-    }
+pub(super) fn closed(tools: &mut Tools<'_, '_>, node: Expr) -> Result<Option<Rewrite>, Error> {
     let Some(output) = field::closed::normalize(tools.ctx, node)? else {
         return Ok(None);
     };
