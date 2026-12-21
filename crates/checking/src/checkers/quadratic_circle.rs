@@ -1,13 +1,10 @@
-//! Prove that a homogeneous quadratic on one sine/cosine pair is constant.
+//! Prove an affine reduction of a quadratic on one sine/cosine pair.
 //! Read the coefficients from the original factored terms, independently of
 //! the producer's expansion and trigonometric reduction.
 
 use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, Integer, NodeView};
 
 pub(super) fn identity(ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<bool, Error> {
-    if !literal(ctx, output)? {
-        return Ok(false);
-    }
     let NodeView::Call {
         function,
         arguments: terms,
@@ -21,11 +18,9 @@ pub(super) fn identity(ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<bool,
     let zero = ctx.integer(Integer::ZERO)?;
     let one = ctx.integer(Integer::from_i64(1))?;
     let two = ctx.integer(Integer::from_i64(2))?;
-    let mut angle = None;
-    let (mut ss, mut sc, mut cc) = (zero, zero, zero);
-    let mut binomial = false;
-    for &term in terms {
-        ctx.check()?;
+    let mut squares = [(one, zero); 8];
+    let mut composite = false;
+    for (&term, square_data) in terms.iter().zip(&mut squares) {
         let (mut weight, mut square) = (one, term);
         if let NodeView::Call {
             function,
@@ -49,19 +44,63 @@ pub(super) fn identity(ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<bool,
         if function != B::Power.id() || *exponent != two {
             return Ok(false);
         }
-        let linear = match ctx.view(*base)? {
+        composite |=
+            matches!(ctx.view(*base)?, NodeView::Call { function, .. } if function == B::Add.id());
+        *square_data = (weight, *base);
+    }
+    if !composite {
+        return Ok(false);
+    }
+    let mut reader = Reader {
+        ctx,
+        zero,
+        one,
+        angle: None,
+    };
+    let (mut ss, mut sc, mut cc) = (zero, zero, zero);
+    let mut reduced = [zero; 3];
+    for &(weight, base) in &squares[..terms.len()] {
+        ctx.check()?;
+        let Some([k, s, c]) = reader.affine(base)? else {
+            return Ok(false);
+        };
+        let weighted = |a, b| ctx.multiply(weight, ctx.multiply(a, b)?);
+        ss = ctx.add(ss, weighted(s, s)?)?;
+        cc = ctx.add(cc, weighted(c, c)?)?;
+        sc = ctx.add(sc, weighted(s, c)?)?;
+        reduced[0] = ctx.add(reduced[0], weighted(k, k)?)?;
+        reduced[1] = ctx.add(reduced[1], ctx.multiply(two, weighted(k, s)?)?)?;
+        reduced[2] = ctx.add(reduced[2], ctx.multiply(two, weighted(k, c)?)?)?;
+    }
+    if sc != zero || ss != cc || reader.angle.is_none() {
+        return Ok(false);
+    }
+    // Equal diagonal coefficients contribute a constant, by sin² + cos² = 1.
+    reduced[0] = ctx.add(reduced[0], ss)?;
+    Ok(reader.affine(output)? == Some(reduced))
+}
+
+struct Reader<'a, 'w> {
+    ctx: &'a Ctx<'w>,
+    zero: Expr,
+    one: Expr,
+    angle: Option<Expr>,
+}
+
+impl Reader<'_, '_> {
+    fn affine(&mut self, e: Expr) -> Result<Option<[Expr; 3]>, Error> {
+        let ctx = self.ctx;
+        let parts = match ctx.view(e)? {
             NodeView::Call {
                 function,
-                arguments: parts @ [_, _],
-            } if function == B::Add.id() => {
-                binomial = true;
-                parts
-            }
-            _ => std::slice::from_ref(base),
+                arguments,
+            } if function == B::Add.id() && arguments.len() <= 3 => arguments,
+            _ => std::slice::from_ref(&e),
         };
-        let mut coefficients = [zero; 2];
-        for &part in linear {
-            let (mut coefficient, mut wave) = (one, None);
+        let mut coefficients = [self.zero; 3];
+        for &part in parts {
+            let mut coefficient = self.one;
+            let mut wave = 0;
             let factors = match ctx.view(part)? {
                 NodeView::Call {
                     function,
@@ -76,30 +115,26 @@ pub(super) fn identity(ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<bool,
                 } = ctx.view(factor)?
                     && (function == B::Sin.id() || function == B::Cos.id())
                 {
-                    if wave.is_some() || angle.is_some_and(|seen| seen != *u) || !total(ctx, *u)? {
-                        return Ok(false);
+                    if wave != 0 || self.angle.is_some_and(|seen| seen != *u) {
+                        return Ok(None);
                     }
-                    angle = Some(*u);
-                    wave = Some(usize::from(function == B::Cos.id()));
+                    if self.angle.is_none() {
+                        if !total(ctx, *u, &mut 24)? {
+                            return Ok(None);
+                        }
+                        self.angle = Some(*u);
+                    }
+                    wave = if function == B::Sin.id() { 1 } else { 2 };
                 } else if literal(ctx, factor)? || surd(ctx, factor)? {
                     coefficient = ctx.multiply(coefficient, factor)?;
                 } else {
-                    return Ok(false);
+                    return Ok(None);
                 }
             }
-            let Some(i) = wave else {
-                return Ok(false);
-            };
-            coefficients[i] = ctx.add(coefficients[i], coefficient)?;
+            coefficients[wave] = ctx.add(coefficients[wave], coefficient)?;
         }
-        let [s, c] = coefficients;
-        ss = ctx.add(ss, ctx.multiply(weight, ctx.power(s, two)?)?)?;
-        cc = ctx.add(cc, ctx.multiply(weight, ctx.power(c, two)?)?)?;
-        sc = ctx.add(sc, ctx.multiply(weight, ctx.multiply(s, c)?)?)?;
+        Ok(Some(coefficients))
     }
-    // The cross coefficient is two times sc; it must vanish. Equal
-    // diagonal coefficients then multiply sin(u)^2 + cos(u)^2 = 1.
-    Ok(binomial && sc == zero && ss == output && cc == output)
 }
 
 fn literal(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
@@ -119,13 +154,42 @@ fn surd(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
     )
 }
 
-fn total(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+fn total(ctx: &Ctx<'_>, e: Expr, left: &mut usize) -> Result<bool, Error> {
+    let Some(remaining) = left.checked_sub(1) else {
+        return Ok(false);
+    };
+    *left = remaining;
     if literal(ctx, e)? {
         return Ok(true);
     }
-    if !matches!(ctx.view(e)?, NodeView::Symbol(_)) {
+    let facts = ctx.stored_facts(e)?;
+    if !facts.is_finite_scalar() || facts.bits.contains(verin_kernel::FactBits::HAS_SLOT_VALUE) {
         return Ok(false);
     }
-    let facts = ctx.stored_facts(e)?;
-    Ok(facts.is_finite_scalar() && !facts.bits.contains(verin_kernel::FactBits::HAS_SLOT_VALUE))
+    match ctx.view(e)? {
+        NodeView::Symbol(_) => Ok(true),
+        NodeView::Apply { head, arguments } => {
+            // Only an uninterpreted symbol with a declared total function
+            // space. Facts about a derived function's range alone are not
+            // evidence that dropping the application preserves its domain.
+            let NodeView::Symbol(id) = ctx.view(head)? else {
+                return Ok(false);
+            };
+            let Some(domain) = ctx.symbol_definition(id)?.domain else {
+                return Ok(false);
+            };
+            if !matches!(ctx.view(domain)?, NodeView::Call { function, .. }
+                if Some(function) == ctx.registry().function("Functions"))
+            {
+                return Ok(false);
+            }
+            for &argument in arguments {
+                if !total(ctx, argument, left)? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
+        _ => Ok(false),
+    }
 }

@@ -33,6 +33,20 @@ fn squared_linear_circular_coordinates_simplify_without_search() {
         );
         let output = ctx.simplify(input, options.clone())?;
         assert_eq!(output, parse(ctx, "1"));
+        // Contract affine radicands at an opaque but total phase without
+        // moving a principal square root across its branch cut.
+        declare(ctx, &[("f", "Functions(Complexes, ())")]);
+        let input = parse(ctx, "sqrt((3+cos(f(x)))^2+sin(f(x))^2)");
+        let expected = parse(ctx, "sqrt(10+6*cos(f(x)))");
+        assert_eq!(ctx.simplify(input, options.clone())?, expected);
+        let input = parse(
+            ctx,
+            "(cos(f(1/x))+sin(f(1/x)))^2+(cos(f(1/x))-sin(f(1/x)))^2",
+        );
+        assert!(
+            !verin_checking::exact_simplification(ctx, input, parse(ctx, "2"))?,
+            "a constant cannot retain the source hole at x=0"
+        );
         // The value at sin(x) = 0 is not an identity when the cross
         // coefficient is nonzero or the waves use different angles.
         for text in [
