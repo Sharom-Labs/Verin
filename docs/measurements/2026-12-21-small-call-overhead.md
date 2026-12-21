@@ -102,3 +102,63 @@ cc -O3 -Icrates/c/include benchmarks/small_calls/calls.c \
 .venv/bin/python benchmarks/small_calls/compare.py target/before target/after \
   --c-probe target/small-calls-probe
 ```
+
+## Startup repair
+
+The first gate found that the operation hash prefixes made the frozen registry
+larger and more expensive to build. A pair of `u128` fields added 32 bytes of
+data per entry and raised the entry's alignment. The measured cost was 7,080
+additional heap bytes at registry build. The repair (`15423bfc`) hashes the
+operation name at dispatch as before, with no prefix cache at startup or on the
+first call. It also restores the original C session size and uses one symbol
+index with borrowed lookup rather than two workspace maps. Borrowed pending
+arguments, stack argument conversion, and the binding and printing changes are
+retained.
+
+These are nine interleaved fresh-process pairs of the actual gate test,
+`verin::registry::the_registry_builds`, built from `main` (`f30fa1ef`) and
+the repair. The test's normal counting allocator measures the same region
+on both sides. The gate columns show the original regression and the repaired
+run of the six affected crates (692 passing tests, no regression findings).
+Fresh-process medians include first-use effects that need not recur when
+running all tests in the same binary.
+
+| Registry build metric | Paired main | Paired repair | Failed gate | Repaired targeted gate |
+|---|---:|---:|---:|---:|
+| Retired instructions | 1,119,593 | 1,104,868 | 1,170,795 | 1,040,237 |
+| Allocated bytes | 107,218 | 107,218 | 114,298 | 107,218 |
+| Peak heap bytes | 89,320 | 89,320 | 96,400 | 89,320 |
+| Allocations | 293 | 293 | 293 | 293 |
+
+All five other flagged tests match main's paired peak heap: C context
+re-entry 89,488 bytes; failed-call checking 86,568; matrix certificate
+79,603; trigonometric certificate 100,298; empty solving block 89,264.
+None allocates more in total. The repaired targeted gate counted 1,049,133
+instructions for the re-entrant C test, below the fresh-main median of
+1,052,919; its fresh-repair median was 1,059,583. This test is not an
+isolated measurement of context creation: it also builds the registry,
+enters a call, and handles an error on trying to re-enter it.
+
+Isolating recurring C setup with the registry already loaded gives
+9,859 → 9,858 instructions to create and free a workspace and
+2,321 → 2,321 to create and free a context. These differences are below
+one instruction per lifetime in the unrounded paired medians. No prefix
+storage was moved to either object.
+
+The repaired release pair retains the main call-cost gains (rounded retired
+instructions per call; same release baseline as the original comparison):
+
+| Operation | Before | Repaired | Change |
+|---|---:|---:|---:|
+| Python workspace creation | 10,923 | 10,903 | −0.2% |
+| Python expand publication | 25,710 | 12,786 | −50.3% |
+| Python expand and evaluate | 43,917 | 31,025 | −29.4% |
+| Python substitute | 32,122 | 18,651 | −41.9% |
+| C add or multiply | 1,767 | 1,397 | −20.9% |
+| C expand publication | 3,537 | 2,370 | −33.0% |
+| C substitute | 8,295 | 6,794 | −18.1% |
+| C varying expand and evaluate | 53,632 | 52,333 | −2.4% |
+| Python varying expand and evaluate | 81,707 | 69,395 | −15.1% |
+
+Numeric at 15 digits remains within 0.3% on both surfaces. The repaired
+release extension passed 1,553 regular Python and cross-surface tests.
