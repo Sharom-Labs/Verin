@@ -14,6 +14,7 @@ use super::super::gaussian::Gaussian;
 use super::reading;
 use super::{not_equal, split};
 use crate::core::euler::{self, Linear, Side, Term, Wave};
+use crate::core::euler_runtime;
 
 // Limits on this optional fast check: leave larger expressions to the
 // existing fallback. The polynomial reader has its own term limits.
@@ -554,7 +555,7 @@ fn exact(
     {
         euler::agrees(width, &d, term, &r, ctx.run())
     } else {
-        euler::proves(width, &d, &l, &r, ctx.run())
+        euler_runtime::proves(width, &d, &l, &r, ctx.run())
     };
     match verdict {
         Ok(answer) => Ok(answer),

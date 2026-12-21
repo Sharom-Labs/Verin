@@ -1,12 +1,15 @@
 """Ranking answer quality must not reward a worse or unverified answer."""
 
+from contextlib import nullcontext
+import hashlib
 import json
 import sys
 import unittest
 from math import cos, sin, sqrt
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import Mock
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mathematica_simplify import MissingProbeVariable, check, rankings, report, save
@@ -118,3 +121,74 @@ class SimplifyLadderTests(unittest.TestCase):
         self.assertFalse(rankings([row])["clock"])
         self.assertIn("| surd-square | 6 | search/FullSimplify | 20 | value-equal | 1.0000 | 2.0000 |",
                       report(metadata, [row]))
+
+
+class RealSimplifyComparisons(unittest.TestCase):
+    def test_censored_and_different_domain_pairs_do_not_rank_as_same_domain(self):
+        from mathematica_real_simplify import ranking
+
+        def timed(ms, domain):
+            return {
+                'verin': {'wall_nanoseconds': [ms * 1_000_000]},
+                'mathematica': {'samples': [{'seconds': .002, 'aborted': False}]},
+                'audit': {'domain': domain},
+            }
+
+        groups = ranking({'checked': timed(5, 'same'), 'probe-only': timed(8, 'no sampled difference'),
+                          'filled-hole': timed(12, 'differs from source'), 'capped': timed(9800, 'same')})
+        self.assertEqual([r['key'] for r in groups['same domain']], ['checked'])
+        self.assertEqual([r['key'] for r in groups['no sampled difference']], ['probe-only'])
+        self.assertEqual([r['key'] for r in groups['not comparable']], ['capped', 'filled-hole'])
+        self.assertTrue(groups['not comparable'][0]['capped'])
+
+    def test_one_budget_limited_repetition_disqualifies_a_pair(self):
+        from mathematica_real_simplify import ranking
+
+        pair = {'verin': {'wall_nanoseconds': [1, 2, 9_800_000_000]},
+                'mathematica': {'samples': [{'seconds': .002, 'aborted': False}]},
+                'audit': {'domain': 'same'}}
+        pairs = {'native-capped': pair,
+                 'wolfram-warmup-aborted': pair | {'verin': {'wall_nanoseconds': [1, 2, 3]},
+                                                        'mathematica': {'result': '$Aborted', 'samples': []}}}
+        groups = ranking(pairs)
+        self.assertFalse(groups['same domain'])
+        rows = {r['key']: r for r in groups['not comparable']}
+        self.assertTrue(rows['native-capped']['capped'])
+        self.assertTrue(rows['wolfram-warmup-aborted']['mathematica_capped'])
+
+    def test_refresh_audit_preserves_existing_timings_under_the_same_cap(self):
+        from mathematica_real_simplify import measure
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory)
+            fixture, output = path / 'fixture.json', path / 'output.json'
+            fixture.write_text(json.dumps({'cases': [{'id': 'closed', 'strategy': 'search'}]}))
+            row = {'mathematica': {'samples': [{'seconds': .25, 'aborted': False}]},
+                   'verin': {'wall_nanoseconds': [50_000]}, 'audit': {'domain': 'unverified'}}
+            output.write_text(json.dumps({'fixture': hashlib.sha256(fixture.read_bytes()).hexdigest(),
+                                          'seconds': 30, 'revisions': {'old': {'closed/search': row}}}))
+            options = SimpleNamespace(output=output, revision='old', mathematica_from=None,
+                                      repeats=3, only=[], load=8, script_kernel=False,
+                                      refresh_audit=True, retry_errors=False)
+            with (patch('mathematica_real_simplify.FIXTURE', fixture),
+                  patch('mathematica_real_simplify.kernel.measurement', return_value=nullcontext()),
+                  patch('mathematica_real_simplify.audit', return_value={'domain': 'same'}),
+                  patch('mathematica_real_simplify.verin.run', side_effect=AssertionError('unexpected new timing'))):
+                measure(options)
+            recorded = json.loads(output.read_text())
+            self.assertGreater(recorded['seconds'], 30)
+            audited = row | {'audit': {'domain': 'same'}}
+            self.assertEqual(recorded['revisions']['old']['closed/search'], audited)
+
+            # A failed refresh is evidence of a transport problem, not a
+            # reason to discard an already established comparison.
+            with (patch('mathematica_real_simplify.FIXTURE', fixture),
+                  patch('mathematica_real_simplify.kernel.measurement', return_value=nullcontext()),
+                  patch('mathematica_real_simplify.audit', return_value={'error': 'kernel exited'})):
+                measure(options)
+            self.assertEqual(json.loads(output.read_text())['revisions']['old']['closed/search'],
+                             audited | {'audit_refresh_error': 'kernel exited'})
+
+
+if __name__ == "__main__":
+    unittest.main()

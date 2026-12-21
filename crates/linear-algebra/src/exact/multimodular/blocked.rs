@@ -116,3 +116,85 @@ fn dot(left: &[u32], right: &[u32]) -> u64 {
 fn subtract(a: u32, b: u32, prime: u32) -> u32 {
     if a >= b { a - b } else { a + prime - b }
 }
+
+/// Rank-only panels allow missing pivots and rectangular images. Stalled
+/// columns are past the active part; pack the multipliers at the left of
+/// the current panel and carry its actual rank into the trailing update.
+pub(super) fn rank(
+    rows: usize,
+    columns: usize,
+    entries: &[Integer],
+    prime: u64,
+    run: &Run,
+) -> Result<usize, Interrupt> {
+    run.check()?;
+    let mut matrix: Vec<u32> = entries
+        .iter()
+        .map(|value| remainder_u64(value, prime) as u32)
+        .collect();
+    let p = prime as u32;
+    let mut right = vec![[0; PANEL]; columns];
+    let mut rank = 0;
+    for start in (0..columns).step_by(PANEL) {
+        let end = (start + PANEL).min(columns);
+        let row_start = rank;
+        for column in start..end {
+            run.check()?;
+            let tail = &mut matrix[rank * columns..];
+            let Some(offset) = tail.chunks_exact(columns).position(|row| row[column] != 0) else {
+                continue;
+            };
+            if offset != 0 {
+                let (above, below) = tail.split_at_mut(offset * columns);
+                above[start..columns].swap_with_slice(&mut below[start..columns]);
+            }
+            let (source, below) = tail.split_at_mut(columns);
+            let inv = Multiplier::new(super::word::inverse(source[column], p), p);
+            let slot = start + rank - row_start;
+            for row in below.chunks_exact_mut(columns) {
+                let factor = inv.apply(row[column], p);
+                row[slot] = factor;
+                if factor != 0 {
+                    let mul = Multiplier::new(factor, p);
+                    for (entry, &value) in row[column + 1..end]
+                        .iter_mut()
+                        .zip(&source[column + 1..end])
+                    {
+                        *entry = subtract(*entry, mul.apply(value, p), p);
+                    }
+                }
+            }
+            rank += 1;
+            if rank == rows {
+                return Ok(rank);
+            }
+        }
+        let inner = rank - row_start;
+        if inner == 0 || end == columns {
+            continue;
+        }
+        let (top, bottom) = matrix.split_at_mut(rank * columns);
+        let right = &mut right[..columns - end];
+        for (column, values) in (end..columns).zip(&mut *right) {
+            values[inner..].fill(0);
+            for (i, row) in top[row_start * columns..].chunks_exact(columns).enumerate() {
+                let sum = dot(&row[start..start + i], &values[..i]);
+                values[i] = subtract(row[column], (sum % prime) as u32, p);
+            }
+        }
+        for row in bottom.chunks_exact_mut(columns) {
+            run.check()?;
+            let (left, output) = row.split_at_mut(end);
+            let mut factors = [0; PANEL];
+            factors[..inner].copy_from_slice(&left[start..start + inner]);
+            if factors[..inner].iter().all(|&factor| factor == 0) {
+                continue;
+            }
+            for (value, source) in output.iter_mut().zip(&*right) {
+                let sum = dot(&factors, source);
+                *value = subtract(*value, (sum % prime) as u32, p);
+            }
+        }
+    }
+    Ok(rank)
+}

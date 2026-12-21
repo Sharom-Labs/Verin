@@ -261,7 +261,7 @@ def challenge(row):
 
 
 AUDIT = r'''
-Clear[suiteEqual, suiteProbe, suiteAudit, suiteSize, suiteDefined, suiteFinite, suiteAlgebraicEqual];
+Clear[suiteEqual, suiteProbe, suiteAudit, suiteSize, suiteDefined, suiteFinite, suiteAlgebraicEqual, suiteWavePole];
 (* Count the held result. Releasing it before measuring would credit the
    candidate with any transformations the Wolfram evaluator does for free. *)
 suiteSize[HoldComplete[Rational[_Integer, _Integer] | Times[_Integer, Power[_Integer, -1]]]] := 1;
@@ -274,13 +274,19 @@ suiteSize[HoldComplete[_]] := 1;
 (* Inspect partial subexpressions before releasing the whole held term.
    A pole can otherwise turn into a finite value, e.g. 1/Cot[0] -> 0.
    Do not inspect inactive piecewise branches as if they were evaluated. *)
+suiteWavePole[HoldComplete[(Tan | Sec)[t_]]] := TrueQ[Quiet[Cos[t] == 0]];
+suiteWavePole[HoldComplete[(Cot | Csc)[t_]]] := TrueQ[Quiet[Sin[t] == 0]];
+suiteWavePole[HoldComplete[(Tanh | Sech)[t_]]] := TrueQ[Quiet[Cosh[t] == 0]];
+suiteWavePole[HoldComplete[(Coth | Csch)[t_]]] := TrueQ[Quiet[Sinh[t] == 0]];
 suiteDefined[h_] := !FreeQ[h, _Piecewise] || (
     FreeQ[Cases[h, Power[b_, e_] :> If[comparisonUndefined[Quiet[b]] ||
         (TrueQ[Quiet[b == 0]] && TrueQ[Quiet[Re[e] <= 0]]),
         Undefined, True], {0, Infinity}], Undefined] &&
-    FreeQ[Cases[h, t : ((Tan | Cot | Sec | Csc | Tanh | Coth | Sech | Csch |
-        Gamma | Factorial | Log)[___]) :> If[comparisonUndefined[Quiet[t]], Undefined, True],
-        {0, Infinity}], Undefined]);
+    FreeQ[Cases[h, t : ((Tan | Cot | Sec | Csc | Tanh | Coth | Sech | Csch)[_]) :>
+        If[suiteWavePole[HoldComplete[t]] || comparisonUndefined[Quiet[t]], Undefined, True],
+        {0, Infinity}], Undefined] &&
+    FreeQ[Cases[h, t : ((Gamma | Factorial | Log)[___]) :>
+        If[comparisonUndefined[Quiet[t]], Undefined, True], {0, Infinity}], Undefined]);
 suiteAlgebraicEqual[a_, b_] := NumericQ[a] && NumericQ[b] && FreeQ[{a, b}, _Real] &&
     TrueQ[Quiet[RootReduce[a - b] === 0]];
 suiteEqual[a_, b_, assumptions_] := TrueQ[a === b] ||
@@ -305,20 +311,24 @@ suiteProbe[source_, candidate_, guards_, point_] := Module[{a, b, g},
         (suiteFinite[a] || suiteFinite[b]) && !AllTrue[g, MatchQ[#, True | False] &], "unverified-guard",
         suiteFinite[a] && suiteFinite[b] && AllTrue[g, TrueQ], "defined-pair",
         True, "no-witness"]];
-suiteAudit[source_, candidate_, guards_, assumptions_, points_] := Module[{bindings, evidence, a, b},
+suiteAudit[source_, candidate_, guards_, assumptions_, points_] := Module[
+    {bindings, evidence, a, b, status, position, summary},
     If[points === {}, Return[<|"status" -> "unverified", "probes" -> 0|>]];
     bindings = comparisonUnbound[{source, candidate, guards} /. #] & /@ points;
     If[AnyTrue[bindings, # =!= {} &], Return[<|"status" -> "unbound", "missing" -> bindings|>]];
-    evidence = DeleteDuplicates[(suiteProbe[source, candidate, guards, #] &) /@ points];
+    evidence = (suiteProbe[source, candidate, guards, #] &) /@ points;
     {a, b} = ReleaseHold /@ {source, candidate};
-    <|"status" -> Which[
+    status = Which[
         MemberQ[evidence, "wrong-value"], "wrong-value",
         MemberQ[evidence, "lost-domain"], "lost-domain",
         MemberQ[evidence, "extended-domain"], "extended-domain",
         MemberQ[evidence, "unverified-guard"], "unverified-guard",
         MemberQ[evidence, "defined-pair"] && suiteEqual[a, b, assumptions], "value-equal",
-        True, "unverified"],
-      "probes" -> Length[points], "size" -> suiteSize[candidate]|>];
+        True, "unverified"];
+    summary = <|"status" -> status, "probes" -> Length[points], "size" -> suiteSize[candidate]|>;
+    position = FirstPosition[evidence, status, Missing[]];
+    If[MissingQ[position], summary, Append[summary,
+        "witness" -> ToString[Extract[points, position], InputForm]]]];
 '''
 
 

@@ -47,6 +47,12 @@ pub(super) fn denest(
     {
         return Ok(Some(rewrite));
     }
+    if let Some(terms) = arguments_of(ctx, base, B::Add.id())?
+        && let Some(output) = field::mixed_square::recover(ctx, node, terms, exponent)?
+        && let Some(rewrite) = tools.best(node, vec![Rewrite::new(output, &[])])?
+    {
+        return Ok(Some(rewrite));
+    }
     let simple = match surd(ctx, base)? {
         Some(form) => Some(form),
         None => match expand_radical_products(ctx, base, exponent)? {

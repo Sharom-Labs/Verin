@@ -339,6 +339,45 @@ fn primes_dividing_a_pivot_minor_do_not_decide_rank_or_solve() {
 }
 
 #[test]
+#[ignore = "slow: certify rectangular rank with modular pivot gaps"]
+fn rank_certifies_a_rectangular_deficiency_after_an_unlucky_image() {
+    let run = run_with_threads(1);
+    let bad_prime = Integer::from_u64(9_223_372_036_854_775_783);
+    let wide = bad_prime.multiply(&Integer::from_i64(7), &run).unwrap();
+    for transposed in [false, true] {
+        let (rows, columns) = if transposed { (99, 96) } else { (96, 99) };
+        let mut matrix = RationalMatrix::zeros(rows, columns);
+        let mut set = |row, column, value| {
+            let (i, j) = if transposed {
+                (column, row)
+            } else {
+                (row, column)
+            };
+            matrix.set(i, j, Rational::from_integer(value));
+        };
+        // Distinct leading positions, in reversed row order, interrupted
+        // by zero columns. The largest prime hides every one of them.
+        for (i, j) in (0..99).filter(|j| j % 7 != 0).enumerate() {
+            set(95 - i, j, wide.clone());
+            if j < 96 {
+                set(95 - i, j + 3, wide.negate());
+            }
+        }
+        // Give the extra row the sum of the other rows, including tails.
+        for j in 0..99 {
+            let a = i64::from(j % 7 != 0);
+            let b = i64::from(j >= 3 && (j - 3) % 7 != 0);
+            set(
+                0,
+                j,
+                wide.multiply(&Integer::from_i64(a - b), &run).unwrap(),
+            );
+        }
+        assert_eq!(rank_multimodular(&matrix, &run).unwrap(), 84);
+    }
+}
+
+#[test]
 #[ignore = "slow: cancellation across thread counts"]
 fn solve_inverse_and_rank_observe_cancellation() {
     let matrix = nonsingular(20, 0x5eed_0107, true);

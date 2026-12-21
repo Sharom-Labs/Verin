@@ -153,7 +153,9 @@ Completed passes store the current best expression without a work counter.
   rebuilt form per node can travel up enclosing calls immediately, so a
   local change can reach the root through several wrappers. Other rebuilt
   alternatives enter the next round's frontier, rather than generating
-  combinations in the round that created them. Search checks a whole
+  combinations in the round that created them. With the default cost,
+  a wide class offers its cheapest representatives of distinct outer
+  forms for congruence; the graph still retains the other equalities. Search checks a whole
   candidate against the passes' result
   only when it is cheaper than the incumbent; that check is still required
   before publishing it. It never calls the heavy pass

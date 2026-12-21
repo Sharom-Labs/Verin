@@ -31,6 +31,7 @@ pub mod matrices;
 mod piecewise;
 mod points;
 pub(crate) mod polynomial;
+mod quadratic_circle;
 mod quadrature;
 mod radicals;
 pub mod roots;
@@ -250,6 +251,7 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
         || polynomial::square_instance(ctx, expression, result)?
         || radicals::inverse_identity(ctx, expression, result)?
         || polynomial::exact_identity(ctx, expression, result)?
+        || quadratic_circle::identity(ctx, expression, result)?
         || polynomial::euler::identity(ctx, expression, result)?
         || match ctx.view(result)? {
             NodeView::Call {
@@ -257,6 +259,7 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
                 arguments: [z],
             } if function == BuiltinFunction::Magnitude.id() => {
                 components::norm_identity(ctx, expression, *z)?
+                    || radicals::mixed_square(ctx, expression, *z, true)?
             }
             NodeView::Call {
                 function,
@@ -269,6 +272,7 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
                 arguments,
             } if function == BuiltinFunction::Add.id() => {
                 radicals::identity(ctx, expression, arguments)?
+                    || radicals::mixed_square(ctx, expression, result, false)?
             }
             NodeView::Call { function, .. } if function == BuiltinFunction::Power.id() => {
                 radicals::factored_root(ctx, expression, result)?

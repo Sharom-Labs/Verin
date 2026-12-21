@@ -368,6 +368,19 @@ def main() -> None:
     real.add_argument("--verin-timeout", type=float, default=150.0)
     real.add_argument("--executable", type=Path, help="compare a pinned sweep build")
     real.add_argument("--revision", help="Verin revision of a pinned build")
+    real_simplify = commands.add_parser("real-simplify", help="matched-domain pairs from the captured simplify corpus")
+    real_simplify.add_argument("--output", type=Path, required=True, help="shared local file accounting for the 1-hour cap")
+    real_simplify.add_argument("--executable", type=Path, required=True, help="pinned sweep build")
+    real_simplify.add_argument("--revision", required=True, help="source revision of the pinned build")
+    real_simplify.add_argument("--only", action="append", default=[], help="match a family, call ID or source path")
+    real_simplify.add_argument("--repeats", type=int, choices=range(1, 5), default=3)
+    real_simplify.add_argument("--load", type=float, default=8.0)
+    real_simplify.add_argument("--script-kernel", action="store_true", help="fresh script-mode Wolfram kernel for each call")
+    real_simplify.add_argument("--mathematica-from", help="reuse matching Mathematica timings, but audit new answers")
+    real_simplify.add_argument("--refresh-audit", action="store_true", help="recheck saved answers without rerunning timings")
+    real_simplify.add_argument("--retry-errors", action="store_true", help="retry transport errors, charging the same cap")
+    real_simplify_report = commands.add_parser("real-simplify-report", help="rank saved simplify pairs, separated by domain evidence")
+    real_simplify_report.add_argument("output", type=Path, help="read the shared local measurement file")
     wall = commands.add_parser("wall-report", help="rank checked wall losses outside observed noise")
     wall.add_argument("--store", type=Path, help="results file with repeated wall samples")
     validate = commands.add_parser("validate", help="check the counters and timing boundary")
@@ -382,6 +395,15 @@ def main() -> None:
         if options.verin_timeout is not None and not 0 < options.verin_timeout < float("inf"):
             parser.error("--verin-timeout must be a positive finite number of seconds")
     STORE = getattr(options, "store", None) or STORE
+    if options.command == "real-simplify-report":
+        from mathematica_real_simplify import report
+        report(options.output)
+        return
+    if options.command == "real-simplify":
+        from mathematica_real_simplify import run
+        options.executable = options.executable.resolve(strict=True)
+        run(options)
+        return
     if options.command == "scaling-report":
         from mathematica_scaling import report
         print(report(load_store()), end="")

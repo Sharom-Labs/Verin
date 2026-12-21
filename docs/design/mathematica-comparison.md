@@ -210,3 +210,41 @@ decimal precisions and does not interpolate to extra rungs. The [high-precision
 matrix pass](../measurements/2026-12-21-numeric-matrix-scaling.md) instead
 fixes the decimal precision and interpolates matrix dimensions for the
 determinant, solve, and eigenvalue workloads.
+
+## Fixed real simplification workloads
+
+`benchmarks/mathematica/real-simplify.json` registers captured scalar calls,
+not size lifts. The fixed panel takes pairs with stored Mathematica times
+of at least 90 ms, plus the ten highest stored Verin/Mathematica ratios
+per family, coalescing duplicate arguments with the same symbol domains
+and strategy. Tags are not exclusive: a rational quotient of exponentials
+belongs to both groups. A row times the general simplifier on the captured
+argument; `source_operation` identifies the original suite call, not the
+benchmarked algorithm. Use one local output for the baseline and candidate:
+
+```sh
+just bench-mathematica real-simplify --output target/real-simplify.json \
+    --executable target/sweep-before --revision BASELINE_COMMIT
+just bench-mathematica real-simplify --output target/real-simplify.json \
+    --executable target/sweep-after --revision CANDIDATE_COMMIT --mathematica-from BASELINE_COMMIT
+just bench-mathematica real-simplify-report target/real-simplify.json
+```
+
+Each pairing uses the same symbol domains on both engines. The capture may
+have more specific assumptions than Verin's standard domains can express;
+those facts are not silently supplied to only one engine. `passes` pairs
+with `Simplify`; `search` pairs with `FullSimplify` with a 9.8 s search
+budget. Repeated timings exclude parsing and warming. The domain audit
+checks both results against the held source, including original subexpression
+poles. The same-domain ranking requires equality to the source on the same
+domain. Identical unguarded answers alone are not enough: both may fill the
+same hole in the source. The report separates rows with no sampled difference
+from those with a witnessed domain change or insufficient evidence. A time at the budget cap is a
+censored observation, not a completed time for ratio ranking.
+
+The one-hour cap counts locked wall time across both revisions and retries
+in the **same** output. Queueing behind a gate or other measurements and
+building pinned executables are outside that budget. Interrupted runs can
+resume using the same output and revision; `--retry-errors` retries transport
+failures, `--refresh-audit` checks saved answers without repeating their
+timings, and `--script-kernel` uses a fresh local Wolfram kernel per call.

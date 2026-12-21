@@ -83,7 +83,7 @@ fn contains(e: &Kind, i: usize) -> bool {
     }
 }
 
-fn covered(e: &Kind, by: &Kind) -> bool {
+pub(super) fn covered(e: &Kind, by: &Kind) -> bool {
     match e {
         Kind::Atom(i) => contains(by, *i),
         Kind::Binary(_, a, b) => covered(a, by) && covered(b, by),
@@ -92,7 +92,7 @@ fn covered(e: &Kind, by: &Kind) -> bool {
     }
 }
 
-fn value(s: &Subject) -> &Kind {
+pub(super) fn value(s: &Subject) -> &Kind {
     match s {
         Subject::Value(e) => e,
         Subject::UnlessEqual(inner, _, _) => value(inner),

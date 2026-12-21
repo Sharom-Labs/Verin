@@ -18,6 +18,35 @@ fn pythagorean_identities() {
 }
 
 #[test]
+fn squared_linear_circular_coordinates_simplify_without_search() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes"), ("y", "Complexes")]);
+        let options = SimplifyOptions {
+            strategy: SimplifyStrategy::Passes,
+            method: methods(&["trig.matching"]),
+            checked: true,
+            ..Default::default()
+        };
+        let input = parse(
+            ctx,
+            "sqrt(2*sin(x)^2/3 + (-cos(x)*sqrt(2)/2 + sqrt(6)*sin(x)/6)^2 + (sqrt(6)*sin(x)/6 + cos(x)*sqrt(2)/2)^2)",
+        );
+        let output = ctx.simplify(input, options.clone())?;
+        assert_eq!(output, parse(ctx, "1"));
+        // The value at sin(x) = 0 is not an identity when the cross
+        // coefficient is nonzero or the waves use different angles.
+        for text in [
+            "(sin(x)+cos(x))^2+sin(x)^2",
+            "(sin(x)+cos(y))^2+(sin(x)-cos(y))^2",
+        ] {
+            let input = parse(ctx, text);
+            assert_eq!(ctx.simplify(input, options.clone())?, input);
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn rearranged_and_hyperbolic_pythagorean_identities() {
     with_ctx(|ctx| {
         for (input, expected) in [("1 - sin(x)^2", "cos(x)²"), ("cosh(x)^2 - sinh(x)^2", "1")] {
@@ -508,6 +537,28 @@ fn sparse_positive_squares_recover_exact_rational_coefficients() {
         for miss in near_misses {
             assert_eq!(ctx.simplify(miss, options.clone())?, miss);
         }
+        Ok(())
+    });
+}
+
+#[test]
+fn an_expanded_square_with_a_nested_root_keeps_the_principal_branch() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let input = parse(
+            ctx,
+            "sqrt(10 + sqrt(5) + x^2 + 6*x + 6*sqrt(1+sqrt(5)) + 2*x*sqrt(1+sqrt(5)))",
+        );
+        let root = parse(ctx, "x+3+sqrt(1+sqrt(5))");
+        let expected = parse(ctx, "abs(x+3+sqrt(1+sqrt(5)))");
+        let options = SimplifyOptions {
+            method: methods(&["radicals"]),
+            checked: true,
+            ..Default::default()
+        };
+        let result = ctx.simplify(input, options)?;
+        assert_eq!(result, expected, "{}", text(ctx, result));
+        assert!(!verin_checking::exact_simplification(ctx, input, root)?);
         Ok(())
     });
 }

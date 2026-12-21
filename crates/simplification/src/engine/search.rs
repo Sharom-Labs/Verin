@@ -201,26 +201,60 @@ struct Congruence {
     classes: Vec<usize>,
     ranges: Vec<Range<usize>>,
     members: Vec<usize>,
+    ranked: Vec<(u64, usize)>,
 }
 
 impl Congruence {
     fn capture(
         &mut self,
         graph: &Graph<'_>,
-        mut visit: impl FnMut() -> Result<bool, Error>,
+        engine: &mut Engine<'_, '_, '_>,
+        limits: &mut Checks,
     ) -> Result<bool, Error> {
         self.classes.clear();
         self.ranges.clear();
         self.members.clear();
+        let default_cost = engine.tools.measure.is_default();
         for (id, node) in graph.nodes.iter().enumerate() {
-            if !visit()? {
+            if !limits.visit(engine)? {
                 return Ok(false);
             }
             self.classes.push(graph.class(id));
             let start = self.members.len();
             if !node.members.is_empty() {
-                self.members.push(id);
-                self.members.extend_from_slice(&node.members);
+                if default_cost && node.members.len() >= WIDTH {
+                    self.ranked.clear();
+                    for member in std::iter::once(id).chain(node.members.iter().copied()) {
+                        if !limits.visit(engine)? {
+                            return Ok(false);
+                        }
+                        let cost = engine.tools.size(graph.nodes[member].expr)?;
+                        self.ranked.push((cost, member));
+                    }
+                    self.ranked.sort_unstable();
+                    // Keep different outer forms for lookahead (e.g. an
+                    // expanded sum as well as a cheaper factored product).
+                    // Equalities remain in the graph; only parent rebuilding
+                    // avoids repeating the same shape with many variants.
+                    for &(_, member) in &self.ranked {
+                        let alternative = &graph.nodes[member];
+                        if self.members[start..].iter().any(|&i| {
+                            let previous = &graph.nodes[i];
+                            previous.function == alternative.function
+                                && previous.shape == alternative.shape
+                                && previous.arguments.len() == alternative.arguments.len()
+                        }) {
+                            continue;
+                        }
+                        self.members.push(member);
+                        if self.members.len() - start == WIDTH {
+                            break;
+                        }
+                    }
+                } else {
+                    self.members.push(id);
+                    self.members.extend_from_slice(&node.members);
+                }
             }
             self.ranges.push(start..self.members.len());
         }
@@ -243,6 +277,19 @@ fn closed_literal_call(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
         return Ok(false);
     };
     crate::rewrite::is_number(ctx, *argument)
+}
+
+/// A recovered principal root already exposes its affine factors under
+/// magnitude. Re-expanding the old radicand is not needed to simplify them.
+fn recovered_magnitude(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result<bool, Error> {
+    Ok(
+        matches!(ctx.view(result)?, NodeView::Call { function, arguments: [_] }
+        if function == BuiltinFunction::Magnitude.id())
+            && matches!(ctx.view(input)?, NodeView::Call { function, arguments: [_, exponent] }
+            if function == BuiltinFunction::Power.id()
+                && matches!(ctx.view(*exponent)?, NodeView::Rational(q)
+                    if q.numerator().to_i64() == Some(1) && q.denominator().to_i64() == Some(2))),
+    )
 }
 
 impl<'w> Engine<'_, 'w, '_> {
@@ -318,6 +365,8 @@ impl<'w> Engine<'_, 'w, '_> {
                 let seed = if input != baseline && self.tools.measure.is_default() {
                     let original_cost = self.tools.size(input)?;
                     if original_cost >= 128.max(cost.saturating_mul(8))
+                        || (original_cost >= cost.saturating_mul(2)
+                            && recovered_magnitude(self.tools.ctx, input, baseline)?)
                         || (cost == 1
                             && original_cost >= 6
                             && closed_literal_call(self.tools.ctx, baseline)?)
@@ -514,7 +563,7 @@ impl<'w> Engine<'_, 'w, '_> {
             if !fallback {
                 cursor = end;
             }
-            if !congruence.capture(&graph, || limits.visit(self))? {
+            if !congruence.capture(&graph, self, &mut limits)? {
                 break;
             }
             // Carry one rebuilt form along each concrete path this round.
