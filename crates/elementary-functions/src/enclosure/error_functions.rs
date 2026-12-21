@@ -88,6 +88,77 @@ fn real_tail(x: &Ball, bits: u64, run: &Run) -> Result<Option<Ball>, Error> {
     Ok(None)
 }
 
+/// Exactly split the sum when a point on either axis has short ratios.
+/// Long dyadics and non-point arguments keep the interval recurrence.
+fn short_axis_series(
+    x: &Ball,
+    bits: u64,
+    run: &Run,
+    positive: bool,
+) -> Result<Option<Ball>, Error> {
+    use super::{fast_constants, fast_quotient, fixed};
+
+    let point = x.midpoint();
+    if bits < 256
+        || !x.radius().is_zero()
+        || point.is_zero()
+        || !(-16..=2).contains(&point.exponent())
+        || point.abs() > Dyadic::power_of_two(2)
+    {
+        return Ok(None);
+    }
+    // |x| <= 4 and q <= 2^16 imply p <= 2^18.
+    let Some(mantissa) = point.mantissa().abs().to_i64() else {
+        return Ok(None);
+    };
+    let p = (mantissa as u64) << point.exponent().max(0);
+    let q = 1_u64 << (-point.exponent()).max(0);
+    let p2 = (p * p) as i64 * if positive { 1 } else { -1 };
+    let q2 = q * q;
+    let scale = bits + 64;
+    // With |x| <= 2^e the first omitted term is at most
+    // 2^(e(2n+1))/n!. From n >= 2·2^(2e), the remaining ratios
+    // have magnitude at most 1/2. Bound log2(n!) by a sum of floors.
+    let e = balls::top(point).min(2);
+    let mut n = 2_u64 << (2 * e).max(0);
+    let mut factorial_bits = (1..=n).map(|k| i64::from(k.ilog2())).sum::<i64>();
+    while factorial_bits < scale as i64 + e * (2 * n as i64 + 1) + 1 {
+        n += 1;
+        factorial_bits += i64::from(n.ilog2());
+        if n.is_multiple_of(256) {
+            run.check()?;
+        }
+    }
+    let odd = 2 * n + 1;
+    if q2.checked_mul(n).and_then(|x| x.checked_mul(odd)).is_none()
+        || odd > i64::MAX as u64 / p2.unsigned_abs()
+    {
+        return Ok(None);
+    }
+    let sum = fast_constants::short_series(
+        n,
+        scale,
+        p,
+        q,
+        |j| (p2 * (2 * j + 1) as i64, q2 * (j + 1) * (2 * j + 3)),
+        run,
+    )?;
+    // Two cells for the quotient, one for the geometric tail.
+    let midpoint = if point.is_negative() {
+        sum.negate()
+    } else {
+        sum
+    };
+    let value = fixed::to_ball(midpoint, 3, -(scale as i64))?;
+    let root_pi = pi_ball(scale, run)?.square_root(scale, run)?;
+    Ok(Some(fast_quotient::divide_ball(
+        &balls::scale(&value, 1)?,
+        &root_pi,
+        scale,
+        run,
+    )?))
+}
+
 fn series(
     z: &Complex,
     bits: u64,
@@ -111,6 +182,23 @@ fn series(
             };
             return Ok(Complex::real(result));
         }
+    }
+    let axis = if z.imaginary.midpoint().is_zero() && z.imaginary.radius().is_zero() {
+        short_axis_series(&z.real, bits, run, positive)?.map(Complex::real)
+    } else if z.real.midpoint().is_zero() && z.real.radius().is_zero() {
+        short_axis_series(&z.imaginary, bits, run, !positive)?.map(|imaginary| Complex {
+            real: zero(),
+            imaginary,
+        })
+    } else {
+        None
+    };
+    if let Some(mut value) = axis {
+        if complement {
+            value.real = one().subtract(&value.real, bits + 64)?;
+            value.imaginary = value.imaginary.negate();
+        }
+        return Ok(value);
     }
     let r = norm(z)?;
     if r.is_zero() {

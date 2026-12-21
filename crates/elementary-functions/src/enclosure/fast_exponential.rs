@@ -117,7 +117,7 @@ pub(super) fn burst(t: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)
         // correction, so neither splitting nor the product carries the
         // exact identity around (or a run of ones just below it).
         if error == 0 {
-            product = super::dyadic_series::sum(
+            product = super::dyadic_series::bounded_sum(
                 0..terms,
                 (&p, d),
                 (&Integer::ONE, 0),
@@ -126,24 +126,30 @@ pub(super) fn burst(t: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)
                 run,
             )?;
         } else {
-            let delta =
-                super::dyadic_series::sum(1..terms, (&p, d), (&p, d), |j| j + 1, work, run)?;
+            let delta = super::dyadic_series::bounded_sum(
+                1..terms,
+                (&p, d),
+                (&p, d),
+                |j| j + 1,
+                work,
+                run,
+            )?;
             // Dropping this many low bits of the prefix product changes
             // the unrounded correction by less than one working unit.
             let drop = work.saturating_sub(delta.bit_length());
             let change = shift_right(
-                &shift_right(&product, drop).multiply(&delta, run)?,
+                &super::series_multiply::multiply(&shift_right(&product, drop), &delta, run)?,
                 work - drop,
             );
             product = product.add(&change);
         }
-        // The factor's tail and truncation together cost <= 2 units.
+        // The factor's tail and evaluation together cost <= 4 units.
         // Exact prefix exponentials are < e, and the approximate ones
         // stay < 4: the bound below stays below 512 units in at most 18
         // chunks. Each later |chunk| < 2^-8, amplifying existing error
         // by at most 1+1/128. Truncating the correction after dropping
         // low prefix bits adds less than two units.
-        error += error.div_ceil(128) + 10;
+        error += error.div_ceil(128) + 18;
     }
     Ok((shift_right(&product, GUARD), error.div_ceil(1 << GUARD) + 1))
 }

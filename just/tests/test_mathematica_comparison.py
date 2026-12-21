@@ -21,15 +21,11 @@ from mathematica_workload_run import _printed_tex, check_code
 
 class ComparisonTests(unittest.TestCase):
     def test_kernel_exit_during_initialization_is_not_a_python_error(self):
-        from unittest.mock import Mock
-
-        process = Mock(stdout=iter(()))
-        with patch('mathematica_kernel.subprocess.Popen', return_value=process), \
-             patch('mathematica_kernel.kernel_command', return_value=['test-kernel']), \
-             patch('mathematica_kernel.wait_until_quiet'):
-            with Session() as session:
-                self.assertEqual(session.run('1 + 1', 1), [{'error': 'kernel exited'}])
-        process.wait.assert_called_once()
+        command = [sys.executable, '-c', 'import sys; sys.exit("startup failure")']
+        with (patch('mathematica_kernel.kernel_command', return_value=command),
+              Session() as session):
+            result = session.run('1 + 1', 1, deadline=float('inf'))
+        self.assertEqual(result, [{'error': 'kernel exited', 'status': 1, 'diagnostic': 'startup failure'}])
 
     def test_dense_workload_inputs_preserve_signed_convolution(self):
         rng = Random(88)
