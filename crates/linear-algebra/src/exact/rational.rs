@@ -329,18 +329,21 @@ pub fn solve_multimodular(
 pub fn rank_multimodular(matrix: &RationalMatrix, run: &Run) -> Result<usize, Error> {
     run.check()?;
     let integers = integer_rows(matrix, None, run)?;
-    if matrix.rows.min(matrix.columns) >= small_solution::MIN_SIZE
-        && let Some(image) =
-            small_solution::Image::new(&integers, matrix.rows, matrix.columns, matrix.columns, run)?
+    let (rows, columns) = (matrix.rows, matrix.columns);
+    let full = rows.min(columns);
+    if full >= small_solution::MIN_SIZE
+        && let Some(image) = small_solution::Image::new(&integers, rows, columns, columns, run)?
     {
         let rank = image.pivots.len();
-        if rank == matrix.rows.min(matrix.columns) {
+        if rank == full || image.coordinates(&image.free_columns(), run)?.is_some() {
             return Ok(rank);
         }
-        let free: Vec<_> = (0..matrix.columns)
-            .filter(|j| image.pivots.binary_search(j).is_err())
-            .collect();
-        if image.coordinates(&free, run)?.is_some() {
+        // Rank is invariant under transpose and permutations. A shorter
+        // basis often gives smaller exact coordinate numerators and
+        // denominators, even when the earliest basis could not be lifted.
+        let image = image.short_basis(run)?;
+        let rank = image.pivots.len();
+        if rank == full || image.certifies_span(&image.free_columns(), run)? {
             return Ok(rank);
         }
     }
