@@ -10,7 +10,7 @@ use verin_execution::Run;
 
 use super::balls::GUARD;
 use super::fast_quotient::quotient;
-use super::fixed::{Result, shift_left, shift_right, taylor_length, to_ball};
+use super::fixed::{Result, shift_right, taylor_length, to_ball};
 use super::series_multiply::multiply as wide_product;
 
 pub(super) const THRESHOLD: u64 = 1_024;
@@ -80,17 +80,26 @@ fn series(terms: u64, scale: u64, ratio: impl Fn(u64) -> (i64, u64), run: &Run) 
     }
 }
 
-fn atan_reciprocal(k: u64, quarter_bits: u64, scale: u64, run: &Run) -> Result<Integer> {
-    // k^4 >= 2^quarter_bits, so the first omitted term is at most 2^-scale.
-    let terms = (4 * scale).div_ceil(2 * quarter_bits);
-    let s = series(
-        terms,
-        scale,
-        |j| (-((2 * j + 1) as i64), (2 * j + 3) * k * k),
-        run,
-    )?;
-    let denominator = s.q.multiply(&Integer::from_u64(k), run)?;
-    quotient(&s.sum, &denominator, scale, run)
+/// Split a finite sum with exact short ratios and initial term `p/q`.
+/// The midpoint is within two working units of the sum; the caller
+/// bounds the omitted terms separately.
+pub(super) fn short_series(
+    terms: u64,
+    scale: u64,
+    p: u64,
+    q: u64,
+    ratio: impl Fn(u64) -> (i64, u64),
+    run: &Run,
+) -> Result<Integer> {
+    let s = series(terms, scale, ratio, run)?;
+    let numerator = s.sum.abs().multiply(&Integer::from_u64(p), run)?;
+    let denominator = s.q.multiply(&Integer::from_u64(q), run)?;
+    let value = super::fast_quotient::approximate(&numerator, &denominator, scale, run)?;
+    Ok(if s.sum.is_negative() {
+        value.negate()
+    } else {
+        value
+    })
 }
 
 /// Evaluate atan or atanh at a short positive ratio p/q <= 1/2, without
@@ -236,18 +245,6 @@ pub(super) fn reciprocal_square_atan(d: u64, scale: u64, run: &Run) -> Result<(I
         };
     }
     Ok((result, 2 * terms.div_ceil(block) + 1))
-}
-
-/// Machin's identity. At the finer scale the error is at most 40 units;
-/// dropping eight bits adds one more unit at the requested scale.
-pub(super) fn pi(scale: u64, run: &Run) -> Result<Integer> {
-    let fine = scale + 8;
-    let fifth = atan_reciprocal(5, 9, fine, run)?;
-    let small = atan_reciprocal(239, 31, fine, run)?;
-    Ok(shift_right(
-        &shift_left(&fifth, 4).subtract(&shift_left(&small, 2)),
-        8,
-    ))
 }
 
 /// `log 2 = 2 atanh(1/3)`. For n >= 1 the tail is at most

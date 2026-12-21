@@ -15,47 +15,11 @@ fn evaluate(session: &Session<'_, '_>, input: &str, digits: u64) -> Result<Strin
     };
     let result = session.measure(|| ctx.numeric(value, options))?;
     if std::env::var_os("VERIN_MATHEMATICA_WITNESS").is_some() {
-        return enclosure_witness(ctx, result);
+        return Ok(
+            serde_json::json!(crate::numeric_witness::enclosure_witness(ctx, result)?).to_string(),
+        );
     }
     text(ctx, result)
-}
-
-// The ordinary preview deliberately truncates digits. The comparison uses
-// exact endpoint strings outside the measured region, even at 30,000 digits.
-fn enclosure_witness(ctx: &Ctx<'_>, result: Expr) -> Result<String, Error> {
-    fn invalid() -> Error {
-        Error::new(ErrorKind::Internal, "expected an exact numeric enclosure")
-    }
-    let enclosure = ctx.enclosure(result, EnclosureOptions::default())?;
-    let parts = match ctx.view(enclosure)? {
-        NodeView::Call {
-            function,
-            arguments: [real, imaginary],
-        } if ctx.registry().function("ComplexInterval") == Some(function) => {
-            vec![*real, *imaginary]
-        }
-        _ => vec![enclosure],
-    };
-    let mut bounds = Vec::with_capacity(parts.len());
-    for part in parts {
-        let NodeView::Call {
-            function,
-            arguments: [lo, hi, _, _],
-        } = ctx.view(part)?
-        else {
-            return Err(invalid());
-        };
-        if ctx.registry().function("Interval") != Some(function) {
-            return Err(invalid());
-        }
-        let endpoint = |e| match ctx.view(e)? {
-            NodeView::Integer(i) => Ok(i.to_string()),
-            NodeView::Rational(q) => Ok(q.to_string()),
-            _ => Err(invalid()),
-        };
-        bounds.push([endpoint(*lo)?, endpoint(*hi)?]);
-    }
-    Ok(serde_json::json!(bounds).to_string())
 }
 
 macro_rules! workloads {

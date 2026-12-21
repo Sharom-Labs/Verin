@@ -3,6 +3,7 @@
 //! complex box as integers out.
 
 mod balls;
+mod chudnovsky;
 mod complex;
 mod constants;
 mod dyadic_series;
