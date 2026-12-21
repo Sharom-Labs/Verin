@@ -71,3 +71,48 @@ just bench-mathematica sweeps --limit 10 --verin-timeout 10 --stop 10 \
     --point apart_univariate:972 --point apart_univariate:1152 \
     --store target/partial-fraction-scaling.json
 ```
+
+## Irregular and repeated supplied poles
+
+A separate check used proper fractions with numerator `x**2 + 1` and
+roots `1², 2², …, n²`, each either simple or double. The irregular
+simple-pole path already beats the checked Mathematica reference; it
+needs no arithmetic-progression assumption.
+
+An operation profile at 288 double poles put most of the work in integer
+arithmetic under the general decomposition, which expands the
+supplied denominator and factors it again. The split-linear path now
+also handles positive pole multiplicities, including distinct affine
+factors defining the same root. At each root it computes the short
+Taylor jet of the cofactor by a balanced product over the integers and
+uses exact local series division for the principal part. Nonmonic
+scales and domain exclusions are preserved.
+
+The irregular/repeated timings use the same cold operation and retired
+instruction counters as the earlier measurements. Every retained Verin
+answer was checked coefficient by coefficient at every pole. The
+repeated check used the product of the root differences for the double
+pole and its logarithmic derivative for the simple pole. The
+Mathematica version was 15.0.0; at the larger repeated rungs it returned
+an undecomposed product of powers, so those timings are not speed
+comparisons for a completed partial fraction decomposition.
+
+| Roots | Pole order | Control Verin (s) | New Verin (s) | Checked Mathematica (s) | Control / new / Mathematica instructions (billions) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 432 | 1 | 0.0167 | 0.0177 | 0.588 | 0.315 / 0.315 / 1.979 |
+| 648 | 1 | 0.0471 | 0.0468 | 1.307 | 0.902 / 0.902 / 4.435 |
+| 972 | 1 | 0.138 | 0.167 | 3.350 | 2.742 / 2.743 / 9.911 |
+| 48 | 2 | 0.0145 | 0.00150 | 0.567 | 0.157 / 0.022 / 1.409 |
+| 96 | 2 | 0.0578 | 0.00548 | 4.187 | 0.744 / 0.084 / 9.585 |
+| 128 | 2 | 0.128 | 0.00996 | — | 1.580 / 0.155 / — |
+| 192 | 2 | 0.802 | 0.0296 | — | 9.695 / 0.372 / — |
+| 288 | 2 | 2.560 | 0.0699 | — | 31.184 / 0.976 / — |
+| 384 | 2 | 8.860 | 0.148 | — | 104.578 / 2.039 / — |
+
+There are three interleaved cold samples per Verin cell. Irregular
+simple-pole instructions are essentially unchanged; the wall difference
+at 972 is not an instruction regression. At 384 double poles, the new
+path uses 98% fewer instructions. There is no checked Mathematica timing
+at 128 double poles within the measurement deadline, or a completed
+decomposition at the larger repeated rungs. No speed ratio is reported
+for those rows.
