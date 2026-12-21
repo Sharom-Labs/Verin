@@ -434,3 +434,16 @@ fn dense_gcd_keeps_both_cofactors_after_leading_cancellation() {
     let g = common.multiply(&b, &run).unwrap();
     assert_eq!(assert_gcd(&f, &g), (common, a, b));
 }
+
+#[test]
+#[ignore = "slow: four-variable exact products and cofactors"]
+fn monic_quadratics_with_nonconstant_linear_remainder() {
+    let h = sparse(4, "y^9 + 3*z^17 + 2*w^21 + y^2*z + w + 1");
+    let g = sparse(4, "x + y^12 + z^14 + w^17 + 7");
+    let a = sparse(4, "x + y^19 + z^20 + w^22 + 2")
+        .add(&h.power(2, &run()).unwrap())
+        .unwrap();
+    let b = a.add(&h).unwrap();
+    let (result, left, right) = assert_gcd(&product(&[&g, &a]), &product(&[&g, &b]));
+    assert_eq!((result, left, right), (g, a, b));
+}
