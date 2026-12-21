@@ -453,3 +453,7 @@ fits: Mathematica returns 448 and fills sampled holes; Verin retains the
 source's poles. Surd width 6 is off target at 0.621 s, and Verin's value
 has 111 leaves versus Mathematica's 104. Only two smaller surd rungs met
 the comparison criteria, not enough for a three-point slope.
+
+The [near-second simplification follow-up](2026-12-21-simplify-near-second.md)
+adds `Simplify` anchors and repeats the Verin side against the stored
+`FullSimplify` calibration after improving the two normal forms.

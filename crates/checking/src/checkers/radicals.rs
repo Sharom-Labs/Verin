@@ -4,7 +4,6 @@
 use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, FactBits, Integer, NodeView, Rational};
 
 pub(super) fn identity(ctx: &Ctx<'_>, input: Expr, output: &[Expr]) -> Result<bool, Error> {
-    let [a, b] = output else { return Ok(false) };
     let NodeView::Call {
         function,
         arguments: [radicand, exponent],
@@ -20,6 +19,9 @@ pub(super) fn identity(ctx: &Ctx<'_>, input: Expr, output: &[Expr]) -> Result<bo
     {
         return Ok(false);
     }
+    let [a, b] = output else {
+        return positive_sparse_square(ctx, *radicand, output, *exponent);
+    };
     if nested_positive_square(ctx, *radicand, *a, *b, *exponent)? {
         return Ok(true);
     }
@@ -64,6 +66,44 @@ pub(super) fn identity(ctx: &Ctx<'_>, input: Expr, output: &[Expr]) -> Result<bo
     Ok(square == *radicand
         || (closed_surd_arithmetic(ctx, *radicand, &mut 64)?
             && super::polynomial::same_rational_function(ctx, *radicand, square)?))
+}
+
+/// Independently square a sum of positive rational surds. No square-class
+/// support, scale, or search choices from the producer are trusted.
+fn positive_sparse_square(
+    ctx: &Ctx<'_>,
+    radicand: Expr,
+    output: &[Expr],
+    half: Expr,
+) -> Result<bool, Error> {
+    if !(3..=32).contains(&output.len()) {
+        return Ok(false);
+    }
+    let one = ctx.integer(Integer::ONE)?;
+    let two = ctx.integer(Integer::from_i64(2))?;
+    let mut terms = Vec::with_capacity(output.len());
+    for &e in output {
+        if !positive(ctx, e)? {
+            return Ok(false);
+        }
+        terms.push(match ctx.view(e)? {
+            NodeView::Integer(_) | NodeView::Rational(_) => (e, one),
+            _ => match simple_root(ctx, e, half)? {
+                Some(term) => term,
+                None => return Ok(false),
+            },
+        });
+    }
+    let mut expanded = Vec::with_capacity(terms.len() * (terms.len() + 1) / 2);
+    for (i, &(c, d)) in terms.iter().enumerate() {
+        ctx.check()?;
+        expanded.push(ctx.construct_builtin(B::Multiply, &[c, c, d])?);
+        for &(other, base) in &terms[..i] {
+            let radical = ctx.power(ctx.multiply(d, base)?, half)?;
+            expanded.push(ctx.construct_builtin(B::Multiply, &[two, c, other, radical])?);
+        }
+    }
+    Ok(ctx.construct_builtin(B::Add, &expanded)? == radicand)
 }
 
 /// Total arithmetic of closed, real surds. No division or symbolic

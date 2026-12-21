@@ -276,11 +276,15 @@ fn assert_expired_exploration(strategy: SimplifyStrategy, report: Option<Simplif
     );
     workspace
         .run(Arc::new(Settings::default()), &run, |ctx| {
-            let input = parse(ctx, "sin(y)^2+cos(y)^2+sin(2*x)/(sin(x)*cos(x))");
-            let incumbent = parse(ctx, "1+sin(2*x)/(sin(x)*cos(x))");
+            let input = parse(ctx, "sin(y)^2+cos(y)^2+2*(a+b)");
+            let incumbent = parse(ctx, "1+2*(a+b)");
+            // Prefer a larger distributed form, which the passes do
+            // not propose for this product. Expire while scoring it.
+            let expanded = parse(ctx, "1+2*a+2*b");
             let cost = Cost::measure(move |ctx, expr| {
-                if matches!(ctx.view(expr)?, NodeView::Guarded { .. }) {
+                if expr == expanded {
                     clock.advance(deadline);
+                    return Ok(0);
                 }
                 verin_simplification::size(ctx, expr)
             });
@@ -288,7 +292,7 @@ fn assert_expired_exploration(strategy: SimplifyStrategy, report: Option<Simplif
                 let report = ctx.simplify_report(
                     input,
                     SimplifyReportOptions {
-                        method: methods(&["trig"]),
+                        method: methods(&["trig.matching", "rational"]),
                         budget: Some(Budget::Time(deadline)),
                         cost: Some(cost),
                         strategy,
@@ -296,7 +300,7 @@ fn assert_expired_exploration(strategy: SimplifyStrategy, report: Option<Simplif
                     },
                 )?;
                 assert!(report.budget_exhausted);
-                assert_eq!(report.result, incumbent);
+                assert_eq!(report.result, incumbent, "{}", text(ctx, report.result));
                 assert!(
                     report
                         .steps
@@ -308,14 +312,15 @@ fn assert_expired_exploration(strategy: SimplifyStrategy, report: Option<Simplif
                 let stopped = ctx.simplify(
                     input,
                     SimplifyOptions {
-                        method: methods(&["trig"]),
+                        method: methods(&["trig.matching", "rational"]),
                         budget: Some(Budget::Time(deadline)),
                         cost: Some(cost),
                         strategy,
                         ..Default::default()
                     },
                 )?;
-                assert_eq!(ctx.force(stopped)?, incumbent);
+                let partial = ctx.force(stopped)?;
+                assert_eq!(partial, incumbent, "{}", text(ctx, partial));
                 let parts = ctx.incomplete_parts(stopped, Default::default())?;
                 let [part] = parts.as_slice() else {
                     panic!("expected one incomplete part: {parts:?}")
