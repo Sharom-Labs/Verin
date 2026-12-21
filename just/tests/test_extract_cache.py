@@ -78,10 +78,11 @@ class ExtractionCache(unittest.TestCase):
 
     def test_source_line_shifts_leave_the_committed_model_usable(self):
         self.lean = (
-            "/-- [item]:\n"
+            "module\npublic import Aeneas\n@[expose] public section\nnamespace fixture\n\n"
+            "/-- [fixture::answer]:\n"
             "    Source: 'example.rs', lines 10:0-12:1; this code is generated "
             "from a macro invocation at: 'caller.rs', lines 14:0-14:10 -/\n"
-            "def item := 1\n"
+            "def answer := 1\n\nend fixture\n"
         )
         with patch.object(sys, 'argv', [self.step]):
             model.extract(self.step, (), lambda text: text, 'test extraction')
@@ -91,7 +92,7 @@ class ExtractionCache(unittest.TestCase):
         with patch.object(sys, 'argv', [self.step]):
             model.extract(self.step, (), lambda text: text, 'test extraction')
         self.assertEqual((self.root / self.output).read_bytes(), before)
-        self.lean = self.lean.replace('def item := 1', 'def item := 2')
+        self.lean = self.lean.replace('def answer := 1', 'def answer := 2')
         with self.assertRaisesRegex(SystemExit, 'Stale'):
             self.check(['charon', 'aeneas'], cached=False)
 
