@@ -41,8 +41,8 @@ Cheap checks first, so a stale file fails in seconds rather than after a build:
 
 The gate stops at the first failing step and prints that step's output.
 
-The Rust and Python steps share one source stamp so they can reuse the same
-Cargo artifacts, including the cache identity. The Python step tests the
+The Python extension embeds its own cache source stamp, so it can reuse the
+unstamped storage library measured by the Rust tests. The Python step tests the
 extension from a temporary package, leaving the editable install untouched.
 `just test-python` still uses Maturin to build and install that package.
 

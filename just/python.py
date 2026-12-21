@@ -71,7 +71,7 @@ def build(*options: str) -> None:
         "--manifest-path",
         MANIFEST,
         VIRTUAL_ENV=str(VENV),
-        VERIN_SOURCE_STAMP=source_stamp(),
+        VERIN_PYTHON_SOURCE_STAMP=source_stamp(),
     )
 
 
@@ -86,7 +86,8 @@ def gate_extension() -> Path:
         ["cargo", "rustc", "--manifest-path", MANIFEST, "--lib", "--locked",
          "--features", "pyo3/extension-module", "--message-format=json-render-diagnostics", *link],
         cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True,
-        env={**os.environ, "PYO3_PYTHON": str(BIN / "python")},
+        env={**os.environ, "PYO3_PYTHON": str(BIN / "python"),
+             "VERIN_PYTHON_SOURCE_STAMP": source_stamp()},
     )
     libraries: list[Path] = []
     for line in build.stdout.splitlines():
@@ -108,8 +109,6 @@ def test(arguments: list[str], **environment: str) -> None:
 
 
 def gate_test(arguments: list[str]) -> None:
-    if not os.environ.get("VERIN_SOURCE_STAMP"):
-        sys.exit("test-gate must use the same VERIN_SOURCE_STAMP as the Rust gate steps")
     prepare("pytest")
     extension = gate_extension()
     # Test the exact artifact just compiled without touching the editable install.

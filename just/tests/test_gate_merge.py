@@ -18,7 +18,7 @@ class MergeGate(unittest.TestCase):
         self.git(root, "config", "user.name", "Gate test")
         self.git(root, "config", "user.email", "gate-test@example.invalid")
         (root / "just").mkdir()
-        for module in ("extract_cache.py", "lean_environment.py", "machine_lock.py", "source_stamp.py"):
+        for module in ("extract_cache.py", "lean_environment.py", "machine_lock.py"):
             shutil.copyfile(DRIVER / module, root / "just" / module)
         self.write_driver(root, "old-check", 1)
         self.git(root, "add", "just")
@@ -64,7 +64,7 @@ class MergeGate(unittest.TestCase):
         self.git(root, "config", "user.name", "Gate test")
         self.git(root, "config", "user.email", "gate-test@example.invalid")
         (root / "just").mkdir()
-        for module in ("extract_cache.py", "lean_environment.py", "machine_lock.py", "source_stamp.py"):
+        for module in ("extract_cache.py", "lean_environment.py", "machine_lock.py"):
             shutil.copyfile(DRIVER / module, root / "just" / module)
         self.write_driver(root, "check", 0)
         # A generator whose output has a summary line every input change
@@ -103,7 +103,8 @@ class MergeGate(unittest.TestCase):
         gate = subprocess.run(
             ["uv", "run", "--quiet", "just/gate.py", *args],
             cwd=root, capture_output=True, text=True,
-            env={**os.environ, "UV_OFFLINE": "1", "PYTHONDONTWRITEBYTECODE": "1"},
+            env={**os.environ, "UV_OFFLINE": "1", "PYTHONDONTWRITEBYTECODE": "1",
+                 "VERIN_SOURCE_STAMP": "not-for-the-gate"},
         )
         self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
 
@@ -120,16 +121,14 @@ class MergeGate(unittest.TestCase):
         # candidate checkout, landing and publishing/reading cache passes
         # are the real gate code. Model a fingerprint sensitive to PATH,
         # as the real cache is, without requiring Charon and Aeneas.
-        stamp_code = "import os; from pathlib import Path; stamp = os.environ['VERIN_SOURCE_STAMP']; "
-        write = stamp_code + f"Path('.git/test-stamp').write_text(stamp); raise SystemExit({status})"
-        check_stamp = stamp_code + "assert stamp and stamp == Path('.git/test-stamp').read_text()"
+        unstamped = "import os; assert 'VERIN_SOURCE_STAMP' not in os.environ; "
         definition = (
             "class Fingerprints:\n"
             "    def __init__(self, env): self.path = env['PATH']\n"
             "    def of(self, step): return self.path\n\n"
             "def steps(*args):\n"
-            f"    yield ({check!r}, [sys.executable, '-c', {write!r}], ROOT)\n"
-            f"    yield ('extract-arithmetic', [sys.executable, '-c', {check_stamp!r}], ROOT)\n\n\n"
+            f"    yield ({check!r}, [sys.executable, '-c', {(unstamped + f'raise SystemExit({status})')!r}], ROOT)\n"
+            "    yield ('extract-arithmetic', [sys.executable, '-c', 'pass'], ROOT)\n\n\n"
         )
         (root / "just" / "gate.py").write_text(
             source.replace('if __name__ == "__main__":', definition + 'if __name__ == "__main__":'),
