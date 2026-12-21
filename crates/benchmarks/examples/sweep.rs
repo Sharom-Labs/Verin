@@ -683,6 +683,18 @@ fn program(session: &Session<'_, '_>) -> Result<String, Error> {
         && let Some(test) = real_solution::predicate(ctx, *solution, parse(ctx, variable)?)?
     {
         json!({"real_solution": code(ctx, test)?}).to_string()
+    } else if print
+        && request["reduce_case_predicate"].as_bool() == Some(true)
+        && request["operation"].as_str() == Some("solve")
+        && let [solution] = results.as_slice()
+        && let Some((test, coverage)) = real_solution::case_predicate(
+            ctx,
+            *solution,
+            &symbols(ctx, &texts(&request, "variables"))?,
+        )?
+    {
+        json!({"case_solution": code(ctx, test)?, "case_coverage": code(ctx, coverage)?})
+            .to_string()
     } else if print {
         let values = results
             .iter()

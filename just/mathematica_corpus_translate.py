@@ -215,6 +215,14 @@ def _solve_request(head, args, scalar):
                else {var: 'Reals' for var in variables if var in ordered})
     if domains:
         request['symbol_domains'] = domains
+    if head == 'Reduce':
+        try:
+            comparison_symbols = list(dict.fromkeys([*variables, *_elementary_variables(formula)]))
+        except UnsupportedOperation:
+            pass  # No closed comparison scope for nested computations.
+        else:
+            request['reduce_case_predicate'] = True
+            request['comparison_symbols'] = comparison_symbols
     if head == 'Reduce' and len(variables) == 1 and domains.get(variables[0]) == 'Reals':
         try:
             closed = not (set(_elementary_variables(formula)) - set(variables))

@@ -212,15 +212,31 @@ def compare(kernel, row, ref, executable):
 
 def comparison(expr, request, reference_text, engine_text):
     """Prepare comparison from already computed answers; no kernel access."""
-    real_predicate = bool(request.get('real_solution_predicate') and engine_text.startswith('{'))
-    if real_predicate:
+    predicate = bool(expr.name == 'Reduce' and engine_text.startswith('{')
+                     and (request.get('real_solution_predicate') or request.get('reduce_case_predicate')))
+    case_coverage = None
+    if predicate:
+        coverage_text = None
         try:
-            engine_text = json.loads(engine_text)['real_solution']
+            payload = json.loads(engine_text)
+            if request.get('reduce_case_predicate') and 'case_solution' in payload:
+                engine_text = payload['case_solution']
+                coverage_text = payload['case_coverage']
+                if not isinstance(coverage_text, str):
+                    raise TypeError('expected coverage in code form')
+            elif request.get('real_solution_predicate'):
+                engine_text = payload['real_solution']
+            else:
+                raise KeyError('solution predicate')
             if not isinstance(engine_text, str):
                 raise TypeError('expected a predicate in code form')
         except (ValueError, KeyError, TypeError) as e:
-            raise UnsupportedSyntax('malformed real solution predicate') from e
-    c, guards = engine_answer(engine_text, solve=expr.name in {'Solve', 'Reduce'} and not real_predicate)
+            raise UnsupportedSyntax('malformed solution predicate') from e
+        if coverage_text is not None:
+            case_coverage, covered_guards = engine_answer(coverage_text)
+            if covered_guards:
+                raise ConditionalAnswer('guarded case coverage')
+    c, guards = engine_answer(engine_text, solve=expr.name in {'Solve', 'Reduce'} and not predicate)
     premise = 'True'
     if 'assumption' in request:
         node = expr.args[1]
@@ -281,7 +297,16 @@ def comparison(expr, request, reference_text, engine_text):
         # Attach the quantifier after substitution: With must not rename bound
         # variables away from the symbols in the reference or point predicate.
         arity = len(variables)
-        if real_predicate:
+        if case_coverage is not None:
+            all_symbols = ['Global`' + name for name in request['comparison_symbols']]
+            # Quantify all input parameters, not only the requested unknowns.
+            # A gap in the case partition makes the comparison inconclusive.
+            symbols = '{' + ','.join(all_symbols) + '}'
+            covered = f'Resolve[Apply[ForAll, {{{symbols}, Implies[{domain}, {case_coverage}]}}], Complexes]'
+            equivalent = f'Resolve[Apply[ForAll, {{{symbols}, Implies[{domain}, Equivalent[r,c]]}}], Complexes]'
+            proof = f'If[TrueQ[{covered}], {equivalent}, Indeterminate]'
+            return r, c, proof, premise, guard_test
+        if predicate:
             proof = f'Resolve[Apply[ForAll, {{{symbols}, Implies[{domain}, Equivalent[r,c]]}}], Reals]'
             return r, c, proof, premise, guard_test
         proof = (f'With[{{cs = If[{arity} === 1, List /@ c, c]}}, '

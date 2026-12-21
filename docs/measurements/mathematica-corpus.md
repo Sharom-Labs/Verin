@@ -35,8 +35,11 @@ inputs that return a complete finite set through the exact solver can also be
 compared offline. That check matches the distinct cached points against
 numerical enclosures with a relative tolerance of `10^-12` (absolute floor
 `10^-12`); it does not check root multiplicities or claim exact equality.
-Ambiguous matches are inconclusive. Both commands leave the checkpoint
-unchanged.
+Ambiguous matches are inconclusive. For conditional `Reduce` results,
+comparison treats a result as a relation over unknowns and parameters. It
+requires the engine's cases to cover the comparison domain and respects the
+order of overlapping cases; unsupported solution sets are not dropped.
+Both commands leave the checkpoint unchanged.
 
 Omit the sample seed and count for a full reference pass. References and
 results are appendable and resume by post, block, and normalized expression;

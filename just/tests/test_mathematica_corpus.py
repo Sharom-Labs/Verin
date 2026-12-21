@@ -151,6 +151,23 @@ class CorpusTests(unittest.TestCase):
             comparison(expr, request, 'Inequality[-1, Times, vc78]',
                        json.dumps({'real_solution': 'True'}))
 
+    def test_reduce_case_comparison_requires_coverage_for_all_free_parameters(self):
+        expr = candidate('Reduce[a*x == 1, x]')
+        request = translate(expr)
+        answer = 'vc61 != 0 && vc78 == 1/vc61'
+        engine = {'case_solution': 'vc61.not_equal_to(0) & vc78.equal_to(1/vc61)',
+                  'case_coverage': 'vc61.not_equal_to(0) | vc61.equal_to(0)'}
+        ref, got, proof, _, _ = comparison(expr, request, answer, json.dumps(engine))
+        self.assertIn('Global`vc61', ref)
+        self.assertIn('System`Unequal[Global`vc61,0]', got)
+        self.assertEqual(proof.count('Apply[ForAll, {{Global`vc78,Global`vc61}'), 2)
+        self.assertIn('If[TrueQ[Resolve', proof)
+        self.assertIn('System`Equal[Global`vc61,0]', proof)
+        self.assertIn('Equivalent[r,c]', proof)
+        engine['case_coverage'] = 'Condition.true.assume(vc61.not_equal_to(0))'
+        with self.assertRaises(ConditionalAnswer):
+            comparison(expr, request, answer, json.dumps(engine))
+
     def test_reduce_compares_finite_tuples_as_a_predicate(self):
         expr = candidate('Reduce[{x==y,y==3}, {y,x}, Reals]')
         request = translate(expr)
