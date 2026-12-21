@@ -2,7 +2,7 @@
 //! defer the preimage calculation until a column actually vanishes. A
 //! compile-time modulus enables vectorized scaled row additions.
 
-use verin_execution::Run;
+use verin_execution::{Run, map_in_order};
 
 use crate::{ModularPolynomial, PolynomialError};
 
@@ -45,134 +45,202 @@ fn basis<const P: u16>(
     let mut row_to_power = vec![0; n];
     let mut pivots: Vec<Option<Pivot>> = (0..n).map(|_| None).collect();
     let mut kernel = vec![ModularPolynomial::constant(field, 1)];
-    for power in 1..n {
-        run.check()?;
-        if let Some(advance) = &advance {
-            advance.apply(&mut image);
+    let parallel = n >= 1536 && run.threads() > 1;
+    let mut power = 1;
+    while power < n {
+        // Above the first missing pivot, the current row basis can reduce
+        // a tile of columns without changing. Install any new pivots only
+        // after that frozen prefix, in the original column order.
+        let stop = if parallel {
+            row_to_power
+                .iter()
+                .rposition(|&p| p == 0)
+                .map_or(0, |row| row + 1)
         } else {
-            // Advance x^(p*(i-1)) to x^(p*i), reducing one degree at a time.
-            for _ in 0..P {
-                let top = image[n - 1];
-                image.copy_within(..n - 1, 1);
-                image[0] = 0;
-                if top != 0 {
-                    accumulate::<P>(&mut image, &coeff, P - top);
-                }
-            }
-        }
-        let mut column = image.clone();
-        column[power] = (column[power] + P - 1) % P;
-        let mut used = vec![0; power];
-        let mut independent = false;
-        let mut deferred = 0;
-        let mut row = n;
-        while row > 0 {
-            row -= 1;
-            let leading = if deferred == 0 {
-                column[row]
+            n
+        };
+        let count = if n - stop >= 256 {
+            (n - power).min(64)
+        } else {
+            1
+        };
+        let mut next_column = |index: usize| -> Result<Vec<u16>, PolynomialError> {
+            run.check()?;
+            if let Some(advance) = &advance {
+                advance.apply(&mut image);
             } else {
-                column[row] % P
-            };
-            if leading == 0 {
-                continue;
-            }
-            let pivot_power = row_to_power[row];
-            if pivot_power != 0 {
-                run.check()?;
-                if n >= 256 && row >= PANEL - 1 {
-                    let first = row + 1 - PANEL;
-                    if let Some((first, panel)) = row
-                        .checked_sub(WIDE_PANEL - 1)
-                        .filter(|_| n >= 1024)
-                        .map(|first| (first, &row_to_power[first..first + WIDE_PANEL]))
-                        .filter(|(_, panel)| !panel.contains(&0))
-                    {
-                        eliminate_panel::<P, WIDE_PANEL>(
-                            &mut column,
-                            first,
-                            panel.try_into().expect("full panel"),
-                            &pivots,
-                            &mut used,
-                        );
-                        if P <= 11 {
-                            deferred += 1;
-                            // Each centered panel adds a nonnegative value <= 840.
-                            // Reduce in bulk before the sum can reach 2^16.
-                            if deferred == 64 {
-                                normalize::<P>(&mut column[..first]);
-                                deferred = 0;
-                            }
-                        }
-                        row = first;
-                        continue;
-                    }
-                    let panel = row_to_power[first..]
-                        .first_chunk::<PANEL>()
-                        .expect("full pivot panel");
-                    if !panel.contains(&0) {
-                        eliminate_panel::<P, PANEL>(&mut column, first, panel, &pivots, &mut used);
-                        deferred = 0;
-                        row = first;
-                        continue;
+                // Advance x^(p*(i-1)) to x^(p*i), reducing one degree at a time.
+                for _ in 0..P {
+                    let top = image[n - 1];
+                    image.copy_within(..n - 1, 1);
+                    image[0] = 0;
+                    if top != 0 {
+                        accumulate::<P>(&mut image, &coeff, P - top);
                     }
                 }
-                let pivot = pivots[pivot_power].as_ref().expect("recorded pivot");
-                used[pivot_power] = leading;
-                if row > 0 && row_to_power[row - 1] != 0 {
-                    // Eliminate two consecutive pivot rows in one pass. The
-                    // top coefficient of the second row depends only on the
-                    // first elimination, not on the lower part of the column.
-                    let next = row - 1;
-                    let next_power = row_to_power[next];
-                    let second = pivots[next_power].as_ref().expect("recorded pivot");
-                    let top = (column[next] + (P - leading) * pivot.row[next]) % P;
-                    used[next_power] = top;
-                    accumulate_pair::<P>(
-                        &mut column[..next],
-                        &pivot.row[..next],
-                        &second.row,
-                        P - leading,
-                        P - top,
-                    );
-                    row = next;
-                } else {
-                    accumulate::<P>(&mut column[..row], &pivot.row, P - leading);
-                }
-                deferred = 0;
-            } else {
+            }
+
+            let mut column = image.clone();
+            column[index] = (column[index] + P - 1) % P;
+            Ok(column)
+        };
+        let (single, reduced) = if count > 1 {
+            let images = (power..power + count)
+                .map(&mut next_column)
+                .collect::<Result<Vec<_>, _>>()?;
+            let reduced = map_in_order(run, &images, |offset, column| {
+                let mut column = column.clone();
+                let mut used = vec![0; power + offset];
+                let mut deferred = 0;
+                reduce_column::<P>(
+                    &mut column,
+                    &mut used,
+                    stop..n,
+                    &row_to_power,
+                    &pivots,
+                    &mut deferred,
+                    run,
+                )?;
+                Ok::<_, PolynomialError>((column, used, deferred))
+            })?;
+            (None, reduced)
+        } else {
+            (Some((next_column(power)?, vec![0; power], 0)), Vec::new())
+        };
+        let start = if count > 1 { stop } else { n };
+        for (offset, (mut column, mut used, mut deferred)) in
+            single.into_iter().chain(reduced).enumerate()
+        {
+            let index = power + offset;
+            if let Some((row, leading)) = reduce_column::<P>(
+                &mut column,
+                &mut used,
+                0..start,
+                &row_to_power,
+                &pivots,
+                &mut deferred,
+                run,
+            )? {
                 let inverse = field
-                    .inverse(leading as u64)
+                    .inverse(u64::from(leading))
                     .ok_or(PolynomialError::NotInvertible)? as u16;
                 column.truncate(row);
                 if deferred != 0 {
                     normalize::<P>(&mut column);
                 }
                 scale::<P>(&mut column, inverse);
-                row_to_power[row] = power;
+                row_to_power[row] = index;
                 let centered = if P <= 11 && n >= 1024 {
                     column.iter().map(|&x| center::<P>(x)).collect()
                 } else {
                     Vec::new()
                 };
-                pivots[power] = Some(Pivot {
+                pivots[index] = Some(Pivot {
                     row: column,
                     centered,
-                    eliminated_by: std::mem::take(&mut used),
+                    eliminated_by: used,
                     inverse,
                 });
-                independent = true;
-                break;
+            } else {
+                let source = preimage::<P>(used, &pivots, run)?;
+                kernel.push(ModularPolynomial::new(field, source));
             }
         }
-        if !independent {
-            // image(power) = sum(used[j] * pivot[j]). Substitute each
-            // pivot in reverse construction order, yielding the preimage
-            // in the original monomial basis.
-            let source = preimage::<P>(used, &pivots, run)?;
-            kernel.push(ModularPolynomial::new(field, source));
-        }
+        power += count;
     }
     Ok(kernel)
+}
+
+#[inline(never)]
+fn reduce_column<const P: u16>(
+    column: &mut [u16],
+    used: &mut [u16],
+    rows: std::ops::Range<usize>,
+    row_to_power: &[usize],
+    pivots: &[Option<Pivot>],
+    deferred: &mut usize,
+    run: &Run,
+) -> Result<Option<(usize, u16)>, PolynomialError> {
+    let stop = rows.start;
+    let mut row = rows.end;
+    while row > stop {
+        row -= 1;
+        let leading = if *deferred == 0 {
+            column[row]
+        } else {
+            column[row] % P
+        };
+        if leading == 0 {
+            continue;
+        }
+        let pivot_power = row_to_power[row];
+        if pivot_power != 0 {
+            run.check()?;
+            if column.len() >= 256 && row - stop >= PANEL - 1 {
+                let first = row + 1 - PANEL;
+                if let Some((first, panel)) = row
+                    .checked_sub(WIDE_PANEL - 1)
+                    .filter(|&first| column.len() >= 1024 && first >= stop)
+                    .map(|first| (first, &row_to_power[first..first + WIDE_PANEL]))
+                    .filter(|(_, panel)| !panel.contains(&0))
+                {
+                    eliminate_panel::<P, WIDE_PANEL>(
+                        column,
+                        first,
+                        panel.try_into().expect("full panel"),
+                        pivots,
+                        used,
+                    );
+                    if P <= 11 {
+                        *deferred += 1;
+                        // Each centered panel adds a nonnegative value <= 840.
+                        // Reduce in bulk before the sum can reach 2^16.
+                        if *deferred == 64 {
+                            normalize::<P>(&mut column[..first]);
+                            *deferred = 0;
+                        }
+                    }
+                    row = first;
+                    continue;
+                }
+                let panel = row_to_power[first..]
+                    .first_chunk::<PANEL>()
+                    .expect("full pivot panel");
+                if !panel.contains(&0) {
+                    eliminate_panel::<P, PANEL>(column, first, panel, pivots, used);
+                    *deferred = 0;
+                    row = first;
+                    continue;
+                }
+            }
+            let pivot = pivots[pivot_power].as_ref().expect("recorded pivot");
+            used[pivot_power] = leading;
+            if row > stop && row_to_power[row - 1] != 0 {
+                // Eliminate two consecutive pivot rows in one pass. The
+                // top coefficient of the second row depends only on the
+                // first elimination, not on the lower part of the column.
+                let next = row - 1;
+                let next_power = row_to_power[next];
+                let second = pivots[next_power].as_ref().expect("recorded pivot");
+                let top = (column[next] + (P - leading) * pivot.row[next]) % P;
+                used[next_power] = top;
+                accumulate_pair::<P>(
+                    &mut column[..next],
+                    &pivot.row[..next],
+                    &second.row,
+                    P - leading,
+                    P - top,
+                );
+                row = next;
+            } else {
+                accumulate::<P>(&mut column[..row], &pivot.row, P - leading);
+            }
+            *deferred = 0;
+        } else {
+            return Ok(Some((row, leading)));
+        }
+    }
+    Ok(None)
 }
 
 fn preimage<const P: u16>(

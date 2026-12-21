@@ -191,10 +191,13 @@ fn every_reported_divisor_leaves_an_exact_retryable_quotient() {
 #[test]
 #[ignore = "slow: dense nonmonic factorization above degree 256"]
 fn dense_eisenstein_product_with_distinct_degrees() {
-    for (sizes, multiplicities) in [
-        ([23, 73, 179], [1, 1, 1]),
-        ([23, 73, 179], [2, 1, 1]),
-        ([211, 367, 449], [1, 1, 1]),
+    use verin_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
+
+    for (sizes, multiplicities, check_single_thread) in [
+        ([23, 73, 179], [1, 1, 1], false),
+        ([23, 73, 179], [2, 1, 1], false),
+        ([211, 367, 449], [1, 1, 1], false),
+        ([313, 541, 739], [1, 1, 1], true),
     ] {
         let mut rng = Generator::new(0x8dde_9734);
         let factors: Vec<_> = sizes
@@ -213,6 +216,19 @@ fn dense_eisenstein_product_with_distinct_degrees() {
             })
             .collect();
         super::assert_reference_factorization(integer(1), &factors);
+        if check_single_thread {
+            let serial = Run::new(
+                Limits::default(),
+                Clock::system(),
+                CancelToken::new(),
+                EngineMemory::new(),
+                1,
+            );
+            let input = super::reference_product(integer(1), &factors);
+            let result = input.factor(&serial).unwrap();
+            assert_eq!(result.content, integer(1));
+            assert_eq!(result.factors, factors);
+        }
     }
 }
 
