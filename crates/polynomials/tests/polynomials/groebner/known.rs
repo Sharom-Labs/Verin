@@ -445,7 +445,7 @@ fn graded_basis_preserves_the_ideal_when_a_prime_loses_rank() {
     // All rows reduce to the same nonzero linear equation modulo PRIME.
     // Over Q, their matrix is PRIME times the identity plus the all-ones
     // matrix, so the prescribed integer point is the unique solution.
-    let inputs: Vec<_> = (0..WIDTH)
+    let mut inputs: Vec<_> = (0..WIDTH)
         .map(|i| {
             let mut terms = (0..WIDTH)
                 .map(|j| (unit(j), integer(if i == j { PRIME + 1 } else { 1 })))
@@ -454,6 +454,9 @@ fn graded_basis_preserves_the_ideal_when_a_prime_loses_rank() {
             MultivariateIntegerPolynomial::new(WIDTH, REVERSE, terms).unwrap()
         })
         .collect();
+    // Keep a nonlinear input, without changing the ideal.
+    let x = MultivariateIntegerPolynomial::variable(WIDTH, REVERSE, 0).unwrap();
+    inputs.push(inputs[0].multiply(&x, &run()).unwrap());
     let expected: Vec<_> = (0..WIDTH)
         .map(|i| {
             MultivariateIntegerPolynomial::new(

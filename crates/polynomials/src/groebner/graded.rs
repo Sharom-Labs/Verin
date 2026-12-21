@@ -15,7 +15,7 @@ use super::coefficients::{Integers, Residues};
 use super::convert;
 use super::packed::Layout;
 use super::pairs::update;
-use super::reduction::{Divisors, Element, normalize, reduce};
+use super::reduction::{Divisor, Divisors, Element, normalize, reduce};
 use super::sparse::{Sparse, divides, mask};
 use crate::{MonomialOrder, PolynomialError};
 
@@ -23,25 +23,27 @@ const ORDER: MonomialOrder = MonomialOrder::GradedReverseLexicographic;
 const MAX_PRIMES: usize = 48;
 const MAX_ELEMENTS: usize = 2500;
 const MAX_TERMS: usize = 300_000;
+const MAX_TRACE_ENTRIES: usize = 12_000_000;
 
 pub(super) fn basis(
     inputs: &[Sparse<Integer>],
     variables: usize,
     run: &Run,
 ) -> Result<Option<Vec<Sparse<Integer>>>, PolynomialError> {
+    if !(6..=10).contains(&variables) {
+        return Ok(None);
+    }
     let nonzero = inputs.iter().filter(|p| !p.is_zero());
-    // Short systems usually do not amortize even one modular image.
-    if !(6..=10).contains(&variables)
-        || nonzero.clone().count() < variables
-        || nonzero.clone().map(Sparse::len).sum::<usize>() < 30
-    {
+    let terms = nonzero.clone().map(Sparse::len).sum::<usize>();
+    let max_degree = nonzero.clone().map(|p| p.leading()[0]).max().unwrap_or(0);
+    // Small and purely linear systems usually do not amortize a modular image.
+    if nonzero.clone().count() < variables || !(30..=MAX_TERMS).contains(&terms) || max_degree < 2 {
         return Ok(None);
     }
     let homogeneous = nonzero
         .clone()
         .all(|p| (1..p.len()).all(|i| p.row(i)[0] == p.leading()[0]));
     let width = variables + 1 + usize::from(!homogeneous);
-    let max_degree = nonzero.clone().map(|p| p.leading()[0]).max().unwrap_or(0);
     let Some(layout) = Layout::for_width(width, max_degree) else {
         return Ok(None);
     };
@@ -65,6 +67,7 @@ pub(super) fn basis(
 
     let mut combined = Integer::ONE;
     let mut values = Vec::new();
+    let mut trace = None;
     let mut matching_images = 0;
     let mut rejected_images = 0;
     let mut next_prime = (1u64 << 31) - 1;
@@ -89,7 +92,7 @@ pub(super) fn basis(
             .map(|p| convert::residues(p, modulus))
             .collect();
         let ring = Residues { modulus, run };
-        let Some(image) = image(&ring, layout, width, &mods)? else {
+        let Some(image) = image(&ring, layout, width, &mods, &mut trace)? else {
             return Ok(None);
         };
         if !values.is_empty() && !matching_support(&values, &image) {
@@ -102,13 +105,18 @@ pub(super) fn basis(
             values.clear();
             combined = Integer::ONE;
             matching_images = 0;
+            trace = None;
         }
         matching_images += 1;
         rejected_images = 0;
         accumulate(&mut values, &mut combined, &image, &ring)?;
-        if let Some(candidate) = reconstruct(&values, &combined, run)?
-            && certificate::verify(&inputs, &candidate, run)?
-        {
+        if let Some(candidate) = reconstruct(&values, &combined, run)? {
+            if !certificate::verify(&inputs, &candidate, run)? {
+                // Give a later prime a chance to discover rows that were
+                // zero at the prime that built the learned trace.
+                trace = None;
+                continue;
+            }
             if homogeneous {
                 return Ok(Some(candidate.into_iter().map(|p| p.polynomial).collect()));
             }
@@ -123,6 +131,7 @@ fn image(
     layout: Layout,
     width: usize,
     inputs: &[Sparse<u64>],
+    trace: &mut Option<Trace>,
 ) -> Result<Option<Vec<Element<u64>>>, PolynomialError> {
     let mut elements = Vec::new();
     let mut keys = Vec::new();
@@ -166,6 +175,14 @@ fn image(
             &mut entries,
         )?;
     }
+    if let Some(trace) = trace.as_ref()
+        && let Some(image) = trace.replay(ring, layout, width, &elements)?
+    {
+        return Ok(Some(image));
+    }
+    let initial = elements.len();
+    let mut plans = Vec::new();
+    let mut plan_entries = 0;
     while !pairs.is_empty() {
         if elements.len() >= MAX_ELEMENTS || entries >= MAX_TERMS {
             return Ok(None);
@@ -175,11 +192,12 @@ fn image(
             elements: &elements,
             list: &basis,
         };
-        let Some(rows) = matrix::reduce_batch(ring, layout, width, &divisors, &keys, &batch)?
-        else {
+        let Some(mut plan) = matrix::prepare(ring, layout, width, &divisors, &keys, &batch)? else {
             return Ok(None);
         };
-        for row in rows {
+        let begin = elements.len();
+        let mut emitted = Vec::new();
+        for row in plan.reduce(ring, layout, width, &elements, &mut emitted)? {
             add(
                 row,
                 &mut elements,
@@ -189,8 +207,74 @@ fn image(
                 &mut entries,
             )?;
         }
+        plan_entries += plan.entries;
+        if trace.is_none() && plan_entries <= MAX_TRACE_ENTRIES {
+            // Failed target rows don't contribute pivots. Replaying only
+            // accepted rows still constructs members of the modular ideal,
+            // which is all the Hilbert certificate requires of this image.
+            plan.keep_targets(&emitted);
+            if begin < elements.len() {
+                plans.push((plan, begin..elements.len()));
+            }
+        }
     }
-    interreduce(ring, ORDER, &elements, &basis).map(Some)
+    let result = interreduce(ring, ORDER, &elements, &basis)?;
+    if trace.is_none() && plan_entries <= MAX_TRACE_ENTRIES {
+        *trace = Some(Trace {
+            initial,
+            plans,
+            basis,
+            exponents: elements
+                .into_iter()
+                .map(|e| e.polynomial.exponents)
+                .collect(),
+        });
+    }
+    Ok(Some(result))
+}
+
+/// A learned symbolic layout is valid only while every source keeps its
+/// support. Unexpected cancellation restarts symbolic preprocessing.
+struct Trace {
+    initial: usize,
+    plans: Vec<(matrix::Plan, std::ops::Range<usize>)>,
+    basis: Vec<Divisor>,
+    exponents: Vec<Vec<u32>>,
+}
+
+impl Trace {
+    fn replay(
+        &self,
+        ring: &Residues<'_>,
+        layout: Layout,
+        width: usize,
+        initial: &[Element<u64>],
+    ) -> Result<Option<Vec<Element<u64>>>, PolynomialError> {
+        if initial.len() != self.initial
+            || initial
+                .iter()
+                .zip(&self.exponents)
+                .any(|(g, rows)| g.polynomial.exponents != *rows)
+        {
+            return Ok(None);
+        }
+        let mut elements = initial.to_vec();
+        let mut emitted = Vec::new();
+        for (plan, indices) in &self.plans {
+            emitted.clear();
+            let polys = plan.reduce(ring, layout, width, &elements, &mut emitted)?;
+            if polys.len() != indices.len()
+                || polys
+                    .iter()
+                    .zip(&self.exponents[indices.clone()])
+                    .any(|(g, rows)| g.polynomial.exponents != *rows)
+            {
+                return Ok(None);
+            }
+            elements.extend(polys);
+        }
+        interreduce(ring, ORDER, &elements, &self.basis).map(Some)
+    }
 }
 
 fn matching_support(values: &[Sparse<Integer>], image: &[Element<u64>]) -> bool {
@@ -257,27 +341,79 @@ fn reconstruct(
     let mut result = Vec::with_capacity(values.len());
     for row in values {
         run.check()?;
+        // A few coefficients often reveal the whole row's common
+        // denominator. Check the size of the centered numerators before
+        // trying that lift; the independent certificate still decides.
+        if row.len() >= 8 {
+            let mut denominator = Integer::ONE;
+            for i in [1, row.len() / 2, row.len() - 1] {
+                let Some(q) = rational_coefficient(&row.coefficients[i], modulus, &bound, run)?
+                else {
+                    return Ok(None);
+                };
+                let d = q.denominator();
+                let gcd = denominator.gcd(d, run)?;
+                denominator = denominator.divide_floor(&gcd, run)?.0.multiply(d, run)?;
+            }
+            let mut coeffs = vec![denominator.clone()];
+            for residue in &row.coefficients[1..] {
+                let mut value = residue
+                    .multiply(&denominator, run)?
+                    .divide_floor(modulus, run)?
+                    .1;
+                if value.shift_left(1) > *modulus {
+                    value = value.subtract(modulus);
+                }
+                if value.is_zero() || value.abs() >= bound {
+                    break;
+                }
+                coeffs.push(value);
+            }
+            if coeffs.len() == row.len() {
+                let mut poly = plain(Sparse {
+                    width: row.width,
+                    exponents: row.exponents.clone(),
+                    coefficients: coeffs,
+                });
+                normalize(&ring, &mut poly)?;
+                result.push(poly);
+                continue;
+            }
+        }
         let mut rational = Sparse::with_capacity(row.width, row.len());
         rational.push(row.leading(), Rational::ONE);
         for i in 1..row.len() {
-            let (mut r0, mut r) = (modulus.clone(), row.coefficients[i].clone());
-            let (mut s0, mut s) = (Integer::ZERO, Integer::ONE);
-            while r >= bound {
-                let (q, rem) = r0.divide_floor(&r, run)?;
-                (r0, r) = (r, rem);
-                let next = s0.subtract(&q.multiply(&s, run)?);
-                (s0, s) = (s, next);
-            }
-            if r.is_zero() || s.is_zero() || s.abs() >= bound {
+            let Some(coeff) = rational_coefficient(&row.coefficients[i], modulus, &bound, run)?
+            else {
                 return Ok(None);
-            }
-            rational.push(row.row(i), Rational::new(r, s, run)?);
+            };
+            rational.push(row.row(i), coeff);
         }
         let mut poly = plain(convert::cleared(&rational, run)?);
         normalize(&ring, &mut poly)?;
         result.push(poly);
     }
     Ok(Some(result))
+}
+
+fn rational_coefficient(
+    residue: &Integer,
+    modulus: &Integer,
+    bound: &Integer,
+    run: &Run,
+) -> Result<Option<Rational>, PolynomialError> {
+    let (mut r0, mut r) = (modulus.clone(), residue.clone());
+    let (mut s0, mut s) = (Integer::ZERO, Integer::ONE);
+    while &r >= bound {
+        let (q, rem) = r0.divide_floor(&r, run)?;
+        (r0, r) = (r, rem);
+        let next = s0.subtract(&q.multiply(&s, run)?);
+        (s0, s) = (s, next);
+    }
+    if r.is_zero() || s.is_zero() || &s.abs() >= bound {
+        return Ok(None);
+    }
+    Ok(Some(Rational::new(r, s, run)?))
 }
 
 struct Field {

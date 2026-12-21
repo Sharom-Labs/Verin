@@ -21,16 +21,30 @@ pub(super) fn verify(
     candidate: &[Element<Integer>],
     run: &Run,
 ) -> Result<bool, PolynomialError> {
+    let Some(first) = candidate.first() else {
+        return Ok(inputs.is_empty());
+    };
     let ring = Integers { run };
+    let leads: Vec<_> = candidate
+        .iter()
+        .map(|g| {
+            let row = g.polynomial.leading();
+            (row, mask(row))
+        })
+        .collect();
     let mut basis = Vec::new();
     let mut pairs = Vec::new();
     for (i, g) in candidate.iter().enumerate() {
         run.check()?;
-        for (j, h) in candidate.iter().enumerate() {
-            for k in usize::from(i == j)..g.polynomial.len() {
-                if divides(h.polynomial.leading(), g.polynomial.row(k)) {
-                    return Ok(false);
-                }
+        for k in 0..g.polynomial.len() {
+            let term = g.polynomial.row(k);
+            let support = mask(term);
+            if leads
+                .iter()
+                .enumerate()
+                .any(|(j, &(lead, m))| i != j && m & !support == 0 && divides(lead, term))
+            {
+                return Ok(false);
             }
         }
         update(candidate, &mut basis, &mut pairs, i)?;
@@ -55,6 +69,56 @@ pub(super) fn verify(
             return Ok(false);
         }
     }
+    let width = first.polynomial.width;
+    let degree = candidate
+        .iter()
+        .map(|e| e.polynomial.leading()[0])
+        .max()
+        .unwrap_or(0);
+    // The Gebauer–Möller pairs suffice for Buchberger's criterion. For a
+    // batch, each canceled column has a strictly lower triangular tail,
+    // giving an exact standard representation when the residue is zero.
+    if let Some(layout) = super::Layout::for_width(width, degree) {
+        let keys: Vec<Vec<u64>> = candidate
+            .iter()
+            .map(|e| {
+                e.polynomial
+                    .exponents
+                    .chunks_exact(width)
+                    .map(|r| layout.pack(r))
+                    .collect()
+            })
+            .collect();
+        let mut prepared = basis.clone();
+        prepared.sort_by_key(|d| candidate[d.element].polynomial.len());
+        let divisions = Divisors {
+            elements: candidate,
+            list: &prepared,
+        };
+        while !pairs.is_empty() {
+            let batch = super::matrix::take_batch(&mut pairs);
+            if let Some(plan) =
+                super::matrix::prepare(&ring, layout, width, &divisions, &keys, &batch)?
+            {
+                if !plan.verify(&ring, candidate)? {
+                    return Ok(false);
+                }
+            } else if !verify_pairs(batch, candidate, &divisors, &ring, run)? {
+                return Ok(false);
+            }
+        }
+        return Ok(true);
+    }
+    verify_pairs(pairs, candidate, &divisors, &ring, run)
+}
+
+fn verify_pairs(
+    pairs: Vec<crate::groebner::pairs::Pair>,
+    candidate: &[Element<Integer>],
+    divisors: &Divisors<'_, Integer>,
+    ring: &Integers<'_>,
+    run: &Run,
+) -> Result<bool, PolynomialError> {
     let mut a = Vec::new();
     let mut b = Vec::new();
     // The Gebauer–Möller criteria discard only pairs whose standard
@@ -67,7 +131,7 @@ pub(super) fn verify(
         quotient_into(&pair.lcm, g.leading(), &mut b);
         let (scale, multiplier) = ring.elimination(&f.coefficients[0], &g.coefficients[0])?;
         let s = combine(
-            &ring,
+            ring,
             ORDER,
             scale.as_ref(),
             &f.shifted(&a)?,
@@ -78,7 +142,7 @@ pub(super) fn verify(
             g,
         )?;
         if !s.is_zero()
-            && !reduce(&ring, ORDER, super::plain(s), 0, &divisors, None)?
+            && !reduce(ring, ORDER, super::plain(s), 0, divisors, None)?
                 .polynomial
                 .is_zero()
         {

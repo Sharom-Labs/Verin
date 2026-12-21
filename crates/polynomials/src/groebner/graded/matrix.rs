@@ -1,5 +1,7 @@
 //! Symbolic closure and sparse echelon steps for a homogeneous degree batch.
 
+mod exact;
+
 use std::collections::HashMap;
 
 use crate::PolynomialError;
@@ -68,14 +70,14 @@ impl Support {
     }
 }
 
-pub(super) fn reduce_batch(
-    ring: &Residues<'_>,
+pub(super) fn prepare<R: Coefficients>(
+    ring: &R,
     layout: Layout,
     width: usize,
-    divisors: &Divisors<'_, u64>,
+    divisors: &Divisors<'_, R::Value>,
     keys: &[Vec<u64>],
     pairs: &[Pair],
-) -> Result<Option<Vec<Element<u64>>>, PolynomialError> {
+) -> Result<Option<Plan>, PolynomialError> {
     if !layout.degree_fits(pairs[0].lcm[0]) {
         return Ok(None);
     }
@@ -131,69 +133,143 @@ pub(super) fn reduce_batch(
     for (index, &column) in support.columns.iter().enumerate() {
         *support.index.get_mut(&column).expect("known column") = index;
     }
-    let columns = &support.index;
-    let entries = |row: Shifted| {
-        keys[row.element]
+    let place = |row: Shifted| Placed {
+        element: row.element,
+        columns: keys[row.element]
             .iter()
-            .zip(&divisors.elements[row.element].polynomial.coefficients)
-            .map(move |(&key, &value)| (columns[&(key + row.shift)], value))
+            .map(|&key| support.index[&(key + row.shift)] as u32)
+            .collect(),
     };
-    let n = support.columns.len();
-    let mut echelon: Vec<Option<Row>> = vec![None; n];
-    for row in &support.reducers {
-        let mut pivot = entries(*row);
-        let (lead, one) = pivot.next().expect("nonzero reducer");
-        debug_assert_eq!(one, 1);
-        // Leave out the leading 1, which is used only to select the factor.
-        echelon[lead] = Some(pivot.collect());
+    let reducers = support.reducers.into_iter().map(place).collect();
+    let targets = targets
+        .into_iter()
+        .map(|(a, b)| (place(a), place(b)))
+        .collect();
+    Ok(Some(Plan {
+        columns: support.columns,
+        reducers,
+        targets,
+        entries: support.entries,
+    }))
+}
+
+struct Placed {
+    element: usize,
+    columns: Vec<u32>,
+}
+
+impl Placed {
+    fn values<'a>(
+        &'a self,
+        elements: &'a [Element<u64>],
+    ) -> impl Iterator<Item = (usize, u64)> + 'a {
+        self.columns
+            .iter()
+            .zip(&elements[self.element].polynomial.coefficients)
+            .map(|(&i, &c)| (i as usize, c))
     }
-    let field = Field::new(ring.modulus);
-    let mut scratch = vec![0; n];
-    let mut result = Vec::new();
-    for (a, b) in &targets {
-        ring.run().check()?;
-        scratch.fill(0);
-        for (index, value) in entries(*a) {
-            scratch[index] = value;
-        }
-        for (index, value) in entries(*b) {
-            scratch[index] += field.p - value;
-        }
-        let mut free = Vec::new();
-        for index in 0..n {
-            let value = field.reduce(scratch[index]);
-            if value == 0 {
-                continue;
+}
+
+pub(super) struct Plan {
+    columns: Vec<u64>,
+    reducers: Vec<Placed>,
+    targets: Vec<(Placed, Placed)>,
+    pub(super) entries: usize,
+}
+
+enum Pivot<'a> {
+    Old(&'a Placed),
+    New(Row),
+}
+
+impl Plan {
+    pub(super) fn keep_targets(&mut self, emitted: &[usize]) {
+        let mut i = 0;
+        let mut used = emitted.iter().copied().peekable();
+        self.targets.retain(|_| {
+            let retain = used.peek() == Some(&i);
+            if retain {
+                used.next();
             }
-            if let Some(pivot) = &echelon[index] {
-                let factor = field.p - value;
-                for &(column, entry) in pivot {
-                    let slot = &mut scratch[column];
-                    // A product fits below 2^62; keep the accumulator
-                    // below 2^63 without reducing it on every update.
-                    *slot += entry * factor;
-                    if *slot >= 1 << 63 {
-                        *slot = field.reduce(*slot);
-                    }
+            i += 1;
+            retain
+        });
+    }
+
+    pub(super) fn reduce(
+        &self,
+        ring: &Residues<'_>,
+        layout: Layout,
+        width: usize,
+        elements: &[Element<u64>],
+        emitted: &mut Vec<usize>,
+    ) -> Result<Vec<Element<u64>>, PolynomialError> {
+        let n = self.columns.len();
+        let mut echelon: Vec<Option<Pivot<'_>>> = (0..n).map(|_| None).collect();
+        for row in &self.reducers {
+            echelon[row.columns[0] as usize] = Some(Pivot::Old(row));
+        }
+        let field = Field::new(ring.modulus);
+        let mut scratch = vec![0; n];
+        let mut result = Vec::new();
+        let mut decoded = vec![0; width];
+        for (target, (a, b)) in self.targets.iter().enumerate() {
+            ring.run().check()?;
+            scratch.fill(0);
+            for (index, value) in a.values(elements) {
+                scratch[index] = value;
+            }
+            for (index, value) in b.values(elements) {
+                scratch[index] += field.p - value;
+            }
+            let mut free = Vec::new();
+            for index in 0..n {
+                let value = field.reduce(scratch[index]);
+                if value == 0 {
+                    continue;
                 }
-            } else {
-                free.push((index, value));
+                if let Some(pivot) = &echelon[index] {
+                    let factor = field.p - value;
+                    let mut update = |column: usize, entry: u64| {
+                        let slot = &mut scratch[column];
+                        *slot += entry * factor;
+                        if *slot >= 1 << 63 {
+                            *slot = field.reduce(*slot);
+                        }
+                    };
+                    match pivot {
+                        Pivot::Old(row) => {
+                            for (c, v) in row.values(elements).skip(1) {
+                                update(c, v);
+                            }
+                        }
+                        Pivot::New(row) => {
+                            for &(c, v) in row {
+                                update(c, v);
+                            }
+                        }
+                    }
+                } else {
+                    free.push((index, value));
+                }
+            }
+            if let Some(&(lead, value)) = free.first() {
+                let inverse = ring
+                    .modulus
+                    .inverse(value)
+                    .ok_or(PolynomialError::NotInvertible)?;
+                let mut polynomial = Sparse::with_capacity(width, free.len());
+                for (column, value) in &mut free {
+                    *value = field.reduce(*value * inverse);
+                    layout.unpack(self.columns[*column], &mut decoded);
+                    polynomial.push(&decoded, *value);
+                }
+                free.remove(0);
+                echelon[lead] = Some(Pivot::New(free));
+                result.push(plain(polynomial));
+                emitted.push(target);
             }
         }
-        if let Some(&(lead, value)) = free.first() {
-            let inverse = ring
-                .modulus
-                .inverse(value)
-                .ok_or(PolynomialError::NotInvertible)?;
-            let mut polynomial = Sparse::with_capacity(width, free.len());
-            for (column, value) in &mut free {
-                *value = field.reduce(*value * inverse);
-                layout.unpack(support.columns[*column], &mut decoded);
-                polynomial.push(&decoded, *value);
-            }
-            echelon[lead] = Some(free.drain(1..).collect());
-            result.push(plain(polynomial));
-        }
+        Ok(result)
     }
-    Ok(Some(result))
 }
