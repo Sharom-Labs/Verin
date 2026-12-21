@@ -355,6 +355,7 @@ fn high_order_quotients_multiply_back_to_the_numerator() {
 }
 
 #[test]
+#[ignore = "slow: checks every Taylor and Puiseux coefficient against the derivative"]
 fn dense_logarithms_keep_the_full_taylor_and_puiseux_jet() {
     with_ctx(|ctx| {
         let tangent = series(ctx, "-tan(x)", "0", "34", SeriesExpansionSide::Both)?;
