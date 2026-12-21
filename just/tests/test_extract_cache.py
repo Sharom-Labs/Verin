@@ -190,6 +190,7 @@ with locks.machine_lock('extract'):
               patch.object(gate, 'git', return_value='head'),
               patch.object(gate, 'lean_preflight', return_value=(None, False)),
               patch.object(gate, 'append_history'),
+              patch.object(gate, 'source_stamp', return_value='test-stamp'),
               patch.object(cache.Fingerprints, '__init__', return_value=None),
               patch.object(cache.Fingerprints, 'of', return_value=None),
               patch.object(gate.subprocess, 'run', side_effect=run)):
