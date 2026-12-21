@@ -56,6 +56,34 @@ fn cubics_stay_root_values() {
 }
 
 #[test]
+fn one_irreducible_factor_keeps_root_order_and_multiplicity() {
+    with_ctx(|ctx| {
+        // The graph of x^19 - x - 1 has only one real zero, which is positive.
+        let x = parse(ctx, "x");
+        let base = "x^19 - x - 1";
+        let square = parse(ctx, "(x^19 - x - 1)^2");
+        let roots = ctx.all_roots(square, x, AllRootsOptions::default())?;
+        assert_eq!(roots.len(), 38);
+        for (index, &pair) in roots.as_chunks::<2>().0.iter().enumerate() {
+            let root = root_of(ctx, base, index as i64)?;
+            assert_eq!(pair, [root, root]);
+            assert_eq!(
+                ctx.facts(root)?
+                    .domain
+                    .standard
+                    .contains(StandardDomain::REALS),
+                index == 0
+            );
+        }
+        assert_eq!(
+            ctx.real_roots(square, x, RealRootsOptions::default())?,
+            roots[..2]
+        );
+        Ok(())
+    });
+}
+
+#[test]
 fn reducible_input_picks_the_owning_factor() {
     with_ctx(|ctx| {
         // (x^3 - x - 1)(x - 2): the real roots are 1.32... and 2.

@@ -18,6 +18,7 @@ mod buchberger;
 mod coefficients;
 mod convert;
 mod fglm;
+mod graph;
 mod pairs;
 mod reduction;
 mod shape;
@@ -230,6 +231,13 @@ fn integral_basis(
     order: MonomialOrder,
     run: &Run,
 ) -> Result<Vec<Sparse<Integer>>, PolynomialError> {
+    if count == 3 && order == MonomialOrder::Lexicographic {
+        match graph::basis(inputs, run) {
+            Ok(Some(basis)) => return Ok(basis),
+            Ok(None) | Err(PolynomialError::ExponentOverflow) => {}
+            Err(error) => return Err(error),
+        }
+    }
     if count == 2 && low_degree_eliminator(inputs) {
         match bivariate_basis(inputs, order, run) {
             Ok(Some(result)) => return Ok(result),
@@ -237,19 +245,22 @@ fn integral_basis(
             Err(error) => return Err(error),
         }
     }
-    if order == MonomialOrder::Lexicographic
-        && (4..=7).contains(&count)
-        && inputs.len() >= count
-        && has_pure_powers(inputs, count)
-    {
-        let graded = MonomialOrder::GradedReverseLexicographic;
-        let reordered: Vec<_> = inputs.iter().map(|p| p.reordered(graded)).collect();
-        match reduced_basis(&Integers { run }, graded, count + 1, &reordered, false)
-            .and_then(|source| fglm::lex_basis(&source, count + 1, run))
-        {
-            Ok(Some(result)) => return Ok(result),
-            Ok(None) | Err(PolynomialError::ExponentOverflow) => {}
-            Err(error) => return Err(error),
+    if order == MonomialOrder::Lexicographic && (4..=7).contains(&count) && inputs.len() >= count {
+        // Direct lex is cheaper on small multiaffine systems. Keep the
+        // existing pure-power route independent of the larger-system heuristic.
+        let mixed = count >= 5 && multilinear_system(inputs);
+        if mixed || has_pure_powers(inputs, count) {
+            let graded = MonomialOrder::GradedReverseLexicographic;
+            let reordered: Vec<_> = inputs.iter().map(|p| p.reordered(graded)).collect();
+            match reduced_basis(&Integers { run }, graded, count + 1, &reordered, false) {
+                Ok(source) => match lex_from_graded(&source, count + 1, mixed, run) {
+                    Ok(Some(result)) => return Ok(result),
+                    Ok(None) | Err(PolynomialError::ExponentOverflow) => {}
+                    Err(error) => return Err(error),
+                },
+                Err(PolynomialError::ExponentOverflow) => {}
+                Err(error) => return Err(error),
+            }
         }
     }
     Ok(
@@ -258,6 +269,31 @@ fn integral_basis(
             .map(|element| element.polynomial)
             .collect(),
     )
+}
+
+fn lex_from_graded(
+    source: &[reduction::Element<Integer>],
+    width: usize,
+    mixed: bool,
+    run: &Run,
+) -> Result<Option<Vec<Sparse<Integer>>>, PolynomialError> {
+    let limit = if mixed { 192 } else { fglm::DIMENSION_LIMIT };
+    if let Some(basis) = fglm::lex_basis_bounded(source, width, limit, run)? {
+        return Ok(Some(basis));
+    }
+    if !mixed {
+        return Ok(None);
+    }
+    // Use the same ideal's graded basis as generators when there is no
+    // small finite quotient. This also handles positive-dimensional ideals.
+    let lex = MonomialOrder::Lexicographic;
+    let generators: Vec<_> = source.iter().map(|g| g.polynomial.reordered(lex)).collect();
+    Ok(Some(
+        buchberger::reduced_lex_from_basis(&Integers { run }, width, &generators)?
+            .into_iter()
+            .map(|g| g.polynomial)
+            .collect(),
+    ))
 }
 
 /// Eliminate a low-degree variable first. A univariate constraint limits
@@ -327,6 +363,24 @@ fn low_degree_eliminator(inputs: &[Sparse<Integer>]) -> bool {
     // Leave sparse or low-degree problems on the direct path: there may
     // be little coefficient swell to offset the cost of two orders.
     (4..=16).contains(&univariate_degree) && mixed_degree >= univariate_degree / 2
+}
+
+/// Multiple multiaffine nonlinear generators can hide pure powers in
+/// their consequences. Use graded order to find those before lex grows.
+fn multilinear_system(inputs: &[Sparse<Integer>]) -> bool {
+    let mut nonlinear = 0;
+    for p in inputs {
+        let mut mixed = false;
+        for i in 0..p.len() {
+            let row = p.row(i);
+            if row[1..].iter().any(|&e| e > 1) {
+                return false;
+            }
+            mixed |= row[0] > 1;
+        }
+        nonlinear += usize::from(mixed);
+    }
+    nonlinear >= 2
 }
 
 /// Scheduling only: multiple nonlinear directions make direct lex more

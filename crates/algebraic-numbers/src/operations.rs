@@ -92,6 +92,29 @@ fn roots(
         }
         return Ok(Value::List(values));
     }
+    // With only one irreducible factor, all of its indices already name
+    // roots in the required order. Comparing or isolating the non-real
+    // roots is only necessary to merge factors or to produce evidence.
+    if !ctx.recording()
+        && let [(factor, multiplicity)] = factorization.factors.as_slice()
+    {
+        let count = if real_only {
+            cache::with_real(ctx, factor, <[_]>::len)?
+        } else {
+            factor.degree().unwrap_or(0)
+        };
+        cache::remember_irreducible(factor);
+        let function = root_function(ctx)?;
+        let lambda = lambda_of(ctx, factor)?;
+        let mut values = Vec::with_capacity(count * multiplicity);
+        for index in 0..count {
+            ctx.run().check()?;
+            let index = ctx.integer(Integer::from_i64(index as i64))?;
+            let root = Value::Expr(ctx.construct(function, &[lambda, index])?);
+            values.extend(std::iter::repeat_n(root, *multiplicity));
+        }
+        return Ok(Value::List(values));
+    }
     let ordered = ordered_roots(ctx, &factorization.factors)?;
     let function = root_function(ctx)?;
     let mut lambdas: Vec<Option<Expr>> = vec![None; factorization.factors.len()];
@@ -104,6 +127,7 @@ fn roots(
         let lambda = match lambdas[entry.factor] {
             Some(lambda) => lambda,
             None => {
+                cache::remember_irreducible(factor);
                 let lambda = lambda_of(ctx, factor)?;
                 lambdas[entry.factor] = Some(lambda);
                 lambda

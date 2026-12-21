@@ -17,7 +17,7 @@ def positive(value):
 
 def sized(name):
     # Gruntz's n is a case index, not input size.
-    return not name.startswith("limit_")
+    return name != "limit_gruntz"
 
 
 def under_cap(row):

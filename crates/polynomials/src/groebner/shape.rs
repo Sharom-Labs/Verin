@@ -10,7 +10,7 @@ use verin_execution::Run;
 use crate::PolynomialError;
 
 use super::coefficients::{Coefficients, Integers};
-use super::fglm::{Basis, NormalForms, Row};
+use super::fglm::{Basis, NormalForms};
 use super::sparse::Sparse;
 
 struct Column {
@@ -19,14 +19,6 @@ struct Column {
 }
 
 impl Column {
-    fn from_rationals(row: &Row, run: &Run) -> Result<Self, PolynomialError> {
-        let (numerators, denominator) = super::fglm::integral_row(row, run)?;
-        Ok(Self {
-            numerators,
-            denominator,
-        })
-    }
-
     fn primitive(mut self, run: &Run) -> Result<Self, PolynomialError> {
         let mut common = self.denominator.clone();
         for x in &self.numerators {
@@ -60,10 +52,13 @@ pub(super) fn basis(
             .checked_add(1)
             .ok_or(PolynomialError::ExponentOverflow)?;
         next[width - 1] += 1;
-        let Some(image) = forms.of(&next, 0)? else {
+        let Some((numerators, column_denominator)) = forms.integral(&next)? else {
             return Ok(None);
         };
-        let col = Column::from_rationals(&image, run)?;
+        let col = Column {
+            numerators,
+            denominator: column_denominator,
+        };
         let gcd = denominator.gcd(&col.denominator, run)?;
         denominator = quotient(&denominator, &gcd, run)?.multiply(&col.denominator, run)?;
         columns.push(col);
@@ -108,10 +103,13 @@ pub(super) fn basis(
         let mut variable = vec![0; width];
         variable[0] = 1;
         variable[i] = 1;
-        let Some(image) = forms.of(&variable, 0)? else {
+        let Some((numerators, denominator)) = forms.integral(&variable)? else {
             return Ok(None);
         };
-        powers.push(Column::from_rationals(&image, run)?);
+        powers.push(Column {
+            numerators,
+            denominator,
+        });
     }
     let Some(Solution {
         denominator,

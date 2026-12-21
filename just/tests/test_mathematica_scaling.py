@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from mathematica_scaling import fit, report, target
+from mathematica_scaling import fit, report, sized, target
 from mathematica_scaling_run import Budget, next_action, measure
 from bench_mathematica import side_summary
 from mathematica_numeric_scaling import contains_reference, main as run_numeric, measure as measure_numeric, witness
@@ -56,6 +56,19 @@ class Scaling(unittest.TestCase):
         rows = [point(10, .04, .03), point(20, .29), point(30, .96, .65)]
         self.assertEqual(next_action(rows, [10, 20, 30]), (20, 'reuse Mathematica timing for slope'))
 
+    def test_fits_use_nearby_sizes_even_when_small_pairs_already_exist(self):
+        rows = [point(4, 0.01, 0.02), point(8, 0.02, 0.03),
+                point(20, 0.5), point(30, 1.1, 0.8)]
+        self.assertEqual(next_action(rows, [4, 8, 20, 30], fill=True),
+                         (20, 'reuse Mathematica timing for slope'))
+
+    def test_fills_lower_rungs_without_retiming_a_checked_anchor(self):
+        rows = [point(30, 0.96, 0.65)]
+        self.assertEqual(next_action(rows, [10, 20, 30, 40], fill=True),
+                         (20, 'measure a lower size for slope'))
+        self.assertTrue(sized('limit_radical_sum'))
+        self.assertFalse(sized('limit_gruntz'))
+
     def test_capped_probe_is_not_used_as_a_timing_or_retried(self):
         capped = {'n': 144, 'mathematica_error': 'kernel timeout'}
         n, reason = target([point(96, 0.3), capped], [64, 96, 144, 216])
@@ -77,7 +90,7 @@ class Scaling(unittest.TestCase):
 
     def test_budget_bounds_each_call_and_excludes_queue_time(self):
         with (patch('mathematica_scaling_run.kernel.measurement', return_value=nullcontext()),
-              patch('mathematica_scaling_run.time.monotonic', side_effect=[100, 107, 200, 205])):
+              patch('mathematica_scaling_run.time.monotonic', side_effect=[100, 100, 107, 200, 200, 205])):
             b = Budget(12, 8)
             with b.sample() as deadline:
                 self.assertEqual(deadline, 110)
@@ -85,6 +98,16 @@ class Scaling(unittest.TestCase):
                 self.assertEqual(deadline, 205)
             with b.sample() as deadline:
                 self.assertIsNone(deadline)
+            self.assertEqual(b.used, 12)
+
+    def test_two_sides_of_a_pair_get_separate_caps_without_unlocking(self):
+        with (patch('mathematica_scaling_run.kernel.measurement', return_value=nullcontext()) as lock,
+              patch('mathematica_scaling_run.time.monotonic', side_effect=[100, 100, 106, 112])):
+            b = Budget(14, 8, allow_gates=True)
+            with b.group() as deadline:
+                self.assertEqual(deadline(), (110, True))
+                self.assertEqual(deadline(), (114, False))
+            lock.assert_called_once_with(8, allow_gates=True)
             self.assertEqual(b.used, 12)
 
     def test_verin_timeout_keeps_the_mathematica_point(self):

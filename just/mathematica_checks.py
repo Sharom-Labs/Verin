@@ -91,6 +91,32 @@ def _finite_set(result: str) -> str:
     raise ValueError("not a complete finite solution set")
 
 
+def _complete_solution_graph(item, listed):
+    """An exact check without converting or ordering individual algebraic roots."""
+    parameter, polynomial, lift = item["solution_graph"]
+    return f"""
+Clear[verinIndexedRoot, verinGraphRoot];
+{{v, q, lift}} = {{{parameter}, {polynomial}, {lift}}};
+w = First[DeleteCases[vs, v]];
+inputs = Subtract @@@ eqs;
+graph = {{q, w - lift}};
+(* Check that the graph presents exactly the original ideal and that
+   every index denotes a distinct point. *)
+conform = GroebnerBasis[inputs, {{w, v}}] === GroebnerBasis[graph, {{w, v}}] &&
+  Exponent[PolynomialGCD[q, D[q, v]], v] === 0;
+verinIndexedRoot[p_, i_Integer] := If[
+  Expand[(p /. verinRootVariable -> v) - q] === 0,
+  verinGraphRoot[i], Throw[$Failed, verinGraphFailure]];
+cs = Catch[ToExpression[{_quote(listed)}], verinGraphFailure];
+indices = Range[0, Exponent[q, v] - 1];
+expected = Table[{{x, y}} /. {{v -> verinGraphRoot[i], w -> (lift /. v -> verinGraphRoot[i])}},
+                 {{i, indices}}];
+expected = Map[Expand, expected, {{2}}];
+ok = conform && ListQ[cs] && Sort[Map[Expand, cs, {{2}}]] === Sort[expected];
+detail = If[ok, "exact complete indexed solution graph", "not the expected full indexed solution graph"];
+"""
+
+
 def stored_check(kind, item, verin):
     """Return setup and an exact witness for cases with a stored timing."""
     if kind == "matrix_algebraic_spectrum" and "root_fibre_witness" in item:
@@ -104,6 +130,10 @@ def stored_check(kind, item, verin):
             f'cs = First[ToExpression[{_quote(values)}]]; '
             'ok = ListQ[cs] && Sort[cs] === Sort[expected]; '
             'detail = If[ok, "exact full root fibres agree", "roots or multiplicities differ"];')
+    if kind == "solutions" and "solution_graph" in item:
+        listed = _solution_code(verin["result"])
+        if "verinIndexedRoot[" in listed:
+            return item["setup"], _complete_solution_graph(item, listed)
     proof = independent_check(kind, item, verin)
     return (item["setup"], proof) if proof is not None else None
 
@@ -139,7 +169,18 @@ def check_code(kind: str, item: dict, verin: dict) -> str:
                     f"detail = If[ok, \"equal at the point\", \"differs at the point\"];")
         if kind == "solutions":
             listed = _solution_code(verin["result"])
-            root_order = _VERIN_ROOT_ORDER if "verinIndexedRoot[" in listed else ""
+            indexed = "verinIndexedRoot[" in listed
+            if indexed and "solution_graph" in item:
+                # The graph witness proves the returned set independently.
+                # A newly timed Solve must also have produced a finite answer
+                # with the expected number of fully specified tuples.
+                return _complete_solution_graph(item, listed) + """
+ms = If[ListQ[r], (vs /. # &) /@ r, $Failed];
+reference = ListQ[ms] && Length[ms] === Length[expected] &&
+  AllTrue[ms, VectorQ[#, NumericQ] && Length[#] === Length[vs] &];
+If[!TrueQ[reference], ok = False; detail = "Mathematica did not return the expected finite cardinality"];
+"""
+            root_order = _VERIN_ROOT_ORDER if indexed else ""
             return (root_order + f"cs = Catch[ToExpression[{_quote(listed)}], verinRootOrderFailure]; "
                     "ms = (vs /. # &) /@ r; "
                     "ok = ListQ[cs] && ListQ[ms] && Dimensions[cs] === Dimensions[ms] && "

@@ -37,6 +37,23 @@ pub(crate) fn reduced_basis<R: Coefficients>(
     )
 }
 
+/// Sugar-first lex reduction when converting a previously computed basis.
+pub(super) fn reduced_lex_from_basis<R: Coefficients>(
+    ring: &R,
+    width: usize,
+    basis: &[Sparse<R::Value>],
+) -> Result<Vec<Element<R::Value>>, PolynomialError> {
+    Ok(attempt::<R, false>(
+        ring,
+        MonomialOrder::Lexicographic,
+        width,
+        basis,
+        false,
+        true,
+    )?
+    .expect("unlimited computation never retries"))
+}
+
 fn attempt<R: Coefficients, const CHECK_GROWTH: bool>(
     ring: &R,
     order: MonomialOrder,
