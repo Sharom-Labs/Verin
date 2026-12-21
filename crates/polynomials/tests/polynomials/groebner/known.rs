@@ -470,7 +470,7 @@ fn assert_same_ideal(
     }
     let lex: Vec<_> = lex.iter().map(to_rational).collect();
     for f in inputs {
-        let (_, remainder) = to_rational(f).divide_by_list(&lex, &run).unwrap();
+        let (_, remainder) = to_rational(f).reduce(&lex, &run).unwrap();
         assert!(remainder.is_zero());
     }
 }
