@@ -105,8 +105,17 @@ class CorpusTests(unittest.TestCase):
         self.assertEqual(request['variables'], ['vc78', 'vc79', 'vc7a'])
         self.assertEqual(request['symbol_domains'], dict.fromkeys(request['variables'], 'Reals'))
 
+    def test_solve_preserves_restrictions_alongside_vector_equalities(self):
+        request = translate(candidate('Solve[2*{x,y}=={4,6} && x>0 && Element[y,Integers], {x,y}]'))
+        self.assertEqual(request['expressions'], ['((2*vc78)-4)', '((2*vc79)-6)'])
+        self.assertEqual(request['restrictions'], ['(vc78 > 0)', '(vc79 ∈ Integers)'])
+        self.assertEqual(request['symbol_domains'], {'vc78': 'Reals'})
+        # The ordered value is real, not necessarily the symbol it depends on.
+        complex_request = translate(candidate('Solve[x^2==-1 && x^2<0,x]'))
+        self.assertNotIn('symbol_domains', complex_request)
+
     def test_solve_does_not_drop_branches_or_pair_unequal_shapes(self):
-        for source in ('Solve[x==1 || x==2,x]', 'Solve[{x==1,x>0},x]',
+        for source in ('Solve[x==1 || x==2,x]', 'Solve[{x==1,x>0 || x<0},x]',
                        'Solve[{x,y}=={1},{x,y}]', 'Solve[{x}==1,x]'):
             with self.subTest(source=source), self.assertRaises(UnsupportedOperation):
                 translate(candidate(source))

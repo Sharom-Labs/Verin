@@ -541,10 +541,21 @@ fn run_request(
         }
         "solve" => {
             let zero = ctx.integer(Integer::from_i64(0))?;
-            let parts = expressions
+            let mut parts = expressions
                 .iter()
                 .map(|&e| ctx.construct_builtin(BuiltinFunction::Equal, &[e, zero]))
                 .collect::<Result<Vec<_>, _>>()?;
+            if let Some(restrictions) = request.get("restrictions") {
+                let restrictions = restrictions
+                    .as_array()
+                    .ok_or_else(|| invalid("restrictions must be an array of predicates"))?;
+                for predicate in restrictions {
+                    let text = predicate
+                        .as_str()
+                        .ok_or_else(|| invalid("a restriction must be a predicate in text form"))?;
+                    parts.push(parse(ctx, text)?);
+                }
+            }
             let system = ctx.construct_builtin(BuiltinFunction::And, &parts)?;
             measure!(|| one(ctx.solve(system, &variables, SolveOptions::default())?))
         }

@@ -82,6 +82,7 @@ def matrix_rows(node, *, allow_vector=False, element=scalar):
 
 RELATION = dict(zip('Equal Unequal Less Greater LessEqual GreaterEqual Element'.split(),
                     ('==', '!=', '<', '>', '<=', '>=', '∈')))
+SOLVE_RESTRICTIONS = (set(RELATION) | set(RELATION.values())) - {'Equal', '=='} | {'True', 'False'}
 
 
 def is_condition(node):
@@ -135,19 +136,29 @@ def _equation_side(node, scalar):
     return scalar(node)
 
 
-def _equation_differences(node, scalar):
-    """Turn a conjunction of scalar or vector equalities into scalar residuals."""
+def _solve_clauses(node, scalar, ordered):
+    """Yield (is_equation, residual or predicate) for the full conjunction."""
     if node.name in {'List', 'And', '&&'} and node.args:
         for child in node.args:
-            yield from _equation_differences(child, scalar)
+            yield from _solve_clauses(child, scalar, ordered)
         return
-    if node.name not in {'==', 'Equal'} or len(node.args) != 2:
-        raise UnsupportedOperation('requires a conjunction of explicit equations')
+    if node.name not in {'==', 'Equal'}:
+        if node.name in SOLVE_RESTRICTIONS:
+            if RELATION.get(node.name, node.name) in {'<', '<=', '>', '>='}:
+                # An ordered bare symbol must be real. A real expression such
+                # as x^2, on the other hand, need not have real inputs.
+                ordered.update(symbol(arg) for arg in node.args
+                               if arg.kind == 'symbol' and arg.name not in WOLFRAM_CONSTANTS)
+            yield False, condition(node, scalar)
+            return
+        raise UnsupportedOperation('requires a conjunction of explicit equations or restrictions')
+    if len(node.args) != 2:
+        raise UnsupportedOperation('requires two sides to an equation')
     left, right = (_equation_side(arg, scalar) for arg in node.args)
     if isinstance(left, str) and isinstance(right, str):
-        yield f'({left}-{right})'
+        yield True, f'({left}-{right})'
     elif isinstance(left, tuple) and isinstance(right, tuple) and len(left) == len(right):
-        yield from (f'({a}-{b})' for a, b in zip(left, right))
+        yield from ((True, f'({a}-{b})') for a, b in zip(left, right))
     else:
         raise UnsupportedOperation('vector equations require two vectors of the same length')
 
@@ -286,10 +297,19 @@ def translate_call(expr, scalar):
         variables = list_args(variables) if variables.name == 'List' else (variables,)
         if not variables:
             raise UnsupportedOperation('requires explicit variables')
-        differences = list(_equation_differences(eqs, scalar))
-        request.update(operation='solve', expressions=differences, variables=list(map(symbol, variables)))
+        equations, restrictions = [], []
+        ordered = set()
+        for equality, clause in _solve_clauses(eqs, scalar, ordered):
+            (equations if equality else restrictions).append(clause)
+        request.update(operation='solve', expressions=equations, variables=list(map(symbol, variables)))
+        if restrictions:
+            request['restrictions'] = restrictions
         if len(args) == 3 and args[2].name != 'Complexes':
             request['symbol_domains'] = dict.fromkeys(request['variables'], args[2].name)
+        elif ordered:
+            domains = {var: 'Reals' for var in request['variables'] if var in ordered}
+            if domains:
+                request['symbol_domains'] = domains
     elif head == 'Series' and len(args) == 2:
         spec = list_args(args[1])
         if len(spec) != 3 or spec[2].kind != 'integer':
