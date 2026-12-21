@@ -115,6 +115,24 @@ def common_directory() -> Path:
     return Path(git("rev-parse", "--path-format=absolute", "--git-common-dir"))
 
 
+def snapshot_baselines(directory: Path) -> dict[str, bytes]:
+    """The JSON files of `directory`, by name."""
+    if not directory.is_dir():
+        return {}
+    return {p.name: p.read_bytes() for p in directory.glob("*.json")}
+
+
+def restore_baselines(directory: Path, kept: dict[str, bytes]) -> None:
+    """Put `directory`'s JSON files back to `kept`, removing files added since."""
+    if directory.is_dir():
+        for p in directory.glob("*.json"):
+            if p.name not in kept:
+                p.unlink()
+    for name, data in kept.items():
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / name).write_bytes(data)
+
+
 def history_path() -> Path:
     return common_directory() / "cedar-gate-history" / f"{machine_key()}.jsonl"
 
@@ -619,6 +637,11 @@ def gate_steps(
     environ = environment(arguments.jobs)
     common = common_directory()
     onto = landing["branch"] if landing else None
+    # A landing on main updates the test baselines as its tests pass. Keep a copy so a
+    # gate that does not land leaves them as they were: otherwise a failed gate's
+    # samples become the next gate's reference and flag regressions nobody made.
+    baselines = common_directory() / "cedar-test-baselines"
+    kept = snapshot_baselines(baselines) if onto == "main" else None
     lean_lock = contextlib.ExitStack()
     for name, command, directory in [] if failed else steps(
         arguments.jobs, arguments.lean_build, report, onto, arguments.restart_baselines,
@@ -682,6 +705,8 @@ def gate_steps(
         failed, output = "lean-build", "lean/ changed, but no Lean build and audit ran in this gate"
     gated = git("rev-parse", "HEAD")
     landed = failed is None and landing is not None and land(landing)
+    if kept is not None and not landed:
+        restore_baselines(baselines, kept)
     gate = {
         "date": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "commit": gated[:10],
