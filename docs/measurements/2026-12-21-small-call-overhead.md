@@ -316,5 +316,7 @@ from those phase costs.
 In 61 interleaved fresh-process pairs, median import fell by roughly
 1,000 instructions out of 178 million; first workspace creation fell
 from 21,354 to 21,144 and the first scoped symbol from 739,752 to 724,311.
-Peak RSS was unchanged. The C context probe was within two instructions
-per lifetime (2,321 versus 2,322, rounded).
+Peak RSS was unchanged. In a separate control with 21 interleaved
+rounds, median C context creation and teardown retired 2,323.3
+instructions at the repair baseline, 2,323.1 at `200683e3`, and 2,322.4
+with the native descriptors.

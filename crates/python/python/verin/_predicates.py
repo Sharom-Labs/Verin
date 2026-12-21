@@ -85,4 +85,3 @@ class _BoundWithLazy:
         if not args and not kwargs:
             return eager(self._instance)
         return eager(self._instance, *args, **kwargs)
-
