@@ -16,8 +16,9 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = b"extract-fingerprint-2"
-DRIVER_FILES = ("just/extract_model.py", "just/extract_cache.py", "just/lean_environment.py")
+VERSION = b"extract-fingerprint-3"
+DRIVER_FILES = ("just/extract_model.py", "just/extract_cache.py", "just/extract_leaves.py",
+                "just/lean_environment.py")
 KEPT = 50  # passing fingerprints kept per step
 
 # Step name: (extracted package, script, committed output).
@@ -39,6 +40,32 @@ EXTRACTIONS = {
         "verin-checking", "just/extract_checking.py", "lean/Verin/Extracted/Checking/Gaussian.lean"
     ),
 }
+# Model imports made by the linkers (including transitive imports).
+MODEL_DEPS = {
+    "extract-elementary": ("extract-arithmetic",),
+    "extract-polynomials": ("extract-arithmetic",),
+    "extract-checking": ("extract-arithmetic", "extract-polynomials"),
+}
+
+
+def core_manifest(step: str) -> Path:
+    return Path("lean/Verin/Extracted") / f"{step.removeprefix('extract-')}-core.txt"
+
+
+def leaf_paths(step: str) -> list[Path]:
+    directory = Path(EXTRACTIONS[step][2]).parent / "Leaves"
+    return sorted(path.relative_to(ROOT) for path in (ROOT / directory).rglob("*.lean"))
+
+
+def upstream_leaves(step: str) -> list[Path]:
+    return [path for dep in MODEL_DEPS.get(step, ()) for path in leaf_paths(dep)]
+
+
+def extraction_files(step: str):
+    _, script, output = EXTRACTIONS[step]
+    return (*DRIVER_FILES, script, output, core_manifest(step), *leaf_paths(step), *upstream_leaves(step))
+
+
 CONFIGURATION = ("Cargo.toml", "Cargo.lock", "rust-toolchain", "rust-toolchain.toml")
 CARGO_CONFIG = ("config", "config.toml")
 COMPILER_VARIABLES = (
@@ -145,7 +172,7 @@ class Fingerprints:
     def of(self, step: str) -> str | None:
         if self.shared is None or step not in EXTRACTIONS:
             return None
-        package, script, output = EXTRACTIONS[step]
+        package, _, _ = EXTRACTIONS[step]
         directories = self._crate_directories(package)
         if directories is None:
             return None
@@ -161,7 +188,8 @@ class Fingerprints:
                 for name in CARGO_CONFIG:
                     config = directory / ".cargo" / name
                     _add_config(digest, str(config.relative_to(ROOT)).encode(), config)
-            for name in sorted(set(listed.split(b"\0")) - {b""}) + [name.encode() for name in (*DRIVER_FILES, script, output)]:
+            generated = [os.fsencode(path) for path in extraction_files(step)]
+            for name in sorted(set(listed.split(b"\0")) - {b""}) + generated:
                 file = ROOT / os.fsdecode(name)
                 _add(digest, name, file.read_bytes())
             return digest.hexdigest()
@@ -208,7 +236,6 @@ def normalize_llbc(llbc: Path) -> bool:
 def llbc_fingerprint(step: str, llbc: Path) -> str | None:
     """Fingerprint the translation and the exact output it must match."""
     try:
-        _, script, output = EXTRACTIONS[step]
         aeneas, charon = (shutil.which(name) for name in ("aeneas", "charon"))
         if aeneas is None or charon is None:
             return None
@@ -221,8 +248,8 @@ def llbc_fingerprint(step: str, llbc: Path) -> str | None:
             _add(digest, tool.name.encode(), tool.read_bytes())
         for name in ("OCAMLRUNPARAM", "CAMLRUNPARAM", "DYLD_LIBRARY_PATH", "LD_LIBRARY_PATH"):
             _add(digest, name.encode(), os.environ.get(name, "").encode())
-        for name in (*DRIVER_FILES, script, output):
-            _add(digest, name.encode(), (ROOT / name).read_bytes())
+        for path in extraction_files(step):
+            _add(digest, os.fsencode(path), (ROOT / path).read_bytes())
         return digest.hexdigest()
     except OSError:
         return None
