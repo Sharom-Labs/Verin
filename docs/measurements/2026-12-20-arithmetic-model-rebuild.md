@@ -6,7 +6,8 @@ comments. Charon and Aeneas still receive spans for diagnostics; the
 normalization is at the final Lean output boundary. Additions and
 changes to actual Lean declarations still make `--check` fail until the
 model is regenerated. A blank-line insertion in the Rust arithmetic
-source produced byte-identical Lean output through the real extractor.
+source at `crates/arithmetic/src/integer/arithmetic.rs` produced
+byte-identical Lean output through the real extractor.
 
 ## Split by dependency, not by declaration count
 
@@ -34,5 +35,12 @@ then disabled Lake artifact caching for the warm incremental probes.
 
 All 409 existing `Verin.Verified` `.olean` files were byte-identical
 after the leaf build. This tests the direction of the dependency, not
-just whether the cache already had the artefacts. The leaf is a tested
-split design, not a change to the production extractor's output layout.
+just whether the cache already had the artifacts. In the monolithic
+control, putting the same declaration into `Model.lean` rebuilt the
+other extracted arithmetic consumers and unrelated proof modules,
+including integer, limb, and schoolbook arithmetic proofs. We stopped
+that control once recompilation was observed, so there is no full
+monolithic rebuild time to compare.
+
+The leaf is a tested split design, not a change to the production
+extractor's output layout.
