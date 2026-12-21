@@ -91,3 +91,27 @@ The fits use the three checked rungs from 100 to 10,000 digits. At 100 and 1,000
 Five more interleaved cold trials per release at 10,000 digits reproduced every instruction reduction and passed all 70 independent enclosure checks. Local median elapsed times fell from 373 → 188 ms for complex power, 143 → 116 ms for complex arcsine, 85 → 40 ms for algebraic exp and 82 → 69 ms for algebraic sine. These medians are a same-machine A/B under shared load, not a new comparison of wall time against Mathematica.
 
 To repeat the pairing, build `sweep` for each revision, use the original baseline store as `--reference-store` for the before pass, then use that pass's store as `--reference-store` for the after pass, with `--only` for each family in the table. The local stores and independent JSONL checks are under `target/precision-followup/`, not committed.
+
+## Residual instruction ratios
+
+The next comparison starts at `25ece896`. Rank families by **Verin / Mathematica retired instructions at their highest checked rung**, rather than by the absolute instruction gap. Both Verin releases were checked independently at all 84 supported points in the 50–10,000-digit sweep (mpmath at 45 additional digits for scalars; exact rational elimination for matrices). The Mathematica 15.0.0 timings are the stored observations of the identical expressions from the original and follow-up passes. The newest stored timing is used when both have one. General gamma and Bessel J still decline, and there is no 10,000-digit Mathematica timing for algebraic arctangent.
+
+| Family | Digits | Before, M instr. | After, M instr. | Mathematica, M instr. | Before ratio | After ratio |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `euler_number` | 10000 | 23.09 | 16.09 | 2.47 | 9.35× | 6.51× |
+| `pi` | 10000 | 37.11 | 32.72 | 5.43 | 6.83× | 6.02× |
+| `sin_algebraic` | 10000 | 230.17 | 230.81 | 36.14 | 6.37× | 6.39× |
+| `log_two` | 10000 | 85.12 | 80.98 | 16.61 | 5.12× | 4.88× |
+| `gamma_half` | 10000 | 42.81 | 38.22 | 11.67 | 3.67× | 3.27× |
+| `sqrt_complex` | 10000 | 13.00 | 13.04 | 3.89 | 3.34× | 3.35× |
+| `exp_algebraic` | 10000 | 130.18 | 127.58 | 42.48 | 3.06× | 3.00× |
+| `linear_solve` | 10000 | 6.90 | 6.96 | 2.30 | 3.00× | 3.03× |
+| `power_complex` | 10000 | 567.62 | 563.68 | 222.60 | 2.55× | 2.53× |
+| `asin_complex` | 10000 | 480.22 | 475.20 | 199.20 | 2.41× | 2.39× |
+| `log_complex` | 10000 | 232.06 | 227.57 | 130.11 | 1.78× | 1.75× |
+| `cube_root` | 10000 | 11.06 | 10.90 | 7.40 | 1.49× | 1.47× |
+| `log_algebraic` | 10000 | 136.79 | 134.92 | 92.05 | 1.49× | 1.47× |
+| `atan_complex` | 10000 | 261.43 | 252.74 | 190.50 | 1.37× | 1.33× |
+| `atan_algebraic` | 1000 | 5.93 | 6.01 | 4.88 | 1.21× | 1.23× |
+
+The retained changes split the factorial series without multiplying an outgoing numerator of one, bound the omitted Chudnovsky tail using the linear weight only once, and reuse geometric powers across equal-sized subtrees of reciprocal odd series. The fixed-grid quotient estimate uses the exact wide multiplier already shared by the series. These are general kernel changes, not expression-specific dispatch. Five interleaved checked pairs per family at 10,000 digits confirmed instruction reductions of **30.1%** for Euler’s number, **12.4%** for π, **10.8%** for half-integer gamma, and **5.2%** for `log(2)`. Sine and algebraic arctangent were flat in those repeats; do not infer a gain for the other families from single small differences. The remaining gaps are real: arguments using full-width circular reduction, inverse refinement, reciprocal-root variants, and a lower modular-solve crossover were tried, but the tested variants did not give a clear enough improvement to retain.

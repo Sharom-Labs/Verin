@@ -206,4 +206,7 @@ assembled from stored observations.
 For precision rather than input-size scaling, see the [fixed-precision
 comparison](../measurements/2026-12-20-numeric-precision-scaling.md). It
 uses the same cap, anchor and fits, but only uses the four prescribed
-decimal precisions and does not interpolate to extra rungs.
+decimal precisions and does not interpolate to extra rungs. The [high-precision
+matrix pass](../measurements/2026-12-21-numeric-matrix-scaling.md) instead
+fixes the decimal precision and interpolates matrix dimensions for the
+determinant, solve, and eigenvalue workloads.
