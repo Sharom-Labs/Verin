@@ -94,7 +94,7 @@ pub(crate) fn pi(scale: u64, run: &Run) -> Result<Integer> {
     }
     PI.get(scale, run, |scale, run| {
         if scale >= fast_constants::THRESHOLD {
-            fast_constants::pi(scale, run)
+            super::chudnovsky::pi(scale, run)
         } else {
             compute_pi(scale, run)
         }
