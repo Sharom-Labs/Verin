@@ -121,9 +121,13 @@ reached a simplification call.
   integration residuals, up to 292 held nodes, now reduce to one-node zero
   values. The Euler-coordinate proof keeps the inverses' nonzero
   conditions, including the pole at the origin in the guarded regression.
+  For the fifth-order pole, checking the transported domain instead of
+  factoring its Laurent polynomial reduced the same Verin workload from
+  116 ms to 0.14 ms (12 measurements per build). At `x = -2/3`, Mathematica's
+  unguarded zero extends the domain, so it is not an eligible timing rival.
   Other rational integration residuals still have large unclosed gaps.
 - Three new paired samples confirmed the closed nested-radical result in
-  both modes. Search took **1.60 ms** at the median, versus **250 ms** for
+  both modes. Search took **1.07 ms** at the median, versus **220 ms** for
   `FullSimplify` on that rerun, with seven held nodes on each side. These
   are local wall measurements; the earlier 2.868 s Verin result was a
   one-shot discovery measurement, not a median.
@@ -133,6 +137,13 @@ admissible probe set as inconclusive. It checks closed matrix values using
 exact algebraic comparisons entry by entry if symbolic equality times out.
 Re-ranking a saved result never retains old timing annotations after an
 updated audit disqualifies it.
+
+The original 86-case fixture also retained all 172 checked outputs. Four
+sub-millisecond time losses against the stored Mathematica samples were
+flagged on the shared machine. In a separate alternating old/new Verin run
+on those four pairings, instruction counts changed by less than 1.4% in
+either direction, while wall medians moved in both directions. Neither
+run establishes a blanket no-wall-loss claim on this revision.
 
 Capture and replay JSONL, ranks, and rechecks are local under
 `target/clock-gaps/`; the large machine-generated corpus is not checked in.
