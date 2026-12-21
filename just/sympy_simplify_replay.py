@@ -261,7 +261,7 @@ def challenge(row):
 
 
 AUDIT = r'''
-Clear[suiteEqual, suiteProbe, suiteAudit, suiteSize, suiteDefined];
+Clear[suiteEqual, suiteProbe, suiteAudit, suiteSize, suiteDefined, suiteFinite];
 (* Count the held result. Releasing it before measuring would credit the
    candidate with any transformations the Wolfram evaluator does for free. *)
 suiteSize[HoldComplete[Rational[_Integer, _Integer] | Times[_Integer, Power[_Integer, -1]]]] := 1;
@@ -284,6 +284,7 @@ suiteDefined[h_] := !FreeQ[h, _Piecewise] || (
 suiteEqual[a_, b_, assumptions_] := TrueQ[a === b] ||
     TrueQ[TimeConstrained[Quiet[FullSimplify[a == b, Assumptions -> assumptions,
         TimeConstraint -> 0.2]], 0.5, False]];
+suiteFinite[v_] := comparisonFinite[v] || BooleanQ[v] || MatrixQ[v, comparisonFinite];
 suiteProbe[source_, candidate_, guards_, point_] := Module[{a, b, g},
     a = If[suiteDefined[source /. point], Quiet[ReleaseHold[source /. point]], Undefined];
     b = If[suiteDefined[candidate /. point], Quiet[ReleaseHold[candidate /. point]], Undefined];
@@ -293,8 +294,10 @@ suiteProbe[source_, candidate_, guards_, point_] := Module[{a, b, g},
           (MatrixQ[a, NumericQ] && MatrixQ[b, NumericQ] &&
              (Dimensions[a] =!= Dimensions[b] || AnyTrue[Transpose[{Flatten[a], Flatten[b]}],
                 comparisonWitness[#[[1]], #[[2]]] &]))) && AllTrue[g, TrueQ], "wrong-value",
-        comparisonFinite[a] && (comparisonUndefined[b] || MemberQ[g, False]), "lost-domain",
-        comparisonUndefined[a] && comparisonFinite[b] && AllTrue[g, TrueQ], "extended-domain",
+        suiteFinite[a] && (comparisonUndefined[b] || MemberQ[g, False]), "lost-domain",
+        comparisonUndefined[a] && suiteFinite[b] && AllTrue[g, TrueQ], "extended-domain",
+        (suiteFinite[a] || suiteFinite[b]) && !AllTrue[g, MatchQ[#, True | False] &], "unverified-guard",
+        suiteFinite[a] && suiteFinite[b] && AllTrue[g, TrueQ], "defined-pair",
         True, "no-witness"]];
 suiteAudit[source_, candidate_, guards_, assumptions_, points_] := Module[{bindings, evidence, a, b},
     If[points === {}, Return[<|"status" -> "unverified", "probes" -> 0|>]];
@@ -306,7 +309,8 @@ suiteAudit[source_, candidate_, guards_, assumptions_, points_] := Module[{bindi
         MemberQ[evidence, "wrong-value"], "wrong-value",
         MemberQ[evidence, "lost-domain"], "lost-domain",
         MemberQ[evidence, "extended-domain"], "extended-domain",
-        suiteEqual[a, b, assumptions], "value-equal",
+        MemberQ[evidence, "unverified-guard"], "unverified-guard",
+        MemberQ[evidence, "defined-pair"] && suiteEqual[a, b, assumptions], "value-equal",
         True, "unverified"],
       "probes" -> Length[points], "size" -> suiteSize[candidate]|>];
 '''
