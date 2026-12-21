@@ -90,23 +90,34 @@ pub(super) fn split(
         None => basis(&polynomial, run)?,
     };
     let mut parts = vec![polynomial];
+    let mut settled = Vec::new();
     // The constant basis vector never separates two factors.
     for separator in &fixed[1..] {
         run.check()?;
-        for value in 0..field.value() {
+        settled.clear();
+        settled.resize(parts.len(), false);
+        // The separator is constant in the prime field on each irreducible
+        // component. After testing all but the last value, the remaining
+        // components of any unsplit part must all have that final value.
+        for value in 0..field.value() - 1 {
             run.check()?;
             let difference = separator.subtract(&ModularPolynomial::constant(field, value))?;
-            // Newly separated parts already have constant residue `value`.
             for index in 0..parts.len() {
                 run.check()?;
-                if parts[index].degree() == Some(1) {
+                if settled[index] || parts[index].degree() == Some(1) {
                     continue;
                 }
                 let divisor = parts[index].gcd_only(&difference, run)?;
-                if divisor.degree() != Some(0) && divisor.degree() != parts[index].degree() {
+                if divisor.degree() == parts[index].degree() {
+                    settled[index] = true;
+                } else if divisor.degree() != Some(0) {
                     let other = parts[index].divide_exact(&divisor, run)?;
+                    // The divisor already has constant residue `value`. Only
+                    // its complementary factor can split at a later value.
                     parts[index] = divisor;
+                    settled[index] = true;
                     parts.push(other);
+                    settled.push(false);
                     if parts.len() == fixed.len() {
                         return Ok(parts);
                     }
