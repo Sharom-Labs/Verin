@@ -416,7 +416,7 @@ for family, ceiling in {
     "overhead_cancel": 1_000_000,
     "factor_swinnerton_dyer": 8,
     "solve_katsura": 6,
-    "solve_circles": 9,
+    "solve_circles": 14,
     "determinant_symbolic": 12,
     "groebner_cyclic": 8,
     "expand_sparse": 24,
