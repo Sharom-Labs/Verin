@@ -181,16 +181,24 @@ just bench-mathematica scaling-pass --store target/scaling.json
 just bench-mathematica scaling-report --store target/scaling.json
 ```
 
-The pass reuses observations in 0.75–1.5 s and probes missing sizes using
-bounded ladders, shortening the next step when a local fit predicts the
-one-second crossing. The first observation above the band is reported
-as off target rather than repeated. New calls use one sample, with a
-10-second limit on each engine, and reuse stored Mathematica timings even
-when the exact answer has to be recomputed to check a new Verin result.
-The report records if Verin reaches the 10-second limit (over 10× the
-nominal one-second target). Queue waits and build time are not charged to
-the single one-hour measurement budget; time under the sample lock,
-including setup and checking, is charged. Results and family status are
-saved incrementally. Use `--resume` with the same store to continue under
-the original budget. Note revision differences when interpreting stored
-fits assembled from separate runs.
+The pass prefers stored observations in 0.75–1.5 s and probes missing
+sizes on bounded ladders. It shortens a step when a local fit predicts
+the one-second point, interpolates between times on either side of the
+band, and searches below a timed-out upper size. If the band cannot be
+reached, the report marks the closest observed point as off target.
+
+New measurements use one sample and a 10-second deadline per engine
+invocation. A Verin timeout is a censored process observation: parsing
+and rendering also count against its deadline, but are not included in
+its reported operation time. The pass reuses stored Mathematica timings
+even if it needs a fresh, unmeasured answer to check Verin. If there are
+fewer than three checked sizes for a fit, it can pair further stored
+Mathematica sizes. Historical times beyond 10 seconds are not fit points.
+
+Queue waits, input generation outside the sample lock, and builds do not
+count against the one-hour budget. Time under the sample lock, including
+kernel startup and checking, counts. The pass saves its observations and
+status incrementally. To continue on the original budget, use `--resume`
+with the same store. `--executable PATH --revision COMMIT` pins a separate
+release executable. Note revision differences when interpreting fits
+assembled from stored observations.
