@@ -72,3 +72,27 @@ fn expanded_geometric_sum_preserves_cancelled_denominator_guard() {
     assert_eq!(after(&expanded, factor), expected);
     assert!(expected.contains("x + 1 ≠ 0"));
 }
+
+#[test]
+fn factoring_a_zero_polynomial_in_logarithms_keeps_their_domain() {
+    use verin_kernel::{ErrorKind, NodeView};
+    with_checked_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        let input = parse(ctx, "(1+log(x))*x-x-x*log(x)");
+        let value = ctx.force(factor(ctx, input)?)?;
+        let NodeView::Guarded { value: body, .. } = ctx.view(value)? else {
+            panic!(
+                "factoring lost the logarithm's domain: {}",
+                text(ctx, value)
+            );
+        };
+        assert_eq!(body, parse(ctx, "0"));
+        let at = |point| verin_rewriting::substitute(ctx, value, &[(x, parse(ctx, point))]);
+        assert_eq!(at("2")?, parse(ctx, "0"));
+        assert!(matches!(
+            at("0").unwrap_err().kind,
+            ErrorKind::Undefined { .. }
+        ));
+        Ok(())
+    });
+}
