@@ -10,6 +10,8 @@ mod operators;
 mod order;
 mod pending;
 mod piecewise;
+mod polynomial_products;
+pub use polynomial_products::ComplexProducts;
 mod unit_products;
 pub use unit_products::UnitProducts;
 
