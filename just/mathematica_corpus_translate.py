@@ -110,6 +110,48 @@ def condition(node, scalar=scalar):
     raise UnsupportedOperation('unsupported assumption form')
 
 
+def _equation_side(node, scalar):
+    """Lower scalar expressions and explicit, flat vector arithmetic."""
+    if node.kind == 'call' and node.name == 'List':
+        if not node.args:
+            raise UnsupportedOperation('vector equations require nonempty vectors')
+        return tuple(map(scalar, node.args))
+    if node.kind == 'prefix':
+        value = _equation_side(node.args[0], scalar)
+        return f'(-{value})' if isinstance(value, str) else tuple(f'(-{item})' for item in value)
+    if node.kind == 'infix' and node.name in '+-*/':
+        left, right = (_equation_side(arg, scalar) for arg in node.args)
+        op = node.name
+        left_scalar, right_scalar = isinstance(left, str), isinstance(right, str)
+        if left_scalar and right_scalar:
+            return f'({left}{op}{right})'
+        if op in '+-' and not left_scalar and not right_scalar and len(left) == len(right):
+            return tuple(f'({a}{op}{b})' for a, b in zip(left, right))
+        if op == '*' and left_scalar:
+            return tuple(f'({left}*{b})' for b in right)
+        if op in '*/' and right_scalar:
+            return tuple(f'({a}{op}{right})' for a in left)
+        raise UnsupportedOperation('unsupported arithmetic on explicit vectors')
+    return scalar(node)
+
+
+def _equation_differences(node, scalar):
+    """Turn a conjunction of scalar or vector equalities into scalar residuals."""
+    if node.name in {'List', 'And', '&&'} and node.args:
+        for child in node.args:
+            yield from _equation_differences(child, scalar)
+        return
+    if node.name not in {'==', 'Equal'} or len(node.args) != 2:
+        raise UnsupportedOperation('requires a conjunction of explicit equations')
+    left, right = (_equation_side(arg, scalar) for arg in node.args)
+    if isinstance(left, str) and isinstance(right, str):
+        yield f'({left}-{right})'
+    elif isinstance(left, tuple) and isinstance(right, tuple) and len(left) == len(right):
+        yield from (f'({a}-{b})' for a, b in zip(left, right))
+    else:
+        raise UnsupportedOperation('vector equations require two vectors of the same length')
+
+
 NESTED_SCALAR = frozenset({'D', 'Integrate', 'Sum', 'Product', 'Limit', 'Expand', 'Factor',
                            'Together', 'Cancel', 'Simplify', 'FullSimplify', 'Refine', 'Det', 'MatrixRank'})
 
@@ -200,11 +242,10 @@ def translate_call(expr, scalar):
                        derivative_order=order)
     elif head == 'Solve' and (len(args) == 2 or len(args) == 3 and args[2].kind == 'symbol' and args[2].name in {'Complexes', 'Reals', 'Integers'}):
         eqs, variables = args[:2]
-        eqs = list_args(eqs) if eqs.name == 'List' else (eqs,)
         variables = list_args(variables) if variables.name == 'List' else (variables,)
-        if not eqs or not variables or any(eq.name not in {'==', 'Equal'} or len(eq.args) != 2 for eq in eqs):
-            raise UnsupportedOperation('requires explicit equations and variables')
-        differences = [f'({scalar(eq.args[0])}-{scalar(eq.args[1])})' for eq in eqs]
+        if not variables:
+            raise UnsupportedOperation('requires explicit variables')
+        differences = list(_equation_differences(eqs, scalar))
         request.update(operation='solve', expressions=differences, variables=list(map(symbol, variables)))
         if len(args) == 3 and args[2].name != 'Complexes':
             request['symbol_domains'] = dict.fromkeys(request['variables'], args[2].name)

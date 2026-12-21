@@ -81,6 +81,19 @@ class CorpusTests(unittest.TestCase):
         self.assertIn('Equivalent[r,c]', proof)
         self.assertEqual(premise, '(Global`vc78==1)')
 
+    def test_solve_lowers_conjoined_vector_equations_componentwise(self):
+        request = translate(candidate('Solve[{2*{x,y}+{1,2}=={5,8} && z==x-y}, {x,y,z}, Reals]'))
+        self.assertEqual(request['expressions'], ['(((2*vc78)+1)-5)', '(((2*vc79)+2)-8)',
+                                                  '(vc7a-(vc78-vc79))'])
+        self.assertEqual(request['variables'], ['vc78', 'vc79', 'vc7a'])
+        self.assertEqual(request['symbol_domains'], dict.fromkeys(request['variables'], 'Reals'))
+
+    def test_solve_does_not_drop_branches_or_pair_unequal_shapes(self):
+        for source in ('Solve[x==1 || x==2,x]', 'Solve[{x==1,x>0},x]',
+                       'Solve[{x,y}=={1},{x,y}]', 'Solve[{x}==1,x]'):
+            with self.subTest(source=source), self.assertRaises(UnsupportedOperation):
+                translate(candidate(source))
+
     def test_mapped_scalars_keep_symbol_names_and_function_meaning(self):
         request = translate(candidate('Simplify[Gamma[x] + Conjugate[z] + Binomial[x,2]]'))
         text, = request['expressions']
