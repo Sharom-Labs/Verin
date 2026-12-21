@@ -64,7 +64,7 @@ fn one_irreducible_factor_keeps_root_order_and_multiplicity() {
         let square = parse(ctx, "(x^19 - x - 1)^2");
         let roots = ctx.all_roots(square, x, AllRootsOptions::default())?;
         assert_eq!(roots.len(), 38);
-        for (index, pair) in roots.as_chunks::<2>().0.iter().enumerate() {
+        for (index, &pair) in roots.as_chunks::<2>().0.iter().enumerate() {
             let root = root_of(ctx, base, index as i64)?;
             assert_eq!(pair, [root, root]);
             assert_eq!(
