@@ -1,9 +1,11 @@
 """The comparison uses checked observations, never invents pairs or reruns them."""
 
 from contextlib import nullcontext
+import json
 import math
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -11,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mathematica_scaling import fit, report, target
 from mathematica_scaling_run import Budget, next_action, measure
 from bench_mathematica import side_summary
-from mathematica_numeric_scaling import contains_reference, measure as measure_numeric, witness
+from mathematica_numeric_scaling import contains_reference, main as run_numeric, measure as measure_numeric, witness
 
 
 def point(n, m, v=None):
@@ -120,6 +122,23 @@ class Scaling(unittest.TestCase):
         self.assertIn('N[Exp[5/4],135]', session.verification[0])
         # Containment alone is not enough: this enclosure is much too wide.
         self.assertFalse(row['check'])
+
+    def test_numeric_resume_rejects_timings_from_another_kernel_version(self):
+        class NewKernel:
+            def run(self, *args, **kwargs):
+                return [{'version': 'new version'}]
+
+        with TemporaryDirectory() as directory:
+            store = Path(directory) / 'precision.json'
+            store.write_text(json.dumps({'revision': 'baseline', 'families': ['pi'], 'sweeps': {},
+                                         'scaling_passes': {}, 'mathematica': 'old version'}))
+            args = ['precision', '--executable', 'sweep', '--revision', 'baseline',
+                    '--only', 'pi', '--store', str(store), '--resume']
+            with (patch.object(sys, 'argv', args),
+                  patch('mathematica_numeric_scaling.kernel.Session', return_value=nullcontext(NewKernel())),
+                  patch('mathematica_scaling_run.kernel.measurement', return_value=nullcontext())):
+                with self.assertRaisesRegex(SystemExit, 'different kernel version'):
+                    run_numeric()
 
     def test_numeric_witness_requires_all_requested_entries(self):
         with self.assertRaisesRegex(ValueError, 'incorrect number'):

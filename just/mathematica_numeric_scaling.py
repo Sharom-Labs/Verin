@@ -259,7 +259,7 @@ def main():
 
     budget.checkpoint = checkpoint
     with kernel.Session() as session:
-        if 'mathematica' not in store:
+        if budget.left > 0:
             for attempt in range(3):
                 with budget.sample() as deadline:
                     if deadline is None:
@@ -272,7 +272,8 @@ def main():
             else:
                 raise SystemExit('could not identify Mathematica after three capped attempts')
             found = version[-1]['version']
-            if store.get('reference', {}).get('mathematica', found) != found:
+            recorded = store.get('mathematica', store.get('reference', {}).get('mathematica', found))
+            if recorded != found:
                 raise SystemExit('stored Mathematica timings are from a different kernel version')
             store['mathematica'] = found
         # Visit the low rungs of every family before expensive high rungs.
