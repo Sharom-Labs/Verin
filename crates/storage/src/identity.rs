@@ -6,11 +6,10 @@
 //! 1. the cache entry format version;
 //! 2. the engine version (`CARGO_PKG_VERSION`);
 //! 3. the source stamp: `VERIN_SOURCE_STAMP` as it was when this crate was
-//!    compiled (Cargo rebuilds the crate when it changes). Builds made by
-//!    `just test-python` and release builds set it to a hash of every
-//!    tracked source file (`just/source_stamp.py`), so identical sources
-//!    give identical identities on every machine, and any edit gives a new
-//!    one;
+//!    compiled, or an explicit stamp baked into the host such as Python's
+//!    `VERIN_PYTHON_SOURCE_STAMP`. The stamp produced by `just/source_stamp.py`
+//!    hashes the engine sources so identical sources give identical identities
+//!    on every machine, and an edit gives a new one;
 //! 4. the registry's fingerprint: every declared operation, function,
 //!    certificate kind, fact slot, and property (so a host that links fewer
 //!    areas never shares results with one that links more);
