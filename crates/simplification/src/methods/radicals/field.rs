@@ -1,6 +1,8 @@
 //! A small closed multiquadratic field. A key `d` denotes the positive
 //! square root of a square-free integer; key 1 is the rational part.
 
+pub(super) mod closed;
+
 use std::collections::BTreeMap;
 
 use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, Integer, NodeView, Rational};

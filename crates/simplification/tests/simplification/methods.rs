@@ -639,3 +639,23 @@ fn mixed_angle_and_exponential_residuals_can_vanish_without_filling_poles() {
         Ok(())
     });
 }
+
+#[test]
+fn exact_closed_surd_arithmetic_uses_the_principal_root() {
+    with_ctx(|ctx| {
+        let options = SimplifyOptions {
+            method: methods(&["radicals"]),
+            checked: true,
+            ..Default::default()
+        };
+        // The conjugate has a negative radical coefficient, but both
+        // radicands are positive. Taking the wrong branch gives zero.
+        let source = "(9/4+sqrt(5))^(1/2)*(9+4*sqrt(5))^(-1/2) + \
+                      (9/4-sqrt(5))^(1/2)*(9-4*sqrt(5))^(-1/2)";
+        let answer = ctx.simplify(parse(ctx, source), options.clone())?;
+        assert_eq!(answer, parse(ctx, "1"), "{}", text(ctx, answer));
+        let outside = parse(ctx, "(2-2*sqrt(2))^(1/2)+(2-2*sqrt(2))^(-1/2)");
+        assert_eq!(ctx.simplify(outside, options)?, outside);
+        Ok(())
+    });
+}

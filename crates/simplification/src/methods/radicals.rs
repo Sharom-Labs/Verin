@@ -12,6 +12,22 @@ use crate::rewrite::{
     Rewrite, arguments_of, factor_slice, integer, power_parts, product, sign, small_integer, sum,
 };
 
+/// A closed expression with denestable roots need not be simplified one
+/// denominator at a time: evaluate it in the common exact field.
+pub(super) fn closed(
+    tools: &mut Tools<'_, '_>,
+    node: Expr,
+    root: bool,
+) -> Result<Option<Rewrite>, Error> {
+    if !root || tools.exploring {
+        return Ok(None);
+    }
+    let Some(output) = field::closed::normalize(tools.ctx, node)? else {
+        return Ok(None);
+    };
+    tools.best(node, vec![Rewrite::new(output, &[])])
+}
+
 pub(super) fn applies(tools: &Tools<'_, '_>, _: FunctionId, args: &[Expr]) -> Result<bool, Error> {
     let [_, exponent] = args else {
         return Ok(false);
