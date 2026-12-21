@@ -12,6 +12,13 @@ not fresh wall-time pairs with Mathematica. The measured revisions were
 `96004f53` (basis control), `53833a60` (solver control), and
 `50464787` (candidate).
 
+The previous checked wall losses ranked by ratio were curve 10 (11.9×),
+cyclic lex 6 (4.9×), cyclic graded 6 (2.8×), curve 14 (2.4×), curve 12
+(2.0×), curve 8 (1.3×), and Katsura lex 6 (1.1×). Neighboring rungs and
+Katsura solving were retained as controls, and wall-only reversals were
+rechecked instead of treating a single clock reading as an algorithmic
+regression.
+
 ## Plane curves
 
 The digit lift already proves that a candidate relation vanishes modulo
