@@ -54,6 +54,12 @@ fn simple_rational_poles_keep_their_residues_and_exclude_a_removed_root() {
                 "1/280",
                 &["1", "-2"][..],
             ),
+            (
+                "(4*x^2+2*x-2)/((2*x-4)*(4*x+10)*(2*x-7)*(2*x-1)*(2*x+2))",
+                "1/(432*(x+5/2))-1/(108*(x-2))+1/(144*(x-7/2))",
+                "1/280",
+                &["1/2", "-1"][..],
+            ),
         ] {
             let result = ctx.force(ctx.apart(parse(ctx, input), x, ApartOptions::default())?)?;
             let NodeView::Guarded { value, .. } = ctx.view(result)? else {
