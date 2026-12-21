@@ -1,9 +1,8 @@
 //! Facts of a root node: real (with its sign) or not, nonzero, scalar.
 
 use verin_kernel::{Ctx, Error, Expr, FactBits, Facts, FunctionId, StandardDomain};
-use verin_polynomials::RootLocation;
 
-use crate::function::root_parts;
+use crate::{cache, function::read_arguments};
 
 pub(crate) fn facts(ctx: &Ctx<'_>, _: FunctionId, arguments: &[Expr]) -> Facts {
     // Without the location (isolation stopped at a limit), the root of a
@@ -21,7 +20,9 @@ fn infer(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Facts, Error> {
     let mut facts = Facts::default();
     let mut bits = FactBits::SCALAR | FactBits::NONZERO;
     let mut standard = StandardDomain::COMPLEXES | StandardDomain::EXTENDED_COMPLEXES;
-    if let Some(RootLocation::Real(interval)) = root_parts(ctx, arguments)?.location {
+    let (polynomial, index) = read_arguments(ctx, arguments)?;
+    let interval = cache::with_real(ctx, &polynomial, |real| real.get(index).cloned())?;
+    if let Some(interval) = interval {
         standard |= StandardDomain::REALS | StandardDomain::EXTENDED_REALS;
         // A kept root has degree at least 3 and is irreducible: never 0.
         if interval.lower.signum() >= 0 {
