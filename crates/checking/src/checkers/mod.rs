@@ -282,6 +282,12 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
         || special_identity(ctx, expression, result)?)
 }
 
+/// Exact equality of bounded expressions with trigonometric and exponential
+/// terms, including both sides' domains. Declines outside the Euler reader.
+pub fn exact_wave_identity(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Result<bool, Error> {
+    polynomial::euler::identity(ctx, expression, result)
+}
+
 /// The registered body is the meaning of this elementary call. An
 /// identical body can be checked without polynomial conversion or sampling.
 fn direct_elementary_definition(

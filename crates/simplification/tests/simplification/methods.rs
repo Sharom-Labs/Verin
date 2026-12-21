@@ -619,3 +619,23 @@ fn a_factored_closed_radicand_can_denest_without_a_search() {
         Ok(())
     });
 }
+
+#[test]
+fn mixed_angle_and_exponential_residuals_can_vanish_without_filling_poles() {
+    with_ctx(|ctx| {
+        let options = SimplifyOptions {
+            method: methods(&["rational"]),
+            checked: true,
+            ..Default::default()
+        };
+        let residual = "exp(I*x) + exp(-I*x) - 2*cos(x)";
+        let zero = parse(ctx, "0");
+        assert_eq!(ctx.simplify(parse(ctx, residual), options.clone())?, zero);
+        let partial = parse(ctx, &format!("({residual})/x + ({residual})"));
+        let pole = parse(ctx, "x != 0");
+        let expected = ctx.guarded(zero, &[pole])?;
+        let answer = ctx.simplify(partial, options)?;
+        assert_eq!(answer, expected, "{}", text(ctx, answer));
+        Ok(())
+    });
+}
