@@ -64,6 +64,30 @@ fn powers_and_quotients() {
 }
 
 #[test]
+fn logarithmic_quotient_retains_high_order_coefficients() {
+    use crate::engine::*;
+    use crate::support::parse;
+
+    with_ctx(|ctx| {
+        let jet = super::series(
+            ctx,
+            "log(1+x)/(1-x-x^2)",
+            "0",
+            "64",
+            SeriesExpansionSide::Both,
+        )?;
+        let coefficient = ctx.coefficient_of(jet, parse(ctx, "x^64"), Default::default())?;
+        // The alternating 1/k log coefficients convolved with Fibonacci numbers.
+        let expected = parse(
+            ctx,
+            "1924541956003342883145689141958591833/232958991941442811332288",
+        );
+        assert_eq!(coefficient, expected);
+        Ok(())
+    });
+}
+
+#[test]
 fn laurent_series() {
     use super::assert_terms_with_residual;
     with_ctx(|ctx| {

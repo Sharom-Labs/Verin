@@ -191,6 +191,12 @@ impl<'c, 'w> Expander<'c, 'w> {
     /// The product: each factor asked for the bound less the other
     /// factors' leading exponents.
     fn product(&mut self, factors: &[Expr], bound: Bound) -> Result<Series, Error> {
+        if let [left, right] = *factors
+            && bound.units(1) >= 64
+            && let Some(result) = self.short_quotient(left, right, bound)?
+        {
+            return Ok(result);
+        }
         let mut series = Vec::with_capacity(factors.len());
         for &factor in factors {
             series.push(self.expand(factor, bound)?);
@@ -227,6 +233,37 @@ impl<'c, 'w> Expander<'c, 'w> {
             total = Series::multiply(&self.arithmetic, &total, factor)?;
         }
         Ok(total.truncated_to(bound))
+    }
+
+    /// Try a unit-denominator recurrence before expanding the reciprocal
+    /// and multiplying two dense coefficient vectors.
+    fn short_quotient(
+        &mut self,
+        left: Expr,
+        right: Expr,
+        bound: Bound,
+    ) -> Result<Option<Series>, Error> {
+        for (numerator, reciprocal) in [(left, right), (right, left)] {
+            let NodeView::Call {
+                function,
+                arguments: &[divisor, exponent],
+            } = self.ctx.view(reciprocal)?
+            else {
+                continue;
+            };
+            if function != BuiltinFunction::Power.id()
+                || !matches!(self.ctx.view(exponent)?, NodeView::Integer(n) if n.to_i64() == Some(-1))
+            {
+                continue;
+            }
+            let divisor = self.expand(divisor, bound)?;
+            if divisor.start != 0 || divisor.coefficients.len() < 2 {
+                continue;
+            }
+            let numerator = self.expand(numerator, bound)?;
+            return super::rational_product::divide_short(self.ctx, &numerator, &divisor, bound);
+        }
+        Ok(None)
     }
 
     /// The series of `e` with a known leading term: when every coefficient
