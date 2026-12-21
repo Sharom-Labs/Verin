@@ -17,6 +17,9 @@ mod lift;
 const MAX_PRIMES: usize = 128;
 const MAX_POWER: usize = 128;
 const MAX_WEIGHT: usize = 1536;
+// Below this weighted size, keep the existing direct power products.
+const MIN_SPARSE_PRODUCT_WEIGHT: usize = 64;
+const SPARSE_PRODUCT_TERMS: usize = 4;
 
 pub(super) fn basis(
     inputs: &[Sparse<Integer>],
@@ -208,18 +211,18 @@ fn image_basis(
     };
     // For a wide graph with sparse generators, walk the product grid by
     // one sparse multiplication rather than convolving two dense powers.
-    let sparse = (dx * dy >= 90).then(|| {
+    let sparse = (dx * dy >= MIN_SPARSE_PRODUCT_WEIGHT).then(|| {
         lifts.map(|poly| {
             poly.coefficients()
                 .iter()
                 .enumerate()
                 .filter(|(_, c)| !c.is_zero())
-                .take(5)
+                .take(SPARSE_PRODUCT_TERMS + 1)
                 .map(|(i, c)| (i, remainder_u64(c, p)))
                 .collect::<Vec<_>>()
         })
     });
-    let sparse = sparse.filter(|terms| terms.iter().all(|axis| axis.len() <= 4));
+    let sparse = sparse.filter(|terms| terms.iter().all(|axis| axis.len() <= SPARSE_PRODUCT_TERMS));
     let dense = if sparse.is_none() {
         Some((powers(lifts[0], limit / dx)?, powers(lifts[1], limit / dy)?))
     } else {
