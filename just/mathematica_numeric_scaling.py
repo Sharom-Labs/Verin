@@ -228,7 +228,6 @@ def main():
     budget = Budget(PASS_LIMIT, None)
     previous = store['scaling_passes'].get('numeric-precision', {})
     budget.used = previous.get('seconds', 0)
-    states = previous.get('families', dict.fromkeys(names, 'not visited'))
     if args.reference_store:
         reference = json.loads(args.reference_store.read_text())
         store['reference'] = {'revision': reference['revision'],
@@ -243,6 +242,14 @@ def main():
             ]}
 
     def checkpoint():
+        states = {}
+        for name in names:
+            rows = store['sweeps'].get(name, {}).get('rows', [])
+            reference = sum(bool(r.get('mathematica')) for r in rows)
+            attempted = sum(bool(r.get('verin_attempted')) for r in rows)
+            checked = sum(bool(r.get('check')) for r in rows)
+            states[name] = (f'{len(rows)}/{len(DIGITS)} visited; {reference} Mathematica timings, '
+                            f'{attempted} Verin attempts, {checked} checked pairs' if rows else 'not visited')
         store['scaling_passes']['numeric-precision'] = {
             'seconds': budget.used, 'cap_seconds': budget.limit, 'families': states,
         }
@@ -288,8 +295,6 @@ def main():
                     rows.append(row)
                 else:
                     rows[slot] = row
-                attempted = sum(r.get('verin_attempted', False) for r in rows)
-                states[name] = f'{len(rows)}/{len(DIGITS)} Mathematica, {attempted}/{len(DIGITS)} Verin attempted'
                 checkpoint()
                 print(f'{name}[{digits}] ({budget.used:.1f}/{budget.limit:g} s): {json.dumps(row)}', flush=True)
     checkpoint()
