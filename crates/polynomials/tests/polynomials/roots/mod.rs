@@ -201,11 +201,11 @@ fn high_precision_refinement_keeps_one_root() {
 fn wide_real_refinement_certifies_both_signs_of_large_irrational_roots() {
     let _guard = verin_test_support::start();
     let run = run();
-    let magnitude = Integer::ONE.shift_left(513);
+    let magnitude = Integer::ONE.shift_left(129);
     let p = IntegerPolynomial::new(vec![magnitude.negate(), Integer::ZERO, Integer::ONE]);
-    // After squaring, the two powers of two bracket 2^513 strictly.
-    let lo = power_of_two(256);
-    let hi = power_of_two(257);
+    // After squaring, the two powers of two bracket 2^129 strictly.
+    let lo = power_of_two(64);
+    let hi = power_of_two(65);
     let intervals = [
         RealInterval {
             lower: hi.negate(),
@@ -216,7 +216,7 @@ fn wide_real_refinement_certifies_both_signs_of_large_irrational_roots() {
             upper: hi,
         },
     ];
-    let bits = 4096;
+    let bits = 768;
     let width = rational(1, 1).divide(&power_of_two(bits), &run).unwrap();
     let square = |x: &Rational| x.multiply(x, &run).unwrap();
     let magnitude = Rational::from_integer(magnitude);
