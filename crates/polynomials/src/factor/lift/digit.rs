@@ -13,6 +13,14 @@ pub(super) struct Digit {
     reciprocal: Vec<u32>,
 }
 
+#[derive(Default)]
+pub(super) struct Workspace {
+    work: Vec<u32>,
+    high: Vec<u32>,
+    quotient: Vec<u32>,
+    subtrahend: Vec<u32>,
+}
+
 impl Digit {
     pub(super) fn new(
         cofactor: &ModularPolynomial,
@@ -44,9 +52,15 @@ impl Digit {
         error: &[u32],
         output: &mut [u64],
         place: u64,
-        work: &mut Vec<u32>,
+        scratch: &mut Workspace,
         run: &Run,
     ) -> Result<(), PolynomialError> {
+        let Workspace {
+            work,
+            high,
+            quotient,
+            subtrahend,
+        } = scratch;
         work.clear();
         work.resize(error.len() + self.cofactor.len() - 1, 0);
         if self.cofactor.len().min(error.len()) >= 128 {
@@ -60,18 +74,21 @@ impl Digit {
             }
         }
         if !self.reciprocal.is_empty() {
+            // Reverse the high coefficients to obtain the quotient, then
+            // subtract its product with the divisor in just the low part.
             let degree = self.divisor_tail.len();
             let len = self.reciprocal.len();
-            let high: Vec<_> = work[degree..].iter().rev().map(|&c| c % self.p).collect();
-            let mut quotient = vec![0; len];
-            packed::multiply_digits(&high, &self.reciprocal, self.p, &mut quotient, run)?;
+            high.clear();
+            high.extend(work[degree..].iter().rev().map(|&c| c % self.p));
+            quotient.resize(len, 0);
+            packed::multiply_digits(high, &self.reciprocal, self.p, quotient, run)?;
             quotient.reverse();
-            for c in &mut quotient {
+            for c in quotient.iter_mut() {
                 *c %= self.p;
             }
-            let mut subtrahend = vec![0; degree];
-            packed::multiply_digits(&quotient, &self.divisor_tail, self.p, &mut subtrahend, run)?;
-            for (slot, subtract) in work[..degree].iter_mut().zip(subtrahend) {
+            subtrahend.resize(degree, 0);
+            packed::multiply_digits(quotient, &self.divisor_tail, self.p, subtrahend, run)?;
+            for (slot, &subtract) in work[..degree].iter_mut().zip(subtrahend.iter()) {
                 *slot += self.p - subtract % self.p;
             }
             work.truncate(degree);

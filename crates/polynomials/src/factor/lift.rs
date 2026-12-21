@@ -189,11 +189,13 @@ fn pair_word(
         .map(|c| remainder_u64(c, precision))
         .collect();
     let mut error = vec![0; product.len() - 1];
+    // A reciprocal pays for its setup across several base-p digits.
+    let reciprocal_size = if precision / p > p { error.len() } else { 0 };
     let (s, t) = (
-        Digit::new(&s, right, error.len(), run)?,
-        Digit::new(&t, left, error.len(), run)?,
+        Digit::new(&s, right, reciprocal_size, run)?,
+        Digit::new(&t, left, reciprocal_size, run)?,
     );
-    let mut work = Vec::new();
+    let mut work = digit::Workspace::default();
     while modulus < precision {
         run.check()?;
         let next = modulus * p;
