@@ -36,7 +36,13 @@ static CALL: AtomicU8 = AtomicU8::new(IDLE);
 /// interrupts). Called once by `verin/_interrupts.py`.
 #[pyfunction]
 pub(crate) fn _mark_main_thread() {
-    STATE.with(|state| state.main.set(true));
+    STATE.with(|state| {
+        if !state.main.replace(true) {
+            // Package initialization can have already built a run with an
+            // independent token. Its replacement must read the watcher flag.
+            state.run.take();
+        }
+    });
 }
 
 /// Cancels the main thread's engine call, if one is running. Called by the
