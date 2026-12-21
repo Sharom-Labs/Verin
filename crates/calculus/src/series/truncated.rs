@@ -394,6 +394,36 @@ impl Series {
             }
             .normalized());
         }
+        // With a single known coefficient in either factor, each output
+        // coefficient has at most one contribution. The order above still
+        // accounts for the first unknown coefficient of either factor.
+        if length >= 48 {
+            for (monomial, dense) in [(&a, &b), (&b, &a)] {
+                if let [Coefficient::Rational(unit)] = monomial.coefficients.as_slice()
+                    && unit.is_integer()
+                    && let Some(sign @ (-1 | 1)) = unit.numerator().to_i64()
+                {
+                    let known = &dense.coefficients[..length.min(dense.coefficients.len())];
+                    let coefficients = if sign == 1 {
+                        known.to_vec()
+                    } else {
+                        known
+                            .iter()
+                            .map(|c| arithmetic.negate(c))
+                            .collect::<Result<_, _>>()?
+                    };
+                    return Ok(Series {
+                        denominator: q,
+                        start,
+                        coefficients,
+                        order,
+                        logs,
+                        coefficient_logs,
+                    }
+                    .normalized());
+                }
+            }
+        }
         let mut coefficients = Vec::with_capacity(length);
         for k in 0..length {
             let mut terms = Vec::new();
