@@ -237,6 +237,23 @@ def report(metadata, rows):
                 status += "; Mathematica fills a sampled hole"
             lines.append(f"| {row['id']} | {row['pairing']} | {status} | {left} | {right} | {gap} |")
         lines.append("")
+    ladders = sorted((row for row in rows if "family" in row),
+                     key=lambda row: (row["family"], row["size"], row["pairing"]))
+    if ladders:
+        lines += ["## Size ladders", "",
+                  "Warmed wall-time medians, including unranked results.", "",
+                  "| Family | Size | Pairing | Input leaves | Audit | Verin ms | Mathematica ms |",
+                  "|---|---:|---|---:|---|---:|---:|"]
+        for row in ladders:
+            result = summary(row)
+            leaves = result["sizes"][0] if result["sizes"] else "—"
+            status = result["status"]
+            if result["mathematica_extended_domain"]:
+                status += "; Mathematica fills a sampled hole"
+            v, m = (f"{result[k]:.4f}" if result[k] is not None else "—"
+                    for k in ("verin_ms", "mathematica_ms"))
+            lines.append(f"| {row['family']} | {row['size']} | {row['pairing']} | {leaves} | {status} | {v} | {m} |")
+        lines.append("")
     ranked_statuses = {s["status"] for s in groups["correctness"]} | {"value-equal"}
     other = [row for row in map(summary, rows) if row["status"] not in ranked_statuses]
     if other:
