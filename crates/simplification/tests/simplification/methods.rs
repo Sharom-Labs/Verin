@@ -585,3 +585,20 @@ fn checked_euler_contractions_below_another_call() {
         Ok(())
     });
 }
+
+#[test]
+fn proportional_positive_binomials_contract_under_a_product_of_square_roots() {
+    with_ctx(|ctx| {
+        let options = SimplifyOptions {
+            method: methods(&["powers"]),
+            checked: true,
+            ..Default::default()
+        };
+        let input = parse(ctx, "sqrt(2 + sqrt(5))*sqrt(18 + 9*sqrt(5))");
+        let expected = parse(ctx, "3*(2 + sqrt(5))");
+        assert_eq!(ctx.simplify(input, options.clone())?, expected);
+        let off_ratio = parse(ctx, "sqrt(2 + sqrt(5))*sqrt(18 + 8*sqrt(5))");
+        assert_ne!(ctx.simplify(off_ratio, options)?, expected);
+        Ok(())
+    });
+}
