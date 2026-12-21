@@ -66,6 +66,11 @@ class Scaling(unittest.TestCase):
         self.assertNotIn('10, 20, 30', text)
         self.assertEqual(next_action(rows, [10, 20, 30]), (30, 'reuse Mathematica timing'))
 
+    def test_report_shows_families_the_budget_did_not_reach(self):
+        store = {'scaling_passes': {'pass': {'seconds': 3600, 'cap_seconds': 3600,
+                                            'families': {'family': 'not visited'}}}}
+        self.assertIn('| `family` | — | — | — | wall | — | — | — | — | insufficient data |', report(store))
+
     def test_budget_bounds_each_call_and_excludes_queue_time(self):
         with (patch('mathematica_scaling_run.kernel.measurement', return_value=nullcontext()),
               patch('mathematica_scaling_run.time.monotonic', side_effect=[100, 107, 200, 205])):

@@ -165,11 +165,14 @@ def _fit_columns(result):
 
 def report(store):
     analyses = []
-    for name, sweep in store.get("sweeps", {}).items():
+    sweeps = store.get("sweeps", {})
+    passes = store.get("scaling_passes", {})
+    families = set(sweeps).union(*(p["families"] for p in passes.values()))
+    for name in families:
         if not sized(name):
             continue
-        rows = sweep["rows"]
-        eligible = [r for r in rows if under_cap(r)] if store.get("scaling_passes") else rows
+        rows = sweeps.get(name, {}).get("rows", [])
+        eligible = [r for r in rows if under_cap(r)] if passes else rows
         time, instructions = (fit(eligible, metric) for metric in ("seconds", "instructions"))
         risks = [f.risk for f in (time, instructions) if f is not None]
         analyses.append((min(risks, default=(3, 0)), name, time, instructions, rows))
@@ -192,13 +195,13 @@ def report(store):
         deadline = row.get("scaling_verin_timeout")
         if deadline:
             verin_time = f">{deadline:g} s (call cap)"
-        elif store.get("scaling_passes") and positive(v) and v > CALL_LIMIT:
+        elif passes and positive(v) and v > CALL_LIMIT:
             verin_time = f">{CALL_LIMIT:g} s (historical)"
         else:
             verin_time = _value(v)
         out.append(f"| `{name}` | {size} | {verin_time} | {_value(m)} | wall | {_fit_columns(time)} |")
         out.append(f"| | | | | instructions | {_fit_columns(instructions)} |")
-    for key, run in sorted(store.get("scaling_passes", {}).items()):
+    for key, run in sorted(passes.items()):
         used = run['seconds']
         cap = run['cap_seconds']
         out += ["", f"## Pass `{key}`: {used:.1f} / {cap:g} s of measurement wall time", ""]
