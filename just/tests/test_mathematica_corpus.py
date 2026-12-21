@@ -239,6 +239,23 @@ class CorpusTests(unittest.TestCase):
         with self.assertRaises(UnsupportedOperation):
             translate(candidate('Solve[x == y, x, {x}]'))
 
+    def test_solve_infers_free_variables_in_elementary_formulas(self):
+        request = translate(candidate('Solve[y == 0 && x^2 == -1]'))
+        self.assertEqual(request['variables'], ['vc79', 'vc78'])
+        real = translate(candidate('Solve[x^2 == 2, Reals]'))
+        self.assertEqual(real['symbol_domains'], {'vc78': 'Reals'})
+        for source in ('Solve[Sin[1] == 0]', 'Solve[Sum[k,{k,n}] == 0]'):
+            with self.subTest(source=source), self.assertRaises(UnsupportedOperation):
+                translate(candidate(source))
+
+    def test_nsolve_accepts_bare_polynomial_residuals_with_inferred_variables(self):
+        request = translate(candidate('NSolve[{x + 2*y - 5, y - x + 1}]'))
+        self.assertEqual(request['variables'], ['vc78', 'vc79'])
+        self.assertEqual(request['expressions'], ['((vc78+(2*vc79))-5)', '((vc79-vc78)+1)'])
+        self.assertTrue(request['numeric_solution_points'])
+        with self.assertRaises(UnsupportedOperation):
+            translate(candidate('NSolve[Sin[x], x]'))
+
     def test_solve_lowers_conjoined_vector_equations_componentwise(self):
         request = translate(candidate('Solve[{2*{x,y}+{1,2}=={5,8} && z==x-y}, {x,y,z}, Reals]'))
         self.assertEqual(request['expressions'], ['(((2*vc78)+1)-5)', '(((2*vc79)+2)-8)',

@@ -137,11 +137,27 @@ def _equation_side(node, scalar):
     return scalar(node)
 
 
-def _solve_clauses(node, scalar, ordered):
+def _explicit_polynomial(node):
+    """Plain integer-coefficient polynomial syntax for implicit zero equations."""
+    if node.kind == 'integer':
+        return True
+    if node.kind == 'symbol':
+        return node.name not in WOLFRAM_CONSTANTS
+    if node.kind == 'prefix':
+        return _explicit_polynomial(node.args[0])
+    if node.name in {'+', '-', '*', 'Plus', 'Times'} and node.args:
+        return all(map(_explicit_polynomial, node.args))
+    if node.name in {'^', 'Power'} and len(node.args) == 2:
+        base, exponent = node.args
+        return exponent.kind == 'integer' and _explicit_polynomial(base)
+    return False
+
+
+def _solve_clauses(node, scalar, ordered, *, implicit_zero):
     """Yield (is_equation, residual or predicate) for the full conjunction."""
     if node.name in {'List', 'And', '&&'} and node.args:
         for child in node.args:
-            yield from _solve_clauses(child, scalar, ordered)
+            yield from _solve_clauses(child, scalar, ordered, implicit_zero=implicit_zero)
         return
     if node.name not in {'==', 'Equal'}:
         if node.name in SOLVE_RESTRICTIONS:
@@ -151,6 +167,9 @@ def _solve_clauses(node, scalar, ordered):
                 ordered.update(symbol(arg) for arg in node.args
                                if arg.kind == 'symbol' and arg.name not in WOLFRAM_CONSTANTS)
             yield False, condition(node, scalar)
+            return
+        if implicit_zero and _explicit_polynomial(node):
+            yield True, scalar(node)
             return
         raise UnsupportedOperation('requires a conjunction of explicit equations or restrictions')
     if len(node.args) != 2:
@@ -191,9 +210,9 @@ def _solve_request(head, args, scalar):
         node = spec[0]
         variables = list_args(node) if node.name == 'List' else (node,)
         variables = list(map(symbol, variables))
-    elif not spec and head == 'Reduce':
-        # With no variable list Reduce solves for all variables. Infer only
-        # in the elementary grammar, where there are no binders to inspect.
+    elif not spec:
+        # With no variable list, solve for all free variables. Infer only in
+        # the elementary grammar, where there are no binders to inspect.
         variables = list(dict.fromkeys(_elementary_variables(formula)))
     else:
         raise UnsupportedOperation('requires explicit variables and an optional supported domain')
@@ -214,7 +233,7 @@ def _solve_request(head, args, scalar):
 
     equations, restrictions = [], []
     ordered = set()
-    for equality, clause in _solve_clauses(formula, scalar, ordered):
+    for equality, clause in _solve_clauses(formula, scalar, ordered, implicit_zero=head == 'NSolve'):
         (equations if equality else restrictions).append(clause)
     request = dict(operation='solve', expressions=equations, variables=unknowns)
     if eliminated:

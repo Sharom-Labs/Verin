@@ -44,6 +44,9 @@ unknowns. The comparison binds both, but the solver solves only for the
 requested unknowns. For an explicit legacy elimination list, the adapter
 solves for both groups and projects the complete finite tuple set onto the
 requested output variables. Partial or infinite sets are not projected.
+When the variable list is omitted, the adapter infers variables only in the
+binder-free elementary grammar. `NSolve` also accepts bare integer-polynomial
+residuals as zero equations.
 Both commands leave the checkpoint unchanged.
 
 Omit the sample seed and count for a full reference pass. References and
