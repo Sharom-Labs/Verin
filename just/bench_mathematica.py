@@ -54,9 +54,21 @@ def wolfram_script(item: dict, warm: dict | None, verin_result: dict, reps: int,
     lines.append(f'If[r === $Aborted, ok = Missing["timeout"]; detail = "", '
                  f'TimeConstrained[({check_code(item["check"], item, verin_result)}), {limit}, '
                  '(ok = False; detail = "check timeout")]];')
+    reference = ""
+    if item.get("store_reference"):
+        value = "Normal[r]" if item["check"] == "series" else "r"
+        # Keep the independent answer even if Verin could not match it.
+        reference = (f', "reference" -> If[r =!= $Aborted && r =!= $Failed, '
+                     f'ToString[{value}, InputForm, PageWidth -> Infinity], Null]')
     lines.append('verinEmit[<|"samples" -> samples, "ok" -> If[MissingQ[ok], ToString[ok], TrueQ[ok]], '
-                 '"detail" -> StringTake[ToString[detail], UpTo[400]], "leaf_count" -> LeafCount[r]|>];')
-    return "\n".join(lines)
+                 '"detail" -> StringTake[ToString[detail], UpTo[400]], "leaf_count" -> LeafCount[r]'
+                 f'{reference}|>];')
+    script = "\n".join(lines)
+    if symbols := item.get("local_symbols"):
+        # Checks can assign a temporary such as `c`, used as an unknown
+        # in a later workload in this same kernel.
+        script = f"Block[{{{', '.join(symbols)}}},\n{script}];"
+    return script
 
 
 def side_summary(samples: list[dict], key_seconds: str) -> dict:
@@ -77,12 +89,17 @@ def run_size(name: str, n, sizes: list, plan: dict, options, session) -> dict:
     build, _, _ = SWEEPS[name]
     item = build(n)
     warm = build(sizes[0]) if sizes and n == sizes[0] else None
-    verin_samples, wolfram_samples, checks, row = [], [], [], {"n": n}
+    return {"n": n, **run_pair(item, warm, plan, options, session)}
+
+
+def run_pair(item, warm, plan, options, session, *, executable=None) -> dict:
+    verin_samples, wolfram_samples, checks, row = [], [], [], {}
     for _ in range(plan["rounds"]):
         with kernel.measurement(None if options.no_wait else options.load):
             request = dict(item["verin"], repeats=plan["reps"], warm_up=plan["warm"])
             timeout = options.verin_timeout or options.limit * (plan["reps"] + 1) + 30
-            result = verin.run(request, timeout=timeout)
+            result = (verin.run(request, timeout=timeout) if executable is None
+                      else verin.run(request, timeout=timeout, executable=executable))
             if result.get("error"):
                 row["verin_error"] = str(result["error"])[:300]
             else:
@@ -102,6 +119,8 @@ def run_size(name: str, n, sizes: list, plan: dict, options, session) -> dict:
             checks.append(output["ok"])
             row["check_detail"] = output["detail"]
             row["mathematica_leaf_count"] = output.get("leaf_count")
+            if output.get("reference") is not None:
+                row.setdefault("mathematica_reference", output["reference"])
             if any(s.get("aborted") for s in output["samples"]):
                 row["mathematica_timeout"] = options.limit
             if result.get("error"):
@@ -254,6 +273,48 @@ def save_scaling_pass(key, record):
         store.setdefault("scaling_passes", {})[key] = record
 
 
+def real_workloads(options) -> None:
+    from mathematica_real_workloads import CASES, build_item
+
+    cases = [case for case in CASES if not options.only
+             or any(pattern in case["name"] or pattern == case["operation"] for pattern in options.only)]
+    if not cases:
+        raise SystemExit("no real workloads selected")
+    references = (json.loads(options.references.read_text(encoding="utf-8"))["answers"]
+                  if options.references else {})
+    if references and any(case["name"] not in references for case in cases):
+        raise SystemExit("a selected workload has no stored answer")
+    if options.executable:
+        with kernel.measurement(None if options.no_wait else options.load):
+            record = run_record(kernel.kernel_version())
+        record["verin_commit"] = options.revision
+    else:
+        _, record = comparison_setup("real-workloads")
+    plan = {"rounds": options.rounds, "reps": options.repeats, "warm": True}
+    rows = {}
+    with kernel.Session() as session:
+        for case in cases:
+            name = case["name"]
+            item = dict(build_item(case), store_reference=True)
+            row = run_pair(item, item, plan, options, session, executable=options.executable)
+            row.update(operation=case["operation"], source=case["source"])
+            if references:
+                # InputForm is intentionally a strict fixture comparison;
+                # the in-kernel check still compares mathematical answers.
+                row["stored_answer_matches"] = references[name] == row.get("mathematica_reference")
+                row["check"] = row["check"] is True and row["stored_answer_matches"]
+            if row["check"] is True:
+                row["ms_lost"] = (row["verin"]["seconds"] - row["mathematica"]["seconds"]) * 1000
+            rows[name] = row
+            options.output.write_text(json.dumps({"run": record, "workloads": rows}, indent=2) + "\n",
+                                      encoding="utf-8")
+            print(name, row.get("ms_lost", row.get("check_detail", row["check"])), flush=True)
+    print("Checked ranking (Verin minus Mathematica, ms):")
+    for name, row in sorted(rows.items(), key=lambda entry: -entry[1].get("ms_lost", -float("inf"))):
+        if "ms_lost" in row:
+            print(f"{row['ms_lost']:+10.3f}  {name}")
+
+
 def main() -> None:
     global STORE
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -287,6 +348,21 @@ def main() -> None:
     scaling.add_argument("--store", type=Path, required=True, help="working copy of the stored sweep results")
     scaling_report = commands.add_parser("scaling-report", help="rank local slopes and crossover risk")
     scaling_report.add_argument("--store", type=Path, help="use this results file instead of the default")
+
+
+    real = commands.add_parser("real-workloads", help="paired cases from the SymPy and Verin test suites")
+    real.add_argument("--output", type=Path, required=True, help="write local paired results here")
+    real.add_argument("--references", type=Path, help="check against stored Mathematica answers too")
+    real.add_argument("--only", action="append", default=[], help="match workload name or exact operation")
+    real.add_argument("--rounds", type=int, default=3)
+    real.add_argument("--repeats", type=int, default=5)
+    real.add_argument("--limit", type=float, default=60.0)
+    real.add_argument("--stop", type=float, default=60.0)
+    real.add_argument("--load", type=float, default=8.0)
+    real.add_argument("--no-wait", action="store_true")
+    real.add_argument("--verin-timeout", type=float, default=150.0)
+    real.add_argument("--executable", type=Path, help="compare a pinned sweep build")
+    real.add_argument("--revision", help="Verin revision of a pinned build")
     wall = commands.add_parser("wall-report", help="rank checked wall losses outside observed noise")
     wall.add_argument("--store", type=Path, help="results file with repeated wall samples")
     validate = commands.add_parser("validate", help="check the counters and timing boundary")
@@ -326,6 +402,12 @@ def main() -> None:
         print(json.dumps(result, indent=1))
     elif options.command == "workloads":
         workloads(options)
+    elif options.command == "real-workloads":
+        if bool(options.executable) != bool(options.revision):
+            parser.error("--executable and --revision must be supplied together")
+        if min(options.rounds, options.repeats) < 1:
+            parser.error("--rounds and --repeats must be positive")
+        real_workloads(options)
     else:
         sweeps(options)
 

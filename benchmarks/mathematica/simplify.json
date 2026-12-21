@@ -69,7 +69,10 @@
       "id": "log-constant-sum",
       "source": "sympy/simplify/tests/test_simplify.py::test_simplify_expr",
       "expression": "log(2)+log(3)",
-      "reference": "log(6)"
+      "reference": "log(6)",
+      "functions": [
+        "g"
+      ]
     },
     {
       "id": "log-positive-scaling",
@@ -83,6 +86,9 @@
         {
           "x": "-1"
         }
+      ],
+      "functions": [
+        "g"
       ]
     },
     {
@@ -131,7 +137,10 @@
       "source": "sympy/simplify/tests/test_simplify.py::test_issue_17141_slow",
       "expression": "2**((pi+2*I*log(-1+sqrt(1-2*I)+I))**2/4)",
       "reference": "2**((pi+2*I*log(-1+sqrt(1-2*I)+I))**2/4)",
-      "note": "Explicit principal-log rewrite, as in the existing Verin benchmark. Stored SymPy measurement: timeout (benchmarks/workloads/sympy-simplify.json)."
+      "note": "Explicit principal-log rewrite, as in the existing Verin benchmark. Stored SymPy measurement: timeout (benchmarks/workloads/sympy-simplify.json).",
+      "functions": [
+        "g"
+      ]
     },
     {
       "id": "pythagoras",
@@ -270,7 +279,10 @@
       "id": "log-pythagoras",
       "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp1",
       "expression": "log(2*sin(x)**2 + 2*cos(x)**2)",
-      "reference": "log(2)"
+      "reference": "log(2)",
+      "functions": [
+        "g"
+      ]
     },
     {
       "id": "quadratic-surd",
@@ -325,6 +337,482 @@
           "y": "2"
         }
       ]
+    },
+    {
+      "id": "nested-factorial",
+      "source": "sympy/simplify/tests/test_simplify.py::test_factorial_simplify",
+      "expression": "factorial(factorial(x))",
+      "reference": "factorial(factorial(x))"
+    },
+    {
+      "id": "already-monomial",
+      "source": "sympy/simplify/tests/test_simplify.py::test_simplify_expr",
+      "expression": "A**2*s**4/(4*pi*k*m**3)",
+      "reference": "A**2*s**4/(4*pi*k*m**3)",
+      "probe_defaults": {"A": "2/7", "k": "3/2", "m": "4/3", "s": "4/9"}
+    },
+    {
+      "id": "zero-over-linear",
+      "source": "sympy/simplify/tests/test_simplify.py::test_simplify_expr",
+      "expression": "(4+4*x-2*(2+2*x))/(2+2*x)",
+      "reference": "0",
+      "probes": [
+        {
+          "x": "-1"
+        }
+      ]
+    },
+    {
+      "id": "cancel-monomial",
+      "source": "sympy/simplify/tests/test_simplify.py::test_simplify_expr",
+      "expression": "(x+x*y)/x",
+      "reference": "1+y",
+      "probes": [
+        {
+          "x": "0"
+        }
+      ]
+    },
+    {
+      "id": "cancel-function",
+      "source": "sympy/simplify/tests/test_simplify.py::test_simplify_expr",
+      "expression": "(f(x)+y*f(x))/f(x)",
+      "reference": "1+y",
+      "functions": [
+        "f"
+      ]
+    },
+    {
+      "id": "oscillatory-denominator",
+      "source": "sympy/simplify/tests/test_simplify.py::test_simplify_expr",
+      "expression": "2*(1/n-cos(n*pi)/n)/pi",
+      "reference": "2*(1-cos(pi*n))/(pi*n)",
+      "probe_defaults": {"n": "5/7"},
+      "probes": [
+        {
+          "n": "3/4"
+        },
+        {
+          "n": "0"
+        }
+      ]
+    },
+    {
+      "id": "radical-angle-rational",
+      "source": "sympy/simplify/tests/test_simplify.py::test_simplify_expr",
+      "expression": "-x * (y ** 2 - 1) * (2 * y ** 2 * (x ** 2 - 1) / (a * (x ** 2 - y ** 2) ** 2) + (x ** 2 - 1) / (a * (x ** 2 - y ** 2))) / (a * (x ** 2 - y ** 2)) + x * (-2 * x ** 2 * sqrt(-x ** 2 * y ** 2 + x ** 2 + y ** 2 - 1) * sin(z) / (a * (x ** 2 - y ** 2) ** 2) - x ** 2 * sqrt(-x ** 2 * y ** 2 + x ** 2 + y ** 2 - 1) * sin(z) / (a * (x ** 2 - 1) * (x ** 2 - y ** 2)) + (x ** 2 * sqrt((-x ** 2 + 1) * (y ** 2 - 1)) * sqrt(-x ** 2 * y ** 2 + x ** 2 + y ** 2 - 1) * sin(z) / (x ** 2 - 1) + sqrt((-x ** 2 + 1) * (y ** 2 - 1)) * (x * (-x * y ** 2 + x) / sqrt(-x ** 2 * y ** 2 + x ** 2 + y ** 2 - 1) + sqrt(-x ** 2 * y ** 2 + x ** 2 + y ** 2 - 1)) * sin(z)) / (a * sqrt((-x ** 2 + 1) * (y ** 2 - 1)) * (x ** 2 - y ** 2))) * sqrt(-x ** 2 * y ** 2 + x ** 2 + y ** 2 - 1) * sin(z) / (a * (x ** 2 - y ** 2)) + x * (-2 * x ** 2 * sqrt(-x ** 2 * y ** 2 + x ** 2 + y ** 2 - 1) * cos(z) / (a * (x ** 2 - y ** 2) ** 2) - x ** 2 * sqrt(-x ** 2 * y ** 2 + x ** 2 + y ** 2 - 1) * cos(z) / (a * (x ** 2 - 1) * (x ** 2 - y ** 2)) + (x ** 2 * sqrt((-x ** 2 + 1) * (y ** 2 - 1)) * sqrt(-x ** 2 * y ** 2 + x ** 2 + y ** 2 - 1) * cos(z) / (x ** 2 - 1) + x * sqrt((-x ** 2 + 1) * (y ** 2 - 1)) * (-x * y ** 2 + x) * cos(z) / sqrt(-x ** 2 * y ** 2 + x ** 2 + y ** 2 - 1) + sqrt((-x ** 2 + 1) * (y ** 2 - 1)) * sqrt(-x ** 2 * y ** 2 + x ** 2 + y ** 2 - 1) * cos(z)) / (a * sqrt((-x ** 2 + 1) * (y ** 2 - 1)) * (x ** 2 - y ** 2))) * sqrt(-x ** 2 * y ** 2 + x ** 2 + y ** 2 - 1) * cos(z) / (a * (x ** 2 - y ** 2)) - y * sqrt((-x ** 2 + 1) * (y ** 2 - 1)) * (-x * y * sqrt(-x ** 2 * y ** 2 + x ** 2 + y ** 2 - 1) * sin(z) / (a * (x ** 2 - y ** 2) * (y ** 2 - 1)) + 2 * x * y * sqrt(-x ** 2 * y ** 2 + x ** 2 + y ** 2 - 1) * sin(z) / (a * (x ** 2 - y ** 2) ** 2) + (x * y * sqrt((-x ** 2 + 1) * (y ** 2 - 1)) * sqrt(-x ** 2 * y ** 2 + x ** 2 + y ** 2 - 1) * sin(z) / (y ** 2 - 1) + x * sqrt((-x ** 2 + 1) * (y ** 2 - 1)) * (-x ** 2 * y + y) * sin(z) / sqrt(-x ** 2 * y ** 2 + x ** 2 + y ** 2 - 1)) / (a * sqrt((-x ** 2 + 1) * (y ** 2 - 1)) * (x ** 2 - y ** 2))) * sin(z) / (a * (x ** 2 - y ** 2)) + y * (x ** 2 - 1) * (-2 * x * y * (x ** 2 - 1) / (a * (x ** 2 - y ** 2) ** 2) + 2 * x * y / (a * (x ** 2 - y ** 2))) / (a * (x ** 2 - y ** 2)) + y * (x ** 2 - 1) * (y ** 2 - 1) * (-x * y * sqrt(-x ** 2 * y ** 2 + x ** 2 + y ** 2 - 1) * cos(z) / (a * (x ** 2 - y ** 2) * (y ** 2 - 1)) + 2 * x * y * sqrt(-x ** 2 * y ** 2 + x ** 2 + y ** 2 - 1) * cos(z) / (a * (x ** 2 - y ** 2) ** 2) + (x * y * sqrt((-x ** 2 + 1) * (y ** 2 - 1)) * sqrt(-x ** 2 * y ** 2 + x ** 2 + y ** 2 - 1) * cos(z) / (y ** 2 - 1) + x * sqrt((-x ** 2 + 1) * (y ** 2 - 1)) * (-x ** 2 * y + y) * cos(z) / sqrt(-x ** 2 * y ** 2 + x ** 2 + y ** 2 - 1)) / (a * sqrt((-x ** 2 + 1) * (y ** 2 - 1)) * (x ** 2 - y ** 2))) * cos(z) / (a * sqrt((-x ** 2 + 1) * (y ** 2 - 1)) * (x ** 2 - y ** 2)) - x * sqrt((-x ** 2 + 1) * (y ** 2 - 1)) * sqrt(-x ** 2 * y ** 2 + x ** 2 + y ** 2 - 1) * sin(z) ** 2 / (a ** 2 * (x ** 2 - 1) * (x ** 2 - y ** 2) * (y ** 2 - 1)) - x * sqrt((-x ** 2 + 1) * (y ** 2 - 1)) * sqrt(-x ** 2 * y ** 2 + x ** 2 + y ** 2 - 1) * cos(z) ** 2 / (a ** 2 * (x ** 2 - 1) * (x ** 2 - y ** 2) * (y ** 2 - 1))",
+      "reference": "2*x/(a**2*(x**2-y**2))",
+      "source_conditions": [
+        "a.not_equal_to(0)",
+        "(x**2-y**2).not_equal_to(0)",
+        "(x**2-1).not_equal_to(0)",
+        "(y**2-1).not_equal_to(0)"
+      ],
+      "probes": [
+        {
+          "x": "1"
+        },
+        {
+          "y": "-1"
+        },
+        {
+          "x": "3/5"
+        }
+      ]
+    },
+    {
+      "id": "gaussian-erf-cancellation",
+      "source": "sympy/simplify/tests/test_simplify.py::test_simplify_other",
+      "expression": "I * (-pi * x * exp(I * pi * (-3/4) + I * x ** 2 / (4 * t)) * error_function(x * exp(I * pi * (-3/4)) / (2 * sqrt(t))) / (2 * sqrt(t)) + pi * x * exp(I * pi * (-3/4) + I * x ** 2 / (4 * t)) / (2 * sqrt(t))) * exp(-I * x ** 2 / (4 * t)) / (sqrt(pi) * x) - I * sqrt(pi) * (-error_function(x * exp(I * pi / 4) / (2 * sqrt(t))) + 1) * exp(I * pi / 4) / (2 * sqrt(t))",
+      "reference": "-(-1)**(3/4)*sqrt(pi)/sqrt(t)",
+      "probes": [
+        {
+          "t": "0"
+        },
+        {
+          "x": "0"
+        }
+      ],
+      "source_conditions": [
+        "x.not_equal_to(0)",
+        "t.not_equal_to(0)"
+      ]
+    },
+    {
+      "id": "rational-square-inverse",
+      "source": "sympy/simplify/tests/test_simplify.py::test_simplify_fail1",
+      "expression": "(x+y)**2/(-4*x*y**2-2*y**3-2*x**2*y)",
+      "reference": "-1/(2*y)",
+      "probes": [
+        {
+          "x": "-1",
+          "y": "1"
+        },
+        {
+          "y": "0"
+        }
+      ]
+    },
+    {
+      "id": "euler-nested-exponential",
+      "source": "sympy/simplify/tests/test_simplify.py::test_issue_5652",
+      "expression": "E+exp(-E)",
+      "reference": "E+exp(-E)"
+    },
+    {
+      "id": "cancel-affine-function",
+      "source": "sympy/simplify/tests/test_simplify.py::test_issue_4194",
+      "expression": "(4*x+6*f(y))/(2*x+3*f(y))",
+      "reference": "2",
+      "functions": [
+        "f"
+      ]
+    },
+    {
+      "id": "unknown-composition",
+      "source": "sympy/simplify/tests/test_simplify.py::test_simplify_function_inverse",
+      "expression": "f(g(x))",
+      "reference": "f(g(x))",
+      "functions": [
+        "f",
+        "g"
+      ]
+    },
+    {
+      "id": "principal-arcsine-composition",
+      "source": "sympy/simplify/tests/test_simplify.py::test_simplify_function_inverse",
+      "expression": "arcsin(sin(x))",
+      "reference": "arcsin(sin(x))",
+      "probes": [
+        {
+          "x": "3*Pi/4"
+        }
+      ]
+    },
+    {
+      "id": "principal-log-composition",
+      "source": "sympy/simplify/tests/test_simplify.py::test_simplify_function_inverse",
+      "expression": "log(exp(x))",
+      "reference": "log(exp(x))",
+      "probes": [
+        {
+          "x": "2*Pi*I"
+        }
+      ],
+      "functions": [
+        "g"
+      ]
+    },
+    {
+      "id": "exp-cosine-times-tangent",
+      "source": "sympy/simplify/tests/test_simplify.py::test_simplify_complex",
+      "expression": "(exp(I*x)+exp(-I*x))/2*(I*(exp(-I*x)-exp(I*x))/(exp(-I*x)+exp(I*x)))",
+      "reference": "sin(x)",
+      "probes": [
+        {
+          "x": "Pi/2"
+        },
+        {
+          "x": "3*Pi/2"
+        }
+      ],
+      "source_conditions": [
+        "cos(x).not_equal_to(0)"
+      ]
+    },
+    {
+      "id": "factored-bilinear",
+      "source": "sympy/simplify/tests/test_simplify.py::test_issue_6811",
+      "expression": "(x+2*y)*(2*x+2)",
+      "reference": "2*(x+1)*(x+2*y)"
+    },
+    {
+      "id": "expanded-bilinear",
+      "source": "sympy/simplify/tests/test_simplify.py::test_issue_6811",
+      "expression": "2*x**2+4*x*y+2*x+4*y",
+      "reference": "2*x**2+4*x*y+2*x+4*y"
+    },
+    {
+      "id": "nested-circular-euler-positive",
+      "source": "sympy/simplify/tests/test_simplify.py::test_issue_6920",
+      "expression": "f(cos(x)+I*sin(x))",
+      "reference": "f(exp(I*x))",
+      "functions": [
+        "f"
+      ]
+    },
+    {
+      "id": "nested-circular-euler-negative",
+      "source": "sympy/simplify/tests/test_simplify.py::test_issue_6920",
+      "expression": "f(cos(x)-I*sin(x))",
+      "reference": "f(exp(-I*x))",
+      "functions": [
+        "f"
+      ]
+    },
+    {
+      "id": "nested-hyperbolic-euler-negative",
+      "source": "sympy/simplify/tests/test_simplify.py::test_issue_6920",
+      "expression": "f(cosh(x)-sinh(x))",
+      "reference": "f(exp(-x))",
+      "functions": [
+        "f"
+      ]
+    },
+    {
+      "id": "nested-hyperbolic-euler-positive",
+      "source": "sympy/simplify/tests/test_simplify.py::test_issue_6920",
+      "expression": "f(cosh(x)+sinh(x))",
+      "reference": "f(exp(x))",
+      "functions": [
+        "f"
+      ]
+    },
+    {
+      "id": "imaginary-arccos-in-exponent",
+      "source": "sympy/simplify/tests/test_simplify.py::test_issue_17141",
+      "expression": "x**(1/arccos(I))",
+      "reference": "x**(2/(pi-2*I*log(1+sqrt(2))))"
+    },
+    {
+      "id": "imaginary-arccos-product",
+      "source": "sympy/simplify/tests/test_simplify.py::test_issue_17141",
+      "expression": "arccos(-I)**2*arccos(I)**2",
+      "reference": "log(1+sqrt(2))**4+pi**2*log(1+sqrt(2))**2/2+pi**4/16"
+    },
+    {
+      "id": "imaginary-arccos-square-in-power",
+      "source": "sympy/simplify/tests/test_simplify.py::test_issue_17141",
+      "expression": "2**arccos(I)**2",
+      "reference": "2**((pi-2*I*log(1+sqrt(2)))**2/4)"
+    },
+    {
+      "id": "complex-arccos-square-in-power",
+      "source": "sympy/simplify/tests/test_simplify.py::test_issue_17141",
+      "expression": "2**arccos(I+1)**2",
+      "reference": "2**arccos(I+1)**2"
+    },
+    {
+      "id": "absolute-square-quotient",
+      "source": "sympy/simplify/tests/test_simplify.py::test_issue_17292",
+      "expression": "abs(x)/abs(x**2)",
+      "reference": "1/abs(x)",
+      "probes": [
+        {
+          "x": "0"
+        }
+      ]
+    },
+    {
+      "id": "deep-absolute-cancel",
+      "source": "sympy/simplify/tests/test_simplify.py::test_issue_17292",
+      "expression": "5*abs((x**2-1)/(x-1))",
+      "reference": "5*abs(x+1)",
+      "probes": [
+        {
+          "x": "1"
+        }
+      ]
+    },
+    {
+      "id": "sign-times-absolute",
+      "source": "sympy/simplify/tests/test_simplify.py::test_issue_19484",
+      "expression": "sign(x)*abs(x)",
+      "reference": "x",
+      "probes": [
+        {
+          "x": "0"
+        }
+      ]
+    },
+    {
+      "id": "sign-times-absolute-in-sum",
+      "source": "sympy/simplify/tests/test_simplify.py::test_issue_19484",
+      "expression": "abs(x+x**3)*(x+sign(x+x**3))",
+      "reference": "x**3+x*abs(x**3+x)+x",
+      "probes": [
+        {
+          "x": "0"
+        },
+        {
+          "x": "I"
+        }
+      ]
+    },
+    {
+      "id": "sign-times-absolute-cubic",
+      "source": "sympy/simplify/tests/test_simplify.py::test_issue_19484",
+      "expression": "abs(x**3+1)*(x**2+sign(x**3+1))",
+      "reference": "x**3+x**2*abs(x**3+1)+1",
+      "probes": [
+        {
+          "x": "-1"
+        }
+      ]
+    },
+    {
+      "id": "sign-times-absolute-function",
+      "source": "sympy/simplify/tests/test_simplify.py::test_issue_19484",
+      "expression": "abs(x+f(x)**3)*(x+sign(x+f(x)**3))",
+      "reference": "x*abs(x+f(x)**3)+x+f(x)**3",
+      "functions": [
+        "f"
+      ]
+    },
+    {
+      "id": "complex-powered-cosine",
+      "source": "sympy/simplify/tests/test_simplify.py::test_issue_17137",
+      "expression": "cos(x)**I",
+      "reference": "cos(x)**I"
+    },
+    {
+      "id": "shifted-complex-powered-cosine",
+      "source": "sympy/simplify/tests/test_simplify.py::test_issue_17137",
+      "expression": "cos(x)**(2+3*I)",
+      "reference": "cos(x)**(2+3*I)"
+    },
+    {
+      "id": "trig-rational-sextic",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_issue_4661",
+      "expression": "(sin(x)**6+4*sin(x)**4*cos(x)**2+5*sin(x)**2*cos(x)**4+2*cos(x)**6)/(-sin(x)**2-2*cos(x)**2)",
+      "reference": "-1",
+      "probes": [
+        {
+          "x": "Pi/2+I*ArcSinh[1]"
+        }
+      ]
+    },
+    {
+      "id": "quartic-difference",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_issue_4661",
+      "expression": "-4*sin(x)**4+4*cos(x)**4-8*cos(x)**2",
+      "reference": "-4"
+    },
+    {
+      "id": "double-angle-quartic-residual",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_issue_4661",
+      "expression": "-sin(x)**3*cos(x)/4+cos(x)**3*sin(x)/4-sin(2*x)*cos(2*x)/8",
+      "reference": "0"
+    },
+    {
+      "id": "mixed-tangent-pythagoras",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_issue_4494",
+      "expression": "sin(a)**2*sin(b)**2+cos(a)**2*cos(b)**2*tan(a)**2+cos(a)**2",
+      "reference": "1",
+      "probes": [
+        {
+          "a": "Pi/2",
+          "b": "1/2"
+        }
+      ],
+      "source_conditions": [
+        "cos(a).not_equal_to(0)"
+      ]
+    },
+    {
+      "id": "translated-angle-addition",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_issue_4775",
+      "expression": "sin(x)*cos(y)+cos(x)*sin(y)+3",
+      "reference": "sin(x+y)+3"
+    },
+    {
+      "id": "factored-cubic-pythagoras",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp_issues",
+      "expression": "sin(x)**3+cos(x)**2*sin(x)",
+      "reference": "sin(x)"
+    },
+    {
+      "id": "quartic-pythagoras",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp_issues",
+      "expression": "-sin(x)**4-2*sin(x)**2*cos(x)**2-cos(x)**4",
+      "reference": "-1"
+    },
+    {
+      "id": "symbolic-powered-trig-quotient",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp_issues",
+      "expression": "sin(x)**y/cos(x)**y",
+      "reference": "sin(x)**y/cos(x)**y"
+    },
+    {
+      "id": "two-angle-cotangent-product",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp_issues",
+      "expression": "cos(x)/sin(x)*cos(x+y)/sin(x+y)",
+      "reference": "1/(tan(x)*tan(x+y))",
+      "probes": [
+        {
+          "x": "0"
+        },
+        {
+          "y": "-2/3"
+        }
+      ]
+    },
+    {
+      "id": "verin-versine-complement",
+      "source": "tests/python/test_simplify.py::test_uncommon_trig_unfolds_only_when_the_result_is_smaller",
+      "expression": "versine(x)+cos(x)",
+      "reference": "1"
+    },
+    {
+      "id": "verin-haversine-double-angle",
+      "source": "tests/python/test_simplify.py::test_uncommon_trig_unfolds_only_when_the_result_is_smaller",
+      "expression": "haversine(2*x)",
+      "reference": "sin(x)**2"
+    },
+    {
+      "id": "verin-haversine-leaf",
+      "source": "tests/python/test_simplify.py::test_uncommon_trig_unfolds_only_when_the_result_is_smaller",
+      "expression": "haversine(x)",
+      "reference": "haversine(x)"
+    },
+    {
+      "id": "verin-double-angle-quotient",
+      "source": "tests/python/test_simplify.py::test_search_can_grow_a_child_to_expose_a_smaller_whole_with_its_poles",
+      "expression": "sin(2*x)/(sin(x)*cos(x))",
+      "reference": "2",
+      "probes": [
+        {
+          "x": "0"
+        },
+        {
+          "x": "Pi/2"
+        }
+      ]
+    },
+    {
+      "id": "verin-trig-with-rational-hole",
+      "source": "tests/python/test_simplify.py::test_search_reports_competitors_from_before_guarded_cancellation",
+      "expression": "sin(2*x)+(z**2-1)/(z-1)",
+      "reference": "z+sin(2*x)+1",
+      "probes": [
+        {
+          "z": "1"
+        }
+      ]
+    },
+    {
+      "id": "verin-bessel-parity",
+      "source": "tests/python/test_simplify.py::test_bessel_integer_order_parity_and_recurrence_are_smaller",
+      "expression": "bessel_j(2,-x)",
+      "reference": "bessel_j(2,x)"
+    },
+    {
+      "id": "verin-bessel-weighted-recurrence",
+      "source": "tests/python/test_simplify.py::test_bessel_integer_order_parity_and_recurrence_are_smaller",
+      "expression": "x*bessel_j(0,x)+x*bessel_j(2,x)",
+      "reference": "2*bessel_j(1,x)",
+      "probes": [
+        {
+          "x": "0"
+        }
+      ]
+    },
+    {
+      "id": "verin-bessel-negative-order",
+      "source": "tests/python/test_simplify.py::test_bessel_search_can_rewrite_a_locally_tied_child",
+      "expression": "bessel_j(-3,x)+3",
+      "reference": "3-bessel_j(3,x)"
     }
-  ]
+  ],
+  "sympy_commit": "16fa855354eb7bcabd3fe10993841e03b1382692"
 }

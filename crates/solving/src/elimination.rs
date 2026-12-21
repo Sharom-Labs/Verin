@@ -118,7 +118,7 @@ fn extend(
             parts.push(solver.unsolved_set(forms, unknowns)?);
         }
     }
-    value::union(ctx, &parts)
+    build::discharge_algebraic_guards(ctx, value::union(ctx, &parts)?)
 }
 
 fn full(

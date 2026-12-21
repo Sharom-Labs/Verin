@@ -35,6 +35,11 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(to_wolfram("Matrix([[Rational(1, 2)], [0]])"),
                          "Identity[{{Rational[1,2]},{0}}]")
 
+    def test_sign_code_keeps_the_receiver_and_surrounding_arithmetic(self):
+        self.assertEqual(to_wolfram("abs(x) * x.sign()"), "Abs[x]*Sign[x]")
+        self.assertEqual(to_wolfram("2 + (x**3 + x).sign()"), "2+Sign[(x^3+x)]")
+        self.assertEqual(to_wolfram("1 + Function(\"f\", codomain=Complexes)(x).sign()"), "1+Sign[f[x]]")
+
     def test_exact_solution_tuples_translate_indexed_roots_and_keep_their_indices(self):
         source = ('FiniteSet(Tuple(Expression.parse("root((t ↦ t⁵ − 2·t − 1), 4)"), '
                   '1 + Expression.parse("root((t ↦ t⁵ − 2·t − 1), 0)")))')
@@ -43,6 +48,10 @@ class ComparisonTests(unittest.TestCase):
                          '1+verinIndexedRoot[verinRootVariable^5-2*verinRootVariable-1,0]]]')
         with self.assertRaises(ValueError):
             _solution_code('FiniteSet(Tuple(Expression.parse("unsupported(x)")))')
+
+    def test_a_partial_solution_is_not_compared_as_a_complete_finite_set(self):
+        with self.assertRaises(ValueError):
+            _solution_code('solution(Tuple(x), Tuple(x), union(FiniteSet(0), solve(x)))')
 
     def test_retry_replaces_only_the_requested_size(self):
         point = bench.sweep_point("expand_dense:60")

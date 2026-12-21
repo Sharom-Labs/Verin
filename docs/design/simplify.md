@@ -117,9 +117,10 @@ defined).
 [`operation_count`](rewriting.md)): a guarded value counts its value only.
 A rewrite is kept only when it makes this whole number strictly smaller,
 so the passes stop. By default, an exponential counts as two operations
-and an uncommon trigonometric call counts as three. This lets factoring
-replace an exponential evaluation with arithmetic in an otherwise tied
-form. `cost=` can override per-function weights (use `cost={exp: 1}` to
+and an uncommon trigonometric call counts as three. A binomial `c*x + c`
+with a repeated positive nonunit integer coefficient counts one extra,
+so it can give up that redundant coefficient to an enclosing product.
+This does not change `operation_count`. `cost=` can override per-function weights (use `cost={exp: 1}` to
 count `exp` as one operation) or supply a callable returning a nonnegative
 integer for each expression it measures.
 The same measure must still decrease on an accepted pass. Callable costs and
@@ -358,11 +359,13 @@ or exponential checks.
 ### SymPy-source comparisons with Mathematica
 
 `benchmarks/mathematica/simplify.json` transcribes scalar inputs and stored
-answers from the pinned SymPy tests. Specialized tests (for example
+answers from the pinned SymPy tests and from Verin’s public simplification
+suite. Every row names its source; exact expected values are stored alongside
+inputs, not generated during measurement. Specialized tests (for example
 `sqrtdenest` or `trigsimp`) supply expressions and expected values, not
-performance expectations for the generic simplify operation. The existing
-closed logarithmic-power benchmark supplies its input, answer and stored
-SymPy timeout; the runner never imports SymPy or refreshes a reference.
+performance expectations for generic simplification. The existing closed
+logarithmic-power benchmark supplies its input, answer and stored SymPy
+timeout. The runner never imports SymPy or refreshes a reference.
 
 ```sh
 cargo build --release --locked -p verin-benchmarks --example sweep

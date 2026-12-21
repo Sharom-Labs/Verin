@@ -3,11 +3,14 @@
 import json
 import sys
 import unittest
+from math import cos, sin, sqrt
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from mathematica_simplify import rankings, save
+from mathematica_simplify import MissingProbeVariable, check, rankings, report, save
+from mathematica_simplify_ladders import ladder_cases
 
 
 def case(name, verin_leaves, verin_ms, *, status="value-equal", hole=False):
@@ -19,6 +22,16 @@ def case(name, verin_leaves, verin_ms, *, status="value-equal", hole=False):
         "verin": {"wall_nanoseconds": [verin_ms * 1_000_000]},
         "mathematica": {"samples": [{"seconds": .002, "aborted": False}]},
     }
+
+
+class SimplifyProbeTests(unittest.TestCase):
+    def test_unbound_probe_symbols_fail_with_case_and_point(self):
+        session = Mock()
+        session.run.return_value = [{"missing_probe_variables": [[], ["b", "f"], []]}]
+        fixture = {"id": "unbound-wave", "expression": "f(b) - f(b)", "reference": "0"}
+        native = {"simplify": {"complete": True, "value": "0", "conditions": []}}
+        with self.assertRaisesRegex(MissingProbeVariable, r"unbound-wave.*probe 2: b, f"):
+            check(session, fixture, {"result": "0"}, native)
 
 
 class SimplifyRankingsTests(unittest.TestCase):
@@ -60,3 +73,18 @@ class SimplifyRankingsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "different comparison settings"):
                 save(output, dict(second, commit="other-revision"), b)
             self.assertEqual(json.loads(output.read_text(encoding="utf-8")), result)
+
+
+class SimplifyLadderTests(unittest.TestCase):
+    def test_generated_rungs_have_the_independent_reference_values(self):
+        scope = {"__builtins__": {}, "sqrt": sqrt, "sin": sin, "cos": cos, "x": 0.28}
+        for case in ladder_cases(["surd-square", "shifted-double-angles"], [1, 3, 7]):
+            with self.subTest(rung=case["id"]):
+                self.assertAlmostEqual(eval(case["expression"], scope), eval(case["reference"], scope))
+
+    def test_timing_table_includes_a_rung_that_does_not_rank_as_a_gap(self):
+        row = case("ladder-surd-square-6", 5, 1) | {"family": "surd-square", "size": 6}
+        metadata = dict(commit="example", version="example", full_simplify_budget_ms=4000, expected_rows=1)
+        self.assertFalse(rankings([row])["clock"])
+        self.assertIn("| surd-square | 6 | search/FullSimplify | 20 | value-equal | 1.0000 | 2.0000 |",
+                      report(metadata, [row]))

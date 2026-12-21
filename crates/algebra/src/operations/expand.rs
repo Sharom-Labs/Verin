@@ -88,8 +88,8 @@ fn expand_after_scan(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Re
     with_guards(ctx, value, &guards)
 }
 
-/// Distribute two short sums of exact integer constants and finite scalar
-/// symbols directly, without collecting or converting polynomial generators.
+/// Distribute two short affine factors (including an integer scale) directly,
+/// without collecting or converting polynomial generators.
 fn small_affine_product(ctx: &Ctx<'_>, value: Expr) -> Result<Option<Expr>, Error> {
     const MAX_TERMS: usize = 4;
     let NodeView::Call {
@@ -102,19 +102,26 @@ fn small_affine_product(ctx: &Ctx<'_>, value: Expr) -> Result<Option<Expr>, Erro
     if function != BuiltinFunction::Multiply.id() {
         return Ok(None);
     }
+    let factors = [left, right];
     let mut sums = [&[][..]; 2];
-    for (&factor, terms) in [left, right].into_iter().zip(&mut sums) {
-        let NodeView::Call {
-            function,
-            arguments,
-        } = ctx.view(factor)?
-        else {
-            return Ok(None);
+    let mut distributing = false;
+    for (factor, terms) in factors.into_iter().zip(&mut sums) {
+        *terms = match ctx.view(*factor)? {
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Add.id() && arguments.len() <= MAX_TERMS => {
+                distributing = true;
+                arguments
+            }
+            NodeView::Integer(n) if n.to_i64().is_some_and(|n| i32::try_from(n).is_ok()) => {
+                std::slice::from_ref(factor)
+            }
+            _ => return Ok(None),
         };
-        if function != BuiltinFunction::Add.id() || arguments.len() > MAX_TERMS {
-            return Ok(None);
-        }
-        *terms = arguments;
+    }
+    if !distributing {
+        return Ok(None);
     }
     if ctx.canonical_polynomial_calls().is_none() {
         return Ok(None);
