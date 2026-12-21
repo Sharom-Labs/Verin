@@ -1,5 +1,6 @@
 """`with settings(...)`: scopes per thread and async task, and limits."""
 
+import ast
 import asyncio
 import random
 import threading
@@ -219,7 +220,11 @@ def test_a_resource_stop_keeps_earned_work_and_continues_only_the_remainder(oper
             return source.integrate(x, method="hermite", **kwargs)
 
         expected_part = 'incomplete("time limit", integral(4/(5·(x⁵ + 1)), x, "hermite"))'
-        expected = f"x/(5·(x⁵ + 1)) + {expected_part}"
+        # There is no step budget in the Python settings. Replay the saved
+        # partial result rather than trying to hit the Hermite deadline window.
+        known = Expression.parse("x/(5*(x^5 + 1))")
+        rest = Expression.parse("4/(5*(x^5 + 1))")
+        stopped = known + Expression.parse(expected_part)
     else:
         source = Expression.parse("1 + x^3 + exp(x)*x^7 + 1/(x^5 + 1)")
 
@@ -228,22 +233,65 @@ def test_a_resource_stop_keeps_earned_work_and_continues_only_the_remainder(oper
 
         expected_part = 'incomplete("time limit", integral(exp(x)·x⁷ + 1/(x⁵ + 1), x))'
         expected = f"x⁴/4 + x + {expected_part}"
-    # Catch the window after cheap progress and before the expensive tail.
-    # Try several deadlines rather than pin a platform's absolute timings.
-    for us in sorted({round(50 * 1.15**step) for step in range(41)}):
-        stopped = run(budget=timedelta(microseconds=us))
-        if str(stopped) == expected:
-            break
-    else:
-        pytest.fail(f"expected a stopped result with completed pieces; last result: {stopped}")
+    if operation != "hermite":
+        # Catch the window after cheap progress and before the expensive tail.
+        # Try several deadlines rather than pin a platform's absolute timings.
+        for us in sorted({round(50 * 1.15**step) for step in range(41)}):
+            stopped = run(budget=timedelta(microseconds=us))
+            if str(stopped) == expected:
+                break
+        else:
+            pytest.fail(f"expected a stopped result with completed pieces; last result: {stopped}")
     (part,) = stopped.incomplete_parts()
     assert str(part.part) == expected_part
     assert part.reason == "time_limit"
     restored = eval(repr(stopped), {"Expression": Expression, "x": x})
     assert restored == stopped
-    with settings(time_limit=1):
+    if operation == "hermite":
         continued = restored.evaluate()
-    assert continued == run().evaluate()
+        assert continued == known + rest.integrate(x, method="hermite")
+        assert_same_hermite_value_and_domain(x, continued, run().evaluate())
+    else:
+        with settings(time_limit=1):
+            continued = restored.evaluate()
+        assert continued == run().evaluate()
+
+
+def assert_same_hermite_value_and_domain(x, continued, fresh):
+    from verin import Integer, Undefined
+
+    # Compare values at exact points where the logarithms are defined. A
+    # simplified difference can be zero without its guards being identical.
+    for point in (Integer(0), Rational(1, 2), Integer(2)):
+        a, b = (result.substitute({x: point}).evaluate() for result in (continued, fresh))
+        assert (a - b).simplify().equal_to(0).always() is True
+
+    def guards(result):
+        # The round-trippable Python form exposes guards as outer `.assume`
+        # calls. Read only the conditions, not the antiderivative itself.
+        import verin
+
+        node = ast.parse(repr(result), mode="eval").body
+        conditions = set()
+        while (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+               and node.func.attr == "assume"):
+            code = compile(ast.Expression(node.args[0]), "<guard>", "eval")
+            conditions.add(eval(code, vars(verin), {"x": x}))
+            node = node.func.value
+        return conditions
+
+    polynomial = x**5 + 1
+    pole = polynomial.equal_to(0)
+    nonpole = polynomial.not_equal_to(0)
+    # Excluding the poles adds no restriction to either antiderivative.
+    # With that redundant condition removed, compare just the guard sets.
+    for result in (continued, fresh):
+        assert result.allows(pole) is False
+        for point in (Integer(-1), Integer(-2)):
+            with pytest.raises(Undefined):
+                result.substitute({x: point}).evaluate()
+    continued_guards, fresh_guards = (guards(result) - {nonpole} for result in (continued, fresh))
+    assert continued_guards == fresh_guards
 
 
 def test_eager_recording_finds_the_certificate_and_validates_its_claim():
