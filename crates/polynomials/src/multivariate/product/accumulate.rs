@@ -71,20 +71,20 @@ pub(super) fn multiply(
         for (index, &(offset, a)) in left.iter().enumerate() {
             if a != 0 {
                 sums[offset + offset] += i128::from(a) * i128::from(a);
-                add_row(&mut sums[offset..], 2 * i128::from(a), &left[..index], run)?;
+                add_row::<true>(&mut sums[offset..], a, &left[..index], run)?;
             }
         }
         for (&index, a) in differing.iter().zip(exceptions) {
             let (offset, _) = left[index];
             // Left exceptions interact with the entire right side; right
             // exceptions interact with just the common left side.
-            add_row(&mut sums[offset..], i128::from(a), &right, run)?;
+            add_row::<false>(&mut sums[offset..], a, &right, run)?;
             let (offset, a) = right[index];
-            add_row(&mut sums[offset..], i128::from(a), &left, run)?;
+            add_row::<false>(&mut sums[offset..], a, &left, run)?;
         }
     } else {
         for (offset, a) in left {
-            add_row(&mut sums[offset..], i128::from(a), &right, run)?;
+            add_row::<false>(&mut sums[offset..], a, &right, run)?;
         }
     }
     let first = left_min + right_min;
@@ -101,16 +101,17 @@ pub(super) fn multiply(
 }
 
 #[inline]
-fn add_row(
+fn add_row<const DOUBLE: bool>(
     sums: &mut [i128],
-    factor: i128,
+    factor: i64,
     row: &[(usize, i64)],
     run: &Run,
 ) -> Result<(), PolynomialError> {
     for chunk in row.chunks(PRODUCTS_PER_CHECK) {
         run.check()?;
         for &(slot, b) in chunk {
-            sums[slot] += factor * i128::from(b);
+            let product = i128::from(factor) * i128::from(b);
+            sums[slot] += if DOUBLE { 2 * product } else { product };
         }
     }
     Ok(())
