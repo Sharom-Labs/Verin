@@ -6,7 +6,7 @@
 //! are exponents in units of `1/q`; the recurrences hold in the index
 //! variable `s = t^(1/q)`, so they serve Puiseux series unchanged.
 
-use verin_kernel::Error;
+use verin_kernel::{Ctx, Error, Integer, Rational};
 
 use super::coefficient::{Arithmetic, Coefficient};
 use super::truncated::{Bound, EXACT, Series};
@@ -88,6 +88,9 @@ pub(crate) fn log_one_plus(
     bound: Bound,
 ) -> Result<Series, Error> {
     let n = length(r, bound);
+    if let Some(coefficients) = super::exponential_basis::log_one_plus(arithmetic.ctx, r, n)? {
+        return Ok(finish(r, coefficients, n));
+    }
     let mut l: Vec<Coefficient> = Vec::with_capacity(n);
     if n > 0 {
         l.push(Coefficient::zero());
@@ -183,7 +186,15 @@ pub(crate) fn power(
     if n > 0 {
         b.push(leading);
     }
-    for k in 1..n as i64 {
+    if n >= 64
+        && c0.is_one()
+        && b[0].is_one()
+        && let Coefficient::Rational(p) = exponent
+        && !p.is_integer()
+    {
+        integral_power_prefix(arithmetic.ctx, &a.coefficients, p, n, &mut b)?;
+    }
+    for k in b.len() as i64..n as i64 {
         arithmetic.ctx.check()?;
         let mut terms = Vec::new();
         for j in 1..=k.min(a.coefficients.len() as i64 - 1) {
@@ -216,6 +227,65 @@ pub(crate) fn power(
         coefficient_logs: a.coefficient_logs.saturating_mul(n as u32),
     }
     .normalized())
+}
+
+/// For an integral germ with unit constant, use the integer numerator of
+/// Miller's recurrence. A nonexact division ends this prefix; the caller
+/// keeps the exact coefficients and resumes over Q at the same degree.
+fn integral_power_prefix(
+    ctx: &Ctx<'_>,
+    coefficients: &[Coefficient],
+    exponent: &Rational,
+    n: usize,
+    output: &mut Vec<Coefficient>,
+) -> Result<(), Error> {
+    let (Some(r), Some(s)) = (
+        exponent.numerator().to_i64(),
+        exponent.denominator().to_i64(),
+    ) else {
+        return Ok(());
+    };
+    let (r, s) = (i128::from(r), i128::from(s));
+    let mut terms = Vec::new();
+    for (j, coefficient) in coefficients.iter().take(n).enumerate().skip(1) {
+        ctx.check()?;
+        let Coefficient::Rational(c) = coefficient else {
+            return Ok(());
+        };
+        if !c.is_integer() {
+            return Ok(());
+        }
+        if !c.is_zero() {
+            terms.push((j, (r + s) * j as i128, c.numerator()));
+        }
+    }
+    let mut values = Vec::with_capacity(n);
+    values.push(Integer::ONE);
+    for k in 1..n {
+        ctx.check()?;
+        let divisor = s * k as i128;
+        let mut sum = Integer::ZERO;
+        for &(j, weight, c) in terms.iter().take_while(|(j, _, _)| *j <= k) {
+            let b = &values[k - j];
+            if !b.is_zero() && weight != divisor {
+                let term = b.multiply(c, ctx.run())?;
+                sum =
+                    sum.add_owned(term.multiply(&Integer::from_i128(weight - divisor), ctx.run())?);
+            }
+        }
+        let (value, remainder) = sum.divide_floor(&Integer::from_i128(divisor), ctx.run())?;
+        if !remainder.is_zero() {
+            break;
+        }
+        values.push(value);
+    }
+    output.extend(
+        values
+            .into_iter()
+            .skip(1)
+            .map(|x| Coefficient::Rational(Rational::from_integer(x))),
+    );
+    Ok(())
 }
 
 /// `a^n` for a natural `n ≥ 1` by repeated squaring: no division, so a

@@ -154,3 +154,17 @@ fn puiseux_series() {
         Ok(())
     });
 }
+
+#[test]
+fn a_high_order_power_keeps_fractional_coefficients_after_integral_ones() {
+    with_ctx(|ctx| {
+        assert_terms(
+            ctx,
+            "sqrt(1 + 2*x^20 + 3*x^40)",
+            "64",
+            "1 + x^20 + x^40 - x^60",
+        );
+        assert_terms(ctx, "sqrt(1 + x^40)", "64", "1 + x^40/2");
+        Ok(())
+    });
+}
