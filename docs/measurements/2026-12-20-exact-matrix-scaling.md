@@ -35,7 +35,9 @@ credit for the earlier gains.
 
 Three blocks alternate the stacked baseline, new build and Mathematica 15.0.0.
 Each side runs twice after a warm-up; report the six-sample median, subtracting
-the counter floor and excluding setup, printing and verification. The two builds
+the counter floor and excluding setup, printing and verification. The solves
+were rerun with the final lifting implementation; the rank and spectrum code
+was unchanged from the first checked pairs. The two builds
 produce the same exact answers; Mathematica passes the exact same-case checks.
 
 | Exact case | Baseline ms | New ms | Mathematica ms | Baseline M instr. | New M instr. | Mathematica M instr. |
@@ -95,7 +97,7 @@ just bench-mathematica sweeps --point suite_rank:400
 
 The regular-tier runner compared 99 tests in `verin-linear-algebra` and
 `verin-algebraic-numbers` against a separate baseline from `main`, with
-`--fail-on-regression`. There were no instruction, memory or time findings.
+`--fail-on-regression`. There were no instruction or memory regressions.
 The paired fields include retired instructions, allocations, allocated bytes
 and peak heap and engine memory. A separate alternating run of the 79 regular
 linear-algebra tests against `a25d58f3` also stayed within the instruction and
