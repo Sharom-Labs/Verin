@@ -25,22 +25,25 @@ addition in `c38d73e8`. Its Lean declaration was the only model change
 from first parent `f35d6ee3`. We moved that declaration verbatim to
 `Verin.Extracted.Arithmetic.NativeDispatch`, importing the original
 `Verin.Extracted.Arithmetic.Model` in the leaf. The original model was
-byte-identical to the parent. We built `Verin` and `Verin.Audit` first,
-then disabled Lake artifact caching for the warm incremental probes.
+byte-identical to the parent. We built `Verin` and `Verin.Audit` first to
+warm the base, then disabled
+Lake artifact caching for the incremental builds. We also removed any
+previous build trace and output for `NativeDispatch` before timing the
+first build of the leaf.
 
-| Warm build targets | Newly compiled Verin modules | Elapsed |
-| --- | ---: | ---: |
-| `Verin`, `Verin.Audit`, no change | 0 | 11.33 s |
-| `Verin`, `Verin.Audit`, and the new leaf | 1 (the leaf) | 15.18 s |
+| Warm build | Total rebuilt Verin modules | Rebuilt proof modules | Elapsed |
+| --- | ---: | ---: | ---: |
+| No source edit | 0 | 0 | 9.76 s |
+| Before split: add declaration to `Model.lean` | 393 | 388 | 3788.02 s |
+| After split: add declaration in `NativeDispatch.lean` | 1 | 0 | 8.08 s |
 
-All 409 existing `Verin.Verified` `.olean` files were byte-identical
-after the leaf build. This tests the direction of the dependency, not
-just whether the cache already had the artifacts. In the monolithic
-control, putting the same declaration into `Model.lean` rebuilt the
-other extracted arithmetic consumers and unrelated proof modules,
-including integer, limb, and schoolbook arithmetic proofs. We stopped
-that control once recompilation was observed, so there is no full
-monolithic rebuild time to compare.
-
-The leaf is a tested split design, not a change to the production
+Both timed builds completed through the audit. All 409 existing
+`Verin.Verified` `.olean` files and the core model were byte-identical
+after the leaf build. These are wall times on a shared machine, not
+isolated CPU times; module counts show which work was avoided. The
+leaf is a tested split design, not a change to the production
 extractor's output layout.
+
+All five uncached extraction checks passed on the normalization branch:
+arithmetic, polynomials, elementary functions, Gaussian checking, and
+Lean translation. The theorem-generation check also passed.
