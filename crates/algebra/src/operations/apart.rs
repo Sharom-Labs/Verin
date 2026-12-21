@@ -1,5 +1,7 @@
 //! Partial fractions in Q(x), preserving the original rational domain.
 
+mod split;
+
 use verin_kernel::{Ctx, Error, Expr, Integer, NodeView, Rational, Value};
 use verin_polynomials::{IntegerPolynomial, RationalPolynomial as Poly};
 
@@ -27,40 +29,45 @@ pub(crate) fn operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Err
     if ctx.may_be_infinite(e)? {
         return Err(not_polynomial("apart", "an input may be infinite"));
     }
-    let g = Generators::of(ctx, &[e], Mode::Fraction)?;
-    let reduced = super::cancel::reduce(ctx, &to_fraction(ctx, &g, e)?)?;
-    let nonconstant = !crate::ring::is_constant(&reduced.numerator)
-        || !crate::ring::is_constant(&reduced.denominator);
-    let value = if nonconstant {
-        let index = only_variable(&[&reduced.numerator, &reduced.denominator])
-            .filter(|&i| g.expressions[i] == *variable)
-            .ok_or_else(|| {
-                not_polynomial(
-                    "apart",
-                    "the function is not rational in the given variable over Q",
-                )
-            })?;
-        let numerator = as_univariate(&reduced.numerator, index);
-        let denominator = as_univariate(&reduced.denominator, index);
-        decompose(ctx, &g, index, &numerator, &denominator, &reduced.scale)?
+    let result = if let Some((value, added)) = split::proper(ctx, e, *variable)? {
+        guards.extend(added);
+        with_guards(ctx, value, &guards)?
     } else {
-        super::cancel::quotient_expression(
+        let g = Generators::of(ctx, &[e], Mode::Fraction)?;
+        let reduced = super::cancel::reduce(ctx, &to_fraction(ctx, &g, e)?)?;
+        let nonconstant = !crate::ring::is_constant(&reduced.numerator)
+            || !crate::ring::is_constant(&reduced.denominator);
+        let value = if nonconstant {
+            let index = only_variable(&[&reduced.numerator, &reduced.denominator])
+                .filter(|&i| g.expressions[i] == *variable)
+                .ok_or_else(|| {
+                    not_polynomial(
+                        "apart",
+                        "the function is not rational in the given variable over Q",
+                    )
+                })?;
+            let numerator = as_univariate(&reduced.numerator, index);
+            let denominator = as_univariate(&reduced.denominator, index);
+            decompose(ctx, &g, index, &numerator, &denominator, &reduced.scale)?
+        } else {
+            super::cancel::quotient_expression(
+                ctx,
+                &g,
+                &reduced.scale,
+                &reduced.numerator,
+                &reduced.denominator,
+            )?
+        };
+        let mut poles = reduced.nonzero;
+        poles.push(reduced.common);
+        guards.extend(removed_definedness(ctx, &g, &poles, &reduced.denominator)?);
+        guards.extend(verin_core_functions::generator_guards(
             ctx,
-            &g,
-            &reduced.scale,
-            &reduced.numerator,
-            &reduced.denominator,
-        )?
+            &g.expressions,
+            &[value],
+        )?);
+        with_guards(ctx, value, &guards)?
     };
-    let mut poles = reduced.nonzero;
-    poles.push(reduced.common);
-    guards.extend(removed_definedness(ctx, &g, &poles, &reduced.denominator)?);
-    guards.extend(verin_core_functions::generator_guards(
-        ctx,
-        &g.expressions,
-        &[value],
-    )?);
-    let result = with_guards(ctx, value, &guards)?;
     if ctx.recording() {
         use verin_kernel::BuiltinFunction;
         crate::certificates::record_step(

@@ -1,0 +1,125 @@
+//! Simple poles already provided as distinct rational linear factors.
+//! In the proper fraction case residues avoid expanding and refactoring
+//! the denominator. Other inputs go through the general decomposition.
+
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, Integer, NodeView, Rational};
+
+use crate::convert::{Generators, Mode, product, sum, to_polynomial};
+use crate::ring::rational_dense;
+
+/// `(p / q)(x) = Σ p(r) / (q'(r) (x - r))` for a proper fraction,
+/// with guards for roots at which the residue vanishes. Coincident roots are left to the general
+/// decomposition.
+pub(super) fn proper(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    variable: Expr,
+) -> Result<Option<(Expr, Vec<Expr>)>, Error> {
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(e)?
+    else {
+        return Ok(None);
+    };
+    if function != B::Multiply.id() || arguments.len() < 4 {
+        return Ok(None);
+    }
+    let mut denominator = Vec::new();
+    let mut numerator = Vec::new();
+    for &term in arguments {
+        ctx.check()?;
+        if let NodeView::Call {
+            function,
+            arguments: [base, index],
+        } = ctx.view(term)?
+            && function == B::Power.id()
+            && matches!(ctx.view(*index)?, NodeView::Integer(n) if *n == Integer::from_i64(-1))
+        {
+            denominator.push(*base);
+        } else {
+            numerator.push(term);
+        }
+    }
+    if denominator.len() < 4 {
+        return Ok(None);
+    }
+    let numerator = product(ctx, &numerator)?;
+    let g = Generators::of(ctx, &[numerator, variable], Mode::Polynomial)?;
+    if g.expressions.as_slice() != [variable] {
+        return Ok(None);
+    }
+    let p = rational_dense(&to_polynomial(ctx, &g, numerator)?, 0);
+    if p.degree().is_some_and(|n| n >= denominator.len()) {
+        return Ok(None);
+    }
+    let run = ctx.run();
+    let mut scale = Rational::ONE;
+    let mut roots = Vec::with_capacity(denominator.len());
+    for e in denominator {
+        let g = Generators::of(ctx, &[e], Mode::Polynomial)?;
+        if g.expressions.as_slice() != [variable] {
+            return Ok(None);
+        }
+        let affine = to_polynomial(ctx, &g, e)?;
+        if affine.total_degree() != Some(1) {
+            return Ok(None);
+        }
+        let linear = rational_dense(&affine, 0);
+        let leading = linear.leading_coefficient();
+        roots.push(linear.coefficient(0).negate().divide(&leading, run)?);
+        scale = scale.multiply(&leading, run)?;
+    }
+    // A non-monic q contributes its leading coefficient to each q'(r).
+    let mut reciprocals = Vec::with_capacity(roots.len());
+    if roots.iter().all(|r| r.denominator() == &Integer::ONE) {
+        let roots = roots.iter().map(Rational::numerator).collect::<Vec<_>>();
+        let mut weights = vec![Integer::ONE; roots.len()];
+        for (i, r) in roots.iter().enumerate() {
+            for j in i + 1..roots.len() {
+                let diff = r.subtract(roots[j]);
+                if diff.is_zero() {
+                    return Ok(None);
+                }
+                weights[i] = weights[i].multiply(&diff, run)?;
+                weights[j] = weights[j].multiply(&diff.negate(), run)?;
+            }
+        }
+        for weight in weights {
+            reciprocals.push(
+                scale
+                    .multiply(&Rational::from_integer(weight), run)?
+                    .reciprocal()?,
+            );
+        }
+    } else {
+        let mut weights = vec![scale; roots.len()];
+        for (i, r) in roots.iter().enumerate() {
+            for j in i + 1..roots.len() {
+                let diff = r.subtract(&roots[j], run)?;
+                if diff.is_zero() {
+                    return Ok(None);
+                }
+                weights[i] = weights[i].multiply(&diff, run)?;
+                weights[j] = weights[j].multiply(&diff.negate(), run)?;
+            }
+        }
+        for weight in weights {
+            reciprocals.push(weight.reciprocal()?);
+        }
+    }
+    let mut terms = Vec::with_capacity(roots.len());
+    let mut guards = Vec::new();
+    let minus_one = ctx.integer(Integer::from_i64(-1))?;
+    for (root, weight) in roots.into_iter().zip(reciprocals) {
+        let residue = p.evaluate(&root, run)?.multiply(&weight, run)?;
+        let pole = ctx.rational(root)?;
+        if residue.is_zero() {
+            guards.push(ctx.construct_builtin(B::NotEqual, &[variable, pole])?);
+        } else {
+            let denominator = ctx.add(variable, ctx.multiply(minus_one, pole)?)?;
+            terms.push(ctx.multiply(ctx.rational(residue)?, ctx.power(denominator, minus_one)?)?);
+        }
+    }
+    Ok(Some((sum(ctx, &terms)?, guards)))
+}
