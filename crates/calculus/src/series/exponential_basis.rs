@@ -44,6 +44,19 @@ pub(super) fn log_one_plus(
     if n < MIN_LENGTH || w.coefficients.len() < MIN_LENGTH / 2 || !plain(w) {
         return Ok(None);
     }
+    // The rational recurrence is already cheap for a short or sparse
+    // argument, even if its truncated representation is padded with zeros.
+    const MIN_NONZERO: usize = 8;
+    let known = n.saturating_sub(w.start as usize);
+    if w.coefficients
+        .iter()
+        .take(known)
+        .filter(|c| !c.is_zero())
+        .nth(MIN_NONZERO - 1)
+        .is_none()
+    {
+        return Ok(None);
+    }
     let Some(weights) = scale_input(ctx, w, n)? else {
         return Ok(None);
     };
