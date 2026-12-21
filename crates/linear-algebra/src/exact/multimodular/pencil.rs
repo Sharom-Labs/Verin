@@ -43,6 +43,10 @@ pub(crate) fn characteristic_image(
 
 /// Similarity transformations zero entries below the first subdiagonal.
 fn hessenberg(a: &mut [u32], n: usize, p: u32, run: &Run) -> Result<(), Interrupt> {
+    // The inner left shears commute: they all use the same pivot row.
+    // Apply them first, then apply the right shears together as contiguous
+    // row dots rather than repeatedly walking an entire matrix column.
+    let mut factors = if n >= 16 { vec![0; n] } else { Vec::new() };
     for k in 1..n.saturating_sub(1) {
         run.check()?;
         let col = k - 1;
@@ -57,11 +61,16 @@ fn hessenberg(a: &mut [u32], n: usize, p: u32, run: &Run) -> Result<(), Interrup
             }
         }
         let reciprocal = Multiplier::new(inverse(a[k * n + col], p), p);
+        let mut nonzero = 0;
         for i in k + 1..n {
             let factor = reciprocal.apply(a[i * n + col], p);
+            if !factors.is_empty() {
+                factors[i] = factor;
+            }
             if factor == 0 {
                 continue;
             }
+            nonzero += 1;
             let factor = Multiplier::new(factor, p);
             let (before, after) = a.split_at_mut(i * n);
             for (entry, &source) in after[col..n]
@@ -70,8 +79,40 @@ fn hessenberg(a: &mut [u32], n: usize, p: u32, run: &Run) -> Result<(), Interrup
             {
                 *entry = subtract(*entry, factor.apply(source, p), p);
             }
+            if factors.is_empty() {
+                for row in a.chunks_exact_mut(n) {
+                    row[k] = add(row[k], factor.apply(row[i], p), p);
+                }
+            }
+        }
+        if !factors.is_empty() && nonzero != 0 {
+            let factors = &factors[k + 1..];
+            if nonzero < 4 || nonzero < factors.len().div_ceil(4) {
+                // No dense dot is needed if the column is already close
+                // to Hessenberg form.
+                for (i, &factor) in (k + 1..n).zip(factors) {
+                    if factor != 0 {
+                        let factor = Multiplier::new(factor, p);
+                        for row in a.chunks_exact_mut(n) {
+                            row[k] = add(row[k], factor.apply(row[i], p), p);
+                        }
+                    }
+                }
+                continue;
+            }
             for row in a.chunks_exact_mut(n) {
-                row[k] = add(row[k], factor.apply(row[i], p), p);
+                let mut dot = u128::from(row[k]);
+                // At p < 2^31 each block of four products fits in a word.
+                // The whole dot fits in two words for any feasible n.
+                for (entries, factors) in row[k + 1..].chunks(4).zip(factors.chunks(4)) {
+                    let block: u64 = entries
+                        .iter()
+                        .zip(factors)
+                        .map(|(&a, &b)| u64::from(a) * u64::from(b))
+                        .sum();
+                    dot += u128::from(block);
+                }
+                row[k] = (dot % u128::from(p)) as u32;
             }
         }
     }

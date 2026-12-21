@@ -63,6 +63,35 @@ fn roots(
         return Ok(Value::List(roots));
     }
     let factorization = read.factor(ctx.run()).map_err(polynomial_error)?;
+    // Split polynomials (including spectra with repeated rational roots)
+    // need neither box isolation nor cross-factor box comparisons. A
+    // complete exact factorization also proves that no other roots exist.
+    if !ctx.recording()
+        && !factorization.factors.is_empty()
+        && factorization
+            .factors
+            .iter()
+            .all(|(factor, _)| factor.degree() == Some(1))
+    {
+        let mut rational = Vec::with_capacity(factorization.factors.len());
+        for (factor, multiplicity) in &factorization.factors {
+            ctx.run().check()?;
+            rational.push((
+                Rational::new(
+                    factor.coefficient(0).negate(),
+                    factor.coefficient(1),
+                    ctx.run(),
+                )?,
+                *multiplicity,
+            ));
+        }
+        rational.sort_unstable_by(|(a, _), (b, _)| a.cmp(b));
+        let mut values = Vec::with_capacity(rational.iter().map(|(_, n)| n).sum());
+        for (value, n) in rational {
+            values.extend(std::iter::repeat_n(Value::Expr(ctx.rational(value)?), n));
+        }
+        return Ok(Value::List(values));
+    }
     let ordered = ordered_roots(ctx, &factorization.factors)?;
     let function = root_function(ctx)?;
     let mut lambdas: Vec<Option<Expr>> = vec![None; factorization.factors.len()];
