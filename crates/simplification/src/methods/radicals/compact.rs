@@ -67,9 +67,7 @@ impl Scan {
                 arguments: [base, exponent],
             } if function == B::Power.id() => {
                 match ctx.view(*exponent)? {
-                    NodeView::Integer(n) if n.to_i64().is_some_and(|k| k.unsigned_abs() <= 16) => {
-                        ()
-                    }
+                    NodeView::Integer(n) if n.to_i64().is_some_and(|k| k.unsigned_abs() <= 16) => {}
                     NodeView::Rational(q)
                         if q.numerator()
                             .to_i64()
