@@ -103,7 +103,8 @@ class MergeGate(unittest.TestCase):
         gate = subprocess.run(
             ["uv", "run", "--quiet", "just/gate.py", *args],
             cwd=root, capture_output=True, text=True,
-            env={**os.environ, "UV_OFFLINE": "1", "PYTHONDONTWRITEBYTECODE": "1"},
+            env={**os.environ, "UV_OFFLINE": "1", "PYTHONDONTWRITEBYTECODE": "1",
+                 "VERIN_SOURCE_STAMP": "not-for-the-gate"},
         )
         self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
 
@@ -120,12 +121,13 @@ class MergeGate(unittest.TestCase):
         # candidate checkout, landing and publishing/reading cache passes
         # are the real gate code. Model a fingerprint sensitive to PATH,
         # as the real cache is, without requiring Charon and Aeneas.
+        unstamped = "import os; assert 'VERIN_SOURCE_STAMP' not in os.environ; "
         definition = (
             "class Fingerprints:\n"
             "    def __init__(self, env): self.path = env['PATH']\n"
             "    def of(self, step): return self.path\n\n"
             "def steps(*args):\n"
-            f"    yield ({check!r}, [sys.executable, '-c', 'raise SystemExit({status})'], ROOT)\n"
+            f"    yield ({check!r}, [sys.executable, '-c', {(unstamped + f'raise SystemExit({status})')!r}], ROOT)\n"
             "    yield ('extract-arithmetic', [sys.executable, '-c', 'pass'], ROOT)\n\n\n"
         )
         (root / "just" / "gate.py").write_text(
