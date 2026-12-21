@@ -2,6 +2,7 @@
 //! rule is called: in a recorded step the input call is not even canonical.
 
 pub(in crate::checkers) mod derivative;
+mod zero;
 
 use verin_arithmetic::{ArithmeticError, Rational};
 use verin_kernel::{
@@ -558,6 +559,17 @@ fn exact(
         Ok(answer) => Ok(answer),
         Err(ArithmeticError::Interrupted(i)) => Err(i.into()),
         Err(_) => Ok(false),
+    }
+}
+
+pub(in crate::checkers) fn zero_identity(
+    ctx: &Ctx<'_>,
+    left: Expr,
+    right: Expr,
+) -> Result<bool, Error> {
+    match zero::shortcut(ctx, left, right)? {
+        Some(answer) => Ok(answer),
+        None => identity(ctx, left, right),
     }
 }
 

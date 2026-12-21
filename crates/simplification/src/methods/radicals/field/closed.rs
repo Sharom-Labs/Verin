@@ -8,6 +8,8 @@ use super::{
 };
 use crate::rewrite::{half, product, small_integer, sum};
 
+const MAX_NODES: usize = 384;
+
 struct Reader {
     left: usize,
     primes: u64,
@@ -18,8 +20,14 @@ pub(in crate::methods::radicals) fn normalize(
     ctx: &Ctx<'_>,
     input: Expr,
 ) -> Result<Option<Expr>, Error> {
+    // Don't build field elements for the common case of plain polynomial
+    // arithmetic or a sum of ordinary square roots.
+    let mut pending = MAX_NODES;
+    if !has_nested_root(ctx, input, &mut pending)? {
+        return Ok(None);
+    }
     let mut reader = Reader {
-        left: 384,
+        left: MAX_NODES,
         primes: 1,
         denested: false,
     };
@@ -46,6 +54,44 @@ pub(in crate::methods::radicals) fn normalize(
         });
     }
     Ok(Some(sum(ctx, &terms)?))
+}
+
+fn half_exponent(ctx: &Ctx<'_>, e: Expr) -> Result<Option<i64>, Error> {
+    let NodeView::Rational(q) = ctx.view(e)? else {
+        return Ok(None);
+    };
+    if q.denominator().to_i64() != Some(2) {
+        return Ok(None);
+    }
+    Ok(q.numerator().to_i64().filter(|n| matches!(n, -1 | 1)))
+}
+
+fn has_nested_root(ctx: &Ctx<'_>, e: Expr, left: &mut usize) -> Result<bool, Error> {
+    let Some(remaining) = left.checked_sub(1) else {
+        return Ok(false);
+    };
+    *left = remaining;
+    if let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(e)?
+    {
+        if function == B::Power.id()
+            && let [base, exponent] = arguments
+        {
+            return Ok((half_exponent(ctx, *exponent)?.is_some()
+                && matches!(ctx.view(*base)?, NodeView::Call { .. }))
+                || has_nested_root(ctx, *base, left)?);
+        }
+        if function == B::Add.id() || function == B::Multiply.id() {
+            for &arg in arguments {
+                if has_nested_root(ctx, arg, left)? {
+                    return Ok(true);
+                }
+            }
+        }
+    }
+    Ok(false)
 }
 
 fn rational_form(q: Rational) -> Form {
@@ -126,15 +172,9 @@ impl Reader {
                 }
                 out
             } else {
-                let NodeView::Rational(q) = ctx.view(*exponent)? else {
+                let Some(n) = half_exponent(ctx, *exponent)? else {
                     return Ok(None);
                 };
-                let Some(n @ (-1 | 1)) = q.numerator().to_i64() else {
-                    return Ok(None);
-                };
-                if q.denominator().to_i64() != Some(2) {
-                    return Ok(None);
-                }
                 let Some(root) = self.square_root(ctx, base)? else {
                     return Ok(None);
                 };
