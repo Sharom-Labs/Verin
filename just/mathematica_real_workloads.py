@@ -132,7 +132,7 @@ def build_item(workload):
     operation = request["operation"]
     converted = [to_wolfram(expression) for expression in request["expressions"]]
     variables = [to_wolfram(variable) for variable in request["variables"]]
-    item = {"verin": request}
+    item = {"verin": request, "local_symbols": variables}
     if operation == "series":
         item.update(setup=f"f = {converted[0]};", check="series",
                     body=f"Series[f, {{{variables[0]}, {to_wolfram(request['at'])}, {request['up_to']}}}]")

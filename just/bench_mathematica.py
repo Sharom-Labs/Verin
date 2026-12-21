@@ -61,7 +61,12 @@ def wolfram_script(item: dict, warm: dict | None, verin_result: dict, reps: int,
     lines.append('verinEmit[<|"samples" -> samples, "ok" -> If[MissingQ[ok], ToString[ok], TrueQ[ok]], '
                  '"detail" -> StringTake[ToString[detail], UpTo[400]], "leaf_count" -> LeafCount[r]'
                  f'{reference}|>];')
-    return "\n".join(lines)
+    script = "\n".join(lines)
+    if symbols := item.get("local_symbols"):
+        # Checks can assign a temporary such as `c`, used as an unknown
+        # in a later workload in this same kernel.
+        script = f"Block[{{{', '.join(symbols)}}},\n{script}];"
+    return script
 
 
 def side_summary(samples: list[dict], key_seconds: str) -> dict:
@@ -296,8 +301,7 @@ def real_workloads(options) -> None:
             rows[name] = row
             options.output.write_text(json.dumps({"run": record, "workloads": rows}, indent=2) + "\n",
                                       encoding="utf-8")
-            print(name, row.get("ms_lost", row["check_detail"] if "check_detail" in row else row["check"]),
-                  flush=True)
+            print(name, row.get("ms_lost", row.get("check_detail", row["check"])), flush=True)
     print("Checked ranking (Verin minus Mathematica, ms):")
     for name, row in sorted(rows.items(), key=lambda entry: -entry[1].get("ms_lost", -float("inf"))):
         if "ms_lost" in row:
