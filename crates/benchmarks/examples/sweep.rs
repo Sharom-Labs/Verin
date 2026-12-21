@@ -21,8 +21,8 @@ use serde_json::{Value, json};
 use verin::*;
 use verin_benchmarks::session::{self, Session};
 
-#[path = "sweep/integer_point.rs"]
-mod integer_point;
+#[path = "sweep/rational_point.rs"]
+mod rational_point;
 
 thread_local! {
     static REQUEST: RefCell<Value> = const { RefCell::new(Value::Null) };
@@ -376,9 +376,9 @@ fn fingerprint(ctx: &Ctx<'_>, request: &Value, results: &[Expr]) -> Result<Optio
         request["operation"].as_str(),
         Some("expand" | "multiply_expand")
     ) && let [result] = results
-        && let Some(value) = integer_point::evaluate(ctx, *result, &replacements)?
+        && let Some(value) = rational_point::evaluate(ctx, *result, &replacements)?
     {
-        return Ok(Some(code(ctx, ctx.integer(value)?)?));
+        return Ok(Some(code(ctx, ctx.rational(value)?)?));
     }
     let mut values = Vec::with_capacity(results.len());
     for &result in results {

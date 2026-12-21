@@ -6,6 +6,7 @@ use verin_kernel::{Ctx, Error, Integer, Rational};
 use verin_polynomials::IntegerPolynomial;
 
 use super::coefficient::Coefficient;
+use super::truncated::{Bound, EXACT, Series};
 
 pub(super) fn multiply(
     ctx: &Ctx<'_>,
@@ -26,7 +27,7 @@ pub(super) fn multiply(
         return Ok(None);
     };
     let denominator = da.multiply(&db, ctx.run())?;
-    let product = a.multiply(&b, ctx.run())?;
+    let product = IntegerPolynomial::new(a).multiply(&IntegerPolynomial::new(b), ctx.run())?;
     let mut result = Vec::with_capacity(n);
     for x in product.coefficients().iter().take(n) {
         ctx.check()?;
@@ -54,7 +55,7 @@ fn dense_rationals(coefficients: &[Coefficient]) -> bool {
 fn clear(
     ctx: &Ctx<'_>,
     coefficients: &[Coefficient],
-) -> Result<Option<(IntegerPolynomial, Integer)>, Error> {
+) -> Result<Option<(Vec<Integer>, Integer)>, Error> {
     // Do not manufacture large operands out of many unrelated denominators
     // or run a dense product for a sparse series.
     let mut denominator = Integer::ONE;
@@ -85,5 +86,110 @@ fn clear(
             c.numerator().multiply(&factor, ctx.run())?
         });
     }
-    Ok(Some((IntegerPolynomial::new(values), denominator)))
+    Ok(Some((values, denominator)))
+}
+
+/// Divide by a series with a short integer prefix, a unit constant,
+/// and no other known nonzero terms. After clearing the numerator's denominators once, all steps
+/// of the triangular recurrence are over the integers.
+pub(super) fn divide_short(
+    ctx: &Ctx<'_>,
+    a: &Series,
+    b: &Series,
+    bound: Bound,
+) -> Result<Option<Series>, Error> {
+    if a.denominator != b.denominator
+        || a.start < 0
+        || b.start != 0
+        || a.logs != 0
+        || a.coefficient_logs != 0
+        || b.logs != 0
+        || b.coefficient_logs != 0
+        || b.coefficients.len() < 2
+    {
+        return Ok(None);
+    }
+    // The unknown part of b can first contribute in degree b.order
+    // plus the numerator's valuation (also the quotient's valuation).
+    let available = if b.is_exact() {
+        EXACT
+    } else {
+        b.order + a.start
+    };
+    let order = bound.units(a.denominator).min(a.order).min(available);
+    if order - a.start < 64 {
+        return Ok(None);
+    }
+    let n = (order - a.start) as usize;
+    let prefix = &b.coefficients[..b.coefficients.len().min(8)];
+    for chunk in b.coefficients[prefix.len()..].chunks(4096) {
+        ctx.check()?;
+        if chunk.iter().any(|c| !c.is_zero()) {
+            return Ok(None);
+        }
+    }
+    let mut divisor = Vec::with_capacity(prefix.len());
+    for coefficient in prefix {
+        let Coefficient::Rational(c) = coefficient else {
+            return Ok(None);
+        };
+        if !c.is_integer() {
+            return Ok(None);
+        }
+        divisor.push(c.numerator().clone());
+    }
+    let Some(unit @ (-1 | 1)) = divisor[0].to_i64() else {
+        return Ok(None);
+    };
+    // Multiply the equation by the constant unit; move all the remaining
+    // divisor terms to the right-hand side.
+    let terms: Vec<_> = divisor
+        .into_iter()
+        .enumerate()
+        .skip(1)
+        .filter(|(_, c)| !c.is_zero())
+        .map(|(j, c)| (j, if unit == 1 { c.negate() } else { c }))
+        .collect();
+    let Some((mut values, denominator)) =
+        clear(ctx, &a.coefficients[..a.coefficients.len().min(n)])?
+    else {
+        return Ok(None);
+    };
+    values.resize(n, Integer::ZERO);
+    for k in 0..n {
+        ctx.check()?;
+        let rhs = std::mem::replace(&mut values[k], Integer::ZERO);
+        let mut sum = if unit == 1 { rhs } else { rhs.negate() };
+        for (j, c) in terms.iter().take_while(|(j, _)| *j <= k) {
+            let prior = &values[k - j];
+            sum = match c.to_i64() {
+                Some(1) => sum.add(prior),
+                Some(-1) => sum.subtract(prior),
+                _ => sum.add_owned(prior.multiply(c, ctx.run())?),
+            };
+        }
+        values[k] = sum;
+    }
+    let coefficients = values
+        .into_iter()
+        .map(|value| {
+            ctx.check()?;
+            Ok(Coefficient::Rational(Rational::new(
+                value,
+                denominator.clone(),
+                ctx.run(),
+            )?))
+        })
+        .collect::<Result<_, Error>>()?;
+    Ok(Some(
+        Series {
+            denominator: a.denominator,
+            start: a.start,
+            coefficients,
+            order,
+            logs: 0,
+            coefficient_logs: 0,
+        }
+        .normalized(),
+    ))
 }
