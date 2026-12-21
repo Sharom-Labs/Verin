@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from mathematica_kernel import Session as KernelSession
 from mathematica_scaling import fit, report, target
 from mathematica_scaling_run import Budget, next_action, measure
 from bench_mathematica import side_summary
@@ -98,6 +99,13 @@ class Scaling(unittest.TestCase):
         self.assertEqual(row['scaling_verin_timeout'], 10)
         self.assertEqual(row['mathematica']['seconds'], 1.1)
         self.assertFalse(row['check'])
+
+    def test_kernel_startup_failure_reports_why_no_reference_is_available(self):
+        command = [sys.executable, '-c', 'import sys; sys.exit("startup failure")']
+        with (patch('mathematica_kernel.kernel_command', return_value=command),
+              KernelSession() as session):
+            result = session.run('1', 1, deadline=math.inf)
+        self.assertEqual(result, [{'error': 'kernel exited', 'diagnostic': 'startup failure'}])
 
     def test_numeric_resume_reuses_timing_but_audits_the_new_enclosure(self):
         class Session:

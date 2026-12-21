@@ -106,6 +106,8 @@ def measure(name, digits, session, budget, executable, stored=None):
                        'verinEmit[<|"samples" -> samples|>];')
         if 'error' in out:
             row['mathematica_error'] = out['error']
+            if out.get('diagnostic'):
+                row['mathematica_diagnostic'] = out['diagnostic']
         elif not out['samples'] or out['samples'][0].get('aborted'):
             row['mathematica_timeout'] = CALL_LIMIT
         else:

@@ -192,7 +192,7 @@ class Session:
         self.process = subprocess.Popen(
             kernel_command("-noprompt"),
             env=bench_environment(),
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
         )
         self.lines = queue.Queue()
 
@@ -233,26 +233,35 @@ class Session:
         return self._exchange(" ".join(code.split("\n")), timeout)
 
     def _exchange(self, line: str, timeout: float) -> list[dict]:
+        from collections import deque
         import queue
 
-        self.process.stdin.write(f"({line}); WriteString[\"stdout\", \"\\n@@DONE\\n\"];\n")
-        self.process.stdin.flush()
+        try:
+            self.process.stdin.write(f"({line}); WriteString[\"stdout\", \"\\n@@DONE\\n\"];\n")
+            self.process.stdin.flush()
+        except BrokenPipeError:
+            # Drain the output pump: initialization may have printed why
+            # it exited before accepting input.
+            pass
         rows, deadline = [], time.monotonic() + timeout
+        diagnostic = deque(maxlen=8)
         while True:
             try:
                 text = self.lines.get(timeout=max(0.0, deadline - time.monotonic()))
             except queue.Empty:
                 self.close()
-                rows.append({"error": "kernel timeout"})
+                rows.append({"error": "kernel timeout", "diagnostic": ''.join(diagnostic).strip()})
                 return rows
             if text is None:
                 self.close()
-                rows.append({"error": "kernel exited"})
+                rows.append({"error": "kernel exited", "diagnostic": ''.join(diagnostic).strip()})
                 return rows
             if text.startswith("@@DONE"):
                 return rows
             if text.startswith("@@"):
                 rows.append(json.loads(text[2:]))
+            elif text.strip():
+                diagnostic.append(text[-300:])
 
     def __enter__(self):
         return self
