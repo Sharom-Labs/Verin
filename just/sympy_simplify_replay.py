@@ -329,6 +329,25 @@ def measure_wolfram(session, source, form, strategy):
     ''', LIMIT + 3)
 
 
+def measure_literal_batch(session, problems):
+    # Only exact, closed input forms constructed by this module reach this
+    # path. Every engine call has its own timing; the kernel and process also
+    # have a strict whole-batch watchdog. A failed batch is retried singly.
+    inputs = ','.join('{' + source + ',' + str(int(strategy == 'search')) + '}'
+                      for source, strategy in problems)
+    reply = exchange(session, f'''
+        suiteLiteralResult[{{input_, mode_}}] := Module[{{samples, result}},
+            {{samples, result}} = If[mode == 0,
+                verinMeasure[Simplify[input], 1, 0, {LIMIT}, {LIMIT}],
+                verinMeasure[FullSimplify[input, TimeConstraint -> 9.8], 1, 0, {LIMIT}, {LIMIT}]];
+            <|"samples" -> samples, "result" -> ToString[result, InputForm]|>];
+        verinEmit[<|"rows" -> (suiteLiteralResult /@ {{{inputs}}})|>];
+    ''', LIMIT).get('rows')
+    if isinstance(reply, list) and len(reply) == len(problems) and all(isinstance(row, dict) for row in reply):
+        return reply
+    return None
+
+
 def native_result(text):
     """Read code-form structure without executing it, including branch guards."""
     node = ast.parse(text, mode='eval').body
@@ -471,6 +490,39 @@ def replay(args, references, output):
     with kernel.Session() as session, output.open('a', buffering=1, encoding='utf-8') as out:
         if not output.stat().st_size:
             out.write(json.dumps(references) + '\n')
+        pending = {}
+        trial = 0
+
+        def write(completed):
+            out.write(json.dumps(completed) + '\n')
+
+        def flush_literals():
+            nonlocal trial
+            if not pending:
+                return
+            jobs = list(pending.items())
+            requests = [job[0] for _, job in jobs]
+            problems = [(job[2], job[0]['strategy']) for _, job in jobs]
+            with kernel.measurement(args.load):
+                if trial % 2:
+                    mr = measure_literal_batch(session, problems)
+                    vr = verin.run_many(requests, LIMIT, args.sweep)
+                else:
+                    vr = verin.run_many(requests, LIMIT, args.sweep)
+                    mr = measure_literal_batch(session, problems)
+                trial += 1
+                for i, (key, (request, form, source, expected, bases)) in enumerate(jobs):
+                    native = vr[i] if vr is not None else verin.run(request, LIMIT, args.sweep)
+                    wolfram = mr[i] if mr is not None else measure_wolfram(session, source, form, request['strategy'])
+                    checks = audits(session, form, source, expected, native, wolfram)
+                    completed = bases[0] | dict(problem=key, status='compared', verin=native,
+                                                mathematica=wolfram, checks=checks)
+                    by_problem[key] = completed
+                    write(completed)
+                    for base in bases[1:]:
+                        write(completed | base | dict(reused_from=completed['id']))
+            pending.clear()
+
         for row in lines(args.references):
             if row['kind'] != 'call' or args.only and not any(s in row['site'] for s in args.only):
                 continue
@@ -494,6 +546,15 @@ def replay(args, references, output):
                     key = hashlib.sha256(json.dumps([request, source, expected, form.assumptions(),
                                                      form.probe_rules()], sort_keys=True).encode()).hexdigest()
                     previous = by_problem.get(key)
+                    if (previous is None and row['args'][0]['type'] == 'str'
+                            and literal_number(expected or '') is not None):
+                        if key in pending:
+                            pending[key][-1].append(base)
+                        else:
+                            pending[key] = (request, form, source, expected, [base])
+                        if len(pending) >= 128:
+                            flush_literals()
+                        continue
                     if previous is None:
                         with kernel.measurement(args.load):
                             if (int(ident[-1], 16) + i) % 2:
@@ -508,7 +569,8 @@ def replay(args, references, output):
                         by_problem[key] = completed
                     else:
                         completed = previous | base | dict(reused_from=previous['id'])
-                out.write(json.dumps(completed) + '\n')
+                write(completed)
+        flush_literals()
 
 
 def main():

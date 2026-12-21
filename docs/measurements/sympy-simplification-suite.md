@@ -72,11 +72,15 @@ calls per strategy; these include calls whose answers could not be verified.
 Ordinary and slow replays had 3,452 and 396 distinct translated
 challenge/strategy combinations, respectively. The largest unsupported family
 by count was the slow `nsimplify` string-input loop: 40,007 calls, mostly
-integer or rational strings rather than expression trees. Plain exact strings can now enter replay as literal integers and rationals;
-decimal approximation and arbitrary text are still not translated. The next
+integer or rational strings rather than expression trees. Plain exact
+strings now enter replay as literal integers and rationals. The driver
+batches these closed values, with individual operation timings, a whole-batch
+watchdog, and single-request retries if a batch fails. Startup differs from
+the symbolic run, so literal timings are not evidence of a symbolic speedup.
+Decimal approximation and arbitrary text are still not translated. The next
 largest unsupported family in the initial slow replay was hypergeometric
-expressions. Skipped tests and
-capture failures do not imply coverage of their calls.
+expressions. Skipped tests and capture failures do not imply coverage of
+their calls.
 
 The first quality ranks led with matrix entries, residuals from integration
 and mechanics tests, and trigonometric rational expressions. Some shorter
