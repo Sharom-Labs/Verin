@@ -424,7 +424,7 @@ fn wide_products_match_reference_at_balanced_crossovers() {
 
 #[test]
 fn wide_lopsided_products_match_reference_at_block_crossovers() {
-    check_wide_products(&[(239, 160), (240, 160), (319, 160), (320, 160)]);
+    check_wide_products(&[(237, 160), (238, 160), (319, 160), (320, 160)]);
 }
 
 fn check_wide_products(widths: &[(usize, usize)]) {

@@ -56,16 +56,23 @@ impl<F> Series<'_, F> {
         // root and down its right spine only the sums and q are used.
         let left = self.split::<N, true>(a, mid, run)?;
         let right = self.split::<N, PRODUCT>(mid, b, run)?;
+        let product = |rhs: &Integer| {
+            if left.p.bit_length() >= 2_048 && rhs.bit_length() >= 2_048 {
+                left.p.multiply_wide(rhs, run)
+            } else {
+                left.p.multiply(rhs, run)
+            }
+        };
         let mut sums = std::array::from_fn(|_| Integer::ZERO);
         for (i, sum) in sums.iter_mut().enumerate() {
             *sum = left.sums[i]
                 .multiply(&right.q, run)?
                 .shift_left((b - mid) * self.denominator_bits)
-                .add(&left.p.multiply(&right.sums[i], run)?);
+                .add(&product(&right.sums[i])?);
         }
         Ok(Split {
             p: if PRODUCT {
-                left.p.multiply(&right.p, run)?
+                product(&right.p)?
             } else {
                 Integer::ZERO
             },
