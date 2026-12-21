@@ -127,6 +127,13 @@ fn a_shared_reciprocal_can_cancel_before_local_angle_rewrites() {
                 ("z", "Complexes"),
             ],
         );
+        declare(
+            ctx,
+            &[
+                ("f", "Functions(Complexes, ())"),
+                ("g", "Functions(Complexes, ())"),
+            ],
+        );
         let w = "f(x)^2*cos(g(x))*sin(g(x))";
         let input = parse(ctx, &format!("(a*{w}-b*{w})/z-(a-b)*{w}/z"));
         let part = ctx.simplify(

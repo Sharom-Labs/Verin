@@ -503,10 +503,12 @@ impl Coordinates {
                     }
                     return Ok(None);
                 };
-                // In an equality, a composite total angle can be a
-                // coordinate in its own right. Derivatives still use their
-                // dedicated reader and do not assume such a slot constant.
-                let Some(x) = self.linear(ctx, arg, depth + 1, self.composite_angles)? else {
+                // Composite total angles are coordinate substitutions in
+                // circular equality and in the syntactic zero shortcut. Keep
+                // general exponential and derivative checks affine.
+                let composite = self.composite_angles
+                    && (self.quadratics.is_some() || matches!(w, Wave::Sin | Wave::Cos));
+                let Some(x) = self.linear(ctx, arg, depth + 1, composite)? else {
                     // Only derivative sources register non-affine arguments.
                     return Ok(self
                         .find_expression(arg)
