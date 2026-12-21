@@ -65,8 +65,10 @@ and instruction slopes were 2.93/3.19. The missing rungs and
 nonmonotonic timings make extrapolation from those slopes misleading.
 The new search recognizes a polynomial graph and maps monomials to
 univariate columns over small prime fields. It uses the relations found
-in a bounded weighted-degree window to propose a lex basis. Modular
-reconstruction does not certify the result. A modular independence
+in a bounded weighted-degree window to propose a lex basis. For dense
+images, digit lifting reuses the same modular pivots to solve successive
+residuals. When its integer column bounds are not met, it can instead
+combine images at distinct primes. Neither lift certifies the result. A modular independence
 check covers the standard monomials within the window. Pure leading
 powers bound the parameter and first coordinate exponents; any
 unbounded second-coordinate powers above the window must have distinct
