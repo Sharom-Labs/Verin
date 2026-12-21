@@ -42,6 +42,16 @@ with multiple nonlinear multiaffine generators. It changes order by FGLM
 when the leading ideal gives a small finite quotient. Otherwise it uses
 the graded basis as generators for sugar-first lexicographic reduction.
 This covers positive-dimensional ideals without treating them as finite.
+The converted bases agreed exactly with Mathematica at sizes 4, 5,
+and 6. At 5 Verin fell from 1.31 s to 13.6 ms; at 6 it returned a
+checked basis in 8.33 s versus 1.70 s instead of timing out. The new
+fit over 4–6 gives elapsed slopes 23.20/17.44 and instruction slopes
+23.89/17.17. The jump at 6 still leaves this ladder behind Mathematica.
+
+For the graded cyclic ladder, the last completed Mathematica rung was
+0.139 s at size 6, and the size-7 probe hit the cap. Verin returned
+the same size-6 basis in 0.392 s, retiring 1.63 B instructions versus
+2.22 B. This is a wall-time loss, not an instruction-count loss.
 
 The plane-curve input has a different failure mode. Baseline took 1.45 s
 at degree 10 against 0.129 s, timed out at 12 against 0.470 s, finished
@@ -52,9 +62,13 @@ nonmonotonic timings make extrapolation from those slopes misleading.
 The new search recognizes a polynomial graph and maps monomials to
 univariate columns over small prime fields. It uses the relations found
 in a bounded weighted-degree window to propose a lex basis. Modular
-reconstruction does not certify the result: each proposed relation must
-vanish by exact graph substitution, every input must reduce to zero,
-and an exact Buchberger pass must return the same reduced basis.
+reconstruction does not certify the result. A modular independence
+check covers the standard monomials within the window. Pure leading
+powers bound the parameter and first coordinate exponents; any
+unbounded second-coordinate powers above the window must have distinct
+leading parameter degrees. Each proposed relation must also vanish by
+exact graph substitution. Together these checks certify the whole
+reduced basis without a second exact Buchberger pass.
 
 ## Solving
 
