@@ -12,7 +12,17 @@ use pyo3::types::{PyBool, PyBytes, PyDict, PyList, PyString, PyTuple};
 use verin::{Ctx, Error, Integer, Value};
 
 use crate::workspaces::Workspace;
-use verin_storage::{CacheStatus, SaveOptions, SavedItem, load, process_cache, save};
+use verin_storage::{CacheStatus, DiskCache, SaveOptions, SavedItem, load, save};
+
+fn process_cache() -> &'static Arc<DiskCache> {
+    static PYTHON_CACHE: std::sync::OnceLock<Arc<DiskCache>> = std::sync::OnceLock::new();
+    match option_env!("VERIN_PYTHON_SOURCE_STAMP") {
+        Some(stamp) if !stamp.is_empty() => {
+            PYTHON_CACHE.get_or_init(|| DiskCache::from_environment_with_source_stamp(stamp))
+        }
+        _ => verin_storage::process_cache(),
+    }
+}
 
 use crate::conversion::{Handle, Output, python_integer};
 use crate::engine;
@@ -23,7 +33,7 @@ use crate::workspaces;
 /// the binding creates comes from here.
 pub(crate) fn new_workspace() -> Arc<Workspace> {
     let workspace = verin::Workspace::new(verin::registry());
-    verin_storage::attach_process_cache(&workspace);
+    process_cache().attach(&workspace);
     Arc::new(Workspace::new(workspace))
 }
 

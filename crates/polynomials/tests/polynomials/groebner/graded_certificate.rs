@@ -291,3 +291,109 @@ fn unit_ideal_survives_homogenization() {
     let one = super::to_rational(&polynomial([(powers(&[]), Integer::ONE)]));
     assert_eq!(actual, [one]);
 }
+
+#[test]
+fn a_modular_basis_containing_all_inputs_can_fail_an_exact_s_pair() {
+    let _guard = start();
+    let run = Run::unlimited();
+    let n = |x| Integer::from_i64(x);
+    // f=x²+2048yz, g=xy-z², h=y²+1024yz, i=xz²+z³,
+    // j=yz²+1024z³, and z⁴. These are already reduced modulo p.
+    // Over Q every input still belongs to the proposed ideal, but
+    // y*f-x*g reduces to (2048*1024²-1)z³ = p*z³, not zero.
+    let input = with_redundancy(vec![
+        polynomial([(powers(&[0, 0]), Integer::ONE), (powers(&[1, 2]), n(2048))]),
+        polynomial([(powers(&[0, 1]), Integer::ONE), (powers(&[2, 2]), n(-1))]),
+        polynomial([(powers(&[1, 1]), Integer::ONE), (powers(&[1, 2]), n(1024))]),
+        polynomial([
+            (powers(&[0, 2, 2]), Integer::ONE),
+            (powers(&[2, 2, 2]), Integer::ONE),
+        ]),
+        polynomial([
+            (powers(&[1, 2, 2]), Integer::ONE),
+            (powers(&[2, 2, 2]), n(1024)),
+        ]),
+        polynomial([(powers(&[2, 2, 2, 2]), Integer::ONE)]),
+        polynomial([(powers(&[3]), Integer::ONE)]),
+        polynomial([(powers(&[4]), Integer::ONE)]),
+        polynomial([(powers(&[5]), Integer::ONE)]),
+    ]);
+    let z_cubed = Monomial::new(powers(&[2, 2, 2]).to_vec());
+    let image = MultivariateIntegerPolynomial::groebner_basis_modulo(
+        &input,
+        Modulus::new(FIRST_PRIME).unwrap(),
+        &run,
+    )
+    .unwrap();
+    assert!(!image.iter().any(|g| g.leading_term().unwrap().0 == z_cubed));
+    let exact = verify(&input, &run);
+    assert!(exact.iter().any(|g| g.leading_term().unwrap().0 == z_cubed));
+}
+
+fn cubic_closed_ideal(
+    q: &Integer,
+    leading: Integer,
+    tail: Integer,
+) -> Vec<MultivariateIntegerPolynomial> {
+    // Variables x,y,z,w,u,v. Before adding monomial cubics, the exact
+    // reduction of y*f-x*g cancels y²z, z²w, then w²u. The last update
+    // shares the zuv column with the first reducer. Closing the ideal
+    // under all cubics keeps the independent oracle small.
+    let a = Integer::ONE.shift_left(736).subtract(&Integer::ONE);
+    let qe = q.multiply(&a, &Run::unlimited()).unwrap();
+    let mut input = vec![
+        polynomial([
+            (powers(&[0, 0]), Integer::ONE),
+            (powers(&[1, 2]), a.clone()),
+        ]),
+        polynomial([(powers(&[0, 1]), Integer::ONE)]),
+        polynomial([
+            (powers(&[1, 1]), Integer::ONE),
+            (powers(&[2, 3]), a),
+            (powers(&[4, 5]), Integer::ONE),
+        ]),
+        polynomial([
+            (powers(&[2, 2]), q.clone()),
+            (powers(&[3, 4]), qe),
+            (powers(&[5, 5]), Integer::ONE),
+        ]),
+        polynomial([(powers(&[3, 3]), leading), (powers(&[2, 5]), tail)]),
+    ];
+    for i in 0..VARIABLES {
+        for j in i..VARIABLES {
+            for k in j..VARIABLES {
+                let cubic = powers(&[i, j, k]);
+                if cubic[0] < 2
+                    && cubic[1] < 2
+                    && cubic[2] < 2
+                    && cubic[3] < 2
+                    && (cubic[0] == 0 || cubic[1] == 0)
+                {
+                    input.push(polynomial([(cubic, Integer::ONE)]));
+                }
+            }
+        }
+    }
+    input
+}
+
+#[test]
+#[ignore = "slow: exact certificate at and beyond the signed limb-buffer limit"]
+fn signed_s_pair_updates_cross_the_fused_span_limit() {
+    let _guard = start();
+    let run = Run::unlimited();
+    let tail = Integer::ONE.shift_left(736).subtract(&Integer::ONE);
+    // The shared column sees a 35×12-limb product when q=1. With
+    // q=2^64+1 the first factor grows to 36 limbs, crossing the cap.
+    for (q, leading, tail) in [
+        (Integer::ONE, Integer::ONE, tail.negate()),
+        (Integer::ONE, Integer::from_i64(2), tail.clone()),
+        (
+            Integer::ONE.shift_left(64).add(&Integer::ONE),
+            Integer::from_i64(2),
+            tail,
+        ),
+    ] {
+        verify(&cubic_closed_ideal(&q, leading, tail), &run);
+    }
+}

@@ -14,7 +14,7 @@ use crate::status::{CacheStatistics, CacheStatus};
 use crate::workspace::WorkspaceCache;
 
 enum Source {
-    Environment,
+    Environment(Option<&'static str>),
     Fixed(CacheConfig),
 }
 
@@ -30,7 +30,10 @@ pub(crate) struct Opened {
 impl Opened {
     fn open(source: &Source) -> Opened {
         let config = match source {
-            Source::Environment => CacheConfig::from_environment(),
+            Source::Environment(stamp) => CacheConfig::from_environment().map(|mut config| {
+                config.source_stamp = stamp.filter(|s| !s.is_empty()).map(str::to_owned);
+                config
+            }),
             Source::Fixed(config) => Ok(config.clone()),
         };
         match config {
@@ -79,7 +82,13 @@ impl DiskCache {
     /// A cache configured by the environment (see [`CacheConfig::from_environment`]),
     /// opened at its first use.
     pub fn from_environment() -> Arc<DiskCache> {
-        DiskCache::with_source(Source::Environment)
+        DiskCache::with_source(Source::Environment(None))
+    }
+
+    /// Use a stamp compiled into the host rather than its storage dependency.
+    #[doc(hidden)]
+    pub fn from_environment_with_source_stamp(stamp: &'static str) -> Arc<DiskCache> {
+        DiskCache::with_source(Source::Environment(Some(stamp)))
     }
 
     /// A cache with this configuration, opened at its first use.
