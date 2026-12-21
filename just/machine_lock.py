@@ -62,20 +62,25 @@ else:
 
 
 @contextmanager
-def machine_lock(name: str, *, queued: bool = False):
+def machine_lock(name: str, *, queued: bool = False, deadline: float | None = None):
     path = _lock_path(name)
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "a+") as file:
         if not _try(file):
             print(f"waiting for another {name} run on this machine ({path}) ...",
                   file=sys.stderr, flush=True)
-            if queued and os.name != "nt":
+            if queued and deadline is None and os.name != "nt":
                 # Let the OS wake waiters as soon as the lock is released,
                 # rather than racing a benchmark that immediately takes it again.
                 fcntl.flock(file.fileno(), fcntl.LOCK_EX)
             else:
-                while not _try(file):
-                    time.sleep(1)
+                while True:
+                    remaining = 1 if deadline is None else deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise TimeoutError(f'timed out waiting for the {name} lock')
+                    if _try(file):
+                        break
+                    time.sleep(min(1, remaining))
         try:
             yield
         finally:
