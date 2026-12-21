@@ -12,7 +12,7 @@ use super::reduction::{Element, normalize};
 use super::sparse::{Sparse, divides};
 use crate::{IntegerPolynomial, ModularPolynomial, PolynomialError};
 
-const MAX_PRIMES: usize = 12;
+const MAX_PRIMES: usize = 48;
 const MAX_POWER: usize = 128;
 const MAX_WEIGHT: usize = 1536;
 
@@ -164,8 +164,8 @@ struct Pivot {
 /// Enumerate monomials by increasing lexicographic order inside a weighted
 /// degree window. Evaluation on the graph sends each to one univariate
 /// column. A dependency is a candidate relation; its leading monomial
-/// prunes all multiples. This window is only a search heuristic. The
-/// exact verifier, not the window, decides that the basis is complete.
+/// prunes all multiples. The staircase check certifies that the window
+/// contains enough columns to prove independence outside it too.
 fn image_basis(
     lifts: [&IntegerPolynomial; 2],
     [dx, dy]: [usize; 2],
@@ -174,6 +174,7 @@ fn image_basis(
     run: &Run,
 ) -> Result<Vec<Sparse<u64>>, PolynomialError> {
     let p = modulus.value();
+    let reciprocal = ((1u128 << 64) / u128::from(p)) as u64;
     let powers = |f, max| -> Result<Vec<ModularPolynomial>, PolynomialError> {
         let f = ModularPolynomial::from_integer_polynomial(f, modulus);
         let mut powers = vec![ModularPolynomial::constant(modulus, 1)];
@@ -228,8 +229,14 @@ fn image_basis(
                     };
                     let slot = &mut pivots[coefficients.len() - 1];
                     if let Some(pivot) = slot {
-                        cancel(&mut coefficients, &pivot.coefficients, lead, p);
-                        cancel(&mut representation, &pivot.representation, lead, p);
+                        cancel(&mut coefficients, &pivot.coefficients, lead, p, reciprocal);
+                        cancel(
+                            &mut representation,
+                            &pivot.representation,
+                            lead,
+                            p,
+                            reciprocal,
+                        );
                     } else {
                         let inverse = modulus.inverse(lead).expect("nonzero over prime");
                         for c in coefficients.iter_mut().chain(&mut representation) {
@@ -250,11 +257,20 @@ fn image_basis(
     Ok(basis)
 }
 
-/// Subtract a multiple of a row modulo a prime that fits in 31 bits.
-fn cancel(row: &mut [u64], pivot: &[u64], factor: u64, p: u64) {
+/// Subtract a multiple of a row modulo a 31-bit prime. The reciprocal
+/// rounds down, so for a product below p² the estimated quotient is exact
+/// or one too small. A single correction avoids division in the inner loop.
+fn cancel(row: &mut [u64], pivot: &[u64], factor: u64, p: u64, reciprocal: u64) {
     for (value, &source) in row.iter_mut().zip(pivot) {
         if source != 0 {
-            let delta = (source * factor) % p;
+            let product = source * factor;
+            let q = ((u128::from(product) * u128::from(reciprocal)) >> 64) as u64;
+            let remainder = product - q * p;
+            let delta = if remainder >= p {
+                remainder - p
+            } else {
+                remainder
+            };
             *value = if delta <= *value {
                 *value - delta
             } else {
