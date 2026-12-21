@@ -8,6 +8,7 @@ use crate::{ModularPolynomial, PolynomialError};
 
 struct Pivot {
     row: Vec<u16>,
+    centered: Vec<i8>,
     eliminated_by: Vec<u16>,
     inverse: u16,
 }
@@ -124,8 +125,14 @@ fn basis<const P: u16>(
                 column.truncate(row);
                 scale::<P>(&mut column, inverse);
                 row_to_power[row] = power;
+                let centered = if P <= 11 && n >= 1024 {
+                    column.iter().map(|&x| center::<P>(x)).collect()
+                } else {
+                    Vec::new()
+                };
                 pivots[power] = Some(Pivot {
                     row: column,
+                    centered,
                     eliminated_by: std::mem::take(&mut used),
                     inverse,
                 });
@@ -195,6 +202,17 @@ fn eliminate_panel<const P: u16, const N: usize>(
             rows.as_slice().try_into().unwrap(),
             factors.as_slice().try_into().unwrap(),
         );
+    } else if P <= 11 {
+        let powers: &[usize; WIDE_PANEL] = powers.as_slice().try_into().unwrap();
+        let centered = std::array::from_fn(|i| {
+            pivots[powers[WIDE_PANEL - 1 - i]]
+                .as_ref()
+                .expect("recorded pivot")
+                .centered
+                .as_slice()
+        });
+        let factors: [i8; WIDE_PANEL] = std::array::from_fn(|i| center::<P>(factors[i] % P));
+        accumulate_centered::<P>(dst, centered, factors);
     } else {
         accumulate_wide::<P>(
             dst,
@@ -302,5 +320,57 @@ fn accumulate_wide<const P: u16>(
             + factors[14] * r14[i]
             + factors[15] * r15[i])
             % P;
+    }
+}
+
+fn center<const P: u16>(value: u16) -> i8 {
+    if value > P / 2 {
+        value as i8 - P as i8
+    } else {
+        value as i8
+    }
+}
+
+// Centered residues at P <= 11 are in [-5, 5]. Four products
+// fit exactly in each signed byte; widen only their four sums.
+// This halves the inner loop's row traffic and doubles the number
+// of multiply-accumulate lanes where byte vectors are available.
+#[inline(never)]
+fn accumulate_centered<const P: u16>(
+    output: &mut [u16],
+    rows: [&[i8]; WIDE_PANEL],
+    [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p]: [i8; WIDE_PANEL],
+) {
+    let length = output.len();
+    let [
+        r0,
+        r1,
+        r2,
+        r3,
+        r4,
+        r5,
+        r6,
+        r7,
+        r8,
+        r9,
+        r10,
+        r11,
+        r12,
+        r13,
+        r14,
+        r15,
+    ] = rows.map(|row| &row[..length]);
+    macro_rules! dot4 {
+        ($a:expr, $b:expr, $c:expr, $d:expr) => {
+            i16::from(($a).wrapping_add($b).wrapping_add($c).wrapping_add($d))
+        };
+    }
+    for (t, x) in output.iter_mut().enumerate() {
+        let s0 = dot4!(a * r0[t], b * r1[t], c * r2[t], d * r3[t]);
+        let s1 = dot4!(e * r4[t], f * r5[t], g * r6[t], h * r7[t]);
+        let s2 = dot4!(i * r8[t], j * r9[t], k * r10[t], l * r11[t]);
+        let s3 = dot4!(m * r12[t], n * r13[t], o * r14[t], p * r15[t]);
+        // Add a multiple of P so the reduction always takes a nonnegative input.
+        *x = (*x + 40 * P).wrapping_add_signed(s0 + s1 + s2 + s3) % P;
     }
 }
