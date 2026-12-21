@@ -35,6 +35,19 @@ fn normal_form_is_unique() {
         MultivariateIntegerPolynomial::new(2, LEX, vec![term(&[1], 1)]),
         Err(PolynomialError::DifferentRings)
     );
+    // Reordering a large sum or appending opposite terms cannot change
+    // its canonical value, even with exponents crossing binary widths.
+    let grid = (0..28).flat_map(|x| (0..22).map(move |y| term(&[x * 7, y * 13], 1)));
+    let grid: Vec<_> = grid.collect();
+    let expected = MultivariateIntegerPolynomial::new(2, LEX, grid.clone()).unwrap();
+    let permuted = grid.iter().rev().cloned().chain(
+        grid.iter()
+            .flat_map(|(m, _)| [(m.clone(), integer(9)), (m.clone(), integer(-9))]),
+    );
+    assert_eq!(
+        MultivariateIntegerPolynomial::new(2, LEX, permuted.collect()).unwrap(),
+        expected
+    );
     let mut generator = Generator::new(410);
     for _ in 0..CASES {
         let order = generator.order();
