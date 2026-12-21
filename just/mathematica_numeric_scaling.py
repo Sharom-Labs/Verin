@@ -142,21 +142,25 @@ def measure(name, digits, session, budget, executable, stored=None):
     except (TypeError, ValueError) as error:
         row['check_detail'] = f'bad enclosure: {error}'
         return row
-    # Recompute independently at a higher precision, then compare exact
-    # rationals: no float comparison can swallow an endpoint error.
+    # Exact rational matrices can produce singleton enclosures, which
+    # only an exact reference can check. For other values compare the
+    # exact stored dyadic of a substantially refined reference; don't
+    # search for a nearby rational or round the enclosure endpoints.
+    expected = expr if name in MATRICES else f'N[{expr},{digits + 35}]'
     out = exchange(f'''
-ref = Flatten[{{N[{expr},{digits + 35}]}}];
+ref = Flatten[{{{expected}}}];
 boxes = {bounds};
 checkBox[z_, box_] := Module[{{parts = {{Re[z], Im[z]}}, point, magnitude}},
   If[!NumberQ[z] || !TrueQ[Precision[z] >= {digits + 8}], Return[False]];
-  point = Rationalize[parts, 0];
+  point = SetPrecision[parts, Infinity];
   magnitude = Max[Abs[Flatten[box]]];
   And @@ MapThread[Function[{{v, b}}, b[[1]] <= v <= b[[2]] &&
     (b[[2]] - b[[1]]) 10^{digits} <= magnitude], {{point, box}}]];
 ok = Length[ref] == Length[boxes] && And @@ MapThread[checkBox, {{ref, boxes}}];
 verinEmit[<|"ok" -> TrueQ[ok]|>];''')
     row['check'] = out.get('ok') is True
-    row['check_detail'] = ('refined reference enclosed at requested width' if row['check']
+    detail = 'exact reference' if name in MATRICES else 'refined reference'
+    row['check_detail'] = (f'{detail} enclosed at requested width' if row['check']
                            else out.get('error', 'not enclosed at requested width'))
     return row
 
@@ -170,9 +174,13 @@ def main():
     parser.add_argument('--revision', required=True, help='commit used to build the executable')
     parser.add_argument('--only', choices=FAMILIES, action='append')
     parser.add_argument('--resume', action='store_true')
+    parser.add_argument('--reference-store', type=Path,
+                        help='reuse completed Mathematica timings and charge their original pass')
     args = parser.parse_args()
     if args.mathematica_only == (args.executable is not None):
         parser.error('provide either --executable or --mathematica-only')
+    if args.reference_store and (args.resume or args.mathematica_only):
+        parser.error('--reference-store starts a fresh Verin comparison')
     executable = None if args.mathematica_only else args.executable.resolve()
     names = tuple(args.only or FAMILIES)
     if args.resume:
@@ -187,6 +195,18 @@ def main():
     previous = store['scaling_passes'].get('numeric-precision', {})
     budget.used = previous.get('seconds', 0)
     states = previous.get('families', dict.fromkeys(names, 'not visited'))
+    if args.reference_store:
+        reference = json.loads(args.reference_store.read_text())
+        store['reference'] = {'revision': reference['revision'],
+                              'mathematica': reference['mathematica']}
+        budget.used = reference['scaling_passes']['numeric-precision']['seconds']
+        for name in names:
+            rows = reference['sweeps'].get(name, {}).get('rows', [])
+            # No previous Verin result, witness or cap can count for this executable.
+            store['sweeps'][name] = {'rows': [
+                {'n': r['n'], 'mathematica': r['mathematica'], 'verin': {}, 'check': False}
+                for r in rows if r['n'] in DIGITS and r.get('mathematica')
+            ]}
 
     def checkpoint():
         store['scaling_passes']['numeric-precision'] = {
@@ -205,7 +225,10 @@ def main():
                 version = session.run('verinEmit[<|"version" -> $Version|>];', CALL_LIMIT, deadline=deadline)
             if not version or 'version' not in version[-1]:
                 raise SystemExit(f'could not identify Mathematica: {version}')
-            store['mathematica'] = version[-1]['version']
+            found = version[-1]['version']
+            if store.get('reference', {}).get('mathematica', found) != found:
+                raise SystemExit('stored Mathematica timings are from a different kernel version')
+            store['mathematica'] = found
         # Visit the low rungs of every family before expensive high rungs.
         for digits in DIGITS:
             for name in names:
