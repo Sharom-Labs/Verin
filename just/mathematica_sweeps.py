@@ -7,6 +7,7 @@ example of `verin-benchmarks`), Wolfram setup code defining the inputs
 compared (`check`, see `mathematica_checks.py`).
 """
 
+from fractions import Fraction
 from functools import partial
 from math import gcd
 from random import Random as PythonRandom
@@ -382,6 +383,85 @@ SWEEPS.update({
     "limit_gruntz": (limit_gruntz, list(range(len(GRUNTZ))), "Gruntz thesis limits at +infinity (n = item index)"),
     "overhead_expand": (overhead_expand, [1000, 10000, 100000], "loop: expand((x+k)(y+k)) for k = 1..n"),
     "overhead_cancel": (overhead_cancel, [1000, 10000, 100000], "loop: cancel((x^2-k^2)/(x-k)) for k = 1..n"),
+})
+
+
+def _limit_size(source, endpoint="0"):
+    return dict(
+        verin={"operation": "limit", "expressions": [source], "variables": ["x"], "to": endpoint},
+        setup=_set("f", source), body=f"Limit[f, x -> {'Infinity' if endpoint == 'infinity' else endpoint}]",
+        check="equal",
+    )
+
+
+def limit_exponential_remainder(n):
+    """Remove n Taylor terms from exp(x), then divide by x**n."""
+    denominator = 1
+    terms = []
+    for k in range(n):
+        denominator *= max(1, k)
+        terms.append(f"x**{k}/{denominator}")
+    return _limit_size(f"(exp(x) - ({' + '.join(terms)}))/x**{n}")
+
+
+def limit_binomial_remainder(n):
+    coefficient = Fraction(1)
+    terms = []
+    for k in range(n):
+        terms.append(f"({coefficient})*x**{k}")
+        coefficient *= (Fraction(1, 2) - k) / (k + 1)
+    return _limit_size(f"(sqrt(1 + x) - ({' + '.join(terms)}))/x**{n}")
+
+
+def limit_radical_sum(n):
+    radicals = " + ".join(f"sqrt(x**2 + {i})" for i in range(1, n + 1))
+    return _limit_size(f"x*(({radicals}) - {n}*x)", "infinity")
+
+
+def groebner_cyclic_lex(n):
+    return _groebner(*cyclic(n), "lexicographic")
+
+
+def groebner_parametric_curve(n):
+    # Eliminate the parameter of a rational plane curve, retaining the
+    # elimination order and all basis elements, not just the implicit equation.
+    return _groebner([f"t**{n} + t - x", f"t**{n - 1} + t**2 - y"],
+                     ["t", "x", "y"], "lexicographic")
+
+
+def _solve_fibres(equations, parameter, projection, lift):
+    return dict(
+        verin={"operation": "solve", "expressions": equations, "variables": ["x", "y"]},
+        setup=f"eqs = {{{', '.join(wolfram(e) + ' == 0' for e in equations)}}}; vs = {{x, y}};",
+        body="Solve[eqs, vs]", check="solutions",
+        solution_graph=(parameter, wolfram(projection), wolfram(lift)),
+    )
+
+
+def solve_projection_lift(n):
+    return _solve_fibres([f"x**{n} - x - 1", "y - x**2 - x"],
+                         "x", f"x**{n} - x - 1", "x**2 + x")
+
+
+def solve_quadratic_fibres(n):
+    return _solve_fibres([f"x**{n} - x - 1", "y**2 - x"],
+                         "y", f"y**{2 * n} - y**2 - 1", "y**2")
+
+
+SWEEPS.update({
+    "limit_exponential_remainder": (limit_exponential_remainder, [4, 8, 16, 32, 48, 64, 96, 144, 216, 324, 486],
+                                    "limit of the order-n exponential Taylor remainder at zero"),
+    "limit_binomial_remainder": (limit_binomial_remainder, [4, 8, 16, 32, 48, 64, 96, 144, 216, 324, 486],
+                                 "limit of the order-n square-root Taylor remainder at zero"),
+    "limit_radical_sum": (limit_radical_sum, [4, 8, 16, 32, 48, 64, 96, 144, 216, 324, 486, 729, 1094],
+                          "x times a sum of n radical differences at positive infinity"),
+    "groebner_cyclic_lex": (groebner_cyclic_lex, [3, 4, 5, 6, 7], "Groebner basis of cyclic-n, lexicographic"),
+    "groebner_parametric_curve": (groebner_parametric_curve, [3, 4, 5, 6, 8, 10, 12, 16, 20, 25],
+                                  "lexicographic implicitization of a degree-n polynomial plane curve"),
+    "solve_projection_lift": (solve_projection_lift, [3, 4, 5, 8, 12, 18, 27, 41, 62, 93, 140, 210],
+                              "degree-n algebraic projection with a polynomial lift"),
+    "solve_quadratic_fibres": (solve_quadratic_fibres, [3, 4, 5, 8, 12, 18, 27, 41, 62, 93, 140, 210],
+                               "two quadratic branches over a degree-n algebraic projection"),
 })
 
 

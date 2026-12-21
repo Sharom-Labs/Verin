@@ -70,19 +70,13 @@ pub(crate) fn rational(
         return Ok(Some(rewrite));
     }
     if division {
-        if function == B::Multiply.id() {
-            if tools.matching_selected
-                && !tools.exploring
-                && let Some(rewrite) = super::trig::cancel_double_angle(tools, arguments)?
-            {
-                candidates.push(rewrite);
-            }
-            if let Some(output) = cancel_magnitudes(tools, arguments)? {
-                candidates.push(Rewrite::new(
-                    output,
-                    &["Verin.Rules.absMultiply", "Verin.Rules.absRealPower"],
-                ));
-            }
+        if function == B::Multiply.id()
+            && let Some(output) = cancel_magnitudes(tools, arguments)?
+        {
+            candidates.push(Rewrite::new(
+                output,
+                &["Verin.Rules.absMultiply", "Verin.Rules.absRealPower"],
+            ));
         }
         candidates.push(Rewrite::new(operation(tools, "cancel", node)?, &[]));
     } else if is_sum && !(tools.measure.is_default() && primitive_affine_sum(ctx, arguments)?) {

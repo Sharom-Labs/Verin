@@ -36,6 +36,35 @@ fn double_angles_and_tangent() {
 }
 
 #[test]
+fn double_angle_factors_cancel_inside_sums_without_erasing_their_poles() {
+    with_ctx(|ctx| {
+        let input = parse(
+            ctx,
+            "sin(2*(x+1))/(sin(x+1)*cos(x+1)) + sinh(2*(y-2))/(sinh(y-2)*cosh(y-2))",
+        );
+        let guards = ["sin(x+1)", "cos(x+1)", "sinh(y-2)", "cosh(y-2)"]
+            .map(|pole| {
+                ctx.construct_builtin(
+                    verin::BuiltinFunction::NotEqual,
+                    &[parse(ctx, pole), parse(ctx, "0")],
+                )
+            })
+            .into_iter()
+            .collect::<Result<Vec<_>, _>>()?;
+        let expected = ctx.guarded(parse(ctx, "4"), &guards)?;
+        for strategy in [SimplifyStrategy::Passes, SimplifyStrategy::Search] {
+            let options = SimplifyOptions {
+                strategy,
+                checked: true,
+                ..Default::default()
+            };
+            assert_eq!(ctx.simplify(input, options)?, expected);
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn cubic_products_collect_in_double_angle_coordinates() {
     with_ctx(|ctx| {
         let options = SimplifyOptions {
@@ -447,6 +476,38 @@ fn rational_three_radical_square_denests_only_when_the_coefficients_match() {
             "sqrt(3 + 6*sqrt(2)/11 + 6*sqrt(11)/11 + 2*sqrt(22)/11)",
         );
         assert_eq!(ctx.simplify(near_miss, options)?, near_miss);
+        Ok(())
+    });
+}
+
+#[test]
+fn sparse_positive_squares_recover_exact_rational_coefficients() {
+    with_ctx(|ctx| {
+        let cross =
+            "2*sqrt(6)/3 + 4*sqrt(10)/3 + 2*sqrt(14) + 4*sqrt(15) + 6*sqrt(21) + 12*sqrt(35)";
+        // The square of sqrt(2)/3 + sqrt(3) + 2*sqrt(5) + 3*sqrt(7).
+        let input = parse(ctx, &format!("sqrt(776/9 + {cross})"));
+        let expected = parse(ctx, "sqrt(2)/3 + sqrt(3) + 2*sqrt(5) + 3*sqrt(7)");
+        let near_misses = [
+            parse(ctx, &format!("sqrt(777/9 + {cross})")),
+            // Same support and diagonal, but one incorrect cross coefficient.
+            parse(
+                ctx,
+                &format!(
+                    "sqrt(776/9 + {})",
+                    cross.replace("12*sqrt(35)", "13*sqrt(35)")
+                ),
+            ),
+        ];
+        let options = SimplifyOptions {
+            method: methods(&["radicals"]),
+            checked: true,
+            ..Default::default()
+        };
+        assert_eq!(ctx.simplify(input, options.clone())?, expected);
+        for miss in near_misses {
+            assert_eq!(ctx.simplify(miss, options.clone())?, miss);
+        }
         Ok(())
     });
 }

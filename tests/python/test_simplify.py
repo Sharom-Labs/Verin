@@ -172,10 +172,12 @@ def test_trig_umbrella_supplies_the_checked_real_angle_contractions(source, expe
 
 @pytest.mark.parametrize("strategy", ["search", "portfolio"])
 def test_search_can_grow_a_child_to_expose_a_smaller_whole_with_its_poles(strategy):
-    e = Expression.parse("sin(2*x)/(sin(x)*cos(x))")
+    # With just one reciprocal, the local double-angle cancellation
+    # cannot match both factors. Search can expand and cancel that one.
+    e = Expression.parse("sin(2*x)/sin(x)")
     assert e.simplify(method="trig") == e
     report = e.simplify.report(method="trig", strategy=strategy, minimum_evidence="proved")
-    expected = Expression.parse("2  (cos(x) ≠ 0, sin(x) ≠ 0)")
+    expected = Expression.parse("2*cos(x)  (sin(x) ≠ 0)")
     assert report.result == expected
     assert report.evidence.level == "proved"
     assert any(step.accepted and step.after == report.result for step in report.steps)
