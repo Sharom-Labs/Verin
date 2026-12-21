@@ -137,3 +137,15 @@ fn monic_quadratics_keep_gaussian_content_and_cofactors() {
         .normalized();
     assert_eq!(assert_gcd(&a, &b), expected);
 }
+
+#[test]
+#[ignore = "slow: wide dividend in a different Gaussian polynomial ring"]
+fn exact_division_rejects_a_divisor_from_a_different_ring() {
+    let real = sparse(2, "y + 1").power(128, &run()).unwrap();
+    let a = Gaussian::new(real, sparse(2, "0")).unwrap();
+    let b = gaussian(3, "z + 1", "1");
+    assert_eq!(
+        a.divide_exact(&b, &run()),
+        Err(verin_polynomials::PolynomialError::DifferentRings)
+    );
+}
