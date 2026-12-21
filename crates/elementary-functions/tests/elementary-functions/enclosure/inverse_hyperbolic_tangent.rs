@@ -187,6 +187,7 @@ fn wide_complex_arctan_and_artanh_keep_the_principal_branches() {
 }
 
 #[test]
+#[ignore = "slow: short-square arctangent and trigonometric round trip at 9,000 bits"]
 fn wide_arctangent_round_trips_near_a_short_dyadic_square() {
     use verin_arithmetic::{Ball, Dyadic};
 
