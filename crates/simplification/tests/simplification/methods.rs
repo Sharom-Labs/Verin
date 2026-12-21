@@ -229,11 +229,19 @@ fn logarithms_contract_a_principal_arccosine_definition() {
 fn search_simplifies_the_log_of_a_scaled_pythagorean_sum() {
     with_ctx(|ctx| {
         let input = parse(ctx, "log(2*sin(x)^2 + 2*cos(x)^2)");
-        let options = SimplifyOptions {
-            strategy: SimplifyStrategy::Search,
+        let expected = parse(ctx, "log(2)");
+        let headroom = 24 * 1024;
+        let options = verin_simplification::Options {
+            strategy: verin_simplification::Strategy::Search,
+            memory_budget: Some(ctx.run().engine_memory().current() + headroom),
             ..Default::default()
         };
-        assert_eq!(ctx.simplify(input, options)?, parse(ctx, "log(2)"));
+        let (value, report) = verin_simplification::simplify_with_report(ctx, input, &options)?;
+        assert_eq!(value, expected);
+        assert!(
+            !report.budget_exhausted,
+            "the compact result fits in the search budget"
+        );
         Ok(())
     });
 }

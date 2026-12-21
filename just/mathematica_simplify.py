@@ -194,16 +194,21 @@ def summary(row):
     size_gap = sizes[2] - sizes[1] if sizes else 0
     domain_difference = any(p[3] for p in row["check"].get("probes", []))
     equal_value = status == "value-equal"
+    delta = None if v_ms is None or m_ms is None else v_ms - m_ms
     return dict(id=row["id"], pairing=row["pairing"], status=status, sizes=sizes,
                 mathematica_extended_domain=domain_difference, verin_ms=v_ms, mathematica_ms=m_ms,
                 size_gap=size_gap if equal_value else None,
-                lost_ms=(v_ms - m_ms if equal_value and not domain_difference
-                         and v_ms is not None and m_ms is not None and size_gap <= 0 else None))
+                delta_ms=delta,
+                lost_ms=delta if equal_value and not domain_difference and size_gap <= 0 else None)
 
 
 def rankings(rows):
     summaries = list(map(summary, rows))
     return dict(
+        timing_rank={f"{strategy}/{name}": sorted(
+            (s for s in summaries if s["pairing"] == f"{strategy}/{name}"),
+            key=lambda s: (s["delta_ms"] is None, -(s["delta_ms"] or 0), s["id"]),
+        ) for strategy, name in PAIRS.items()},
         correctness=[s for s in summaries if s["status"] in
                      ("verin-error", "lost-domain", "extended-domain", "wrong-value")],
         quality=sorted((s for s in summaries if (s["size_gap"] or 0) > 0), key=lambda s: -s["size_gap"]),
@@ -254,6 +259,27 @@ def report(metadata, rows):
                     for k in ("verin_ms", "mathematica_ms"))
             lines.append(f"| {row['family']} | {row['size']} | {row['pairing']} | {leaves} | {status} | {v} | {m} |")
         lines.append("")
+    if not ladders:
+        lines += ["## Full wall-time rankings", "",
+                  "Delta is Verin minus Mathematica (warmed median ms). A positive value is a loss,",
+                  "but differing answer sizes, domains or unverified results are not equal-result comparisons.", ""]
+        for pairing, ordered in groups["timing_rank"].items():
+            if not ordered:
+                continue
+            lines += [f"### {pairing}", "",
+                      "| Rank | Workload | Verin ms | Mathematica ms | Delta ms | Audit |",
+                      "|---:|---|---:|---:|---:|---|"]
+            for place, row in enumerate(ordered, start=1):
+                status = row["status"]
+                if row["mathematica_extended_domain"]:
+                    status += "; Mathematica fills a sampled hole"
+                if row["size_gap"]:
+                    status += f"; Verin {row['size_gap']:+d} leaves"
+                v, m, d = (f"{row[k]:+.4f}" if k == "delta_ms" and row[k] is not None else
+                           f"{row[k]:.4f}" if row[k] is not None else "—"
+                           for k in ("verin_ms", "mathematica_ms", "delta_ms"))
+                lines.append(f"| {place if row['delta_ms'] is not None else '—'} | {row['id']} | {v} | {m} | {d} | {status} |")
+            lines.append("")
     ranked_statuses = {s["status"] for s in groups["correctness"]} | {"value-equal"}
     other = [row for row in map(summary, rows) if row["status"] not in ranked_statuses]
     if other:

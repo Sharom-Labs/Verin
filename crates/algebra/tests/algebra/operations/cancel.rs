@@ -24,3 +24,8 @@ fn multivariate_common_factors_cancel() {
 fn polynomials_are_returned_expanded() {
     assert_eq!(after("(x+1)**2", cancel), "x² + 2·x + 1");
 }
+
+#[test]
+fn a_zero_numerator_still_excludes_the_affine_pole() {
+    assert_eq!(after("(4+4*x-2*(2+2*x))/(2+2*x)", cancel), "0  (x ≠ -1)");
+}

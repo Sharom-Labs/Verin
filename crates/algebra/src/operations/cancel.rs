@@ -73,24 +73,20 @@ pub(crate) fn reduce(ctx: &Ctx<'_>, fraction: &Fraction) -> Result<Reduced, Erro
     for polynomial in &fraction.nonzero {
         nonzero.push(primitive_form(ctx, polynomial)?.1);
     }
-    let common = gcd(ctx, &numerator, &denominator)?;
-    let (mut numerator, mut denominator) = if numerator.is_zero() {
-        // 0 / q is 0 wherever q ≠ 0: all of q is divided out.
-        (
+    if numerator.is_zero() {
+        // Zero can be reduced without a GCD, but every zero of the old
+        // denominator is still excluded by `removed_definedness`.
+        return Ok(Reduced {
+            scale: Rational::ZERO,
             numerator,
-            crate::ring::integer_constant(denominator.variable_count(), Integer::ONE),
-        )
-    } else {
-        (
-            divide_exact(ctx, &numerator, &common)?,
-            divide_exact(ctx, &denominator, &common)?,
-        )
-    };
-    let common = if fraction.numerator.is_zero() {
-        primitive_form(ctx, &fraction.denominator)?.1
-    } else {
-        common
-    };
+            denominator: crate::ring::integer_constant(denominator.variable_count(), Integer::ONE),
+            common: denominator,
+            nonzero,
+        });
+    }
+    let common = gcd(ctx, &numerator, &denominator)?;
+    let mut numerator = divide_exact(ctx, &numerator, &common)?;
+    let mut denominator = divide_exact(ctx, &denominator, &common)?;
     if denominator
         .leading_term()
         .is_some_and(|(_, c)| c.is_negative())

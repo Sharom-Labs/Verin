@@ -24,9 +24,18 @@ pub(crate) fn removed_definedness(
     removed: &[IntegerPolynomial],
     kept: &IntegerPolynomial,
 ) -> Result<Vec<Expr>, Error> {
+    let kept_is_constant = is_constant(kept);
     let mut pieces: Vec<IntegerPolynomial> = Vec::new();
     for polynomial in removed {
         if is_constant(polynomial) {
+            continue;
+        }
+        if kept_is_constant && polynomial.total_degree() == Some(1) {
+            // A linear polynomial is already square-free and irreducible.
+            // A constant denominator excludes none of its zeros.
+            if !pieces.contains(polynomial) {
+                pieces.push(polynomial.clone());
+            }
             continue;
         }
         let (_, factors) = square_free_decomposition(ctx, polynomial)?;
