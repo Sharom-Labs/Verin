@@ -170,8 +170,11 @@ def ranking(rows):
         m, v = timing(row)
         audit = row['audit']
         evidence = audit.get('domain', 'unverified')
-        capped = v is not None and v >= .99 * BUDGET_MS
-        wolfram_capped = any(sample['aborted'] for sample in row['mathematica'].get('samples', []))
+        capped = any(n is not None and n * 1e-6 >= .99 * BUDGET_MS
+                     for n in row['verin'].get('wall_nanoseconds', []))
+        wolfram = row['mathematica']
+        wolfram_capped = wolfram.get('result') == '$Aborted' or any(
+            sample['aborted'] for sample in wolfram.get('samples', []))
         if not m or v is None or capped or wolfram_capped:
             group = 'not comparable'
         elif evidence == 'same':
@@ -281,7 +284,7 @@ def measure(options):
                                          max(0, min(58, deadline - time.monotonic())), options.executable)
 
                     stored = reference.get(key, {}).get('mathematica', {})
-                    if stored.get('samples') and not stored.get('error'):
+                    if not stored.get('error') and (stored.get('samples') or stored.get('result') == '$Aborted'):
                         wolfram = stored
                         native = measure_native()
                     elif index % 2:

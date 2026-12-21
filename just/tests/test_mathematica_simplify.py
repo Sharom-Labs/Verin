@@ -141,6 +141,21 @@ class RealSimplifyComparisons(unittest.TestCase):
         self.assertEqual([r['key'] for r in groups['not comparable']], ['capped', 'filled-hole'])
         self.assertTrue(groups['not comparable'][0]['capped'])
 
+    def test_one_budget_limited_repetition_disqualifies_a_pair(self):
+        from mathematica_real_simplify import ranking
+
+        pair = {'verin': {'wall_nanoseconds': [1, 2, 9_800_000_000]},
+                'mathematica': {'samples': [{'seconds': .002, 'aborted': False}]},
+                'audit': {'domain': 'same'}}
+        pairs = {'native-capped': pair,
+                 'wolfram-warmup-aborted': pair | {'verin': {'wall_nanoseconds': [1, 2, 3]},
+                                                        'mathematica': {'result': '$Aborted', 'samples': []}}}
+        groups = ranking(pairs)
+        self.assertFalse(groups['same domain'])
+        rows = {r['key']: r for r in groups['not comparable']}
+        self.assertTrue(rows['native-capped']['capped'])
+        self.assertTrue(rows['wolfram-warmup-aborted']['mathematica_capped'])
+
     def test_refresh_audit_preserves_existing_timings_under_the_same_cap(self):
         from mathematica_real_simplify import measure
 
