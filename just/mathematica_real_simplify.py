@@ -85,15 +85,18 @@ workloadEntire[_] := False;
 (* This fallback compares two principal roots through their radicands.
    Abs[t] can be read as a principal root only when t is real. No numeric
    approximation or unproved sign test can certify value equality. *)
-workloadRoot[a : Power[_, 1/2]] := {First[a]};
-workloadRoot[Abs[t_]] := If[TrueQ[Refine[Element[t, Reals]]], {t^2}, {}];
+workloadRoot[HoldComplete[Sqrt[t_]]] := {t};
+workloadRoot[HoldComplete[Power[t_, p_]]] /; TrueQ[p === 1/2] := {t};
+workloadRoot[HoldComplete[Abs[t_]]] := If[TrueQ[Refine[Element[t, Reals]]], {t^2}, {}];
 workloadRoot[_] := {};
-workloadEqualRoots[a_, b_] := TimeConstrained[Quiet[Module[{r = workloadRoot[a], s = workloadRoot[b]},
-    r =!= {} && s =!= {} && TrueQ[Expand[TrigToExp[First[r] - First[s]]] === 0]]], .7, False];
+workloadEqualRoots[a_, b_] := TimeConstrained[Quiet[Module[{r = workloadRoot[a], s = workloadRoot[b], d},
+    If[r === {} || s === {}, Return[False]];
+    d = Expand[TrigToExp[First[r] - First[s]]];
+    d === 0 || TrueQ[FullSimplify[d == 0, TimeConstraint -> .3]]]], .8, False];
 workloadClosedAudit[old_, source_, answer_] := If[old["status"] === "unverified" &&
     suiteDefined[source] && suiteDefined[answer] &&
     With[{a = ReleaseHold[source], b = ReleaseHold[answer]},
-        suiteFinite[a] && suiteFinite[b] && workloadEqualRoots[a, b]],
+        suiteFinite[a] && suiteFinite[b] && workloadEqualRoots[source, answer]],
     Join[old, <|"status" -> "value-equal"|>], old];
 (* Axis probes replace exactly one binding, keeping function rules intact.
    The unit baseline supplies simple exact products such as 1 * Pi. *)
