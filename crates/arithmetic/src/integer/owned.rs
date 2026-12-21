@@ -16,6 +16,41 @@ impl Integer {
         other_scale: &Integer,
         other: &Integer,
     ) -> Option<Integer> {
+        let mut buffer = Vec::new();
+        let negative = self.sum_products_into(scale, other_scale, other, &mut buffer)?;
+        Some(Self::from_sign_magnitude(negative, buffer))
+    }
+
+    /// The same bounded product sum, reusing the replaced value's limb
+    /// buffer for the next update. Returns false without changing `self`
+    /// if the span exceeds the bounded kernel.
+    #[doc(hidden)]
+    pub fn try_assign_sum_products(
+        &mut self,
+        scale: Option<&Self>,
+        other_scale: &Self,
+        other: &Self,
+        buffer: &mut Vec<u64>,
+    ) -> bool {
+        let Some(negative) = self.sum_products_into(scale, other_scale, other, buffer) else {
+            return false;
+        };
+        let updated = Self::from_sign_magnitude(negative, std::mem::take(buffer));
+        if let Representation::Big { limbs, .. } =
+            std::mem::replace(&mut self.representation, updated.representation)
+        {
+            *buffer = limbs;
+        }
+        true
+    }
+
+    fn sum_products_into(
+        &self,
+        scale: Option<&Self>,
+        other_scale: &Self,
+        other: &Self,
+        out: &mut Vec<u64>,
+    ) -> Option<bool> {
         const MAX_WORDS: usize = 48;
         let one = Self::ONE;
         let scale = scale.unwrap_or(&one);
@@ -34,16 +69,17 @@ impl Integer {
         if width > MAX_WORDS {
             return None;
         }
-        let mut out = vec![0; width];
+        out.clear();
+        out.resize(width, 0);
         if b == [1] {
             out[..a.len()].copy_from_slice(a);
         } else {
-            accumulate_product::<false>(&mut out, a, b);
+            accumulate_product::<false>(out, a, b);
         }
         if left_negative == right_negative {
-            accumulate_product::<false>(&mut out, c, d);
+            accumulate_product::<false>(out, c, d);
         } else {
-            accumulate_product::<true>(&mut out, c, d);
+            accumulate_product::<true>(out, c, d);
         }
         // The accumulator is relative to the sign of the first product.
         // Each partial sum is computed modulo 2^(64*width), but the spare
@@ -51,11 +87,11 @@ impl Integer {
         let negative = out[width - 1] >> 63 != 0;
         if negative {
             let mut carry = true;
-            for word in &mut out {
+            for word in out {
                 (*word, carry) = (!*word).overflowing_add(u64::from(carry));
             }
         }
-        Some(Self::from_sign_magnitude(left_negative != negative, out))
+        Some(left_negative != negative)
     }
 
     /// Multiply by `other`, reusing an owned magnitude for a one-limb factor.

@@ -97,6 +97,7 @@ fn small_operations_overflow_into_big() {
 fn fused_integer_products_preserve_signed_sums() {
     let run = run();
     let mut generator = Generator::new(91);
+    let mut limbs = Vec::new();
     for _ in 0..FEW_CASES {
         let a = generator.integer(8);
         let b = generator.integer(8);
@@ -106,8 +107,14 @@ fn fused_integer_products_preserve_signed_sums() {
             .multiply(&b, &run)
             .unwrap()
             .add(&c.multiply(&d, &run).unwrap());
+        let mut owned = a.clone();
+        assert!(owned.try_assign_sum_products(Some(&b), &c, &d, &mut limbs));
+        assert_eq!(owned, expected);
         assert_eq!(a.try_sum_products(Some(&b), &c, &d), Some(expected));
         let expected = a.add(&c.multiply(&d, &run).unwrap());
+        let mut owned = a.clone();
+        assert!(owned.try_assign_sum_products(None, &c, &d, &mut limbs));
+        assert_eq!(owned, expected);
         assert_eq!(a.try_sum_products(None, &c, &d), Some(expected));
     }
     let large = from_limbs(false, &[u64::MAX; 8]);

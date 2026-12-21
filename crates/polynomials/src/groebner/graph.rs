@@ -206,16 +206,31 @@ fn image_basis(
         }
         Ok(powers)
     };
-    let xs = powers(lifts[0], limit / dx)?;
-    let ys = powers(lifts[1], limit / dy)?;
+    // For a wide graph with sparse generators, walk the product grid by
+    // one sparse multiplication rather than convolving two dense powers.
+    let sparse = (dx * dy >= 90).then(|| {
+        lifts.map(|poly| {
+            poly.coefficients()
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| !c.is_zero())
+                .take(5)
+                .map(|(i, c)| (i, remainder_u64(c, p)))
+                .collect::<Vec<_>>()
+        })
+    });
+    let sparse = sparse.filter(|terms| terms.iter().all(|axis| axis.len() <= 4));
+    let dense = if sparse.is_none() {
+        Some((powers(lifts[0], limit / dx)?, powers(lifts[1], limit / dy)?))
+    } else {
+        None
+    };
     let mut basis: Vec<Sparse<u64>> = Vec::new();
     let mut independent = Vec::<[u32; 4]>::new();
     let mut pivot_degrees = Vec::new();
     let mut pivots: Vec<Option<Pivot>> = (0..=limit).map(|_| None).collect();
-    let mut products: Vec<Vec<Option<ModularPolynomial>>> = xs
-        .iter()
-        .enumerate()
-        .map(|(j, _)| vec![None; 1 + (limit - dx * j) / dy])
+    let mut products: Vec<Vec<Option<ModularPolynomial>>> = (0..=limit / dx)
+        .map(|j| vec![None; 1 + (limit - dx * j) / dy])
         .collect();
     for i in 0..=limit {
         run.check()?;
@@ -226,11 +241,35 @@ fn image_basis(
                 if basis.iter().any(|g| divides(g.leading(), &row)) {
                     continue;
                 }
-                let cell = &mut products[j][k];
-                let product = match cell {
-                    Some(found) => found,
-                    None => cell.insert(xs[j].multiply(&ys[k], run)?),
-                };
+                if products[j][k].is_none() {
+                    let product = if let Some((xs, ys)) = &dense {
+                        xs[j].multiply(&ys[k], run)?
+                    } else {
+                        let terms = sparse.as_ref().expect("sparse product grid");
+                        // A predecessor was visited earlier in lex order.
+                        // If it had been pruned by a leader, this multiple
+                        // would also have been pruned.
+                        if k != 0 {
+                            multiply_sparse(
+                                products[j][k - 1].as_ref().expect("visited predecessor"),
+                                &terms[1],
+                                modulus,
+                                reciprocal,
+                            )
+                        } else if j != 0 {
+                            multiply_sparse(
+                                products[j - 1][0].as_ref().expect("visited predecessor"),
+                                &terms[0],
+                                modulus,
+                                reciprocal,
+                            )
+                        } else {
+                            ModularPolynomial::constant(modulus, 1)
+                        }
+                    };
+                    products[j][k] = Some(product);
+                }
+                let product = products[j][k].as_ref().expect("initialized graph product");
                 let mut coefficients = vec![0; i];
                 coefficients.extend_from_slice(product.coefficients());
                 let mut reductions = Vec::new();
@@ -280,6 +319,32 @@ fn image_basis(
         pivot_degrees,
         pivots,
     })
+}
+
+fn multiply_sparse(
+    column: &ModularPolynomial,
+    terms: &[(usize, u64)],
+    modulus: Modulus,
+    reciprocal: u64,
+) -> ModularPolynomial {
+    let mut coefficients = vec![0; column.coefficients().len() + terms.last().unwrap().0];
+    for &(shift, factor) in terms {
+        for (out, &value) in coefficients[shift..].iter_mut().zip(column.coefficients()) {
+            *out += value * factor;
+        }
+    }
+    // With at most four terms and a prime below 2^31, the unreduced
+    // coefficient fits in a word. Reduce only after accumulating it.
+    for value in &mut coefficients {
+        *value = reduce_word(*value, modulus.value(), reciprocal);
+    }
+    coefficients.truncate(
+        coefficients
+            .iter()
+            .rposition(|&v| v != 0)
+            .map_or(0, |i| i + 1),
+    );
+    ModularPolynomial::from_normalized(modulus, coefficients)
 }
 
 /// Back-substitute only when a column vanishes. During elimination each
@@ -332,7 +397,7 @@ fn back_substitute(
     }
 }
 
-/// For a product below p², the reciprocal rounded down gives a quotient
+/// For an unsigned word, the reciprocal rounded down gives a quotient
 /// that is exact or one too small. Correct it without dividing.
 fn reduce_word(product: u64, p: u64, reciprocal: u64) -> u64 {
     let q = ((u128::from(product) * u128::from(reciprocal)) >> 64) as u64;
