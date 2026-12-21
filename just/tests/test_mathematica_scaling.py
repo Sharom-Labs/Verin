@@ -80,7 +80,7 @@ class Scaling(unittest.TestCase):
 
     def test_budget_bounds_each_call_and_excludes_queue_time(self):
         with (patch('mathematica_scaling_run.kernel.measurement', return_value=nullcontext()),
-              patch('mathematica_scaling_run.time.monotonic', side_effect=[100, 107, 200, 205])):
+              patch('mathematica_scaling_run.time.monotonic', side_effect=[100, 100, 107, 200, 200, 205])):
             b = Budget(12, 8)
             with b.sample() as deadline:
                 self.assertEqual(deadline, 110)
@@ -88,6 +88,16 @@ class Scaling(unittest.TestCase):
                 self.assertEqual(deadline, 205)
             with b.sample() as deadline:
                 self.assertIsNone(deadline)
+            self.assertEqual(b.used, 12)
+
+    def test_two_sides_of_a_pair_get_separate_caps_without_unlocking(self):
+        with (patch('mathematica_scaling_run.kernel.measurement', return_value=nullcontext()) as lock,
+              patch('mathematica_scaling_run.time.monotonic', side_effect=[100, 100, 106, 112])):
+            b = Budget(14, 8, allow_gates=True)
+            with b.group() as deadline:
+                self.assertEqual(deadline(), (110, True))
+                self.assertEqual(deadline(), (114, False))
+            lock.assert_called_once_with(8, allow_gates=True)
             self.assertEqual(b.used, 12)
 
     def test_verin_timeout_keeps_the_mathematica_point(self):

@@ -105,12 +105,13 @@ def bench_environment() -> dict[str, str]:
     return {key: value for key, value in os.environ.items() if key != "GOVERNOR_EXEMPT"}
 
 
-def busy_reason(threshold: float | None) -> str | None:
-    """A gate always takes precedence; load matters only for wall timing."""
-    listing = subprocess.check_output(["ps", "-axo", "args="], text=True)
-    for line in listing.splitlines():
-        if re.search(r"(?:^|[ /])gate\.py(?: |$)", line) and not line.startswith(("bash ", "/bin/bash ")):
-            return "a gate is running"
+def busy_reason(threshold: float | None, *, allow_gates: bool = False) -> str | None:
+    """Apply the requested gate and load policy before wall timing."""
+    if not allow_gates:
+        listing = subprocess.check_output(["ps", "-axo", "args="], text=True)
+        for line in listing.splitlines():
+            if re.search(r"(?:^|[ /])gate\.py(?: |$)", line) and not line.startswith(("bash ", "/bin/bash ")):
+                return "a gate is running"
     if threshold is not None and hasattr(os, "getloadavg"):
         load = os.getloadavg()[0]
         if load > threshold:
@@ -118,21 +119,21 @@ def busy_reason(threshold: float | None) -> str | None:
     return None
 
 
-def wait_until_quiet(threshold: float | None = None, poll: float = 15.0) -> None:
+def wait_until_quiet(threshold: float | None = None, poll: float = 15.0, *, allow_gates: bool = False) -> None:
     """Waits while the machine is busy (see `busy_reason`)."""
-    while (reason := busy_reason(threshold)) is not None:
+    while (reason := busy_reason(threshold, allow_gates=allow_gates)) is not None:
         print(f"  waiting: {reason}", flush=True)
         time.sleep(poll)
 
 
 @contextmanager
-def measurement(threshold: float | None = None):
+def measurement(threshold: float | None = None, *, allow_gates: bool = False):
     """Reserve the machine for one measurement, not for a run or load wait."""
     while True:
-        wait_until_quiet(threshold)
+        wait_until_quiet(threshold, allow_gates=allow_gates)
         with machine_lock("mathematica", queued=True):
             # A gate or load spike may have arrived while we queued.
-            if busy_reason(threshold) is None:
+            if busy_reason(threshold, allow_gates=allow_gates) is None:
                 yield
                 return
 
@@ -216,7 +217,7 @@ class Session:
                 return [{"error": "measurement budget exhausted"}]
             errors = self._start(remaining(900))
             if errors:
-                return errors
+                return [{"error": f"kernel startup: {errors[-1].get('error', 'unexpected output')}"}]
         timeout = remaining(timeout)
         if timeout <= 0:
             return [{"error": "measurement budget exhausted"}]
