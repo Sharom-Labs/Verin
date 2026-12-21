@@ -177,7 +177,17 @@ class RealSimplifyComparisons(unittest.TestCase):
                 measure(options)
             recorded = json.loads(output.read_text())
             self.assertGreater(recorded['seconds'], 30)
-            self.assertEqual(recorded['revisions']['old']['closed/search'], row | {'audit': {'domain': 'same'}})
+            audited = row | {'audit': {'domain': 'same'}}
+            self.assertEqual(recorded['revisions']['old']['closed/search'], audited)
+
+            # A failed refresh is evidence of a transport problem, not a
+            # reason to discard an already established comparison.
+            with (patch('mathematica_real_simplify.FIXTURE', fixture),
+                  patch('mathematica_real_simplify.kernel.measurement', return_value=nullcontext()),
+                  patch('mathematica_real_simplify.audit', return_value={'error': 'kernel exited'})):
+                measure(options)
+            self.assertEqual(json.loads(output.read_text())['revisions']['old']['closed/search'],
+                             audited | {'audit_refresh_error': 'kernel exited'})
 
 
 if __name__ == "__main__":

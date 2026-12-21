@@ -283,7 +283,12 @@ def measure(options):
                     break
                 if options.refresh_audit:
                     assert row is not None
-                    row['audit'] = audit(session, case, row['verin'], row['mathematica'], deadline)
+                    updated = audit(session, case, row['verin'], row['mathematica'], deadline)
+                    if updated.get('error') and not row['audit'].get('error'):
+                        row['audit_refresh_error'] = updated['error']
+                    else:
+                        row.pop('audit_refresh_error', None)
+                        row['audit'] = updated
                 else:
                     def measure_native():
                         return verin.run(native_request(case, options.repeats),
