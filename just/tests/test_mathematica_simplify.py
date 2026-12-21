@@ -11,6 +11,7 @@ from unittest.mock import Mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mathematica_simplify import MissingProbeVariable, check, rankings, report, save
 from mathematica_simplify_ladders import ladder_cases
+from mathematica_sweeps import SWEEPS
 
 
 def case(name, verin_leaves, verin_ms, *, status="value-equal", hole=False):
@@ -94,6 +95,22 @@ class SimplifyLadderTests(unittest.TestCase):
         for case in ladder_cases(["surd-square", "shifted-double-angles"], [1, 3, 7]):
             with self.subTest(rung=case["id"]):
                 self.assertAlmostEqual(eval(case["expression"], scope), eval(case["reference"], scope))
+
+    def test_shared_sweeps_submit_the_calibrated_search_problems(self):
+        scope = {"__builtins__": {}, "sqrt": sqrt, "sin": sin, "cos": cos, "x": 0.28}
+        for name, width, expected in (
+            ("simplify_surd_square", 6, sum(sqrt(p) for p in (2, 3, 5, 7, 11, 13))),
+            ("simplify_shifted_double_angles", 224, 448),
+        ):
+            with self.subTest(name=name):
+                build, sizes, _ = SWEEPS[name]
+                self.assertIn(width, sizes)
+                request = build(width)["verin"]
+                self.assertEqual(request["operation"], "simplify")
+                self.assertEqual(request["strategy"], "search")
+                self.assertEqual(request["budget_ms"], 4000)
+                expression, = request["expressions"]
+                self.assertAlmostEqual(eval(expression, scope), expected)
 
     def test_timing_table_includes_a_rung_that_does_not_rank_as_a_gap(self):
         row = case("ladder-surd-square-6", 5, 1) | {"family": "surd-square", "size": 6}
