@@ -15,6 +15,22 @@ including in characteristic two. Intersect the possible subset degrees of up
 to three images; stop early if no proper degree survives. Otherwise choose the
 image with fewest factors (first on ties) to limit the search.
 
+For monic layers with many modular leaves, try bounded van Hoeij-style
+recombination before the full subset search. Newton sums of the lifted
+leaves give additive coordinates for every possible factor. A bound on
+root magnitudes bounds the true sums, so rounding scaled sums modulo a
+prime power gives a small interval that every actual factor must satisfy.
+Floating-point LLL proposes integer row operations on the dual lattice.
+Checked integer arithmetic tracks their inverse and bounds each reduced
+row's pairing with every factor indicator. The pairing is a multiple of
+the scale; if its interval lies strictly between the two nearest nonzero
+multiples, it vanishes. Reversing the operations then identifies leaves
+that must occur together in every factor. A single group proves
+irreducibility; several groups are accepted only if their lifted products
+all divide exactly and exhaust the input. Overflow, an inconclusive
+partition, or failed reconstruction does not exclude any factors: the
+subset search remains the fallback.
+
 Lift a balanced product tree of monic factors and Bézout inverses by squaring
 the modulus at every step. The root represents `F / lc(F)` modulo the final
 prime power. For a divisor `G` of the current remainder `R`, the product of
@@ -25,14 +41,13 @@ above twice that bound recovers it uniquely. Reject impossible degrees and
 constants not dividing `lc(R) * R(0)` before reconstructing the whole factor.
 Take its primitive part and require exact division. Search by subset size, not
 degree: a proper divisor would require fewer leaves. Complement symmetry only
-halves the search at equal sizes. The worst case is exponential; van Hoeij's
-LLL-based recombination is a future step.
+halves the search at equal sizes. This fallback remains exponential.
 
 ## What is checked
 
 `check(input, run)` multiplies back exactly. It does **not** certify that the
 factors are irreducible. The parallel `evidence` entries record linearity,
-an irreducible reduction, disjoint proper degree patterns, or exhaustive
+an irreducible reduction, disjoint proper degree patterns, or
 recombination (prime, number of leaves, primes used for degree pruning).
 
 A future certificate could supply the modular factors at each cited prime.
