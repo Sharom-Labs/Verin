@@ -28,8 +28,15 @@ pub(super) fn evaluate(
     }
     let mut values = HashMap::with_capacity(coordinates.len());
     let integral = denominator == Integer::ONE;
+    let single = match coordinates.as_slice() {
+        [(_, coordinate)] if !integral => Some(coordinate.numerator().clone()),
+        _ => None,
+    };
     for (symbol, coordinate) in coordinates {
-        let value = if integral {
+        let value = if single.is_some() {
+            // Collect coefficients, not the powers of the scaled coordinate.
+            Integer::ONE
+        } else if integral {
             coordinate.numerator().clone()
         } else {
             let (scale, _) = denominator.divide_floor(coordinate.denominator(), ctx.run())?;
@@ -76,6 +83,32 @@ pub(super) fn evaluate(
     let Some((mut degree, mut sum)) = groups.next() else {
         return Ok(Some(Rational::ZERO));
     };
+    // For one variable, grow the coordinate power alongside the sum
+    // instead of allocating and retaining one large integer per monomial.
+    if let Some(numerator) = single {
+        let mut power = numerator.power(degree, ctx.run())?;
+        sum.multiply_assign(&power, ctx.run())?;
+        for (next, value) in groups {
+            let gap = next - degree;
+            let (a, d) = if gap == 1 {
+                (numerator.clone(), denominator.clone())
+            } else {
+                (
+                    numerator.power(gap, ctx.run())?,
+                    denominator.power(gap, ctx.run())?,
+                )
+            };
+            power.multiply_assign(&a, ctx.run())?;
+            sum.multiply_assign(&d, ctx.run())?;
+            sum = sum.add_owned(value.multiply(&power, ctx.run())?);
+            degree = next;
+        }
+        return Ok(Some(Rational::new(
+            sum,
+            denominator.power(degree, ctx.run())?,
+            ctx.run(),
+        )?));
+    }
     for (next, value) in groups {
         sum.multiply_assign(&denominator.power(next - degree, ctx.run())?, ctx.run())?;
         sum = sum.add_owned(value);
