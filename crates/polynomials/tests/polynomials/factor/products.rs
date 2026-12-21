@@ -191,12 +191,17 @@ fn every_reported_divisor_leaves_an_exact_retryable_quotient() {
 #[test]
 #[ignore = "slow: dense nonmonic factorization above degree 256"]
 fn dense_eisenstein_product_with_distinct_degrees() {
-    for sizes in [[23, 73, 179], [211, 367, 449]] {
+    for (sizes, multiplicities) in [
+        ([23, 73, 179], [1, 1, 1]),
+        ([23, 73, 179], [2, 1, 1]),
+        ([211, 367, 449], [1, 1, 1]),
+    ] {
         let mut rng = Generator::new(0x8dde_9734);
         let factors: Vec<_> = sizes
             .into_iter()
             .zip([5, 7, 3])
-            .map(|(degree, leading)| {
+            .zip(multiplicities)
+            .map(|((degree, leading), multiplicity)| {
                 // Eisenstein at 2 determines the expected irreducible factors
                 // independently of any modular elimination or lift strategy.
                 let mut coefficients = vec![2];
@@ -204,7 +209,7 @@ fn dense_eisenstein_product_with_distinct_degrees() {
                     coefficients.push(2 * rng.below(17) as i64 - 16);
                 }
                 coefficients.push(leading);
-                (polynomial(&coefficients), 1)
+                (polynomial(&coefficients), multiplicity)
             })
             .collect();
         super::assert_reference_factorization(integer(1), &factors);
