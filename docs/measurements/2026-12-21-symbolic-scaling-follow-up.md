@@ -108,7 +108,9 @@ More frequent coefficient-content removal, tail refresh on the first
 graded attempt, and selecting divisors by multiplication cost earlier
 in the reduction did not lower instructions on graded cyclic 6. A
 specialized first-prime row cancellation used more instructions on the
-large curve rows. Those variants were not retained.
+large curve rows. Those variants were not retained. A separate
+[exact lifting and basis follow-up](2026-12-21-exact-lifting-and-bases.md)
+reprofiles these cases and records checked timings on the later branch.
 
 ## Expansion, series, and limits
 
