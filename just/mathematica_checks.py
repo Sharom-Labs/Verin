@@ -17,6 +17,7 @@ measured calls. Each check is Wolfram code that reads the measured result
 - solutions: identical finite sets of exact solution tuples, after
   decoding Verin's indexed algebraic roots in Verin order.
 - equal: the same value (limits).
+- simplify: the same value and sampled domain, with no larger Verin answer.
 """
 
 import ast
@@ -96,6 +97,10 @@ def check_code(kind: str, item: dict, verin: dict) -> str:
         return 'ok = Missing["verin failed"]; detail = "Verin did not answer";'
     point = item.get("point") or {}
     rules = "{" + ", ".join(f"{k} -> {v}" for k, v in point.items()) + "}"
+    if kind == "simplify":
+        from mathematica_simplify import sweep_check_code
+
+        return sweep_check_code(item["simplify_case"], verin)
     try:
         if kind in EXACT_MATRIX_CHECKS:
             return exact_check(kind, verin)
