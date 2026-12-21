@@ -284,11 +284,25 @@ fn katsura_wide_lexicographic_basis_agrees_with_independent_field_reductions() {
         exact.last().unwrap().leading_term().unwrap().0.exponents()[N],
         1 << N
     );
+    let graded: Vec<_> = inputs.iter().map(|poly| poly.with_order(REVERSE)).collect();
     for p in [1_000_000_007, 2_147_483_647] {
-        let image = |polys: &[MultivariateIntegerPolynomial]| {
-            MultivariateIntegerPolynomial::groebner_basis_modulo(polys, modulus(p), &run).unwrap()
-        };
-        assert_eq!(image(&exact), image(&inputs));
+        let prime = modulus(p);
+        let reference =
+            MultivariateIntegerPolynomial::groebner_basis_modulo(&graded, prime, &run).unwrap();
+        // The independently computed graded basis and the result in lex
+        // order must generate the same ideal at each good prime.
+        for poly in &exact {
+            assert!(
+                poly.with_order(REVERSE)
+                    .reduce_modulo(&reference, prime, &run)
+                    .unwrap()
+                    .1
+                    .is_zero()
+            );
+        }
+        for poly in &inputs {
+            assert!(poly.reduce_modulo(&exact, prime, &run).unwrap().1.is_zero());
+        }
     }
 }
 
