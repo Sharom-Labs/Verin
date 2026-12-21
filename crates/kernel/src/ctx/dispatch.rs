@@ -91,7 +91,7 @@ impl<'w> Ctx<'w> {
         {
             return self.call_through_cache(cache.as_ref(), entry, operation, arguments);
         }
-        let invocation = self.invocation_key(entry.invocation_prefix, arguments)?;
+        let invocation = self.invocation_key(operation, arguments)?;
         let inner = self.nested(self.settings.clone(), self.recorder.clone(), invocation);
         let output = (entry.implementation)(&inner, arguments)?;
         self.record(|| Step {
@@ -144,7 +144,7 @@ impl<'w> Ctx<'w> {
         arguments: &[Value],
         use_checkpoints: bool,
     ) -> Result<Value, Error> {
-        let invocation = self.invocation_key(entry.invocation_prefix, arguments)?;
+        let invocation = self.invocation_key(operation, arguments)?;
         let mut inner = self.nested(self.settings.clone(), self.recorder.clone(), invocation);
         if use_checkpoints {
             inner.checkpoints.clone_from(&self.checkpoints);

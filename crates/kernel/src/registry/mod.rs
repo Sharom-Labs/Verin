@@ -148,9 +148,6 @@ pub type PendingFacts = fn(&Ctx<'_>, &str, &[Value]) -> Result<crate::Facts, Err
 
 pub(crate) struct OperationEntry {
     pub(crate) implementation: Implementation,
-    /// Content hasher states after the domain tag and operation name.
-    pub(crate) invocation_prefix: u128,
-    pub(crate) pending_prefix: u128,
     /// Where this operation's checkers are in [`Registry`]'s flat list.
     pub(crate) checkers: (u32, u32),
     /// Calls go through the workspace's result cache, if one is attached.

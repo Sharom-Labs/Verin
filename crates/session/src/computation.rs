@@ -126,7 +126,7 @@ impl Journal {
 pub struct Session {
     epoch: u16,
     journal: Journal,
-    observable: Option<(Arc<Settings>, Arc<Settings>)>,
+    observable: Option<Arc<Settings>>,
     resume: Option<Invocation>,
     cursor: Option<Cursor>,
 }
@@ -180,20 +180,14 @@ impl Session {
                 interrupted: &interrupted,
             });
         }
-        let settings = ctx.settings();
-        if !self
-            .observable
-            .as_ref()
-            .is_some_and(|(source, _)| Arc::ptr_eq(source, settings))
-        {
-            let observable = Settings {
-                recording: true,
-                ..settings.as_ref().clone()
-            };
-            self.observable = Some((settings.clone(), Arc::new(observable)));
+        let settings = Settings {
+            recording: true,
+            ..ctx.settings().as_ref().clone()
+        };
+        if self.observable.as_deref() != Some(&settings) {
+            self.observable = Some(Arc::new(settings));
         }
-        let (_, observable) = self.observable.as_ref().unwrap();
-        ctx.with_settings(observable.clone(), |ctx| {
+        ctx.with_settings(self.observable.as_ref().unwrap().clone(), |ctx| {
             body(&verin::Resumable {
                 ctx,
                 interrupted: &interrupted,

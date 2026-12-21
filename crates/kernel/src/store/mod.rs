@@ -4,6 +4,7 @@
 
 mod arena;
 mod intern;
+mod symbol_index;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU8, AtomicU32, AtomicU64, Ordering};
@@ -59,7 +60,7 @@ pub(crate) const SETTLED: u8 = 1;
 pub(crate) const QUIET: u8 = 2;
 
 /// What identifies a symbol in a workspace.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum SymbolKey {
     Named {
         name: String,
@@ -78,12 +79,6 @@ pub(crate) struct SymbolRecord {
     pub(crate) key: SymbolKey,
     pub(crate) domain: Option<Expr>,
     pub(crate) hash: u128,
-}
-
-#[derive(Default)]
-struct PublishedSymbols {
-    plain: HashMap<String, Expr>,
-    other: HashMap<SymbolKey, Expr>,
 }
 
 pub(crate) struct PendingEntry {
@@ -107,7 +102,7 @@ pub(crate) struct Store {
     /// Keyed by user-supplied names and content keys of user-supplied
     /// arguments: keeps the standard library's randomly seeded hasher
     /// (not [`IdMap`](crate::IdMap)) against collision flooding.
-    symbol_index: Mutex<PublishedSymbols>,
+    symbol_index: Mutex<HashMap<SymbolKey, Expr>>,
     operators: Mutex<HashMap<String, Expr>>,
     pendings: Arena<PendingEntry, { arena::SPARSE }>,
     /// As `symbol_index`.
@@ -147,7 +142,7 @@ impl Store {
             nodes: Arena::new(),
             intern: InternTable::new(),
             symbols: Arena::new(),
-            symbol_index: Mutex::new(PublishedSymbols::default()),
+            symbol_index: Mutex::new(HashMap::new()),
             operators: Mutex::new(HashMap::new()),
             pendings: Arena::new(),
             pending_index: Mutex::new(HashMap::new()),
@@ -335,26 +330,15 @@ impl Store {
     }
 
     pub(crate) fn find_plain_symbol(&self, name: &str) -> Option<Expr> {
-        lock(&self.symbol_index).plain.get(name).copied()
+        symbol_index::find_plain(&lock(&self.symbol_index), name)
     }
 
     pub(crate) fn find_symbol(&self, key: &SymbolKey) -> Option<Expr> {
-        if let SymbolKey::Named { name, decorations } = key
-            && decorations.is_empty()
-        {
-            return self.find_plain_symbol(name);
-        }
-        lock(&self.symbol_index).other.get(key).copied()
+        lock(&self.symbol_index).get(key).copied()
     }
 
     pub(crate) fn published_symbols(&self) -> Vec<Expr> {
-        let index = lock(&self.symbol_index);
-        index
-            .plain
-            .values()
-            .chain(index.other.values())
-            .copied()
-            .collect()
+        lock(&self.symbol_index).values().copied().collect()
     }
 
     /// Stores a symbol definition and returns its identifier. The caller
@@ -375,27 +359,15 @@ impl Store {
         let bytes = symbol_key_bytes(&key) + TABLE_ENTRY_BYTES;
         let mut index = lock(&self.symbol_index);
         use std::collections::hash_map::Entry;
-        fn insert<K: std::hash::Hash + Eq>(
-            index: &mut HashMap<K, Expr>,
-            key: K,
-            expr: Expr,
-        ) -> (Expr, bool) {
-            match index.entry(key) {
-                Entry::Occupied(entry) => (*entry.get(), false),
-                Entry::Vacant(entry) => (*entry.insert(expr), true),
+        match index.entry(key) {
+            Entry::Occupied(entry) => *entry.get(),
+            Entry::Vacant(entry) => {
+                entry.insert(expr);
+                drop(index);
+                self.account(bytes);
+                expr
             }
         }
-        let (published, added) = match key {
-            SymbolKey::Named { name, decorations } if decorations.is_empty() => {
-                insert(&mut index.plain, name, expr)
-            }
-            key => insert(&mut index.other, key, expr),
-        };
-        drop(index);
-        if added {
-            self.account(bytes);
-        }
-        published
     }
 
     // Pending values.
