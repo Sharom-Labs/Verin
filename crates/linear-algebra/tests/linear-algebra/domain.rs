@@ -509,6 +509,33 @@ fn a_symbolic_cofactor_matrix_matches_individual_minors() {
     });
 }
 
+// Independent Leibniz oracle for small specialized integer matrices. Enumerate
+// complete permutations and compute their parity from inversions, not minors.
+fn permutation_determinant(rows: &[Vec<i64>]) -> i64 {
+    fn visit(rows: &[Vec<i64>], columns: &mut [usize], start: usize) -> i64 {
+        if start == columns.len() {
+            let mut product = 1;
+            for (row, &column) in columns.iter().enumerate() {
+                product *= rows[row][column];
+                for &earlier in &columns[..row] {
+                    if earlier > column {
+                        product = -product;
+                    }
+                }
+            }
+            return product;
+        }
+        let mut sum = 0;
+        for next in start..columns.len() {
+            columns.swap(start, next);
+            sum += visit(rows, columns, start + 1);
+            columns.swap(start, next);
+        }
+        sum
+    }
+    visit(rows, &mut (0..rows.len()).collect::<Vec<_>>(), 0)
+}
+
 #[test]
 #[ignore = "slow: specialize wide symbolic determinants at several exact points"]
 fn many_variable_determinants_commute_with_specialization() {
@@ -583,9 +610,30 @@ fn many_variable_determinants_commute_with_specialization() {
                             .collect::<Result<Vec<_>, _>>()
                     })
                     .collect::<Result<Vec<_>, _>>()?;
-                // The concrete matrix fits the small exact domain and uses
-                // fraction-free elimination, not the wide polynomial route.
-                let expected = determinant(ctx, ctx.matrix(&concrete, MatrixOptions::default())?)?;
+                let expected = if square_free_real {
+                    // Multiply every entry by two to clear the only possible
+                    // denominator in this fixture, then divide the result by 2^n.
+                    let twice = integer(ctx, 2);
+                    let mut values = Vec::new();
+                    for row in concrete {
+                        let mut exact = Vec::new();
+                        for entry in row {
+                            let scaled = ctx.multiply(twice, entry)?;
+                            let NodeView::Integer(value) = ctx.view(scaled)? else {
+                                panic!("expected a small integer after specialization");
+                            };
+                            exact.push(value.to_i64().unwrap());
+                        }
+                        values.push(exact);
+                    }
+                    let expected = ctx.rational(crate::exact::rational(
+                        permutation_determinant(&values),
+                        1 << n,
+                    ))?;
+                    expected
+                } else {
+                    determinant(ctx, ctx.matrix(&concrete, MatrixOptions::default())?)?
+                };
                 assert_eq!(residual(ctx, specialize(symbolic)?, expected)?, "0");
             }
         }
@@ -752,3 +800,5 @@ fn sparse_inverse_cancels_factors_but_keeps_the_full_determinant_guard() {
         Ok(())
     });
 }
+
+mod gaussian_reference;

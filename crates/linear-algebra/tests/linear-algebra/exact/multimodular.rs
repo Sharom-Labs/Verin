@@ -8,7 +8,7 @@ use verin_linear_algebra::exact::multimodular::{
 };
 
 use verin_linear_algebra::exact::rational::{
-    RationalMatrix, inverse, rank_multimodular, solve_multimodular,
+    RationalMatrix, inverse, rank_multimodular, row_reduce, solve_multimodular,
 };
 
 use super::{integer_entries, run};
@@ -373,7 +373,11 @@ fn rank_certifies_a_rectangular_deficiency_after_an_unlucky_image() {
                 wide.multiply(&Integer::from_i64(a - b), &run).unwrap(),
             );
         }
-        assert_eq!(rank_multimodular(&matrix, &run).unwrap(), 84);
+        // The nonmodular reduction sees all the pivots hidden by the first
+        // prime and does not depend on the image-rank certificate.
+        let exact_rank = row_reduce(&matrix, false, &run).unwrap().pivots.len();
+        assert_eq!(exact_rank, 84);
+        assert_eq!(rank_multimodular(&matrix, &run).unwrap(), exact_rank);
     }
 }
 

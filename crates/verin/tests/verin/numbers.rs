@@ -235,3 +235,154 @@ fn numeric_refines_guarded_values_without_accepting_an_unproved_guard() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: check high-precision eigenvalue enclosures against an exact quadratic oracle"]
+fn symmetric_matrix_eigenvalues_enclose_the_quadratic_roots() {
+    with_ctx(|ctx| {
+        let run = ctx.run();
+        let x = ctx.symbol("x", SymbolOptions::default())?;
+        let zero = ctx.integer(Integer::ZERO)?;
+        // Include very large roots, both signs, and two close roots after
+        // adding a common large shift. A zero block makes every case singular.
+        for (shift, a, b) in [
+            (
+                Integer::ZERO,
+                Integer::ONE.shift_left(257),
+                Integer::ONE.shift_left(256),
+            ),
+            (
+                Integer::ONE.shift_left(257),
+                Integer::ONE,
+                Integer::from_i64(2),
+            ),
+            (
+                Integer::ONE.shift_left(257).negate(),
+                Integer::from_i64(2),
+                Integer::ONE,
+            ),
+        ] {
+            let off = ctx.integer(b.clone())?;
+            let matrix = ctx.matrix(
+                &[
+                    vec![ctx.integer(shift.add(&a))?, off, zero],
+                    vec![off, ctx.integer(shift.subtract(&a))?, zero],
+                    vec![zero, zero, zero],
+                ],
+                MatrixOptions::default(),
+            )?;
+            let p = ctx.force(ctx.characteristic_polynomial(
+                matrix,
+                x,
+                CharacteristicPolynomialOptions::default(),
+            )?)?;
+            let roots = ctx.real_roots(p, x, RealRootsOptions::default())?;
+            assert_eq!(roots.len(), 3);
+            let mut signs = Vec::new();
+            let mut saw_zero = false;
+            for root in roots {
+                if root == zero {
+                    assert!(!saw_zero);
+                    saw_zero = true;
+                    continue;
+                }
+                let (lo, hi) = eigenvalue_bounds(ctx, root)?;
+                let center = Rational::from_integer(shift.clone());
+                let (lo, hi) = (lo.subtract(&center, run)?, hi.subtract(&center, run)?);
+                let radicand =
+                    Rational::from_integer(a.multiply(&a, run)?.add(&b.multiply(&b, run)?));
+                assert_eq!(lo.signum(), hi.signum());
+                assert_ne!(lo.signum(), 0);
+                signs.push(lo.signum());
+                let (near, far) = if lo.signum() < 0 {
+                    (&hi, &lo)
+                } else {
+                    (&lo, &hi)
+                };
+                assert!(
+                    near.multiply(near, run)? <= radicand && radicand <= far.multiply(far, run)?
+                );
+                let width_limit = Rational::new(Integer::ONE, Integer::ONE.shift_left(378), run)?;
+                assert!(hi.subtract(&lo, run)? <= width_limit);
+            }
+            assert!(saw_zero);
+            signs.sort_unstable();
+            assert_eq!(signs, [-1, 1]);
+        }
+        Ok(())
+    });
+}
+
+fn eigenvalue_bounds(ctx: &Ctx<'_>, root: Expr) -> Result<(Rational, Rational), Error> {
+    let approx = ctx.numeric(
+        root,
+        NumericOptions {
+            bits: Some(Integer::from_i64(640)),
+            ..Default::default()
+        },
+    )?;
+    let enclosure = ctx.enclosure(approx, EnclosureOptions::default())?;
+    let NodeView::Call {
+        arguments: [lo, hi, ..],
+        ..
+    } = ctx.view(enclosure)?
+    else {
+        panic!("expected a real interval");
+    };
+    let exact = |e| -> Result<Rational, Error> {
+        Ok(match ctx.view(e)? {
+            NodeView::Rational(q) => q.clone(),
+            NodeView::Integer(n) => Rational::from_integer(n.clone()),
+            _ => panic!("expected an exact bound"),
+        })
+    };
+    Ok((exact(*lo)?, exact(*hi)?))
+}
+
+#[test]
+#[ignore = "slow: refine irrational cubic eigenvalues at high precision"]
+fn symmetric_matrix_eigenvalues_enclose_the_cubic_roots() {
+    with_ctx(|ctx| {
+        let run = ctx.run();
+        let x = ctx.symbol("x", SymbolOptions::default())?;
+        let zero = ctx.integer(Integer::ZERO)?;
+        let minus_two = Rational::from_integer(Integer::from_i64(-2));
+        for exponent in [0, 41] {
+            let scale = Integer::ONE.shift_left(exponent);
+            let s = ctx.integer(scale.clone())?;
+            let matrix = ctx.matrix(
+                &[vec![zero, s, zero], vec![s, zero, s], vec![zero, s, s]],
+                MatrixOptions::default(),
+            )?;
+            let p = ctx.force(ctx.characteristic_polynomial(
+                matrix,
+                x,
+                CharacteristicPolynomialOptions::default(),
+            )?)?;
+            let roots = ctx.real_roots(p, x, RealRootsOptions::default())?;
+            assert_eq!(roots.len(), 3);
+            let scale = Rational::from_integer(scale);
+            // In units of `scale`, expanding along the first row gives
+            // u³ − u² − 2u + 1. The signs at -2, -1, 0, 1, 2 isolate
+            // one root in each interval below, exhausting the degree.
+            let evaluate = |u: &Rational| -> Result<Rational, Error> {
+                let value = u.subtract(&Rational::ONE, run)?.multiply(u, run)?;
+                let value = value.add(&minus_two, run)?.multiply(u, run)?;
+                Ok(value.add(&Rational::ONE, run)?)
+            };
+            let width = Rational::new(Integer::ONE, Integer::ONE.shift_left(635), run)?;
+            for (root, (left, right)) in roots.into_iter().zip([(-2, -1), (0, 1), (1, 2)]) {
+                let (lo, hi) = eigenvalue_bounds(ctx, root)?;
+                let (lo, hi) = (lo.divide(&scale, run)?, hi.divide(&scale, run)?);
+                let (left, right) = (
+                    Rational::from_integer(Integer::from_i64(left)),
+                    Rational::from_integer(Integer::from_i64(right)),
+                );
+                assert!(left < lo && lo < hi && hi < right);
+                assert!(hi.subtract(&lo, run)? <= width);
+                assert!(evaluate(&lo)?.signum() * evaluate(&hi)?.signum() < 0);
+            }
+        }
+        Ok(())
+    });
+}
