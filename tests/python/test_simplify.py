@@ -719,3 +719,12 @@ def test_absorbing_a_scalar_into_a_binomial_reduces_a_fraction_without_filling_i
     assert result.substitute({x: 1}).evaluate() == parse("4/pi").evaluate()
     with pytest.raises(Undefined):
         result.substitute({x: 0}).evaluate()
+
+
+@pytest.mark.parametrize("strategy", ["passes", "search"])
+@pytest.mark.parametrize("coefficient", [2, 5])
+def test_factored_affine_content_is_not_repeated_inside_the_product(strategy, coefficient):
+    parse = Expression.parse
+    original = parse(f"(x + 2*y)*({coefficient}*x + {coefficient})")
+    factored = parse(f"{coefficient}*(x + 2*y)*(x + 1)")
+    assert original.simplify.report(strategy=strategy, minimum_evidence="proved").result == factored

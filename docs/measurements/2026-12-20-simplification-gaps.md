@@ -268,3 +268,82 @@ smaller values, not an across-the-board speedup.
 | Double-angle quotient / passes | 0.0177 | 0.0206 | 0.079 | 0.194 | 0.212 | 0.627 |
 | Oscillatory denominator / passes | 0.0431 | 0.0525 | 2.688 | 0.491 | 0.671 | 31.428 |
 | Oscillatory denominator / search | 0.0645 | 0.0783 | 11.227 | 0.731 | 0.939 | 130.198 |
+
+## Eighth batch: affine content and scaling ladders
+
+In both strategies, the factored bilinear case now takes the common
+integer coefficient out of its affine factor, reducing 11 leaves to 10
+as in Mathematica. The default simplify measure prefers not repeating
+that coefficient when the ordinary operation counts tie. The rewrite
+is exact over finite scalars, and four public regression cases require
+proved evidence. No domain guard changed.
+
+The fixed corpus sweep reconfirmed all 172 values and conditions; only
+the two bilinear pairings changed. The two remaining size gaps are
+`factorial(x)/x` (6 versus 2 leaves) and `1 + factorial(x)/gamma(x)`
+(9 versus 3). Substitution at `x = 1/2` leaves exact factorial unevaluated,
+whereas the Gamma continuations give values. At `x = 0` both original
+ratios are undefined. Restricting an unrestricted call to a narrower
+domain is not a simplification either. The existing contractions on
+proved naturals still retain the zero pole.
+
+Balanced timings used all six orders of baseline (`38f1e339`), candidate
+(`e6b4e76e`) and Mathematica 15.0.0, three warmed samples per arm and order.
+The fixed-corpus comparison with saved Mathematica samples flagged
+log-Pythagoras once; the paired comparison did not reproduce that loss.
+Bilinear simplification costs more instructions for the smaller answer.
+
+| Workload / strategy | Baseline ms | Candidate ms | Mathematica ms | Baseline M instr. | Candidate M instr. | Mathematica M instr. |
+|---|---:|---:|---:|---:|---:|---:|
+| Factored bilinear / passes | 0.0040 | 0.0061 | 0.199 | 0.040 | 0.076 | 1.982 |
+| Factored bilinear / search | 0.1114 | 0.1272 | 2.982 | 0.581 | 0.678 | 18.399 |
+| Log-Pythagoras / search | 0.2749 | 0.2873 | 0.571 | 3.407 | 3.464 | 5.111 |
+
+### Reproducing the size ladders
+
+The fixed 86-case corpus is unchanged. The following separate run uses
+the same executable and records warmed medians, answer sizes and sampled
+domain differences for every rung:
+
+```sh
+uv run just/mathematica_simplify.py --ladder surd-square \
+  --ladder shifted-double-angles --strategy search --budget-ms 4000 \
+  --repeats 3 --rounds 1 --output target/simplify-ladders.json
+```
+
+Use a release build of the `verin-benchmarks` `sweep` example. `--size`
+can be repeated to select specific sizes for one family. Omit `--strategy`
+to measure both `Simplify` and `FullSimplify`. The four-second search
+budget is on both engines and leaves room to measure the one-second
+region without deliberately placing a timeout at one second.
+
+- **Surd square:** the width counts independent square roots of successive
+  primes. Square the sum explicitly and take its principal square root;
+  the independent reference is the original positive sum. The default
+  widths are 2–6. Six is the last measured completed width near one second;
+  the pilot warm-up at seven aborted. This ladder exposes answer-size
+  differences even at timings far below the search limit.
+- **Shifted double angles:** the width counts distinct translates of
+  `sin(2*x)/(sin(x)*cos(x))` in a sum over the same variable. The reference
+  on the original domain is twice the width, and the probes include sine
+  and cosine poles of the first, middle and last translates. A constant
+  with missing guards is not a valid Verin answer. The default widths
+  are 1, 16, 64, 128, 192, 224 and 256.
+
+All 12 search rungs passed the value and sampled-domain audit. Selected
+medians from three warmed calls on Mathematica 15.0.0 and the release
+candidate are below. Leaves are input / Verin value / Mathematica value;
+the counts do not include Verin's guards.
+
+| Family | Width | Leaves | Verin ms | Mathematica ms |
+|---|---:|---:|---:|---:|
+| Surd square | 5 | 76 / 76 / 58 | 0.032 | 89.187 |
+| Surd square | 6 | 111 / 111 / 104 | 0.268 | 621.286 |
+| Shifted double angles | 192 | 2881 / 2881 / 1 | 4000.079 | 661.111 |
+| Shifted double angles | 224 | 3361 / 3361 / 1 | 4000.086 | 1010.809 |
+| Shifted double angles | 256 | 3841 / 3841 / 1 | 4000.106 | 1513.859 |
+
+At width 224, Mathematica returned `448` and filled sampled poles. Verin
+returned an unchanged value at the search budget, keeping the original
+poles. The comparison is a scaling baseline with different output sizes
+and domains, not an equal-quality speedup claim.

@@ -57,14 +57,14 @@ fn one(
     }
     let coefficients = p.univariate(ctx, 0)?;
     let degree = coefficients.len() - 1;
-    let zero = build::integer(ctx, 0)?;
+    let zeros = coefficients
+        .iter()
+        .map(|&coefficient| zero_conditions(ctx, coefficient))
+        .collect::<Result<Vec<_>, Error>>()?;
     let mut cases = Vec::new();
     for k in (1..=degree).rev() {
-        let mut parts = Vec::new();
-        for &higher in &coefficients[k + 1..] {
-            parts.push(build::equal(ctx, higher, zero)?);
-        }
-        parts.push(build::not_equal(ctx, coefficients[k], zero)?);
+        let mut parts: Vec<_> = zeros[k + 1..].iter().map(|&(is_zero, _)| is_zero).collect();
+        parts.push(zeros[k].1);
         let Some(condition) = build::conjunction(ctx, &parts)? else {
             continue;
         };
@@ -72,6 +72,7 @@ fn one(
             1 => {
                 let root =
                     build::divide(ctx, build::negate(ctx, coefficients[0])?, coefficients[1])?;
+                let root = build::discharge_algebraic_guards(ctx, root)?;
                 let set = value::finite_set(ctx, &[root])?;
                 domain::restrict(solver, value::always(ctx, set)?, forms, &unknowns)?
             }
@@ -88,19 +89,15 @@ fn one(
         }
     }
     // Every coefficient but the constant vanishes.
-    let mut parts = Vec::new();
-    for &higher in &coefficients[1..] {
-        parts.push(build::equal(ctx, higher, zero)?);
-    }
+    let parts: Vec<_> = zeros[1..].iter().map(|&(is_zero, _)| is_zero).collect();
     if let Some(condition) = build::conjunction(ctx, &parts)? {
-        let vanishes = build::equal(ctx, coefficients[0], zero)?;
+        let (vanishes, constant) = zeros[0];
         if let Some(all) = build::conjunction(ctx, &[condition, vanishes])? {
             cases.push(Case {
                 condition: all,
                 set: solver.everything(&unknowns)?,
             });
         }
-        let constant = build::not_equal(ctx, coefficients[0], zero)?;
         if let Some(none) = build::conjunction(ctx, &[condition, constant])? {
             cases.push(Case {
                 condition: none,
@@ -109,6 +106,18 @@ fn one(
         }
     }
     Ok(cases)
+}
+
+/// Keep symbolic conditions when their truth cannot be decided exactly.
+fn zero_conditions(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Expr), Error> {
+    let zero = build::integer(ctx, 0)?;
+    Ok(match build::algebraic_zero(ctx, e)? {
+        Truth::True => (build::truth(ctx, true)?, build::truth(ctx, false)?),
+        Truth::False => (build::truth(ctx, false)?, build::truth(ctx, true)?),
+        Truth::Unknown | Truth::UnknownWith(_) => {
+            (build::equal(ctx, e, zero)?, build::not_equal(ctx, e, zero)?)
+        }
+    })
 }
 
 /// Every root of a polynomial with rational coefficients, each once.
@@ -203,10 +212,14 @@ fn quadratic(
             push(build::equal(ctx, discriminant, zero)?, double)?;
             push(less, value::empty_set(ctx)?)?;
         }
-        _ => {
-            push(build::equal(ctx, discriminant, zero)?, double)?;
-            push(build::not_equal(ctx, discriminant, zero)?, pair)?;
-        }
+        _ => match build::algebraic_zero(ctx, discriminant)? {
+            Truth::True => push(build::truth(ctx, true)?, double)?,
+            Truth::False => push(build::truth(ctx, true)?, pair)?,
+            Truth::Unknown | Truth::UnknownWith(_) => {
+                push(build::equal(ctx, discriminant, zero)?, double)?;
+                push(build::not_equal(ctx, discriminant, zero)?, pair)?;
+            }
+        },
     }
     if let Domain::Other(_) = domain {
         return domain::restrict(solver, cases, forms, &unknowns);
@@ -262,14 +275,13 @@ pub(crate) fn vanishes_at(
 ) -> Result<Truth, Error> {
     let values = value::element_values(ctx, element, unknowns.len())?;
     let replacements: Vec<(Expr, Expr)> = unknowns.iter().copied().zip(values).collect();
-    let zero = build::integer(ctx, 0)?;
     let mut result = Truth::True;
     for &form in forms {
         let Some(at) = build::substitute(ctx, form, &replacements)? else {
             return Ok(Truth::False);
         };
         let at = build::expand(ctx, at)?;
-        match build::decide(ctx, build::equal(ctx, at, zero)?)? {
+        match build::algebraic_zero(ctx, at)? {
             Truth::True => {}
             Truth::False => return Ok(Truth::False),
             Truth::Unknown | Truth::UnknownWith(_) => result = Truth::Unknown,

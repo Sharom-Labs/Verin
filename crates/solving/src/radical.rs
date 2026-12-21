@@ -3,7 +3,7 @@
 //! Projection forgets the branch, so only exact substitution in the
 //! original equation can promote a projected root to a solution.
 
-use verin_kernel::{BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, NodeView, Truth, Value};
+use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, NodeView, Truth, Value};
 
 use crate::{
     build, domain,
@@ -247,17 +247,5 @@ fn vanishes_at(ctx: &Ctx<'_>, form: Expr, x: Expr, root: Expr) -> Result<Truth, 
     } else {
         at
     };
-    let zero = build::integer(ctx, 0)?;
-    let direct = build::decide(ctx, build::equal(ctx, at, zero)?)?;
-    if matches!(direct, Truth::True | Truth::False) {
-        return Ok(direct);
-    }
-    match build::operation(ctx, "to_root", &[Value::Expr(at)]) {
-        // `to_root` selects the exact conjugate. The canonical root of the
-        // minimal polynomial t is the integer zero, not a root node.
-        Ok(exact) if exact == zero => Ok(Truth::True),
-        Ok(_) => Ok(Truth::False),
-        Err(error) if matches!(error.kind, ErrorKind::Interrupted { .. }) => Err(error),
-        Err(_) => Ok(Truth::Unknown),
-    }
+    build::algebraic_zero(ctx, at)
 }

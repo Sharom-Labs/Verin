@@ -49,6 +49,10 @@ class ComparisonTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             _solution_code('FiniteSet(Tuple(Expression.parse("unsupported(x)")))')
 
+    def test_a_partial_solution_is_not_compared_as_a_complete_finite_set(self):
+        with self.assertRaises(ValueError):
+            _solution_code('solution(Tuple(x), Tuple(x), union(FiniteSet(0), solve(x)))')
+
     def test_retry_replaces_only_the_requested_size(self):
         point = bench.sweep_point("expand_dense:60")
         older = {"n": 40, "check": True, "run": "old-run"}
