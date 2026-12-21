@@ -626,11 +626,10 @@ fn many_variable_determinants_commute_with_specialization() {
                         }
                         values.push(exact);
                     }
-                    let expected = ctx.rational(crate::exact::rational(
+                    ctx.rational(crate::exact::rational(
                         permutation_determinant(&values),
                         1 << n,
-                    ))?;
-                    expected
+                    ))?
                 } else {
                     determinant(ctx, ctx.matrix(&concrete, MatrixOptions::default())?)?
                 };
