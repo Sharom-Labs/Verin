@@ -2,6 +2,7 @@
 //! rule is called: in a recorded step the input call is not even canonical.
 
 pub(in crate::checkers) mod derivative;
+mod morrie;
 mod zero;
 
 use verin_arithmetic::{ArithmeticError, Rational};
@@ -574,6 +575,9 @@ pub(in crate::checkers) fn zero_identity(
 }
 
 pub(in crate::checkers) fn identity(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<bool, Error> {
+    if morrie::identity(ctx, left, right)? {
+        return Ok(true);
+    }
     let (l, lg) = split(ctx, left)?;
     let (r, rg) = split(ctx, right)?;
     exact(ctx, Input::Expr(l), Input::Expr(r), &lg, &rg)
