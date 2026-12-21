@@ -19,7 +19,13 @@ impl Plan {
             echelon[row.columns[0] as usize] = Some(row);
         }
         let mut scratch = vec![Integer::ZERO; n];
-        const CONTENT_INTERVAL: usize = 64;
+        // Normalization is optional for a zero check. On densely populated
+        // rows a gcd and a full pass of exact divisions can cost more than the
+        // ensuing cancellations save. Give modest coefficients a longer run,
+        // but pull content forward when the pivot starts to grow.
+        const MIN_CONTENT_INTERVAL: usize = 16;
+        const MAX_CONTENT_INTERVAL: usize = 256;
+        const LARGE_PIVOT_BITS: u64 = 1024;
         for (a, b) in &self.targets {
             ring.run().check()?;
             scratch.fill(Integer::ZERO);
@@ -40,6 +46,7 @@ impl Plan {
             }
             let mut index = 0;
             let mut steps = 0usize;
+            let mut last_content = 0;
             while index < end {
                 if scratch[index].is_zero() {
                     index += 1;
@@ -48,6 +55,14 @@ impl Plan {
                 let Some(pivot) = echelon[index] else {
                     return Ok(false);
                 };
+                let since_content = steps - last_content;
+                if since_content >= MAX_CONTENT_INTERVAL
+                    || (since_content >= MIN_CONTENT_INTERVAL
+                        && scratch[index].bit_length() > LARGE_PIVOT_BITS)
+                {
+                    normalize_content(ring, &mut scratch[index..end])?;
+                    last_content = steps;
+                }
                 let g = &elements[pivot.element].polynomial;
                 let (scale, multiplier) = ring.elimination(&scratch[index], &g.coefficients[0])?;
                 let negative = multiplier.negate();
@@ -80,11 +95,6 @@ impl Plan {
                     ring.run().check()?;
                 }
                 index += 1;
-                if steps.is_multiple_of(CONTENT_INTERVAL)
-                    && let Some(first) = scratch[index..end].iter().position(|v| !v.is_zero())
-                {
-                    normalize_content(ring, &mut scratch[index + first..end])?;
-                }
             }
         }
         Ok(true)

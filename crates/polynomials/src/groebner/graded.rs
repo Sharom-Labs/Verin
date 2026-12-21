@@ -438,7 +438,7 @@ impl Field {
     }
 }
 
-fn plain<V: Clone>(polynomial: Sparse<V>) -> Element<V> {
+pub(super) fn plain<V: Clone>(polynomial: Sparse<V>) -> Element<V> {
     let sugar = u64::from(polynomial.leading()[0]);
     Element {
         polynomial,

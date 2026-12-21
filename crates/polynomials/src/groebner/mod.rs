@@ -262,7 +262,7 @@ fn integral_basis(
         if mixed || has_pure_powers(inputs, count) {
             let graded = MonomialOrder::GradedReverseLexicographic;
             let reordered: Vec<_> = inputs.iter().map(|p| p.reordered(graded)).collect();
-            match reduced_basis(&Integers { run }, graded, count + 1, &reordered, false) {
+            match graded_source(&reordered, count, run) {
                 Ok(source) => match lex_from_graded(&source, count + 1, mixed, run) {
                     Ok(Some(result)) => return Ok(result),
                     Ok(None) | Err(PolynomialError::ExponentOverflow) => {}
@@ -278,6 +278,30 @@ fn integral_basis(
             .into_iter()
             .map(|element| element.polynomial)
             .collect(),
+    )
+}
+
+/// FGLM needs a proved source basis, not just good modular images. Use
+/// the same exact lift as the graded operation; if it declines, keep the
+/// previous fraction-free route for the same scheduled systems.
+fn graded_source(
+    inputs: &[Sparse<Integer>],
+    count: usize,
+    run: &Run,
+) -> Result<Vec<Element<Integer>>, PolynomialError> {
+    if count >= 6 {
+        match graded::basis(inputs, count, run) {
+            Ok(Some(basis)) => return Ok(basis.into_iter().map(graded::plain).collect()),
+            Ok(None) | Err(PolynomialError::ExponentOverflow) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    reduced_basis(
+        &Integers { run },
+        MonomialOrder::GradedReverseLexicographic,
+        count + 1,
+        inputs,
+        false,
     )
 }
 
