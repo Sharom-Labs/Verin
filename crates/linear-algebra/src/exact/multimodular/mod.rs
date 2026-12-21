@@ -20,6 +20,7 @@ mod crt;
 mod divisor;
 pub(crate) mod garner;
 pub(crate) mod gaussian;
+mod lift_solve;
 mod narrow_solve;
 pub(crate) mod pencil;
 mod rank;

@@ -114,11 +114,17 @@ fn square_exact_solve_preserves_multiple_right_sides_and_singular_fallback() {
 #[ignore = "slow: checks multiple exact systems above the dense crossover"]
 fn dense_exact_solve_keeps_large_and_small_rational_solutions() {
     with_ctx(|ctx| {
-        let n = 24;
         // The upper-triangular first row makes the exceptional first pivot
         // easy to specify; the other rows mix enough variables to require
         // genuine back substitution and distinguish the two right sides.
-        for first in [7, 1_073_741_827, 2_305_843_009_213_693_951, 2_147_483_647] {
+        for (n, first) in [
+            (24, 7),
+            (24, 1_073_741_827),
+            (24, 2_305_843_009_213_693_951),
+            (24, 2_147_483_647),
+            (64, 263),
+            (64, 4096),
+        ] {
             let mut rows: Vec<Vec<i64>> = (0..n)
                 .map(|i| {
                     (0..n)
@@ -134,6 +140,13 @@ fn dense_exact_solve_keeps_large_and_small_rational_solutions() {
                         .collect()
                 })
                 .collect();
+            if first == 4096 {
+                // The leading 2 by 2 determinant is the lifting prime;
+                // the rational system is nonetheless nonsingular.
+                rows[0][1] = 1;
+                rows[1][0] = 39;
+                rows[1][1] = 32_768;
+            }
             // Force row swaps without changing nonsingularity.
             rows.rotate_left(1);
             let rhs: Vec<Vec<i64>> = (0..n).map(|i| vec![i as i64, 1 - i as i64]).collect();
