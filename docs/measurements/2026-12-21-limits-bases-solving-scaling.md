@@ -3,7 +3,7 @@
 This extends the [first near-second pass](2026-12-20-near-second-scaling.md)
 with sized limit remainders, exact elimination in lexicographic order,
 and algebraic fibres. We used Mathematica 15.0.0 and a release Verin
-executable. We retained stored Mathematica points, probed new sizes
+control from `f7490441`. We retained stored Mathematica points, probed new sizes
 under a 10-second cutoff per call, and checked answers before using
 them in a fit. A Verin process cutoff includes reading and printing; it
 is not a measured runtime. A stopped kernel is retried, not counted as
@@ -39,6 +39,8 @@ shows a checked Verin loss.
 The lexicographic cyclic ladder brackets the target between size 5
 (0.109 s) and size 6 (1.704 s); there is no intervening integer size.
 The original Verin path took 1.31 s at 5 and hit the process cap at 6.
+The baseline fit at sizes 3, 4, and 5 gives elapsed slopes 10.82/10.07
+and instruction slopes 13.45/10.35.
 The new path starts in graded reverse lexicographic order for systems
 with multiple nonlinear multiaffine generators. It changes order by FGLM
 when the leading ideal gives a small finite quotient. Otherwise it uses
@@ -63,7 +65,11 @@ and an exact Buchberger pass must return the same reduced basis.
 For the projection-and-lift ladder, the unmodified executable hit the
 process cap at the 210 anchor (Mathematica 1.154 s). On the quadratic
 fibres it hit the cap even at size 27; the Mathematica call there took
-29 ms. Both ladders were isolating and ordering the complex roots before
+29 ms. For projection the last three checked control rungs were 8, 12,
+and 18, giving elapsed slopes 4.09/1.16 and instruction slopes 5.29/1.39.
+There are only two nearby checked quadratic control rungs (12 and 18),
+so a three-point local control fit is unavailable. Both ladders were
+isolating and ordering the complex roots before
 returning exact indexed root values. When there is one irreducible
 factor, complete index enumeration needs no comparisons across factors.
 Real-root facts only ask for the real prefix. The new implementation
@@ -94,7 +100,8 @@ without converting the two engines' different orders of non-real roots.
   The previous paired fits use sizes 4–6 for lexicographic and 5–7 for
   graded, not the much older, separately clocked samples. The lexicographic
   wall fit is 16.65/11.77, the instruction fit is 16.13/11.52, and the
-  graded instruction fit is 13.78/13.13. These high exponents describe
+  graded fits are 14.78/13.55 on wall time and 13.78/13.13 on
+  instructions. These high exponents describe
   a few discrete system sizes, not polynomial complexity bounds.
 - Mathematica's largest completed Katsura solve observation is 0.408 s
   at 5; it hit its process cap at 6. Result checking at size 5 was
