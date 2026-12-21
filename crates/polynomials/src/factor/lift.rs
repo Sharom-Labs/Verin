@@ -1,6 +1,9 @@
 //! Multifactor Hensel lifting. All nodes of the product tree
 //! are monic; only the root needs an inverse of the input's leading term.
 
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
+
 use crate::{IntegerPolynomial, ModularPolynomial, PolynomialError};
 use verin_arithmetic::Integer;
 use verin_execution::Run;
@@ -324,6 +327,71 @@ fn tree(
     tree(h, right, precision, output, run)
 }
 
+struct LiftNode {
+    image: ModularPolynomial,
+    children: Option<(usize, usize)>,
+}
+
+type Forest = (Vec<LiftNode>, usize, usize);
+
+/// Pair the smallest degrees first. This minimizes the total degree lifted
+/// across tree levels, especially when a few large leaves sit among many
+/// small ones. Cache each product so neither child rebuilds it on descent.
+fn degree_tree(parts: &[ModularPolynomial], run: &Run) -> Result<Forest, PolynomialError> {
+    let mut nodes = Vec::with_capacity(parts.len().saturating_mul(2));
+    let mut pending = BinaryHeap::new();
+    for (i, image) in parts.iter().enumerate() {
+        run.check()?;
+        pending.push(Reverse((image.degree().expect("nonconstant factor"), i)));
+        nodes.push(LiftNode {
+            image: image.clone(),
+            children: None,
+        });
+    }
+    while pending.len() > 2 {
+        run.check()?;
+        let Reverse((a, left)) = pending.pop().expect("left factor");
+        let Reverse((b, right)) = pending.pop().expect("right factor");
+        let image = nodes[left].image.multiply(&nodes[right].image, run)?;
+        pending.push(Reverse((a + b, nodes.len())));
+        nodes.push(LiftNode {
+            image,
+            children: Some((left, right)),
+        });
+    }
+    // The root's product is the supplied target modulo the prime; no need
+    // to multiply it again.
+    let Reverse((_, left)) = pending.pop().expect("left root branch");
+    let Reverse((_, right)) = pending.pop().expect("right root branch");
+    Ok((nodes, left, right))
+}
+
+fn lift_degree_tree(
+    target: IntegerPolynomial,
+    nodes: &[LiftNode],
+    index: usize,
+    precision: &Integer,
+    output: &mut [IntegerPolynomial],
+    run: &Run,
+) -> Result<(), PolynomialError> {
+    run.check()?;
+    if let Some((left, right)) = nodes[index].children {
+        let (g, h) = pair(
+            &target,
+            &nodes[left].image,
+            &nodes[right].image,
+            precision,
+            run,
+        )?;
+        lift_degree_tree(g, nodes, left, precision, output, run)?;
+        lift_degree_tree(h, nodes, right, precision, output, run)?;
+    } else {
+        // Leaves keep their original order for recombination masks.
+        output[index] = target;
+    }
+    Ok(())
+}
+
 /// Mignotte gives |g_i| ≤ 2^deg(g) ||F||₂ for each integral divisor g.
 /// Use ||F||₁ instead; allow another lc(F) for nonmonic reconstruction.
 /// Strictly more than twice this bound makes centered recovery unique.
@@ -381,6 +449,20 @@ pub(super) fn lift_above(
     }
     let target = reduce(&input.scale(&inverse, run)?, &modulus, run)?;
     let mut output = Vec::with_capacity(parts.len());
-    tree(target, parts, &modulus, &mut output, run)?;
+    if parts.len() > 2 && input.coefficients().len() > 256 {
+        let (nodes, left, right) = degree_tree(parts, run)?;
+        output.resize_with(parts.len(), IntegerPolynomial::zero);
+        let (g, h) = pair(
+            &target,
+            &nodes[left].image,
+            &nodes[right].image,
+            &modulus,
+            run,
+        )?;
+        lift_degree_tree(g, &nodes, left, &modulus, &mut output, run)?;
+        lift_degree_tree(h, &nodes, right, &modulus, &mut output, run)?;
+    } else {
+        tree(target, parts, &modulus, &mut output, run)?;
+    }
     Ok((modulus, output))
 }
