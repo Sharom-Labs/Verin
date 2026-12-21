@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -13,6 +14,16 @@ from extract_cache import (
 from lean_environment import artifact_cache
 from machine_lock import machine_lock
 from toolchain import problem as toolchain_problem
+
+
+def normalize_source_locations(text: str) -> str:
+    """Keep source paths but drop declaration and macro span coordinates."""
+    return re.sub(
+        r"^[ \t]+Source: '[^\n]*$",
+        lambda match: re.sub(r", lines \d+:\d+-\d+:\d+", "", match[0]),
+        text,
+        flags=re.M,
+    )
 
 
 def extract(step, flags, transform, description):
@@ -51,13 +62,16 @@ def extract(step, flags, transform, description):
             subprocess.run(["aeneas", "-backend", "lean", llbc, "-dest", work],
                            env=environment, check=True)
             compare = time.perf_counter()
-            model = transform((work / "Model.lean").read_text(encoding="utf-8"))
+            model = normalize_source_locations(
+                transform((work / "Model.lean").read_text(encoding="utf-8"))
+            ).encode("utf-8")
+            unchanged = output.exists() and output.read_bytes() == model
             if args.check:
-                if not output.exists() or output.read_text(encoding="utf-8") != model:
+                if not unchanged:
                     raise SystemExit(f"Stale {output}; run just {step}")
-            else:
+            elif not unchanged:
                 output.parent.mkdir(parents=True, exist_ok=True)
-                output.write_text(model, encoding="utf-8", newline="\n")
+                output.write_bytes(model)
             compare_seconds = time.perf_counter() - compare
             if key is not None and key == llbc_fingerprint(step, llbc):
                 record_pass(args.gate_cache, entry, key)
