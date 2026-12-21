@@ -363,6 +363,16 @@ impl Coefficients for Integers<'_> {
         };
         let mut content = leading.abs();
         let mut index = 1;
+        if content.bit_length() >= 256 && coefficients.len() >= 8 {
+            // A gcd of two tail coefficients bounds the content without
+            // starting Euclid on the often much larger leading pair.
+            let a = &coefficients[coefficients.len() - 1];
+            let b = &coefficients[coefficients.len() / 2];
+            if a.bit_length().max(b.bit_length()) < content.bit_length() {
+                content = a.gcd(b, self.run)?;
+                index = 0;
+            }
+        }
         while index < coefficients.len() && content != Integer::ONE {
             content = content.gcd(&coefficients[index], self.run)?;
             index += 1;

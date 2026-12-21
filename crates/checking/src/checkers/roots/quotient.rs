@@ -109,10 +109,10 @@ fn multiply(levels: &[Level], a: &[Q], b: &[Q], run: &Run) -> Result<Vector, Err
 
 /// The first dependence of 1,v,v²,… is the square-free composed resultant
 /// when the quotient is reduced (repeated factors are harmless otherwise).
-fn dependence(levels: &[Level], v: &[Q], run: &Run) -> Result<Vector, Error> {
+fn dependence(levels: &[Level], v: &[Q], max_degree: usize, run: &Run) -> Result<Vector, Error> {
     let mut pivots: IdMap<usize, (Vector, Vector)> = IdMap::default();
     let mut power = vec![Q::ONE];
-    for i in 0..=MAX_DIMENSION {
+    for i in 0..=max_degree {
         run.check()?;
         let mut row = power.clone();
         let mut combination = vec![Q::ZERO; i + 1];
@@ -133,7 +133,9 @@ fn dependence(levels: &[Level], v: &[Q], run: &Run) -> Result<Vector, Error> {
             accumulate(&mut row, base, &scale, run)?;
             accumulate(&mut combination, coeffs, &scale, run)?;
         }
-        power = multiply(levels, &power, v, run)?;
+        if i < max_degree {
+            power = multiply(levels, &power, v, run)?;
+        }
     }
     Err(limit())
 }
@@ -215,7 +217,7 @@ impl Tower {
         if n < 0 {
             // If v is a zero divisor remove the power of X: the actual
             // denominator is nonzero, checked separately by enclosure.
-            let p = dependence(&self.levels, &v, run)?;
+            let p = dependence(&self.levels, &v, MAX_DIMENSION, run)?;
             let j = p.iter().position(|q| !q.is_zero()).ok_or_else(limit)?;
             if j + 1 == p.len() {
                 return Err(Error::new(
@@ -288,9 +290,16 @@ impl Tower {
 
 /// Find a polynomial relation. This is search, not the certificate check.
 pub fn annihilator(ctx: &Ctx<'_>, e: Expr) -> Result<Poly, Error> {
+    bounded_annihilator(ctx, e, MAX_DIMENSION)
+}
+
+/// Find an exact rational relation without searching beyond `max_degree`.
+/// An error means no relation was obtained within the bound, or the
+/// expression could not be read into the exact quotient.
+pub fn bounded_annihilator(ctx: &Ctx<'_>, e: Expr, max_degree: usize) -> Result<Poly, Error> {
     let mut t = Tower::default();
     let v = t.read(ctx, e)?;
-    let coefficients = dependence(&t.levels, &v, ctx.run())?;
+    let coefficients = dependence(&t.levels, &v, max_degree.min(MAX_DIMENSION), ctx.run())?;
     Ok(RationalPolynomial::new(coefficients)
         .content_and_primitive_part(ctx.run())
         .map_err(internal)?

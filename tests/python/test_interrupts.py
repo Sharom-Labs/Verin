@@ -19,12 +19,18 @@ def slow_operands():
 
 
 @contextmanager
-def interrupt_inside_engine(interrupt):
-    _verin._set_test_interrupt(interrupt)
+def interrupt_inside_engine(interrupt, handler=signal.default_int_handler):
+    # A noninteractive launcher may have inherited SIGINT ignored. The
+    # binding must not change that disposition at import; the test opts in.
+    previous = signal.signal(signal.SIGINT, handler)
     try:
-        yield
+        _verin._set_test_interrupt(interrupt)
+        try:
+            yield
+        finally:
+            _verin._set_test_interrupt(None)
     finally:
-        _verin._set_test_interrupt(None)
+        signal.signal(signal.SIGINT, previous)
 
 
 @pytest.mark.parametrize(
@@ -54,3 +60,26 @@ def test_the_next_call_after_a_cancellation_runs_normally():
         Rational(numerator, denominator)
     assert Rational(2, 4) == Rational(1, 2)
     assert Rational(3, 9) == Rational(1, 3)
+
+
+def test_custom_signal_handler_exception_is_delivered_once():
+    class StopCalculation(Exception):
+        pass
+
+    calls = []
+
+    def handler(signum, frame):
+        calls.append(signum)
+        raise StopCalculation
+
+    numerator, denominator = slow_operands()
+    # Import-time work must not keep the default settings' run disconnected
+    # from SIGINT. When interrupted, let Python run the application's handler.
+    with interrupt_inside_engine(_thread.interrupt_main, handler):
+        started = time.perf_counter()
+        with pytest.raises(StopCalculation):
+            Rational(numerator, denominator)
+        assert time.perf_counter() - started < 2
+        assert calls == [signal.SIGINT]
+        assert Rational(2, 6) == Rational(1, 3)
+        assert calls == [signal.SIGINT]

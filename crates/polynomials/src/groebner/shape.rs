@@ -4,7 +4,7 @@
 //! the integers, normalizing augmented rows on wider systems. A singular Krylov matrix is not a failure of
 //! FGLM: the general change of order can still proceed.
 
-use verin_arithmetic::Integer;
+use verin_arithmetic::{ExactDivisor, Integer};
 use verin_execution::Run;
 
 use crate::PolynomialError;
@@ -228,6 +228,7 @@ fn primitive_solve(
     let mut rows: Vec<Vec<_>> = (0..n)
         .map(|i| columns.iter().map(|c| c.numerators[i].clone()).collect())
         .collect();
+    let mut quotients = Vec::with_capacity(columns.len());
     for k in 0..n {
         run.check()?;
         let Some(pivot) = (k..n)
@@ -246,16 +247,11 @@ fn primitive_solve(
             }
             let (scale, multiplier) = ring.elimination(&coefficient, &pivot[k])?;
             let multiplier = multiplier.negate();
-            let mut content = Integer::ZERO;
-            for (left, right) in row[k + 1..].iter_mut().zip(&pivot[k + 1..]) {
+            let tail = &mut row[k + 1..];
+            for (left, right) in tail.iter_mut().zip(&pivot[k + 1..]) {
                 *left = ring.scaled_sum_owned(scale.as_ref(), left, &multiplier, right)?;
-                if content != Integer::ONE && !left.is_zero() {
-                    content = content.gcd(left, run)?;
-                }
             }
-            if content > Integer::ONE {
-                ring.divide_contents(&mut row[k + 1..], &content)?;
-            }
+            remove_row_content(tail, &mut quotients, &ring)?;
         }
     }
     let width = columns.len() - n;
@@ -295,6 +291,70 @@ fn primitive_solve(
             .map(|j| (0..n).map(|i| solution[i * width + j].clone()).collect())
             .collect(),
     }))
+}
+
+/// A row divisor divides any sums of the row entries. On wide rows, try
+/// the gcd of two disjoint sums, checking the quotients themselves rather
+/// than running the full Euclidean algorithm once per entry. A sum may
+/// acquire accidental factors; a failed check leaves the row untouched.
+fn remove_row_content(
+    row: &mut [Integer],
+    quotients: &mut Vec<Integer>,
+    ring: &Integers<'_>,
+) -> Result<(), PolynomialError> {
+    let run = ring.run();
+    let mut content = Integer::ZERO;
+    if row.len() >= 12
+        && row
+            .iter()
+            .find(|c| !c.is_zero())
+            .is_some_and(|c| c.bit_length() >= 512)
+    {
+        let mut sums = [Integer::ZERO, Integer::ZERO];
+        for (i, value) in row.iter().enumerate() {
+            let sum = &mut sums[i % 2];
+            *sum = sum.add(value);
+        }
+        content = sums[0].gcd(&sums[1], run)?;
+        for _ in 0..2 {
+            if content == Integer::ONE {
+                return Ok(());
+            }
+            if content.bit_length() <= 64 {
+                break;
+            }
+            let mut divisor = ExactDivisor::new(&content).ok_or(PolynomialError::NotDivisible)?;
+            quotients.clear();
+            for value in row.iter() {
+                let Some(quotient) = divisor.quotient(value, run)? else {
+                    content = content.gcd(value, run)?;
+                    break;
+                };
+                quotients.push(quotient);
+            }
+            if quotients.len() == row.len() {
+                // Because the divisor is a gcd of row sums (possibly
+                // narrowed by entries), exact divisibility proves maximality.
+                for (value, quotient) in row.iter_mut().zip(quotients.drain(..)) {
+                    *value = quotient;
+                }
+                return Ok(());
+            }
+        }
+        quotients.clear();
+    }
+    for value in row.iter() {
+        if content == Integer::ONE {
+            return Ok(());
+        }
+        if !value.is_zero() {
+            content = content.gcd(value, run)?;
+        }
+    }
+    if content > Integer::ONE {
+        ring.divide_contents(row, &content)?;
+    }
+    Ok(())
 }
 
 fn quotient(a: &Integer, b: &Integer, run: &Run) -> Result<Integer, PolynomialError> {

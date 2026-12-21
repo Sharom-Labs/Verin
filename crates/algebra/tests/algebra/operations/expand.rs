@@ -128,6 +128,47 @@ fn a_wide_expansion_agrees_with_the_written_sum_of_signed_terms() {
 }
 
 #[test]
+#[ignore = "slow: compares an expansion with over thirty thousand explicit products"]
+fn a_wide_grid_expansion_agrees_with_individually_constructed_terms() {
+    with_ctx(|ctx| {
+        use verin_kernel::{BuiltinFunction, Integer};
+
+        // Different coefficients on two axes exercise both weighted and
+        // unweighted monomials, as well as constants, symbols, and powers.
+        let [x, y] = [parse(ctx, "x"), parse(ctx, "y")];
+        let axis = |symbol, stride| {
+            (0..=182)
+                .map(|n| {
+                    let power = ctx.power(symbol, ctx.integer(Integer::from_i64(n))?)?;
+                    if n % stride == 0 && n != 0 {
+                        ctx.multiply(ctx.integer(Integer::from_i64(-3))?, power)
+                    } else {
+                        Ok(power)
+                    }
+                })
+                .collect::<Result<Vec<_>, _>>()
+        };
+        let xs = axis(x, 3)?;
+        let ys = axis(y, 5)?;
+        let xsum = ctx.construct_builtin(BuiltinFunction::Add, &xs)?;
+        let ysum = ctx.construct_builtin(BuiltinFunction::Add, &ys)?;
+        // Do the large expansion first: it must work with a cold intern table.
+        let expanded = expand(ctx, ctx.multiply(xsum, ysum)?)?;
+        let mut terms = Vec::with_capacity(xs.len() * ys.len());
+        for a in xs {
+            for &b in &ys {
+                terms.push(ctx.multiply(a, b)?);
+            }
+        }
+        assert_eq!(
+            expanded,
+            ctx.construct_builtin(BuiltinFunction::Add, &terms)?
+        );
+        Ok(())
+    });
+}
+
+#[test]
 fn a_power_of_a_base_that_expands_to_a_constant_has_no_monomial_degree_limit() {
     for (input, expected) in [
         ("((x+1)*(x-1)-x^2+2)^4294967296", "1"),

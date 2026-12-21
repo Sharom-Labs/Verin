@@ -108,7 +108,9 @@ More frequent coefficient-content removal, tail refresh on the first
 graded attempt, and selecting divisors by multiplication cost earlier
 in the reduction did not lower instructions on graded cyclic 6. A
 specialized first-prime row cancellation used more instructions on the
-large curve rows. Those variants were not retained.
+large curve rows. Those variants were not retained. A separate
+[exact lifting and basis follow-up](2026-12-21-exact-lifting-and-bases.md)
+reprofiles these cases and records checked timings on the later branch.
 
 ## Expansion, series, and limits
 
@@ -119,10 +121,12 @@ changes. The [packed product](2026-12-20-wide-packed-products.md) and
 [compact output](2026-12-20-compact-expansion-building.md) reports cover
 Fateman 30 and the wide sparse rows; the
 [direct affine path](2026-12-20-small-affine-expansion.md) covers the
-100,000-call overhead case. Sparse 16 still has no stored jointly
-checked clock pair. The local exact-point check succeeds; the existing
-wall observations straddle the unmatched Mathematica clock. Fateman 35
-and 40 still have no completed Mathematica measurements in the reports.
+100,000-call overhead case. The original sparse size-16 reference did
+not have a checked Verin counterpart. The
+[sparse expansion follow-up](2026-12-21-wide-sparse-expansion.md)
+reports a newer stored jointly checked reference and exact
+control/candidate pairs. Fateman 35 and 40 still have no completed
+Mathematica measurements in the reports.
 
 The small sparse boundary was rechecked by exact evaluation of the
 expanded result and independent integer evaluation of the original
