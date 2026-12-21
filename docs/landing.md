@@ -32,7 +32,7 @@ Cheap checks first, so a stale file fails in seconds rather than after a build:
 | `clippy` | `cargo clippy -q --workspace --all-targets -- -D warnings` |
 | `test` | `just test --workers N` (regular tier; its report gives the build and run split) |
 | `doc-tests` | `cargo test -q --doc --workspace` (examples in documentation comments; the test runner builds test targets only) |
-| `test-python` | `just test-python` |
+| `test-python` | Build and test the Python extension without reinstalling the package. |
 | `oracle-build` | `cargo build -q --bin verin-oracle` |
 | `angreal` | `just test-verin` in the [prepared Angreal checkout](design/angreal-oracle.md#gate-integration) (`ANGREAL_DIR`), using the binary just built |
 | `lean-preflight` | Only shown when it fails: see "The Lean build" below |
@@ -40,6 +40,11 @@ Cheap checks first, so a stale file fails in seconds rather than after a build:
 | `lean-translation-test` | Printer round trips elaborated by Lean in that built project |
 
 The gate stops at the first failing step and prints that step's output.
+
+The Python extension embeds its own cache source stamp, so it can reuse the
+unstamped storage library measured by the Rust tests. The Python step tests the
+extension from a temporary package, leaving the editable install untouched.
+`just test-python` still uses Maturin to build and install that package.
 
 ### The Lean build
 

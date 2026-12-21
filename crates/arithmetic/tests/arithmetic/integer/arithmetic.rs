@@ -125,6 +125,46 @@ fn fused_integer_products_preserve_signed_sums() {
 }
 
 #[test]
+fn fused_products_use_the_spare_word_for_carries_and_sign() {
+    let m = Integer::ONE.shift_left(23 * 64);
+    let n = Integer::ONE.shift_left(24 * 64);
+    let a = m.subtract(&Integer::ONE);
+    let b = n.subtract(&Integer::ONE);
+    // Both inputs have every magnitude word set. The exact sum needs
+    // one more word than either product, for either overall sign.
+    let twice_product = Integer::ONE
+        .shift_left(47 * 64)
+        .subtract(&m)
+        .subtract(&n)
+        .add(&Integer::ONE)
+        .shift_left(1);
+    for (a_signed, expected) in [
+        (a.clone(), twice_product.clone()),
+        (a.negate(), twice_product.negate()),
+    ] {
+        assert_eq!(
+            a_signed.try_sum_products(Some(&b), &a_signed, &b),
+            Some(expected)
+        );
+    }
+    // Opposite signs at the cap: full-width borrow to -1, and the reverse
+    // order gives +1. Equality must canonicalize to ordinary zero.
+    let prev = a.subtract(&Integer::ONE);
+    assert_eq!(
+        m.try_sum_products(Some(&prev), &a.negate(), &a),
+        Some(integer(-1))
+    );
+    assert_eq!(
+        a.try_sum_products(Some(&a), &m.negate(), &prev),
+        Some(Integer::ONE)
+    );
+    assert_eq!(
+        a.try_sum_products(Some(&b), &b.negate(), &a),
+        Some(Integer::ZERO)
+    );
+}
+
+#[test]
 fn big_results_shrink_back_to_small() {
     let run = run();
     let big = integer(1 << 70);
