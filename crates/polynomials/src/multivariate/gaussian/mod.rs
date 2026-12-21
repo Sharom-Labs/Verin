@@ -157,6 +157,8 @@ impl MultivariateGaussianPolynomial {
             });
         }
         if self.term_count() >= super::linear_division::MIN_TERMS
+            && self.variable_count() == divisor.variable_count()
+            && self.order() == divisor.order()
             && let Some(quotient) = match self.linear_quotient(divisor, run) {
                 Err(PolynomialError::ExponentOverflow) => None,
                 result => result?,
