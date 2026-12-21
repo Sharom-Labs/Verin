@@ -30,6 +30,61 @@ const fn small_inverses() -> [[u8; 64]; 64] {
 
 static SMALL_INVERSES: [[u8; 64]; 64] = small_inverses();
 
+// For a small fixed modulus, 32-bit lanes suffice for all delayed
+// updates and reduction by a constant can be vectorized. Euclid still
+// accepts a composite modulus as long as the pivots are units.
+fn gcd_small<const M: u32>(
+    left: &ModularPolynomial,
+    right: &ModularPolynomial,
+    run: &Run,
+) -> Result<ModularPolynomial, PolynomialError> {
+    let mut a: Vec<_> = left.coefficients().iter().map(|&c| c as u32).collect();
+    let mut b: Vec<_> = right.coefficients().iter().map(|&c| c as u32).collect();
+    if a.len() < b.len() {
+        std::mem::swap(&mut a, &mut b);
+    }
+    let inverses = &SMALL_INVERSES[M as usize];
+    while let Some(&leading) = b.last() {
+        run.check()?;
+        let inverse = u32::from(inverses[leading as usize]);
+        if inverse == 0 {
+            return Err(PolynomialError::NotInvertible);
+        }
+        if b.len() == 1 {
+            return Ok(ModularPolynomial::constant(left.modulus(), 1));
+        }
+        let row = &b[..b.len() - 1];
+        // At most 4096 products smaller than M² contribute to one slot.
+        while a.len() >= b.len() {
+            run.check()?;
+            let top = a.pop().expect("nonempty dividend") % M;
+            let factor = M - top * inverse % M;
+            if factor != M {
+                let offset = a.len() - row.len();
+                for (slot, &c) in a[offset..].iter_mut().zip(row) {
+                    *slot += factor * c;
+                }
+            }
+        }
+        for slot in &mut a {
+            *slot %= M;
+        }
+        a.truncate(a.iter().rposition(|&c| c != 0).map_or(0, |i| i + 1));
+        std::mem::swap(&mut a, &mut b);
+    }
+    let Some(&leading) = a.last() else {
+        return Ok(ModularPolynomial::zero(left.modulus()));
+    };
+    let inverse = u32::from(inverses[leading as usize]);
+    if inverse == 0 {
+        return Err(PolynomialError::NotInvertible);
+    }
+    Ok(ModularPolynomial::from_normalized(
+        left.modulus(),
+        a.into_iter().map(|c| u64::from(c * inverse % M)).collect(),
+    ))
+}
+
 impl ModularPolynomial {
     /// `(g, self / g, other / g)` with `g` the monic greatest common
     /// divisor, so a checker multiplies back. When both are zero, `g` and
@@ -66,7 +121,17 @@ impl ModularPolynomial {
         // In this range the table of inverses and delayed word updates are
         // cheaper at small moduli than constructing half-GCD matrices.
         if length <= 4096 && modulus < SMALL_INVERSES.len() as u64 {
-            return self.gcd_delayed(other, run);
+            macro_rules! dispatch {
+                ($($prime:literal),+) => {
+                    match modulus {
+                        $($prime => gcd_small::<$prime>(self, other, run),)+
+                        _ => self.gcd_delayed(other, run),
+                    }
+                };
+            }
+            return dispatch!(
+                2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61
+            );
         }
         if length > fast::GCD_CUTOFF && modulus > 1 && verin_number_theory::is_prime_u64(modulus) {
             return fast::gcd(self, other, run);

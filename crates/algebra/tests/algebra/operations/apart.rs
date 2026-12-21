@@ -98,3 +98,37 @@ fn equally_spaced_poles_keep_nonmonic_residues_and_cancellation_guards() {
         Ok(())
     });
 }
+
+#[test]
+fn split_repeated_rational_poles_keep_multiplicities_and_the_original_domain() {
+    with_checked_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        // The two nonidentical factors at 1 give a triple pole before
+        // cancellation. The root 4 disappears entirely from the value.
+        let input = parse(
+            ctx,
+            "((x-1)*(x-4)^2*(x^2+1))/((x-1)^2*(2*x-2)*(x+2)^2*(2*x+1)*(x-4)^2)",
+        );
+        let expected = parse(
+            ctx,
+            "1/(27*(x-1)^2)-1/(81*(x-1))-5/(54*(x+2)^2)-4/(81*(x+2))+5/(81*(x+1/2))",
+        );
+        let result = ctx.force(ctx.apart(input, x, ApartOptions::default())?)?;
+        let NodeView::Guarded { value, .. } = ctx.view(result)? else {
+            panic!(
+                "missing guard for the cancelled pole: {}",
+                text(ctx, result)
+            );
+        };
+        assert_eq!(value, expected, "{}", text(ctx, result));
+        let at = |point| verin_rewriting::substitute(ctx, result, &[(x, parse(ctx, point))]);
+        assert_eq!(at("0")?, parse(ctx, "1/8"));
+        for point in ["-2", "-1/2", "1", "4"] {
+            assert!(matches!(
+                at(point).unwrap_err().kind,
+                ErrorKind::Undefined { .. }
+            ));
+        }
+        Ok(())
+    });
+}

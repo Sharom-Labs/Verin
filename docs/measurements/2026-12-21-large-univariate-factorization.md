@@ -78,3 +78,43 @@ just bench-mathematica sweeps --limit 10 --verin-timeout 10 --stop 10 \
     --point factor_univariate:720 --point factor_univariate:900 \
     --store target/large-univariate-factorization.json
 ```
+
+## Closing the remaining near-second gap
+
+Cold profiles of the previous build put most of the 900 case in
+Berlekamp elimination and separator GCDs. At 720, the expensive fallback
+was a 66-bit Hensel lift to construct the logarithmic-derivative subset
+filter, after the short lift had already produced enough digits to
+reconstruct an exact divisor. No change was made to the benchmark
+polynomials or to the factorization contract.
+
+- At low precision, meet-in-the-middle products of the modular leaves'
+  constants find subsets consistent with a divisor of the scaled input
+  constant. This is a bounded reconstruction probe, not an exclusion
+  proof. A candidate must divide the input exactly. The existing
+  certified higher-precision fallback remains available.
+- A successful early probe saves full-degree modular screens. Descendants
+  inherit any existing good images: restricting the modular leaves to
+  an exact child uses division, not another modular factorization. They
+  can request further screens before constructing higher-precision lifts.
+- Wide word-size lifts multiply their coefficients by tightly packed
+  exact convolution; digit corrections and small-prime Euclidean GCDs
+  use narrow delayed accumulators under explicit size bounds.
+
+Three interleaved cold samples per build and size checked the exact
+coefficient product and the stored independent degrees and
+multiplicities. Operation time excludes parsing and printing. Mathematica
+15.0.0 values are the same stored checked pairs as above; no Mathematica
+factorization was rerun.
+
+| Size | Control Verin (s) | New Verin (s) | Stored Mathematica (s) | Control / new / Mathematica instructions (billions) |
+| ---: | ---: | ---: | ---: | ---: |
+| 320 | 0.072 | 0.026 | 0.157 | 0.897 / 0.331 / 1.937 |
+| 480 | 0.224 | 0.092 | 0.253 | 2.911 / 1.205 / 2.881 |
+| 720 | 0.850 | 0.234 | 0.463 | 10.565 / 2.974 / 6.584 |
+| 900 | 1.401 | 0.682 | 0.986 | 15.005 / 7.720 / 12.908 |
+
+The new build beats both stored large timings and instruction counts.
+The local wall/instruction slopes at 480, 720, and 900 are 3.08/2.87
+(control 2.96/2.68, Mathematica 2.08/2.34). Absolute times are lower at
+all four checked sizes, but these data do not show a better slope.
