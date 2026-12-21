@@ -513,6 +513,28 @@ fn sparse_positive_squares_recover_exact_rational_coefficients() {
 }
 
 #[test]
+fn an_expanded_square_with_a_nested_root_keeps_the_principal_branch() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let input = parse(
+            ctx,
+            "sqrt(10 + sqrt(5) + x^2 + 6*x + 6*sqrt(1+sqrt(5)) + 2*x*sqrt(1+sqrt(5)))",
+        );
+        let root = parse(ctx, "x+3+sqrt(1+sqrt(5))");
+        let expected = parse(ctx, "abs(x+3+sqrt(1+sqrt(5)))");
+        let options = SimplifyOptions {
+            method: methods(&["radicals"]),
+            checked: true,
+            ..Default::default()
+        };
+        let result = ctx.simplify(input, options)?;
+        assert_eq!(result, expected, "{}", text(ctx, result));
+        assert!(!verin_checking::exact_simplification(ctx, input, root)?);
+        Ok(())
+    });
+}
+
+#[test]
 fn an_expanded_multiquadratic_reciprocal_becomes_shorter() {
     with_ctx(|ctx| {
         let input = parse(

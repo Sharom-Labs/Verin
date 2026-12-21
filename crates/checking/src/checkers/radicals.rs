@@ -68,6 +68,112 @@ pub(super) fn identity(ctx: &Ctx<'_>, input: Expr, output: &[Expr]) -> Result<bo
             && super::polynomial::same_rational_function(ctx, *radicand, square)?))
 }
 
+/// A real expanded square has principal root equal to the magnitude of
+/// its root. Verify the expansion without trusting the proposed coefficients.
+pub(super) fn mixed_square(
+    ctx: &Ctx<'_>,
+    input: Expr,
+    z: Expr,
+    magnitude: bool,
+) -> Result<bool, Error> {
+    let NodeView::Call {
+        function,
+        arguments: [base, exponent],
+    } = ctx.view(input)?
+    else {
+        return Ok(false);
+    };
+    if function != B::Power.id()
+        || !matches!(ctx.view(*exponent)?, NodeView::Rational(q)
+        if q.numerator().to_i64() == Some(1) && q.denominator().to_i64() == Some(2))
+    {
+        return Ok(false);
+    }
+    if !matches!(ctx.view(*base)?, NodeView::Call { function, arguments }
+        if function == B::Add.id() && (6..=48).contains(&arguments.len()))
+    {
+        return Ok(false);
+    }
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(z)?
+    else {
+        return Ok(false);
+    };
+    if function != B::Add.id() || !(3..=12).contains(&arguments.len()) {
+        return Ok(false);
+    }
+    let facts = ctx.facts(z)?;
+    if !magnitude && !facts.bits.contains(FactBits::POSITIVE | FactBits::ZERO) {
+        return Ok(false);
+    }
+    let two = ctx.integer(Integer::from_i64(2))?;
+    let mut expanded = Vec::with_capacity(arguments.len() * (arguments.len() + 1) / 2);
+    let mut left = 96;
+    for (i, &a) in arguments.iter().enumerate() {
+        ctx.check()?;
+        if !total_real_square_term(ctx, a, &mut left)? {
+            return Ok(false);
+        }
+        expanded.push(ctx.power(a, two)?);
+        for &b in &arguments[..i] {
+            expanded.push(ctx.construct_builtin(B::Multiply, &[two, a, b])?);
+        }
+    }
+    Ok(ctx.construct_builtin(B::Add, &expanded)? == *base)
+}
+
+// Finiteness facts alone only describe an expression when it is defined.
+// Require a total fragment so expansion cannot silently cancel a pole.
+fn total_real_square_term(ctx: &Ctx<'_>, e: Expr, left: &mut usize) -> Result<bool, Error> {
+    let Some(rest) = left.checked_sub(1) else {
+        return Ok(false);
+    };
+    *left = rest;
+    let children = match ctx.view(e)? {
+        NodeView::Integer(_) | NodeView::Rational(_) => return Ok(true),
+        NodeView::Symbol(_) => {
+            let facts = ctx.facts(e)?;
+            return Ok(facts.is_finite_scalar()
+                && facts
+                    .domain
+                    .standard
+                    .contains(verin_kernel::StandardDomain::REALS));
+        }
+        NodeView::Call {
+            function,
+            arguments,
+        } if [B::Add, B::Multiply, B::Sin, B::Cos]
+            .iter()
+            .any(|b| b.id() == function) =>
+        {
+            arguments
+        }
+        NodeView::Call {
+            function,
+            arguments: [base, exponent],
+        } if function == B::Power.id() => {
+            let supported = match ctx.view(*exponent)? {
+                NodeView::Integer(n) => n.signum() > 0,
+                NodeView::Rational(q) => q.signum() > 0 && positive(ctx, *base)?,
+                _ => false,
+            };
+            if !supported {
+                return Ok(false);
+            }
+            return total_real_square_term(ctx, *base, left);
+        }
+        _ => return Ok(false),
+    };
+    for &child in children {
+        if !total_real_square_term(ctx, child, left)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// Independently square a sum of positive rational surds. No square-class
 /// support, scale, or search choices from the producer are trusted.
 fn positive_sparse_square(

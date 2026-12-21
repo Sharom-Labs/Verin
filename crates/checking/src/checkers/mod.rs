@@ -257,6 +257,7 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
                 arguments: [z],
             } if function == BuiltinFunction::Magnitude.id() => {
                 components::norm_identity(ctx, expression, *z)?
+                    || radicals::mixed_square(ctx, expression, *z, true)?
             }
             NodeView::Call {
                 function,
@@ -269,6 +270,7 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
                 arguments,
             } if function == BuiltinFunction::Add.id() => {
                 radicals::identity(ctx, expression, arguments)?
+                    || radicals::mixed_square(ctx, expression, result, false)?
             }
             NodeView::Call { function, .. } if function == BuiltinFunction::Power.id() => {
                 radicals::factored_root(ctx, expression, result)?

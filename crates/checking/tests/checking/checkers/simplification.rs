@@ -349,3 +349,17 @@ fn complex_coefficients_do_not_mask_a_wave_pole() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: independently checks both inclusions of multivariate pole sets"]
+fn repeated_rational_poles_can_be_represented_by_separate_guards() {
+    with_ctx(|ctx| {
+        let input = parse(ctx, "(x+y+1)^4/((x+y+1)^3*(x*y+2))", false)?;
+        let value = parse(ctx, "(x+y+1)/(x*y+2)", false)?;
+        let hole = parse(ctx, "x+y+1 != 0", false)?;
+        let guarded = ctx.guarded(value, &[hole])?;
+        assert!(verin_checking::exact_simplification(ctx, input, guarded)?);
+        assert!(!verin_checking::exact_simplification(ctx, input, value)?);
+        Ok(())
+    });
+}
