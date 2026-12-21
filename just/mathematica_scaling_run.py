@@ -8,8 +8,7 @@ from datetime import datetime, timezone
 
 import mathematica_kernel as kernel
 import mathematica_verin as verin
-from mathematica_checks import check_code
-from mathematica_matrix_sweeps import independent_check
+from mathematica_checks import check_code, stored_check
 from mathematica_scaling import CALL_LIMIT, NEAR, mathematica_points, nearest, samples, sized, target, under_cap
 from mathematica_sweeps import SCALING_SWEEPS
 
@@ -131,13 +130,15 @@ def measure(n, item, stored, session, budget, *, side_summary, need_pair=False, 
         # Prefer a mathematical check of the returned value to repeating a
         # measured operation. The recorded Mathematica timing stays intact.
         try:
-            proof = independent_check(item['check'], item, reply)
+            independent = stored_check(item['check'], item, reply)
         except (ValueError, KeyError, IndexError) as error:
             row['check_detail'] = f'cannot translate Verin result: {error}'
             return row
-        witness = f'{item["setup"]}\n'
-        if proof is None:
-            witness += f'r = TimeConstrained[{item["body"]},{CALL_LIMIT},$Aborted];\n'
+        if independent is None:
+            witness = f'{item["setup"]}\nr = TimeConstrained[{item["body"]},{CALL_LIMIT},$Aborted];\n'
+        else:
+            setup, proof = independent
+            witness = f'{setup}\n'
     if proof is None:
         proof = check_code(item['check'], item, reply)
     out = exchange(witness + proof + '\nverinEmit[<|"ok" -> TrueQ[ok], "detail" -> detail|>];')

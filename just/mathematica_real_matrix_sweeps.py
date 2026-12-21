@@ -116,11 +116,17 @@ def algebraic_spectrum(n):
     m, setup = matrix_setup(a)
     # The seed polynomial is (x-1)(x-2) times the quintic below.
     # Construct the witness independently of the measured Eigenvalues call.
+    root_polynomial = 'z^5-5z^4+8z^3-7z^2+14z-26'
     setup += ('expected = Flatten[Table[Join[{1+5k,2+5k}, '
-              'Table[Root[Function[z, z^5-5z^4+8z^3-7z^2+14z-26], j]+5k, {j,5}]],'
+              f'Table[Root[Function[z, {root_polynomial}], j]+5k, {{j,5}}]],'
               f'{{k,0,{copies-1}}}]];')
+    witness = (f'expected = Join @@ Table[Join[{{1+5k,2+5k}}, '
+               f'Table[{{Expand[({root_polynomial}) /. z -> verinRootVariable - 5k], j}}, {{j,0,4}}]],'
+               f'{{k,0,{copies-1}}}];')
     return dict(verin=dict(operation='matrix_spectrum', matrix=m, variables=['x']),
-                setup=setup, body='Eigenvalues[m]', check='matrix_algebraic_spectrum')
+                setup=setup, body='Eigenvalues[m]', check='matrix_algebraic_spectrum',
+                root_fibre_witness=witness)
+
 
 
 REAL_MATRIX_SWEEPS = {
