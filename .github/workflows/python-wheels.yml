@@ -1,0 +1,75 @@
+name: Build published Python wheels
+
+# Build and smoke-test the artifacts for review before attaching them to the
+# release. The independent publish workflow uploads only release assets.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    container: quay.io/pypa/manylinux_2_28_${{ matrix.arch }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - name: Set up build tools
+        run: |
+          curl -fsSL https://sh.rustup.rs | sh -s -- -y --no-modify-path --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          echo /opt/python/cp311-cp311/bin >> "$GITHUB_PATH"
+          /opt/python/cp311-cp311/bin/python -m pip install 'maturin==1.16.0' 'patchelf>=0.17,<1' 'wheel>=0.45,<1'
+      - name: Build and verify GMP wheel
+        run: python just/python_wheels.py build --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-linux-${{ matrix.arch }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-14
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: ${{ matrix.arch == 'x86_64' && 'x64' || 'arm64' }}
+      - name: Set up build tools
+        run: |
+          brew list pkgconf >/dev/null || brew install pkgconf
+          python -m pip install 'maturin==1.16.0' 'delocate>=0.13,<1' 'wheel>=0.45,<1'
+      - name: Build and verify GMP wheel
+        run: python just/python_wheels.py build --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-macos-${{ matrix.arch }}
+          path: dist/*.whl
+          if-no-files-found: error
