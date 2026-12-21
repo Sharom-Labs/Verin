@@ -456,16 +456,56 @@ fn run_request(
             })
         }
         "derivative" => {
-            let (e, x) = (first()?, variable()?);
-            let order = request
-                .get("derivative_order")
-                .and_then(Value::as_u64)
-                .ok_or_else(|| invalid("derivative_order must be a nonnegative integer"))?;
-            let options = DerivativeOptions {
-                order: Integer::from_u64(order),
-                ..Default::default()
+            first()?;
+            let order = |value: &Value| {
+                value
+                    .as_u64()
+                    .map(Integer::from_u64)
+                    .ok_or_else(|| invalid("derivative orders must be nonnegative integers"))
             };
-            measure!(|| one(ctx.derivative(e, x, options)?))
+            if let ([e], [x], None) = (
+                expressions.as_slice(),
+                variables.as_slice(),
+                request.get("derivative_orders"),
+            ) {
+                let options = DerivativeOptions {
+                    order: order(&request["derivative_order"])?,
+                    ..Default::default()
+                };
+                return measure!(|| one(ctx.derivative(*e, *x, options)?));
+            }
+            let orders = match request.get("derivative_orders") {
+                Some(Value::Array(orders)) => orders.iter().map(order).collect::<Result<_, _>>()?,
+                Some(_) => return Err(invalid("derivative_orders must be an array")),
+                None => vec![order(&request["derivative_order"])?],
+            };
+            if orders.is_empty() || orders.len() != variables.len() {
+                return Err(invalid("each derivative variable needs one order"));
+            }
+            measure!(|| {
+                expressions
+                    .iter()
+                    .map(|&initial| {
+                        variables
+                            .iter()
+                            .zip(&orders)
+                            .try_fold(initial, |value, (&x, order)| {
+                                ctx.force(ctx.derivative(
+                                    value,
+                                    x,
+                                    DerivativeOptions {
+                                        order: order.clone(),
+                                        ..Default::default()
+                                    },
+                                )?)
+                            })
+                    })
+                    .collect()
+            })
+        }
+        "jacobian" => {
+            let column = matrix(ctx, request, "matrix")?;
+            measure!(|| one(ctx.jacobian(column, &variables, JacobianOptions::default())?))
         }
         "sum" | "product" => {
             let (e, x) = (first()?, variable()?);

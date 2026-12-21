@@ -40,6 +40,23 @@ class CorpusTests(unittest.TestCase):
         row, = extract(posts)
         self.assertEqual((row['post_id'], row['block'], row['head']), (42, 2, 'Integrate'))
 
+    def test_derivatives_keep_component_shape_and_follow_input_order(self):
+        components = translate(candidate('D[D[{x^3 y^2, x y^3}, {x,2}], y]'))
+        self.assertEqual(components['variables'], ['vc78', 'vc79'])
+        self.assertEqual(components['derivative_orders'], [2, 1])
+        self.assertEqual(len(components['expressions']), 2)
+        self.assertTrue(components['list_result'])
+        jacobian = translate(candidate('D[{x^2, y}, {{y,x}}]'))
+        self.assertEqual(jacobian['operation'], 'jacobian')
+        self.assertEqual(jacobian['matrix'], [['(vc78^2)'], ['vc79']])
+        self.assertEqual(jacobian['variables'], ['vc79', 'vc78'])
+
+    def test_unsupported_derivative_specs_cannot_turn_into_scalar_derivatives(self):
+        for source in ('D[x^n, {x,n}]', 'D[x^n, {x,701}, {x,300}]',
+                       'D[{{x,y}}, {{x,y}}]', 'D[{x,y}, {{x,y},2}]'):
+            with self.subTest(source=source), self.assertRaises(UnsupportedOperation):
+                translate(candidate(source))
+
     def test_comments_grouping_and_implicit_multiplication(self):
         expr = candidate('D[-2 x^2 (* c (* nested *) *), {x,2}]')
         request = translate(expr)

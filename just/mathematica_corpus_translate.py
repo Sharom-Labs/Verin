@@ -152,6 +152,54 @@ def _equation_differences(node, scalar):
         raise UnsupportedOperation('vector equations require two vectors of the same length')
 
 
+def _derivative_spec(node):
+    if node.kind == 'symbol':
+        return symbol(node), 1
+    spec = list_args(node)
+    if len(spec) != 2 or spec[1].kind != 'integer' or not 0 <= int(spec[1].name) <= 1000:
+        raise UnsupportedOperation('requires a fixed derivative order from 0 to 1000')
+    return symbol(spec[0]), int(spec[1].name)
+
+
+def _derivative_request(args, scalar):
+    value, *specs = args
+    if (len(specs) == 1 and specs[0].name == 'List' and len(specs[0].args) == 1
+            and specs[0].args[0].name == 'List'):
+        variables = list_args(specs[0].args[0])
+        if not variables:
+            raise UnsupportedOperation('requires a nonempty list of differentiation variables')
+        components = list_args(value)
+        if not components or any(component.name == 'List' for component in components):
+            raise UnsupportedOperation('requires a nonempty flat vector for a Jacobian')
+        # Wolfram orders the Jacobian by component first, then variable,
+        # matching the native API's rows and columns.
+        return dict(operation='jacobian', matrix=matrix_rows(value, allow_vector=True, element=scalar),
+                    variables=list(map(symbol, variables)))
+
+    # D[D[f,x],y] applies the same ordered scalar derivatives as D[f,x,y].
+    # In particular, a vector result need not pass through a scalar temporary.
+    groups = [specs]
+    while value.kind == 'call' and value.name == 'D' and len(value.args) >= 2:
+        value, *inner = value.args
+        groups.append(inner)
+    variables, orders = zip(*(_derivative_spec(spec) for group in reversed(groups) for spec in group))
+    if sum(orders) > 1000:
+        raise UnsupportedOperation('requires a total derivative order at most 1000')
+    vector = value.name == 'List'
+    components = list_args(value) if vector else (value,)
+    if not components or any(component.name == 'List' for component in components):
+        raise UnsupportedOperation('requires a scalar or a nonempty flat vector')
+    request = dict(operation='derivative', expressions=list(map(scalar, components)),
+                   variables=list(variables))
+    if len(orders) == 1:
+        request['derivative_order'] = orders[0]
+    else:
+        request['derivative_orders'] = list(orders)
+    if vector:
+        request['list_result'] = True
+    return request
+
+
 NESTED_SCALAR = frozenset({'D', 'Integrate', 'Sum', 'Product', 'Limit', 'Expand', 'Factor',
                            'Together', 'Cancel', 'Simplify', 'FullSimplify', 'Refine', 'Det', 'MatrixRank'})
 
@@ -231,15 +279,8 @@ def translate_call(expr, scalar):
             else:
                 raise UnsupportedOperation('requires unit-step lower and upper bounds')
         request.update(operation=head.lower(), expressions=[scalar(args[0])], variables=[symbol(var)])
-    elif head == 'D' and len(args) == 2:
-        var, order = args[1], 1
-        if var.kind != 'symbol':
-            spec = list_args(var)
-            if len(spec) != 2 or spec[1].kind != 'integer' or int(spec[1].name) > 1000:
-                raise UnsupportedOperation('requires a fixed derivative order at most 1000')
-            var, order = spec[0], int(spec[1].name)
-        request.update(operation='derivative', expressions=[scalar(args[0])], variables=[symbol(var)],
-                       derivative_order=order)
+    elif head == 'D' and len(args) >= 2:
+        request.update(_derivative_request(args, scalar))
     elif head == 'Solve' and (len(args) == 2 or len(args) == 3 and args[2].kind == 'symbol' and args[2].name in {'Complexes', 'Reals', 'Integers'}):
         eqs, variables = args[:2]
         variables = list_args(variables) if variables.name == 'List' else (variables,)
