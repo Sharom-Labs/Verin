@@ -87,11 +87,13 @@ workloadEntire[_] := False;
    approximation or unproved sign test can certify value equality. *)
 workloadRoot[HoldComplete[Sqrt[t_]]] := {t};
 workloadRoot[HoldComplete[Power[t_, p_]]] /; TrueQ[p === 1/2] := {t};
-workloadRoot[HoldComplete[Abs[t_]]] := If[TrueQ[Refine[Element[t, Reals]]], {t^2}, {}];
+workloadRoot[HoldComplete[Abs[t_]]] := If[Im[t] === 0 || TrueQ[Refine[Element[t, Reals]]], {t^2}, {}];
 workloadRoot[_] := {};
 workloadEqualRoots[a_, b_] := TimeConstrained[Quiet[Module[{r = workloadRoot[a], s = workloadRoot[b], d},
     If[r === {} || s === {}, Return[False]];
-    d = Expand[TrigToExp[First[r] - First[s]]];
+    d = Expand[First[r] - First[s]];
+    If[d === 0, Return[True]];
+    d = Expand[TrigToExp[d]];
     d === 0 || TrueQ[FullSimplify[d == 0, TimeConstraint -> .3]]]], .8, False];
 workloadClosedAudit[old_, source_, answer_] := If[old["status"] === "unverified" &&
     suiteDefined[source] && suiteDefined[answer] &&
