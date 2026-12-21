@@ -210,7 +210,6 @@ fn dense_eisenstein_product_with_distinct_degrees() {
 
 #[test]
 #[ignore = "slow: repeated nonmonic factors with 151-bit leading coefficients"]
-
 fn repeated_nonlinear_factors_with_wide_leading_coefficients() {
     let _test = verin_test_support::start();
     let wide = integer(1).shift_left(150).add(&integer(1));
