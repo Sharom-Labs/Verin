@@ -122,7 +122,7 @@ pub(super) fn square(a: &[u64], run: &Run) -> Result<Vec<u64>, Interrupt> {
             carry = next;
         }
         let mut carry = 0;
-        for (pair, &x) in out.chunks_exact_mut(2).zip(a) {
+        for (pair, &x) in out.as_chunks_mut::<2>().0.iter_mut().zip(a) {
             let product = u128::from(x) * u128::from(x);
             let low = u128::from(pair[0]) + u128::from(product as u64) + carry;
             let high = u128::from(pair[1]) + (product >> 64) + (low >> 64);
