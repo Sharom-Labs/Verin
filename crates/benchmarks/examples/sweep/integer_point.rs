@@ -16,6 +16,12 @@ pub(super) fn evaluate(
         };
         values.insert(symbol, value.clone());
     }
+    if let [(symbol, value)] = replacements
+        && let NodeView::Integer(at) = ctx.view(*value)?
+        && let Some(result) = univariate(ctx, result, *symbol, at)?
+    {
+        return Ok(Some(result));
+    }
     let mut point = Point { ctx, values };
     let view = ctx.view(result)?;
     let NodeView::Call {
@@ -39,6 +45,87 @@ pub(super) fn evaluate(
         }
     }
     Ok(Some(sum))
+}
+
+/// Horner evaluation of a literal polynomial at one integer. In particular
+/// don't build a table of a different multi-limb power for every degree.
+fn univariate(
+    ctx: &Ctx<'_>,
+    input: Expr,
+    symbol: Expr,
+    at: &Integer,
+) -> Result<Option<Integer>, Error> {
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(input)?
+    else {
+        return Ok(None);
+    };
+    if function != BuiltinFunction::Add.id() {
+        return Ok(None);
+    }
+    let degree = |e| -> Result<Option<u32>, Error> {
+        if e == symbol {
+            return Ok(Some(1));
+        }
+        Ok(match ctx.view(e)? {
+            NodeView::Call {
+                function,
+                arguments: [base, exp],
+            } if function == BuiltinFunction::Power.id() && *base == symbol => {
+                match ctx.view(*exp)? {
+                    NodeView::Integer(n) => n.to_i64().and_then(|n| u32::try_from(n).ok()),
+                    _ => None,
+                }
+            }
+            _ => None,
+        })
+    };
+    let mut coefficients = Vec::with_capacity(arguments.len());
+    for chunk in arguments.chunks(4096) {
+        ctx.check()?;
+        for &term in chunk {
+            let (exp, coefficient) = match ctx.view(term)? {
+                NodeView::Integer(n) => (0, n.clone()),
+                NodeView::Call {
+                    function,
+                    arguments: [a, b],
+                } if function == BuiltinFunction::Multiply.id() => {
+                    let NodeView::Integer(n) = ctx.view(*a)? else {
+                        return Ok(None);
+                    };
+                    let Some(exp) = degree(*b)? else {
+                        return Ok(None);
+                    };
+                    (exp, n.clone())
+                }
+                _ => {
+                    let Some(exp) = degree(term)? else {
+                        return Ok(None);
+                    };
+                    (exp, Integer::ONE)
+                }
+            };
+            coefficients.push((exp, coefficient));
+        }
+    }
+    coefficients.sort_unstable_by_key(|(exp, _)| std::cmp::Reverse(*exp));
+    let mut acc = Integer::ZERO;
+    let mut previous = coefficients.first().map_or(0, |(exp, _)| *exp);
+    for (exp, coefficient) in coefficients {
+        match previous - exp {
+            0 => (),
+            1 => acc.multiply_assign(at, ctx.run())?,
+            gap => acc.multiply_assign(&at.power(gap, ctx.run())?, ctx.run())?,
+        }
+        acc = acc.add_owned(coefficient);
+        previous = exp;
+    }
+    if previous != 0 {
+        acc.multiply_assign(&at.power(previous, ctx.run())?, ctx.run())?;
+    }
+    Ok(Some(acc))
 }
 
 struct Point<'a, 'w> {
