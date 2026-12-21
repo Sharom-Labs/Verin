@@ -212,6 +212,11 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
             let e = first()?;
             session.measure(|| one(ctx.factor(e, FactorOptions::default())?))
         }
+        "apart" => {
+            let e = first()?;
+            let x = parse(ctx, "x")?;
+            session.measure(|| one(ctx.apart(e, x, ApartOptions::default())?))
+        }
         "gcd" => {
             let (f, g) = (first()?, expressions[1]);
             session.measure(|| one(ctx.gcd(f, g, GcdOptions::default())?))

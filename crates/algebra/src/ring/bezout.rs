@@ -64,7 +64,7 @@ fn dense(polynomial: &Polynomial, index: usize) -> RationalPolynomial {
     RationalPolynomial::new(coefficients)
 }
 
-fn sparse(
+pub(crate) fn sparse(
     polynomial: &RationalPolynomial,
     count: usize,
     index: usize,

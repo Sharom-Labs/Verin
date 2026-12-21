@@ -10,7 +10,7 @@ mod primitive;
 mod square_free;
 mod univariate;
 
-pub(crate) use bezout::bezout;
+pub(crate) use bezout::{bezout, sparse as rational_sparse};
 pub(crate) use gaussian::{
     NumericRoot, from_gaussian, imaginary_unit, numeric_roots, reduce_roots, to_gaussian,
 };

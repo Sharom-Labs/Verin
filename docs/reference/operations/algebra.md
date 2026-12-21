@@ -137,6 +137,23 @@ Returns this expression as one fraction over the least common denominator of its
 
 **Claim:** The result equals `expression` wherever `expression` is defined, and is undefined (by its guards) wherever `expression` is.
 
+## `apart`
+
+Returns this rational function as a polynomial plus partial fractions over the rational numbers. A guard keeps each cancelled pole excluded.
+
+- Python: `value.apart(…)`
+- Rust: `ctx.apart(…)`
+- C: `verin_apart(…)`
+- Result: `expression`
+- Lazy entry points: Python `.lazy(…)`, Rust `ctx.lazy().apart(…)`, C `verin_apart_lazy(…)`.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `expression` | `expression` | Required | A rational function with rational coefficients. |
+| `variable` | `expression` | Required | The indeterminate. |
+
+**Claim:** The result equals `expression` wherever `expression` is defined, and is undefined (by its guards) wherever `expression` is.
+
 ## `gcd`
 
 Returns the greatest common divisor of two polynomials over the rationals, or over the Gaussian rationals when either contains `I`.

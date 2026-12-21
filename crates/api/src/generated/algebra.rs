@@ -7,10 +7,10 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_bool, into_expression, into_integer, into_list, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["polynomial_ring", "finite_field", "ring", "polynomial_ring.apply", "polynomial_ring.evaluate", "expand", "factor", "cancel", "together", "gcd", "pseudo_remainder", "subresultants", "resultant", "discriminant", "degree", "groebner_basis", "reduce", "is_in_ideal", "is_zero_dimensional"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["polynomial_ring", "finite_field", "ring", "polynomial_ring.apply", "polynomial_ring.evaluate", "expand", "factor", "cancel", "together", "apart", "gcd", "pseudo_remainder", "subresultants", "resultant", "discriminant", "degree", "groebner_basis", "reduce", "is_in_ideal", "is_zero_dimensional"];
 
 /// The operations whose calls may be answered from a result cache.
-pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["expand", "factor", "cancel", "together", "gcd", "pseudo_remainder", "subresultants", "resultant", "discriminant", "degree", "groebner_basis", "reduce", "is_in_ideal", "is_zero_dimensional"];
+pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["expand", "factor", "cancel", "together", "apart", "gcd", "pseudo_remainder", "subresultants", "resultant", "discriminant", "degree", "groebner_basis", "reduce", "is_in_ideal", "is_zero_dimensional"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
@@ -23,6 +23,7 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "factor", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "cancel", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "together", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "apart", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "gcd", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "pseudo_remainder", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "subresultants", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
@@ -52,6 +53,8 @@ static FACTOR: OperationCache = OperationCache::new("factor");
 static CANCEL: OperationCache = OperationCache::new("cancel");
 
 static TOGETHER: OperationCache = OperationCache::new("together");
+
+static APART: OperationCache = OperationCache::new("apart");
 
 static GCD: OperationCache = OperationCache::new("gcd");
 
@@ -206,6 +209,21 @@ pub struct TogetherOptions {
 impl Default for TogetherOptions {
     fn default() -> TogetherOptions {
         TogetherOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `apart`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ApartOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for ApartOptions {
+    fn default() -> ApartOptions {
+        ApartOptions {
             budget: CallBudget::default(),
         }
     }
@@ -516,6 +534,15 @@ pub trait AlgebraOperations {
     /// Certificate: `expansion`, checked by `polynomial_identity`.
     fn together(&self, expression: Expr, options: TogetherOptions) -> Result<Expr, Error>;
 
+    /// Returns this rational function as a polynomial plus partial fractions over the rational numbers. A guard keeps each cancelled pole excluded.
+    ///
+    /// - `expression`: A rational function with rational coefficients.
+    /// - `variable`: The indeterminate.
+    ///
+    /// Claim (`equivalence`): The result equals `expression` wherever `expression` is defined, and is undefined (by its guards) wherever `expression` is.
+    /// Certificate: `expansion`, checked by `polynomial_identity`.
+    fn apart(&self, expression: Expr, variable: Expr, options: ApartOptions) -> Result<Expr, Error>;
+
     /// Returns the greatest common divisor of two polynomials over the rationals, or over the Gaussian rationals when either contains `I`.
     ///
     /// - `expression`: A polynomial.
@@ -676,6 +703,15 @@ macro_rules! methods { () => {
         into_expression("together", result)
     }
 
+    fn apart(&self, expression: Expr, variable: Expr, options: ApartOptions) -> Result<Expr, Error> {
+        let ApartOptions { budget } = options;
+        let result = self.typed_call(&APART, &[
+            Value::Expr(expression),
+            Value::Expr(variable),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("apart", result)
+    }
+
     fn gcd(&self, expression: Expr, other: Expr, options: GcdOptions) -> Result<Expr, Error> {
         let GcdOptions { budget } = options;
         let result = self.typed_call(&GCD, &[
@@ -812,6 +848,17 @@ impl Lazy<'_, '_> {
     pub fn together(&self, expression: Expr, options: TogetherOptions) -> Result<Expr, Error> {
         let TogetherOptions { budget } = options;
         lazy_call(self.ctx, &TOGETHER, vec![Value::Expr(expression)], budget)
+    }
+
+    /// Like [`AlgebraOperations::apart`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn apart(&self, expression: Expr, variable: Expr, options: ApartOptions) -> Result<Expr, Error> {
+        let ApartOptions { budget } = options;
+        lazy_call(self.ctx, &APART, vec![
+            Value::Expr(expression),
+            Value::Expr(variable),
+        ], budget)
     }
 
     /// Like [`AlgebraOperations::gcd`], but returns a pending value that is computed when observed.
