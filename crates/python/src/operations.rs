@@ -1,5 +1,7 @@
 //! The one generic entry point the generated Python layer calls.
 
+use std::sync::OnceLock;
+
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyModule, PyString, PyTuple};
 use verin::{CallBudget, OperationId, ParameterType, Value};
@@ -72,17 +74,19 @@ fn publish_unary(
 #[pyclass(module = "verin._verin", name = "_UnaryDeferred", frozen)]
 pub(crate) struct UnaryDeferred {
     function: Py<PyAny>,
-    operation: OperationId,
+    name: Box<str>,
+    operation: OnceLock<OperationId>,
 }
 
 #[pymethods]
 impl UnaryDeferred {
     #[new]
-    fn new(name: &str, function: Py<PyAny>) -> PyResult<Self> {
-        let operation = verin::registry().operation(name).ok_or_else(|| {
-            pyo3::exceptions::PyValueError::new_err("unknown generated deferred operation")
-        })?;
-        Ok(Self { function, operation })
+    fn new(name: String, function: Py<PyAny>) -> Self {
+        Self {
+            function,
+            name: name.into_boxed_str(),
+            operation: OnceLock::new(),
+        }
     }
 
     fn __get__(
@@ -93,10 +97,14 @@ impl UnaryDeferred {
         if instance.is_none() {
             return Ok(slf.clone().into_any().unbind());
         }
-        Py::new(slf.py(), BoundUnaryDeferred {
-            descriptor: slf.clone().unbind(),
-            receiver: instance.cast::<Expression>()?.clone().unbind(),
-        }).map(Py::into_any)
+        Py::new(
+            slf.py(),
+            BoundUnaryDeferred {
+                descriptor: slf.clone().unbind(),
+                receiver: instance.cast::<Expression>()?.clone().unbind(),
+            },
+        )
+        .map(Py::into_any)
     }
 
     #[pyo3(signature = (*args, **kwargs))]
@@ -130,7 +138,12 @@ impl UnaryDeferred {
 }
 
 /// Binds one expression without making a tuple or re-extracting the operation name.
-#[pyclass(module = "verin._verin", name = "_BoundUnaryDeferred", frozen)]
+#[pyclass(
+    module = "verin._verin",
+    name = "_BoundUnaryDeferred",
+    frozen,
+    freelist = 8
+)]
 pub(crate) struct BoundUnaryDeferred {
     descriptor: Py<UnaryDeferred>,
     receiver: Py<Expression>,
@@ -140,7 +153,18 @@ pub(crate) struct BoundUnaryDeferred {
 impl BoundUnaryDeferred {
     #[pyo3(signature = (*, budget=None))]
     fn __call__(&self, py: Python<'_>, budget: Option<&Bound<'_, PyAny>>) -> PyResult<Py<PyAny>> {
-        publish_unary(py, self.descriptor.get().operation, self.receiver.get(), conversion::call_budget(budget)?)
+        let descriptor = self.descriptor.get();
+        let operation = *descriptor.operation.get_or_init(|| {
+            verin::registry()
+                .operation(&descriptor.name)
+                .expect("generated deferred operation is registered")
+        });
+        publish_unary(
+            py,
+            operation,
+            self.receiver.get(),
+            conversion::call_budget(budget)?,
+        )
     }
 
     #[getter]
@@ -150,7 +174,10 @@ impl BoundUnaryDeferred {
 
     #[getter]
     fn __wrapped__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        self.descriptor.get().function.bind(py)
+        self.descriptor
+            .get()
+            .function
+            .bind(py)
             .call_method1("__get__", (self.receiver.bind(py),))
             .map(Bound::unbind)
     }
@@ -161,7 +188,10 @@ impl BoundUnaryDeferred {
     }
 
     fn __getattr__(&self, py: Python<'_>, name: &Bound<'_, PyString>) -> PyResult<Py<PyAny>> {
-        self.__wrapped__(py)?.bind(py).getattr(name).map(Bound::unbind)
+        self.__wrapped__(py)?
+            .bind(py)
+            .getattr(name)
+            .map(Bound::unbind)
     }
 }
 

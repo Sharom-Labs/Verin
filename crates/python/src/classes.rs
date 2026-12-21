@@ -307,6 +307,14 @@ pub(crate) fn wrap(
     kind: Kind,
 ) -> PyResult<Py<PyAny>> {
     let expression = Expression::new(handle, workspace);
+    if matches!(kind, Kind::Expression) {
+        return any(Py::new(py, expression));
+    }
+    wrap_class(py, expression, kind)
+}
+
+#[inline(never)]
+fn wrap_class(py: Python<'_>, expression: Expression, kind: Kind) -> PyResult<Py<PyAny>> {
     let base = PyClassInitializer::from(expression);
     match kind {
         Kind::PolynomialRing => any(Py::new(
@@ -320,7 +328,7 @@ pub(crate) fn wrap(
             base.add_subclass(RingElement {})
                 .add_subclass(Indeterminate {}),
         )),
-        Kind::Expression => any(Py::new(py, base)),
+        Kind::Expression => unreachable!("base expressions are wrapped before subclass dispatch"),
         Kind::SeriesExpansion => any(Py::new(py, base.add_subclass(SeriesExpansion {}))),
         Kind::LazySeriesExpansion => any(Py::new(
             py,
