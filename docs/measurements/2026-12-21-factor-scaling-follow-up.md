@@ -2,7 +2,7 @@
 
 ## Selection and checks
 
-Compare the release build of `32f746b0` with the candidate, using the
+Compare the release build of `32f746b0` with candidate `14cf961c`, using the
 same registered inputs and the stored Mathematica 15.0.0 observations.
 Rank completed anchors near one second (0.75–1.5 s) by Verin wall time
 as a fraction of Mathematica wall time. Include surrounding rungs for
@@ -16,8 +16,9 @@ The raw scan covers the [stored factoring sweeps](../../benchmarks/mathematica/s
 checked [univariate](2026-12-21-large-univariate-factorization.md) and
 [multivariate](2026-12-21-multivariate-factor-gcd-scaling.md) calibrations,
 the [surd and shifted-angle ladders](2026-12-21-simplify-near-second.md),
-and the [fixed real simplification fixture](2026-12-21-real-simplification.md). A time for simplification
-is not proof of matching definedness: in particular, shifted-angle results
+and the [fixed real simplification fixture](2026-12-21-real-simplification.md).
+A time for simplification is not proof of matching definedness: in
+particular, shifted-angle results
 agree on the source domain but Mathematica extends it. Real fixture rows
 without a same-domain audit are diagnostic only. Fixed real cases have no
 independent size parameter from which to estimate a scaling exponent.
@@ -39,48 +40,48 @@ in the fixture. In particular, `1da36ef2` has a recorded domain extension.
 
 | Rank | Workload | Mathematica (s) | Baseline / Mathematica | Candidate / Mathematica |
 |---:|---|---:|---:|---:|
-| 1 | Dense univariate, 900 | 0.986 | 0.670554 | 0.121121 |
-| 2 | Dense multivariate, 29 | 1.270 | 0.031992 | 0.014791 |
-| 3 | Shifted angles, search, 224 † | 1.011 | 0.002361 | 0.002355 |
-| 4 | `326bb540`, search † | 0.974 | 0.001523 | 0.001532 |
-| 5 | Shifted angles, passes, 128 † | 1.391 | 0.000965 | 0.000935 |
-| 6 | Surd square, passes, 19 | 1.058 | 0.000812 | 0.000841 |
-| 7 | `15927cf6`, search † | 0.829 | 0.000354 | 0.000341 |
-| 8 | `1da36ef2`, search † | 0.972 | 0.000293 | 0.000292 |
-| 9 | `a6b764cf`, search † | 0.864 | 0.000029 | 0.000033 |
-| 10 | `edaceb49`, passes † | 0.766 | 0.000025 | 0.000028 |
-| 11 | `a6b764cf`, passes † | 0.829 | 0.000017 | 0.000021 |
+| 1 | Dense univariate, 900 | 0.986 | 0.570577 | 0.104497 |
+| 2 | Dense multivariate, 29 | 1.270 | 0.028255 | 0.013318 |
+| 3 | Shifted angles, search, 224 † | 1.011 | 0.002119 | 0.002137 |
+| 4 | `326bb540`, search † | 0.974 | 0.001545 | 0.001529 |
+| 5 | Shifted angles, passes, 128 † | 1.391 | 0.000830 | 0.000858 |
+| 6 | Surd square, passes, 19 | 1.058 | 0.000778 | 0.000770 |
+| 7 | `15927cf6`, search † | 0.829 | 0.000363 | 0.000373 |
+| 8 | `1da36ef2`, search † | 0.972 | 0.000294 | 0.000299 |
+| 9 | `a6b764cf`, search † | 0.864 | 0.000041 | 0.000037 |
+| 10 | `edaceb49`, passes † | 0.766 | 0.000034 | 0.000038 |
+| 11 | `a6b764cf`, passes † | 0.829 | 0.000019 | 0.000026 |
 
 † Diagnostic timing. No simplification algorithm change was needed for
 this comparison: the eligible surd family already led on time and slopes.
 
 ## Scaling results
 
-The dense univariate anchor fell from **661 to 119 ms** (Mathematica:
-986 ms) and the dense multivariate anchor from **40.6 to 18.8 ms**
+The dense univariate anchor fell from **563 to 103 ms** (Mathematica:
+986 ms) and the dense multivariate anchor from **35.9 to 16.9 ms**
 (Mathematica: 1,270 ms). Both fitted slopes now lead at the measured widths.
 
 | Family | Size | Seconds: baseline → candidate / Mathematica | Million instructions: baseline → candidate / Mathematica |
 |---|---:|---:|---:|
-| Univariate | 320 | 0.02658 → 0.01794 / 0.15700 | 330.57 → 212.89 / 1937.00 |
-| Univariate | 480 | 0.10275 → 0.04010 / 0.25300 | 1205.82 → 475.92 / 2881.00 |
-| Univariate | 720 | 0.25662 → 0.07158 / 0.46300 | 2976.43 → 1037.83 / 6584.00 |
-| Univariate | 900 | 0.66117 → 0.11943 / 0.98600 | 7732.80 → 1781.29 / 12908.00 |
-| Multivariate | 21 | 0.01134 → 0.00643 / 0.37731 | 122.71 → 67.01 / 974.66 |
-| Multivariate | 25 | 0.02122 → 0.01064 / 0.30641 | 245.34 → 115.99 / 1936.93 |
-| Multivariate | 29 | 0.04062 → 0.01878 / 1.26983 | 437.26 → 193.18 / 3240.37 |
+| Univariate | 320 | 0.02411 → 0.01610 / 0.15700 | 330.75 → 212.61 / 1937.00 |
+| Univariate | 480 | 0.08651 → 0.03448 / 0.25300 | 1205.34 → 474.65 / 2881.00 |
+| Univariate | 720 | 0.23213 → 0.06534 / 0.46300 | 2975.50 → 1038.17 / 6584.00 |
+| Univariate | 900 | 0.56259 → 0.10303 / 0.98600 | 7733.89 → 1781.18 / 12908.00 |
+| Multivariate | 21 | 0.00993 → 0.00560 / 0.37731 | 122.63 → 67.08 / 974.66 |
+| Multivariate | 25 | 0.01918 → 0.00922 / 0.30641 | 245.68 → 116.54 / 1936.93 |
+| Multivariate | 29 | 0.03588 → 0.01691 / 1.26983 | 437.55 → 193.67 / 3240.37 |
 
 | Family | Widths | Wall slope: baseline → candidate / Mathematica | Instruction slope: baseline → candidate / Mathematica |
 |---|---|---:|---:|
-| Dense univariate | 480, 720, 900 | 2.88 → 1.70 / 2.08 | 2.87 → 2.08 / 2.34 |
-| Dense multivariate | 21, 25, 29 | 3.94 → 3.31 / 3.62 | 3.94 → 3.28 / 3.73 |
-| Surd squares, passes | 18, 19, 20 | 1.41 → 1.05 / 2.31 | 2.07 → 2.03 / 2.14 |
-| Surd squares, search (below band) | 4, 5, 6 | 1.98 → 1.82 / 4.79 | 2.28 → 2.30 / 4.94 |
-| Shifted angles, passes † | 16, 64, 128 | 0.91 → 0.89 / 1.57 | 1.03 → 1.03 / 1.60 |
-| Shifted angles, search † | 192, 224, 256 | 1.32 → 1.31 / 2.88 | 1.19 → 1.18 / 2.83 |
+| Dense univariate | 480, 720, 900 | 2.91 → 1.72 / 2.08 | 2.87 → 2.08 / 2.34 |
+| Dense multivariate | 21, 25, 29 | 3.97 → 3.41 / 3.62 | 3.94 → 3.28 / 3.73 |
+| Surd squares, passes | 18, 19, 20 | 1.76 → 1.51 / 2.31 | 2.07 → 2.05 / 2.14 |
+| Surd squares, search (below band) | 4, 5, 6 | 1.95 → 1.72 / 4.79 | 2.29 → 2.24 / 4.94 |
+| Shifted angles, passes † | 16, 64, 128 | 0.90 → 0.91 / 1.57 | 1.03 → 1.04 / 1.60 |
+| Shifted angles, search † | 192, 224, 256 | 1.23 → 1.30 / 2.88 | 1.18 → 1.20 / 2.83 |
 
-The independent timing round gave candidate wall/instruction slopes of
-1.76/2.08 (univariate) and 3.33/3.28 (multivariate), below the same
+The preceding shuffled timing round gave candidate wall/instruction slopes
+of 1.70/2.08 (univariate) and 3.31/3.28 (multivariate), below the same
 references. The locally faster wall slope for the factoring kernels
 should not be extrapolated; finite differences in the selected primes and
 factor degrees affect the univariate curve, and sub-millisecond
@@ -94,8 +95,9 @@ simplification measurements are sensitive to timing noise.
   The general extended GCD remains available outside that range. Reuse a
   degree-preserving square-free image in the small-field GCD's fast range
   instead of first running an integer GCD with a large modular image.
-  If none of the cheap images qualifies, keep Yun's decomposition, including
-  its multiplicities. If the good image has a simple zero root, remove it
+  Small inputs divisible by `x` keep their cheaper existing path. If none
+  of the cheap images qualifies, keep Yun's decomposition, including its
+  multiplicities. If the good image has a simple zero root, remove it
   from both the integer polynomial and the image before recombination.
 - Wide Berlekamp panels solve the triangular top block before sweeping the
   coefficient tail. At small primes, centered byte lanes hold bounded
@@ -152,10 +154,10 @@ of `t^n+1` and the Eisenstein polynomial `t^n+2`. For the simplification
 ladders, require the complete principal square root or the scalar and all
 original nonzero conditions, as applicable.
 
-The recorded panel took the median of 11 single-sample processes per
+The recorded panel took the median of 13 single-sample processes per
 build and rung (shuffled rung order, alternating builds), or five per
-build for the fixed fixtures. All 748 factoring and ladder observations
+build for the fixed fixtures. All 884 factoring and ladder observations
 passed their checks with no cap or error; all 60 fixed-fixture
 observations completed with identical native values and conditions
-between builds. A separate 13-process-per-build repeat of the ladder
-and factoring panel passed the same checks.
+between builds. The preceding 11-process-per-build panel also passed
+the ladder and factoring checks.
