@@ -58,7 +58,9 @@ fn basis<const P: u16>(
         column[power] = (column[power] + P - 1) % P;
         let mut used = vec![0; power];
         let mut independent = false;
-        for row in (0..n).rev() {
+        let mut row = n;
+        while row > 0 {
+            row -= 1;
             let leading = column[row];
             if leading == 0 {
                 continue;
@@ -67,8 +69,27 @@ fn basis<const P: u16>(
             if pivot_power != 0 {
                 run.check()?;
                 let pivot = pivots[pivot_power].as_ref().expect("recorded pivot");
-                accumulate::<P>(&mut column[..row], &pivot.row, P - leading);
                 used[pivot_power] = leading;
+                if row > 0 && row_to_power[row - 1] != 0 {
+                    // Eliminate two consecutive pivot rows in one pass. The
+                    // top coefficient of the second row depends only on the
+                    // first elimination, not on the lower part of the column.
+                    let next = row - 1;
+                    let next_power = row_to_power[next];
+                    let second = pivots[next_power].as_ref().expect("recorded pivot");
+                    let top = (column[next] + (P - leading) * pivot.row[next]) % P;
+                    used[next_power] = top;
+                    accumulate_pair::<P>(
+                        &mut column[..next],
+                        &pivot.row[..next],
+                        &second.row,
+                        P - leading,
+                        P - top,
+                    );
+                    row = next;
+                } else {
+                    accumulate::<P>(&mut column[..row], &pivot.row, P - leading);
+                }
             } else {
                 let inverse = field
                     .inverse(leading as u64)
@@ -111,6 +132,20 @@ fn basis<const P: u16>(
 fn accumulate<const P: u16>(output: &mut [u16], row: &[u16], factor: u16) {
     for (x, &y) in output.iter_mut().zip(row) {
         *x = (*x + factor * y) % P;
+    }
+}
+
+// P <= 61; even two unreduced products and the original residue fit in u16.
+#[inline(never)]
+fn accumulate_pair<const P: u16>(
+    output: &mut [u16],
+    first: &[u16],
+    second: &[u16],
+    a: u16,
+    b: u16,
+) {
+    for ((x, &y), &z) in output.iter_mut().zip(first).zip(second) {
+        *x = (*x + a * y + b * z) % P;
     }
 }
 
