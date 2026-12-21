@@ -218,6 +218,29 @@ pub(super) fn sparse_power(
     let Coefficient::Rational(c0) = &input[0] else {
         return Ok(None);
     };
+    if let [_, Coefficient::Rational(c1)] = input {
+        // There is only one term in each row: the binomial recurrence
+        // needs no common-denominator lattice, dot product or sum.
+        let unit = c1.divide(c0, ctx.run())?;
+        let (r, s) = (i128::from(r), i128::from(s));
+        let mut value = leading.clone();
+        let mut result = Vec::with_capacity(n);
+        result.push(Coefficient::Rational(value.clone()));
+        for k in 1..n {
+            ctx.check()?;
+            let step = Rational::new(
+                Integer::from_i128(r - s * (k as i128 - 1)),
+                Integer::from_i128(s * k as i128),
+                ctx.run(),
+            )?;
+            value = value.multiply(&step, ctx.run())?;
+            if unit.numerator() != unit.denominator() {
+                value = value.multiply(&unit, ctx.run())?;
+            }
+            result.push(Coefficient::Rational(value.clone()));
+        }
+        return Ok(Some(result));
+    }
     let mut terms = Vec::new();
     let mut scale = Integer::ONE;
     for (j, c) in input.iter().take(n).enumerate().skip(1) {
