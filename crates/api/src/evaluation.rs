@@ -28,10 +28,10 @@ pub fn evaluate_dynamic(ctx: &Ctx<'_>, e: Expr) -> Result<(CallOutcome, Option<S
 
 fn materialize(ctx: &Ctx<'_>, root: Expr) -> Result<Expr, Error> {
     let stopped = ctx.registry().property_key("unevaluated_operation");
-    let mut memo = IdMap::default();
+    let mut memo = EvaluationMemo::new(root);
     let mut stack = vec![(root, false)];
     while let Some((e, rebuilding)) = stack.pop() {
-        if !rebuilding && memo.contains_key(&e) {
+        if !rebuilding && memo.get(e).is_some() {
             continue;
         }
         ctx.check()?;
@@ -76,7 +76,7 @@ fn materialize(ctx: &Ctx<'_>, root: Expr) -> Result<Expr, Error> {
             }
             continue;
         }
-        let one = |e| memo.get(&e).copied().unwrap_or(e);
+        let one = |e| memo.get(e).unwrap_or(e);
         let all = |items: &[Expr]| items.iter().copied().map(one).collect::<Vec<_>>();
         let result = match node {
             NodeView::Call {
@@ -115,5 +115,53 @@ fn materialize(ctx: &Ctx<'_>, root: Expr) -> Result<Expr, Error> {
         };
         memo.insert(e, result);
     }
-    Ok(memo[&root])
+    Ok(memo.get(root).expect("the root was materialized"))
+}
+
+// The common small DAG needs no hashing or heap storage for its memo. On
+// overflow, move to the same identifier map used for large traversals.
+const INLINE: usize = 16;
+
+struct EvaluationMemo {
+    input: [Expr; INLINE],
+    output: [Expr; INLINE],
+    used: usize,
+    spilled: Option<IdMap<Expr, Expr>>,
+}
+
+impl EvaluationMemo {
+    fn new(root: Expr) -> Self {
+        Self {
+            input: [root; INLINE],
+            output: [root; INLINE],
+            used: 0,
+            spilled: None,
+        }
+    }
+
+    #[inline]
+    fn get(&self, e: Expr) -> Option<Expr> {
+        if let Some(map) = &self.spilled {
+            return map.get(&e).copied();
+        }
+        let i = self.input[..self.used]
+            .iter()
+            .position(|&input| input == e)?;
+        Some(self.output[i])
+    }
+
+    fn insert(&mut self, e: Expr, result: Expr) {
+        if let Some(map) = &mut self.spilled {
+            map.insert(e, result);
+        } else if self.used != INLINE {
+            self.input[self.used] = e;
+            self.output[self.used] = result;
+            self.used += 1;
+        } else {
+            let mut map = IdMap::with_capacity_and_hasher(INLINE + 1, Default::default());
+            map.extend(self.input.into_iter().zip(self.output));
+            map.insert(e, result);
+            self.spilled = Some(map);
+        }
+    }
 }
