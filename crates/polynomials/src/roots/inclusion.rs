@@ -29,7 +29,7 @@ use super::ComplexBox;
 use crate::{IntegerPolynomial, PolynomialError};
 
 /// Below this degree the exact quadtree search is cheap enough.
-pub(super) const MINIMUM_DEGREE: usize = 12;
+pub(super) const MINIMUM_DEGREE: usize = 24;
 const ITERATIONS: usize = 400;
 const POLISH_STEPS: usize = 8;
 const EXACT_ITERATIONS: usize = 60;

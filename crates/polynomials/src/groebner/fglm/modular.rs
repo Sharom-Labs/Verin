@@ -23,9 +23,12 @@ use super::Basis;
 use program::Program;
 
 /// Images at primes where the Krylov matrix is singular before any image
-/// is found. Over the rationals the last variable then most likely does
-/// not separate the zeros, and the general change of order applies.
-const SINGULAR_PRIMES: usize = 3;
+/// is found. In shape position it is invertible over the rationals and
+/// singular only at the few primes dividing its determinant, so a singular
+/// word prime almost surely means the last variable does not separate the
+/// zeros, and the general change of order applies. Declining is always
+/// safe; it only gives up the faster route.
+const SINGULAR_PRIMES: usize = 1;
 
 /// `None` when the basis is not in shape position or the lift does not
 /// settle; the caller keeps its general route.

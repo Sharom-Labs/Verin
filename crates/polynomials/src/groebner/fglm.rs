@@ -19,11 +19,11 @@ use super::reduction::{Element, remove_content};
 use super::sparse::Sparse;
 
 // Bound the dense linear algebra and the temporary normal-form table, not the
-// size or shape of the input. Larger quotients use direct Buchberger.
+// size or shape of the input. Larger quotients use the modular conversion
+// below when in shape position, and direct Buchberger otherwise.
 pub(super) const DIMENSION_LIMIT: usize = 64;
-// Larger quotients in shape position are converted modulo primes and
-// checked exactly; the words-only images bound memory, not the input.
-const MODULAR_DIMENSION: usize = DIMENSION_LIMIT;
+// Quotients above the caller's limit, in shape position, are converted
+// modulo primes and checked exactly; word images bound memory, not the input.
 const MODULAR_LIMIT: usize = 4096;
 const NORMAL_FORM_LIMIT: usize = 8192;
 const DEPTH_LIMIT: usize = 256;
@@ -82,13 +82,8 @@ pub(super) fn lex_basis_bounded(
         index += 1;
     }
     let dimension = positions.len();
-    if dimension > MODULAR_DIMENSION
-        && let Some(result) = modular::shape_basis(source, &positions, generators, width, run)?
-    {
-        return Ok(Some(result));
-    }
     if dimension > dimension_limit {
-        return Ok(None);
+        return modular::shape_basis(source, &positions, generators, width, run);
     }
     let mut forms = NormalForms::new(source, positions, width, run)?;
 
