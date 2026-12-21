@@ -45,7 +45,7 @@ All three anchors are in band. Exact determinant and solve remain ahead in instr
 
 ## Follow-up: certified rounded real-root refinement
 
-On the 10,000-digit, dimension-7 case, 594 of 609 samples inside the
+On the 10,000-digit, dimension-7 case, 594 of 597 samples inside the
 measured operation were in real-root refinement. Exact Newton evaluation
 made intermediate integers grow with the polynomial degree, and rational
 normalization and exact endpoint evaluations added work at that width.
@@ -77,3 +77,14 @@ eigenvalues computed at 45 extra decimal digits and met the requested width.
 The paired phase did not invoke Mathematica. The two near-second anchors
 used 71% and 78% fewer instructions, respectively. This measures the same
 exact-input pipeline, not a replacement numerical eigensolver.
+
+The subsequent wide-series branch reran the same eight pairs after merging
+`25b0aacb`. All 16 enclosures checked again. Its ratios at the two anchors
+were 0.65× and 0.67×. The table above isolates the earlier refinement
+comparison; the later build also includes intervening changes to algebraic
+root handling. A separate exact audit cleared the matrix denominators and
+formed the characteristic polynomials by the Faddeev–LeVerrier recurrence.
+For both refined builds it proved that all 154 reported intervals have
+opposite endpoint signs and are disjoint within their spectrum. Since the
+number of intervals equals the degree, this certifies each entire spectrum
+without relying on the floating-point cross-check.
