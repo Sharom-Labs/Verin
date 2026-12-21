@@ -261,7 +261,7 @@ def challenge(row):
 
 
 AUDIT = r'''
-Clear[suiteEqual, suiteProbe, suiteAudit, suiteSize, suiteDefined, suiteFinite];
+Clear[suiteEqual, suiteProbe, suiteAudit, suiteSize, suiteDefined, suiteFinite, suiteAlgebraicEqual];
 (* Count the held result. Releasing it before measuring would credit the
    candidate with any transformations the Wolfram evaluator does for free. *)
 suiteSize[HoldComplete[Rational[_Integer, _Integer] | Times[_Integer, Power[_Integer, -1]]]] := 1;
@@ -281,9 +281,15 @@ suiteDefined[h_] := !FreeQ[h, _Piecewise] || (
     FreeQ[Cases[h, t : ((Tan | Cot | Sec | Csc | Tanh | Coth | Sech | Csch |
         Gamma | Factorial | Log)[___]) :> If[comparisonUndefined[Quiet[t]], Undefined, True],
         {0, Infinity}], Undefined]);
+suiteAlgebraicEqual[a_, b_] := NumericQ[a] && NumericQ[b] && FreeQ[{a, b}, _Real] &&
+    TrueQ[Quiet[RootReduce[a - b] === 0]];
 suiteEqual[a_, b_, assumptions_] := TrueQ[a === b] ||
     TrueQ[TimeConstrained[Quiet[FullSimplify[a == b, Assumptions -> assumptions,
-        TimeConstraint -> 0.2]], 0.5, False]];
+        TimeConstraint -> 0.2]], 0.5, False]] ||
+    TrueQ[TimeConstrained[
+        If[MatrixQ[a, NumericQ] && MatrixQ[b, NumericQ] && Dimensions[a] === Dimensions[b],
+            And @@ MapThread[suiteAlgebraicEqual, {Flatten[a], Flatten[b]}], suiteAlgebraicEqual[a, b]],
+        1, False]];
 suiteFinite[v_] := comparisonFinite[v] || BooleanQ[v] || MatrixQ[v, comparisonFinite];
 suiteProbe[source_, candidate_, guards_, point_] := Module[{a, b, g},
     a = If[suiteDefined[source /. point], Quiet[ReleaseHold[source /. point]], Undefined];
