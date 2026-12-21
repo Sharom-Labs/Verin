@@ -78,14 +78,14 @@ workloadEntire[HoldComplete[Log[base_]]] := workloadEntire[HoldComplete[base]] &
 workloadEntire[HoldComplete[Power[base_, p_Rational]]] := workloadEntire[HoldComplete[base]] &&
     workloadPositive[HoldComplete[base]];
 workloadEntire[HoldComplete[Power[E, exponent_]]] := workloadEntire[HoldComplete[exponent]];
-workloadEntire[h : HoldComplete[(Plus | Times | Sin | Cos | Sinh | Cosh | Exp | Abs)[args___]]] :=
+workloadEntire[h : HoldComplete[(Plus | Times | Sin | Cos | Sinh | Cosh | Exp | Abs | Identity)[args___]]] :=
     AllTrue[Table[Extract[h, {1, i}, HoldComplete], {i, Length[HoldComplete[args]]}], workloadEntire];
 workloadEntire[_] := False;
 (* An axis probe changes just one coordinate of an otherwise ordinary
    point; setting all coordinates to zero can hide an isolated domain loss. *)
-workloadAxisPoints[points_, vars_] := If[Length[points] == 0 || Length[vars] < 2, {},
-    Flatten[Table[((DeleteCases[Last[points], HoldPattern[x -> _]]) ~Join~ {x -> z}),
-        {x, Take[vars, UpTo[4]]}, {z, {0, Pi/2}}], 1]];
+workloadAxisPoints[points_, vars_] := If[Length[points] == 0 || Length[vars] == 0, {},
+    Flatten[Table[((Select[Last[points], First[#] =!= x &]) ~Join~ {x -> z}),
+        {x, Take[vars, UpTo[4]]}, {z, {0, Pi/2, I}}], 1]];
 (* Search a small, bounded single-variable real slice for exact poles. A
    returned rule is just another probe, never a proof of domain equality. *)
 workloadPolePoints[h_, vars_, set_] := Module[{bases, x, roots},
