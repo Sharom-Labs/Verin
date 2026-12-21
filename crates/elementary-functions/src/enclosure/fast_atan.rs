@@ -71,8 +71,8 @@ fn atan_series(x: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)> {
     let (mut angle, mut error) = reduced_series(&shift_right(x, scale - width), width, run)?;
     while width < scale {
         // The previous input was truncated by <1 old unit. For the
-        // small angle difference h, |tan(h)| <= 2|h|, and
-        // |atan(tan(h)) - tan(h)| <= |tan(h)|^3/3.
+        // small angle difference h, |tan(h)| <= 2|h|. Keeping
+        // the cubic term of atan(tan(h)) gives a fifth-order tail.
         let accurate = width - bits(&Integer::from_u64(2 * (error + 1)));
         let next = super::fixed::refinement_width(accurate, scale);
         angle = angle.shift_left(next - width);
@@ -87,12 +87,18 @@ fn atan_series(x: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)> {
         // error <= 3e/2 in output units. The small tangent is < 1,
         // so their quotient is within 6e units, plus its rounding.
         let delta = quotient(&n.abs(), &d, next, run)?;
+        let square = shift_right(&delta.multiply(&delta, run)?, next);
+        let cube = shift_right(&delta.multiply(&square, run)?, next);
+        let correction = delta.subtract(&super::fast_quotient::short(&cube, 3));
         angle = if n.is_negative() {
-            angle.subtract(&delta)
+            angle.subtract(&correction)
         } else {
-            angle.add(&delta)
+            angle.add(&correction)
         };
-        error = 6 * e + 2;
+        // The cubic polynomial is 1-Lipschitz on [-1,1]. Two
+        // products and a short division contribute at most 3 units;
+        // include one for the Taylor tail as well as division rounding.
+        error = 6 * e + 6;
         width = next;
     }
     Ok((angle, error))
