@@ -69,6 +69,9 @@ pub(crate) fn operand(
     object: &Bound<'_, PyAny>,
     home: &Arc<Workspace>,
 ) -> PyResult<Option<Operand>> {
+    if let Ok(integer) = object.cast_exact::<PyInt>() {
+        return exact_python_integer(integer.as_any()).map(|value| Some(Operand::Integer(value)));
+    }
     if let Ok(expression) = object.cast::<Expression>() {
         return Ok(Some(Operand::Expression(Handle::of(
             expression.get(),
@@ -167,9 +170,19 @@ pub(crate) fn python_integer(object: &Bound<'_, PyAny>) -> PyResult<Option<Integ
     if !object.is_instance_of::<PyInt>() || object.is_instance_of::<PyBool>() {
         return Ok(None);
     }
+    exact_python_integer(object).map(Some)
+}
+
+#[inline]
+fn exact_python_integer(object: &Bound<'_, PyAny>) -> PyResult<Integer> {
     if let Ok(small) = object.extract::<i64>() {
-        return Ok(Some(Integer::from_i64(small)));
+        return Ok(Integer::from_i64(small));
     }
+    large_python_integer(object)
+}
+
+#[cold]
+fn large_python_integer(object: &Bound<'_, PyAny>) -> PyResult<Integer> {
     // Larger ints go through their bytes: linear time, no decimal parse.
     let negative = object.lt(0)?;
     let magnitude = object.call_method0("__abs__")?;
@@ -183,7 +196,7 @@ pub(crate) fn python_integer(object: &Bound<'_, PyAny>) -> PyResult<Option<Integ
         word[..chunk.len()].copy_from_slice(chunk);
         limbs.push(u64::from_le_bytes(word));
     }
-    Ok(Some(Integer::from_sign_and_limbs(negative, limbs)))
+    Ok(Integer::from_sign_and_limbs(negative, limbs))
 }
 
 /// What a declared parameter makes of a Python `int`.

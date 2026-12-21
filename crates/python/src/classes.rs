@@ -290,11 +290,7 @@ impl Described {
     ) -> Result<Described, Error> {
         Ok(Described {
             handle,
-            kind: if verin::binder::names(ctx, handle)?.is_some() {
-                kind_of(ctx, handle)?
-            } else {
-                class_of(ctx, handle, node)?
-            },
+            kind: classify(ctx, handle, node)?,
         })
     }
 
@@ -311,6 +307,14 @@ pub(crate) fn wrap(
     kind: Kind,
 ) -> PyResult<Py<PyAny>> {
     let expression = Expression::new(handle, workspace);
+    if matches!(kind, Kind::Expression) {
+        return any(Py::new(py, expression));
+    }
+    wrap_class(py, expression, kind)
+}
+
+#[inline(never)]
+fn wrap_class(py: Python<'_>, expression: Expression, kind: Kind) -> PyResult<Py<PyAny>> {
     let base = PyClassInitializer::from(expression);
     match kind {
         Kind::PolynomialRing => any(Py::new(
@@ -324,7 +328,7 @@ pub(crate) fn wrap(
             base.add_subclass(RingElement {})
                 .add_subclass(Indeterminate {}),
         )),
-        Kind::Expression => any(Py::new(py, base)),
+        Kind::Expression => unreachable!("base expressions are wrapped before subclass dispatch"),
         Kind::SeriesExpansion => any(Py::new(py, base.add_subclass(SeriesExpansion {}))),
         Kind::LazySeriesExpansion => any(Py::new(
             py,
@@ -407,8 +411,22 @@ fn any<T>(object: PyResult<Py<T>>) -> PyResult<Py<PyAny>> {
 /// The class a value belongs in. Cheap: one node read for most values.
 #[inline]
 pub(crate) fn kind_of(ctx: &Ctx<'_>, e: Expr) -> Result<Kind, Error> {
-    let e = verin::binder::names(ctx, e)?.map_or(e, |(value, _)| value);
-    class_of(ctx, e, ctx.node_kind(e)?)
+    classify(ctx, e, ctx.node_kind(e)?)
+}
+
+/// A binder presentation is a call. The common arithmetic heads always
+/// select the base wrapper and cannot be binder presentations.
+#[inline]
+fn classify(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
+    if let NodeKind::Call(head) = node {
+        if head == BuiltinFunction::Add.id() || head == BuiltinFunction::Multiply.id() {
+            return Ok(Kind::Expression);
+        }
+        if let Some((value, _)) = verin::binder::names(ctx, e)? {
+            return class_of(ctx, value, ctx.node_kind(value)?);
+        }
+    }
+    class_of(ctx, e, node)
 }
 
 /// The class of `e`, whose node is of kind `node`.
@@ -467,18 +485,33 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
         NodeKind::Apply => Kind::FunctionCall,
         NodeKind::Guarded => return guarded_kind(ctx, e),
         NodeKind::Slot => Kind::Expression,
-        NodeKind::Pending if ctx.facts(e)?.domain.shape.is_some() => Kind::LazyMatrix,
-        NodeKind::Pending => match ctx
-            .pending_operation(verin::pending_budget_source(ctx, e)?)?
-            .and_then(|id| verin::operation_signature(ctx.registry().operation_name(id)))
-            .map(|signature| signature.pending_class)
+        NodeKind::Pending => return pending_kind(ctx, e),
+    })
+}
+
+fn pending_kind(ctx: &Ctx<'_>, e: Expr) -> Result<Kind, Error> {
+    if ctx.facts(e)?.domain.shape.is_some() {
+        return Ok(Kind::LazyMatrix);
+    }
+    let name = |id| ctx.registry().operation_name(id);
+    let mut operation = ctx.pending_operation(e)?;
+    // Only the budget adapter can hide the real operation. In the usual
+    // case the operation stored on the node already determines the class.
+    if operation.map(name) == Some(verin::BUDGETED_PENDING_OPERATION) {
+        operation = ctx.pending_operation(verin::pending_budget_source(ctx, e)?)?;
+    }
+    Ok(
+        match operation
+            .map(name)
+            .and_then(verin::operation_signature)
+            .map(|s| s.pending_class)
         {
             Some(verin::PendingClass::Matrix) => Kind::LazyMatrix,
             Some(verin::PendingClass::Solution) => Kind::LazySolution,
             Some(verin::PendingClass::SeriesExpansion) => Kind::LazySeriesExpansion,
             _ => Kind::LazyExpression,
         },
-    })
+    )
 }
 
 /// A declared function (a symbol in a `Functions` set) is a `Function`.

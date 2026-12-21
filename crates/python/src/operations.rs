@@ -1,11 +1,13 @@
 //! The one generic entry point the generated Python layer calls.
 
+use std::sync::OnceLock;
+
 use pyo3::prelude::*;
-use pyo3::types::{PyModule, PyTuple};
-use verin::{ParameterType, Value};
+use pyo3::types::{PyDict, PyModule, PyString, PyTuple};
+use verin::{CallBudget, OperationId, ParameterType, Value};
 
 use crate::conversion::{self, Argument, IntegerAs, Output};
-use crate::{engine, workspaces};
+use crate::{engine, expression::Expression, workspaces};
 
 /// `_verin.call(name, *arguments)`: calls a declared operation by exact
 /// name. Arguments arrive in declaration order (the generated layer fills in
@@ -33,6 +35,165 @@ pub(crate) fn _defer(
     budget: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
     invoke(py, name, arguments, true, conversion::call_budget(budget)?)
+}
+
+/// The unary expression form needs neither a varargs tuple nor generic
+/// staging. The generator selects it only for receiver-only declarations.
+#[pyfunction(signature = (name, receiver, /, *, budget=None))]
+pub(crate) fn _defer_unary(
+    py: Python<'_>,
+    name: &str,
+    receiver: &Bound<'_, PyAny>,
+    budget: Option<&Bound<'_, PyAny>>,
+) -> PyResult<Py<PyAny>> {
+    let budget = conversion::call_budget(budget)?;
+    if let Ok(receiver) = receiver.cast::<Expression>()
+        && let Some(operation) = verin::registry().operation(name)
+    {
+        return publish_unary(py, operation, receiver.get(), budget);
+    }
+    // An unbound method can still receive a convertible host value.
+    let arguments = PyTuple::new(py, [receiver])?;
+    invoke(py, name, &arguments, true, budget)
+}
+
+fn publish_unary(
+    py: Python<'_>,
+    operation: OperationId,
+    receiver: &Expression,
+    budget: CallBudget,
+) -> PyResult<Py<PyAny>> {
+    let arg = [Value::Expr(receiver.handle)];
+    engine::run_expression(py, &receiver.workspace, move |ctx| {
+        ctx.check_handle(receiver.handle)?;
+        verin::defer_borrowed_operation(ctx, operation, &arg, budget)
+    })
+}
+
+// A receiver-only default-deferred method. Keep the class doc slot empty:
+// callable instances expose the wrapped operation’s documentation.
+#[pyclass(module = "verin._verin", name = "_UnaryDeferred", frozen)]
+pub(crate) struct UnaryDeferred {
+    function: Py<PyAny>,
+    name: Box<str>,
+    operation: OnceLock<OperationId>,
+}
+
+#[pyfunction]
+pub(crate) fn _unary_deferred(name: String, function: Py<PyAny>) -> UnaryDeferred {
+    UnaryDeferred {
+        function,
+        name: name.into_boxed_str(),
+        operation: OnceLock::new(),
+    }
+}
+
+#[pymethods]
+impl UnaryDeferred {
+    fn __get__(
+        slf: &Bound<'_, Self>,
+        instance: &Bound<'_, PyAny>,
+        _owner: Option<&Bound<'_, PyAny>>,
+    ) -> PyResult<Py<PyAny>> {
+        if instance.is_none() {
+            return Ok(slf.clone().into_any().unbind());
+        }
+        Py::new(
+            slf.py(),
+            BoundUnaryDeferred {
+                descriptor: slf.clone().unbind(),
+                receiver: instance.cast::<Expression>()?.clone().unbind(),
+            },
+        )
+        .map(Py::into_any)
+    }
+
+    #[pyo3(signature = (*args, **kwargs))]
+    fn __call__(
+        &self,
+        py: Python<'_>,
+        args: &Bound<'_, PyTuple>,
+        kwargs: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<Py<PyAny>> {
+        self.function.bind(py).call(args, kwargs).map(Bound::unbind)
+    }
+
+    #[getter]
+    fn lazy(&self, py: Python<'_>) -> Py<PyAny> {
+        self.function.clone_ref(py)
+    }
+
+    #[getter]
+    fn __wrapped__(&self, py: Python<'_>) -> Py<PyAny> {
+        self.function.clone_ref(py)
+    }
+
+    #[getter]
+    fn __doc__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        self.function.bind(py).getattr("__doc__").map(Bound::unbind)
+    }
+
+    fn __getattr__(&self, py: Python<'_>, name: &Bound<'_, PyString>) -> PyResult<Py<PyAny>> {
+        self.function.bind(py).getattr(name).map(Bound::unbind)
+    }
+}
+
+// Binds an expression without running a Python forwarding frame.
+#[pyclass(
+    module = "verin._verin",
+    name = "_BoundUnaryDeferred",
+    frozen,
+    freelist = 8
+)]
+pub(crate) struct BoundUnaryDeferred {
+    descriptor: Py<UnaryDeferred>,
+    receiver: Py<Expression>,
+}
+
+#[pymethods]
+impl BoundUnaryDeferred {
+    #[pyo3(signature = (*, budget=None))]
+    fn __call__(&self, py: Python<'_>, budget: Option<&Bound<'_, PyAny>>) -> PyResult<Py<PyAny>> {
+        let descriptor = self.descriptor.get();
+        let operation = *descriptor.operation.get_or_init(|| {
+            verin::registry()
+                .operation(&descriptor.name)
+                .expect("generated deferred operation is registered")
+        });
+        publish_unary(
+            py,
+            operation,
+            self.receiver.get(),
+            conversion::call_budget(budget)?,
+        )
+    }
+
+    #[getter]
+    fn lazy(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        self.__wrapped__(py)
+    }
+
+    #[getter]
+    fn __wrapped__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        self.descriptor
+            .get()
+            .function
+            .bind(py)
+            .call_method1("__get__", (self.receiver.bind(py),))
+            .map(Bound::unbind)
+    }
+
+    #[getter]
+    fn __doc__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        self.descriptor.get().__doc__(py)
+    }
+
+    fn __getattr__(&self, py: Python<'_>, name: &Bound<'_, PyString>) -> PyResult<Py<PyAny>> {
+        self.__wrapped__(py)?
+            .bind(py)
+            .getattr(name)
+            .map(Bound::unbind)
+    }
 }
 
 fn invoke(
@@ -75,29 +236,28 @@ fn invoke(
             },
             || Value::Nothing,
         )?;
-        let value = match (operation, unknown) {
-            (Some(operation), _) if defer => verin::Value::Expr(verin::defer_operation(
-                ctx,
-                operation,
-                values.into_vec(),
-                budget,
-            )?),
-            (Some(operation), _) => {
-                match verin::run_declared_operation(ctx, operation, values.as_slice(), budget)? {
-                    verin::CallOutcome::Value(value) => value,
-                    verin::CallOutcome::Incomplete(part)
-                        if signature.is_some_and(|signature| {
-                            signature.result == verin::CallResultKind::Truth
-                        }) =>
+        let value =
+            match (operation, unknown) {
+                (Some(operation), _) if defer => verin::Value::Expr(
+                    verin::defer_borrowed_operation(ctx, operation, values.as_slice(), budget)?,
+                ),
+                (Some(operation), _) => {
+                    match verin::run_declared_operation(ctx, operation, values.as_slice(), budget)?
                     {
-                        verin::Value::Truth(verin::Truth::UnknownWith(part))
+                        verin::CallOutcome::Value(value) => value,
+                        verin::CallOutcome::Incomplete(part)
+                            if signature.is_some_and(|signature| {
+                                signature.result == verin::CallResultKind::Truth
+                            }) =>
+                        {
+                            verin::Value::Truth(verin::Truth::UnknownWith(part))
+                        }
+                        verin::CallOutcome::Incomplete(part) => verin::Value::Expr(part),
                     }
-                    verin::CallOutcome::Incomplete(part) => verin::Value::Expr(part),
                 }
-            }
-            // Raises with "did you mean" suggestions.
-            (None, name) => ctx.call_named(&name.unwrap_or_default(), values.as_slice())?,
-        };
+                // Raises with "did you mean" suggestions.
+                (None, name) => ctx.call_named(&name.unwrap_or_default(), values.as_slice())?,
+            };
         Output::of(ctx, value)
     })?;
     result.into_python(py, &workspace)
@@ -165,13 +325,6 @@ impl<T> Arguments<T> {
     fn as_slice(&self) -> &[T] {
         match self {
             Self::Short { values, length } => &values[..*length],
-            Self::Long(values) => values,
-        }
-    }
-
-    fn into_vec(self) -> Vec<T> {
-        match self {
-            Self::Short { values, length } => values.into_iter().take(length).collect(),
             Self::Long(values) => values,
         }
     }

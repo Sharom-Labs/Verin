@@ -694,7 +694,19 @@ fn write_function(
         }
         return;
     }
-    if paired {
+    let unary_expression = method
+        && operation.parameters.len() == 1
+        && operation.parameters[0].kind == Type::Expression;
+    if deferred && unary_expression {
+        writeln!(
+            out,
+            "{indent}@_WithLazy.unary_deferred({:?})",
+            operation.name
+        )
+        .unwrap();
+    } else if deferred {
+        writeln!(out, "{indent}@_WithLazy.deferred_by_default").unwrap();
+    } else if paired {
         writeln!(out, "{indent}@_WithLazy").unwrap();
     }
     writeln!(out, "{indent}def {name}({args}) -> {direct_result}:").unwrap();
@@ -708,7 +720,12 @@ fn write_function(
     if operation.name == "polynomial_ring.apply" {
         writeln!(out,"{indent}    if variables is not None and not isinstance(variables, dict):\n{indent}        variables = {{variables: _verin.construct(\"Indeterminate\", self)}}").unwrap();
     }
-    let entry = if deferred { "_defer" } else { "call" };
+    let deferred_entry = if unary_expression {
+        "_defer_unary"
+    } else {
+        "_defer"
+    };
+    let entry = if deferred { deferred_entry } else { "call" };
     let dispatch = format!("_verin.{entry}({arguments})");
     let conversion = if operation.name == "characters" {
         Some("_character_table(result)")
@@ -731,14 +748,18 @@ fn write_function(
     } else {
         writeln!(out, "{indent}    return {dispatch}").unwrap();
     }
-    if paired {
+    if paired && !deferred {
         writeln!(
             out,
             "\n{indent}@{name}._deferred\n{indent}def {name}({args}) -> {lazy_result}:"
         )
         .unwrap();
         write_docstring(out, operation, method, indent, true);
-        writeln!(out, "{indent}    return _verin._defer({arguments})").unwrap();
+        writeln!(
+            out,
+            "{indent}    return _verin.{deferred_entry}({arguments})"
+        )
+        .unwrap();
     }
 }
 
