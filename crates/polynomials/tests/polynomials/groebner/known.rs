@@ -252,6 +252,61 @@ fn katsura_4_lexicographic() {
 }
 
 #[test]
+#[ignore = "slow: exact lexicographic basis of a 32-dimensional quotient"]
+fn katsura_wide_lexicographic_basis_agrees_with_independent_field_reductions() {
+    use verin_polynomials::Monomial;
+
+    const N: usize = 5;
+    let term = |variables: &[usize], coefficient| {
+        let mut powers = vec![0; N + 1];
+        for &i in variables {
+            powers[i] += 1;
+        }
+        (Monomial::new(powers), crate::support::integer(coefficient))
+    };
+    let linear = std::iter::once(term(&[], -1))
+        .chain((0..=N).map(|i| term(&[i], if i == 0 { 1 } else { 2 })))
+        .collect();
+    let inputs: Vec<_> = std::iter::once(linear)
+        .chain((0..N as isize).map(|m| {
+            (-(N as isize)..=N as isize)
+                .filter(|&i| (m - i).unsigned_abs() <= N)
+                .map(|i| term(&[i.unsigned_abs(), (m - i).unsigned_abs()], 1))
+                .chain(std::iter::once(term(&[m as usize], -1)))
+                .collect()
+        }))
+        .map(|terms| MultivariateIntegerPolynomial::new(N + 1, LEX, terms).unwrap())
+        .collect();
+    let run = run();
+    let exact = MultivariateIntegerPolynomial::groebner_basis(&inputs, &run).unwrap();
+    assert_eq!(exact.len(), N + 1);
+    assert_eq!(
+        exact.last().unwrap().leading_term().unwrap().0.exponents()[N],
+        1 << N
+    );
+    let graded: Vec<_> = inputs.iter().map(|poly| poly.with_order(REVERSE)).collect();
+    for p in [1_000_000_007, 2_147_483_647] {
+        let prime = modulus(p);
+        let reference =
+            MultivariateIntegerPolynomial::groebner_basis_modulo(&graded, prime, &run).unwrap();
+        // The independently computed graded basis and the result in lex
+        // order must generate the same ideal at each good prime.
+        for poly in &exact {
+            assert!(
+                poly.with_order(REVERSE)
+                    .reduce_modulo(&reference, prime, &run)
+                    .unwrap()
+                    .1
+                    .is_zero()
+            );
+        }
+        for poly in &inputs {
+            assert!(poly.reduce_modulo(&exact, prime, &run).unwrap().1.is_zero());
+        }
+    }
+}
+
+#[test]
 #[ignore = "slow: about 2 ms in a debug build"]
 fn katsura_4_graded_lexicographic() {
     let expected = parse_all(

@@ -15,8 +15,8 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 
 use verin_kernel::{
-    BuiltinFunction, CanonicalPolynomialCalls, Ctx, Error, Expr, FactBits, Integer, NodeKind,
-    NodeView, Rational,
+    BuiltinFunction, CanonicalPolynomialCalls, ComplexProducts, Ctx, Error, Expr, FactBits,
+    Integer, NodeKind, NodeView, Rational,
 };
 use verin_polynomials::{
     Monomial, MultivariateIntegerPolynomial as IntegerPolynomial,
@@ -50,6 +50,11 @@ struct FactorFormat {
     power_bits: u32,
     token_bits: u32,
     weighted_count: usize,
+}
+
+struct CompactCalls<'a, 'w> {
+    ordinary: &'a CanonicalPolynomialCalls<'a, 'w>,
+    prepared: Option<&'a ComplexProducts<'a, 'w>>,
 }
 
 /// A built term and its place class: numbers, lone factors before every
@@ -146,7 +151,7 @@ impl<'a, 'w> Builder<'a, 'w> {
     fn compact_integer(
         &mut self,
         polynomial: &IntegerPolynomial,
-        calls: &CanonicalPolynomialCalls<'_, 'w>,
+        calls: &CanonicalPolynomialCalls<'a, 'w>,
     ) -> Result<Option<Expr>, Error> {
         // Decline before interning any terms, so a late outlier cannot make
         // the general builder repeat earlier construction work.
@@ -179,6 +184,18 @@ impl<'a, 'w> Builder<'a, 'w> {
             weighted_count,
         };
         let compact = token_bits * variables as u32 <= u64::BITS;
+        // Preparing a factor table and computing facts in bulk pays off
+        // only when many terms share it. Smaller expansions use the
+        // existing constructor and allocate no table.
+        let prepared = if polynomial.terms().len() >= 1 << 15 {
+            self.prepare_complex_products(polynomial, highest_power, calls)?
+        } else {
+            None
+        };
+        let calls = CompactCalls {
+            ordinary: calls,
+            prepared: prepared.as_ref(),
+        };
         let sum = if wide {
             // Rank each distinct integer once. Wide, repeated coefficients
             // then use simple numeric keys in the per-monomial sort, and
@@ -212,7 +229,7 @@ impl<'a, 'w> Builder<'a, 'w> {
             if compact {
                 self.sorted_integer(
                     polynomial,
-                    calls,
+                    &calls,
                     format,
                     coefficient,
                     |key| key as u64,
@@ -221,7 +238,7 @@ impl<'a, 'w> Builder<'a, 'w> {
             } else {
                 self.sorted_integer(
                     polynomial,
-                    calls,
+                    &calls,
                     format,
                     coefficient,
                     |key| key,
@@ -253,7 +270,7 @@ impl<'a, 'w> Builder<'a, 'w> {
             if compact {
                 self.sorted_integer(
                     polynomial,
-                    calls,
+                    &calls,
                     format,
                     coefficient,
                     |key| key as u64,
@@ -262,7 +279,7 @@ impl<'a, 'w> Builder<'a, 'w> {
             } else {
                 self.sorted_integer(
                     polynomial,
-                    calls,
+                    &calls,
                     format,
                     coefficient,
                     |key| key,
@@ -273,10 +290,38 @@ impl<'a, 'w> Builder<'a, 'w> {
         sum.map(Some)
     }
 
+    fn prepare_complex_products(
+        &mut self,
+        polynomial: &IntegerPolynomial,
+        highest_power: u32,
+        calls: &CanonicalPolynomialCalls<'a, 'w>,
+    ) -> Result<Option<ComplexProducts<'a, 'w>>, Error> {
+        let mut used = vec![vec![false; highest_power as usize + 1]; self.generators.count()];
+        for chunk in polynomial.terms().chunks(4096) {
+            self.ctx.check()?;
+            for (monomial, _) in chunk {
+                for (axis, &exponent) in monomial.exponents().iter().enumerate() {
+                    used[axis][exponent as usize] = true;
+                }
+            }
+        }
+        let mut factors = Vec::with_capacity(used.len());
+        for (axis, used) in used.into_iter().enumerate() {
+            let mut table = vec![None; used.len()];
+            for (exponent, used) in used.into_iter().enumerate().skip(1) {
+                if used {
+                    table[exponent] = Some(self.power(axis, exponent as u32)?);
+                }
+            }
+            factors.push(table);
+        }
+        calls.complex_products(&factors)
+    }
+
     fn sorted_integer<K: Copy + Ord, C: Copy + Ord>(
         &mut self,
         polynomial: &IntegerPolynomial,
-        calls: &CanonicalPolynomialCalls<'_, 'w>,
+        calls: &CompactCalls<'_, 'w>,
         format: FactorFormat,
         mut coefficient_key: impl FnMut(&Integer) -> Result<(C, Expr), Error>,
         store_key: impl Fn(u128) -> K,
@@ -294,15 +339,15 @@ impl<'a, 'w> Builder<'a, 'w> {
         let mut unweighted = Vec::with_capacity(polynomial.terms().len() - weighted_count);
         for (monomial, coefficient) in polynomial.terms() {
             self.ctx.check()?;
-            let mut factors = [Expr::from_bits(0); 8];
             let number = if *coefficient == Integer::ONE {
                 None
             } else {
-                let (rank, expr) = coefficient_key(coefficient)?;
-                factors[0] = expr;
-                Some(rank)
+                Some(coefficient_key(coefficient)?)
             };
-            let mut len = usize::from(number.is_some());
+            let coefficient = number.map(|(_, expr)| expr);
+            let number = number.map(|(rank, _)| rank);
+            let mut powers = [(0, 0); 7];
+            let mut len = 0;
             // The same factor traversal both constructs the arguments and
             // encodes their order in the final sum. Tokens start at one;
             // padding with zeroes makes a proper prefix sort first.
@@ -314,20 +359,40 @@ impl<'a, 'w> Builder<'a, 'w> {
                     | ((index as u128) << power_bits)
                     | u128::from(power);
                 key |= token << shift;
-                factors[len] = self.power(index, power)?;
+                powers[len] = (index, power);
                 len += 1;
             }
             let key = store_key(key);
-            match (&factors[..len], number) {
-                ([], _) => constant = Some(self.ctx.integer(Integer::ONE)?),
-                ([number], Some(_)) => constant = Some(*number),
-                ([factor], None) => lone.push((key, *factor)),
-                (factors, Some(number)) => {
-                    weighted.push((number, key, calls.call(BuiltinFunction::Multiply, factors)?))
+            let powers = &powers[..len];
+            let expression = if let Some(prepared) = calls.prepared {
+                prepared.product(coefficient, powers)?
+            } else if let [(index, power)] = powers
+                && coefficient.is_none()
+            {
+                self.power(*index, *power)?
+            } else if powers.is_empty() {
+                match coefficient {
+                    Some(coefficient) => coefficient,
+                    None => self.ctx.integer(Integer::ONE)?,
                 }
-                (factors, None) => {
-                    unweighted.push((key, calls.call(BuiltinFunction::Multiply, factors)?));
+            } else {
+                let mut factors = [Expr::from_bits(0); 8];
+                let start = usize::from(coefficient.is_some());
+                if let Some(coefficient) = coefficient {
+                    factors[0] = coefficient;
                 }
+                for (slot, &(index, power)) in factors[start..].iter_mut().zip(powers) {
+                    *slot = self.power(index, power)?;
+                }
+                calls
+                    .ordinary
+                    .call(BuiltinFunction::Multiply, &factors[..start + len])?
+            };
+            match (len, number) {
+                (0, _) => constant = Some(expression),
+                (1, None) => lone.push((key, expression)),
+                (_, Some(number)) => weighted.push((number, key, expression)),
+                (_, None) => unweighted.push((key, expression)),
             }
         }
         // All products follow numbers and plain symbols. A lone power's
@@ -348,7 +413,7 @@ impl<'a, 'w> Builder<'a, 'w> {
         expressions.extend(weighted.into_iter().map(|t| t.2));
         expressions.extend(unweighted.into_iter().map(|t| t.1));
         expressions.extend(lone[middle..].iter().map(|t| t.1));
-        calls.call(BuiltinFunction::Add, &expressions)
+        calls.ordinary.call(BuiltinFunction::Add, &expressions)
     }
 
     /// `coefficient * monomial`, its factors in predicted order.

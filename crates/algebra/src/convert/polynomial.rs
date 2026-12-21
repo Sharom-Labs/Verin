@@ -301,10 +301,21 @@ impl<P: Readable> Reader<'_, '_, P> {
                 function,
                 arguments,
             } if function == BuiltinFunction::Add.id()
-                && self.generators.mode == Mode::Strict
-                && arguments.len() >= 64 =>
+                && (self.generators.mode == Mode::Strict && arguments.len() >= 64
+                    || self.generators.mode == Mode::Polynomial && arguments.len() >= 512) =>
             {
-                if let Some(sum) = P::flat_sum(self.ctx, self.generators, arguments)? {
+                // A wide sum of expanded factors needs just one polynomial
+                // normalization, not a growing merge for every summand.
+                // Root generators rescale powers; only the recursive reader
+                // applies that scaling when a base also appears under a root.
+                let flat = if self.generators.mode == Mode::Strict
+                    || self.generators.root_generators().next().is_none()
+                {
+                    P::flat_sum(self.ctx, self.generators, arguments)?
+                } else {
+                    None
+                };
+                if let Some(sum) = flat {
                     Rc::new(sum)
                 } else {
                     let mut terms = Vec::with_capacity(arguments.len());
