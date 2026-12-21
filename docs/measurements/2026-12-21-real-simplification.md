@@ -99,3 +99,56 @@ For `7c34b394`, setting the first angle to zero makes the source
 undefined even when the cotangent of the sum is finite. The speedups
 on these rows do not trade away the source's restrictions and are not
 same-domain wins.
+
+## Follow-up: compact results without another Mathematica run
+
+The follow-up reran Verin for the 33 rows admitted by the stored
+same-source-domain ranking. It kept the Mathematica answers, times, and
+original domain classifications unchanged. All 33 native answers completed,
+with stable output and no new guards. No Mathematica kernel was started;
+this is not a fresh Mathematica domain audit of the changed expressions.
+Fifteen native answers changed. The native same-domain checker proved
+seven directly. For six closed expressions it could not prove directly,
+exact conversion of the source and answer selected the same indexed
+algebraic root. For the two real spherical-wave expressions, independently
+compare Laurent coefficients in the two unit exponentials: the shared
+positive radical scale is total, and there is no variable denominator.
+
+The original ranking has 17 apparent size losses. Its held-input counts
+can differ even for the same structure: for example `1/u` versus
+`u^(-1)`, and `(-1)^(1/2)` versus `I`. For the offline comparison, count
+both saved answer strings using the same normalized tree: sum and product
+heads are variadic, exact rational coefficients and `I` are single leaves,
+reciprocals use negative powers, and a square root counts as a power.
+Count an indexed root's polynomial and index, not just its head. This
+normalizes syntax, without expanding, factoring, or evaluating either
+answer. These counts are not the original held-input counts.
+
+By this count, the baseline is larger in 12 rows. The follow-up is larger
+in none: 24 ties and nine smaller. Representative rows:
+
+| Pair | Before | After | Stored Mathematica |
+|---|---:|---:|---:|
+| `8baa9dd6` | 197 | 46 | 46 |
+| `48cdea85` | 39 | 12 | 12 |
+| `a1e4abc0` | 29 | 12 | 12 |
+| `eadb7f35` | 32 | 12 | 20 |
+| `1d74aafe` | 120 | 104 | 106 |
+| `5c70718e` | 24 | 17 | 17 |
+| `311c6766` | 23 | 17 | 17 |
+
+The two wide-denominator surd sums now use a single shared denominator.
+Their compact displayed layout ties Mathematica; the previous
+per-coefficient layout had fewer normalized leaves because even a wide
+rational is counted as one leaf. The rewrite reduces repeated wide
+integers in the printed result, not the normalized node count in those two
+rows.
+
+No same-domain wall loss was present at the start of this follow-up or
+appeared on replay. In seven native repeats, the highest Verin/Mathematica
+ratio was 0.22. Compact algebraic root search is not free: `8baa9dd6`
+went from about 6 ms to about 443 ms while shrinking from 197 leaves to
+46; the stored Mathematica median was 6.71 s. Root compaction uses an
+exact annihilator and proves the conjugate index; it does not choose a
+root by numerical proximity. Closed square denesting, rational-coordinate
+factoring, and circular contraction avoid this cost for the other shapes.

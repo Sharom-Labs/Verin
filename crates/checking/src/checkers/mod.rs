@@ -275,7 +275,19 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
                     || radicals::mixed_square(ctx, expression, result, false)?
             }
             NodeView::Call { function, .. } if function == BuiltinFunction::Power.id() => {
-                radicals::factored_root(ctx, expression, result)?
+                radicals::principal_composition(ctx, expression, result)?
+                    || radicals::square_root_quotient_step(ctx, expression, result)?
+                    || radicals::inverse_nested_square(ctx, expression, result)?
+                    || radicals::factored_root(ctx, expression, result)?
+                    || roots::minimal::simplify_to_root(ctx, expression, result)?
+                    || radicals::grouped_field(ctx, expression, result)?
+            }
+            NodeView::Call { function, .. } if function == BuiltinFunction::Multiply.id() => {
+                radicals::grouped_field(ctx, expression, result)?
+                    || radicals::square_root_quotient_step(ctx, expression, result)?
+            }
+            NodeView::Call { function, .. } if has_name(ctx, function, "root") => {
+                roots::minimal::simplify_to_root(ctx, expression, result)?
             }
             NodeView::Call { function, .. } if has_name(ctx, function, "kronecker_delta") => {
                 kronecker::idempotent(ctx, expression, result)?
@@ -286,6 +298,24 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
         || special_identity(ctx, expression, result)?)
 }
 
+pub use radicals::square_root_quotient;
+
+/// For finite scalars, raising to a positive rational power at most one
+/// does not wind the principal argument across its branch cut. Subsequent
+/// positive rational powers can be composed, including at zero.
+pub fn principal_power_composition(
+    ctx: &Ctx<'_>,
+    base: Expr,
+    a: Expr,
+    b: Expr,
+) -> Result<bool, Error> {
+    use verin_kernel::Rational;
+    Ok(
+        matches!(ctx.view(a)?, NodeView::Rational(q) if q.signum() > 0 && *q <= Rational::ONE)
+            && matches!(ctx.view(b)?, NodeView::Rational(q) if q.signum() > 0)
+            && ctx.facts(base)?.is_finite_scalar(),
+    )
+}
 /// Exact equality of bounded expressions with trigonometric and exponential
 /// terms, including both sides' domains. Declines outside the Euler reader.
 pub fn exact_wave_identity(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Result<bool, Error> {

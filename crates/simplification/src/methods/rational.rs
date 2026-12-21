@@ -3,6 +3,7 @@
 //! kept as a guard) where the tree divides, `factor` where it is a sum
 //! without division. The smaller result is proposed.
 
+mod homogeneous;
 mod trig_quotient;
 mod wave_zero;
 
@@ -56,6 +57,13 @@ pub(crate) fn rational(
             output,
             &["Verin.Rules.simplifyScalarDistribute"],
         ));
+    }
+    if is_sum
+        && !tools.exploring
+        && let Some(output) = homogeneous::factor(ctx, arguments)?
+        && let Some(rewrite) = tools.best(node, vec![Rewrite::new(output, &[])])?
+    {
+        return Ok(Some(rewrite));
     }
     let division = divides(ctx, node, &mut 0)?;
     if (division || is_sum)

@@ -142,6 +142,9 @@ pub(crate) fn simplify_impl(
             // declaring a fixed point, without resetting the caller's budget.
             current = engine.passes(winner, false)?;
         }
+        if options.strategy != Strategy::Passes && !engine.report.budget_exhausted {
+            current = engine.finish_root_quotient(current)?;
+        }
         if !options.custom.is_empty() && !engine.report.budget_exhausted {
             ctx.check()?;
             current = engine.apply_custom(current, &options.custom, options.checked)?;

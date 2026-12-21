@@ -18,7 +18,7 @@ mod logs;
 pub(crate) mod osr;
 mod piecewise;
 mod powers;
-mod radicals;
+pub(crate) mod radicals;
 pub(crate) mod rational;
 pub(crate) mod search;
 mod terms;
