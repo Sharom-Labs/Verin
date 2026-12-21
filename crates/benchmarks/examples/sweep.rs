@@ -277,9 +277,43 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
                 }
             })
         }
+        "derivative" => {
+            let (e, x) = (first()?, variable()?);
+            let order = request
+                .get("derivative_order")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| invalid("derivative_order must be a nonnegative integer"))?;
+            let options = DerivativeOptions {
+                order: Integer::from_u64(order),
+                ..Default::default()
+            };
+            session.measure(|| one(ctx.derivative(e, x, options)?))
+        }
+        "sum" => {
+            let (e, x) = (first()?, variable()?);
+            let bounds = (
+                optional("lower")?.ok_or_else(|| invalid("sum needs a lower endpoint"))?,
+                optional("upper")?.ok_or_else(|| invalid("sum needs an upper endpoint"))?,
+            );
+            session.measure(|| one(ctx.sum(e, x, bounds, SumOptions::default())?))
+        }
         "integrate" => {
             let (e, x) = (first()?, variable()?);
-            session.measure(|| one(ctx.integrate(e, x, IntegrateOptions::default())?))
+            let over = match (optional("lower")?, optional("upper")?) {
+                (None, None) => None,
+                (Some(lo), Some(hi)) => Some((lo, hi).into_value()),
+                _ => return Err(invalid("definite integration needs both endpoints")),
+            };
+            session.measure(|| {
+                one(ctx.integrate(
+                    e,
+                    x,
+                    IntegrateOptions {
+                        over: over.clone(),
+                        ..Default::default()
+                    },
+                )?)
+            })
         }
         "solve" => {
             let zero = ctx.integer(Integer::from_i64(0))?;
