@@ -96,9 +96,10 @@ process cap at the 210 anchor (Mathematica 1.154 s). On the quadratic
 fibres it hit the cap even at size 27; the Mathematica call there took
 29 ms. For projection the last three checked control rungs were 8, 12,
 and 18, giving elapsed slopes 4.09/1.16 and instruction slopes 5.29/1.39.
-There are only two nearby checked quadratic control rungs (12 and 18),
-so a three-point local control fit is unavailable. Both ladders were
-isolating and ordering the complex roots before
+The quadratic control fit uses the same rungs, with elapsed slopes
+4.16/1.53 and instruction slopes 4.55/1.30. Both control fits are far
+below the near-second anchors because the control hit the cap at larger
+sizes. Both ladders were isolating and ordering the complex roots before
 returning exact indexed root values. When there is one irreducible
 factor, complete index enumeration needs no comparisons across factors.
 Real-root facts only ask for the real prefix. The new implementation
