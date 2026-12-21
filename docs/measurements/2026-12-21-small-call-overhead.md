@@ -268,3 +268,14 @@ bytes and 89,320 peak heap bytes. The C context contract test retired
 48 fewer allocated bytes (113,666 → 113,618), and unchanged peak heap
 (89,488 bytes). The context contract test includes workspace creation;
 the separate release context probe does not.
+
+After merging the series and gate/cache changes from `main`, a fresh
+release pair against the same repair baseline confirmed the result at
+`200683e3`: Python varying expansion 69,336 → 54,183 instructions, C
+52,270 → 44,271, and C context creation within one instruction. Recurring
+workspace costs fell 3.6% in Python and 3.8% in C. Fresh-process import was
+0.34% higher, first workspace creation 0.54% lower, and first scoped symbol
+0.27% higher; these small changes are comparable to the cold run-to-run
+variation. The registry allocation and peak-heap counts were again
+identical. The context contract again used one fewer allocation and 48
+fewer bytes, with unchanged peak heap.
