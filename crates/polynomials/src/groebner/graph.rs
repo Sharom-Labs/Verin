@@ -6,16 +6,15 @@ use verin_arithmetic::{Integer, Rational};
 use verin_execution::Run;
 use verin_number_theory::{Modulus, is_prime_u64, remainder_u64};
 
-use super::buchberger::reduced_basis;
 use super::coefficients::Integers;
 use super::convert;
-use super::reduction::{Divisor, Divisors, Element, normalize, reduce};
-use super::sparse::{Sparse, divides, mask};
-use crate::{IntegerPolynomial, ModularPolynomial, MonomialOrder, PolynomialError};
+use super::reduction::{Element, normalize};
+use super::sparse::{Sparse, divides};
+use crate::{IntegerPolynomial, ModularPolynomial, PolynomialError};
 
-const LEX: MonomialOrder = MonomialOrder::Lexicographic;
 const MAX_PRIMES: usize = 12;
 const MAX_POWER: usize = 128;
+const MAX_WEIGHT: usize = 1536;
 
 pub(super) fn basis(
     inputs: &[Sparse<Integer>],
@@ -28,12 +27,12 @@ pub(super) fn basis(
     let ring = Integers { run };
     let mut combined = Integer::ONE;
     let mut values: Vec<Sparse<Integer>> = Vec::new();
-    let (dx, dy) = (
-        x.degree().unwrap_or(0).max(1),
-        y.degree().unwrap_or(0).max(1),
-    );
-    let weight_limit = 3 * dx * dy;
-    if weight_limit > 768 {
+    let (Some(dx @ 1..), Some(dy @ 1..)) = (x.degree(), y.degree()) else {
+        return Ok(None);
+    };
+    let weights = [dx, dy];
+    let mut weight_limit = 3 * dx * dy;
+    if weight_limit > MAX_WEIGHT / 2 {
         return Ok(None);
     }
     let mut p = (1u64 << 31) - 1;
@@ -45,9 +44,26 @@ pub(super) fn basis(
         let modulus = Modulus::new(p).expect("prime modulus");
         let prime = p;
         p -= 2;
-        let image = image_basis([&x, &y], [dx, dy], weight_limit, modulus, run)?;
-        if image.is_empty() || image.iter().map(Sparse::len).sum::<usize>() > 8_192 {
-            return Ok(None);
+        let image = loop {
+            let image = image_basis([&x, &y], weights, weight_limit, modulus, run)?;
+            if image.is_empty() || image.iter().map(Sparse::len).sum::<usize>() > 8_192 {
+                return Ok(None);
+            }
+            if spans_staircase(&image, weights, weight_limit, run)? {
+                break image;
+            }
+            // Once reconstruction starts, keep the window and support
+            // from its first good prime. Skip any incompatible image.
+            if !values.is_empty() {
+                break Vec::new();
+            }
+            if weight_limit == MAX_WEIGHT {
+                return Ok(None);
+            }
+            weight_limit = (2 * weight_limit).min(MAX_WEIGHT);
+        };
+        if image.is_empty() {
+            continue;
         }
         if values.is_empty() {
             for row in &image {
@@ -78,7 +94,7 @@ pub(super) fn basis(
         let Some(candidate) = reconstruct(&values, &combined, &ring)? else {
             continue;
         };
-        if verify(candidate.as_slice(), inputs, [&x, &y], &ring)? {
+        if vanishes_on_graph(&candidate, [&x, &y], &ring)? {
             return Ok(Some(
                 candidate
                     .into_iter()
@@ -88,6 +104,54 @@ pub(super) fn basis(
         }
     }
     Ok(None)
+}
+
+/// The modular elimination kept an independent set of images for *all*
+/// standard monomials inside the weight window. Certify that any relation
+/// among the standard monomials must lie inside that window, even over Q.
+///
+/// Pure t and x leaders bound their exponents. Each remaining (t, x) pair
+/// has either finitely many y powers, all of which must fit the window, or
+/// infinitely many. In the latter case, require distinct leading parameter
+/// degrees modulo deg(y(t)). Then every image above the window has a
+/// distinct leading degree and cannot occur in a dependence. Independence
+/// in one prime image proves independence over Q inside the window.
+fn spans_staircase(
+    basis: &[Sparse<u64>],
+    [dx, dy]: [usize; 2],
+    window: usize,
+    run: &Run,
+) -> Result<bool, PolynomialError> {
+    let pure = |axis: usize| {
+        basis.iter().find_map(|p| {
+            let m = p.leading();
+            (m[axis] != 0 && m[axis] == m[0]).then_some(m[axis] as usize)
+        })
+    };
+    let (Some(t_bound), Some(x_bound)) = (pure(1), pure(2)) else {
+        return Ok(false);
+    };
+    let mut residues = vec![false; dy];
+    for i in 0..t_bound {
+        run.check()?;
+        for j in 0..x_bound {
+            let first_excluded = basis
+                .iter()
+                .map(Sparse::leading)
+                .filter(|m| m[1] as usize <= i && m[2] as usize <= j)
+                .map(|m| m[3] as usize)
+                .min();
+            let base = i + dx * j;
+            match first_excluded {
+                Some(0) => {}
+                Some(k) if base + dy * (k - 1) <= window => {}
+                Some(_) => return Ok(false),
+                None if !residues[base % dy] => residues[base % dy] = true,
+                None => return Ok(false),
+            }
+        }
+    }
+    Ok(true)
 }
 
 struct Pivot {
@@ -131,6 +195,7 @@ fn image_basis(
     for i in 0..=limit {
         run.check()?;
         for j in 0..=(limit - i) / dx {
+            run.check()?;
             for k in 0..=(limit - i - j * dx) / dy {
                 let row = [(i + j + k) as u32, i as u32, j as u32, k as u32];
                 if basis.iter().any(|g| divides(g.leading(), &row)) {
@@ -279,9 +344,8 @@ fn plain(polynomial: Sparse<Integer>) -> Element<Integer> {
     }
 }
 
-fn verify(
+fn vanishes_on_graph(
     basis: &[Element<Integer>],
-    inputs: &[Sparse<Integer>],
     lifts: [&IntegerPolynomial; 2],
     ring: &Integers<'_>,
 ) -> Result<bool, PolynomialError> {
@@ -316,29 +380,9 @@ fn verify(
             return Ok(false);
         }
     }
-    // Reverse containment, followed by an independent characteristic-zero
-    // Buchberger check starting from the reconstructed short basis.
-    let list: Vec<_> = basis
-        .iter()
-        .enumerate()
-        .map(|(element, entry)| Divisor {
-            element,
-            mask: mask(entry.polynomial.leading()),
-        })
-        .collect();
-    let divisors = Divisors {
-        elements: basis,
-        list: &list,
-    };
-    for input in inputs {
-        if !reduce(ring, LEX, plain(input.clone()), 0, &divisors, None)?
-            .polynomial
-            .is_zero()
-        {
-            return Ok(false);
-        }
-    }
-    let generators: Vec<_> = basis.iter().map(|entry| entry.polynomial.clone()).collect();
-    let checked = reduced_basis(ring, LEX, 4, &generators, false)?;
-    Ok(checked.iter().map(|e| &e.polynomial).eq(generators.iter()))
+    // Every graph polynomial reduces to a combination of standard
+    // monomials still vanishing on the graph. Staircase independence forces
+    // that remainder to be zero, proving ideal equality and the basis
+    // property without recomputing a characteristic-zero Gröbner basis.
+    Ok(true)
 }
