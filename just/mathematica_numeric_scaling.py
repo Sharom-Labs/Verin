@@ -219,12 +219,17 @@ def main():
     budget.checkpoint = checkpoint
     with kernel.Session() as session:
         if 'mathematica' not in store:
-            with budget.sample() as deadline:
-                if deadline is None:
-                    parser.error('budget exhausted before identifying Mathematica')
-                version = session.run('verinEmit[<|"version" -> $Version|>];', CALL_LIMIT, deadline=deadline)
-            if not version or 'version' not in version[-1]:
-                raise SystemExit(f'could not identify Mathematica: {version}')
+            for attempt in range(3):
+                with budget.sample() as deadline:
+                    if deadline is None:
+                        parser.error('budget exhausted before identifying Mathematica')
+                    version = session.run('verinEmit[<|"version" -> $Version|>];', CALL_LIMIT, deadline=deadline)
+                if version and 'version' in version[-1]:
+                    break
+                print(f'Mathematica startup attempt {attempt + 1}: {version}', flush=True)
+                session.close()
+            else:
+                raise SystemExit('could not identify Mathematica after three capped attempts')
             found = version[-1]['version']
             if store.get('reference', {}).get('mathematica', found) != found:
                 raise SystemExit('stored Mathematica timings are from a different kernel version')
