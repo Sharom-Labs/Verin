@@ -370,3 +370,167 @@ fn product(ctx: &Ctx<'_>, factors: &[Expr]) -> Result<Expr, Error> {
         _ => ctx.construct_builtin(BuiltinFunction::Multiply, factors),
     }
 }
+
+/// A shared denominator for a batch over Q[x]. A constant gcd in a
+/// prime image certifies coprimality if the denominator keeps its degree:
+/// every factor of its primitive part keeps its degree in that image too.
+/// Nonconstant image gcds may be unlucky and use the exact fallback.
+pub(super) struct UnivariateQuotient {
+    images: Vec<verin_polynomials::ModularPolynomial>,
+    content: Wide,
+    negative: bool,
+    reciprocal: Expr,
+    variable: Expr,
+    powers: Vec<Option<Expr>>,
+    terms: Vec<Expr>,
+}
+
+impl UnivariateQuotient {
+    pub(super) fn new(
+        ctx: &Ctx<'_>,
+        domain: &Domain<'_>,
+        denominator: &Polynomial,
+    ) -> Result<Option<Self>, Error> {
+        use verin_number_theory::{Modulus, remainder_u64};
+        if ctx.recording() || domain.variables.len() != 1 || domain.imaginary.is_some() {
+            return Ok(None);
+        }
+        let Some(&(degree, ref leading)) = denominator.terms.first() else {
+            return Ok(None);
+        };
+        if degree < 5 {
+            return Ok(None);
+        }
+        let leading = leading.re.to_integer();
+        let images: Vec<_> = [61, 59, 53, 47, 43]
+            .into_iter()
+            .filter(|&prime| remainder_u64(&leading, prime) != 0)
+            .take(2)
+            .map(|prime| word_image(denominator, Modulus::new(prime).expect("prime")))
+            .collect();
+        if images.is_empty() {
+            return Ok(None);
+        }
+        let ring = domain.ring(ctx)?;
+        let content = domain.arithmetic.content(denominator)?;
+        let mut primitive = domain.to_ring(&ring, denominator, &content)?;
+        let negative = leading.is_negative();
+        if negative {
+            primitive = primitive.negate();
+        }
+        let bottom = ring_expression(ctx, &ring, &primitive)?;
+        let reciprocal = ctx.power(bottom, ctx.integer(Integer::from_i64(-1))?)?;
+        Ok(Some(Self {
+            images,
+            content,
+            negative,
+            reciprocal,
+            variable: domain.variables[0],
+            powers: Vec::new(),
+            terms: Vec::new(),
+        }))
+    }
+
+    pub(super) fn write(
+        &mut self,
+        ctx: &Ctx<'_>,
+        domain: &Domain<'_>,
+        numerator: &Polynomial,
+    ) -> Result<Option<Expr>, Error> {
+        if numerator.is_zero() {
+            return Ok(Some(ctx.integer(Integer::ZERO)?));
+        }
+        // A constant nonzero polynomial is coprime regardless of how it
+        // reduces; otherwise an unsuccessful modular test proves nothing.
+        if numerator.constant_value().is_none() {
+            let mut coprime = false;
+            for bottom in &self.images {
+                let top = word_image(numerator, bottom.modulus());
+                let (gcd, _, _) = top.gcd(bottom, ctx.run()).map_err(from_polynomial)?;
+                if gcd.degree() == Some(0) {
+                    coprime = true;
+                    break;
+                }
+            }
+            if !coprime {
+                return Ok(None);
+            }
+        }
+        self.terms.clear();
+        let content = domain.arithmetic.content(numerator)?;
+        for (degree, coefficient) in &numerator.terms {
+            ctx.check()?;
+            let mut coefficient = if content.is_one() {
+                coefficient.re.to_integer()
+            } else {
+                coefficient
+                    .re
+                    .divide_exact(&content, ctx.run())?
+                    .ok_or_else(super::polynomial::not_exact)?
+                    .to_integer()
+            };
+            if self.negative {
+                coefficient = coefficient.negate();
+            }
+            let term = match *degree {
+                0 => ctx.integer(coefficient)?,
+                degree => {
+                    let power = if degree == 1 {
+                        self.variable
+                    } else {
+                        let index = degree as usize - 2;
+                        if self.powers.len() <= index {
+                            self.powers.resize(index + 1, None);
+                        }
+                        match self.powers[index] {
+                            Some(power) => power,
+                            None => {
+                                let power = ctx.power(
+                                    self.variable,
+                                    ctx.integer(Integer::from_u64(degree))?,
+                                )?;
+                                self.powers[index] = Some(power);
+                                power
+                            }
+                        }
+                    };
+                    if coefficient == Integer::ONE {
+                        power
+                    } else {
+                        ctx.multiply(ctx.integer(coefficient)?, power)?
+                    }
+                }
+            };
+            self.terms.push(term);
+        }
+        let top = if self.terms.len() == 1 {
+            self.terms[0]
+        } else {
+            ctx.construct_builtin(BuiltinFunction::Add, &self.terms)?
+        };
+        let scale = Rational::new(content.to_integer(), self.content.to_integer(), ctx.run())?;
+        if scale == Rational::ONE {
+            Ok(Some(ctx.multiply(top, self.reciprocal)?))
+        } else {
+            Ok(Some(product(
+                ctx,
+                &[ctx.rational(scale)?, top, self.reciprocal],
+            )?))
+        }
+    }
+}
+
+fn word_image(
+    polynomial: &Polynomial,
+    modulus: verin_number_theory::Modulus,
+) -> verin_polynomials::ModularPolynomial {
+    let Some(&(degree, _)) = polynomial.terms.first() else {
+        return verin_polynomials::ModularPolynomial::zero(modulus);
+    };
+    let mut coefficients = vec![0; degree as usize + 1];
+    for (power, value) in &polynomial.terms {
+        coefficients[*power as usize] =
+            verin_number_theory::remainder_u64(&value.re.to_integer(), modulus.value());
+    }
+    verin_polynomials::ModularPolynomial::new(modulus, coefficients)
+}

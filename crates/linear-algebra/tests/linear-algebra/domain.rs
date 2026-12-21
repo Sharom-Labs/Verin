@@ -801,3 +801,60 @@ fn sparse_inverse_cancels_factors_but_keeps_the_full_determinant_guard() {
 }
 
 mod gaussian_reference;
+
+#[test]
+#[ignore = "slow: checks all entries of a guarded polynomial inverse"]
+fn dense_affine_inverse_keeps_cancellations_and_the_original_singularity_guard() {
+    with_plain_ctx(|ctx| {
+        // The 7 by 7 block is (x+1)I + 11ᵀ, with inverse
+        // [I − 11ᵀ/(x+8)]/(x+1). The last diagonal factor cancels
+        // in the first block's entries but is still a pole of the matrix.
+        let rows: Vec<Vec<_>> = (0..8)
+            .map(|i| {
+                (0..8)
+                    .map(|j| {
+                        if i == 7 && j == 7 {
+                            "2-x".to_owned()
+                        } else if i == 7 || j == 7 {
+                            "0".to_owned()
+                        } else if i == j {
+                            "x+2".to_owned()
+                        } else {
+                            "1".to_owned()
+                        }
+                    })
+                    .collect()
+            })
+            .collect();
+        let (a, _) = build(ctx, &rows)?;
+        let result = inverse(ctx, a)?;
+        let NodeView::Guarded { conditions, .. } = ctx.view(result)? else {
+            panic!("polynomial inverse has no determinant guard");
+        };
+        let determinant = expand(ctx, parse(ctx, "(2-x)*(x+1)^6*(x+8)"))?;
+        assert_eq!(
+            conditions,
+            &[ctx.construct_builtin(BuiltinFunction::NotEqual, &[determinant, integer(ctx, 0)])?]
+        );
+        let values = entries(ctx, result)?;
+        for (i, row) in values.iter().enumerate() {
+            for (j, &value) in row.iter().enumerate() {
+                let reference = if i == 7 && j == 7 {
+                    "1/(2-x)"
+                } else if i == 7 || j == 7 {
+                    "0"
+                } else if i == j {
+                    "(x+7)/((x+1)*(x+8))"
+                } else {
+                    "-1/((x+1)*(x+8))"
+                };
+                assert_eq!(
+                    residual(ctx, value, parse(ctx, reference))?,
+                    "0",
+                    "entry ({i}, {j})"
+                );
+            }
+        }
+        Ok(())
+    });
+}

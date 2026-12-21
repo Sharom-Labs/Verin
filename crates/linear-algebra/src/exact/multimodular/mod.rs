@@ -16,7 +16,7 @@ use verin_kernel::{Error, Integer};
 use verin_number_theory::{Modulus, is_prime_u64, remainder_u64};
 
 mod blocked;
-mod crt;
+pub(crate) mod crt;
 mod divisor;
 pub(crate) mod garner;
 pub(crate) mod gaussian;

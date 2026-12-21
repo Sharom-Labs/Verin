@@ -865,6 +865,7 @@ fn univariate_inverse(
     }
     let multipliers: Vec<_> = multipliers.iter().map(super::Wide::from_integer).collect();
     let mut ring = None;
+    let mut shared = super::lowest_terms::UnivariateQuotient::new(ctx, domain, &determinant)?;
     let mut inverse = Vec::with_capacity(adjugate.len());
     for (index, mut entry) in adjugate.into_iter().enumerate() {
         let multiplier = &multipliers[index % n];
@@ -873,7 +874,14 @@ fn univariate_inverse(
                 coefficient.re = coefficient.re.multiply(multiplier, ctx.run())?;
             }
         }
-        inverse.push(quotient(ctx, domain, &entry, &determinant, &mut ring)?);
+        let fast = match shared.as_mut() {
+            Some(shared) => shared.write(ctx, domain, &entry)?,
+            None => None,
+        };
+        inverse.push(match fast {
+            Some(value) => value,
+            None => quotient(ctx, domain, &entry, &determinant, &mut ring)?,
+        });
     }
     let guards = nonzero_condition(ctx, value)?.into_iter().collect();
     Ok(Some(Square::Solved((inverse, guards))))

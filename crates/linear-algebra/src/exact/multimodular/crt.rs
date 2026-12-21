@@ -8,7 +8,7 @@ use verin_number_theory::{Modulus, remainder_u64};
 
 use super::Multiplier;
 
-pub(super) struct BatchCrt {
+pub(crate) struct BatchCrt {
     product: Integer,
     midpoint: Integer,
     width: usize,
@@ -16,30 +16,86 @@ pub(super) struct BatchCrt {
 }
 
 struct Term {
-    prime: u64,
+    modulus: u64,
     inverse: Multiplier,
     cofactor: Vec<u64>,
+    residues: Residues,
+}
+
+// Compose pairs of small images in one machine word before using any
+// long cofactors. A pair needs one short CRT, and only one long addmul.
+enum Residues {
+    Single(usize),
+    Pair {
+        index: usize,
+        p: u64,
+        q: u64,
+        inverse: u64,
+    },
+}
+
+impl Residues {
+    fn combine(&self, residue: &impl Fn(usize) -> u64) -> u64 {
+        match *self {
+            Self::Single(index) => residue(index),
+            Self::Pair {
+                index,
+                p,
+                q,
+                inverse,
+            } => {
+                let a = residue(index);
+                let b = residue(index + 1);
+                let difference = (b + q - a % q) % q;
+                a + p * ((difference * inverse) % q)
+            }
+        }
+    }
 }
 
 impl BatchCrt {
-    pub(super) fn new(primes: &[u64], run: &Run) -> Result<Self, Error> {
+    pub(crate) fn new(primes: &[u64], run: &Run) -> Result<Self, Error> {
         let mut product = Integer::ONE;
         for &prime in primes {
             product = product.multiply(&Integer::from_u64(prime), run)?;
         }
         let width = product.bit_length().div_ceil(64) as usize + 1;
         let mut terms = Vec::with_capacity(primes.len());
-        for &prime in primes {
+        let mut index = 0;
+        while index < primes.len() {
             run.check()?;
-            let (cofactor, _) = product.divide_floor(&Integer::from_u64(prime), run)?;
-            let modulus = Modulus::new(prime).expect("nonzero prime");
+            let p = primes[index];
+            let (value, residues) = if let Some(&q) = primes.get(index + 1)
+                && p < 1 << 31
+                && q < 1 << 31
+            {
+                let inverse = Modulus::new(q)
+                    .expect("nonzero prime")
+                    .inverse(p % q)
+                    .expect("distinct primes");
+                let residues = Residues::Pair {
+                    index,
+                    p,
+                    q,
+                    inverse,
+                };
+                index += 2;
+                (p * q, residues)
+            } else {
+                let residues = Residues::Single(index);
+                index += 1;
+                (p, residues)
+            };
+            let (cofactor, _) = product.divide_floor(&Integer::from_u64(value), run)?;
+            let modulus = Modulus::new(value).expect("nonzero modulus");
             let inverse = modulus
-                .inverse(remainder_u64(&cofactor, prime))
-                .expect("distinct primes are coprime");
+                .inverse(remainder_u64(&cofactor, value))
+                .expect("disjoint products of primes are coprime");
             terms.push(Term {
-                prime,
-                inverse: Multiplier::new(inverse, prime),
+                modulus: value,
+                inverse: Multiplier::new(inverse, value),
                 cofactor: cofactor.magnitude_limbs().into_owned(),
+                residues,
             });
         }
         Ok(Self {
@@ -50,15 +106,17 @@ impl BatchCrt {
         })
     }
 
-    pub(super) fn reconstruct(
+    pub(crate) fn reconstruct(
         &self,
         residue: impl Fn(usize) -> u64,
         run: &Run,
     ) -> Result<Integer, Error> {
         let mut limbs = vec![0; self.width];
-        for (index, term) in self.terms.iter().enumerate() {
+        for term in &self.terms {
             run.check()?;
-            let weight = term.inverse.apply(residue(index), term.prime);
+            let weight = term
+                .inverse
+                .apply(term.residues.combine(&residue), term.modulus);
             add_scaled(&mut limbs, &term.cofactor, weight);
         }
         let (_, value) =
