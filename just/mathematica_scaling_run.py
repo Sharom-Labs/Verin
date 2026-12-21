@@ -14,6 +14,8 @@ from mathematica_sweeps import SCALING_SWEEPS
 
 PASS_LIMIT = 3600.0
 STARTUP_LIMIT = 60.0  # Boot once; the time belongs to the pass, not to a size.
+# Let the kernel emit its abort marker before the host deadline kills it.
+KERNEL_CALL_LIMIT = CALL_LIMIT - 0.25
 
 
 class Budget:
@@ -115,7 +117,7 @@ def measure(n, item, stored, session, budget, *, side_summary, need_pair=False, 
             out = exchange(
                 deadline()[0],
                 f'{item["setup"]}\n'
-                f'{{samples, r}} = verinMeasure[{item["body"]},1,0,{CALL_LIMIT},1];\n'
+                f'{{samples, r}} = verinMeasure[{item["body"]},1,0,{KERNEL_CALL_LIMIT},1];\n'
                 'verinEmit[<|"samples" -> samples|>];'
             )
             if 'error' in out:
