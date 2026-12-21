@@ -64,8 +64,9 @@ def wolfram_measure(session, case, repeats, deadline):
     ''', (repeats + 1) * 12 + 3, deadline=deadline)[0]
 
 
-# Syntactic sufficient condition, not a domain inference algorithm. In all
-# other open cases absence of a counterexample is only probe evidence.
+# Syntactic sufficient condition for totality on finite scalar inputs, not
+# analyticity: a principal positive rational power is defined even on its
+# branch cut and at zero. Other open cases still need separate evidence.
 ENTIRE = r'''
 workloadEntire[HoldComplete[_Integer | _Rational | _Symbol]] := True;
 workloadEntire[HoldComplete[Rational[_Integer, n_Integer]]] := n != 0;
@@ -76,9 +77,9 @@ workloadEntire[HoldComplete[Power[base_, n_Integer]]] := workloadEntire[HoldComp
     (n > 0 || workloadNonzero[HoldComplete[base]]);
 workloadEntire[HoldComplete[Log[base_]]] := workloadEntire[HoldComplete[base]] && workloadPositive[HoldComplete[base]];
 workloadEntire[HoldComplete[Power[base_, p_Rational]]] := workloadEntire[HoldComplete[base]] &&
-    workloadPositive[HoldComplete[base]];
+    (p > 0 || workloadPositive[HoldComplete[base]]);
 workloadEntire[HoldComplete[Power[E, exponent_]]] := workloadEntire[HoldComplete[exponent]];
-workloadEntire[h : HoldComplete[(Plus | Times | Sin | Cos | Sinh | Cosh | Exp | Abs | Identity)[args___]]] :=
+workloadEntire[h : HoldComplete[(Plus | Times | Sin | Cos | Sinh | Cosh | Exp | Abs | Sqrt | Identity)[args___]]] :=
     AllTrue[Table[Extract[h, {1, i}, HoldComplete], {i, Length[HoldComplete[args]]}], workloadEntire];
 workloadEntire[_] := False;
 (* This fallback compares two principal roots through their radicands.
