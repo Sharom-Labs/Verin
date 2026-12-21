@@ -18,6 +18,10 @@ public section
 namespace Verin.Rules
 open Complex (exp log sin cos sinh cosh I)
 
+/- rational -/
+
+theorem simplifyScalarDistribute (a x y : ℂ) : a * (x + y) = a * x + a * y := mul_add a x y
+
 /- trig.matching -/
 
 theorem simplifySinSquare (u : ℂ) : sin u ^ 2 = 1 - cos u ^ 2 := by

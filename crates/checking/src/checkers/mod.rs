@@ -200,7 +200,8 @@ fn special_identity(ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<bool, Er
         return Ok(false);
     };
     if function == BuiltinFunction::Multiply.id() {
-        gamma::identity(ctx, arguments, output)
+        Ok(gamma::identity(ctx, arguments, output)?
+            || components::sign_identity(ctx, arguments, output)?)
     } else if function == BuiltinFunction::Add.id() {
         bessel::adjacent(ctx, arguments, output)
     } else if has_name(ctx, function, "bessel_j") {

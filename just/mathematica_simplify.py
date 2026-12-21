@@ -5,6 +5,7 @@
 """Paired real-source simplify comparisons, without importing SymPy."""
 
 import argparse
+import hashlib
 import json
 import platform
 import re
@@ -23,26 +24,37 @@ PAIRS = {"passes": "Simplify", "search": "FullSimplify"}
 # attempt that cannot resolve equality is inconclusive, not a regression.
 CHECK = r"""
 Clear[comparisonEqual, comparisonFinite, comparisonWitness];
+verinVersine[x_] := 2 Haversine[x];
 comparisonEqual[a_, b_] := TrueQ[a === b] ||
     TrueQ[Quiet[FullSimplify[a == b, TimeConstraint -> 1]]] ||
     (NumericQ[a] && NumericQ[b] && FreeQ[{a, b}, _Real] &&
       TrueQ[TimeConstrained[Quiet[RootReduce[a - b]] === 0, 1, False]]);
-comparisonFinite[v_] := FreeQ[v, Indeterminate | _DirectedInfinity | Undefined | $Aborted] &&
-    NumericQ[v];
+(* Inspect the held tree after substitution: evaluation can hide a missing
+   binding by cancelling the term in which that symbol occurs. *)
+comparisonUnbound[held_] := Union@Cases[held,
+    s_Symbol /; Context[Unevaluated[s]] === "Global`" &&
+        !MemberQ[{verinVersine, verinRootOf, Undefined}, Unevaluated[s]] :> SymbolName[Unevaluated[s]],
+    {0, Infinity}, Heads -> True];
+comparisonUndefined[v_] := !FreeQ[v, Indeterminate | _DirectedInfinity | Undefined];
+comparisonFinite[v_] := !comparisonUndefined[v] && FreeQ[v, $Aborted] && NumericQ[v];
 comparisonWitness[a_, b_] := Module[{diff = Quiet[N[a - b, 50]]},
     comparisonFinite[a] && comparisonFinite[b] && comparisonFinite[diff] &&
     TrueQ[Abs[diff] > 10^-25 Max[1, Abs[N[a, 50]], Abs[N[b, 50]]]]];
 """
 DEFAULT_PROBES = (
-    {"x": "2/3", "y": "3/5", "z": "1/7", "t": "5/11", "a": "4/13"},
-    {"x": "1/5+I/7", "y": "-2/3+I/11", "z": "3/8", "t": "1/9", "a": "4/7"},
-    {"x": "-2/7", "y": "3/2", "z": "-1/3", "t": "1/8", "a": "-2/3"},
+    {"x": "2/3", "y": "3/5", "z": "1/7", "t": "5/11", "a": "4/13", "b": "2/5"},
+    {"x": "1/5+I/7", "y": "-2/3+I/11", "z": "3/8", "t": "1/9", "a": "4/7", "b": "1/3+I/5"},
+    {"x": "-2/7", "y": "3/2", "z": "-1/3", "t": "1/8", "a": "-2/3", "b": "4/11"},
 )
 
 
-def wl(text, *, held=False):
+def wolfram_expression(text, *, held=False):
     wrapper = ", InputForm, HoldComplete" if held else ""
-    return f"ToExpression[{json.dumps(verin.to_wolfram(text), ensure_ascii=False)}{wrapper}]"
+    return f"ToExpression[{json.dumps(text, ensure_ascii=False)}{wrapper}]"
+
+
+def wl(text, *, held=False):
+    return wolfram_expression(verin.to_wolfram(text), held=held)
 
 
 RELATIONS = {"equal_to": "Equal", "not_equal_to": "Unequal", "less_than": "Less",
@@ -55,20 +67,28 @@ def condition(text):
         return f"Not[{condition(text[1:])}]"
     match = re.fullmatch(r"(.+)\.([a-z_]+)\((.+)\)", text)
     if match and match[2] in RELATIONS:
-        return f"{RELATIONS[match[2]]}[{wl(match[1])}, {wl(match[3])}]"
+        return f"{RELATIONS[match[2]]}[{verin.to_wolfram(match[1])}, {verin.to_wolfram(match[3])}]"
     if match and match[2] == "element_of" and match[3] in ("Integers", "Naturals"):
-        value = wl(match[1])
+        value = verin.to_wolfram(match[1])
         integers = f"Element[{value}, Integers]"
         if match[3] == "Naturals":
             return f"And[{integers}, GreaterEqual[{value}, 0]]"
         return integers
-    return wl(text)
+    return verin.to_wolfram(text)
+
+
+def held_conditions(conditions):
+    return wolfram_expression("{" + ", ".join(map(condition, conditions)) + "}", held=True)
 
 
 def probes(case):
-    # Each special point inherits regular values for variables not specified.
-    points = [*DEFAULT_PROBES, *(DEFAULT_PROBES[0] | p for p in case.get("probes", []))]
-    return "{" + ", ".join("{" + ", ".join(f"{k} -> ({v})" for k, v in p.items()) + "}"
+    defaults = case.get("probe_defaults", {})
+    points = [*(p | defaults for p in DEFAULT_PROBES),
+              *(DEFAULT_PROBES[0] | defaults | p for p in case.get("probes", []))]
+    # Instantiate opaque function heads for numeric probes only. The exact
+    # reference comparison below still uses the uninterpreted functions.
+    functions = {f: f"Function[{i + 1} + Slot[1]]" for i, f in enumerate(case.get("functions", []))}
+    return "{" + ", ".join("{" + ", ".join(f"{k} -> ({v})" for k, v in (functions | p).items()) + "}"
                             for p in points) + "}"
 
 
@@ -93,38 +113,48 @@ def measure(kernel_session, case, strategy, budget_ms, repeats):
     """, (repeats + 1) * limit + 15)[0]
 
 
+class MissingProbeVariable(ValueError):
+    """A symbolic input did not receive a numeric probe binding."""
+
+
 def check(kernel_session, case, mathematica, rust):
     result = rust.get("simplify") or {}
     if not result.get("complete") or mathematica.get("result") == "$Aborted":
         return {"status": "incomplete", "detail": rust.get("error")}
     try:
         candidate = wl(result["value"], held=True)
-        conditions = "{" + ", ".join(map(condition, result["conditions"])) + "}"
-        source_conditions = "{" + ", ".join(map(condition, case.get("source_conditions", []))) + "}"
+        conditions = held_conditions(result["conditions"])
+        source_conditions = held_conditions(case.get("source_conditions", []))
         # to_wolfram drops .assume; refuse to silently discard a nested guard.
         if any(".assume(" in text for text in [result["value"], *result["conditions"]]):
             raise ValueError("nested guard in result")
     except (KeyError, ValueError) as exc:
         return {"status": "untranslated", "detail": str(exc)}
-    return kernel_session.run(f"""
+    audit = kernel_session.run(f"""
         (* Substituting into an already evaluated expression can erase a
            source pole, e.g. when Wolfram evaluates Cos[x] Tan[x] to Sin[x]. *)
         sourceHeld = {wl(case['expression'], held=True)};
-        source = ReleaseHold[sourceHeld]; expected = {wl(case['reference'])};
-        answer = ToExpression[{json.dumps(mathematica['result'], ensure_ascii=False)}];
-        candidateHeld = {candidate}; candidate = ReleaseHold[candidateHeld]; conditions = {conditions};
-        sourceConditions = {source_conditions}; comparisonPoints = {probes(case)};
+        expectedHeld = {wl(case['reference'], held=True)};
+        answerHeld = {wolfram_expression(mathematica['result'], held=True)};
+        candidateHeld = {candidate}; guardHeld = {conditions}; sourceGuardHeld = {source_conditions};
+        comparisonPoints = {probes(case)};
+        heldInputs = {{sourceHeld, expectedHeld, answerHeld, candidateHeld, guardHeld, sourceGuardHeld}};
+        missing = Map[comparisonUnbound[heldInputs /. #] &, comparisonPoints];
+        If[AnyTrue[missing, # =!= {{}} &],
+            verinEmit[<|"missing_probe_variables" -> missing|>],
+        {{source, expected, answer, candidate, conditions}} = ReleaseHold /@
+            {{sourceHeld, expectedHeld, answerHeld, candidateHeld, guardHeld}};
         comparisonResults = Map[Function[point, Module[{{a, b, c, guards}},
             (* Even with held substitution, evaluation can mask an undefined
                subexpression, e.g. by taking the reciprocal of ComplexInfinity. *)
-            a = If[MemberQ[Quiet[sourceConditions /. point], False], Undefined,
+            a = If[MemberQ[Quiet[ReleaseHold[sourceGuardHeld /. point]], False], Undefined,
                    Quiet[ReleaseHold[sourceHeld /. point]]]; b = Quiet[answer /. point];
             c = Quiet[ReleaseHold[candidateHeld /. point]];
-            guards = Quiet[conditions /. point];
+            guards = Quiet[ReleaseHold[guardHeld /. point]];
             {{comparisonWitness[a, c] && AllTrue[guards, TrueQ],
               comparisonFinite[a] && (!comparisonFinite[c] || MemberQ[guards, False]),
-              !comparisonFinite[a] && comparisonFinite[c] && AllTrue[guards, TrueQ],
-              !comparisonFinite[a] && comparisonFinite[b],
+              comparisonUndefined[a] && comparisonFinite[c] && AllTrue[guards, TrueQ],
+              comparisonUndefined[a] && comparisonFinite[b],
               comparisonWitness[a, b] || (comparisonFinite[a] && !comparisonFinite[b]),
               comparisonFinite[a] && !AllTrue[guards, MatchQ[#, True | False] &]}}
         ]], comparisonPoints];
@@ -140,8 +170,13 @@ def check(kernel_session, case, mathematica, rust):
            !Last[values], "unverified-value", True, "value-equal"],
           "checks" -> values, "probes" -> comparisonResults,
           "sizes" -> (LeafCount /@ {{source, answer, candidate}}),
-          "guards" -> (ToString[#, InputForm] & /@ conditions)|>];
+          "guards" -> (ToString[#, InputForm] & /@ conditions)|>]];
     """, 15)[0]
+    if "missing_probe_variables" in audit:
+        details = "; ".join(f"probe {i}: {', '.join(names)}" for i, names in
+                            enumerate(audit["missing_probe_variables"], start=1) if names)
+        raise MissingProbeVariable(f"{case['id']}: missing probe bindings ({details})")
+    return audit
 
 
 def med_ms(numbers, scale):
@@ -253,7 +288,8 @@ def main():
         parser.error(f"no sweep executable at {executable}; build it in release mode first")
     if args.rounds <= 0 or args.repeats <= 0:
         parser.error("--rounds and --repeats must be positive")
-    fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    fixture_bytes = FIXTURE.read_bytes()
+    fixture = json.loads(fixture_bytes)
     cases = [c for c in fixture["cases"] if not args.only or any(s in c["id"] for s in args.only)]
     if not cases:
         parser.error("no matching cases")
@@ -265,12 +301,14 @@ def main():
                         repetitions=args.repeats, paired_rounds=args.rounds, load_limit=args.load,
                         commit=revision, full_simplify_budget_ms=budget,
                         sympy_revision=fixture["sympy_revision"],
+                        fixture_sha256=hashlib.sha256(fixture_bytes).hexdigest(),
                         requested_rows=[(case["id"], f"{strategy}/{function}") for case in cases
                                         for strategy, function in PAIRS.items()])
         for i, case in enumerate(cases):
             for j, (strategy, function) in enumerate(PAIRS.items()):
                 request = dict(operation="simplify", expressions=[case["expression"]],
-                               strategy=strategy, repeats=args.repeats)
+                               strategy=strategy, repeats=args.repeats,
+                               functions=case.get("functions", []))
                 if strategy == "search":
                     request["budget_ms"] = budget
                 rust_runs, math_runs = [], []
@@ -290,8 +328,11 @@ def main():
                       or any(not v.get("simplify_stable", True) for v in rust_runs)):
                     audit = {"status": "unstable"}
                 else:
-                    with kernel.measurement(args.load):
-                        audit = check(session, case, math_runs[0], rust_runs[0])
+                    try:
+                        with kernel.measurement(args.load):
+                            audit = check(session, case, math_runs[0], rust_runs[0])
+                    except MissingProbeVariable as error:
+                        parser.error(str(error))
                 row = dict(id=case["id"], pairing=f"{strategy}/{function}", check=audit,
                            verin=rust_runs[0] | {"wall_nanoseconds": [s for v in rust_runs for s in v.get("wall_nanoseconds", [])]},
                            mathematica=math_runs[0] | {"samples": [s for m in math_runs for s in m.get("samples", [])]},
