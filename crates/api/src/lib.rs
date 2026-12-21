@@ -312,10 +312,10 @@ impl OperationCache {
 fn lazy_call(
     ctx: &impl TypedCall,
     operation: &OperationCache,
-    arguments: Vec<Value>,
+    arguments: &[Value],
     budget: CallBudget,
 ) -> Result<Expr, Error> {
-    ctx.typed_defer(operation, &arguments, budget)
+    ctx.typed_defer(operation, arguments, budget)
 }
 
 trait TypedCall {

@@ -3,7 +3,42 @@ mod products;
 mod swinnerton_dyer;
 
 use crate::support::{expired_run, integer, polynomial, rational, rational_polynomial, run};
+use verin_arithmetic::Integer;
 use verin_polynomials::{IntegerPolynomial, PolynomialError, RationalPolynomial};
+
+// Deliberately bypass polynomial multiplication (including dispatch to
+// packed/transform products) and the factorization's own check method.
+fn reference_product(
+    content: Integer,
+    factors: &[(IntegerPolynomial, usize)],
+) -> IntegerPolynomial {
+    let run = run();
+    let mut product = vec![content];
+    for (factor, multiplicity) in factors {
+        let coefficients = factor.coefficients();
+        for _ in 0..*multiplicity {
+            let mut next = vec![Integer::ZERO; product.len() + coefficients.len() - 1];
+            for (i, a) in product.iter().enumerate() {
+                for (j, b) in coefficients.iter().enumerate() {
+                    next[i + j] = next[i + j].add(&a.multiply(b, &run).unwrap());
+                }
+            }
+            product = next;
+        }
+    }
+    IntegerPolynomial::new(product)
+}
+
+fn assert_reference_factorization(content: Integer, expected: &[(IntegerPolynomial, usize)]) {
+    let input = reference_product(content.clone(), expected);
+    let actual = input.factor(&run()).unwrap();
+    assert_eq!(
+        reference_product(actual.content.clone(), &actual.factors),
+        input
+    );
+    assert_eq!(actual.content, content);
+    assert_eq!(actual.factors, expected);
+}
 
 #[test]
 fn constants_including_zero() {

@@ -49,21 +49,37 @@ impl<'w> Ctx<'w> {
     /// Returns the symbol with this name and decorations, creating it if new.
     /// Raises `NameConflict` if it exists with a different domain.
     pub fn symbol(&self, name: &str, options: SymbolOptions) -> Result<Expr, Error> {
+        let plain = options.decorations.is_empty();
+        if plain && let Some(existing) = self.store().find_plain_symbol(name) {
+            if let Some(domain) = options.domain {
+                self.check_handle(domain)?;
+            }
+            return self.symbol_with_domain(existing, options.domain, name);
+        }
         let key = SymbolKey::Named {
             name: name.to_string(),
             decorations: options.decorations,
         };
-        self.define_symbol(key, options.domain, name)
+        let existing = if plain {
+            None
+        } else {
+            self.store().find_symbol(&key)
+        };
+        self.define_symbol(key, options.domain, name, existing)
     }
 
     /// The symbol already defined with this name and decorations, whatever
     /// its domain, or `None`. Never creates one (the parser reuses existing
     /// symbols this way).
     pub fn existing_symbol(&self, name: &str, decorations: &Decorations) -> Option<Expr> {
-        self.store().find_symbol(&SymbolKey::Named {
-            name: name.to_string(),
-            decorations: decorations.clone(),
-        })
+        if decorations.is_empty() {
+            self.store().find_plain_symbol(name)
+        } else {
+            self.store().find_symbol(&SymbolKey::Named {
+                name: name.to_string(),
+                decorations: decorations.clone(),
+            })
+        }
     }
 
     /// Snapshot of the current generation's published symbols, in canonical
@@ -105,7 +121,13 @@ impl<'w> Ctx<'w> {
             local_index,
             decorations: options.decorations,
         };
-        self.define_symbol(key, options.domain, &format!("fresh symbol {local_index}"))
+        let existing = self.store().find_symbol(&key);
+        self.define_symbol(
+            key,
+            options.domain,
+            &format!("fresh symbol {local_index}"),
+            existing,
+        )
     }
 
     fn define_symbol(
@@ -113,13 +135,14 @@ impl<'w> Ctx<'w> {
         key: SymbolKey,
         domain: Option<Expr>,
         label: &str,
+        existing: Option<Expr>,
     ) -> Result<Expr, Error> {
         let domain_hash = match domain {
             Some(domain) => Some(self.record_of(domain)?.hash()),
             None => None,
         };
         let store = self.store();
-        let existing = match store.find_symbol(&key) {
+        let existing = match existing {
             Some(existing) => existing,
             None => {
                 // Facts first: a domain the hook rejects defines nothing.
@@ -138,6 +161,16 @@ impl<'w> Ctx<'w> {
                 store.publish_symbol(key, expr)
             }
         };
+        self.symbol_with_domain(existing, domain, label)
+    }
+
+    fn symbol_with_domain(
+        &self,
+        existing: Expr,
+        domain: Option<Expr>,
+        label: &str,
+    ) -> Result<Expr, Error> {
+        let store = self.store();
         let Node::Symbol { id, .. } = self.record_of(existing)?.node else {
             return Err(internal("symbol table entry is not a symbol"));
         };

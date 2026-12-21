@@ -6,6 +6,11 @@ use verin_execution::{Interrupt, Run};
 use super::Integer;
 
 mod base;
+mod toom;
+mod transform;
+
+const TOOM4_LIMBS: usize = 360;
+const ASYMMETRIC_LIMBS: usize = 135;
 
 // Five Toom evaluations pay for themselves only on sufficiently large,
 // reasonably balanced operands. Shorter products keep their old path.
@@ -34,107 +39,90 @@ fn multiply(a: &Integer, b: &Integer, run: &Run) -> Result<Integer, Interrupt> {
         return a.multiply(b, run);
     }
     let negative = a.is_negative() != b.is_negative();
-    // For a lopsided input, balanced blocks can each use Toom.
+    let square = std::ptr::eq(a, b);
+    let (big, small, short_value) = if aw >= bw {
+        (left, right, b)
+    } else {
+        (right, left, a)
+    };
+    let magnitude = if short < ASYMMETRIC_LIMBS {
+        small_product(big, small, square, run)?
+    } else {
+        wide_product(big, small, short_value, square, run)?
+    };
+    Ok(Integer::from_sign_magnitude(negative, magnitude))
+}
+
+fn small_product(a: &[u64], b: &[u64], square: bool, run: &Run) -> Result<Vec<u64>, Interrupt> {
+    if square {
+        base::square(a, run)
+    } else {
+        base::multiply(a, b, run)
+    }
+}
+
+#[inline(never)]
+fn wide_product(
+    big: &[u64],
+    small: &[u64],
+    short_value: &Integer,
+    square: bool,
+    run: &Run,
+) -> Result<Vec<u64>, Interrupt> {
+    let long = big.len();
+    let short = small.len();
+    if short >= 2800
+        && long <= short * 4 / 3
+        && let Some(layout @ (_, order)) = transform::layout(long, short)
+    {
+        // A power-of-two jump can almost double the cost. Stay with
+        // Toom until the larger transform is sufficiently occupied.
+        let minimum = match order {
+            ..=16_384 => 2800,
+            32_768 => 4650,
+            65_536 => 7550,
+            _ => order / 12,
+        };
+        if short >= minimum {
+            return transform::multiply(big, small, square, layout, run);
+        }
+    }
+    if short >= TOOM4_LIMBS {
+        let width = long.div_ceil(4);
+        if short > 3 * width {
+            return toom::four_by_four(big, small, width, square, run);
+        }
+    }
+    let n = long.div_ceil(3);
+    if long >= short * 7 / 4 && long <= short * 9 / 4 {
+        let width = long.div_ceil(4).max(short.div_ceil(2));
+        if long > 3 * width && short > width {
+            return toom::four_by_two(big, small, width, run);
+        }
+    } else if short >= 220 && short <= 2 * n && long < short * 7 / 4 {
+        return toom::three_by_two(big, small, n, run);
+    }
     if short >= TOOM_LIMBS && long / 2 >= short {
-        let (long, short) = if aw >= bw { (left, b) } else { (right, a) };
-        let mut out = vec![0; aw + bw];
-        let step = aw.min(bw);
-        for (i, piece) in long.chunks(step).enumerate() {
+        // For a lopsided input, full-size blocks use balanced products.
+        let mut out = vec![0; long + short];
+        for (i, piece) in big.chunks(short).enumerate() {
             run.check()?;
             let p = multiply(
                 &Integer::from_sign_and_limbs(false, piece.to_vec()),
-                short,
+                short_value,
                 run,
             )?;
-            base::add_at(&mut out, i * step, &p.magnitude_limbs());
+            let mut word = [0];
+            base::add_at(&mut out, i * short, p.words(&mut word));
         }
-        return Ok(Integer::from_sign_and_limbs(negative, out));
+        return Ok(out);
     }
-    let n = long.div_ceil(3);
-    if short < TOOM_LIMBS || short <= 2 * n {
-        let magnitude = if std::ptr::eq(a, b) {
-            base::square(left, run)?
-        } else {
-            base::multiply(left, right, run)?
-        };
-        return Ok(Integer::from_sign_magnitude(negative, magnitude));
+    if short >= TOOM_LIMBS && short > 2 * n {
+        return toom::three_by_three(big, small, n, square, run);
     }
-    run.check()?;
-    let parts = |x: &Integer| {
-        let limbs = x.magnitude_limbs();
-        [
-            Integer::from_sign_and_limbs(false, limbs[..n].to_vec()),
-            Integer::from_sign_and_limbs(false, limbs[n..2 * n].to_vec()),
-            Integer::from_sign_and_limbs(false, limbs[2 * n..].to_vec()),
-        ]
-    };
-    let [a0, a1, a2] = parts(a);
-    let square = std::ptr::eq(a, b);
-    let right_parts = (!square).then(|| parts(b));
-    let (b0, b1, b2) = match &right_parts {
-        Some([b0, b1, b2]) => (b0, b1, b2),
-        None => (&a0, &a1, &a2),
-    };
-    let a02 = a0.add(&a2);
-    let b02 = (!square).then(|| b0.add(b2));
-
-    // Regard each magnitude as a quadratic in B=2^(64n). Its product
-    // has five coefficients, recovered exactly by interpolation at
-    // 0, 1, -1, 2 and infinity.
-    let c0 = multiply(&a0, b0, run)?;
-    let c4 = multiply(&a2, b2, run)?;
-    let ap = a02.add(&a1);
-    let am = a02.subtract(&a1);
-    let at = a0.add(&a1.shift_left(1)).add(&a2.shift_left(2));
-    let (plus, minus, twice) = if let Some(b02) = b02 {
-        (
-            multiply(&ap, &b02.add(b1), run)?,
-            multiply(&am, &b02.subtract(b1), run)?,
-            multiply(&at, &b0.add(&b1.shift_left(1)).add(&b2.shift_left(2)), run)?,
-        )
-    } else {
-        (
-            multiply(&ap, &ap, run)?,
-            multiply(&am, &am, run)?,
-            multiply(&at, &at, run)?,
-        )
-    };
-    let c2 = shr(&plus.add(&minus), 1).subtract(&c0).subtract(&c4);
-    let odd = shr(&plus.subtract(&minus), 1);
-    let at_two = shr(
-        &twice
-            .subtract(&c0)
-            .subtract(&c2.shift_left(2))
-            .subtract(&c4.shift_left(4)),
-        1,
-    );
-    // odd = c1 + c3 and at_two = c1 + 4*c3, so the division is exact.
-    let c3 = divide_by_three(&at_two.subtract(&odd));
-    let c1 = odd.subtract(&c3);
-    let mut result = vec![0; aw + bw];
-    for (i, digit) in [c0, c1, c2, c3, c4].into_iter().enumerate() {
-        // Each partial sum is no greater than the final product.
-        base::add_at(&mut result, i * n, &digit.magnitude_limbs());
-    }
-    Ok(Integer::from_sign_and_limbs(negative, result))
+    small_product(big, small, square, run)
 }
 
 fn shr(x: &Integer, bits: u64) -> Integer {
     x.shift_right_toward_zero(bits)
-}
-
-fn divide_by_three(x: &Integer) -> Integer {
-    debug_assert!(!x.is_negative());
-    let mut word = [0];
-    let mut words = x.words(&mut word).to_vec();
-    let mut carry = 0u64;
-    for limb in words.iter_mut().rev() {
-        // 2^32 ≡ 1 (mod 3). Both carry-extended half-limbs fit in u64.
-        let hi = (carry << 32) | (*limb >> 32);
-        let lo = ((hi % 3) << 32) | u64::from(*limb as u32);
-        *limb = ((hi / 3) << 32) | (lo / 3);
-        carry = lo % 3;
-    }
-    debug_assert_eq!(carry, 0);
-    Integer::from_sign_and_limbs(false, words)
 }

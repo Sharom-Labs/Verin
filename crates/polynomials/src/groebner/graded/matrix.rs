@@ -3,6 +3,7 @@
 mod exact;
 
 use std::collections::HashMap;
+use std::ops::Range;
 
 use crate::PolynomialError;
 
@@ -13,14 +14,16 @@ use crate::groebner::pairs::Pair;
 use crate::groebner::reduction::{Divisors, Element};
 use crate::groebner::sparse::{Sparse, quotient_into};
 
-const MAX_COLUMNS: usize = 80_000;
-const MAX_ENTRIES: usize = 2_000_000;
-const MAX_BATCH: usize = 128;
+// Working-set targets, not eligibility limits. A single pair is always
+// allowed to finish under the caller's Run even if its closure is large.
+const BATCH_COLUMNS: usize = 80_000;
+const BATCH_ENTRIES: usize = 3_500_000;
+const MAX_BATCH: usize = 256;
 
-type Row = Vec<(usize, u64)>;
+type Row = Vec<(u32, u32)>;
 
 /// Consume up to one batch of pairs at the current minimum degree.
-pub(super) fn take_batch(pairs: &mut Vec<Pair>) -> Vec<Pair> {
+fn take_batch(pairs: &mut Vec<Pair>) -> Vec<Pair> {
     let degree = pairs
         .iter()
         .map(|pair| pair.lcm[0])
@@ -66,7 +69,7 @@ impl Support {
     }
 
     fn too_large(&self) -> bool {
-        self.entries > MAX_ENTRIES || self.columns.len() > MAX_COLUMNS
+        self.entries > BATCH_ENTRIES || self.columns.len() > BATCH_COLUMNS
     }
 }
 
@@ -81,6 +84,7 @@ pub(super) fn prepare<R: Coefficients>(
     if !layout.degree_fits(pairs[0].lcm[0]) {
         return Ok(None);
     }
+    let split_allowed = pairs.len() > 1;
     let mut support = Support {
         index: HashMap::new(),
         columns: Vec::new(),
@@ -106,7 +110,7 @@ pub(super) fn prepare<R: Coefficients>(
         let b = shifted(pair.second, &pair.lcm, &mut quotient);
         support.add(&a, keys);
         support.add(&b, keys);
-        if support.too_large() {
+        if split_allowed && support.too_large() {
             return Ok(None);
         }
         targets.push((a, b));
@@ -122,48 +126,92 @@ pub(super) fn prepare<R: Coefficients>(
         if let Some(found) = divisors.find(ring, &decoded, 0, 0) {
             let row = shifted(divisors.list[found].element, &decoded, &mut quotient);
             support.add(&row, keys);
-            if support.too_large() {
+            if split_allowed && support.too_large() {
                 return Ok(None);
             }
             support.reducers.push(row);
         }
         i += 1;
     }
+    if u32::try_from(support.columns.len()).is_err() {
+        return Ok(None);
+    }
     support.columns.sort_unstable_by(|a, b| b.cmp(a));
     for (index, &column) in support.columns.iter().enumerate() {
         *support.index.get_mut(&column).expect("known column") = index;
     }
-    let place = |row: Shifted| Placed {
-        element: row.element,
-        columns: keys[row.element]
-            .iter()
-            .map(|&key| support.index[&(key + row.shift)] as u32)
-            .collect(),
+    // A contiguous slab replaces one allocation per shifted row. The
+    // temporary hash table is dropped before numerical elimination.
+    let mut positions = Vec::new();
+    if positions.try_reserve_exact(support.entries).is_err() {
+        return Ok(None);
+    }
+    let mut place = |row: Shifted| {
+        let begin = positions.len();
+        positions.extend(
+            keys[row.element]
+                .iter()
+                .map(|&key| support.index[&(key + row.shift)] as u32),
+        );
+        Placed {
+            element: row.element,
+            positions: begin..positions.len(),
+        }
     };
-    let reducers = support.reducers.into_iter().map(place).collect();
+    let reducers = support.reducers.into_iter().map(&mut place).collect();
     let targets = targets
         .into_iter()
         .map(|(a, b)| (place(a), place(b)))
         .collect();
     Ok(Some(Plan {
         columns: support.columns,
+        positions,
         reducers,
         targets,
         entries: support.entries,
     }))
 }
 
+/// Retry a large symbolic closure with fewer target pairs instead of
+/// abandoning the modular image. Put the deferred pairs back before the
+/// basis update so the ordinary pair criteria still see them.
+pub(super) fn prepare_batch<R: Coefficients>(
+    ring: &R,
+    layout: Layout,
+    width: usize,
+    divisors: &Divisors<'_, R::Value>,
+    keys: &[Vec<u64>],
+    pairs: &mut Vec<Pair>,
+) -> Result<(Vec<Pair>, Option<Plan>), PolynomialError> {
+    let mut batch = take_batch(pairs);
+    if !layout.degree_fits(batch[0].lcm[0]) {
+        return Ok((batch, None));
+    }
+    loop {
+        if let Some(plan) = prepare(ring, layout, width, divisors, keys, &batch)? {
+            return Ok((batch, Some(plan)));
+        }
+        if batch.len() == 1 {
+            // An indivisible closure cannot be represented by this kernel.
+            return Ok((batch, None));
+        }
+        let half = batch.len() / 2;
+        pairs.splice(..0, batch.drain(half..));
+    }
+}
+
 struct Placed {
     element: usize,
-    columns: Vec<u32>,
+    positions: Range<usize>,
 }
 
 impl Placed {
     fn values<'a>(
         &'a self,
+        plan: &'a Plan,
         elements: &'a [Element<u64>],
     ) -> impl Iterator<Item = (usize, u64)> + 'a {
-        self.columns
+        plan.row(self)
             .iter()
             .zip(&elements[self.element].polynomial.coefficients)
             .map(|(&i, &c)| (i as usize, c))
@@ -172,6 +220,7 @@ impl Placed {
 
 pub(super) struct Plan {
     columns: Vec<u64>,
+    positions: Vec<u32>,
     reducers: Vec<Placed>,
     targets: Vec<(Placed, Placed)>,
     pub(super) entries: usize,
@@ -183,6 +232,10 @@ enum Pivot<'a> {
 }
 
 impl Plan {
+    fn row(&self, placed: &Placed) -> &[u32] {
+        &self.positions[placed.positions.clone()]
+    }
+
     pub(super) fn keep_targets(&mut self, emitted: &[usize]) {
         let mut i = 0;
         let mut used = emitted.iter().copied().peekable();
@@ -207,69 +260,93 @@ impl Plan {
         let n = self.columns.len();
         let mut echelon: Vec<Option<Pivot<'_>>> = (0..n).map(|_| None).collect();
         for row in &self.reducers {
-            echelon[row.columns[0] as usize] = Some(Pivot::Old(row));
+            echelon[self.row(row)[0] as usize] = Some(Pivot::Old(row));
         }
         let field = Field::new(ring.modulus);
         let mut scratch = vec![0; n];
         let mut result = Vec::new();
         let mut decoded = vec![0; width];
+        let mut free = Vec::new();
         for (target, (a, b)) in self.targets.iter().enumerate() {
             ring.run().check()?;
-            scratch.fill(0);
-            for (index, value) in a.values(elements) {
+            // The leading columns cancel. Only scan the span reached by
+            // the remaining input columns and by pivots actually used.
+            for (index, value) in a.values(self, elements).skip(1) {
                 scratch[index] = value;
             }
-            for (index, value) in b.values(elements) {
+            for (index, value) in b.values(self, elements).skip(1) {
                 scratch[index] += field.p - value;
             }
-            let mut free = Vec::new();
-            for index in 0..n {
-                let value = field.reduce(scratch[index]);
-                if value == 0 {
-                    continue;
-                }
-                if let Some(pivot) = &echelon[index] {
-                    let factor = field.p - value;
-                    let mut update = |column: usize, entry: u64| {
-                        let slot = &mut scratch[column];
-                        *slot += entry * factor;
-                        if *slot >= 1 << 63 {
-                            *slot = field.reduce(*slot);
-                        }
-                    };
-                    match pivot {
-                        Pivot::Old(row) => {
-                            for (c, v) in row.values(elements).skip(1) {
-                                update(c, v);
+            let mut index = self.row(a)[0] as usize + 1;
+            let mut end =
+                1 + *self.row(a).last().unwrap().max(self.row(b).last().unwrap()) as usize;
+            while index < end {
+                // Pivots have strictly lower tails. Consuming a slot clears
+                // it permanently for this target, eliminating a full clear.
+                let raw = std::mem::take(&mut scratch[index]);
+                if raw != 0 {
+                    let value = field.reduce(raw);
+                    if value != 0 {
+                        if let Some(pivot) = &echelon[index] {
+                            let factor = field.p - value;
+                            match pivot {
+                                Pivot::Old(row) => {
+                                    end = end.max(*self.row(row).last().unwrap() as usize + 1);
+                                    for (column, entry) in row.values(self, elements).skip(1) {
+                                        scatter(&mut scratch, &field, factor, column, entry);
+                                    }
+                                }
+                                Pivot::New(row) => {
+                                    if let Some(&(last, _)) = row.last() {
+                                        end = end.max(last as usize + 1);
+                                    }
+                                    for &(column, entry) in row {
+                                        scatter(
+                                            &mut scratch,
+                                            &field,
+                                            factor,
+                                            column as usize,
+                                            u64::from(entry),
+                                        );
+                                    }
+                                }
                             }
-                        }
-                        Pivot::New(row) => {
-                            for &(c, v) in row {
-                                update(c, v);
-                            }
+                        } else {
+                            free.push((index as u32, value as u32));
                         }
                     }
-                } else {
-                    free.push((index, value));
+                }
+                index += 1;
+                if index.is_multiple_of(4096) {
+                    ring.run().check()?;
                 }
             }
             if let Some(&(lead, value)) = free.first() {
                 let inverse = ring
                     .modulus
-                    .inverse(value)
+                    .inverse(u64::from(value))
                     .ok_or(PolynomialError::NotInvertible)?;
                 let mut polynomial = Sparse::with_capacity(width, free.len());
                 for (column, value) in &mut free {
-                    *value = field.reduce(*value * inverse);
-                    layout.unpack(self.columns[*column], &mut decoded);
-                    polynomial.push(&decoded, *value);
+                    *value = field.reduce(u64::from(*value) * inverse) as u32;
+                    layout.unpack(self.columns[*column as usize], &mut decoded);
+                    polynomial.push(&decoded, u64::from(*value));
                 }
                 free.remove(0);
-                echelon[lead] = Some(Pivot::New(free));
+                echelon[lead as usize] = Some(Pivot::New(std::mem::take(&mut free)));
                 result.push(plain(polynomial));
                 emitted.push(target);
             }
         }
         Ok(result)
+    }
+}
+
+#[inline]
+fn scatter(scratch: &mut [u64], field: &Field, factor: u64, column: usize, entry: u64) {
+    let slot = &mut scratch[column];
+    *slot += entry * factor;
+    if *slot >= 1 << 63 {
+        *slot = field.reduce(*slot);
     }
 }

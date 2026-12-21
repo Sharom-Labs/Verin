@@ -4,6 +4,7 @@
 
 mod arena;
 mod intern;
+mod symbol_index;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU8, AtomicU32, AtomicU64, Ordering};
@@ -59,7 +60,7 @@ pub(crate) const SETTLED: u8 = 1;
 pub(crate) const QUIET: u8 = 2;
 
 /// What identifies a symbol in a workspace.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum SymbolKey {
     Named {
         name: String,
@@ -328,6 +329,10 @@ impl Store {
         self.symbols.get(id.0)
     }
 
+    pub(crate) fn find_plain_symbol(&self, name: &str) -> Option<Expr> {
+        symbol_index::find_plain(&lock(&self.symbol_index), name)
+    }
+
     pub(crate) fn find_symbol(&self, key: &SymbolKey) -> Option<Expr> {
         lock(&self.symbol_index).get(key).copied()
     }
@@ -353,13 +358,16 @@ impl Store {
     pub(crate) fn publish_symbol(&self, key: SymbolKey, expr: Expr) -> Expr {
         let bytes = symbol_key_bytes(&key) + TABLE_ENTRY_BYTES;
         let mut index = lock(&self.symbol_index);
-        if let Some(existing) = index.get(&key) {
-            return *existing;
+        use std::collections::hash_map::Entry;
+        match index.entry(key) {
+            Entry::Occupied(entry) => *entry.get(),
+            Entry::Vacant(entry) => {
+                entry.insert(expr);
+                drop(index);
+                self.account(bytes);
+                expr
+            }
         }
-        index.insert(key, expr);
-        drop(index);
-        self.account(bytes);
-        expr
     }
 
     // Pending values.
@@ -374,14 +382,16 @@ impl Store {
     pub(crate) fn pending_value(
         &self,
         key: u128,
-        spec: PendingSpec,
+        spec: impl FnOnce() -> PendingSpec,
         stop: Option<&'static str>,
-        create: impl FnOnce(PendingId) -> Result<Expr, Error>,
+        create: impl FnOnce(PendingId, Facts) -> Result<Expr, Error>,
     ) -> Result<Expr, Error> {
         let mut index = lock(&self.pending_index);
         if let Some(existing) = index.get(&key) {
             return Ok(*existing);
         }
+        let spec = spec();
+        let facts = spec.facts.clone();
         let bytes = facts_heap_bytes(&spec.facts)
             + spec.arguments.len() as u64 * std::mem::size_of::<crate::Value>() as u64
             + TABLE_ENTRY_BYTES
@@ -406,7 +416,7 @@ impl Store {
             .push(entry)
             .map_err(|ArenaFull| full("pending values"))?;
         self.account(bytes + chunk_bytes);
-        let expr = create(PendingId(slot))?;
+        let expr = create(PendingId(slot), facts)?;
         index.insert(key, expr);
         Ok(expr)
     }

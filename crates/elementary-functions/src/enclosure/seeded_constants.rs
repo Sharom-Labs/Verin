@@ -167,10 +167,23 @@ fn at_scale(value: &Words, scale: u64, run: &Run) -> Result<Integer> {
         ));
     }
     let limbs = (scale + 2).div_ceil(64) as usize;
-    Ok(Integer::from_sign_and_limbs(
-        false,
-        (0..limbs).map(word).collect(),
-    ))
+    let selected = &words[..limbs];
+    let shifted = if low == 0 {
+        selected.to_vec()
+    } else {
+        // All but the last shift have two source limbs. Handle the
+        // zero extension at the top once, not for each output limb.
+        let mut shifted = Vec::with_capacity(limbs);
+        shifted.extend(
+            selected[..limbs - 1]
+                .iter()
+                .zip(&selected[1..])
+                .map(|(a, b)| (a >> low) | (b << (64 - low))),
+        );
+        shifted.push(word(limbs - 1));
+        shifted
+    };
+    Ok(Integer::from_sign_and_limbs(false, shifted))
 }
 
 pub(super) fn pi(scale: u64, run: &Run) -> Result<Integer> {

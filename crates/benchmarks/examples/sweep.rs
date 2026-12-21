@@ -13,7 +13,9 @@
 //! exactly to make a fingerprint for comparison when the full result is too
 //! long. Prints one JSON
 //! object: instructions and wall nanoseconds per repeat, the result in code
-//! form (unless `"print": false`), and the fingerprint.
+//! form (unless `"print": false`), and the fingerprint. On macOS the
+//! executable is paged in before measurement, even for cold operations.
+//! `VERIN_SWEEP_SKIP_PRELOAD=1` also counts cold executable page faults.
 
 use std::cell::RefCell;
 
@@ -651,6 +653,9 @@ fn program(session: &Session<'_, '_>) -> Result<String, Error> {
 
 fn main() {
     let path = std::env::args().nth(1).expect("usage: sweep REQUEST.json");
+    if std::env::var_os("VERIN_SWEEP_SKIP_PRELOAD").is_none() {
+        verin_test_counters::load_executable_pages();
+    }
     let content = std::fs::read_to_string(&path).expect("cannot read the request");
     let request: Value = serde_json::from_str(&content).expect("the request is not JSON");
     let floor: Vec<Option<u64>> = (0..3)

@@ -109,7 +109,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn integrate(&self, expression: Expr, variable: Expr, options: IntegrateOptions) -> Result<Expr, Error> {
         let IntegrateOptions { method, over, budget } = options;
-        lazy_call(self.ctx, &INTEGRATE, vec![
+        lazy_call(self.ctx, &INTEGRATE, &[
             Value::Expr(expression),
             Value::Expr(variable),
             Value::Text(method.name().to_owned()),

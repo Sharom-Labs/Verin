@@ -723,7 +723,7 @@ pub trait LinearAlgebraOperations {
 macro_rules! methods { () => {
     fn exp(&self, expression: Expr, options: ExpOptions) -> Result<Expr, Error> {
         let ExpOptions { budget } = options;
-        lazy_call(self, &EXP, vec![Value::Expr(expression)], budget)
+        lazy_call(self, &EXP, &[Value::Expr(expression)], budget)
     }
 
     fn matrix(&self, rows: impl crate::MatrixInput, options: MatrixOptions) -> Result<Expr, Error> {
@@ -798,12 +798,12 @@ macro_rules! methods { () => {
 
     fn determinant(&self, matrix: Expr, options: DeterminantOptions) -> Result<Expr, Error> {
         let DeterminantOptions { budget } = options;
-        lazy_call(self, &DETERMINANT, vec![Value::Expr(matrix)], budget)
+        lazy_call(self, &DETERMINANT, &[Value::Expr(matrix)], budget)
     }
 
     fn inverse(&self, matrix: Expr, options: InverseOptions) -> Result<Expr, Error> {
         let InverseOptions { budget } = options;
-        lazy_call(self, &INVERSE, vec![Value::Expr(matrix)], budget)
+        lazy_call(self, &INVERSE, &[Value::Expr(matrix)], budget)
     }
 
     fn linear_solve(&self, matrix: Expr, right_side: Expr, options: LinearSolveOptions) -> Result<Expr, Error> {
@@ -850,7 +850,7 @@ macro_rules! methods { () => {
 
     fn matrix_power(&self, matrix: Expr, exponent: &Integer, options: MatrixPowerOptions) -> Result<Expr, Error> {
         let MatrixPowerOptions { budget } = options;
-        lazy_call(self, &MATRIX_POWER, vec![
+        lazy_call(self, &MATRIX_POWER, &[
             Value::Expr(matrix),
             Value::Integer(exponent.clone()),
         ], budget)
@@ -886,12 +886,12 @@ macro_rules! methods { () => {
 
     fn cofactor_matrix(&self, matrix: Expr, options: CofactorMatrixOptions) -> Result<Expr, Error> {
         let CofactorMatrixOptions { budget } = options;
-        lazy_call(self, &COFACTOR_MATRIX, vec![Value::Expr(matrix)], budget)
+        lazy_call(self, &COFACTOR_MATRIX, &[Value::Expr(matrix)], budget)
     }
 
     fn adjugate(&self, matrix: Expr, options: AdjugateOptions) -> Result<Expr, Error> {
         let AdjugateOptions { budget } = options;
-        lazy_call(self, &ADJUGATE, vec![Value::Expr(matrix)], budget)
+        lazy_call(self, &ADJUGATE, &[Value::Expr(matrix)], budget)
     }
 
     fn is_nilpotent(&self, matrix: Expr, options: IsNilpotentOptions) -> Result<Expr, Error> {
@@ -910,7 +910,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn exp(&self, expression: Expr, options: ExpOptions) -> Result<Expr, Error> {
         let ExpOptions { budget } = options;
-        lazy_call(self.ctx, &EXP, vec![Value::Expr(expression)], budget)
+        lazy_call(self.ctx, &EXP, &[Value::Expr(expression)], budget)
     }
 
     /// Like [`LinearAlgebraOperations::determinant`], but returns a pending value that is computed when observed.
@@ -918,7 +918,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn determinant(&self, matrix: Expr, options: DeterminantOptions) -> Result<Expr, Error> {
         let DeterminantOptions { budget } = options;
-        lazy_call(self.ctx, &DETERMINANT, vec![Value::Expr(matrix)], budget)
+        lazy_call(self.ctx, &DETERMINANT, &[Value::Expr(matrix)], budget)
     }
 
     /// Like [`LinearAlgebraOperations::inverse`], but returns a pending value that is computed when observed.
@@ -926,7 +926,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn inverse(&self, matrix: Expr, options: InverseOptions) -> Result<Expr, Error> {
         let InverseOptions { budget } = options;
-        lazy_call(self.ctx, &INVERSE, vec![Value::Expr(matrix)], budget)
+        lazy_call(self.ctx, &INVERSE, &[Value::Expr(matrix)], budget)
     }
 
     /// Like [`LinearAlgebraOperations::linear_solve`], but returns a pending value that is computed when observed.
@@ -934,7 +934,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn linear_solve(&self, matrix: Expr, right_side: Expr, options: LinearSolveOptions) -> Result<Expr, Error> {
         let LinearSolveOptions { budget } = options;
-        lazy_call(self.ctx, &LINEAR_SOLVE, vec![
+        lazy_call(self.ctx, &LINEAR_SOLVE, &[
             Value::Expr(matrix),
             Value::Expr(right_side),
         ], budget)
@@ -945,7 +945,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn row_reduce(&self, matrix: Expr, options: RowReduceOptions) -> Result<Expr, Error> {
         let RowReduceOptions { budget } = options;
-        lazy_call(self.ctx, &ROW_REDUCE, vec![Value::Expr(matrix)], budget)
+        lazy_call(self.ctx, &ROW_REDUCE, &[Value::Expr(matrix)], budget)
     }
 
     /// Like [`LinearAlgebraOperations::characteristic_polynomial`], but returns a pending value that is computed when observed.
@@ -953,7 +953,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn characteristic_polynomial(&self, matrix: Expr, variable: Expr, options: CharacteristicPolynomialOptions) -> Result<Expr, Error> {
         let CharacteristicPolynomialOptions { budget } = options;
-        lazy_call(self.ctx, &CHARACTERISTIC_POLYNOMIAL, vec![
+        lazy_call(self.ctx, &CHARACTERISTIC_POLYNOMIAL, &[
             Value::Expr(matrix),
             Value::Expr(variable),
         ], budget)
@@ -964,7 +964,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn matrix_power(&self, matrix: Expr, exponent: &Integer, options: MatrixPowerOptions) -> Result<Expr, Error> {
         let MatrixPowerOptions { budget } = options;
-        lazy_call(self.ctx, &MATRIX_POWER, vec![
+        lazy_call(self.ctx, &MATRIX_POWER, &[
             Value::Expr(matrix),
             Value::Integer(exponent.clone()),
         ], budget)
@@ -975,7 +975,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn echelon_form(&self, matrix: Expr, options: EchelonFormOptions) -> Result<Expr, Error> {
         let EchelonFormOptions { budget } = options;
-        lazy_call(self.ctx, &ECHELON_FORM, vec![Value::Expr(matrix)], budget)
+        lazy_call(self.ctx, &ECHELON_FORM, &[Value::Expr(matrix)], budget)
     }
 
     /// Like [`LinearAlgebraOperations::cofactor_matrix`], but returns a pending value that is computed when observed.
@@ -983,7 +983,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn cofactor_matrix(&self, matrix: Expr, options: CofactorMatrixOptions) -> Result<Expr, Error> {
         let CofactorMatrixOptions { budget } = options;
-        lazy_call(self.ctx, &COFACTOR_MATRIX, vec![Value::Expr(matrix)], budget)
+        lazy_call(self.ctx, &COFACTOR_MATRIX, &[Value::Expr(matrix)], budget)
     }
 
     /// Like [`LinearAlgebraOperations::adjugate`], but returns a pending value that is computed when observed.
@@ -991,6 +991,6 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn adjugate(&self, matrix: Expr, options: AdjugateOptions) -> Result<Expr, Error> {
         let AdjugateOptions { budget } = options;
-        lazy_call(self.ctx, &ADJUGATE, vec![Value::Expr(matrix)], budget)
+        lazy_call(self.ctx, &ADJUGATE, &[Value::Expr(matrix)], budget)
     }
 }

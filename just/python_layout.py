@@ -142,7 +142,7 @@ def main():
     if out.exists():
         parser.error("choose a new output directory")
     out.mkdir(parents=True)
-    env = {**os.environ, "VIRTUAL_ENV": str(VENV), "VERIN_SOURCE_STAMP": source_stamp()}
+    env = {**os.environ, "VIRTUAL_ENV": str(VENV), "VERIN_PYTHON_SOURCE_STAMP": source_stamp()}
     control = build(maturin, python, out / "ordinary", env)
     order = out / "order.txt"
     count = order_symbols(control, samples(python, control, out, env), order)

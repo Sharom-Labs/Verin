@@ -4,7 +4,7 @@ use verin_execution::{Interrupt, Run};
 
 use crate::magnitude::{add, compare, subtract, trim, zeroed};
 
-const KARATSUBA: usize = 28;
+const KARATSUBA: usize = 64;
 
 fn significant(mut a: &[u64]) -> &[u64] {
     while let Some((0, rest)) = a.split_last() {
@@ -32,13 +32,26 @@ pub(super) fn add_at(out: &mut [u64], offset: usize, addend: &[u64]) {
     debug_assert_eq!(carry, 0);
 }
 
+#[inline(always)]
+fn accumulate(out: &mut u64, word: u64, factor: u128, carry: u128) -> u128 {
+    let product = u128::from(word) * factor + u128::from(*out) + carry;
+    *out = product as u64;
+    product >> 64
+}
+
 fn row(dst: &mut [u64], a: &[u64], factor: u64) -> u64 {
     let factor = u128::from(factor);
     let mut carry = 0;
-    for (dst, &x) in dst.iter_mut().zip(a) {
-        let product = u128::from(x) * factor + u128::from(*dst) + carry;
-        *dst = product as u64;
-        carry = product >> 64;
+    let (dst, tail_dst) = dst.as_chunks_mut::<4>();
+    let (a, tail_a) = a.as_chunks::<4>();
+    for ([d0, d1, d2, d3], &[a0, a1, a2, a3]) in dst.iter_mut().zip(a) {
+        carry = accumulate(d0, a0, factor, carry);
+        carry = accumulate(d1, a1, factor, carry);
+        carry = accumulate(d2, a2, factor, carry);
+        carry = accumulate(d3, a3, factor, carry);
+    }
+    for (dst, &x) in tail_dst.iter_mut().zip(tail_a) {
+        carry = accumulate(dst, x, factor, carry);
     }
     carry as u64
 }

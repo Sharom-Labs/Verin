@@ -68,7 +68,7 @@ fn lazy_forms_are_methods_on_lazy() {
     ));
     assert!(
         simplification
-            .contains("lazy_call(self.ctx, &SIMPLIFY, vec![\n            Value::Expr(expression),")
+            .contains("lazy_call(self.ctx, &SIMPLIFY, &[\n            Value::Expr(expression),")
     );
     assert!(!rust(&declared(["to_text"]), "printing").contains("impl Lazy"));
 }
@@ -82,8 +82,7 @@ fn deferred_operations_return_pending_values_by_default() {
             .contains("fn sample_deferred(&self, condition: Expr, options: SampleDeferredOptions)")
     );
     assert!(
-        conditions
-            .contains("lazy_call(self, &SAMPLE_DEFERRED, vec![Value::Expr(condition)], budget)")
+        conditions.contains("lazy_call(self, &SAMPLE_DEFERRED, &[Value::Expr(condition)], budget)")
     );
     assert!(conditions.contains("Deferred: returns a pending value"));
 }

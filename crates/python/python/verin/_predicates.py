@@ -35,9 +35,35 @@ class _WithLazy:
     def __get__(self, instance, owner):
         if instance is None:
             return self
-        return _WithLazy(self._eager.__get__(instance, owner))._deferred(
-            self.lazy.__get__(instance, owner)
-        )
+        return _BoundWithLazy(self, instance)
 
     def __call__(self, *args, **kwargs):
         return self._eager(*args, **kwargs)
+
+
+class _BoundWithLazy:
+    """Bind only the branch that is used; metadata stays on the function."""
+
+    __slots__ = ("_operation", "_instance")
+
+    def __init__(self, operation, instance):
+        self._operation = operation
+        self._instance = instance
+
+    @property
+    def lazy(self):
+        return self._operation.lazy.__get__(self._instance)
+
+    @property
+    def __wrapped__(self):
+        return self._operation._eager.__get__(self._instance)
+
+    @property
+    def __doc__(self):
+        return self._operation.__doc__
+
+    def __getattr__(self, name):
+        return getattr(self.__wrapped__, name)
+
+    def __call__(self, *args, **kwargs):
+        return self._operation._eager(self._instance, *args, **kwargs)

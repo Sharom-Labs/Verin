@@ -353,3 +353,35 @@ fn high_order_quotients_multiply_back_to_the_numerator() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: checks every Taylor and Puiseux coefficient against the derivative"]
+fn dense_logarithms_keep_the_full_taylor_and_puiseux_jet() {
+    with_ctx(|ctx| {
+        let tangent = series(ctx, "-tan(x)", "0", "34", SeriesExpansionSide::Both)?;
+        for (input, cutoff, divisor) in [("log(cos(x))", "35", 1), ("log(cos(sqrt(x)))", "35/2", 2)]
+        {
+            let logarithm = series(ctx, input, "0", cutoff, SeriesExpansionSide::Right)?;
+            let constant = ctx.coefficient_of(logarithm, parse(ctx, "1"), Default::default())?;
+            assert_eq!(constant, parse(ctx, "0"));
+            for k in 1..=35 {
+                let coefficient = ctx.coefficient_of(
+                    logarithm,
+                    parse(ctx, &format!("x^({k}/{divisor})")),
+                    Default::default(),
+                )?;
+                let derivative = ctx.coefficient_of(
+                    tangent,
+                    parse(ctx, &format!("x^{}", k - 1)),
+                    Default::default(),
+                )?;
+                // Differentiate in the uniformizing variable (x or sqrt(x)).
+                assert_eq!(
+                    ctx.multiply(parse(ctx, &k.to_string()), coefficient)?,
+                    derivative
+                );
+            }
+        }
+        Ok(())
+    });
+}

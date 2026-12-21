@@ -5,6 +5,7 @@ mod factor;
 mod gaussian;
 mod gcd;
 mod integer;
+mod linear_division;
 mod modular;
 mod monomial;
 mod packed;

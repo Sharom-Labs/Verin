@@ -386,3 +386,61 @@ fn symmetric_matrix_eigenvalues_enclose_the_cubic_roots() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: refine clustered double eigenvalues from a rational matrix"]
+fn clustered_matrix_eigenvalues_keep_their_algebraic_multiplicities() {
+    with_ctx(|ctx| {
+        let run = ctx.run();
+        let x = ctx.symbol("x", SymbolOptions::default())?;
+        let unit = Integer::ONE.shift_left(270);
+        let epsilon = Rational::new(Integer::ONE, unit.clone(), run)?;
+        let center = Rational::ONE.negate();
+        let zero = ctx.integer(Integer::ZERO)?;
+        let middle = ctx.rational(center.clone())?;
+        let above = ctx.rational(center.add(&epsilon, run)?)?;
+        let below = ctx.rational(center.subtract(&epsilon, run)?)?;
+        let off = ctx.rational(epsilon)?;
+        // Two copies of -I + ε [[1,1],[1,-1]], with a singleton -1
+        // in between. Each 2x2 block has discriminant 8ε², not zero.
+        let matrix = ctx.matrix(
+            &[
+                vec![above, off, zero, zero, zero],
+                vec![off, below, zero, zero, zero],
+                vec![zero, zero, middle, zero, zero],
+                vec![zero, zero, zero, above, off],
+                vec![zero, zero, zero, off, below],
+            ],
+            MatrixOptions::default(),
+        )?;
+        let p = ctx.force(ctx.characteristic_polynomial(
+            matrix,
+            x,
+            CharacteristicPolynomialOptions::default(),
+        )?)?;
+        let roots = ctx.real_roots(p, x, RealRootsOptions::default())?;
+        assert_eq!(roots.len(), 5);
+        assert_eq!(roots[2], middle);
+        let two = Rational::from_integer(Integer::from_i64(2));
+        let unit = Rational::from_integer(unit);
+        let width = Rational::new(Integer::ONE, Integer::ONE.shift_left(635), run)?;
+        for (root, side) in roots.into_iter().zip([-1, -1, 0, 1, 1]) {
+            if side == 0 {
+                continue;
+            }
+            let (lo, hi) = eigenvalue_bounds(ctx, root)?;
+            assert!(lo < hi && hi.subtract(&lo, run)? <= width);
+            let scaled_lo = lo.subtract(&center, run)?.multiply(&unit, run)?;
+            let scaled_hi = hi.subtract(&center, run)?.multiply(&unit, run)?;
+            assert_eq!(scaled_lo.signum(), side);
+            assert_eq!(scaled_hi.signum(), side);
+            let (near, far) = if side < 0 {
+                (scaled_hi, scaled_lo)
+            } else {
+                (scaled_lo, scaled_hi)
+            };
+            assert!(near.multiply(&near, run)? < two && two < far.multiply(&far, run)?);
+        }
+        Ok(())
+    });
+}

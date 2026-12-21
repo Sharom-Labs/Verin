@@ -4,7 +4,8 @@ use verin_arithmetic::{ArithmeticError, ExactDivisor, Integer};
 use verin_execution::InterruptKind;
 
 use crate::support::{
-    CASES, Generator, MANY_CASES, expired_run, from_limbs, integer, parse, run, unexpired_run,
+    CASES, FEW_CASES, Generator, MANY_CASES, expired_run, from_limbs, integer, parse, run,
+    unexpired_run,
 };
 
 /// Floor division on `i128`, the reference.
@@ -90,6 +91,77 @@ fn small_operations_overflow_into_big() {
     let (quotient, remainder) = minimum.divide_floor(&integer(-1), &run).unwrap();
     assert_eq!(quotient, Integer::from_u64(1 << 63));
     assert_eq!(remainder, Integer::ZERO);
+}
+
+#[test]
+fn fused_integer_products_preserve_signed_sums() {
+    let run = run();
+    let mut generator = Generator::new(91);
+    for _ in 0..FEW_CASES {
+        let a = generator.integer(8);
+        let b = generator.integer(8);
+        let c = generator.integer(8);
+        let d = generator.integer(8);
+        let expected = a
+            .multiply(&b, &run)
+            .unwrap()
+            .add(&c.multiply(&d, &run).unwrap());
+        assert_eq!(a.try_sum_products(Some(&b), &c, &d), Some(expected));
+        let expected = a.add(&c.multiply(&d, &run).unwrap());
+        assert_eq!(a.try_sum_products(None, &c, &d), Some(expected));
+    }
+    let large = from_limbs(false, &[u64::MAX; 8]);
+    let next = large.add(&Integer::ONE);
+    // A difference of two wide products collapses to a signed unit:
+    // (a+1)(a-1) - a*a = -1.
+    assert_eq!(
+        next.try_sum_products(
+            Some(&large.subtract(&Integer::ONE)),
+            &large.negate(),
+            &large
+        ),
+        Some(integer(-1)),
+    );
+}
+
+#[test]
+fn fused_products_use_the_spare_word_for_carries_and_sign() {
+    let m = Integer::ONE.shift_left(23 * 64);
+    let n = Integer::ONE.shift_left(24 * 64);
+    let a = m.subtract(&Integer::ONE);
+    let b = n.subtract(&Integer::ONE);
+    // Both inputs have every magnitude word set. The exact sum needs
+    // one more word than either product, for either overall sign.
+    let twice_product = Integer::ONE
+        .shift_left(47 * 64)
+        .subtract(&m)
+        .subtract(&n)
+        .add(&Integer::ONE)
+        .shift_left(1);
+    for (a_signed, expected) in [
+        (a.clone(), twice_product.clone()),
+        (a.negate(), twice_product.negate()),
+    ] {
+        assert_eq!(
+            a_signed.try_sum_products(Some(&b), &a_signed, &b),
+            Some(expected)
+        );
+    }
+    // Opposite signs at the cap: full-width borrow to -1, and the reverse
+    // order gives +1. Equality must canonicalize to ordinary zero.
+    let prev = a.subtract(&Integer::ONE);
+    assert_eq!(
+        m.try_sum_products(Some(&prev), &a.negate(), &a),
+        Some(integer(-1))
+    );
+    assert_eq!(
+        a.try_sum_products(Some(&a), &m.negate(), &prev),
+        Some(Integer::ONE)
+    );
+    assert_eq!(
+        a.try_sum_products(Some(&b), &b.negate(), &a),
+        Some(Integer::ZERO)
+    );
 }
 
 #[test]
@@ -419,12 +491,19 @@ fn known_big_floor_division() {
 
 #[test]
 fn wide_products_match_reference_at_balanced_crossovers() {
-    check_wide_products(&[(32, 32), (63, 32), (64, 32), (160, 159), (161, 160)]);
+    check_wide_products(&[
+        (32, 32),
+        (63, 32),
+        (64, 32),
+        (160, 159),
+        (161, 160),
+        (369, 360),
+    ]);
 }
 
 #[test]
 fn wide_lopsided_products_match_reference_at_block_crossovers() {
-    check_wide_products(&[(237, 160), (238, 160), (319, 160), (320, 160)]);
+    check_wide_products(&[(237, 160), (238, 160), (319, 160), (320, 160), (354, 224)]);
 }
 
 fn check_wide_products(widths: &[(usize, usize)]) {
@@ -447,6 +526,38 @@ fn check_wide_products(widths: &[(usize, usize)]) {
             b.multiply(&b, &run).unwrap()
         );
     }
+}
+
+#[test]
+#[ignore = "slow: full exact products around the transform padding boundaries"]
+fn wide_transform_products_preserve_sign_and_carries() {
+    let run = run();
+    // Dense limbs maximize convolution coefficients. A non-full partner
+    // tests the last coefficient and the carry into the most significant limb.
+    for &(a, b) in &[
+        (2799, 2799),
+        (2800, 2800),
+        (3200, 3199),
+        (4650, 4651),
+        (24577, 24576),
+    ] {
+        let left = Integer::ONE.shift_left(64 * a).subtract(&Integer::ONE);
+        let right = Integer::ONE.shift_left(64 * b - 7).subtract(&integer(123));
+        let expected = right.shift_left(64 * a).subtract(&right);
+        assert_eq!(
+            left.multiply_wide(&right.negate(), &run).unwrap(),
+            expected.negate()
+        );
+        assert_eq!(
+            left.multiply_wide(&left, &run).unwrap(),
+            left.shift_left(64 * a).subtract(&left)
+        );
+    }
+    let left = Integer::ONE.shift_left(64 * 3000).subtract(&Integer::ONE);
+    assert!(matches!(
+        left.multiply_wide(&left, &expired_run()).unwrap_err().kind,
+        InterruptKind::TimeLimit { .. }
+    ));
 }
 
 #[test]
