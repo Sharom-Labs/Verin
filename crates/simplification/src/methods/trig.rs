@@ -46,6 +46,7 @@ fn squared_linear_waves(tools: &mut Tools<'_, '_>, node: Expr) -> Result<Option<
         return Ok(None);
     }
     let mut binomial = false;
+    let mut offset = false;
     for &term in terms {
         let mut square = term;
         if let Some(&[a, b]) = arguments_of(ctx, term, BuiltinFunction::Multiply.id())? {
@@ -66,6 +67,9 @@ fn squared_linear_waves(tools: &mut Tools<'_, '_>, node: Expr) -> Result<Option<
                 return Ok(None);
             }
             binomial = true;
+            for &part in parts {
+                offset |= crate::rewrite::is_number(ctx, part)?;
+            }
         }
     }
     if !binomial {
@@ -78,6 +82,11 @@ fn squared_linear_waves(tools: &mut Tools<'_, '_>, node: Expr) -> Result<Option<
         && verin_checking::exact_simplification(ctx, node, output)?
     {
         return tools.best(node, vec![Rewrite::new(output, &[])]);
+    }
+    // A homogeneous quadratic cannot reduce to a nonconstant affine
+    // expression; the cheap constant check already exhausted that case.
+    if !offset {
+        return Ok(None);
     }
     let expanded = match ctx.call_named("expand", &[Value::Expr(node)]) {
         Ok(Value::Expr(expanded)) => ctx.force(expanded)?,
