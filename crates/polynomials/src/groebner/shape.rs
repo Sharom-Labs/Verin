@@ -117,7 +117,19 @@ pub(super) fn basis(
     // The wide modular route uses the graded basis to certify the
     // derivative-weighted coordinates. The bivariate order conversion
     // supplies a swapped lexicographic basis instead.
-    let solutions = if width >= 5 && (32..=64).contains(&n) {
+    // Dimension alone overestimates the elimination work for sparse
+    // Krylov matrices: the exact solver skips zero elimination entries.
+    // Leave matrices averaging at most two entries per column on that
+    // path rather than paying for modular images and certification.
+    let solutions = if width >= 5
+        && (32..=64).contains(&n)
+        && powers[..n]
+            .iter()
+            .flat_map(|col| &col.numerators)
+            .filter(|value| !value.is_zero())
+            .nth(2 * n)
+            .is_some()
+    {
         modular::solve(&powers, &denominator, staircase, source, run)?
     } else {
         None

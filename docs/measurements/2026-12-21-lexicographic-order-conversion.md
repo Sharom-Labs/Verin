@@ -115,3 +115,38 @@ Unchanged-path checks also returned identical bases: cyclic lex at sizes
 208.387 → 210.676 ms and 2.573 → 2.563 B instructions for cyclic 6;
 and 46.660 → 46.635 ms and 690.762 → 677.934 M instructions for graded
 Katsura 6. This does not close the separate cyclic lex slope.
+
+## Sparse quotient recheck
+
+A quotient of dimension 32 can still have a sparse Krylov matrix. On the
+nonmonic triangular regression, the modular setup and certification were
+much more expensive than exact elimination, which skips zero elimination
+entries. Modular conversion now requires more than two nonzeros per
+coefficient column on average, in addition to the dimension and variable
+count checks. The sparse case keeps the existing exact solver.
+
+Against `f507eed6`, the nonmonic regression passed in both builds. Medians
+from 16 interleaved fresh test processes per build were:
+
+| Regular test metric | Control | Sparse-aware candidate |
+| --- | ---: | ---: |
+| Wall time | 0.285 ms | 0.295 ms |
+| Retired instructions | 3.278 M | 3.318 M |
+| Allocations | 998 | 999 |
+| Peak heap | 194,400 B | 194,400 B |
+
+The release Katsura recheck used six interleaved cold calls per build at
+each size, a five-second per-call cap, and the same two-thread budget.
+The exact bases agreed at all three sizes. Instruction counts subtract
+the measurement floor. These wall times describe this pair only; the
+release calls ran at background priority, unlike the earlier comparison.
+
+| Katsura lex size | Control wall | Sparse-aware wall | Control instructions | Sparse-aware instructions |
+| --- | ---: | ---: | ---: | ---: |
+| 4 | 4.081 ms | 3.990 ms | 14.771 M | 14.477 M |
+| 5 | 65.176 ms | 48.228 ms | 267.626 M | 149.098 M |
+| 6 | 2.723 s | 0.384 s | 9.928 B | 1.501 B |
+| Local log–log slope, 4–6 | 15.91 | 11.26 | 15.94 | 11.41 |
+
+The gate regression is back below 1 ms without losing the large-case
+instruction reduction: size 6 still retires 6.6× fewer instructions.
