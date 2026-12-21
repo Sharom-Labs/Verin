@@ -61,15 +61,17 @@ impl ModularPolynomial {
         run: &Run,
     ) -> Result<ModularPolynomial, PolynomialError> {
         self.check_modulus(other)?;
-        if self.coefficients().len().max(other.coefficients().len()) > fast::GCD_CUTOFF
-            && self.modulus.value() > 1
-            && verin_number_theory::is_prime_u64(self.modulus.value())
-        {
+        let length = self.coefficients().len().max(other.coefficients().len());
+        let modulus = self.modulus.value();
+        // In this range the table of inverses and delayed word updates are
+        // cheaper at small moduli than constructing half-GCD matrices.
+        if length <= 4096 && modulus < SMALL_INVERSES.len() as u64 {
+            return self.gcd_delayed(other, run);
+        }
+        if length > fast::GCD_CUTOFF && modulus > 1 && verin_number_theory::is_prime_u64(modulus) {
             return fast::gcd(self, other, run);
         }
-        if self.modulus.value() <= (1 << 26)
-            && self.coefficients().len().max(other.coefficients().len()) <= 4096
-        {
+        if modulus <= (1 << 26) && length <= 4096 {
             return self.gcd_delayed(other, run);
         }
         let mut larger = self.clone();
