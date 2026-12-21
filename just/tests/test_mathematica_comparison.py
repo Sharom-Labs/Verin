@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import bench_mathematica as bench
 from mathematica_checks import _solution_code
 from mathematica_inputs import Random, multiply
+from mathematica_kernel import Session
 from mathematica_local_data import encode
 from mathematica_report import ranked_gaps, report
 from mathematica_verin import to_wolfram
@@ -19,6 +20,17 @@ from mathematica_workload_run import _printed_tex, check_code
 
 
 class ComparisonTests(unittest.TestCase):
+    def test_kernel_exit_during_initialization_is_not_a_python_error(self):
+        from unittest.mock import Mock
+
+        process = Mock(stdout=iter(()))
+        with patch('mathematica_kernel.subprocess.Popen', return_value=process), \
+             patch('mathematica_kernel.kernel_command', return_value=['test-kernel']), \
+             patch('mathematica_kernel.wait_until_quiet'):
+            with Session() as session:
+                self.assertEqual(session.run('1 + 1', 1), [{'error': 'kernel exited'}])
+        process.wait.assert_called_once()
+
     def test_dense_workload_inputs_preserve_signed_convolution(self):
         rng = Random(88)
         for sizes in [(64, 64), (65, 129), (257, 197)]:

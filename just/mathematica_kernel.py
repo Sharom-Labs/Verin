@@ -197,13 +197,16 @@ class Session:
             lines.put(None)
 
         threading.Thread(target=pump, args=(self.process.stdout, self.lines), daemon=True).start()
-        self.run(" ".join(line.strip() for line in PRELUDE.splitlines() if line.strip()), 900)
+        prelude = " ".join(line.strip() for line in PRELUDE.splitlines() if line.strip())
+        return self._exchange(prelude, 900)
 
     def run(self, code: str, timeout: float) -> list[dict]:
         wait_until_quiet()
         if self.process is None or self.process.poll() is not None:
             self.close()
-            self._start()
+            startup = self._start()
+            if self.process is None:
+                return startup or [{"error": "kernel exited during initialization"}]
         # The interactive line reader is not intended for size-sweep results
         # or local fixture translations of hundreds of kilobytes.
         if len(code) >= 65536:
@@ -219,8 +222,12 @@ class Session:
     def _exchange(self, line: str, timeout: float) -> list[dict]:
         import queue
 
-        self.process.stdin.write(f"({line}); WriteString[\"stdout\", \"\\n@@DONE\\n\"];\n")
-        self.process.stdin.flush()
+        try:
+            self.process.stdin.write(f"({line}); WriteString[\"stdout\", \"\\n@@DONE\\n\"];\n")
+            self.process.stdin.flush()
+        except BrokenPipeError:
+            self.close()
+            return [{"error": "kernel exited"}]
         rows, deadline = [], time.monotonic() + timeout
         while True:
             try:
