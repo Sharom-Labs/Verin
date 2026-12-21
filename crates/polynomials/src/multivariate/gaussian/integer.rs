@@ -45,6 +45,18 @@ impl GaussianInteger {
         Ok(GaussianInteger::new(rr.subtract(&ii), ri.add(&ir)))
     }
 
+    /// Exact quotient by a nonzero Gaussian integer.
+    pub(super) fn divide_exact(&self, divisor: &Self, run: &Run) -> Result<Self, PolynomialError> {
+        let numerator = self.multiply(&divisor.conjugate(), run)?;
+        let norm = divisor.norm(run)?;
+        let (real, re) = numerator.real.divide_floor(&norm, run)?;
+        let (imaginary, im) = numerator.imaginary.divide_floor(&norm, run)?;
+        if !re.is_zero() || !im.is_zero() {
+            return Err(PolynomialError::NotDivisible);
+        }
+        Ok(Self::new(real, imaginary))
+    }
+
     pub fn conjugate(&self) -> GaussianInteger {
         GaussianInteger::new(self.real.clone(), self.imaginary.negate())
     }

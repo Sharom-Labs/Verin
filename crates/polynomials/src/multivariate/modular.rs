@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 
 use verin_arithmetic::Integer;
-use verin_execution::Run;
+use verin_execution::{EngineMemory, Run};
 use verin_number_theory::{Modulus, remainder_u64};
 
 use super::{Monomial, MonomialOrder, MultivariateIntegerPolynomial};
@@ -282,6 +282,9 @@ impl ModularMultivariate {
     ) -> Result<ModularMultivariate, PolynomialError> {
         let left = pack_all(&self.terms, widths);
         let right = pack_all(&other.terms, widths);
+        if let Some(terms) = dense_packed_product(&left, &right, widths, self.modulus, run)? {
+            return Ok(self.with_terms(terms));
+        }
         let modulus = self.modulus.value() as u128;
         let mut products: Vec<(u64, u64)> = Vec::with_capacity(left.len() * right.len());
         let mut since_check = 0;
@@ -482,6 +485,116 @@ fn unpack(key: u64, widths: &[u32]) -> Vec<u32> {
         }
     }
     exponents
+}
+
+type ModularTerms = Vec<(Vec<u32>, u64)>;
+
+/// In a dense box, accumulate directly by packed exponent rather than
+/// sorting every pair of terms. Split at an exponent boundary, so
+/// prefix sums select disjoint bands and suffix sums never carry.
+fn dense_packed_product(
+    left: &[(u64, u64)],
+    right: &[(u64, u64)],
+    widths: &[u32],
+    modulus: Modulus,
+    run: &Run,
+) -> Result<Option<ModularTerms>, PolynomialError> {
+    let products = left.len().saturating_mul(right.len());
+    if products < 8192 {
+        return Ok(None);
+    }
+    let mut shift = 0;
+    for &width in widths.iter().rev() {
+        if shift + width > 15 || (1_usize << (shift + width)) > products {
+            break;
+        }
+        shift += width;
+    }
+    if shift < 5 {
+        return Ok(None);
+    }
+    let groups = |terms: &[(u64, u64)]| {
+        let mut out = Vec::<(u64, std::ops::Range<usize>)>::new();
+        for (i, &(key, _)) in terms.iter().enumerate() {
+            let prefix = key >> shift;
+            if let Some((p, range)) = out.last_mut()
+                && *p == prefix
+            {
+                range.end = i + 1;
+            } else {
+                out.push((prefix, i..i + 1));
+            }
+        }
+        out
+    };
+    let lg = groups(left);
+    let rg = groups(right);
+    let pairs = lg.len().saturating_mul(rg.len());
+    if pairs > (products / 64).min(4096) {
+        return Ok(None);
+    }
+    let slots = 1_usize << shift;
+    let bytes = ((slots + slots.div_ceil(64)) * size_of::<u64>()) as u64;
+    let limits = run.limits();
+    let memory = run.engine_memory();
+    if limits.memory_limit.is_some_and(|limit| bytes > limit / 4)
+        || limits
+            .memory_limit_engine
+            .is_some_and(|limit| bytes > limit.saturating_sub(memory.current()) / 4)
+    {
+        return Ok(None);
+    }
+    let mut bands = BTreeMap::<_, Vec<_>>::new();
+    for (a, l) in &lg {
+        run.check()?;
+        for (b, r) in &rg {
+            bands.entry(a + b).or_default().push((l.clone(), r.clone()));
+        }
+    }
+    memory.allocate(bytes);
+    let _account = DenseProductMemory(memory, bytes);
+    run.check()?;
+    let mut sums = vec![0_u64; slots];
+    let mut seen = vec![0_u64; slots.div_ceil(64)];
+    let mask = (slots - 1) as u64;
+    let mut terms = Vec::new();
+    for (prefix, pairs) in bands.into_iter().rev() {
+        run.check()?;
+        for (l, r) in pairs {
+            for &(key, a) in &left[l] {
+                let offset = key & mask;
+                for chunk in right[r.clone()].chunks(PRODUCTS_PER_CHECK) {
+                    run.check()?;
+                    for &(key, b) in chunk {
+                        let slot = (offset + (key & mask)) as usize;
+                        sums[slot] = modulus.add(sums[slot], modulus.multiply(a, b));
+                        seen[slot / 64] |= 1 << (slot % 64);
+                    }
+                }
+            }
+        }
+        for (block, bits) in seen.iter_mut().enumerate().rev() {
+            let mut touched = std::mem::take(bits);
+            while touched != 0 {
+                let bit = 63 - touched.leading_zeros();
+                touched ^= 1_u64 << bit;
+                let slot = block * 64 + bit as usize;
+                let value = std::mem::take(&mut sums[slot]);
+                if value != 0 {
+                    terms.push((unpack((prefix << shift) | slot as u64, widths), value));
+                }
+            }
+        }
+    }
+    Ok(Some(terms))
+}
+
+struct DenseProductMemory<'a>(&'a EngineMemory, u64);
+
+impl Drop for DenseProductMemory<'_> {
+    fn drop(&mut self) {
+        self.0.release(self.1);
+    }
 }
 
 /// Merges two sorted term lists (`left - right` when `subtract`).

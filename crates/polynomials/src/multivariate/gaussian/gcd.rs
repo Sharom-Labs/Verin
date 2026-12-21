@@ -51,6 +51,23 @@ impl Gaussian {
             let content = left_content.gcd(&right_content, run)?;
             let left = self.divide_constant(&left_content, run)?;
             let right = other.divide_constant(&right_content, run)?;
+            if left.term_count().min(right.term_count())
+                >= crate::multivariate::linear_division::MIN_TERMS
+                && let Some((gcd, a, b)) = match quadratic_remainder(&left, &right, run) {
+                    Err(PolynomialError::ExponentOverflow) => None,
+                    outcome => outcome?,
+                }
+            {
+                let gcd = gcd.scale(&content, run)?;
+                let k = gcd.leading_coefficient().normalizing_power();
+                let a = a
+                    .scale(&left_content.divide_exact(&content, run)?, run)?
+                    .rotate(4 - k);
+                let b = b
+                    .scale(&right_content.divide_exact(&content, run)?, run)?
+                    .rotate(4 - k);
+                return Ok((gcd.rotate(k), a, b));
+            }
             primitive_gcd(&left, &right, run)?.scale(&content, run)?
         };
         let gcd = gcd.normalized();
@@ -62,6 +79,51 @@ impl Gaussian {
         let right = cofactor(other)?;
         Ok((gcd, left, right))
     }
+}
+
+/// Subtract two monic quadratics in a common variable. If the linear
+/// remainder is `c * (x + h)`, just one Horner division is needed. A
+/// common divisor cannot be independent of x (both leads are units),
+/// and a degree-two one cannot divide the nonzero linear remainder.
+fn quadratic_remainder(
+    left: &Gaussian,
+    right: &Gaussian,
+    run: &Run,
+) -> Result<Option<Triple>, PolynomialError> {
+    use crate::multivariate::linear_division as blocks;
+    let x = blocks::variable(left.real(), Some(left.imaginary()), 2);
+    let Some(x) =
+        x.filter(|&x| Some(x) == blocks::variable(right.real(), Some(right.imaginary()), 2))
+    else {
+        return Ok(None);
+    };
+    let difference = left.subtract(right)?;
+    let (Some([r0, r1, ..]), Some([i0, i1, ..])) = (
+        blocks::coefficients(difference.real(), x),
+        blocks::coefficients(difference.imaginary(), x),
+    ) else {
+        return Ok(None);
+    };
+    let constant = Gaussian::new(r0, i0)?;
+    let coefficient = Gaussian::new(r1, i1)?;
+    if coefficient.is_zero() {
+        return Ok(None);
+    }
+    let Some(h) = constant.divide_exact(&coefficient, run)? else {
+        return Ok(None);
+    };
+    let power = crate::Monomial::one(left.variable_count()).with_exponent(x, 1);
+    let linear = Polynomial::new(
+        left.variable_count(),
+        left.order(),
+        vec![(power, Integer::ONE)],
+    )?;
+    let divisor = Gaussian::new(h.real().add(&linear)?, h.imaginary().clone())?;
+    let Some(a) = left.linear_quotient_in(&divisor, x, run)? else {
+        return Ok(None);
+    };
+    let b = a.subtract(&coefficient)?;
+    Ok(Some((divisor, a, b)))
 }
 
 /// The gcd of primitive nonzero polynomials, up to a unit.
