@@ -55,7 +55,7 @@ fn dense_lift(n: &Integer, run: &Run) -> Result<(Integer, Integer, Integer, u64)
     // Strip the factor 2B from the Newton division by 2sB.
     let low = low_bits(n, 2 * k);
     let dividend = r.shift_left(k - 1).add(&low.shift_right_toward_zero(k + 1));
-    let (q, rem) = dividend.divide_floor(&s, run)?;
+    let (q, rem) = dividend.divide_floor_wide(&s, run)?;
     Ok((s, q, rem, k))
 }
 
@@ -116,7 +116,7 @@ fn shifted_root(word: u64, shift: u64, run: &Run) -> Result<(Integer, Integer)> 
     // Since sB <= sqrt(n) < sB+B and 2sB >= B², the Newton step
     // overestimates sqrt(n) by <1. The single possible excess is
     // detected by n-y² = 2B·rem - q², where rem = (rB/2) mod s.
-    let (q, rem) = r.shift_left(k - 1).divide_floor(&s, run)?;
+    let (q, rem) = r.shift_left(k - 1).divide_floor_wide(&s, run)?;
     finish_lift(&s, q, rem.shift_left(k + 1), k, run)
 }
 
@@ -169,11 +169,16 @@ const WIDE_POINT_BITS: u64 = 32_768;
 /// One Newton lift for the final enclosure. There is no next step that
 /// needs the remainder, so account for the possible excess of the Newton
 /// step in the radius, without squaring the correction.
-fn enclose_shifted(word: u64, shift: u64, bits: u64, run: &Run) -> Result<(Integer, u64)> {
+pub(super) fn enclose_shifted(
+    word: u64,
+    shift: u64,
+    bits: u64,
+    run: &Run,
+) -> Result<(Integer, u64)> {
     run.check()?;
     let k = lift_bits(bits);
     let (s, r) = shifted_root(word, shift - 2 * k, run)?;
-    let (q, _) = r.shift_left(k - 1).divide_floor(&s, run)?;
+    let (q, _) = r.shift_left(k - 1).divide_floor_wide(&s, run)?;
     Ok((append_correction(&s, &q, k), 1))
 }
 

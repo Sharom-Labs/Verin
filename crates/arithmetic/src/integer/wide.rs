@@ -6,7 +6,9 @@ use verin_execution::{Interrupt, Run};
 use super::Integer;
 
 mod base;
+mod division;
 mod fft;
+mod high;
 mod toom;
 mod transform;
 
@@ -24,6 +26,30 @@ impl Integer {
     #[doc(hidden)]
     pub fn multiply_wide(&self, other: &Self, run: &Run) -> Result<Self, Interrupt> {
         multiply(self, other, run)
+    }
+
+    /// Exact floor division using a divide-and-conquer kernel for wide
+    /// nonnegative dividends and positive divisors. Other shapes use the
+    /// reference division, including its sign and zero semantics.
+    #[doc(hidden)]
+    pub fn divide_floor_wide(
+        &self,
+        divisor: &Self,
+        run: &Run,
+    ) -> Result<(Self, Self), crate::ArithmeticError> {
+        division::divide(self, divisor, run)
+    }
+
+    /// Truncated scaled product, within two units of `self * other / 2^bits`.
+    /// Any additional error is toward zero. This is not exact integer division.
+    #[doc(hidden)]
+    pub fn multiply_wide_high(
+        &self,
+        other: &Self,
+        bits: u64,
+        run: &Run,
+    ) -> Result<Self, Interrupt> {
+        high::multiply(self, other, bits, run)
     }
 }
 
