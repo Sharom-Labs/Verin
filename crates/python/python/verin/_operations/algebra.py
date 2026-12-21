@@ -19,17 +19,7 @@ class AlgebraMethods:
 
     __slots__ = ()
 
-    @_WithLazy
-    def expand(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
-        """[deferred] Deferred: computed when observed.
-        Returns this expression with products and nonnegative integer powers of sums multiplied out.
-
-        Args:
-            budget: Time and/or process memory caps for this call.
-        """
-        return _verin._defer_unary("expand", self, budget=budget)
-
-    @expand._deferred
+    @_WithLazy.unary_deferred("expand")
     def expand(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
         """[deferred] Deferred: computed when observed.
         Returns this expression with products and nonnegative integer powers of sums multiplied out.

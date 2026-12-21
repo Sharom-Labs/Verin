@@ -477,18 +477,33 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
         NodeKind::Apply => Kind::FunctionCall,
         NodeKind::Guarded => return guarded_kind(ctx, e),
         NodeKind::Slot => Kind::Expression,
-        NodeKind::Pending if ctx.facts(e)?.domain.shape.is_some() => Kind::LazyMatrix,
-        NodeKind::Pending => match ctx
-            .pending_operation(verin::pending_budget_source(ctx, e)?)?
-            .and_then(|id| verin::operation_signature(ctx.registry().operation_name(id)))
-            .map(|signature| signature.pending_class)
+        NodeKind::Pending => return pending_kind(ctx, e),
+    })
+}
+
+fn pending_kind(ctx: &Ctx<'_>, e: Expr) -> Result<Kind, Error> {
+    if ctx.facts(e)?.domain.shape.is_some() {
+        return Ok(Kind::LazyMatrix);
+    }
+    let name = |id| ctx.registry().operation_name(id);
+    let mut operation = ctx.pending_operation(e)?;
+    // Only the budget adapter can hide the real operation. In the usual
+    // case the operation stored on the node already determines the class.
+    if operation.map(name) == Some(verin::BUDGETED_PENDING_OPERATION) {
+        operation = ctx.pending_operation(verin::pending_budget_source(ctx, e)?)?;
+    }
+    Ok(
+        match operation
+            .map(name)
+            .and_then(verin::operation_signature)
+            .map(|s| s.pending_class)
         {
             Some(verin::PendingClass::Matrix) => Kind::LazyMatrix,
             Some(verin::PendingClass::Solution) => Kind::LazySolution,
             Some(verin::PendingClass::SeriesExpansion) => Kind::LazySeriesExpansion,
             _ => Kind::LazyExpression,
         },
-    })
+    )
 }
 
 /// A declared function (a symbol in a `Functions` set) is a `Function`.

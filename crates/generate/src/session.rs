@@ -162,7 +162,6 @@ pub unsafe extern "C" fn verin_context_set_{name}(ctx: *const Context, v: {ffi})
             writeln!(python_service_types, "    def {method}(self) -> None: ...").unwrap();
         }
         if let Service::Evaluate { documentation } = kind {
-            writeln!(python_services, "\n\nclass EvaluationMethods:\n    __slots__ = ()\n\n    def {name}(self):\n        \"\"\"{documentation}\"\"\"\n        return self._{name}()").unwrap();
             writeln!(
                 python_service_types,
                 "\nclass EvaluationMethods:\n    def {name}(self) -> Expression: ..."

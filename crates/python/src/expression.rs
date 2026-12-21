@@ -366,10 +366,6 @@ impl Expression {
         Ok(value)
     }
 
-    fn _evaluate(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        self.evaluate(py)
-    }
-
     /// The readable one-line form.
     fn __str__(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, None)

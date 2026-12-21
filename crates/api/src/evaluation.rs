@@ -31,7 +31,7 @@ fn materialize(ctx: &Ctx<'_>, root: Expr) -> Result<Expr, Error> {
     let mut memo = IdMap::default();
     let mut stack = vec![(root, false)];
     while let Some((e, rebuilding)) = stack.pop() {
-        if memo.contains_key(&e) {
+        if !rebuilding && memo.contains_key(&e) {
             continue;
         }
         ctx.check()?;
@@ -47,22 +47,32 @@ fn materialize(ctx: &Ctx<'_>, root: Expr) -> Result<Expr, Error> {
                 memo.insert(e, e);
                 continue;
             }
-            stack.push((e, true));
-            let mut push = |children: &[Expr]| stack.extend(children.iter().map(|&x| (x, false)));
+            let children = |stack: &mut Vec<_>, edges: &[Expr]| {
+                stack.extend(edges.iter().map(|&child| (child, false)));
+            };
             match node {
-                NodeView::Call { arguments, .. } => push(arguments),
+                NodeView::Call { arguments, .. } => {
+                    stack.push((e, true));
+                    children(&mut stack, arguments);
+                }
                 NodeView::Apply { head, arguments } => {
-                    push(arguments);
+                    stack.push((e, true));
+                    children(&mut stack, arguments);
                     stack.push((head, false));
                 }
                 NodeView::Guarded { value, conditions } => {
-                    push(conditions);
+                    stack.push((e, true));
+                    children(&mut stack, conditions);
                     stack.push((value, false));
                 }
                 NodeView::Lambda { body, .. } | NodeView::Operator { formula: body, .. } => {
+                    stack.push((e, true));
                     stack.push((body, false));
                 }
-                _ => {}
+                // A leaf has neither a changed child nor a call to finish.
+                _ => {
+                    memo.insert(e, e);
+                }
             }
             continue;
         }

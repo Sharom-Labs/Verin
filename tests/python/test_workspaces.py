@@ -60,6 +60,7 @@ def test_restart_rejects_old_values_and_pending_computations(tmp_path):
         old = Symbol("k", domain=PositiveReals)
         old_integer = Integer(2)
         pending = Matrix([[1, 2], [3, 4]]).inverse()
+        expand = (old + 1).expand
         hash(old)  # Even an already used key becomes stale.
         workspace.restart()
         new = Symbol("k")  # The old domain definition was discarded.
@@ -68,6 +69,7 @@ def test_restart_rejects_old_values_and_pending_computations(tmp_path):
             lambda: str(old), lambda: hash(old), lambda: old == new,
             lambda: old + 1, lambda: new + old, lambda: pending.evaluate(),
             lambda: pending.is_deferred, lambda: new + old_integer,
+            expand, expand.lazy,
             lambda: workspace.save(tmp_path / "old.verin", stale=old),
         ):
             with pytest.raises(StaleExpression, match="before the workspace was restarted"):
