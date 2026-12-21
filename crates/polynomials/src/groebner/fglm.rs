@@ -5,6 +5,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
+mod modular;
 mod wide;
 
 use verin_arithmetic::{Integer, Rational};
@@ -20,6 +21,10 @@ use super::sparse::Sparse;
 // Bound the dense linear algebra and the temporary normal-form table, not the
 // size or shape of the input. Larger quotients use direct Buchberger.
 pub(super) const DIMENSION_LIMIT: usize = 64;
+// Larger quotients in shape position are converted modulo primes and
+// checked exactly; the words-only images bound memory, not the input.
+const MODULAR_DIMENSION: usize = DIMENSION_LIMIT;
+const MODULAR_LIMIT: usize = 4096;
 const NORMAL_FORM_LIMIT: usize = 8192;
 const DEPTH_LIMIT: usize = 256;
 
@@ -31,11 +36,15 @@ pub(super) fn lex_basis(
     width: usize,
     run: &Run,
 ) -> Result<Option<Basis>, PolynomialError> {
-    lex_basis_bounded(source, width, DIMENSION_LIMIT, run)
+    let generators: Vec<_> = source.iter().map(|g| g.polynomial.clone()).collect();
+    lex_basis_bounded(source, &generators, width, DIMENSION_LIMIT, run)
 }
 
+/// `generators` generate the same ideal as the reduced graded `source`;
+/// the exact check of a modular conversion reduces them.
 pub(super) fn lex_basis_bounded(
     source: &[Element<Integer>],
+    generators: &[Sparse<Integer>],
     width: usize,
     dimension_limit: usize,
     run: &Run,
@@ -63,7 +72,7 @@ pub(super) fn lex_basis_bounded(
                 .any(|g| super::sparse::divides(g.polynomial.leading(), &next))
                 && !positions.contains_key(&next)
             {
-                if staircase.len() == dimension_limit {
+                if staircase.len() == dimension_limit.max(MODULAR_LIMIT) {
                     return Ok(None);
                 }
                 positions.insert(next.clone(), staircase.len());
@@ -73,6 +82,14 @@ pub(super) fn lex_basis_bounded(
         index += 1;
     }
     let dimension = positions.len();
+    if dimension > MODULAR_DIMENSION
+        && let Some(result) = modular::shape_basis(source, &positions, generators, width, run)?
+    {
+        return Ok(Some(result));
+    }
+    if dimension > dimension_limit {
+        return Ok(None);
+    }
     let mut forms = NormalForms::new(source, positions, width, run)?;
 
     if let Some(result) = super::shape::basis(&mut forms, &staircase, width, run)? {

@@ -177,6 +177,21 @@ fn random_square_free_polynomials_are_isolated() {
 }
 
 #[test]
+fn high_degree_roots_are_isolated_in_root_order() {
+    let _guard = verin_test_support::start();
+    // Degree 13 with a root at zero: three real roots and five conjugate
+    // pairs with distinct real parts.
+    let p = polynomial(&[0, 1, -3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    let isolation = isolate(&p);
+    assert_isolation(&p, &isolation);
+    assert_eq!(isolation.real.len(), 3);
+    let upper: Vec<_> = isolation.complex.iter().skip(1).step_by(2).collect();
+    for pair in upper.windows(2) {
+        assert!(pair[0].real_upper <= pair[1].real_lower);
+    }
+}
+
+#[test]
 fn high_precision_refinement_keeps_one_root() {
     let _guard = verin_test_support::start();
     let p = polynomial(&[-1, -1, 0, 1]);
