@@ -58,7 +58,9 @@ elapsed slopes 21.70/14.94 and instruction slopes 19.23/15.38.
 The plane-curve input has a different failure mode. Baseline took 1.45 s
 at degree 10 against 0.129 s, timed out at 12 against 0.470 s, finished
 at 13 in 1.15 s against 0.194 s, and timed out at 14 against 1.802 s.
-Over degrees 8, 11, and 13, baseline elapsed slopes were 3.13/2.87,
+Probing one degree higher found a closer anchor: 0.750 s at size 15,
+where the control also timed out. Mathematica itself hit the cutoff at
+size 16. Over degrees 8, 11, and 13, baseline elapsed slopes were 3.13/2.87,
 and instruction slopes were 2.93/3.19. The missing rungs and
 nonmonotonic timings make extrapolation from those slopes misleading.
 The new search recognizes a polynomial graph and maps monomials to
