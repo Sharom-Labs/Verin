@@ -130,15 +130,25 @@ fn logarithm_differences_only_move_positive_real_divisors() {
 
 #[test]
 fn hyperbolic_sum_and_difference_change_to_product_coordinates() {
+    assert_checked_hyperbolic(&[
+        ("sinh(x+y)+sinh(x-y)", "2*sinh(x)*cosh(y)"),
+        ("sinh(x+y)-sinh(x-y)", "2*cosh(x)*sinh(y)"),
+        ("cosh(x+y)+cosh(x-y)", "2*cosh(x)*cosh(y)"),
+        ("cosh(x+y)-cosh(x-y)", "2*sinh(x)*sinh(y)"),
+    ]);
+}
+
+#[test]
+fn hyperbolic_products_contract_to_one_sum_or_difference_angle() {
+    assert_checked_hyperbolic(&[
+        ("cosh(x+y)*cosh(x-y)-sinh(x+y)*sinh(x-y)", "cosh(2*y)"),
+        ("cosh(x+y)*cosh(x-y)+sinh(x+y)*sinh(x-y)", "cosh(2*x)"),
+    ]);
+}
+
+fn assert_checked_hyperbolic(cases: &[(&str, &str)]) {
     with_ctx(|ctx| {
-        for (input, expected) in [
-            ("sinh(x+y)+sinh(x-y)", "2*sinh(x)*cosh(y)"),
-            ("sinh(x+y)-sinh(x-y)", "2*cosh(x)*sinh(y)"),
-            ("cosh(x+y)+cosh(x-y)", "2*cosh(x)*cosh(y)"),
-            ("cosh(x+y)-cosh(x-y)", "2*sinh(x)*sinh(y)"),
-            ("cosh(x+y)*cosh(x-y)-sinh(x+y)*sinh(x-y)", "cosh(2*y)"),
-            ("cosh(x+y)*cosh(x-y)+sinh(x+y)*sinh(x-y)", "cosh(2*x)"),
-        ] {
+        for &(input, expected) in cases {
             let options = SimplifyOptions {
                 method: methods(&["trig"]),
                 checked: true,
