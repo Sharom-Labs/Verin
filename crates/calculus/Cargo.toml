@@ -14,6 +14,7 @@ test = false
 [dependencies]
 verin-algebra.workspace = true
 verin-arithmetic.workspace = true
+verin-discrete.workspace = true
 verin-kernel.workspace = true
 verin-polynomials.workspace = true
 verin-rewriting.workspace = true

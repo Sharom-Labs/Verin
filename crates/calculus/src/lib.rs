@@ -9,9 +9,8 @@
 
 mod certificates;
 mod derivative;
-mod discrete;
 #[doc(hidden)]
-pub use discrete::numerical::{InversePower, NumericSum, numeric_sum, pending_sum};
+pub use verin_discrete::{InversePower, NumericSum, numeric_sum, pending_sum};
 mod jacobian;
 mod limit;
 mod matrices;
@@ -52,7 +51,7 @@ pub use limit::heads::{LIMIT, NO_LIMIT, ONE_SIDED_LIMITS, OSCILLATION_BOUNDS};
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.operation_with_structural_query("derivative", derivative::derivative_operation)?;
     builder.operation("jacobian", jacobian::jacobian_operation)?;
-    discrete::register(builder)?;
+    verin_discrete::register(builder)?;
     series::node::register(builder)?;
     series::reading::register(builder)?;
     limit::heads::register(builder)?;

@@ -1,8 +1,8 @@
 //! Sum a finite prefix with outward rounding, then enclose all omitted terms.
 
 use verin_arithmetic::{Ball, Dyadic, Integer, Rational};
-use verin_calculus::NumericSum;
 use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+use verin_discrete::NumericSum;
 use verin_kernel::{Ctx, Error, Expr};
 
 pub(crate) fn enclose(
