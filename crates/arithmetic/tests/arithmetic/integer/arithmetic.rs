@@ -451,12 +451,19 @@ fn known_big_floor_division() {
 
 #[test]
 fn wide_products_match_reference_at_balanced_crossovers() {
-    check_wide_products(&[(32, 32), (63, 32), (64, 32), (160, 159), (161, 160)]);
+    check_wide_products(&[
+        (32, 32),
+        (63, 32),
+        (64, 32),
+        (160, 159),
+        (161, 160),
+        (369, 360),
+    ]);
 }
 
 #[test]
 fn wide_lopsided_products_match_reference_at_block_crossovers() {
-    check_wide_products(&[(237, 160), (238, 160), (319, 160), (320, 160)]);
+    check_wide_products(&[(237, 160), (238, 160), (319, 160), (320, 160), (354, 224)]);
 }
 
 fn check_wide_products(widths: &[(usize, usize)]) {
@@ -479,6 +486,38 @@ fn check_wide_products(widths: &[(usize, usize)]) {
             b.multiply(&b, &run).unwrap()
         );
     }
+}
+
+#[test]
+#[ignore = "slow: full exact products around the transform padding boundaries"]
+fn wide_transform_products_preserve_sign_and_carries() {
+    let run = run();
+    // Dense limbs maximize convolution coefficients. A non-full partner
+    // tests the last coefficient and the carry into the most significant limb.
+    for &(a, b) in &[
+        (2799, 2799),
+        (2800, 2800),
+        (3200, 3199),
+        (4650, 4651),
+        (24577, 24576),
+    ] {
+        let left = Integer::ONE.shift_left(64 * a).subtract(&Integer::ONE);
+        let right = Integer::ONE.shift_left(64 * b - 7).subtract(&integer(123));
+        let expected = right.shift_left(64 * a).subtract(&right);
+        assert_eq!(
+            left.multiply_wide(&right.negate(), &run).unwrap(),
+            expected.negate()
+        );
+        assert_eq!(
+            left.multiply_wide(&left, &run).unwrap(),
+            left.shift_left(64 * a).subtract(&left)
+        );
+    }
+    let left = Integer::ONE.shift_left(64 * 3000).subtract(&Integer::ONE);
+    assert!(matches!(
+        left.multiply_wide(&left, &expired_run()).unwrap_err().kind,
+        InterruptKind::TimeLimit { .. }
+    ));
 }
 
 #[test]
