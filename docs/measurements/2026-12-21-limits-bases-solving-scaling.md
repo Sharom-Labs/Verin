@@ -42,7 +42,7 @@ The original Verin path took 1.31 s at 5 and hit the process cap at 6.
 The new path starts in graded reverse lexicographic order for systems
 with multiple nonlinear multiaffine generators. It changes order by FGLM
 when the leading ideal gives a small finite quotient. Otherwise it uses
-the graded basis as generators for degree-first lexicographic reduction.
+the graded basis as generators for sugar-first lexicographic reduction.
 This covers positive-dimensional ideals without treating them as finite.
 
 The plane-curve input has a different failure mode. Baseline took 1.45 s

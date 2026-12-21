@@ -37,7 +37,7 @@ pub(crate) fn reduced_basis<R: Coefficients>(
     )
 }
 
-/// Degree-first lex reduction when converting a previously computed basis.
+/// Sugar-first lex reduction when converting a previously computed basis.
 pub(super) fn reduced_lex_from_basis<R: Coefficients>(
     ring: &R,
     width: usize,

@@ -422,7 +422,7 @@ fn cyclic_six(order: MonomialOrder) -> Vec<MultivariateIntegerPolynomial> {
 }
 
 #[test]
-#[ignore = "slow: exact lexicographic elimination of a positive-dimensional cyclic ideal"]
+#[ignore = "slow: exact lexicographic elimination of a six-variable cyclic ideal"]
 fn cyclic_six_lexicographic_preserves_the_ideal() {
     let inputs = cyclic_six(LEX);
     let exact = MultivariateIntegerPolynomial::groebner_basis(
