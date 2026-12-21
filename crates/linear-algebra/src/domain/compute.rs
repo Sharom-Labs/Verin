@@ -9,8 +9,8 @@
 
 use verin_kernel::{Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational};
 
-use super::elimination::{Elimination, eliminate, is_constant_multiple};
-use super::gaussian::Division;
+use super::elimination::{Elimination, Numbers, eliminate, is_constant_multiple};
+use super::gaussian::Prepared;
 use super::lowest_terms::Ring;
 use super::polynomial::{Polynomial, not_exact};
 use super::{Domain, Gaussian, Reach, berkowitz, read_matrix};
@@ -45,31 +45,34 @@ pub(crate) fn determinant(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Expr>, 
     .then(|| super::minor_degree(&read.terms, n, n, 0))
     .and_then(|degree| usize::try_from(degree).ok())
     .filter(|degree| (8..=super::interpolate_determinant::MAX_DEGREE).contains(degree));
-    let (mut domain, entries, multipliers) = read.pack(n, n, layout).by_rows(ctx)?;
-    if gaussian && entries.iter().filter(|entry| !entry.is_zero()).count() >= entries.len() / 2 {
-        let coefficients: Option<Vec<_>> = entries
-            .iter()
-            .map(|entry| {
-                entry
-                    .constant_value()
-                    .map(|z| (z.re.to_integer(), z.im.to_integer()))
-            })
-            .collect();
-        if let Some(coefficients) = coefficients
-            && let Some((re, im)) =
-                crate::exact::multimodular::gaussian::determinant(n, &coefficients, ctx.run())?
+    let read = read.pack(n, n, layout);
+    if read.domain.variables.is_empty() {
+        let (domain, entries, multipliers) = read.constant_rows(ctx)?;
+        let write =
+            |value| number_expression(ctx, &domain, value, &wide_product(ctx, &multipliers)?);
+        if gaussian && entries.iter().filter(|entry| !entry.is_zero()).count() >= entries.len() / 2
         {
-            let value = Polynomial::constant(Gaussian {
-                re: super::Wide::from_integer(&re),
-                im: super::Wide::from_integer(&im),
-            });
-            return Ok(Some(domain.expression(
-                ctx,
-                &value,
-                &product(ctx, &multipliers)?,
-            )?));
+            let coefficients: Vec<_> = entries
+                .iter()
+                .map(|z| (z.re.to_integer(), z.im.to_integer()))
+                .collect();
+            if let Some((re, im)) =
+                crate::exact::multimodular::gaussian::determinant(n, &coefficients, ctx.run())?
+            {
+                let value = Gaussian {
+                    re: super::Wide::from_integer(&re),
+                    im: super::Wide::from_integer(&im),
+                };
+                return write(value).map(Some);
+            }
         }
+        let elimination = eliminate(&mut Numbers::new(ctx.run()), n, n, entries, n, false)?;
+        return Ok(Some(match elimination.determinant() {
+            Some(value) => write(value)?,
+            None => ctx.integer(Integer::ZERO)?,
+        }));
     }
+    let (mut domain, entries, multipliers) = read.by_rows(ctx)?;
     if let Some(degree) = degree
         && let Some(polynomial) =
             super::interpolate_determinant::Evaluation::new(n, &entries, ctx.run())?
@@ -98,16 +101,28 @@ fn determinant_expression(
     elimination: &Elimination,
     multipliers: &[Integer],
 ) -> Result<Expr, Error> {
-    if elimination.pivots.len() < elimination.rows {
-        return ctx.integer(Integer::ZERO);
+    match elimination.determinant() {
+        Some(value) => domain.expression(ctx, &value, &product(ctx, multipliers)?),
+        None => ctx.integer(Integer::ZERO),
     }
-    let last = elimination.last_pivot();
-    let value = if elimination.negated {
-        last.negate()
-    } else {
-        last
-    };
-    domain.expression(ctx, &value, &product(ctx, multipliers)?)
+}
+
+/// `value / scale`, written as the polynomial path writes a constant.
+fn number_expression(
+    ctx: &Ctx<'_>,
+    domain: &Domain<'_>,
+    value: Gaussian,
+    scale: &Integer,
+) -> Result<Expr, Error> {
+    domain.expression(ctx, &Polynomial::constant(value), scale)
+}
+
+fn wide_product(ctx: &Ctx<'_>, values: &[super::Wide]) -> Result<Integer, Error> {
+    let mut total = super::Wide::ONE;
+    for value in values {
+        total = total.multiply(value, ctx.run())?;
+    }
+    Ok(total.to_integer())
 }
 
 /// The expanded characteristic polynomial in `variable`, or `None` when
@@ -138,9 +153,19 @@ pub(crate) fn characteristic_polynomial(
         }
     }
     // M = N / d, so det(x·I − M) has coefficients c_k(N) / d^k.
-    let (mut domain, entries, denominator) = read.whole(ctx)?;
     let n = dense.rows;
-    let coefficients = berkowitz::characteristic_coefficients(&mut domain.arithmetic, n, &entries)?;
+    let (domain, coefficients, denominator) = if read.domain.variables.is_empty() {
+        let (domain, entries, denominator) = read.constant_whole(ctx)?;
+        let coefficients =
+            berkowitz::characteristic_coefficients(&mut Numbers::new(ctx.run()), n, &entries)?;
+        let coefficients = coefficients.into_iter().map(Polynomial::constant).collect();
+        (domain, coefficients, denominator)
+    } else {
+        let (mut domain, entries, denominator) = read.whole(ctx)?;
+        let coefficients =
+            berkowitz::characteristic_coefficients(&mut domain.arithmetic, n, &entries)?;
+        (domain, coefficients, denominator)
+    };
     let mut parts = Vec::new();
     let mut scale = Integer::ONE;
     for (index, coefficient) in coefficients.iter().enumerate() {
@@ -208,6 +233,15 @@ impl NumberDivisor {
         })
     }
 
+    /// `top / bottom`, 0 included.
+    fn write(&self, ctx: &Ctx<'_>, domain: &Domain<'_>, top: &Gaussian) -> Result<Expr, Error> {
+        if top.is_zero() {
+            ctx.integer(Integer::ZERO)
+        } else {
+            self.quotient(ctx, domain, top)
+        }
+    }
+
     fn quotient(&self, ctx: &Ctx<'_>, domain: &Domain<'_>, top: &Gaussian) -> Result<Expr, Error> {
         let run = ctx.run();
         let product;
@@ -257,6 +291,10 @@ pub(crate) fn row_reduce(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Symbolic
         return Ok(None);
     };
     let (rows, columns) = (dense.rows, dense.columns);
+    if read.domain.variables.is_empty() {
+        let (domain, entries, _) = read.constant_rows(ctx)?;
+        return row_reduce_numbers(ctx, &domain, rows, columns, entries).map(Some);
+    }
     let (mut domain, entries, multipliers) = read.by_rows(ctx)?;
     if dense.is_square() && rows > 0 {
         // A square matrix whose determinant is not identically zero reduces
@@ -275,18 +313,8 @@ pub(crate) fn row_reduce(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Symbolic
                 // As in `solve_square`.
                 return Ok(None);
             }
-            let (zero, one) = (ctx.integer(Integer::ZERO)?, ctx.integer(Integer::ONE)?);
-            let mut reduced = vec![zero; rows * rows];
-            for index in 0..rows {
-                reduced[index * rows + index] = one;
-            }
-            return Ok(Some(SymbolicReduction {
-                rows,
-                columns,
-                reduced,
-                pivots: (0..rows).collect(),
-                guards: nonzero_condition(ctx, determinant)?.into_iter().collect(),
-            }));
+            let guards = nonzero_condition(ctx, determinant)?.into_iter().collect();
+            return identity_reduction(ctx, rows, guards).map(Some);
         }
     }
     let elimination = eliminate(
@@ -299,28 +327,89 @@ pub(crate) fn row_reduce(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Symbolic
     )?;
     let guards = pivot_guards(ctx, &mut domain, &elimination)?;
     let last = elimination.last_pivot();
-    let zero = ctx.integer(Integer::ZERO)?;
-    let mut reduced = vec![zero; rows * columns];
     let mut ring = None;
+    reduction(ctx, &elimination, guards, |entry| {
+        quotient(ctx, &mut domain, entry, &last, &mut ring)
+    })
+    .map(Some)
+}
+
+/// [`row_reduce`] over the Gaussian integers, for matrices of numbers:
+/// exact pivots need no guards.
+fn row_reduce_numbers(
+    ctx: &Ctx<'_>,
+    domain: &Domain<'_>,
+    rows: usize,
+    columns: usize,
+    entries: Vec<Gaussian>,
+) -> Result<SymbolicReduction, Error> {
+    let mut numbers = Numbers::new(ctx.run());
+    if rows == columns && rows > 0 {
+        let bareiss = eliminate(&mut numbers, rows, rows, entries.clone(), rows, false)?;
+        if bareiss.pivots.len() == rows {
+            return identity_reduction(ctx, rows, Vec::new());
+        }
+    }
+    let elimination = eliminate(&mut numbers, rows, columns, entries, columns, true)?;
+    let divisor = NumberDivisor::new(ctx, &elimination.last_pivot())?;
+    reduction(ctx, &elimination, Vec::new(), |entry| {
+        divisor.write(ctx, domain, entry)
+    })
+}
+
+fn identity_reduction(
+    ctx: &Ctx<'_>,
+    rows: usize,
+    guards: Vec<Expr>,
+) -> Result<SymbolicReduction, Error> {
+    let (zero, one) = (ctx.integer(Integer::ZERO)?, ctx.integer(Integer::ONE)?);
+    let mut reduced = vec![zero; rows * rows];
+    for index in 0..rows {
+        reduced[index * rows + index] = one;
+    }
+    Ok(SymbolicReduction {
+        rows,
+        columns: rows,
+        reduced,
+        pivots: (0..rows).collect(),
+        guards,
+    })
+}
+
+/// The reduced row echelon form from a Gauss–Jordan elimination, each
+/// entry outside the pivot columns divided by the last pivot by `divide`.
+fn reduction<V: super::elimination::Value>(
+    ctx: &Ctx<'_>,
+    elimination: &Elimination<V>,
+    guards: Vec<Expr>,
+    mut divide: impl FnMut(&V) -> Result<Expr, Error>,
+) -> Result<SymbolicReduction, Error> {
+    let (rows, columns) = (elimination.rows, elimination.columns);
+    let zero = ctx.integer(Integer::ZERO)?;
+    let one = ctx.integer(Integer::ONE)?;
+    let mut is_pivot = vec![false; columns];
+    for &pivot in &elimination.pivots {
+        is_pivot[pivot] = true;
+    }
+    let mut reduced = vec![zero; rows * columns];
     for (row, &pivot) in elimination.pivots.iter().enumerate() {
         for column in 0..columns {
             reduced[row * columns + column] = if column == pivot {
-                ctx.integer(Integer::ONE)?
-            } else if elimination.pivots.contains(&column) {
+                one
+            } else if is_pivot[column] {
                 zero
             } else {
-                let entry = elimination.at(row, column).clone();
-                quotient(ctx, &mut domain, &entry, &last, &mut ring)?
+                divide(elimination.at(row, column))?
             };
         }
     }
-    Ok(Some(SymbolicReduction {
+    Ok(SymbolicReduction {
         rows,
         columns,
         reduced,
         pivots: elimination.pivots.clone(),
         guards,
-    }))
+    })
 }
 
 /// `value ≠ 0` for each pivot's Gauss-Jordan value `D_k / D_(k−1)` that
@@ -382,6 +471,10 @@ pub(crate) fn solve_square(
     let Some(read) = read_matrix(ctx, n, total, &joined, Reach::Minors)? else {
         return Ok(Square::Outside);
     };
+    if read.domain.variables.is_empty() {
+        let (domain, entries, _) = read.constant_rows(ctx)?;
+        return solve_numbers(ctx, &domain, n, width, entries);
+    }
     let (domain, entries, multipliers) = read.by_rows(ctx)?;
     solve_packed(ctx, n, width, domain, entries, &multipliers)
 }
@@ -471,79 +564,65 @@ fn solve_packed(
     Ok(Square::Solved((solution, guards)))
 }
 
-/// Full fraction-free Gauss–Jordan over Gaussian integers. Every entry
-/// is a scalar, so no sparse terms or monomial arithmetic are needed.
+/// `M⁻¹ · B` for `[M | B]` (`n × (n + width)`, row denominators cleared)
+/// over the Gaussian integers: the same steps as [`solve_packed`] with no
+/// sparse terms or monomial arithmetic. Exact pivoting decides
+/// singularity, and numbers need no guards.
 fn solve_numbers(
     ctx: &Ctx<'_>,
     domain: &Domain<'_>,
     n: usize,
-    columns: usize,
-    mut entries: Vec<Gaussian>,
-) -> Result<Option<Vec<Expr>>, Error> {
+    width: usize,
+    entries: Vec<Gaussian>,
+) -> Result<Square, Error> {
     let run = ctx.run();
-    let mut previous = Gaussian::ONE;
-    for k in 0..n {
-        run.check()?;
-        let Some(found) = (k..n).find(|&r| !entries[r * columns + k].is_zero()) else {
-            return Ok(None);
-        };
-        if k != found {
-            for c in k..columns {
-                entries.swap(k * columns + c, found * columns + c);
-            }
-        }
-        let (earlier, rest) = entries.split_at_mut(k * columns);
-        let (pivot_row, later) = rest.split_at_mut(columns);
-        let pivot = pivot_row[k].clone();
-        let divide = !previous.is_one();
-        let unit_pivot = pivot.is_one();
-        let unchanged_scale = pivot == previous;
-        let mut division = Division::new(&previous);
-        for row in earlier
-            .chunks_exact_mut(columns)
-            .chain(later.chunks_exact_mut(columns))
-        {
+    let total = n + width;
+    let triangular = width < n;
+    let elimination = eliminate(&mut Numbers::new(run), n, total, entries, n, !triangular)?;
+    if elimination.pivots.len() < n {
+        return Ok(Square::Singular);
+    }
+    let last = elimination.last_pivot();
+    let numerators = if triangular {
+        // As in `solve_packed`: N = D X, and each U[i,i] divides exactly.
+        let mut numerators = vec![Gaussian::ZERO; n * width];
+        for row in (0..n).rev() {
             run.check()?;
-            let (prefix, tail) = row.split_at_mut(k + 1);
-            let left = &prefix[k];
-            let left_nonzero = !left.is_zero();
-            for (entry, above) in tail.iter_mut().zip(&pivot_row[k + 1..]) {
-                let subtract = left_nonzero && !above.is_zero();
-                if !subtract && (entry.is_zero() || unchanged_scale) {
-                    continue;
-                }
-                let top = if unit_pivot {
-                    entry.clone()
+            let divisor = Prepared::new(elimination.at(row, row), run)?;
+            for column in 0..width {
+                let rhs = elimination.at(row, n + column);
+                numerators[row * width + column] = if row == n - 1 {
+                    rhs.clone()
                 } else {
-                    pivot.multiply(entry, run)?
-                };
-                let top = if subtract {
-                    top.subtract(&left.multiply(above, run)?)
-                } else {
-                    top
-                };
-                *entry = if divide {
-                    division.divide_exact(&top, run)?.ok_or_else(not_exact)?
-                } else {
-                    top
+                    let mut sum = last.multiply(rhs, run)?;
+                    for j in (row + 1)..n {
+                        let (left, right) =
+                            (elimination.at(row, j), &numerators[j * width + column]);
+                        if !left.is_zero() && !right.is_zero() {
+                            sum = sum.subtract(&left.multiply(right, run)?);
+                        }
+                    }
+                    divisor.divide_exact(sum, run)?.ok_or_else(not_exact)?
                 };
             }
         }
-        previous = pivot;
-    }
-    let divisor = NumberDivisor::new(ctx, &previous)?;
-    let mut solution = Vec::with_capacity(n * (columns - n));
-    for row in entries.chunks(columns.max(1)) {
+        Some(numerators)
+    } else {
+        None
+    };
+    let divisor = NumberDivisor::new(ctx, &last)?;
+    let mut solution = Vec::with_capacity(n * width);
+    for row in 0..n {
         run.check()?;
-        for entry in &row[n..] {
-            solution.push(if entry.is_zero() {
-                ctx.integer(Integer::ZERO)?
-            } else {
-                divisor.quotient(ctx, domain, entry)?
-            });
+        for column in 0..width {
+            let entry = match &numerators {
+                Some(entries) => &entries[row * width + column],
+                None => elimination.at(row, n + column),
+            };
+            solution.push(divisor.write(ctx, domain, entry)?);
         }
     }
-    Ok(Some(solution))
+    Ok(Square::Solved((solution, Vec::new())))
 }
 
 /// The `n`-row minors of `[M | b]`, by Laplace expansion on the last
@@ -602,10 +681,7 @@ fn shared_solve_minors(
 /// domain; a singular matrix raises `SingularMatrix`.
 pub(crate) fn inverse(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Guarded>, Error> {
     let n = dense.rows;
-    let Some(read) = super::read_entries_with(ctx, &dense.entries, |reader, entry| {
-        reader.read_inverse_entry(entry)
-    })?
-    else {
+    let Some(read) = super::read_entries(ctx, &dense.entries)? else {
         return Ok(None);
     };
     // For small sparse matrices the shared cofactors beat even scalar
@@ -633,7 +709,6 @@ pub(crate) fn inverse(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Guarded>, E
     let read = read.pack(n, n, layout);
     if read.domain.variables.is_empty() && !small_sparse {
         let (domain, entries, multipliers) = read.constant_rows(ctx)?;
-        let columns = 2 * n;
         let mut joined = Vec::with_capacity(2 * entries.len());
         let mut entries = entries.into_iter();
         for (i, scale) in multipliers.into_iter().enumerate() {
@@ -644,8 +719,10 @@ pub(crate) fn inverse(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Guarded>, E
         }
         // The reader accepted only exact numbers, sums, products and
         // natural powers. There are no implicit generator domains.
-        let entries = solve_numbers(ctx, &domain, n, columns, joined)?.ok_or_else(singular)?;
-        return Ok(Some((entries, Vec::new())));
+        return match solve_numbers(ctx, &domain, n, n, joined)? {
+            Square::Solved(result) => Ok(Some(result)),
+            _ => Err(singular()),
+        };
     }
     let (mut domain, entries, multipliers) = read.by_rows(ctx)?;
     let result = if (5..=super::interpolate_determinant::MAX_DEGREE as u64).contains(&degree)
