@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mathematica_scaling import fit, report, target
 from mathematica_scaling_run import Budget, next_action, measure
 from bench_mathematica import side_summary
-from mathematica_numeric_scaling import measure as measure_numeric, witness
+from mathematica_numeric_scaling import contains_reference, measure as measure_numeric, witness
 
 
 def point(n, m, v=None):
@@ -105,7 +105,7 @@ class Scaling(unittest.TestCase):
 
             def run(self, code, timeout, *, deadline):
                 self.verification.append(code)
-                return [{'ok': False}]
+                return [{'reference': [['3/2', '0']]}]
 
         session = Session()
         stored = {'n': 100, 'check': False, 'verin': {},
@@ -118,11 +118,17 @@ class Scaling(unittest.TestCase):
         self.assertEqual(row['mathematica'], stored['mathematica'])
         self.assertEqual(len(session.verification), 1)
         self.assertIn('N[Exp[5/4],135]', session.verification[0])
-        self.assertIn('{{{3/2,5/3},{0,0}}}', session.verification[0])
+        # Containment alone is not enough: this enclosure is much too wide.
         self.assertFalse(row['check'])
 
     def test_numeric_witness_requires_all_requested_entries(self):
         with self.assertRaisesRegex(ValueError, 'incorrect number'):
             witness([[['1/3', '1/2']]], 2)
-        with self.assertRaisesRegex(ValueError, 'not an exact rational interval'):
+        with self.assertRaisesRegex(ValueError, 'not an exact rational'):
             witness([[['0.1', '0.2']]], 1)
+
+    def test_numeric_witness_checks_exact_singletons_at_long_decimal_lengths(self):
+        big = '1' + '0' * 5000
+        boxes = witness([[[f'{big}/{big}', '1']]], 1)
+        self.assertTrue(contains_reference(boxes, [['1', '0']], 10_000))
+        self.assertFalse(contains_reference(boxes, [['2', '0']], 10_000))

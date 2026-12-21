@@ -9,6 +9,7 @@ import json
 import re
 import statistics
 import time
+from fractions import Fraction
 from pathlib import Path
 
 import mathematica_kernel as kernel
@@ -66,8 +67,27 @@ def request(name, digits):
 RATIONAL = re.compile(r'-?\d+(?:/[1-9]\d*)?\Z', re.ASCII)
 
 
+def exact_endpoint(text):
+    if not isinstance(text, str) or not RATIONAL.fullmatch(text):
+        raise ValueError('not an exact rational')
+
+    def integer(digits):
+        # Parse local high-precision results without disabling Python's
+        # interpreter-wide limit on direct decimal integer conversion.
+        negative = digits.startswith('-')
+        digits = digits.removeprefix('-')
+        value = 0
+        for index in range(0, len(digits), 1000):
+            chunk = digits[index:index + 1000]
+            value = value * 10**len(chunk) + int(chunk)
+        return -value if negative else value
+
+    numerator, slash, denominator = text.partition('/')
+    return Fraction(integer(numerator), integer(denominator) if slash else 1)
+
+
 def witness(boxes, count):
-    """Translate only exact rational rectangle endpoints, in result order."""
+    """Decode exact rational rectangle endpoints, in result order."""
     if not isinstance(boxes, list) or len(boxes) != count:
         raise ValueError('incorrect number of result enclosures')
     rows = []
@@ -76,22 +96,33 @@ def witness(boxes, count):
             raise ValueError('not a real or complex enclosure')
         parts = []
         for pair in box:
-            if not isinstance(pair, list) or len(pair) != 2 or not all(
-                isinstance(e, str) and RATIONAL.fullmatch(e) for e in pair
-            ):
-                raise ValueError('not an exact rational interval')
-            parts.append('{' + ','.join(pair) + '}')
+            if not isinstance(pair, list) or len(pair) != 2:
+                raise ValueError('not an interval')
+            parts.append(tuple(map(exact_endpoint, pair)))
         if len(parts) == 1:
-            parts.append('{0,0}')
-        rows.append('{' + ','.join(parts) + '}')
-    return '{' + ','.join(rows) + '}'
+            parts.append((Fraction(0), Fraction(0)))
+        rows.append(parts)
+    return rows
+
+
+def contains_reference(boxes, reference, digits):
+    if not isinstance(reference, list) or len(reference) != len(boxes):
+        return False
+    scale = 10**digits
+    for box, point in zip(boxes, reference, strict=True):
+        if not isinstance(point, list) or len(point) != 2:
+            return False
+        magnitude = max(abs(x) for pair in box for x in pair)
+        for (lo, hi), value in zip(box, map(exact_endpoint, point), strict=True):
+            if not lo <= value <= hi or (hi - lo) * scale > magnitude:
+                return False
+    return True
 
 
 def measure(name, digits, session, budget, executable, stored=None):
     req, expr, count = request(name, digits)
-    row = dict(stored) if stored is not None else {
-        'n': digits, 'check': False, 'verin': {}, 'mathematica': {},
-    }
+    row = {'n': digits, 'check': False, 'verin': {},
+           'mathematica': stored.get('mathematica', {}) if stored else {}}
 
     def exchange(code):
         with budget.sample() as deadline:
@@ -99,7 +130,7 @@ def measure(name, digits, session, budget, executable, stored=None):
                 return {'error': 'measurement budget exhausted'}
             return (session.run(code, CALL_LIMIT, deadline=deadline) or [{'error': 'no output'}])[-1]
 
-    if stored is None:
+    if not row['mathematica']:
         # The held expression keeps both evaluation and rounding in the
         # measured operation, even when the argument is an exact matrix.
         out = exchange(f'{{samples, v}} = verinMeasure[N[{expr},{digits}],1,0,{CALL_LIMIT},1];\n'
@@ -149,16 +180,15 @@ def measure(name, digits, session, budget, executable, stored=None):
     expected = expr if name in MATRICES else f'N[{expr},{digits + 35}]'
     out = exchange(f'''
 ref = Flatten[{{{expected}}}];
-boxes = {bounds};
-checkBox[z_, box_] := Module[{{parts = {{Re[z], Im[z]}}, point, magnitude}},
-  If[!NumberQ[z] || !TrueQ[Precision[z] >= {digits + 8}], Return[False]];
-  point = SetPrecision[parts, Infinity];
-  magnitude = Max[Abs[Flatten[box]]];
-  And @@ MapThread[Function[{{v, b}}, b[[1]] <= v <= b[[2]] &&
-    (b[[2]] - b[[1]]) 10^{digits} <= magnitude], {{point, box}}]];
-ok = Length[ref] == Length[boxes] && And @@ MapThread[checkBox, {{ref, boxes}}];
-verinEmit[<|"ok" -> TrueQ[ok]|>];''')
-    row['check'] = out.get('ok') is True
+If[Length[ref] == {count} && AllTrue[ref, NumberQ[#] && TrueQ[Precision[#] >= {digits + 8}] &],
+  point[z_] := (ToString[#, InputForm] & /@ SetPrecision[{{Re[z], Im[z]}}, Infinity]);
+  verinEmit[<|"reference" -> (point /@ ref)|>],
+  verinEmit[<|"error" -> "reference precision not reached"|>]];''')
+    try:
+        row['check'] = contains_reference(bounds, out.get('reference'), digits)
+    except ValueError as error:
+        row['check_detail'] = f'bad reference: {error}'
+        return row
     detail = 'exact reference' if name in MATRICES else 'refined reference'
     row['check_detail'] = (f'{detail} enclosed at requested width' if row['check']
                            else out.get('error', 'not enclosed at requested width'))
@@ -174,11 +204,15 @@ def main():
     parser.add_argument('--revision', required=True, help='commit used to build the executable')
     parser.add_argument('--only', choices=FAMILIES, action='append')
     parser.add_argument('--resume', action='store_true')
+    parser.add_argument('--retry-inconclusive', action='store_true',
+                        help='with --resume, recheck incomplete pairs without replacing checked rows')
     parser.add_argument('--reference-store', type=Path,
                         help='reuse completed Mathematica timings and charge their original pass')
     args = parser.parse_args()
     if args.mathematica_only == (args.executable is not None):
         parser.error('provide either --executable or --mathematica-only')
+    if args.retry_inconclusive and (not args.resume or args.mathematica_only):
+        parser.error('--retry-inconclusive requires --resume and --executable')
     if args.reference_store and (args.resume or args.mathematica_only):
         parser.error('--reference-store starts a fresh Verin comparison')
     executable = None if args.mathematica_only else args.executable.resolve()
@@ -241,8 +275,13 @@ def main():
                     break
                 rows = store['sweeps'].setdefault(name, {'rows': []})['rows']
                 slot = next((i for i, row in enumerate(rows) if row['n'] == digits), None)
-                if slot is not None and (executable is None or rows[slot].get('verin_attempted')):
-                    continue
+                if slot is not None:
+                    old = rows[slot]
+                    unsupported = 'PrecisionNotReached' in old.get('verin_error', '')
+                    if (executable is None or old.get('check')
+                            or old.get('verin_attempted') and (not args.retry_inconclusive
+                                or unsupported and old.get('mathematica'))):
+                        continue
                 row = measure(name, digits, session, budget, executable,
                               None if slot is None else rows[slot])
                 if slot is None:
