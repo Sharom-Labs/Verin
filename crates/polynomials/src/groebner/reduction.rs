@@ -8,10 +8,10 @@ use super::coefficients::Coefficients;
 use super::sparse::{Sparse, combine, combine_into, divides, mask, quotient_into, scaled};
 
 /// Integer reductions between two content removals.
-const STEPS_PER_CONTENT: usize = 32;
+pub(super) const STEPS_PER_CONTENT: usize = 32;
 
 /// Reduction steps between two cancellation checks.
-const STEPS_PER_CHECK: usize = 64;
+pub(super) const STEPS_PER_CHECK: usize = 64;
 
 /// A polynomial of the computation with what it carries along.
 #[derive(Clone, Debug)]
@@ -42,7 +42,7 @@ impl<V: Clone> Divisors<'_, V> {
     /// integer, estimate the work of the two products in a cancellation:
     /// the divisor's lead scales the whole row, while the current lead
     /// scales each term of the divisor.
-    fn find<R: Coefficients<Value = V>>(
+    pub(super) fn find<R: Coefficients<Value = V>>(
         &self,
         ring: &R,
         row: &[u32],
@@ -113,7 +113,7 @@ pub(crate) fn reduce<R: Coefficients>(
 
 /// A degree-first probe stops before multiplying very wide coefficients.
 /// This is a scheduling signal, not a polynomial failure or a result.
-const COEFFICIENT_GROWTH_BITS: u64 = 1024;
+pub(super) const COEFFICIENT_GROWTH_BITS: u64 = 1024;
 
 pub(crate) fn reduce_inner<R: Coefficients, const CHECK_GROWTH: bool>(
     ring: &R,
@@ -123,6 +123,24 @@ pub(crate) fn reduce_inner<R: Coefficients, const CHECK_GROWTH: bool>(
     divisors: &Divisors<'_, R::Value>,
     mut quotients: Option<&mut Vec<Sparse<R::Value>>>,
 ) -> Result<Option<Element<R::Value>>, PolynomialError> {
+    if !R::FIELD
+        && order == MonomialOrder::GradedReverseLexicographic
+        && quotients.is_none()
+        && element.cofactors.is_empty()
+        && let Some(layout) = super::packed::Layout::for_row(&element.polynomial)
+    {
+        return Ok(super::packed::reduce::<R, CHECK_GROWTH>(
+            ring,
+            layout,
+            element.polynomial,
+            start,
+            divisors,
+        )?
+        .map(|polynomial| Element {
+            polynomial,
+            ..element
+        }));
+    }
     let mut quotient = Vec::new();
     let mut scratch = Sparse::zero(element.polynomial.width);
     let mut product = Vec::new();
@@ -210,8 +228,15 @@ pub(crate) fn remove_content<R: Coefficients>(
     ring: &R,
     polynomial: &mut Sparse<R::Value>,
 ) -> Result<(), PolynomialError> {
-    if let Some(divisor) = ring.divisor(&polynomial.coefficients)? {
-        ring.divide_contents(&mut polynomial.coefficients, &divisor)?;
+    normalize_content(ring, &mut polynomial.coefficients)
+}
+
+pub(super) fn normalize_content<R: Coefficients>(
+    ring: &R,
+    coefficients: &mut [R::Value],
+) -> Result<(), PolynomialError> {
+    if let Some(divisor) = ring.divisor(coefficients)? {
+        ring.divide_contents(coefficients, &divisor)?;
     }
     Ok(())
 }

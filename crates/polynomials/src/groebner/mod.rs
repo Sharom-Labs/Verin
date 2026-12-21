@@ -19,6 +19,7 @@ mod coefficients;
 mod convert;
 mod fglm;
 mod graph;
+mod packed;
 mod pairs;
 mod reduction;
 mod shape;
