@@ -6,6 +6,7 @@ use verin_execution::{Interrupt, Run};
 use super::Integer;
 
 mod base;
+mod fft;
 mod toom;
 mod transform;
 
@@ -71,6 +72,13 @@ fn wide_product(
 ) -> Result<Vec<u64>, Interrupt> {
     let long = big.len();
     let short = small.len();
+    if short >= if square { 500 } else { 720 }
+        && long <= short * 3 / 2
+        && let Some(layout) = fft::layout(long, short)
+        && let Some(result) = fft::multiply(big, small, square, layout, run)?
+    {
+        return Ok(result);
+    }
     if short >= 2800
         && long <= short * 4 / 3
         && let Some(layout @ (_, order)) = transform::layout(long, short)
