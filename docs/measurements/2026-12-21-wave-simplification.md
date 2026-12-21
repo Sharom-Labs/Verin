@@ -43,3 +43,17 @@ The remaining largest value gaps are `44ba894f` (85 and 79 leaves versus Mathema
 Across 24 small passes/search controls, all values and guards were unchanged. Six interleaved rounds of 25 measurements gave a median instruction ratio of 0.999. The largest one-run increase, 3.7% for searching `sin(x)+sin(y)`, was 0.3% in the independent paired run; there was no repeatable material slowdown. Sub-millisecond wall ratios were variable under contention and are not claimed as speedups.
 
 `just test-changed main`: 1,446 regular tests passed. Four focused wave tests, 115 focused Python tests against a rebuilt extension, `cargo fmt --all --check`, and workspace Clippy with all targets and warnings denied passed. Full rankings, samples and audit are local in `target/clock-gaps/wave-settled-ranking.txt`, `wave-{native,reference,ranked,audit,controls}.jsonl`.
+
+## Checked quadratic allocations
+
+The affine circle checker now squares diagonal coefficients directly and
+skips zero coefficient products. Homogeneous inputs do not build affine
+terms, but the checker still verifies the cross coefficient, equal
+quadratic coefficients, and the totality of the shared phase.
+
+For `squared_linear_circular_coordinates_simplify_without_search`, five
+alternating runs of each complete regular simplification test binary gave
+**1,363 allocations on `11a8c1cb` and 1,361 after the fix** in every run.
+The failed revision used 1,448 allocations. Seven isolated pairs also
+favored the fix (1,659 → 1,657); the higher absolute counts there include
+first-use work from running the test in a fresh process.
