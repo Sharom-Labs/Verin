@@ -227,23 +227,42 @@ fn logarithms_contract_a_principal_arccosine_definition() {
 #[test]
 #[ignore = "slow: searches the default method portfolio on a nested trigonometric term"]
 fn search_simplifies_the_log_of_a_scaled_pythagorean_sum() {
-    with_ctx(|ctx| {
-        let input = parse(ctx, "log(2*sin(x)^2 + 2*cos(x)^2)");
-        let expected = parse(ctx, "log(2)");
-        let headroom = 24 * 1024;
-        let options = verin_simplification::Options {
-            strategy: verin_simplification::Strategy::Search,
-            memory_budget: Some(ctx.run().engine_memory().current() + headroom),
-            ..Default::default()
-        };
-        let (value, report) = verin_simplification::simplify_with_report(ctx, input, &options)?;
-        assert_eq!(value, expected);
-        assert!(
-            !report.budget_exhausted,
-            "the compact result fits in the search budget"
-        );
-        Ok(())
-    });
+    use std::sync::Arc;
+    use verin_execution::{CancelToken, Clock, Limits, Run};
+    use verin_kernel::{Error, Settings, Workspace};
+
+    let test = verin_test_support::start();
+    let workspace = Workspace::new(verin::registry());
+    test.track_engine_memory(workspace.engine_memory());
+    // The quota and the expression store must use the same counter.
+    let run = Run::new(
+        Limits::default(),
+        Clock::system(),
+        CancelToken::new(),
+        workspace.engine_memory().clone(),
+        1,
+    );
+    workspace
+        .run(Arc::new(Settings::default()), &run, |ctx| {
+            let input = parse(ctx, "log(2*sin(x)^2 + 2*cos(x)^2)");
+            let expected = parse(ctx, "log(2)");
+            let headroom = 12 * 1024;
+            let options = verin_simplification::Options {
+                strategy: verin_simplification::Strategy::Search,
+                memory_budget: Some(run.engine_memory().current() + headroom),
+                ..Default::default()
+            };
+            let (value, report) = verin_simplification::simplify_with_report(ctx, input, &options)?;
+            assert_eq!(value, expected);
+            assert!(
+                !report.budget_exhausted,
+                "the compact result fits in the search budget"
+            );
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+    drop(workspace);
+    test.finish();
 }
 
 #[test]
