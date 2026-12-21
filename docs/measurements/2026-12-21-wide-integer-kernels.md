@@ -120,3 +120,7 @@ the seven instruction samples and the exact result. Use `wide-multiply`
 or `wide-square` for the tuned portable runtime entry, and `divide`
 for the signed floor quotient and matching remainder. Use `sweep` with
 `warm_up: false` and `repeats: 1` for the cold operation pairs.
+
+The [follow-up](2026-12-21-wide-product-crossovers.md) isolates executable
+paging in the cold seeded measurements and compares the later Toom and
+transform crossovers.
