@@ -109,6 +109,9 @@ pub(super) fn short_odd_ratio(
     let decay = (u128::from(q).pow(8) / u128::from(p).pow(8)).ilog2() as u64;
     let terms = (8 * (scale + 1)).div_ceil(2 * decay);
     let signed_square = (p * p) as i64 * if alternating { -1 } else { 1 };
+    if scale >= 65_536 {
+        return blocked_odd_ratio(p, q, scale, decay, signed_square, run);
+    }
     let s = series(
         terms,
         scale,
@@ -121,6 +124,109 @@ pub(super) fn short_odd_ratio(
         scale,
         run,
     )
+}
+
+/// Split short-ratio series in blocks, rounding on a coarser grid as
+/// the geometric prefactor shrinks. Combine from the last block back.
+fn blocked_odd_ratio(
+    p: u64,
+    q: u64,
+    scale: u64,
+    decay: u64,
+    signed_square: i64,
+    run: &Run,
+) -> Result<Integer> {
+    use super::fast_quotient::approximate;
+
+    let fine = scale + 8;
+    let terms = (8 * (fine + 1)).div_ceil(2 * decay);
+    let block = terms.div_ceil(10);
+    let p_power = Integer::from_u64(p * p).power(block as u32, run)?;
+    let q_power = Integer::from_u64(q * q).power(block as u32, run)?;
+    let mut tail = Integer::ZERO;
+    let mut previous_width = 0;
+    let ratio = |j| (signed_square * (2 * j + 1) as i64, (2 * j + 3) * q * q);
+    for i in (0..terms.div_ceil(block)).rev() {
+        let a = i * block;
+        let b = (a + block).min(terms);
+        let width = fine - a * decay / 4;
+        let s = split::<false, true>(a, b, &ratio, run)?;
+        let numerator = s.sum.multiply(&Integer::from_u64(p), run)?;
+        let denominator = s.q.multiply(&Integer::from_u64(q * (2 * a + 1)), run)?;
+        let lead = approximate(&numerator, &denominator, width, run)?;
+        tail = if tail.is_zero() {
+            lead
+        } else {
+            let scaled = approximate(
+                &wide_product(&tail, &p_power, run)?,
+                &q_power,
+                width - previous_width,
+                run,
+            )?;
+            if signed_square < 0 && !block.is_multiple_of(2) {
+                lead.subtract(&scaled)
+            } else {
+                lead.add(&scaled)
+            }
+        };
+        previous_width = width;
+    }
+    // Each of the at most 20 divisions costs <=2 units on its local grid.
+    // The exact prefactor (p/q)^(2a) <= 2^(-a*decay/4) pays for the
+    // coarser grid. The total error including the tail is < 256 fine units.
+    Ok(shift_right(&tail, 8))
+}
+
+/// Split sum of (-2^-d)^j/(2j+1) on [a,b), relative to the
+/// initial geometric power. The odd denominator is returned separately
+/// from the shift d*(b-a-1). Alternating sums here are positive.
+fn reciprocal_square_split(a: u64, b: u64, d: u64, run: &Run) -> Result<(Integer, Integer)> {
+    let j = 2 * a + 1;
+    match b - a {
+        1 => return Ok((Integer::ONE, Integer::from_u64(j))),
+        2 => {
+            // j < 2^21 and d <= 10 on this path.
+            let next = j + 2;
+            return Ok((
+                Integer::from_u64((next << d) - j),
+                Integer::from_u64(j * next),
+            ));
+        }
+        _ => {}
+    }
+    run.check()?;
+    let mid = a + (b - a) / 2;
+    let (left, ql) = reciprocal_square_split(a, mid, d, run)?;
+    let (right, qr) = reciprocal_square_split(mid, b, d, run)?;
+    let l = wide_product(&left, &qr, run)?.shift_left(d * (b - mid));
+    let r = wide_product(&right, &ql, run)?;
+    let sum = if (mid - a).is_multiple_of(2) {
+        l.add(&r)
+    } else {
+        l.subtract(&r)
+    };
+    Ok((sum, wide_product(&ql, &qr, run)?))
+}
+
+/// F(2^-d), with F(u) = atan(sqrt(u))/sqrt(u). The first omitted
+/// alternating term costs at most one unit. Limit the product and
+/// denominator sizes by splitting the series into blocks; later blocks
+/// also need fewer quotient bits.
+pub(super) fn reciprocal_square_atan(d: u64, scale: u64, run: &Run) -> Result<(Integer, u64)> {
+    let terms = scale.div_ceil(d);
+    let block = terms.div_ceil(12);
+    let mut result = Integer::ZERO;
+    for a in (0..terms).step_by(block as usize) {
+        let b = (a + block).min(terms);
+        let (sum, denominator) = reciprocal_square_split(a, b, d, run)?;
+        let part = super::fast_quotient::approximate(&sum, &denominator, scale - d * (b - 1), run)?;
+        result = if a.is_multiple_of(2) {
+            result.add(&part)
+        } else {
+            result.subtract(&part)
+        };
+    }
+    Ok((result, 2 * terms.div_ceil(block) + 1))
 }
 
 /// Machin's identity. At the finer scale the error is at most 40 units;

@@ -154,3 +154,51 @@ replacing the JSON use a separate short-lived lock. Different sweep sizes
 and workload IDs coexist; a repeat replaces only its own row. Concurrent
 simplification comparisons can share an output when their measurement
 settings agree; otherwise, use distinct `--output` paths.
+
+## Size scaling and the one-second comparison
+
+Start with the stored results, without starting either engine:
+
+```sh
+just bench-mathematica scaling-report
+```
+
+The scaling report fits log cost against log size on the three largest
+checked paired points for each metric. A steeper Verin slope is flagged
+even when Verin is currently ahead. The crossing is where the fitted
+lines meet; future crossovers rank by distance from the largest fitted
+size, not by absolute size across unrelated workload families. A fit over
+three points is a local signal, not a claim about asymptotic complexity.
+An item number (such as the Gruntz suite index) is not a size.
+
+For an extended pass, copy the existing results to a working store and
+run the following. `--only NAME` can restrict the families; `--prebuilt`
+uses a release sweep example already built from this revision.
+
+```sh
+cp benchmarks/mathematica/sweeps.json target/scaling.json
+just bench-mathematica scaling-pass --store target/scaling.json
+just bench-mathematica scaling-report --store target/scaling.json
+```
+
+The pass prefers stored observations in 0.75–1.5 s and probes missing
+sizes on bounded ladders. It shortens a step when a local fit predicts
+the one-second point, interpolates between times on either side of the
+band, and searches below a timed-out upper size. If the band cannot be
+reached, the report marks the closest observed point as off target.
+
+New measurements use one sample and a 10-second deadline per engine
+invocation. A Verin timeout is a censored process observation: parsing
+and rendering also count against its deadline, but are not included in
+its reported operation time. The pass reuses stored Mathematica timings
+even if it needs a fresh, unmeasured answer to check Verin. If there are
+fewer than three checked sizes for a fit, it can pair further stored
+Mathematica sizes. Historical times beyond 10 seconds are not fit points.
+
+Queue waits, input generation outside the sample lock, and builds do not
+count against the one-hour budget. Time under the sample lock, including
+kernel startup and checking, counts. The pass saves its observations and
+status incrementally. To continue on the original budget, use `--resume`
+with the same store. `--executable PATH --revision COMMIT` pins a separate
+release executable. Note revision differences when interpreting fits
+assembled from stored observations.
