@@ -210,3 +210,37 @@ decimal precisions and does not interpolate to extra rungs. The [high-precision
 matrix pass](../measurements/2026-12-21-numeric-matrix-scaling.md) instead
 fixes the decimal precision and interpolates matrix dimensions for the
 determinant, solve, and eigenvalue workloads.
+
+## Fixed real simplification workloads
+
+`benchmarks/mathematica/real-simplify.json` registers captured scalar calls,
+not size lifts. A row times the general simplifier on the captured argument;
+`source_operation` identifies the original suite call, not the benchmarked
+algorithm. Use one local output for the baseline and candidate:
+
+```sh
+just bench-mathematica real-simplify --output target/real-simplify.json \
+    --executable target/sweep-before --revision BASELINE_COMMIT
+just bench-mathematica real-simplify --output target/real-simplify.json \
+    --executable target/sweep-after --revision CANDIDATE_COMMIT --mathematica-from BASELINE_COMMIT
+just bench-mathematica real-simplify-report target/real-simplify.json
+```
+
+Each pairing uses the same symbol domains on both engines. The capture may
+have more specific assumptions than Verin's standard domains can express;
+those facts are not silently supplied to only one engine. `passes` pairs
+with `Simplify`; `search` pairs with `FullSimplify` with a 9.8 s search
+budget. Repeated timings exclude parsing and warming. The domain audit
+checks both results against the held source, including original subexpression
+poles. The report distinguishes established equality of the two result
+domains from lack of a sampled difference; it separately labels witnessed
+differences from the source and other unverified rows. Identical unguarded
+results have the same domain as each other, but can both differ from the source. A
+filled hole is not a same-domain speed win. A time at the budget cap is a
+censored observation, not a completed time for ratio ranking.
+
+The one-hour cap counts locked wall time across both revisions and retries
+in the **same** output. Queueing behind a gate or other measurements and
+building pinned executables are outside that budget. Interrupted runs can
+resume using the same output and revision; `--retry-errors` retries transport
+failures and `--script-kernel` uses a fresh local Wolfram kernel per call.

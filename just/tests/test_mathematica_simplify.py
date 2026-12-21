@@ -118,3 +118,25 @@ class SimplifyLadderTests(unittest.TestCase):
         self.assertFalse(rankings([row])["clock"])
         self.assertIn("| surd-square | 6 | search/FullSimplify | 20 | value-equal | 1.0000 | 2.0000 |",
                       report(metadata, [row]))
+
+
+class RealSimplifyComparisons(unittest.TestCase):
+    def test_censored_and_different_domain_pairs_do_not_rank_as_same_domain(self):
+        from mathematica_real_simplify import ranking
+
+        def timed(ms, domain):
+            return {
+                'verin': {'wall_nanoseconds': [ms * 1_000_000]},
+                'mathematica': {'samples': [{'seconds': .002, 'aborted': False}]},
+                'audit': {'domain': domain},
+            }
+
+        groups = ranking({'checked': timed(5, 'same'), 'probe-only': timed(8, 'no sampled difference'),
+                          'filled-hole': timed(12, 'differs from source'), 'capped': timed(9800, 'same')})
+        self.assertEqual([r['key'] for r in groups['same domain']], ['checked'])
+        self.assertEqual([r['key'] for r in groups['no sampled difference']], ['probe-only'])
+        self.assertEqual([r['key'] for r in groups['not comparable']], ['capped', 'filled-hole'])
+        self.assertTrue(groups['not comparable'][0]['capped'])
+
+if __name__ == "__main__":
+    unittest.main()

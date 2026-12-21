@@ -27,7 +27,7 @@ class Budget:
         return self.limit - self.used
 
     @contextmanager
-    def sample(self):
+    def sample(self, limit=CALL_LIMIT):
         if self.left <= 0:
             yield None
             return
@@ -36,7 +36,7 @@ class Budget:
             with kernel.measurement(self.load):
                 start = time.monotonic()
                 try:
-                    yield start + min(CALL_LIMIT, self.left)
+                    yield start + min(limit, self.left)
                 finally:
                     self.used += time.monotonic() - start
         finally:
