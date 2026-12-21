@@ -68,13 +68,26 @@ univariate columns over small prime fields. It uses the relations found
 in a bounded weighted-degree window to propose a lex basis. For dense
 images, digit lifting reuses the same modular pivots to solve successive
 residuals. When its integer column bounds are not met, it can instead
-combine images at distinct primes. Neither lift certifies the result. A modular independence
-check covers the standard monomials within the window. Pure leading
+combine images at distinct primes. The lift produces a candidate, not
+itself a proof. A modular independence check covers the standard
+monomials within the window. Pure leading
 powers bound the parameter and first coordinate exponents; any
 unbounded second-coordinate powers above the window must have distinct
 leading parameter degrees. Each proposed relation must also vanish by
 exact graph substitution. Together these checks certify the whole
 reduced basis without a second exact Buchberger pass.
+
+The final implementation returned the same reduced basis as Mathematica
+at all seven rechecked sizes (8, 10–15). At the size-15 anchor it took
+**0.541 s versus 0.750 s**, down from the process cap, with 2.99 B versus
+2.16 B retired instructions. At size 14 it took 4.373 s versus 1.802 s,
+also down from the cap but still slower. The three largest checked rungs
+(13–15) give elapsed slopes 10.65/9.70 and instruction slopes 7.95/7.98.
+Both engines peaked at 14 in that window, so the fit summarizes those
+measurements rather than predicting a crossover. Size 10 also still
+loses (1.532 s versus 0.129 s); both engines retired fewer instructions
+there than at size 12, so the lone Verin wall spike is not evidence of a
+complexity change.
 
 ## Solving
 
