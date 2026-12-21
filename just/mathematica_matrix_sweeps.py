@@ -117,12 +117,40 @@ EXACT_MATRIX_CHECKS = {
 }
 
 
-def exact_check(kind, result):
+# A full-rank reduction modulo a prime proves independence over Q.
+# If a denominator or minor vanishes in that image, fall back to exact rank.
+CHECK_BASIS = (
+    'With[{p = 1000003}, '
+    'TrueQ[Quiet[Check[MatrixRank[Map[Mod[Numerator[#] PowerMod[Denominator[#],-1,p],p] &, '
+    'v,{2}], Modulus -> p] === nullity, False]]] || MatrixRank[v] === nullity]')
+INDEPENDENT_CHECKS = {
+    'matrix_rank_exact': 'c === expected',
+    'matrix_null_space_exact': (
+        'Length[c] === nullity && '
+        'AllTrue[c, Dimensions[#] === {Length[First[m]],1} &] && '
+        'With[{v = Flatten /@ c}, '
+        'm . Transpose[v] === ConstantArray[0,{Length[m],nullity}] && ' + CHECK_BASIS + ']'),
+    'matrix_spectrum_exact': 'Sort[c] === expected',
+    'matrix_charpoly_exact': 'Together[Expand[c - (Times @@ ((x - #) & /@ expected))]] === 0',
+}
+
+
+def independent_check(kind, item, result):
+    if kind == 'matrix_solve_exact' and 'known_solution' in item:
+        return exact_check(kind, result, predicate=f'c === {item["known_solution"]}')
+    if kind in INDEPENDENT_CHECKS:
+        return exact_check(kind, result, predicate=INDEPENDENT_CHECKS[kind])
+    return None
+
+
+def exact_check(kind, result, *, predicate=None):
     """Check the full results; different exact null-space bases are allowed."""
     text = result['result']
     if kind in ('matrix_null_space_exact', 'matrix_spectrum_exact'):
         value = '{' + ','.join(to_wolfram(part) for part in text.split('; ') if part) + '}'
     else:
         value = to_wolfram(text)
-    return (f'c = ToExpression[{dumps(value)}]; ok = TrueQ[{EXACT_MATRIX_CHECKS[kind]}]; '
-            'detail = If[ok, "exact matrix result agrees", "matrix result differs"];')
+    check = EXACT_MATRIX_CHECKS[kind] if predicate is None else predicate
+    success = 'exact matrix result agrees' if predicate is None else 'exact matrix witness agrees'
+    return (f'c = ToExpression[{dumps(value)}]; ok = TrueQ[{check}]; '
+            f'detail = If[ok, "{success}", "matrix result differs"];')

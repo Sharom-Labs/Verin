@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 import mathematica_kernel as kernel
 import mathematica_verin as verin
 from mathematica_checks import check_code
+from mathematica_matrix_sweeps import independent_check
 from mathematica_scaling import NEAR, mathematica_points, nearest, samples, sized, target
 from mathematica_sweeps import SCALING_SWEEPS
 
@@ -112,13 +113,21 @@ def measure(n, item, stored, session, budget, *, side_summary, need_pair=False, 
         for ins, wall in zip(reply['instructions'], reply['wall_nanoseconds'], strict=True)
     ], 'seconds')
     witness = ''
+    proof = None
     if stored is not None:
-        # Only recompute an answer for checking a successful new Verin
-        # result; the stored timing is not replaced. Timeouts need no witness.
-        witness = (f'{item["setup"]}\n'
-                   f'r = TimeConstrained[{item["body"]},{CALL_LIMIT},$Aborted];\n')
-    out = exchange(witness + f'{check_code(item["check"], item, reply)}\n'
-                   'verinEmit[<|"ok" -> TrueQ[ok], "detail" -> detail|>];')
+        # Prefer a mathematical check of the returned value to repeating a
+        # measured operation. The recorded Mathematica timing stays intact.
+        try:
+            proof = independent_check(item['check'], item, reply)
+        except (ValueError, KeyError, IndexError) as error:
+            row['check_detail'] = f'cannot translate Verin result: {error}'
+            return row
+        witness = f'{item["setup"]}\n'
+        if proof is None:
+            witness += f'r = TimeConstrained[{item["body"]},{CALL_LIMIT},$Aborted];\n'
+    if proof is None:
+        proof = check_code(item['check'], item, reply)
+    out = exchange(witness + proof + '\nverinEmit[<|"ok" -> TrueQ[ok], "detail" -> detail|>];')
     row['check'] = out.get('ok') is True
     row['check_detail'] = out.get('detail', out.get('error', 'no check result'))
     return row

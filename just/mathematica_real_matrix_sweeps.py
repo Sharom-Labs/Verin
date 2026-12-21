@@ -60,7 +60,7 @@ def solve(n, *, corpus):
     m, setup = matrix_setup(a)
     return dict(verin=dict(operation='linear_solve', matrix=m, right_side=rhs),
                 setup=setup+f'b = {wolfram_matrix(rhs)};', body='LinearSolve[m,b]',
-                check='matrix_solve_exact')
+                check='matrix_solve_exact', known_solution=wolfram_matrix(matrix_text([[x] for x in truth])))
 
 
 def subspaces(n, *, corpus, nullspace):
