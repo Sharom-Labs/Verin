@@ -295,7 +295,21 @@ impl<'w> Engine<'_, 'w, '_> {
             return Ok(baseline);
         }
         match strategy {
-            Strategy::Search => self.saturate(input, baseline, &moves),
+            Strategy::Search => {
+                // Do not saturate a large discarded tree just because it
+                // was the original seed. Start from the much smaller pass
+                // result; on modest contractions keep both representatives
+                // so that a locally growing rewrite can still help a parent.
+                let seed = if input != baseline
+                    && self.tools.measure.is_default()
+                    && self.tools.size(input)? >= 128.max(cost.saturating_mul(8))
+                {
+                    baseline
+                } else {
+                    input
+                };
+                self.saturate(seed, baseline, &moves)
+            }
             Strategy::Portfolio => self.portfolio(baseline, &moves),
             Strategy::Passes => unreachable!(),
         }

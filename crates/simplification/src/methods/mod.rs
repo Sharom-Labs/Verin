@@ -19,7 +19,7 @@ pub(crate) mod osr;
 mod piecewise;
 mod powers;
 mod radicals;
-mod rational;
+pub(crate) mod rational;
 pub(crate) mod search;
 mod terms;
 mod trig;
@@ -171,9 +171,9 @@ pub static METHODS: &[Method] = &[
     Method {
         name: "components",
         family: "components",
-        description: "Contract the principal square root of a complex conjugate product to its magnitude.",
+        description: "Contract a conjugate norm or a magnitude times its matching complex sign.",
         run: components::simplify,
-        heads: &[B::Power],
+        heads: &[B::Power, B::Multiply],
         named: false,
         base_head: Some(B::Multiply),
         applies: None,
@@ -449,7 +449,7 @@ impl SpecialHeads {
             "factorial" => (&mut self.factorial, 1 << method_index("gamma.recurrence")),
             "bessel_j" => (&mut self.bessel, Self::BESSEL),
             "kronecker_delta" => (&mut self.kronecker, Self::KRONECKER),
-            "conjugate" => {
+            "conjugate" | "sign" => {
                 self.seen |= Self::COMPONENTS;
                 return;
             }

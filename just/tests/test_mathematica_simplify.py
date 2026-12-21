@@ -5,9 +5,10 @@ import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from mathematica_simplify import rankings, save
+from mathematica_simplify import MissingProbeVariable, check, rankings, save
 
 
 def case(name, verin_leaves, verin_ms, *, status="value-equal", hole=False):
@@ -19,6 +20,16 @@ def case(name, verin_leaves, verin_ms, *, status="value-equal", hole=False):
         "verin": {"wall_nanoseconds": [verin_ms * 1_000_000]},
         "mathematica": {"samples": [{"seconds": .002, "aborted": False}]},
     }
+
+
+class SimplifyProbeTests(unittest.TestCase):
+    def test_unbound_probe_symbols_fail_with_case_and_point(self):
+        session = Mock()
+        session.run.return_value = [{"missing_probe_variables": [[], ["b", "f"], []]}]
+        fixture = {"id": "unbound-wave", "expression": "f(b) - f(b)", "reference": "0"}
+        native = {"simplify": {"complete": True, "value": "0", "conditions": []}}
+        with self.assertRaisesRegex(MissingProbeVariable, r"unbound-wave.*probe 2: b, f"):
+            check(session, fixture, {"result": "0"}, native)
 
 
 class SimplifyRankingsTests(unittest.TestCase):

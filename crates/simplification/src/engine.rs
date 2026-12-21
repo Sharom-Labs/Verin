@@ -220,7 +220,22 @@ impl Engine<'_, '_, '_> {
             let mark = self.report.steps.len();
             let trace_mark = self.report.trace.len();
             self.memo.clear();
-            let next = self.visit(current, true)?;
+            // On a wide arithmetic tree, reducing the whole fraction can
+            // make its many local alternatives irrelevant. Try the root
+            // normalizer once before traversing those alternatives.
+            let rational = 1 << crate::methods::method_index("rational");
+            let mut next = current;
+            if current == start
+                && current_size >= 128
+                && self.tools.measure.is_default()
+                && self.tools.matching_selected
+                && self.method_mask & rational != 0
+            {
+                next = self.local(current, true, rational, true)?;
+            }
+            if next == current {
+                next = self.visit(current, true)?;
+            }
             let next_size = self.tools.size(next)?;
             if next == current || next_size >= current_size {
                 self.report.steps.truncate(mark);
@@ -340,7 +355,7 @@ impl Engine<'_, '_, '_> {
                         Some(new) => ctx.construct(function, &new)?,
                         None => e,
                     };
-                    self.local(node, root)?
+                    self.local(node, root, self.method_mask, false)?
                 }
             }
             NodeView::Apply { head, arguments } => match self.visit_arguments(arguments, true)? {
@@ -379,7 +394,13 @@ impl Engine<'_, '_, '_> {
 
     /// Rewrites one part while some method makes it strictly smaller; the
     /// smallest proposal wins (the earlier method on ties).
-    fn local(&mut self, mut node: Expr, root: bool) -> Result<Expr, Error> {
+    fn local(
+        &mut self,
+        mut node: Expr,
+        root: bool,
+        methods: u64,
+        circular_only: bool,
+    ) -> Result<Expr, Error> {
         let ctx = self.tools.ctx;
         loop {
             ctx.check()?;
@@ -407,7 +428,7 @@ impl Engine<'_, '_, '_> {
                 base,
                 self.tools.special.kronecker,
                 self.tools.special.bessel,
-                self.tools.special.selected(self.method_mask),
+                self.tools.special.selected(methods),
             ) {
                 let method = &METHODS[index];
                 if let Some(applies) = method.applies
@@ -419,17 +440,23 @@ impl Engine<'_, '_, '_> {
                     break;
                 }
                 let started = self.diagnostic.then(|| ctx.run().clock().elapsed());
+                let propose = |tools: &mut Tools<'_, '_>, equality: &mut EqualityCache| {
+                    if circular_only {
+                        crate::methods::rational::circular_root(tools, value)
+                    } else {
+                        checked_proposal(tools, equality, method, value, root)
+                    }
+                };
                 let proposal = if let Some(remaining) = self.remaining() {
                     let attempt = ctx.with_time_budget(remaining, |bounded| {
                         // Reuse measured forms even in the bounded scope.
                         let mut tools = self.tools.with_context(bounded);
                         std::mem::swap(&mut tools.measure, &mut self.tools.measure);
                         let proposal =
-                            checked_proposal(&mut tools, &mut self.equality, method, value, root)
-                                .and_then(|proposal| {
-                                    bounded.check()?;
-                                    Ok(proposal)
-                                });
+                            propose(&mut tools, &mut self.equality).and_then(|proposal| {
+                                bounded.check()?;
+                                Ok(proposal)
+                            });
                         std::mem::swap(&mut tools.measure, &mut self.tools.measure);
                         proposal
                     });
@@ -438,8 +465,7 @@ impl Engine<'_, '_, '_> {
                     };
                     proposal
                 } else {
-                    let proposal =
-                        checked_proposal(&mut self.tools, &mut self.equality, method, value, root)?;
+                    let proposal = propose(&mut self.tools, &mut self.equality)?;
                     if !self.room() {
                         break;
                     }
@@ -470,7 +496,23 @@ impl Engine<'_, '_, '_> {
                         });
                     }
                     if best.as_ref().is_none_or(|(s, ..)| size < *s) {
+                        let at_floor = !self.diagnostic
+                            && (size == 0
+                                || (size == 1
+                                    && self.tools.measure.is_default()
+                                    // Proving the floor can cost more than
+                                    // finishing the remaining tiny matches.
+                                    && self.tools.size(value)? >= 6
+                                    && stop::at_extraction_floor(
+                                        ctx,
+                                        value,
+                                        rewrite.output,
+                                        size,
+                                    )?));
                         best = Some((size, index, rewrite, elapsed, trace));
+                        if at_floor {
+                            break;
+                        }
                     }
                 }
             }
@@ -496,7 +538,7 @@ impl Engine<'_, '_, '_> {
             } else {
                 ctx.guarded(rewrite.output, guards)?
             };
-            if self.report.budget_exhausted {
+            if circular_only || self.report.budget_exhausted {
                 return Ok(node);
             }
         }

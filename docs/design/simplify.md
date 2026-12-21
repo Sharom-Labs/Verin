@@ -358,11 +358,13 @@ or exponential checks.
 ### SymPy-source comparisons with Mathematica
 
 `benchmarks/mathematica/simplify.json` transcribes scalar inputs and stored
-answers from the pinned SymPy tests. Specialized tests (for example
+answers from the pinned SymPy tests and from Verin’s public simplification
+suite. Every row names its source; exact expected values are stored alongside
+inputs, not generated during measurement. Specialized tests (for example
 `sqrtdenest` or `trigsimp`) supply expressions and expected values, not
-performance expectations for the generic simplify operation. The existing
-closed logarithmic-power benchmark supplies its input, answer and stored
-SymPy timeout; the runner never imports SymPy or refreshes a reference.
+performance expectations for generic simplification. The existing closed
+logarithmic-power benchmark supplies its input, answer and stored SymPy
+timeout. The runner never imports SymPy or refreshes a reference.
 
 ```sh
 cargo build --release --locked -p verin-benchmarks --example sweep
