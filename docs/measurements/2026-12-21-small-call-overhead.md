@@ -162,3 +162,109 @@ instructions per call; same release baseline as the original comparison):
 
 Numeric at 15 digits remains within 0.3% on both surfaces. The repaired
 release extension passed 1,553 regular Python and cross-surface tests.
+
+## Python binding follow-up
+
+The paired release baseline is the landed small-call repair (`5be23723`)
+and the candidate is `1a8630a9`. Both builds use the same CPython and C
+caller, with the result cache off. The varying workload uses five
+interleaved fresh processes per build. All timed paths check their
+answers outside the measured interval. Figures are retired instructions,
+rounded to the nearest instruction.
+
+| Surface and path | Baseline | Candidate | Change |
+| --- | ---: | ---: | ---: |
+| Python add | 3,389 | 2,813 | −17.0% |
+| Python multiply | 3,397 | 2,850 | −16.1% |
+| Python expand publication | 12,791 | 8,151 | −36.3% |
+| Python expand and observe | 31,003 | 20,804 | −32.9% |
+| Python varying expansion | 69,435 | 54,182 | −22.0% |
+| C expand and observe | 18,079 | 13,203 | −27.0% |
+| C varying expansion | 52,674 | 44,685 | −15.2% |
+
+Python now retires **4.8% fewer instructions** than the stored
+56,919-instruction Mathematica 15.0.0 observation.
+This is neither a fresh Mathematica run nor a timing claim. The paired gap
+to C fell from 16,761 to 9,496 instructions; Python is 2.9% above the old C
+count and 21% above the new one. C also benefits from the shared evaluation
+changes; it passes handles instead of creating Python wrappers and
+constructs the host integer once per iteration. Neither benchmark was
+changed. Python substitute and numeric changed by no more than 1%;
+printing was up 2% in this comparison.
+
+### Binding profile
+
+The baseline stack sample showed argument staging, PyO3 attachment,
+Python object allocation/free and decref, and Rust result classification.
+`profile_python.py` separates the following warm paths. These rows include
+interpreter dispatch and are not additive percentages of the end-to-end
+loop.
+
+| Warm path | Baseline | Candidate |
+| --- | ---: | ---: |
+| `pass` (probe floor) | 348 | 333 |
+| `x + 1` | 4,943 | 4,353 |
+| `x + one` (`one` is a Verin expression) | 4,928 | 4,317 |
+| `a * b` | 4,046 | 3,434 |
+| `product.expand` (binding only) | 2,197 | 3,395 |
+| `bound()` | 11,133 | 5,257 |
+| `product.expand()` | 12,861 | 8,175 |
+| Native publication entry | 8,415 | 5,285 |
+| `pending.evaluate()` | 16,953 | 11,955 |
+| `product.evaluate()` | 16,388 | 11,160 |
+| Stale handle, including catching its exception | 17,197 | 10,112 |
+| Unknown operation, including suggestions | 846,650 | 847,106 |
+
+- Receiver-only default-deferred methods use the borrowed unary entry.
+  The bound method uses `partial`'s native call path; keyword budgets,
+  signatures, docs and `.lazy` remain available. Binding alone is a bit
+  more expensive, but calling the bound result no longer enters a Python
+  forwarding frame or stages a generic argument vector.
+- Native evaluation removes a forwarding frame. Common arithmetic heads
+  select the base wrapper directly. Pending classification looks up the
+  stored originating operation unless a budget wrapper hides it. The
+  settings and workspace scopes avoid Python lookups until the particular
+  `ContextVar` has been created.
+- The samples contain `PyEval_SaveThread` and `PyEval_RestoreThread` on the
+  detached paths. A control calling the same `getpid` function via ctypes
+  with and without the GIL held costs about 450–535 additional instructions
+  for the latter. This is not an isolated PyO3 measurement; the
+  [existing design measurement](../design/open-questions.md) puts the PyO3
+  handoff at about 600 instructions. Observation still releases the GIL so
+  it does not block the signal watcher during an unbounded evaluation.
+  Fixed arithmetic retains its attached path. A native bound-call object
+  did not materially improve the `partial` result.
+- Error conversion stays out of the success path. The stale-handle probe
+  includes constructing an engine error and raising/catching it in Python;
+  the unknown-operation probe also builds name suggestions. It is not an
+  isolated measurement of the Python exception allocator.
+- Both surfaces use the same iterative materialization. Leaves no longer
+  need a rebuild visit; small walks memoize handles inline. Large walks
+  spill to the usual identifier map without changing evaluation order.
+
+To reproduce the phase measurements, set `PYTHONPATH` to the release
+snapshot and `VERIN_CACHE=off`, then run
+`.venv/bin/python benchmarks/small_calls/profile_python.py`. The `--sample`
+mode loops over varying expansions for macOS `sample`.
+
+### Startup and context creation
+
+The cache key log is allocated only when a workspace needs to record a
+cache entry or checkpoint. Creating and dropping a workspace retires
+10,918 → 10,550 instructions in Python and 9,871 → 9,491 in C. Creating
+and dropping a C context is unchanged (2,323 instructions per lifetime).
+
+In the fresh-process Python probe (61 alternating pairs), median import
+instructions moved from 185.97M to 185.65M, first workspace from 21,280 to
+21,463, and first scoped symbol from 852,056 to 840,605. Peak RSS was
+unchanged at 31.2 MiB. The first-workspace median was 183 instructions
+higher in that run, 2 higher with the build order reversed, and 175 lower
+in a repeat. The recurring probe isolates a reduction in workspace setup.
+
+In 21 interleaved debug-test pairs, the registry test retired 1,131,091 →
+1,130,209 instructions with the same 293 allocations, 107,218 allocated
+bytes and 89,320 peak heap bytes. The C context contract test retired
+1,061,069 → 1,052,433 instructions with one fewer allocation (314 → 313),
+48 fewer allocated bytes (113,666 → 113,618), and unchanged peak heap
+(89,488 bytes). The context contract test includes workspace creation;
+the separate release context probe does not.
