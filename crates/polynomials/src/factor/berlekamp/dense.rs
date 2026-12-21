@@ -64,10 +64,15 @@ fn basis<const P: u16>(
         column[power] = (column[power] + P - 1) % P;
         let mut used = vec![0; power];
         let mut independent = false;
+        let mut deferred = 0;
         let mut row = n;
         while row > 0 {
             row -= 1;
-            let leading = column[row];
+            let leading = if deferred == 0 {
+                column[row]
+            } else {
+                column[row] % P
+            };
             if leading == 0 {
                 continue;
             }
@@ -89,6 +94,15 @@ fn basis<const P: u16>(
                             &pivots,
                             &mut used,
                         );
+                        if P <= 11 {
+                            deferred += 1;
+                            // Each centered panel adds a nonnegative value <= 840.
+                            // Reduce in bulk before the sum can reach 2^16.
+                            if deferred == 64 {
+                                normalize::<P>(&mut column[..first]);
+                                deferred = 0;
+                            }
+                        }
                         row = first;
                         continue;
                     }
@@ -97,6 +111,7 @@ fn basis<const P: u16>(
                         .expect("full pivot panel");
                     if !panel.contains(&0) {
                         eliminate_panel::<P, PANEL>(&mut column, first, panel, &pivots, &mut used);
+                        deferred = 0;
                         row = first;
                         continue;
                     }
@@ -123,11 +138,15 @@ fn basis<const P: u16>(
                 } else {
                     accumulate::<P>(&mut column[..row], &pivot.row, P - leading);
                 }
+                deferred = 0;
             } else {
                 let inverse = field
                     .inverse(leading as u64)
                     .ok_or(PolynomialError::NotInvertible)? as u16;
                 column.truncate(row);
+                if deferred != 0 {
+                    normalize::<P>(&mut column);
+                }
                 scale::<P>(&mut column, inverse);
                 row_to_power[row] = power;
                 let centered = if P <= 11 && n >= 1024 {
@@ -246,7 +265,7 @@ impl<const P: u16> ImageStep<P> {
         image[..step].fill(0);
         if P <= 11 {
             let rows = std::array::from_fn(|i| &self.centered[pad - i..]);
-            accumulate_centered::<P>(image, rows, factors.map(|a| center::<P>(a % P)));
+            accumulate_centered::<P, false>(image, rows, factors.map(|a| center::<P>(a % P)));
         } else {
             let rows = std::array::from_fn(|i| &self.padded[pad - i..]);
             accumulate_wide::<P>(image, rows, factors);
@@ -294,7 +313,7 @@ fn eliminate_panel<const P: u16, const N: usize>(
                 .as_slice()
         });
         let factors: [i8; WIDE_PANEL] = std::array::from_fn(|i| center::<P>(factors[i] % P));
-        accumulate_centered::<P>(dst, centered, factors);
+        accumulate_centered::<P, true>(dst, centered, factors);
     } else {
         accumulate_wide::<P>(
             dst,
@@ -345,6 +364,12 @@ fn accumulate_pair<const P: u16>(
 ) {
     for ((x, &y), &z) in output.iter_mut().zip(first).zip(second) {
         *x = (*x + a * y + b * z) % P;
+    }
+}
+
+fn normalize<const P: u16>(row: &mut [u16]) {
+    for x in row {
+        *x %= P;
     }
 }
 
@@ -418,7 +443,7 @@ fn center<const P: u16>(value: u16) -> i8 {
 // This halves the inner loop's row traffic and doubles the number
 // of multiply-accumulate lanes where byte vectors are available.
 #[inline(never)]
-fn accumulate_centered<const P: u16>(
+fn accumulate_centered<const P: u16, const DEFER: bool>(
     output: &mut [u16],
     rows: [&[i8]; WIDE_PANEL],
     [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p]: [i8; WIDE_PANEL],
@@ -458,6 +483,9 @@ fn accumulate_centered<const P: u16>(
             i16::from(s0) + i16::from(s1) + i16::from(s2) + i16::from(s3)
         };
         // Add a multiple of P so the reduction always takes a nonnegative input.
-        *x = (*x + 40 * P).wrapping_add_signed(sum) % P;
+        *x = (*x + 40 * P).wrapping_add_signed(sum);
+        if !DEFER {
+            *x %= P;
+        }
     }
 }
