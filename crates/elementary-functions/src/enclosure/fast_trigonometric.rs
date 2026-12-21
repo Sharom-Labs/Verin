@@ -98,7 +98,7 @@ pub(super) fn burst_pair(t: &Integer, scale: u64, run: &Run) -> Result<(Integer,
             // Rotate by 1 + (c - 1) + i*s. Split only the small
             // components that differ from the identity. Translating by
             // an exact grid point does not enlarge the truncation bound.
-            let (s, delta) = split_pair::<true>(&p, d, work, run)?;
+            let (s, delta) = rotation_delta(&p, d, work, run)?;
             let a = multiply(&cos, &delta, run)?;
             let b = multiply(&sin, &s, run)?;
             let cross = multiply(&cos.add(&sin), &delta.add(&s), run)?;
@@ -119,6 +119,36 @@ pub(super) fn burst_pair(t: &Integer, scale: u64, run: &Run) -> Result<(Integer,
         shift_right(&cos, EXTRA),
         error.div_ceil(1 << EXTRA) + 1,
     ))
+}
+
+fn rotation_delta(p: &Integer, d: u64, work: u64, run: &Run) -> Result<(Integer, Integer)> {
+    let small = d - bits(p);
+    // Late burst chunks need few terms. Truncate after each term rather
+    // than constructing a common denominator on the full input grid.
+    const GUARD: u64 = 6;
+    let fine = work + GUARD;
+    if small == 0 || fine.div_ceil(small) > 16 {
+        return split_pair::<true>(p, d, work, run);
+    }
+    let end = fine.div_ceil(small);
+    let mut term = power_of_two(fine);
+    let (mut sin, mut delta) = (Integer::ZERO, Integer::ZERO);
+    for k in 1..end {
+        run.check()?;
+        let product = multiply(&term, p, run)?;
+        term = super::fast_quotient::short(&shift_right(&product, d), k as u32);
+        let sum = if k % 2 == 1 { &mut sin } else { &mut delta };
+        *sum = if (k / 2) % 2 == 1 {
+            sum.subtract(&term)
+        } else {
+            sum.add(&term)
+        };
+    }
+    // Each term's error is less than two fine units: the new floor
+    // costs <1 and multiplication by |t| <= 1/2 shrinks prior error.
+    // The alternating tails cost at most one fine unit each. Fewer
+    // than 16 terms and the final shift cost <2 output units in all.
+    Ok((shift_right(&sin, GUARD), shift_right(&delta, GUARD)))
 }
 
 fn reduced_pair(t: &Integer, scale: u64, run: &Run) -> Result<(Integer, Integer, u64)> {

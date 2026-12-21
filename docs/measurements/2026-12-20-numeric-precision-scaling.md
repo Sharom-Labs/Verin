@@ -115,3 +115,50 @@ The next comparison starts at `25ece896`. Rank families by **Verin / Mathematica
 | `atan_algebraic` | 1000 | 5.93 | 6.01 | 4.88 | 1.21× | 1.23× |
 
 The retained changes split the factorial series without multiplying an outgoing numerator of one, bound the omitted Chudnovsky tail using the linear weight only once, and reuse geometric powers across equal-sized subtrees of reciprocal odd series. The fixed-grid quotient estimate uses the exact wide multiplier already shared by the series. These are general kernel changes, not expression-specific dispatch. Five interleaved checked pairs per family at 10,000 digits confirmed instruction reductions of **30.1%** for Euler’s number, **12.4%** for π, **10.8%** for half-integer gamma, and **5.2%** for `log(2)`. Sine and algebraic arctangent were flat in those repeats; do not infer a gain for the other families from single small differences. The remaining gaps are real: arguments using full-width circular reduction, inverse refinement, reciprocal-root variants, and a lower modular-solve crossover were tried, but the tested variants did not give a clear enough improvement to retain.
+
+## Follow-up on the largest residual ratios
+
+Euler’s number, algebraic sine, and π had the highest remaining instruction
+ratios at 10,000 digits. Cold profiles showed substantial split and quotient
+work for the constants and wide dyadic series evaluation for sine. The
+retained changes keep the proof of each enclosure separate from the speedup:
+
+- The factorial series bounds the tail using batches of exact short products,
+  packs each leaf to a safe word-pair size, and leaves powers of two out of
+  denominator products. Chudnovsky likewise separates powers of two and also
+  cancels the common factors of each exact leaf ratio before splitting.
+- The fixed-grid quotient discards low bits of each Newton residual before
+  multiplying the correction. They affect the new iterate by less than
+  3/64 of a grid unit, within the reciprocal’s existing error allowance.
+- When a small dyadic circular argument needs at most 16 Taylor terms, its
+  sine and cosine correction are evaluated on a guarded grid rather than by
+  building a common exact denominator. Term truncation and the alternating
+  tails fit within the existing rotation error bound. Larger chunks still
+  use binary splitting.
+
+An unconditional switch to the adaptive wide multiplier inside the dyadic
+split was not retained: it made algebraic exponential worse without a clear
+sine gain.
+
+The table uses the median of five interleaved cold instruction pairs at
+10,000 digits. The reference counters are stored Mathematica 15.0.0
+observations of the same expressions; Mathematica was not rerun. Both
+Verin builds passed every paired check against mpmath at 45 additional
+decimal digits, using exact comparisons for interval containment and width.
+The four-rung audit also passed all 84 supported points; general gamma
+and Bessel J still decline.
+
+| Family | Before, M instr. | After, M instr. | Mathematica, M instr. | Before ratio | After ratio |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `euler_number` | 15.97 | 13.13 | 2.47 | 6.46× | 5.32× |
+| `sin_algebraic` | 230.20 | 219.58 | 36.14 | 6.37× | 6.08× |
+| `pi` | 32.52 | 27.05 | 5.43 | 5.99× | 4.98× |
+| `log_two` | 80.29 | 76.54 | 16.61 | 4.83× | 4.61× |
+| `exp_algebraic` | 127.04 | 123.97 | 42.48 | 2.99× | 2.92× |
+| `power_complex` | 560.13 | 534.17 | 222.60 | 2.52× | 2.40× |
+| `erf` | 197.69 | 189.05 | 493.88 | 0.40× | 0.38× |
+
+Euler’s number and π took 17.8% and 16.8% fewer instructions. Algebraic
+sine and log(2) took 4.6% and 4.7% fewer, respectively. These remain gaps,
+not parity claims; algebraic sine has the largest ratio among the checked
+families in this follow-up.

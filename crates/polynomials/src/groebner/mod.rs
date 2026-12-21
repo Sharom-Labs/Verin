@@ -3,8 +3,9 @@
 //! criteria and the sugar strategy, then interreduction to the reduced
 //! basis, which is unique for the ideal and the monomial order.
 //!
-//! Over the rationals the computation is fraction-free: elements are kept
-//! as primitive integer polynomials (reduction steps `s p - t m g` with
+//! Large graded reverse lexicographic problems can first try modular
+//! matrix batches with exact certification. The fraction-free path keeps
+//! elements as primitive integer polynomials (reduction steps `s p - t m g` with
 //! `s lc(p) = t lc(g)`, contents removed along the way). With cofactors
 //! requested it runs over the rationals instead, carrying for each element
 //! its expression in the inputs.
@@ -18,6 +19,7 @@ mod buchberger;
 mod coefficients;
 mod convert;
 mod fglm;
+mod graded;
 mod graph;
 mod packed;
 mod pairs;
@@ -232,6 +234,13 @@ fn integral_basis(
     order: MonomialOrder,
     run: &Run,
 ) -> Result<Vec<Sparse<Integer>>, PolynomialError> {
+    if order == MonomialOrder::GradedReverseLexicographic {
+        match graded::basis(inputs, count, run) {
+            Ok(Some(basis)) => return Ok(basis),
+            Ok(None) | Err(PolynomialError::ExponentOverflow) => {}
+            Err(error) => return Err(error),
+        }
+    }
     if count == 3 && order == MonomialOrder::Lexicographic {
         match graph::basis(inputs, run) {
             Ok(Some(basis)) => return Ok(basis),

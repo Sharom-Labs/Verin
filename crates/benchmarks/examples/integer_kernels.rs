@@ -1,0 +1,67 @@
+//! Retired instructions for the public integer kernels at fixed limb widths.
+//! Build this example twice, with and without `--features verin/gmp`,
+//! keeping both executables. Operand generation and checks are not timed.
+
+use std::hint::black_box;
+
+use verin::{Integer, Run};
+use verin_test_counters::process_counters;
+
+fn operand(limbs: usize, mut seed: u64) -> Integer {
+    Integer::from_sign_and_limbs(
+        false,
+        (0..limbs)
+            .map(|_| {
+                seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+                seed | (1 << 63)
+            })
+            .collect(),
+    )
+}
+
+fn main() {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    let [operation, left, right] = &args[..] else {
+        panic!(
+            "usage: integer_kernels multiply|square|wide-multiply|wide-square|divide LEFT_LIMBS RIGHT_LIMBS"
+        );
+    };
+    let a: usize = left.parse().unwrap();
+    let b: usize = right.parse().unwrap();
+    assert!((1..=8192).contains(&a) && (1..=8192).contains(&b));
+    let x = operand(a, 42);
+    let y = operand(b, 55);
+    let run = Run::unlimited();
+    let operate = || match operation.as_str() {
+        "multiply" => (x.multiply(&y, &run).unwrap(), Integer::ZERO),
+        "square" => (x.multiply(&x, &run).unwrap(), Integer::ZERO),
+        "wide-multiply" => (x.multiply_wide(&y, &run).unwrap(), Integer::ZERO),
+        "wide-square" => (x.multiply_wide(&x, &run).unwrap(), Integer::ZERO),
+        "divide" => x.divide_floor(&y, &run).unwrap(),
+        _ => panic!("unknown kernel"),
+    };
+    let expected = operate();
+    let repetitions = (2_000_000 / a.saturating_mul(b)).clamp(24, 4000);
+    let mut samples = Vec::new();
+    for _ in 0..7 {
+        let before = process_counters()
+            .instructions
+            .expect("instruction counter");
+        for _ in 0..repetitions {
+            black_box(operate());
+        }
+        let after = process_counters()
+            .instructions
+            .expect("instruction counter");
+        samples.push((after - before) / repetitions as u64);
+    }
+    println!(
+        "{}",
+        serde_json::json!({
+            "operation": operation, "left": a, "right": b,
+            "gmp_product": Integer::prefers_native_product(a.min(b), a.max(b), &run),
+            "samples": samples, "quotient_or_product": expected.0.to_string(),
+            "remainder": expected.1.to_string(),
+        })
+    );
+}

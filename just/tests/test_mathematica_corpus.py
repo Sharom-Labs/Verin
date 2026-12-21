@@ -12,10 +12,11 @@ from xml.sax.saxutils import quoteattr
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from machine_lock import machine_lock
-from mathematica_corpus import extract, stratified
+from mathematica_corpus import comparison, extract, stratified
+from mathematica_corpus_answers import ConditionalAnswer, IncompleteAnswer, engine_answer
 from mathematica_corpus_coverage import rank_coverage
 from mathematica_corpus_sources import rubi_cases, stack_cases
-from mathematica_corpus_syntax import UnsupportedSyntax, candidate, wolfram
+from mathematica_corpus_syntax import UnsupportedSyntax, candidate, parse, validate, wolfram
 from mathematica_corpus_translate import UnsupportedOperation, translate
 
 
@@ -54,10 +55,89 @@ class CorpusTests(unittest.TestCase):
         self.assertNotIn('Global`Get', wolfram(candidate('D[Get^2,Get]')))
 
     def test_untranslated_options_are_not_silently_ignored(self):
-        for source in ('Solve[x^2 == 1,x,Reals]', 'Simplify[Sqrt[x^2],x>0]',
-                       'Limit[1/x, x->0]'):
+        for source in ('Solve[x^2 == 1,x,Assumptions -> x>0]', 'Simplify[Sqrt[x^2],Direction -> 1]',
+                       'Limit[1/x, x->0, GenerateConditions -> True]'):
             with self.subTest(source=source), self.assertRaises(UnsupportedOperation):
                 translate(candidate(source))
+
+    def test_explicit_default_domains_and_matrix_right_side(self):
+        self.assertEqual(translate(candidate('Solve[x^2 == 1,x,Reals]'))['symbol_domains'],
+                         {'vc78': 'Reals'})
+        self.assertEqual(translate(candidate('Limit[1/x, x->0]'))['side'], 'right')
+        self.assertEqual(translate(candidate('Limit[1/x, x->0,Direction->1]'))['side'], 'left')
+        self.assertEqual(translate(candidate('Product[k,{k,4}]'))['lower'], '1')
+        self.assertEqual(translate(candidate('LinearSolve[{{1,2},{3,4}},{5,6}]'))['right_side'],
+                         [['5'], ['6']])
+        null_space = translate(candidate('NullSpace[{{1}}]'))
+        self.assertTrue(null_space['list_result'])
+        self.assertEqual(engine_answer('[]'), ('{}', []))
+
+    def test_predicate_simplification_preserves_equations_and_boolean_equivalence(self):
+        expr = candidate('FullSimplify[x <= 2 && x != 0, Assumptions -> x == 1]')
+        request = translate(expr)
+        self.assertEqual(request['assumption'], '(vc78 = 1)')
+        self.assertEqual(request['expressions'], ['((vc78 <= 2) ∧ (vc78 != 0))'])
+        _, _, proof, premise, _ = comparison(expr, request, 'True', 'True')
+        self.assertIn('Equivalent[r,c]', proof)
+        self.assertEqual(premise, '(Global`vc78==1)')
+
+    def test_mapped_scalars_keep_symbol_names_and_function_meaning(self):
+        request = translate(candidate('Simplify[Gamma[x] + Conjugate[z] + Binomial[x,2]]'))
+        text, = request['expressions']
+        self.assertIn('gamma(vc78)', text)
+        self.assertIn('conjugate(vc7a)', text)
+        self.assertIn('((vc78-0)/1)*((vc78-1)/2)', text)
+
+    def test_scalar_calls_inside_other_calls_are_bound_in_dependency_order(self):
+        request = translate(candidate('Integrate[D[Expand[(1+x)^2],x],x]'))
+        expand, derivative = request['nested']
+        self.assertEqual((expand['operation'], expand['bind']), ('expand', 'vcnested0'))
+        self.assertEqual((derivative['operation'], derivative['expressions']), ('derivative', ['vcnested0']))
+        self.assertEqual(request['expressions'], ['vcnested1'])
+
+    def test_reference_pure_function_is_only_allowed_inside_restricted_root(self):
+        answer = validate(parse('{Root[(2 - #1^3) &, 1, 0], 5!}', answer=True), answer=True)
+        self.assertEqual(wolfram(answer), '{System`Root[((2-(#1^3)))&,1,0],System`Factorial[5]}')
+        for text in ('Root[Get[x] + #1 &, 1]', 'Root[#1^x &,1]', 'Root[#1 &, x]', '{#1}'):
+            with self.subTest(text=text), self.assertRaises(UnsupportedSyntax):
+                validate(parse(text, answer=True), answer=True)
+        with self.assertRaises(UnsupportedSyntax):
+            candidate('Simplify[Root[#1^3-2 &,1]]')
+
+    def test_answer_transport_never_evaluates_code_or_drops_guards(self):
+        answer, guards = engine_answer('vc78.conjugate().assume(vc78.not_equal_to(0))')
+        self.assertEqual(answer, 'System`Conjugate[Global`vc78]')
+        self.assertEqual(guards, ['System`Unequal[Global`vc78,0]'])
+        for text in ('__import__("os")', 'Expression.parse("Get[secret]")', 'Matrix(open(x))'):
+            with self.subTest(text=text), self.assertRaises(UnsupportedSyntax):
+                engine_answer(text)
+        with self.assertRaises(IncompleteAnswer):
+            engine_answer('Expression.parse("integral((t ↦ t), 0, 1)")')
+        with self.assertRaises(UnsupportedOperation):
+            expr = candidate('Simplify[Sin[x]]')
+            comparison(expr, translate(expr), 'Sin[vc78]', 'sin(vc78).assume(vc78.not_equal_to(0))')
+
+    def test_piecewise_transport_does_not_invent_a_default_or_drop_a_branch_guard(self):
+        with self.assertRaises(ConditionalAnswer):
+            engine_answer('Piecewise((1, vc78.not_equal_to(0)))')
+        with self.assertRaises(ConditionalAnswer):
+            engine_answer('Piecewise((vc78.assume(vc78.greater_than(1)), vc78.not_equal_to(0)), otherwise=0)')
+        value, guards = engine_answer(
+            'Piecewise((vc78.assume(vc78.not_equal_to(0)), vc78.not_equal_to(0)), otherwise=0)')
+        self.assertEqual(value, 'System`Piecewise[{{Global`vc78,System`Unequal[Global`vc78,0]}},0]')
+        self.assertEqual(guards, [])
+
+    def test_comparison_uses_input_assumption_and_preserves_series_order(self):
+        expr = candidate('Simplify[Sqrt[x^2],Assumptions->x>0]')
+        _, _, _, premise, guards = comparison(expr, translate(expr), 'vc78',
+                                                'vc78.assume(vc78.greater_than(0))')
+        self.assertEqual(premise, '(Global`vc78>0)')
+        self.assertEqual(guards, 'And[System`Greater[Global`vc78,0]]')
+        expr = candidate('Series[Exp[x],{x,0,2}]')
+        _, answer, proof, _, _ = comparison(expr, translate(expr),
+            'SeriesData[vc78,0,{1,1,1/2},0,3,1]', '[1+vc78+vc78**2/2, Integer(2)]')
+        self.assertTrue(answer.endswith('System`Identity[2]}'))
+        self.assertIn('r[[5]]/r[[6]] === c[[2]]+1', proof)
 
     def test_ode_dependent_function_must_be_declared(self):
         self.assertIn('System`Derivative', wolfram(candidate("DSolve[y'[x]==y[x],y,x]")))
@@ -92,6 +172,22 @@ class CorpusTests(unittest.TestCase):
         self.assertEqual(determinant['counts']['not_compared'], 1)
         self.assertEqual(determinant['counts']['reference_timeout'], 1)
         self.assertEqual(determinant['counts']['reference_ok'], 1)
+
+    def test_answer_ranking_requires_successful_reference_and_groups_matrix_rhs(self):
+        inputs = [dict(post_id=i, block=1, digest=d, source=source) for i, d, source in (
+            (1, 'a', 'LinearSolve[{{1,2},{3,4}},{1,2}]'),
+            (2, 'b', 'LinearSolve[{{1,2},{3,4}},{{1},{2}}]'),
+            (3, 'c', 'Reduce[x>0,x]'), (4, 'd', 'Reduce[x<0,x]'),
+        )]
+        observed = [dict(row, status='unsupported') for row in inputs]
+        result = rank_coverage(inputs, observed, references=[
+            {'digest': 'a', 'status': 'ok'}, {'digest': 'b', 'status': 'ok'},
+            {'digest': 'c', 'status': 'timeout'},
+        ], by_answer=True)
+        ranked, = result
+        self.assertEqual((ranked['function'], ranked['counts']['unsupported_with_reference']), ('LinearSolve', 2))
+        self.assertEqual({x['form'] for x in ranked['forms']},
+                         {'numeric matrix; vector right side', 'numeric matrix; matrix right side'})
 
     def test_rubi_fixture_keeps_provenance_and_expected_answer_local(self):
         with TemporaryDirectory() as directory:

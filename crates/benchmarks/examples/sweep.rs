@@ -87,7 +87,10 @@ fn matrix(ctx: &Ctx<'_>, request: &Value, key: &str) -> Result<Expr, Error> {
             .ok_or_else(|| invalid("a matrix row is not a list"))?;
         let mut parsed = Vec::with_capacity(entries.len());
         for entry in entries {
-            parsed.push(parse(ctx, entry.as_str().unwrap_or("0"))?);
+            let text = entry
+                .as_str()
+                .ok_or_else(|| invalid("matrix entries must be text"))?;
+            parsed.push(parse(ctx, text)?);
         }
         built.push(parsed);
     }
@@ -97,7 +100,12 @@ fn matrix(ctx: &Ctx<'_>, request: &Value, key: &str) -> Result<Expr, Error> {
 fn symbols(ctx: &Ctx<'_>, names: &[String]) -> Result<Vec<Expr>, Error> {
     names
         .iter()
-        .map(|name| ctx.symbol(name, SymbolOptions::default()))
+        .map(
+            |name| match ctx.existing_symbol(name, &Default::default()) {
+                Some(symbol) => Ok(symbol),
+                None => ctx.symbol(name, SymbolOptions::default()),
+            },
+        )
         .collect()
 }
 
@@ -134,9 +142,7 @@ fn small_calls(session: &Session<'_, '_>, count: usize, cancel: bool) -> Result<
     })
 }
 
-fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
-    let ctx = session.ctx();
-    let operation = field(request, "operation")?;
+fn declare_domains(ctx: &Ctx<'_>, request: &Value) -> Result<(), Error> {
     if let Some(domains) = request.get("symbol_domains").and_then(Value::as_object) {
         for (name, domain) in domains {
             let domain = domain
@@ -151,6 +157,63 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
             )?;
         }
     }
+    Ok(())
+}
+
+fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
+    let Some(nested) = request["nested"].as_array() else {
+        return run_request(session, request, &[], true);
+    };
+    let ctx = session.ctx();
+    declare_domains(ctx, request)?;
+    session.measure(|| {
+        let mut values = Vec::with_capacity(nested.len());
+        for (index, step) in nested.iter().enumerate() {
+            let name = field(step, "bind")?;
+            if name != format!("vcnested{index}") {
+                return Err(invalid("invalid nested result name"));
+            }
+            let result = run_request(session, step, &values, false)?;
+            let [value] = result.as_slice() else {
+                return Err(invalid("a nested call must return one expression"));
+            };
+            values.push((ctx.symbol(&name, SymbolOptions::default())?, *value));
+        }
+        run_request(session, request, &values, false)
+    })
+}
+
+fn measure_if<R>(session: &Session<'_, '_>, measured: bool, body: impl FnOnce() -> R) -> R {
+    if measured {
+        session.measure(body)
+    } else {
+        body()
+    }
+}
+
+fn run_request(
+    session: &Session<'_, '_>,
+    request: &Value,
+    replacements: &[(Expr, Expr)],
+    measure_only_operation: bool,
+) -> Result<Vec<Expr>, Error> {
+    macro_rules! measure {
+        ($f:expr) => {
+            measure_if(session, measure_only_operation, $f)
+        };
+    }
+    let ctx = session.ctx();
+    let bind = |e| {
+        if replacements.is_empty() {
+            Ok(e)
+        } else {
+            ctx.substitute(e, replacements, SubstituteOptions::default())
+        }
+    };
+    let parse = |ctx, text: &str| bind(self::parse(ctx, text)?);
+    let matrix = |ctx, request, key| bind(self::matrix(ctx, request, key)?);
+    let operation = field(request, "operation")?;
+    declare_domains(ctx, request)?;
     let functions = texts(request, "functions");
     if !functions.is_empty() {
         let domain = parse(ctx, "Functions(Complexes, ())")?;
@@ -217,11 +280,11 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
             };
             if operation == "numeric" {
                 let e = first()?;
-                return session.measure(|| Ok(vec![approximate(e)?]));
+                return measure!(|| Ok(vec![approximate(e)?]));
             }
             let a = matrix(ctx, request, "matrix")?;
             if operation == "numeric_determinant" {
-                return session.measure(|| {
+                return measure!(|| {
                     let value = ctx.force(ctx.determinant(a, DeterminantOptions::default())?)?;
                     Ok(vec![approximate(value)?])
                 });
@@ -231,7 +294,7 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
                 // This is an exact characteristic polynomial + isolation
                 // pipeline, not an approximate matrix eigensolver.
                 let x = ctx.symbol("x", SymbolOptions::default())?;
-                return session.measure(|| {
+                return measure!(|| {
                     let p = ctx.force(ctx.characteristic_polynomial(
                         a,
                         x,
@@ -245,7 +308,7 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
             }
             let b = matrix(ctx, request, "right_side")?;
             let len = request["matrix"].as_array().map_or(0, Vec::len);
-            session.measure(|| {
+            measure!(|| {
                 let x = ctx.force(ctx.linear_solve(a, b, LinearSolveOptions::default())?)?;
                 (0..len)
                     .map(|i| {
@@ -261,24 +324,24 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
         }
         "expand" => {
             let e = first()?;
-            session.measure(|| one(ctx.expand(e, ExpandOptions::default())?))
+            measure!(|| one(ctx.expand(e, ExpandOptions::default())?))
         }
         "multiply_expand" => {
             let (f, g) = (first()?, expressions[1]);
-            session.measure(|| one(ctx.expand(ctx.multiply(f, g)?, ExpandOptions::default())?))
+            measure!(|| one(ctx.expand(ctx.multiply(f, g)?, ExpandOptions::default())?))
         }
         "factor" => {
             let e = first()?;
-            session.measure(|| one(ctx.factor(e, FactorOptions::default())?))
+            measure!(|| one(ctx.factor(e, FactorOptions::default())?))
         }
         "apart" => {
             let e = first()?;
             let x = variable()?;
-            session.measure(|| one(ctx.apart(e, x, ApartOptions::default())?))
+            measure!(|| one(ctx.apart(e, x, ApartOptions::default())?))
         }
         "gcd" => {
             let (f, g) = (first()?, expressions[1]);
-            session.measure(|| one(ctx.gcd(f, g, GcdOptions::default())?))
+            measure!(|| one(ctx.gcd(f, g, GcdOptions::default())?))
         }
         "groebner_basis" => {
             let order = match field(request, "order")?.as_str() {
@@ -290,18 +353,32 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
                 order,
                 ..Default::default()
             };
-            session.measure(|| ctx.groebner_basis(&expressions, &variables, options))
+            measure!(|| ctx.groebner_basis(&expressions, &variables, options))
         }
         "determinant" => {
             let m = matrix(ctx, request, "matrix")?;
-            session.measure(|| one(ctx.determinant(m, DeterminantOptions::default())?))
+            measure!(|| one(ctx.determinant(m, DeterminantOptions::default())?))
         }
         "inverse" => {
             let m = matrix(ctx, request, "matrix")?;
-            session.measure(|| one(ctx.inverse(m, InverseOptions::default())?))
+            measure!(|| one(ctx.inverse(m, InverseOptions::default())?))
         }
-        "simplify" => {
+        "simplify" | "refine" => {
             let e = first()?;
+            let assumption = optional("assumption")?;
+            if operation == "refine" {
+                return measure!(|| match assumption {
+                    Some(g) => one(ctx.assume(
+                        e,
+                        g,
+                        AssumeOptions {
+                            refine: true,
+                            ..Default::default()
+                        },
+                    )?),
+                    None => one(e),
+                });
+            }
             let strategy = match request.get("strategy").and_then(Value::as_str) {
                 None | Some("passes") => SimplifyStrategy::Passes,
                 Some("search") => SimplifyStrategy::Search,
@@ -321,27 +398,48 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
                 budget,
                 ..Default::default()
             };
-            session.measure(|| one(ctx.simplify(e, options)?))
+            measure!(|| {
+                let e = match assumption {
+                    Some(g) => ctx.force(ctx.assume(
+                        e,
+                        g,
+                        AssumeOptions {
+                            refine: true,
+                            ..Default::default()
+                        },
+                    )?)?,
+                    None => e,
+                };
+                one(ctx.simplify(e, options)?)
+            })
+        }
+        "together" => {
+            let e = first()?;
+            measure!(|| one(ctx.together(e, TogetherOptions::default())?))
+        }
+        "cancel" => {
+            let e = first()?;
+            measure!(|| one(ctx.cancel(e, CancelOptions::default())?))
         }
         "linear_solve" => {
             let m = matrix(ctx, request, "matrix")?;
             let rhs = matrix(ctx, request, "right_side")?;
-            session.measure(|| one(ctx.linear_solve(m, rhs, LinearSolveOptions::default())?))
+            measure!(|| one(ctx.linear_solve(m, rhs, LinearSolveOptions::default())?))
         }
         "matrix_rank" => {
             let m = matrix(ctx, request, "matrix")?;
-            let rank = session.measure(|| ctx.rank(m, RankOptions::default()))?;
+            let rank = measure!(|| ctx.rank(m, RankOptions::default()))?;
             Ok(vec![ctx.integer(rank)?])
         }
         "null_space" => {
             let m = matrix(ctx, request, "matrix")?;
-            session.measure(|| ctx.null_space(m, NullSpaceOptions::default()))
+            measure!(|| ctx.null_space(m, NullSpaceOptions::default()))
         }
         "characteristic_polynomial" | "matrix_spectrum" => {
             let m = matrix(ctx, request, "matrix")?;
             let x = variable()?;
             let spectrum = operation == "matrix_spectrum";
-            session.measure(|| {
+            measure!(|| {
                 let p = ctx.characteristic_polynomial(
                     m,
                     x,
@@ -365,15 +463,21 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
                 order: Integer::from_u64(order),
                 ..Default::default()
             };
-            session.measure(|| one(ctx.derivative(e, x, options)?))
+            measure!(|| one(ctx.derivative(e, x, options)?))
         }
-        "sum" => {
+        "sum" | "product" => {
             let (e, x) = (first()?, variable()?);
             let bounds = (
                 optional("lower")?.ok_or_else(|| invalid("sum needs a lower endpoint"))?,
                 optional("upper")?.ok_or_else(|| invalid("sum needs an upper endpoint"))?,
             );
-            session.measure(|| one(ctx.sum(e, x, bounds, SumOptions::default())?))
+            measure!(|| {
+                if operation == "sum" {
+                    one(ctx.sum(e, x, bounds, SumOptions::default())?)
+                } else {
+                    one(ctx.product(e, x, bounds, ProductOptions::default())?)
+                }
+            })
         }
         "integrate" => {
             let (e, x) = (first()?, variable()?);
@@ -382,7 +486,7 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
                 (Some(lo), Some(hi)) => Some((lo, hi).into_value()),
                 _ => return Err(invalid("definite integration needs both endpoints")),
             };
-            session.measure(|| {
+            measure!(|| {
                 one(ctx.integrate(
                     e,
                     x,
@@ -400,7 +504,7 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
                 .map(|&e| ctx.construct_builtin(BuiltinFunction::Equal, &[e, zero]))
                 .collect::<Result<Vec<_>, _>>()?;
             let system = ctx.construct_builtin(BuiltinFunction::And, &parts)?;
-            session.measure(|| one(ctx.solve(system, &variables, SolveOptions::default())?))
+            measure!(|| one(ctx.solve(system, &variables, SolveOptions::default())?))
         }
         "series" => {
             let (e, x) = (first()?, variable()?);
@@ -409,7 +513,7 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
                 up_to: optional("up_to")?,
                 ..Default::default()
             };
-            session.measure(|| one(ctx.series_expansion(e, x, options)?))
+            measure!(|| one(ctx.series_expansion(e, x, options)?))
         }
         "limit" => {
             let (e, x) = (first()?, variable()?);
@@ -423,12 +527,15 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
                 side,
                 ..Default::default()
             };
-            session.measure(|| one(ctx.limit(e, x, options)?))
+            measure!(|| one(ctx.limit(e, x, options)?))
         }
         // Not a measurement: the inputs in code form, for translating
         // Verin's one-line results into Wolfram Language.
-        "code" => session.measure(|| Ok(expressions.clone())),
+        "code" => measure!(|| Ok(expressions.clone())),
         "small_calls" => {
+            if !measure_only_operation {
+                return Err(invalid("small_calls cannot be nested"));
+            }
             let count = request.get("count").and_then(Value::as_u64).unwrap_or(1000);
             let cancel = request
                 .get("cancel")
@@ -452,7 +559,7 @@ fn fingerprint(ctx: &Ctx<'_>, request: &Value, results: &[Expr]) -> Result<Optio
     }
     if matches!(
         request["operation"].as_str(),
-        Some("expand" | "multiply_expand" | "gcd")
+        Some("expand" | "multiply_expand" | "gcd" | "determinant")
     ) && let [result] = results
         && let Some(value) = rational_point::evaluate(ctx, *result, &replacements)?
     {
@@ -478,8 +585,14 @@ fn program(session: &Session<'_, '_>) -> Result<String, Error> {
     let mut results = run(session, &request)?;
     let ctx = session.ctx();
     if request.get("operation").and_then(Value::as_str) == Some("series") {
-        for result in &mut results {
-            *result = ctx.without_big_o(*result, WithoutBigOOptions::default())?;
+        if request["series_cutoff"].as_bool() == Some(true) {
+            let series = results[0];
+            results[0] = ctx.without_big_o(series, WithoutBigOOptions::default())?;
+            results.push(ctx.up_to(series, UpToOptions::default())?);
+        } else {
+            for result in &mut results {
+                *result = ctx.without_big_o(*result, WithoutBigOOptions::default())?;
+            }
         }
     }
     if matches!(
@@ -497,11 +610,15 @@ fn program(session: &Session<'_, '_>) -> Result<String, Error> {
         .and_then(Value::as_bool)
         .unwrap_or(true);
     let printed = if print {
-        results
+        let values = results
             .iter()
             .map(|&e| code(ctx, e))
-            .collect::<Result<Vec<_>, _>>()?
-            .join("; ")
+            .collect::<Result<Vec<_>, _>>()?;
+        if request["list_result"].as_bool() == Some(true) {
+            format!("[{}]", values.join(", "))
+        } else {
+            values.join("; ")
+        }
     } else {
         String::new()
     };

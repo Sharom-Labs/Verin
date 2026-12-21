@@ -594,6 +594,40 @@ fn many_variable_determinants_commute_with_specialization() {
 }
 
 #[test]
+#[ignore = "slow: specialize a determinant with a large expanded support"]
+fn wide_symbolic_determinant_specializes_after_sparse_last_row() {
+    with_plain_ctx(|ctx| {
+        let n = 10;
+        let mut point = Vec::new();
+        let mut concrete = vec![vec![integer(ctx, 0); n]; n];
+        let mut rows = concrete.clone();
+        let mut random = Random(0x7915_63bf);
+        for i in 0..n {
+            for j in 0..n {
+                if i + 1 == n && j != 2 {
+                    continue;
+                }
+                let symbol = parse(ctx, &format!("a{i}_{j}"));
+                let value = integer(ctx, if i + 1 == n { 2 } else { random.small() });
+                rows[i][j] = symbol;
+                concrete[i][j] = value;
+                point.push((symbol, value));
+            }
+        }
+        let symbolic = determinant(ctx, ctx.matrix(&rows, MatrixOptions::default())?)?;
+        let evaluated = ctx.force(ctx.substitute_exact(
+            symbolic,
+            &point,
+            SubstituteExactOptions::default(),
+        )?)?;
+        let expected = determinant(ctx, ctx.matrix(&concrete, MatrixOptions::default())?)?;
+        assert_ne!(expected, integer(ctx, 0));
+        assert_eq!(evaluated, expected);
+        Ok(())
+    })
+}
+
+#[test]
 #[ignore = "slow: exact inverse product for a dense univariate matrix"]
 fn dense_polynomial_inverse_keeps_row_scales_and_singularity() {
     with_plain_ctx(|ctx| {

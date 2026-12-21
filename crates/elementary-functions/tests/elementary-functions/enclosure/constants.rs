@@ -131,8 +131,8 @@ fn high_precision_e_contains_an_independent_bound() {
 #[ignore = "slow: independent linear series at and beyond the constant seed boundary"]
 fn constant_seed_boundaries_contain_independent_values() {
     with_ctx(|ctx| {
-        check_pi(ctx, &[4072, 4073, 16_384, 4072]);
-        check_e(ctx, &[4072, 4073, 4072]);
+        check_pi(ctx, &[4072, 4073, 16_384, 33_216, 4072]);
+        check_e(ctx, &[4072, 4073, 33_216, 4072]);
         check_log_two(ctx, &[3950, 4072, 4128, 16_384, 33_216]);
         Ok(())
     });
