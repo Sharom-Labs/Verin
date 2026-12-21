@@ -131,3 +131,29 @@ fn order_filter_returns_the_defined_indexed_root_without_a_guard() {
         Ok(())
     });
 }
+
+#[test]
+fn closed_order_qualifiers_decide_exact_candidates_without_symbolic_cases() {
+    for (statement, expected) in [
+        ("x = 12 + 5/x ∧ x > 0", "6 + sqrt(41)"),
+        ("2*(1-2*x)/(x-1)^2 = 1 ∧ x < 0", "-1 - sqrt(2)"),
+        ("log(x)^2/2 = 100000 ∧ x >= 1", "exp(200*sqrt(5))"),
+        (
+            // The rational bound is strictly below sqrt(2), but rounds to
+            // the same machine number.
+            "x^2 = 2 ∧ x <= 1414213562373095048801688724/1000000000000000000000000000",
+            "-sqrt(2)",
+        ),
+    ] {
+        with_ctx(|ctx| {
+            declare(ctx, &[("x", "Reals")]);
+            let result = solve_with(ctx, statement, "x", "auto")?;
+            assert_eq!(
+                ctx.solution_general(result, Default::default())?,
+                vec![vec![parse(ctx, "x"), parse(ctx, expected)]],
+                "{statement}",
+            );
+            Ok(())
+        });
+    }
+}

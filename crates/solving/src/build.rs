@@ -255,7 +255,11 @@ fn join_conditions(
             None => vec![part],
         };
         for conjunct in conjuncts {
-            match decide(ctx, conjunct)? {
+            let mut decision = decide(ctx, conjunct)?;
+            if preserve_definedness && matches!(decision, Truth::Unknown | Truth::UnknownWith(_)) {
+                decision = decide_real_order(ctx, conjunct)?;
+            }
+            match decision {
                 Truth::True if preserve_definedness => {
                     for guard in operand_definedness(ctx, conjunct)? {
                         match decide(ctx, guard)? {
@@ -283,6 +287,72 @@ fn join_conditions(
         1 => kept[0],
         _ => ctx.construct_builtin(BuiltinFunction::And, &kept)?,
     }))
+}
+
+// Decide order for exact real coordinates by enclosing the difference. Two
+// overlapping approximations do not prove equality, and an unresolved sign
+// leaves the original qualifier in place.
+fn decide_real_order(ctx: &Ctx<'_>, test: Expr) -> Result<Truth, Error> {
+    use BuiltinFunction as F;
+    use verin_checking::checkers::{ClosedEvaluation, ClosedRefinement, RealComponent};
+    use verin_kernel::{ErrorKind, StandardDomain};
+    let NodeView::Call {
+        function,
+        arguments: [left, right],
+    } = ctx.view(test)?
+    else {
+        return Ok(Truth::Unknown);
+    };
+    let (lhs, rhs, inclusive) = if function == F::Greater.id() {
+        (*left, *right, false)
+    } else if function == F::GreaterOrEqual.id() {
+        (*left, *right, true)
+    } else if function == F::Less.id() {
+        (*right, *left, false)
+    } else if function == F::LessOrEqual.id() {
+        (*right, *left, true)
+    } else {
+        return Ok(Truth::Unknown);
+    };
+    if !ctx
+        .facts(lhs)?
+        .domain
+        .standard
+        .contains(StandardDomain::REALS)
+        || !ctx
+            .facts(rhs)?
+            .domain
+            .standard
+            .contains(StandardDomain::REALS)
+    {
+        return Ok(Truth::Unknown);
+    }
+    let difference = subtract(ctx, lhs, rhs)?;
+    if matches!(ctx.view(difference)?, NodeView::Guarded { .. }) {
+        return Ok(Truth::Unknown);
+    }
+    let refinement = ClosedRefinement::new(ctx, difference);
+    for bits in [32, 64, 128, 256] {
+        let sign = match refinement.evaluate(bits) {
+            Ok(ClosedEvaluation::Real(RealComponent::Exact(q))) => q.signum(),
+            Ok(ClosedEvaluation::Real(RealComponent::Enclosed(ball))) => {
+                if !ball.is_exact() && ball.contains_zero() {
+                    continue;
+                }
+                ball.midpoint().signum()
+            }
+            Ok(ClosedEvaluation::Undecided) => continue,
+            Ok(ClosedEvaluation::Complex(_) | ClosedEvaluation::Unsupported) => break,
+            Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => break,
+            Err(error) => return Err(error),
+        };
+        return Ok(if sign > 0 || inclusive && sign == 0 {
+            Truth::True
+        } else {
+            Truth::False
+        });
+    }
+    Ok(Truth::Unknown)
 }
 
 // The domain walker represents an erased opaque value by `value = value`.
