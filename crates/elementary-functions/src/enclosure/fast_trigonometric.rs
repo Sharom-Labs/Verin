@@ -91,7 +91,7 @@ pub(super) fn burst_pair(t: &Integer, scale: u64, run: &Run) -> Result<(Integer,
     let unit = power_of_two(work);
     let (mut sin, mut cos) = (Integer::ZERO, unit.clone());
     let mut error = 0u64;
-    for (p, d) in super::dyadic_series::Chunks::new(&t.abs(), scale) {
+    for (p, d) in super::dyadic_series::Chunks::new(&t.abs(), scale).aligned() {
         if error == 0 {
             (sin, cos) = split_pair::<false>(&p, d, work, run)?;
         } else {
