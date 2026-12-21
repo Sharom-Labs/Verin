@@ -29,7 +29,11 @@ pub(super) fn try_gcd(
         .max()
         .unwrap_or(0);
     let bits = height as usize + 2;
-    if bits > 28 || long.saturating_mul(bits) > 260_000 {
+    // Keep wide packed divisions and the quadratic modular image bounded
+    // separately. In the extra range, dense low-height inputs can avoid
+    // both a large-prime image and coefficient-by-coefficient division.
+    let packed_limit = if long <= 50_000 { 1_000_000 } else { 260_000 };
+    if bits > 28 || long.saturating_mul(bits) > packed_limit {
         return Ok(None);
     }
     run.check()?;
@@ -194,7 +198,13 @@ fn gcd_image(
         run.check()?;
         let deg = b.len() - 1;
         let inverse = p.inverse(b[deg] as u64).expect("nonzero residue") as u32;
+        let mut rows = 0;
         while a.len() > deg + 1 {
+            if rows == 64 {
+                run.check()?;
+                rows = 0;
+            }
+            rows += 1;
             let top = a.pop().expect("nonempty dividend");
             let high = PRIME - (top * inverse) % PRIME;
             let next = a.pop().expect("second leading coefficient");

@@ -148,3 +148,22 @@ fn dense_gcd_rejects_extra_common_factors_in_a_prime_image() {
         }
     );
 }
+
+#[test]
+#[ignore = "slow: exact cofactors of degree-20,000 dense products"]
+fn large_dense_products_return_exact_cofactors() {
+    let run = run();
+    let mut generator = Generator::new(278);
+    let common = generator.small_polynomial_of_degree(10_000, 9);
+    let common = if common.leading_coefficient().is_negative() {
+        common.negate()
+    } else {
+        common
+    };
+    let left = generator.small_polynomial_of_degree(10_000, 9);
+    // The cofactors differ by one, so are coprime over the integers.
+    let right = left.add(&polynomial(&[1]));
+    let f = common.multiply(&left, &run).unwrap();
+    let g = common.multiply(&right, &run).unwrap();
+    assert_eq!(f.gcd(&g, &run).unwrap(), (common, left, right));
+}
