@@ -7,6 +7,8 @@ use verin_number_theory::Modulus;
 
 use super::{Image, IntegerPolynomial, Integers, MAX_PRIMES, PolynomialError, Sparse};
 
+type ExactColumn = Vec<(usize, i128)>;
+
 pub(super) fn basis(
     image: &Image,
     lifts: [&IntegerPolynomial; 2],
@@ -142,7 +144,15 @@ pub(super) fn basis(
             // the independent coefficient reconstruction as a fallback.
             if (!wide || step.is_multiple_of(16) || step == MAX_PRIMES)
                 && let Some(candidate) = super::reconstruct(&[row], &sum, ring)?
-                && super::vanishes_on_graph(&candidate, lifts, ring)?
+                && let [entry] = candidate.as_slice()
+                && vanishes_on_columns(
+                    &entry.polynomial,
+                    &image.independent[..count],
+                    &exact[..count],
+                    target,
+                    residual.len(),
+                    ring,
+                )?
             {
                 found = candidate.into_iter().next().map(|entry| entry.polynomial);
                 break;
@@ -152,6 +162,39 @@ pub(super) fn basis(
         basis.push(found);
     }
     Ok(Some(basis))
+}
+
+/// Verify a reconstructed relation on the same exact columns used to
+/// lift the digits, without expanding the substituted powers a second time.
+fn vanishes_on_columns(
+    polynomial: &Sparse<Integer>,
+    monomials: &[[u32; 4]],
+    columns: &[Option<ExactColumn>],
+    target: &[(usize, i128)],
+    height: usize,
+    ring: &Integers<'_>,
+) -> Result<bool, PolynomialError> {
+    let mut sum = vec![Integer::ZERO; height];
+    for (j, factor) in polynomial.coefficients.iter().enumerate() {
+        ring.run.check()?;
+        let column = if j == 0 {
+            target
+        } else {
+            let row = &polynomial.row(j)[1..];
+            let index = monomials
+                .binary_search_by(|monomial| monomial[1..].cmp(row))
+                .expect("reconstruction preserves the column support");
+            let Some(column) = &columns[index] else {
+                return Ok(false);
+            };
+            column.as_slice()
+        };
+        for &(i, coefficient) in column {
+            let contribution = factor.multiply(&Integer::from_i128(coefficient), ring.run)?;
+            sum[i] = std::mem::replace(&mut sum[i], Integer::ZERO).add_owned(contribution);
+        }
+    }
+    Ok(sum.iter().all(Integer::is_zero))
 }
 
 /// A dense relation often has the same large denominator in many
