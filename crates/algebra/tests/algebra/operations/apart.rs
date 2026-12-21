@@ -1,3 +1,5 @@
+mod laurent_reference;
+
 use verin_api::*;
 use verin_kernel::{ErrorKind, NodeView};
 
