@@ -13,6 +13,7 @@ from mathematica_scaling import CALL_LIMIT, NEAR, mathematica_points, nearest, s
 from mathematica_sweeps import SCALING_SWEEPS
 
 PASS_LIMIT = 3600.0
+STARTUP_LIMIT = 60.0  # Boot once; the time belongs to the pass, not to a size.
 
 
 class Budget:
@@ -28,7 +29,7 @@ class Budget:
         return self.limit - self.used
 
     @contextmanager
-    def group(self):
+    def group(self, limit=CALL_LIMIT):
         """Keep the timed sides of a new pair adjacent under one lock."""
         if self.left <= 0:
             yield lambda: (None, False)
@@ -43,8 +44,8 @@ class Budget:
                     now = time.monotonic()
                     if now >= end:
                         return None, False
-                    capped = now + CALL_LIMIT <= end
-                    return min(now + CALL_LIMIT, end), capped
+                    capped = now + limit <= end
+                    return min(now + limit, end), capped
 
                 try:
                     yield deadline
@@ -55,8 +56,8 @@ class Budget:
                 self.checkpoint()
 
     @contextmanager
-    def sample(self):
-        with self.group() as deadline:
+    def sample(self, limit=CALL_LIMIT):
+        with self.group(limit) as deadline:
             cutoff, _ = deadline()
             yield cutoff
 
@@ -220,7 +221,7 @@ def run(options, *, load_store, store_point, save_pass, run_record, side_summary
                     record['allow_gates'] = clock.allow_gates
                     if options.executable:
                         record['verin_commit'] = options.revision
-                    with clock.sample() as cutoff:
+                    with clock.sample(STARTUP_LIMIT) as cutoff:
                         version = session.run('verinEmit[<|"version" -> $Version|>];', CALL_LIMIT, deadline=cutoff)
                         if not version or not version[-1].get('version'):
                             raise SystemExit(f'kernel did not initialize; resume the same pass: {version}')
@@ -233,8 +234,9 @@ def run(options, *, load_store, store_point, save_pass, run_record, side_summary
                 need_pair = n == sizes[-1] or len(samples([r for r in family if under_cap(r)], 'seconds')) < 3
                 row = measure(n, item, old, session, clock, side_summary=side_summary, need_pair=need_pair,
                               executable=options.executable, fit_only=reason.endswith('for slope'))
-                if row.get('mathematica_error', '').startswith('kernel startup'):
-                    raise SystemExit('kernel did not restart; resume the same pass')
+                error = row.get('mathematica_error', '')
+                if error.startswith('kernel startup') or error == 'kernel suspended':
+                    raise SystemExit(f'{error}; resume the same pass')
                 store_point(name, title, row, run_key, record)
                 family = [r for r in family if r['n'] != n] + [row]
                 status[name] = f'probe at {n}'

@@ -243,8 +243,19 @@ class Session:
             try:
                 text = self.lines.get(timeout=max(0.0, deadline - time.monotonic()))
             except queue.Empty:
+                # A stopped process has not had a complete opportunity to
+                # run the operation. Retain the charged time, not a size cap.
+                suspended = False
+                if os.name == "posix":
+                    try:
+                        state = subprocess.check_output(
+                            ["ps", "-o", "stat=", "-p", str(self.process.pid)], text=True, timeout=1,
+                        )
+                        suspended = state.strip().startswith("T")
+                    except (OSError, subprocess.SubprocessError):
+                        pass
                 self.close()
-                rows.append({"error": "kernel timeout"})
+                rows.append({"error": "kernel suspended" if suspended else "kernel timeout"})
                 return rows
             if text is None:
                 self.close()
