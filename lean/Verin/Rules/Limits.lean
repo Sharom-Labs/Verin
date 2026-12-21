@@ -130,3 +130,15 @@ theorem limitContinuousQuotient {u v : X → ℂ} {a : X} (hu : ContinuousAt u a
     (hv : ContinuousAt v a) (nz : v a ≠ 0) :
     (∀ᶠ t in 𝓝 a, v t ≠ 0) ∧ Tendsto (fun t => u t / v t) (𝓝[≠] a) (𝓝 (u a / v a)) :=
   ⟨hv.eventually_ne nz, limitContinuous (hu.div hv nz)⟩
+
+/-- A uniformly bounded factor does not change convergence to zero. -/
+theorem limitBoundedProduct {α : Type*} {l : Filter α} {a b : α → ℂ} {M : ℝ}
+    (small : Tendsto a l (𝓝 0)) (bound : ∀ᶠ x in l, ‖b x‖ ≤ M) :
+    Tendsto (fun x => a x * b x) l (𝓝 0) := by
+  apply tendsto_zero_iff_norm_tendsto_zero.mpr
+  have h := (tendsto_zero_iff_norm_tendsto_zero.mp small).mul_const M
+  rw [zero_mul] at h
+  refine squeeze_zero' (Eventually.of_forall fun _ => norm_nonneg _) ?_ h
+  filter_upwards [bound] with x hx
+  rw [norm_mul]
+  exact mul_le_mul_of_nonneg_left hx (norm_nonneg _)

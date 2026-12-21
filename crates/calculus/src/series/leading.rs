@@ -77,12 +77,19 @@ pub(crate) fn leading_term_beyond(
         expander.log_value = log_value;
         let series = expander.expand(value, Bound::new(padding, 1))?;
         let leading = if series.valuation().is_some() {
-            let log_atom = place.log_basis(ctx)?;
             let c = &series.coefficients[0];
+            let by_log_power = if let Coefficient::Rational(_) = c {
+                // The common leading coefficient cannot contain log(t).
+                // Avoid constructing and interning that expression just
+                // to discard it, even at a shifted point or infinity.
+                vec![(0, expander.arithmetic.to_expr(c)?)]
+            } else {
+                split_by_log(&expander, c, place.log_basis(ctx)?)?
+            };
             Some(Leading::Term(LeadingTerm {
                 numerator: series.start,
                 denominator: series.denominator,
-                by_log_power: split_by_log(&expander, c, log_atom)?,
+                by_log_power,
             }))
         } else if series.is_zero_exactly()
             || (series.order > 0 && !(probe && padding < PROBE_LIMIT))

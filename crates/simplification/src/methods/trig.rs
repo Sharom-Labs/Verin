@@ -523,9 +523,15 @@ pub(super) fn products(
     // Nontrigonometric products are frequent. Allocate the indexed factor
     // readings only once a wave is found.
     let mut read = Vec::new();
+    let mut conjugates = Vec::new();
     for (i, &factor) in parts.iter().enumerate() {
         super::checkpoint(ctx, i)?;
         let item = read_factor(tools, factor)?;
+        if item.is_none()
+            && let Some((kind, angle, offset)) = unit_wave_binomial(ctx, factor, hyperbolic)?
+        {
+            conjugates.push((i, kind, angle, offset));
+        }
         if read.is_empty() {
             if item.is_none() {
                 continue;
@@ -536,6 +542,9 @@ pub(super) fn products(
         read.push(item);
     }
     let mut candidates = Vec::new();
+    if let Some(rewrite) = contract_conjugates(tools, parts, &conjugates)? {
+        candidates.push(rewrite);
+    }
     if hyperbolic && let Some(rewrite) = cancel_double_angle(tools, parts, &read)? {
         // The cost of a constant is already minimal. In particular, don't
         // send sums of independent reduced quotients to a global normalizer.
@@ -601,6 +610,74 @@ pub(super) fn products(
         }
     }
     tools.best(node, candidates)
+}
+
+/// `(w-1)(w+1)` contracts directly, without distributing a product or
+/// expanding the other factors. Circular and hyperbolic signs differ.
+fn unit_wave_binomial(
+    ctx: &verin_kernel::Ctx<'_>,
+    part: Expr,
+    hyperbolic: bool,
+) -> Result<Option<(Kind, Expr, i64)>, Error> {
+    let Some(&[constant, wave]) = arguments_of(ctx, part, BuiltinFunction::Add.id())? else {
+        return Ok(None);
+    };
+    let Some(offset @ (-1 | 1)) = small_integer(ctx, constant)? else {
+        return Ok(None);
+    };
+    let NodeView::Call {
+        function,
+        arguments: [angle],
+    } = ctx.view(wave)?
+    else {
+        return Ok(None);
+    };
+    let kind = if function == BuiltinFunction::Cos.id() {
+        Kind::Cos
+    } else if function == BuiltinFunction::Sin.id() {
+        Kind::Sin
+    } else if hyperbolic && ctx.registry().function("cosh") == Some(function) {
+        Kind::Cosh
+    } else {
+        return Ok(None);
+    };
+    Ok(Some((kind, *angle, offset)))
+}
+
+fn contract_conjugates(
+    tools: &Tools<'_, '_>,
+    parts: &[Expr],
+    pairs: &[(usize, Kind, Expr, i64)],
+) -> Result<Option<Rewrite>, Error> {
+    let ctx = tools.ctx;
+    for (row, &(i, kind, u, sign)) in pairs.iter().enumerate() {
+        super::checkpoint(ctx, row)?;
+        let Some(&(j, _, _, _)) = pairs[row + 1..]
+            .iter()
+            .find(|&&(_, k, v, s)| k == kind && u == v && s != sign)
+        else {
+            continue;
+        };
+        let other = match kind {
+            Kind::Cos => Kind::Sin,
+            Kind::Sin => Kind::Cos,
+            Kind::Cosh => Kind::Sinh,
+            _ => return Ok(None),
+        };
+        let Some(f) = other.function(tools) else {
+            return Ok(None);
+        };
+        let wave = ctx.power(call(ctx, f, &[u])?, integer(ctx, 2)?)?;
+        let mut out = parts.to_vec();
+        out.swap_remove(j);
+        out[i] = if kind == Kind::Cosh {
+            wave
+        } else {
+            ctx.multiply(integer(ctx, -1)?, wave)?
+        };
+        return Ok(Some(Rewrite::new(product(ctx, &out)?, &[])));
+    }
+    Ok(None)
 }
 
 /// In a fraction, expand a double angle only when the two factors it

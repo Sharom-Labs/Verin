@@ -52,19 +52,23 @@ fn batches_reduce_each_fraction_independently() {
     let wide_factor = Integer::ONE.shift_left(257).add(&Integer::ONE);
     let denominator = wide_factor.multiply(&integer(35), &run).unwrap();
     let numerators = [0, -1, 2, -3, 5, -7, 11, -35, 105].map(integer);
-    for denominator in [&denominator, &denominator.negate()] {
-        for inputs in [numerators.to_vec(), {
-            // A batch containing a multiple of the denominator must still
-            // produce its other fractions, not cancel their factors too.
-            let mut with_multiple = numerators.to_vec();
-            with_multiple.push(denominator.clone());
-            with_multiple
-        }] {
+    for denominator in [
+        denominator.clone(),
+        denominator.negate(),
+        denominator.shift_left(76),
+        Integer::ONE.shift_left(225),
+    ] {
+        let mut mixed = numerators.to_vec();
+        mixed.push(denominator.shift_left(129).add(&integer(21)).negate());
+        let mut with_multiple = mixed.clone();
+        // A multiple must not cause the batch to overreduce other fractions.
+        with_multiple.push(denominator.clone());
+        for inputs in [mixed, with_multiple, vec![Integer::ZERO; 8]] {
             let expected = inputs
                 .iter()
                 .map(|n| Rational::new(n.clone(), denominator.clone(), &run).unwrap())
                 .collect::<Vec<_>>();
-            let reduced = Rational::with_common_denominator(inputs, denominator, &run).unwrap();
+            let reduced = Rational::with_common_denominator(inputs, &denominator, &run).unwrap();
             assert_eq!(reduced, expected);
         }
     }

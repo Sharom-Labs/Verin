@@ -95,3 +95,18 @@ fn a_wide_taylor_subtraction_keeps_the_first_uncancelled_term() {
         Ok(())
     });
 }
+
+#[test]
+fn real_oscillation_times_a_vanishing_amplitude() {
+    for (input, to) in [
+        ("sin(x)/x", "infinity"),
+        ("exp(-x)*sin(exp(x))", "infinity"),
+        ("exp(-x)*(sin(exp(x)) + cos(log(x))^2)", "infinity"),
+    ] {
+        assert_eq!(limit(input, to), "0", "{input}");
+    }
+    assert_eq!(real_limit("x*sin(1/x)", "0", LimitSide::Both), "0");
+    // These are not bounded, or the approach includes nonreal paths.
+    assert!(limit("tan(x)/x", "infinity").starts_with("limit("));
+    assert!(limit("x*sin(1/x)", "0").starts_with("limit("));
+}

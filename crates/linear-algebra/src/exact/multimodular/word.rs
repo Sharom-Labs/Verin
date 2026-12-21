@@ -97,20 +97,54 @@ pub(crate) fn determinant(
 pub(crate) fn adjugate(
     left: &mut [u32],
     right: &mut [u32],
-    n: usize,
+    columns: &mut [usize],
     p: u32,
     run: &Run,
 ) -> Result<bool, Interrupt> {
-    right.fill(0);
-    for row in 0..n {
-        right[row * n + row] = 1;
+    let n = columns.len();
+    for (index, column) in columns.iter_mut().enumerate() {
+        *column = index;
     }
-    let Some(determinant) = solve(left, right, n, p, run)? else {
-        return Ok(false);
-    };
+    let mut determinant = 1;
+    for k in 0..n {
+        run.check()?;
+        let (above, tail) = left.split_at_mut(k * n);
+        let Some(pivot) = tail.chunks_exact(n).position(|row| row[k] != 0) else {
+            return Ok(false);
+        };
+        if pivot != 0 {
+            let (before, after) = tail.split_at_mut(pivot * n);
+            before[..n].swap_with_slice(&mut after[..n]);
+            columns.swap(k, k + pivot);
+            determinant = subtract(0, determinant, p);
+        }
+        let (source, below) = tail.split_at_mut(n);
+        determinant = multiply(determinant, source[k], p);
+        let reciprocal = inverse(source[k], p);
+        let scale = Multiplier::new(reciprocal, p);
+        for entry in &mut *source {
+            *entry = scale.apply(*entry, p);
+        }
+        // After processing k, the first k+1 columns store the transformed
+        // right-hand side; the rest still store the unprocessed left side.
+        source[k] = reciprocal;
+        for rows in [above, below] {
+            for row in rows.chunks_exact_mut(n) {
+                let factor = std::mem::take(&mut row[k]);
+                if factor != 0 {
+                    let scale = Multiplier::new(factor, p);
+                    for (entry, &value) in row.iter_mut().zip(&*source) {
+                        *entry = subtract(*entry, scale.apply(value, p), p);
+                    }
+                }
+            }
+        }
+    }
     let scale = Multiplier::new(determinant, p);
-    for value in right {
-        *value = scale.apply(*value, p);
+    for (row, target) in left.chunks_exact(n).zip(right.chunks_exact_mut(n)) {
+        for (&value, &column) in row.iter().zip(&*columns) {
+            target[column] = scale.apply(value, p);
+        }
     }
     Ok(true)
 }

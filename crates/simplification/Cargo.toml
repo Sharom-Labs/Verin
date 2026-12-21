@@ -17,6 +17,7 @@ verin-conditions.workspace = true
 verin-execution.workspace = true
 verin-incomplete.workspace = true
 verin-kernel.workspace = true
+verin-polynomials.workspace = true
 verin-rewriting.workspace = true
 
 [build-dependencies]
