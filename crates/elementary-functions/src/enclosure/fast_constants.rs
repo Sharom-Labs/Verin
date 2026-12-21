@@ -109,6 +109,9 @@ pub(super) fn short_odd_ratio(
     let decay = (u128::from(q).pow(8) / u128::from(p).pow(8)).ilog2() as u64;
     let terms = (8 * (scale + 1)).div_ceil(2 * decay);
     let signed_square = (p * p) as i64 * if alternating { -1 } else { 1 };
+    if scale >= 65_536 {
+        return blocked_odd_ratio(p, q, scale, decay, signed_square, run);
+    }
     let s = series(
         terms,
         scale,
@@ -121,6 +124,57 @@ pub(super) fn short_odd_ratio(
         scale,
         run,
     )
+}
+
+/// Split short-ratio series in blocks, rounding on a coarser grid as
+/// the geometric prefactor shrinks. Combine from the last block back.
+fn blocked_odd_ratio(
+    p: u64,
+    q: u64,
+    scale: u64,
+    decay: u64,
+    signed_square: i64,
+    run: &Run,
+) -> Result<Integer> {
+    use super::fast_quotient::approximate;
+
+    let fine = scale + 8;
+    let terms = (8 * (fine + 1)).div_ceil(2 * decay);
+    let block = terms.div_ceil(10);
+    let p_power = Integer::from_u64(p * p).power(block as u32, run)?;
+    let q_power = Integer::from_u64(q * q).power(block as u32, run)?;
+    let mut tail = Integer::ZERO;
+    let mut previous_width = 0;
+    let ratio = |j| (signed_square * (2 * j + 1) as i64, (2 * j + 3) * q * q);
+    for i in (0..terms.div_ceil(block)).rev() {
+        let a = i * block;
+        let b = (a + block).min(terms);
+        let width = fine - a * decay / 4;
+        let s = split::<false, true>(a, b, &ratio, run)?;
+        let numerator = s.sum.multiply(&Integer::from_u64(p), run)?;
+        let denominator = s.q.multiply(&Integer::from_u64(q * (2 * a + 1)), run)?;
+        let lead = approximate(&numerator, &denominator, width, run)?;
+        tail = if tail.is_zero() {
+            lead
+        } else {
+            let scaled = approximate(
+                &wide_product(&tail, &p_power, run)?,
+                &q_power,
+                width - previous_width,
+                run,
+            )?;
+            if signed_square < 0 && !block.is_multiple_of(2) {
+                lead.subtract(&scaled)
+            } else {
+                lead.add(&scaled)
+            }
+        };
+        previous_width = width;
+    }
+    // Each of the at most 20 divisions costs <=2 units on its local grid.
+    // The exact prefactor (p/q)^(2a) <= 2^(-a*decay/4) pays for the
+    // coarser grid. The total error including the tail is < 256 fine units.
+    Ok(shift_right(&tail, 8))
 }
 
 /// Split sum of (-2^-d)^j/(2j+1) on [a,b), relative to the
