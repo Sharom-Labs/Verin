@@ -1,6 +1,6 @@
 """Condition decisions and generated eager/lazy method pairs."""
 
-from functools import partial, update_wrapper
+from functools import update_wrapper
 
 from verin import _verin
 
@@ -29,7 +29,6 @@ class _WithLazy:
     def __init__(self, eager):
         update_wrapper(self, eager)
         self._eager = eager
-        self._unary_name = None
 
     @classmethod
     def deferred_by_default(cls, function):
@@ -41,9 +40,7 @@ class _WithLazy:
     def unary_deferred(cls, name):
         """A default-deferred unary operation can bind its native entry directly."""
         def decorate(function):
-            operation = cls.deferred_by_default(function)
-            operation._unary_name = name
-            return operation
+            return _verin._UnaryDeferred(name, function)
         return decorate
 
     def _deferred(self, lazy):
@@ -53,10 +50,6 @@ class _WithLazy:
     def __get__(self, instance, owner):
         if instance is None:
             return self
-        if self._unary_name is not None:
-            bound = _BoundUnaryDeferred(_verin._defer_unary, self._unary_name, instance)
-            bound._operation = self
-            return bound
         return _BoundWithLazy(self, instance)
 
     def __call__(self, *args, **kwargs):
@@ -93,23 +86,3 @@ class _BoundWithLazy:
             return eager(self._instance)
         return eager(self._instance, *args, **kwargs)
 
-
-class _BoundUnaryDeferred(partial):
-    """Use partial's vectorcall without dropping the public bound metadata."""
-
-    __slots__ = ("_operation",)
-
-    @property
-    def lazy(self):
-        return self._operation.lazy.__get__(self.args[1])
-
-    @property
-    def __wrapped__(self):
-        return self._operation._eager.__get__(self.args[1])
-
-    @property
-    def __doc__(self):
-        return self._operation.__doc__
-
-    def __getattr__(self, name):
-        return getattr(self.__wrapped__, name)

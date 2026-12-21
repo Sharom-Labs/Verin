@@ -1,8 +1,8 @@
 //! The one generic entry point the generated Python layer calls.
 
 use pyo3::prelude::*;
-use pyo3::types::{PyModule, PyTuple};
-use verin::{ParameterType, Value};
+use pyo3::types::{PyDict, PyModule, PyString, PyTuple};
+use verin::{CallBudget, OperationId, ParameterType, Value};
 
 use crate::conversion::{self, Argument, IntegerAs, Output};
 use crate::{engine, expression::Expression, workspaces};
@@ -48,16 +48,121 @@ pub(crate) fn _defer_unary(
     if let Ok(receiver) = receiver.cast::<Expression>()
         && let Some(operation) = verin::registry().operation(name)
     {
-        let receiver = receiver.get();
-        let arg = [Value::Expr(receiver.handle)];
-        return engine::run_expression(py, &receiver.workspace, move |ctx| {
-            ctx.check_handle(receiver.handle)?;
-            verin::defer_borrowed_operation(ctx, operation, &arg, budget)
-        });
+        return publish_unary(py, operation, receiver.get(), budget);
     }
     // An unbound method can still receive a convertible host value.
     let arguments = PyTuple::new(py, [receiver])?;
     invoke(py, name, &arguments, true, budget)
+}
+
+fn publish_unary(
+    py: Python<'_>,
+    operation: OperationId,
+    receiver: &Expression,
+    budget: CallBudget,
+) -> PyResult<Py<PyAny>> {
+    let arg = [Value::Expr(receiver.handle)];
+    engine::run_expression(py, &receiver.workspace, move |ctx| {
+        ctx.check_handle(receiver.handle)?;
+        verin::defer_borrowed_operation(ctx, operation, &arg, budget)
+    })
+}
+
+/// A receiver-only default-deferred method, with its resolved operation.
+#[pyclass(module = "verin._verin", name = "_UnaryDeferred", frozen)]
+pub(crate) struct UnaryDeferred {
+    function: Py<PyAny>,
+    operation: OperationId,
+}
+
+#[pymethods]
+impl UnaryDeferred {
+    #[new]
+    fn new(name: &str, function: Py<PyAny>) -> PyResult<Self> {
+        let operation = verin::registry().operation(name).ok_or_else(|| {
+            pyo3::exceptions::PyValueError::new_err("unknown generated deferred operation")
+        })?;
+        Ok(Self { function, operation })
+    }
+
+    fn __get__(
+        slf: &Bound<'_, Self>,
+        instance: &Bound<'_, PyAny>,
+        _owner: Option<&Bound<'_, PyAny>>,
+    ) -> PyResult<Py<PyAny>> {
+        if instance.is_none() {
+            return Ok(slf.clone().into_any().unbind());
+        }
+        Py::new(slf.py(), BoundUnaryDeferred {
+            descriptor: slf.clone().unbind(),
+            receiver: instance.cast::<Expression>()?.clone().unbind(),
+        }).map(Py::into_any)
+    }
+
+    #[pyo3(signature = (*args, **kwargs))]
+    fn __call__(
+        &self,
+        py: Python<'_>,
+        args: &Bound<'_, PyTuple>,
+        kwargs: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<Py<PyAny>> {
+        self.function.bind(py).call(args, kwargs).map(Bound::unbind)
+    }
+
+    #[getter]
+    fn lazy(&self, py: Python<'_>) -> Py<PyAny> {
+        self.function.clone_ref(py)
+    }
+
+    #[getter]
+    fn __wrapped__(&self, py: Python<'_>) -> Py<PyAny> {
+        self.function.clone_ref(py)
+    }
+
+    #[getter]
+    fn __doc__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        self.function.bind(py).getattr("__doc__").map(Bound::unbind)
+    }
+
+    fn __getattr__(&self, py: Python<'_>, name: &Bound<'_, PyString>) -> PyResult<Py<PyAny>> {
+        self.function.bind(py).getattr(name).map(Bound::unbind)
+    }
+}
+
+/// Binds one expression without making a tuple or re-extracting the operation name.
+#[pyclass(module = "verin._verin", name = "_BoundUnaryDeferred", frozen)]
+pub(crate) struct BoundUnaryDeferred {
+    descriptor: Py<UnaryDeferred>,
+    receiver: Py<Expression>,
+}
+
+#[pymethods]
+impl BoundUnaryDeferred {
+    #[pyo3(signature = (*, budget=None))]
+    fn __call__(&self, py: Python<'_>, budget: Option<&Bound<'_, PyAny>>) -> PyResult<Py<PyAny>> {
+        publish_unary(py, self.descriptor.get().operation, self.receiver.get(), conversion::call_budget(budget)?)
+    }
+
+    #[getter]
+    fn lazy(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        self.__wrapped__(py)
+    }
+
+    #[getter]
+    fn __wrapped__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        self.descriptor.get().function.bind(py)
+            .call_method1("__get__", (self.receiver.bind(py),))
+            .map(Bound::unbind)
+    }
+
+    #[getter]
+    fn __doc__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        self.descriptor.get().__doc__(py)
+    }
+
+    fn __getattr__(&self, py: Python<'_>, name: &Bound<'_, PyString>) -> PyResult<Py<PyAny>> {
+        self.__wrapped__(py)?.bind(py).getattr(name).map(Bound::unbind)
+    }
 }
 
 fn invoke(
