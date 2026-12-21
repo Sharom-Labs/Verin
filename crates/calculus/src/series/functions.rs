@@ -251,7 +251,10 @@ impl Expander<'_, '_> {
 
     /// `f(u) = f(u₀) + ∫ f′(u)·u′ dt` for the inverse functions.
     fn inverse(&mut self, named: Named, argument: Expr, bound: Bound) -> Result<Series, Error> {
-        if let Some(germ) = self.local_inverse(named, argument, bound)? {
+        // A short composition does not need a separate branch probe.
+        if bound.units(1) >= 16
+            && let Some(germ) = self.local_inverse(named, argument, bound)?
+        {
             return Ok(germ);
         }
         let name = named.name();

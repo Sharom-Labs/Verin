@@ -9,7 +9,7 @@ use verin_kernel::{Ctx, Error, Integer, Rational};
 use super::coefficient::Coefficient;
 use super::truncated::{Bound, EXACT, Series};
 
-const MIN_LENGTH: usize = 32;
+pub(super) const MIN_LENGTH: usize = 32;
 
 pub(super) fn exp(ctx: &Ctx<'_>, w: &Series, n: usize) -> Result<Option<Vec<Coefficient>>, Error> {
     if n < MIN_LENGTH || w.coefficients.len() < MIN_LENGTH / 2 || !plain(w) {
