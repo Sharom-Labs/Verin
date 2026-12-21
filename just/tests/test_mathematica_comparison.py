@@ -10,6 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import bench_mathematica as bench
 from mathematica_checks import _solution_code
+from mathematica_inputs import Random, multiply
 from mathematica_local_data import encode
 from mathematica_report import ranked_gaps, report
 from mathematica_verin import to_wolfram
@@ -18,6 +19,17 @@ from mathematica_workload_run import _printed_tex, check_code
 
 
 class ComparisonTests(unittest.TestCase):
+    def test_dense_workload_inputs_preserve_signed_convolution(self):
+        rng = Random(88)
+        for sizes in [(64, 64), (65, 129), (257, 197)]:
+            a, b = [[rng.integer(-16, 16) for _ in range(n)] for n in sizes]
+            for leading in (-512, 0, 512):
+                a[-1], b[-1] = leading, 63
+                expected = [sum(a[i] * b[k - i]
+                                for i in range(max(0, k - len(b) + 1), min(len(a), k + 1)))
+                            for k in range(len(a) + len(b) - 1)]
+                self.assertEqual(multiply(a, b), expected)
+
     def test_only_checked_timings_get_a_speed_verdict(self):
         sides = {"verin": {"instructions": 12}, "mathematica": {"instructions": 30}}
         for check in (True, False, None, 'Missing["untranslated"]'):
