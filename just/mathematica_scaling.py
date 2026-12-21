@@ -79,7 +79,8 @@ def mathematica_points(rows):
 
 def nearest(rows):
     points = mathematica_points(rows)
-    return min(points, key=lambda n: (abs(log(points[n])), n)) if points else None
+    return min(points, key=lambda n: (not NEAR[0] <= points[n] <= NEAR[1],
+                                      abs(log(points[n])), n)) if points else None
 
 
 def target(rows, ladder):

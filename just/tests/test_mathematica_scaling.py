@@ -38,6 +38,10 @@ class Scaling(unittest.TestCase):
         self.assertEqual(next_action([point(30, 0.96)], [20, 30, 45]),
                          (30, 'reuse Mathematica timing'))
 
+    def test_uses_an_existing_point_in_the_target_band(self):
+        rows = [point(20, 0.74, 0.4), point(30, 1.45, 0.8)]
+        self.assertEqual(next_action(rows, [20, 30]), (None, 'reused stored result'))
+
     def test_new_size_from_a_mathematica_bracket_respects_stride(self):
         n, reason = target([point(12, 0.25), point(36, 2.25)], [12, 36, 54])
         self.assertEqual((n, reason), (24, 'interpolate'))
