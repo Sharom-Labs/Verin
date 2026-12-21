@@ -130,14 +130,14 @@ def algebraic_spectrum(n):
 
 REAL_MATRIX_SWEEPS = {
     'suite_lu_solve': (partial(solve, corpus=False), [3, 30, 72, 108, 156, 222, 315, 450, 630, 900], 'SymPy LU test and exact dense lifts'),
-    'corpus_lu_solve': (partial(solve, corpus=True), [10, 40, 100, 140, 200, 280, 400, 560, 800], 'matrix-solve corpus BIG and exact dense lifts'),
-    'suite_nullspace': (partial(subspaces, corpus=False, nullspace=True), [5, 40, 100, 140, 200, 280, 400, 560, 800], 'SymPy null space test and rectangular lifts'),
+    'corpus_lu_solve': (partial(solve, corpus=True), [10, 40, 100, 140, 200, 280, 400, 560, 660, 800], 'matrix-solve corpus BIG and exact dense lifts'),
+    'suite_nullspace': (partial(subspaces, corpus=False, nullspace=True), [5, 40, 100, 140, 200, 280, 325, 400, 560, 800], 'SymPy null space test and rectangular lifts'),
     'corpus_nullspace': (partial(subspaces, corpus=True, nullspace=True), [6, 36, 72, 108, 150, 216, 300, 420, 600, 840], 'null space of corpus B at x=0 and square lifts'),
     'suite_rank': (partial(subspaces, corpus=False, nullspace=False), [5, 40, 100, 140, 200, 280, 400, 560, 800], 'rank of the SymPy null space test and rectangular lifts'),
-    'corpus_rank': (partial(subspaces, corpus=True, nullspace=False), [6, 36, 72, 108, 150, 216, 300, 420, 600, 840], 'rank of corpus B at x=0 and square lifts'),
+    'corpus_rank': (partial(subspaces, corpus=True, nullspace=False), [6, 36, 72, 108, 150, 216, 300, 420, 480, 600, 840], 'rank of corpus B at x=0 and square lifts'),
     'suite_charpoly': (partial(spectrum, corpus=False, charpoly=True), [3, 15, 30, 42, 60, 84, 120, 168, 240], 'characteristic polynomial of the SymPy eigenvalue test and dense lifts'),
     'corpus_charpoly': (partial(spectrum, corpus=True, charpoly=True), [6, 18, 36, 54, 78, 108, 150, 210, 300], 'characteristic polynomial of corpus A at x=2 and dense lifts'),
-    'suite_algebraic_eigenvalues': (algebraic_spectrum, [7, 14, 28, 42, 56, 84, 119, 168], 'SymPy 7×7 exact eigenvalue test and dense lifts with algebraic roots'),
-    'suite_eigenvalues': (partial(spectrum, corpus=False, charpoly=False), [3, 12, 24, 36, 51, 72, 102, 144, 204], 'SymPy eigenvalue test and dense lifts'),
+    'suite_algebraic_eigenvalues': (algebraic_spectrum, [7, 14, 28, 42, 56, 84, 105, 119, 168], 'SymPy 7×7 exact eigenvalue test and dense lifts with algebraic roots'),
+    'suite_eigenvalues': (partial(spectrum, corpus=False, charpoly=False), [3, 12, 24, 36, 51, 72, 102, 117, 144, 204], 'SymPy eigenvalue test and dense lifts'),
     'corpus_eigenvalues': (partial(spectrum, corpus=True, charpoly=False), [6, 12, 24, 36, 54, 78, 108, 150, 210], 'eigenvalues of corpus A at x=2 and dense lifts'),
 }
