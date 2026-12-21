@@ -21,6 +21,7 @@ from machine_lock import machine_lock
 from mathematica_checks import _VERIN_ROOT_ORDER
 from mathematica_corpus_answers import ConditionalAnswer, IncompleteAnswer, engine_answer
 from mathematica_corpus_coverage import identity, rank_coverage
+from mathematica_corpus_generic import finite_generic_branch, generic_proof
 from mathematica_corpus_numeric import verdict as numeric_verdict
 from mathematica_corpus_sources import rubi_cases, stack_cases
 from mathematica_corpus_syntax import UnsupportedSyntax, candidate, parse, validate, wolfram
@@ -198,6 +199,8 @@ def compare(kernel, row, ref, executable):
         return dict(metadata, status='unsupported', reason=str(e))
     except UnsupportedSyntax as e:
         return dict(metadata, status='translation-failed', reason=str(e))
+    if request.get('generic_solve_parameters'):
+        metadata['comparison'] = 'generic-complex-point-set'
     indexed = 'Global`verinIndexedRoot[' in c
     preamble = _VERIN_ROOT_ORDER if indexed else ''
     result = kernel_row(kernel, f'''{preamble}
@@ -240,8 +243,13 @@ def comparison(expr, request, reference_text, engine_text):
     variables = request.get('retained_variables', request.get('variables', []))
     projection = ((len(request['variables']), len(variables))
                   if 'retained_variables' in request else None)
-    c, guards = engine_answer(engine_text, solve=expr.name in {'Solve', 'Reduce'} and not predicate,
-                              projection=projection)
+    parameters = request.get('generic_solve_parameters')
+    if parameters:
+        c, polynomials = finite_generic_branch(engine_text, set(parameters))
+        guards = []
+    else:
+        c, guards = engine_answer(engine_text, solve=expr.name in {'Solve', 'Reduce'} and not predicate,
+                                  projection=projection)
     premise = 'True'
     if 'assumption' in request:
         node = expr.args[1]
@@ -291,6 +299,11 @@ def comparison(expr, request, reference_text, engine_text):
                  'MatrixRank[r] === k && MatrixRank[Join[b,r]] === k && '
                  'TrueQ[Simplify[a.Transpose[b] == ConstantArray[0,{Length[a],k}]]]]]]')
     elif expr.name == 'Solve':
+        if parameters:
+            free = set(re.findall(r'Global`([A-Za-z][A-Za-z0-9]*)', r + c))
+            if free - set(variables) - set(parameters):
+                raise UnsupportedOperation('unbound symbol in generic Solve comparison')
+            return r, c, generic_proof(variables, parameters, polynomials), premise, guard_test
         variables = '{' + ','.join('Global`' + var for var in variables) + '}'
         compare_points = ('Union[Map[RootReduce,cs,{2}]] === Union[Map[RootReduce,ms,{2}]]' if projection
                           else 'Sort[Map[RootReduce,cs,{2}]] === Sort[Map[RootReduce,ms,{2}]]')
@@ -380,6 +393,8 @@ def replay(snippets, references, results, executable, deadline, count=None):
         except UnsupportedSyntax as e:
             yield dict(entry, status='answer-translation-failed', reason=str(e))
         else:
+            if request.get('generic_solve_parameters'):
+                entry['comparison'] = 'generic-complex-point-set'
             yield dict(entry, status='comparison-prepared')
 
 

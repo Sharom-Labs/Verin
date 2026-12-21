@@ -46,7 +46,11 @@ solves for both groups and projects the complete finite tuple set onto the
 requested output variables. Partial or infinite sets are not projected.
 When the variable list is omitted, the adapter infers variables only in the
 binder-free elementary grammar. `NSolve` also accepts bare integer-polynomial
-residuals as zero equations.
+residuals as zero equations. Parameterized complex `Solve` comparisons can
+use the first finite case on a dense domain. The comparison must verify that
+all excluded polynomials are nonzero and compare the points on the entire
+remaining domain; it reports this scope as `generic-complex-point-set` and
+makes no claim about exceptional parameter values.
 Both commands leave the checkpoint unchanged.
 
 Omit the sample seed and count for a full reference pass. References and

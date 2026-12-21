@@ -256,6 +256,30 @@ class CorpusTests(unittest.TestCase):
         with self.assertRaises(UnsupportedOperation):
             translate(candidate('NSolve[Sin[x], x]'))
 
+    def test_generic_complex_solve_selects_complete_points_only_off_polynomial_exceptions(self):
+        expr = candidate('Solve[a*x == b, x]')
+        request = translate(expr)
+        reference = '{{vc78 -> vc62/vc61}}'
+        output = ('solution(Tuple(), Tuple(), Piecewise('
+                  '(ImageSet(vc78, vc78), vc61.equal_to(0) & vc62.equal_to(0)), '
+                  '(FiniteSet(vc62/vc61), vc61.not_equal_to(0)), '
+                  '(FiniteSet(99), Condition.true)))')
+        _, points, proof, _, _ = comparison(expr, request, reference, output)
+        self.assertEqual(points, 'System`List[(Global`vc62/Global`vc61)]')
+        self.assertIn('PolynomialQ[#, {Global`vc61,Global`vc62}] && Expand[#] =!= 0', proof)
+        self.assertIn('Implies[And @@ ((# != 0 &) /@ ps)', proof)
+        self.assertIn('Equivalent[refPoints, gotPoints]', proof)
+        for unsupported in (
+            output.replace('vc61.equal_to(0)', 'vc61.less_than(0)', 1),
+            output.replace('FiniteSet(vc62/vc61)', 'solve(vc78)'),
+            output.replace('vc61.not_equal_to(0)', 'vc78.not_equal_to(0)'),
+        ):
+            with self.subTest(output=unsupported), self.assertRaises(IncompleteAnswer):
+                comparison(expr, request, reference, unsupported)
+        with self.assertRaises(UnsupportedOperation):
+            comparison(expr, request, '{{vc78 -> vc79}}', output)
+        self.assertNotIn('generic_solve_parameters', translate(candidate('Solve[a*x == b, x, Reals]')))
+
     def test_solve_lowers_conjoined_vector_equations_componentwise(self):
         request = translate(candidate('Solve[{2*{x,y}+{1,2}=={5,8} && z==x-y}, {x,y,z}, Reals]'))
         self.assertEqual(request['expressions'], ['(((2*vc78)+1)-5)', '(((2*vc79)+2)-8)',

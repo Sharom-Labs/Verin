@@ -251,6 +251,14 @@ def _solve_request(head, args, scalar):
                else {var: 'Reals' for var in unknowns if var in ordered})
     if domains:
         request['symbol_domains'] = domains
+    if head == 'Solve' and not domains and not restrictions and not eliminated:
+        try:
+            parameters = sorted(set(_elementary_variables(formula)) - set(unknowns))
+        except UnsupportedOperation:
+            pass  # Generic comparison needs an enumerable parameter scope.
+        else:
+            if parameters:
+                request['generic_solve_parameters'] = parameters
     if comparison_symbols is not None:
         request['comparison_symbols'] = [name for name in comparison_symbols if name not in eliminated]
         all_real = all(domains.get(name) == 'Reals' for name in request['comparison_symbols'])
