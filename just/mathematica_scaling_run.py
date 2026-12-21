@@ -77,6 +77,15 @@ def next_action(rows, ladder, *, fill=False):
         probe, stop = target(rows, ladder)
         if probe is not None:
             return probe, stop
+    if fill and n is not None:
+        # Keep the fit local to the largest usable sizes. Three checked
+        # seeds far below the anchor aren't a reason to skip nearer points.
+        preceding = sorted((r for r in rows if r['n'] < n and r['n'] in points
+                            and points[r['n']] <= CALL_LIMIT), key=lambda r: r['n'], reverse=True)
+        for row in preceding[:2]:
+            if not ((row.get('check') is True and under_cap(row)) or row.get('scaling_paired')
+                    or row.get('scaling_verin_timeout') or row.get('scaling_target')):
+                return row['n'], 'reuse Mathematica timing for slope'
     if n is not None and len(samples([r for r in rows if under_cap(r)], 'seconds')) < 3:
         unused = [r['n'] for r in rows if r['n'] != n and r['n'] in points and points[r['n']] <= CALL_LIMIT
                   and not (r.get('verin') or r.get('verin_error') or r.get('scaling_target'))]
@@ -127,6 +136,7 @@ def measure(n, item, stored, session, budget, *, side_summary, need_pair=False, 
                 row['scaling_target'] = True
             row['mathematica_run'] = stored.get('mathematica_run') or stored.get('run')
 
+        row['scaling_paired'] = True
         cutoff, full_call = deadline()
         if cutoff is None:
             row['verin_error'] = 'measurement budget exhausted'
@@ -231,7 +241,8 @@ def run(options, *, load_store, store_point, save_pass, run_record, side_summary
                         break
                 old = next((r for r in family if r['n'] == n), None)
                 item = make(n)
-                need_pair = n == sizes[-1] or len(samples([r for r in family if under_cap(r)], 'seconds')) < 3
+                need_pair = (reason.endswith('for slope') or n == sizes[-1]
+                             or len(samples([r for r in family if under_cap(r)], 'seconds')) < 3)
                 row = measure(n, item, old, session, clock, side_summary=side_summary, need_pair=need_pair,
                               executable=options.executable, fit_only=reason.endswith('for slope'))
                 error = row.get('mathematica_error', '')
