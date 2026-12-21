@@ -33,6 +33,40 @@ pub(super) fn exp(ctx: &Ctx<'_>, w: &Series, n: usize) -> Result<Option<Vec<Coef
     Ok(Some(ordinary(ctx, values, n)?))
 }
 
+/// The coupled derivative equations have integral factorial coefficients:
+/// S′ = W′C and C′ = ±W′S. Convert only the final values back to Q.
+pub(super) fn sine_cosine(
+    ctx: &Ctx<'_>,
+    w: &Series,
+    n: usize,
+    hyperbolic: bool,
+) -> Result<Option<[Vec<Coefficient>; 2]>, Error> {
+    if n < MIN_LENGTH || w.coefficients.len() < MIN_LENGTH / 2 || !plain(w) {
+        return Ok(None);
+    }
+    let Some(weights) = scale_input(ctx, w, n)? else {
+        return Ok(None);
+    };
+    let mut sine = Vec::with_capacity(n);
+    let mut cosine = Vec::with_capacity(n);
+    sine.push(Integer::ZERO);
+    cosine.push(Integer::ONE);
+    let mut binomial = vec![Integer::ONE];
+    for k in 1..n {
+        ctx.check()?;
+        let mut s = Integer::ZERO;
+        let mut c = Integer::ZERO;
+        for (j, w) in weights.iter().take(k + 1).enumerate().skip(1) {
+            accumulate(ctx, &mut s, w, &cosine[k - j], &binomial[j - 1])?;
+            accumulate(ctx, &mut c, w, &sine[k - j], &binomial[j - 1])?;
+        }
+        sine.push(s);
+        cosine.push(if hyperbolic { c } else { c.negate() });
+        next_row(&mut binomial, weights.len().saturating_sub(1));
+    }
+    Ok(Some([ordinary(ctx, sine, n)?, ordinary(ctx, cosine, n)?]))
+}
+
 /// Integrate `(1 + w)' / (1 + w)` in the factorial basis. A unit
 /// constant means every derivative of the result is integral whenever
 /// the corresponding derivatives of `w` are integral.

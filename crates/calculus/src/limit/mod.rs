@@ -18,6 +18,7 @@
 //! differ, or `sin`/`cos` of an argument tending to `±∞`), or the
 //! unevaluated `limit(...)` when no method decides it.
 
+mod bounded;
 pub(crate) mod continuity;
 pub(crate) mod enclosure;
 pub(crate) mod expansion;
@@ -262,6 +263,18 @@ fn at_positive_infinity(
     let f = exponentials(ctx, f, y)?;
     let omega = gruntz::positive_symbol(ctx, 1)?;
     let mut method = gruntz::Gruntz::new(ctx, y, omega)?;
+    if let Some(amplitude) = bounded::amplitude(ctx, f, y)?
+        && let Some(Outcome::Value(value)) = soften(method.limit(amplitude))?
+        && matches!(ctx.view(value)?, NodeView::Integer(n) if n.is_zero())
+    {
+        let mut cites = method.cites;
+        cites.push("Verin.Rules.limitBoundedProduct");
+        return Ok(Answer {
+            outcome: Outcome::Value(value),
+            conditions: Vec::new(),
+            cites,
+        });
+    }
     match method.limit(f) {
         Ok(outcome) => {
             let mut cites = method.cites;

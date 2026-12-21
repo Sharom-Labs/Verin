@@ -235,19 +235,22 @@ impl Expander<'_, '_> {
         let integrand_bound = bound.plus_integer(-1);
         // The cut of f is where w ∈ (-∞, 0]; its value at the point decides
         // the guard, as for derivatives.
-        let g = match named {
+        let derivative = recurrences::derivative(&self.arithmetic, &u)?;
+        let integrand = match named {
             Named::Arcsin | Named::Arccos => {
                 self.cut_of_function(&one_minus_square, name)?;
                 let root = self.power_of_series(one_minus_square, &half, -1, 2, integrand_bound)?;
-                if named == Named::Arccos {
+                let root = if named == Named::Arccos {
                     root.negate(&self.arithmetic)?
                 } else {
                     root
-                }
+                };
+                Series::multiply(&self.arithmetic, &root, &derivative)?
             }
             Named::Arsinh => {
                 self.cut_of_function(&one_plus_square, name)?;
-                self.power_of_series(one_plus_square, &half, -1, 2, integrand_bound)?
+                let root = self.power_of_series(one_plus_square, &half, -1, 2, integrand_bound)?;
+                Series::multiply(&self.arithmetic, &root, &derivative)?
             }
             Named::Arctan | Named::Artanh => {
                 let w = if named == Named::Arctan {
@@ -264,7 +267,7 @@ impl Expander<'_, '_> {
                     ));
                 }
                 self.cut_of_function(&w, name)?;
-                recurrences::reciprocal(&self.arithmetic, &w, integrand_bound)?
+                self.quotient(&derivative, &w, integrand_bound)?
             }
             Named::Arcosh => {
                 let shifted = |c: i64, a: &super::coefficient::Arithmetic<'_, '_>| {
@@ -275,12 +278,11 @@ impl Expander<'_, '_> {
                 self.cut_of_function(&minus, name)?;
                 let first = self.power_of_series(plus, &half, -1, 2, integrand_bound)?;
                 let second = self.power_of_series(minus, &half, -1, 2, integrand_bound)?;
-                Series::multiply(&self.arithmetic, &first, &second)?
+                let root = Series::multiply(&self.arithmetic, &first, &second)?;
+                Series::multiply(&self.arithmetic, &root, &derivative)?
             }
             _ => unreachable!("inverse functions only"),
         };
-        let derivative = recurrences::derivative(&self.arithmetic, &u)?;
-        let integrand = Series::multiply(&self.arithmetic, &g, &derivative)?;
         let argument0 = self.arithmetic.to_expr(&u0)?;
         let constant = self
             .arithmetic

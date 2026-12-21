@@ -193,3 +193,98 @@ pub(super) fn divide_short(
         .normalized(),
     ))
 }
+
+/// Miller's recurrence for a sparse rational unit germ. Normalize by the
+/// leading coefficient and use `t = D·z` to run the recurrence over Z.
+/// Including the square of the exponent's denominator in D pays for both
+/// the explicit denominators of the binomial factors and those from k!:
+/// for a prime p dividing that denominator, v_p(k!) ≤ k. For other primes
+/// the rational exponent is p-integral and so are its binomial coefficients.
+/// Each division is nevertheless checked; failure leaves the original
+/// rational recurrence available.
+pub(super) fn sparse_power(
+    ctx: &Ctx<'_>,
+    input: &[Coefficient],
+    exponent: &Rational,
+    leading: &Rational,
+    n: usize,
+) -> Result<Option<Vec<Coefficient>>, Error> {
+    let Some(r) = exponent.numerator().to_i64() else {
+        return Ok(None);
+    };
+    let Some(s) = exponent.denominator().to_i64() else {
+        return Ok(None);
+    };
+    let Coefficient::Rational(c0) = &input[0] else {
+        return Ok(None);
+    };
+    let mut terms = Vec::new();
+    let mut scale = Integer::ONE;
+    for (j, c) in input.iter().take(n).enumerate().skip(1) {
+        ctx.check()?;
+        if c.is_zero() {
+            continue;
+        }
+        let Coefficient::Rational(c) = c else {
+            return Ok(None);
+        };
+        if terms.len() == 12 || j > 256 {
+            return Ok(None);
+        }
+        let unit = c.divide(c0, ctx.run())?;
+        let gcd = scale.gcd(unit.denominator(), ctx.run())?;
+        let (factor, _) = unit.denominator().divide_floor(&gcd, ctx.run())?;
+        scale = scale.multiply(&factor, ctx.run())?;
+        if scale.bit_length() > 16 {
+            return Ok(None);
+        }
+        terms.push((j, unit));
+    }
+    let scale = scale.multiply(&Integer::from_i128(i128::from(s).pow(2)), ctx.run())?;
+    if scale.bit_length() > 32 {
+        return Ok(None);
+    }
+    let s = i128::from(s);
+    let mut integer_terms = Vec::with_capacity(terms.len());
+    for (j, unit) in terms {
+        let d = scale.power(j as u32, ctx.run())?;
+        let (factor, _) = d.divide_floor(unit.denominator(), ctx.run())?;
+        let value = unit.numerator().multiply(&factor, ctx.run())?;
+        let weight = (i128::from(r) + s) * j as i128;
+        integer_terms.push((j, value, weight));
+    }
+    let mut values = Vec::with_capacity(n);
+    values.push(Integer::ONE);
+    for k in 1..n {
+        ctx.check()?;
+        let divisor = s * k as i128;
+        let mut sum = Integer::ZERO;
+        for (j, a, weight) in integer_terms.iter().take_while(|(j, _, _)| *j <= k) {
+            let b = &values[k - j];
+            if !b.is_zero() && *weight != divisor {
+                let term = b.multiply(a, ctx.run())?;
+                sum =
+                    sum.add_owned(term.multiply(&Integer::from_i128(weight - divisor), ctx.run())?);
+            }
+        }
+        let (value, remainder) = sum.divide_floor(&Integer::from_i128(divisor), ctx.run())?;
+        if !remainder.is_zero() {
+            return Ok(None);
+        }
+        values.push(value);
+    }
+    let mut denominator = leading.denominator().clone();
+    let mut result = Vec::with_capacity(n);
+    for value in values {
+        ctx.check()?;
+        result.push(Coefficient::Rational(Rational::new(
+            value.multiply(leading.numerator(), ctx.run())?,
+            denominator.clone(),
+            ctx.run(),
+        )?));
+        if scale != Integer::ONE {
+            denominator = denominator.multiply(&scale, ctx.run())?;
+        }
+    }
+    Ok(Some(result))
+}

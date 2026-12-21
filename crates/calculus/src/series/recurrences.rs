@@ -6,7 +6,7 @@
 //! are exponents in units of `1/q`; the recurrences hold in the index
 //! variable `s = t^(1/q)`, so they serve Puiseux series unchanged.
 
-use verin_kernel::{Ctx, Error, Integer, Rational};
+use verin_kernel::Error;
 
 use super::coefficient::{Arithmetic, Coefficient};
 use super::truncated::{Bound, EXACT, Series};
@@ -126,6 +126,11 @@ pub(crate) fn sine_cosine(
     hyperbolic: bool,
 ) -> Result<(Series, Series), Error> {
     let n = length(w, bound);
+    if let Some([sine, cosine]) =
+        super::exponential_basis::sine_cosine(arithmetic.ctx, w, n, hyperbolic)?
+    {
+        return Ok((finish(w, sine, n), finish(w, cosine, n)));
+    }
     let mut s: Vec<Coefficient> = Vec::with_capacity(n);
     let mut c: Vec<Coefficient> = Vec::with_capacity(n);
     if n > 0 {
@@ -180,6 +185,9 @@ pub(crate) fn power(
     let relative_available = if a.is_exact() { EXACT } else { a.order - v };
     let relative_wanted = bound.units(a.denominator) - start;
     let n = relative_available.min(relative_wanted).max(0) as usize;
+    if a.is_exact() && a.coefficients.len() == 1 && a.coefficient_logs == 0 {
+        return Ok(Series::exact(start, a.denominator, vec![leading]).truncated_to(bound));
+    }
     let c0 = a.coefficients[0].clone();
     let p_plus_one = arithmetic.add(exponent, &Coefficient::one())?;
     let mut b: Vec<Coefficient> = Vec::with_capacity(n);
@@ -187,12 +195,11 @@ pub(crate) fn power(
         b.push(leading);
     }
     if n >= 64
-        && c0.is_one()
-        && b[0].is_one()
-        && let Coefficient::Rational(p) = exponent
-        && !p.is_integer()
+        && let (Coefficient::Rational(p), Coefficient::Rational(leading)) = (exponent, &b[0])
+        && let Some(coefficients) =
+            super::rational_product::sparse_power(arithmetic.ctx, &a.coefficients, p, leading, n)?
     {
-        integral_power_prefix(arithmetic.ctx, &a.coefficients, p, n, &mut b)?;
+        b = coefficients;
     }
     for k in b.len() as i64..n as i64 {
         arithmetic.ctx.check()?;
@@ -227,65 +234,6 @@ pub(crate) fn power(
         coefficient_logs: a.coefficient_logs.saturating_mul(n as u32),
     }
     .normalized())
-}
-
-/// For an integral germ with unit constant, use the integer numerator of
-/// Miller's recurrence. A nonexact division ends this prefix; the caller
-/// keeps the exact coefficients and resumes over Q at the same degree.
-fn integral_power_prefix(
-    ctx: &Ctx<'_>,
-    coefficients: &[Coefficient],
-    exponent: &Rational,
-    n: usize,
-    output: &mut Vec<Coefficient>,
-) -> Result<(), Error> {
-    let (Some(r), Some(s)) = (
-        exponent.numerator().to_i64(),
-        exponent.denominator().to_i64(),
-    ) else {
-        return Ok(());
-    };
-    let (r, s) = (i128::from(r), i128::from(s));
-    let mut terms = Vec::new();
-    for (j, coefficient) in coefficients.iter().take(n).enumerate().skip(1) {
-        ctx.check()?;
-        let Coefficient::Rational(c) = coefficient else {
-            return Ok(());
-        };
-        if !c.is_integer() {
-            return Ok(());
-        }
-        if !c.is_zero() {
-            terms.push((j, (r + s) * j as i128, c.numerator()));
-        }
-    }
-    let mut values = Vec::with_capacity(n);
-    values.push(Integer::ONE);
-    for k in 1..n {
-        ctx.check()?;
-        let divisor = s * k as i128;
-        let mut sum = Integer::ZERO;
-        for &(j, weight, c) in terms.iter().take_while(|(j, _, _)| *j <= k) {
-            let b = &values[k - j];
-            if !b.is_zero() && weight != divisor {
-                let term = b.multiply(c, ctx.run())?;
-                sum =
-                    sum.add_owned(term.multiply(&Integer::from_i128(weight - divisor), ctx.run())?);
-            }
-        }
-        let (value, remainder) = sum.divide_floor(&Integer::from_i128(divisor), ctx.run())?;
-        if !remainder.is_zero() {
-            break;
-        }
-        values.push(value);
-    }
-    output.extend(
-        values
-            .into_iter()
-            .skip(1)
-            .map(|x| Coefficient::Rational(Rational::from_integer(x))),
-    );
-    Ok(())
 }
 
 /// `a^n` for a natural `n ≥ 1` by repeated squaring: no division, so a

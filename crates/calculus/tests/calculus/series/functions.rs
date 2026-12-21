@@ -168,3 +168,21 @@ fn a_high_order_power_keeps_fractional_coefficients_after_integral_ones() {
         Ok(())
     });
 }
+
+#[test]
+fn a_puiseux_power_keeps_relative_precision_after_a_large_shift() {
+    use crate::engine::*;
+
+    with_ctx(|ctx| {
+        let expand = |input| super::series(ctx, input, "0", "49/2", SeriesExpansionSide::Right);
+        let terms = |jet| ctx.without_big_o(jet, Default::default());
+        let shifted = expand("sqrt(x^41 * exp(x))")?;
+        let factored = expand("x^(41/2) * exp(x/2)")?;
+        assert_eq!(terms(shifted)?, terms(factored)?);
+        assert_eq!(
+            ctx.big_o(shifted, Default::default())?,
+            ctx.big_o(factored, Default::default())?
+        );
+        Ok(())
+    });
+}
