@@ -1,6 +1,6 @@
 use crate::hash::{ContentHasher, tag, value_tag};
 use crate::node::Node;
-use crate::{Ctx, Error, ErrorKind, OperationId, PendingSpec, Value};
+use crate::{Ctx, Error, ErrorKind, OperationId, Settings, Value};
 
 impl<'w> Ctx<'w> {
     /// The content hash of a node about to be interned. Its children,
@@ -200,6 +200,11 @@ impl<'w> Ctx<'w> {
             .operation_entry(operation)
             .ok_or_else(|| internal("unknown operation"))?;
         hasher.text(registry.operation_name(operation));
+        self.hash_arguments(hasher, arguments)
+    }
+
+    #[inline]
+    fn hash_arguments(&self, hasher: &mut ContentHasher, arguments: &[Value]) -> Result<(), Error> {
         hasher.length(arguments.len());
         for argument in arguments {
             self.hash_value(hasher, argument)?;
@@ -210,13 +215,9 @@ impl<'w> Ctx<'w> {
     /// The content key of an operation call: its name and its arguments'
     /// structure. Also checks every handle among the arguments.
     #[inline(always)]
-    pub(crate) fn invocation_key(
-        &self,
-        operation: OperationId,
-        arguments: &[Value],
-    ) -> Result<u128, Error> {
-        let mut hasher = ContentHasher::new(tag::INVOCATION);
-        self.hash_call(&mut hasher, operation, arguments)?;
+    pub(crate) fn invocation_key(&self, prefix: u128, arguments: &[Value]) -> Result<u128, Error> {
+        let mut hasher = ContentHasher::resume(prefix);
+        self.hash_arguments(&mut hasher, arguments)?;
         Ok(hasher.finish())
     }
 
@@ -237,12 +238,33 @@ impl<'w> Ctx<'w> {
     /// life; limits come from the run that forces it).
     pub(crate) fn pending_key(
         &self,
-        spec: &PendingSpec,
+        operation: OperationId,
+        arguments: &[Value],
+        settings: &Settings,
         stop: Option<&str>,
     ) -> Result<u128, Error> {
-        let mut hasher = ContentHasher::new(tag::PENDING_SPEC);
-        self.hash_call(&mut hasher, spec.operation, &spec.arguments)?;
-        hasher.result_settings(&spec.settings);
+        fn contains_callback(value: &Value) -> bool {
+            match value {
+                Value::CostFunction(_) => true,
+                Value::List(items) => items.iter().any(contains_callback),
+                _ => false,
+            }
+        }
+        if arguments.iter().any(contains_callback) {
+            return Err(Error::new(
+                ErrorKind::InvalidArgument {
+                    parameter: "cost".to_owned(),
+                },
+                "a callable cost needs an eager simplification",
+            ));
+        }
+        let entry = self
+            .registry()
+            .operation_entry(operation)
+            .ok_or_else(|| internal("unknown operation"))?;
+        let mut hasher = ContentHasher::resume(entry.pending_prefix);
+        self.hash_arguments(&mut hasher, arguments)?;
+        hasher.result_settings(settings);
         if let Some(stop) = stop {
             hasher.text(stop);
         }

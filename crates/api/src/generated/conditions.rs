@@ -496,7 +496,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn assume(&self, expression: Expr, condition: Expr, options: AssumeOptions) -> Result<Expr, Error> {
         let AssumeOptions { refine, budget } = options;
-        lazy_call(self.ctx, &ASSUME, vec![
+        lazy_call(self.ctx, &ASSUME, &[
             Value::Expr(expression),
             Value::Expr(condition),
             Value::Bool(refine),

@@ -3,6 +3,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::{CheckerMention, Mention, OperationRecord, RegistryBuilder};
+use crate::hash::{ContentHasher, tag};
 use crate::registry::names::Names;
 use crate::registry::{Checker, OperationEntry, RegistrationError, Registry};
 
@@ -58,8 +59,15 @@ impl RegistryBuilder {
                     pending_facts,
                     structural_prefix,
                 } = operations[*number as usize];
+                let prefix = |tag| {
+                    let mut hasher = ContentHasher::new(tag);
+                    hasher.text(operation_names.get(*number));
+                    hasher.state()
+                };
                 OperationEntry {
                     implementation,
+                    invocation_prefix: prefix(tag::INVOCATION),
+                    pending_prefix: prefix(tag::PENDING_SPEC),
                     checkers,
                     cacheable,
                     cache_when,

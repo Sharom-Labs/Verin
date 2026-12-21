@@ -242,7 +242,7 @@ impl Lazy<'_, '_> {
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn simplify(&self, expression: Expr, options: SimplifyOptions) -> Result<Expr, Error> {
         let SimplifyOptions { method, method_exclude, strategy, budget, cost, method_custom, checked } = options;
-        lazy_call(self.ctx, &SIMPLIFY, vec![
+        lazy_call(self.ctx, &SIMPLIFY, &[
             Value::Expr(expression),
             match method { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
             match method_exclude { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },

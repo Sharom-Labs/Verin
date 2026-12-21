@@ -10,19 +10,44 @@ impl<'w> Ctx<'w> {
         operation: OperationId,
         arguments: Vec<Value>,
     ) -> Result<Expr, Error> {
+        self.defer_arguments(operation, std::borrow::Cow::Owned(arguments))
+    }
+
+    /// Like [`Self::defer_operation`], borrowing the arguments until a new
+    /// pending value needs to own them.
+    #[doc(hidden)]
+    pub fn defer_borrowed(
+        &self,
+        operation: OperationId,
+        arguments: &[Value],
+    ) -> Result<Expr, Error> {
+        self.defer_arguments(operation, std::borrow::Cow::Borrowed(arguments))
+    }
+
+    fn defer_arguments(
+        &self,
+        operation: OperationId,
+        arguments: std::borrow::Cow<'_, [Value]>,
+    ) -> Result<Expr, Error> {
         self.check()?;
         let entry = self
             .registry()
             .operation_entry(operation)
             .ok_or_else(|| internal("unknown operation"))?;
         let facts = match entry.pending_facts {
-            Some(hook) => self
-                .unassumed(|ctx| hook(ctx, ctx.registry().operation_name(operation), &arguments))?,
+            Some(hook) => self.unassumed(|ctx| {
+                hook(
+                    ctx,
+                    ctx.registry().operation_name(operation),
+                    arguments.as_ref(),
+                )
+            })?,
             None => Default::default(),
         };
-        self.pending(PendingSpec {
+        let key = self.pending_key(operation, arguments.as_ref(), &self.settings, None)?;
+        self.intern_pending(key, None, || PendingSpec {
             operation,
-            arguments,
+            arguments: arguments.into_owned(),
             settings: self.settings.clone(),
             facts,
         })
@@ -95,29 +120,23 @@ impl<'w> Ctx<'w> {
     }
 
     fn make_pending(&self, spec: PendingSpec, stop: Option<&'static str>) -> Result<Expr, Error> {
-        fn contains_callback(value: &Value) -> bool {
-            match value {
-                Value::CostFunction(_) => true,
-                Value::List(items) => items.iter().any(contains_callback),
-                _ => false,
-            }
-        }
-        if spec.arguments.iter().any(contains_callback) {
-            return Err(Error::new(
-                ErrorKind::InvalidArgument {
-                    parameter: "cost".to_owned(),
-                },
-                "a callable cost needs an eager simplification",
-            ));
-        }
-        let key = self.pending_key(&spec, stop)?;
-        let mut facts = spec.facts.clone();
-        facts.bits.0 |= FactBits::HAS_PENDING;
+        let key = self.pending_key(spec.operation, &spec.arguments, &spec.settings, stop)?;
+        self.intern_pending(key, stop, || spec)
+    }
+
+    fn intern_pending(
+        &self,
+        key: u128,
+        stop: Option<&'static str>,
+        spec: impl FnOnce() -> PendingSpec,
+    ) -> Result<Expr, Error> {
         // Interning a pending node runs no user code, so it may happen under
-        // the pending-table lock.
-        self.store().pending_value(key, spec, stop, |id| {
-            self.intern(Node::Pending(id), false, |_, _| Ok(facts))
-        })
+        // the pending-table lock. Own the argument list only on a miss.
+        self.store()
+            .pending_value(key, spec, stop, |id, mut facts| {
+                facts.bits.0 |= FactBits::HAS_PENDING;
+                self.intern(Node::Pending(id), false, |_, _| Ok(facts))
+            })
     }
 
     /// Inspects an unbounded computation produced by `operation`, without

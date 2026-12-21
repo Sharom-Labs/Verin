@@ -11,7 +11,8 @@ use crate::numbers::{small, write_fraction, write_integer, write_unsigned, write
 use crate::numeric_value::{self, Number};
 use crate::operators::{Operator, Relation, classify, level};
 use crate::structure::{
-    Scratch, is_negative_term, is_reciprocal, number_sign, order_terms, resolve, split_product,
+    Scratch, is_negative_term, is_reciprocal, number_sign, order_pair, order_terms, resolve,
+    split_product,
 };
 use crate::units;
 
@@ -546,21 +547,32 @@ impl<'w> Printer<'_, 'w> {
     }
 
     fn sum(&mut self, terms: &[Expr]) -> Result<(), Error> {
+        if let [a, b] = terms {
+            let [first, second] = order_pair(self.ctx, *a, *b, !self.reconstruct)?;
+            self.expression(first, level::PRODUCT)?;
+            return self.signed_term(second);
+        }
         let range = order_terms(self.ctx, terms, !self.reconstruct, &mut self.scratch)?;
         for index in range.clone() {
             let term = self.scratch.terms[index].1;
             if index == range.start {
                 self.expression(term, level::PRODUCT)?;
-            } else if is_negative_term(self.ctx, term, !self.reconstruct)? {
-                self.out.push_str(" - ");
-                self.absolute(term)?;
             } else {
-                self.out.push_str(" + ");
-                self.expression(term, level::PRODUCT)?;
+                self.signed_term(term)?;
             }
         }
         self.scratch.terms.truncate(range.start);
         Ok(())
+    }
+
+    fn signed_term(&mut self, term: Expr) -> Result<(), Error> {
+        if is_negative_term(self.ctx, term, !self.reconstruct)? {
+            self.out.push_str(" - ");
+            self.absolute(term)
+        } else {
+            self.out.push_str(" + ");
+            self.expression(term, level::PRODUCT)
+        }
     }
 
     /// A negative term without its sign.

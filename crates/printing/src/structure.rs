@@ -194,6 +194,21 @@ pub(crate) fn order_terms(
     Ok(start..scratch.terms.len())
 }
 
+/// Order a binary sum without reserving scratch space. As with the
+/// stable sort, equal keys keep canonical order.
+pub(crate) fn order_pair(
+    ctx: &Ctx<'_>,
+    a: Expr,
+    b: Expr,
+    transparent: bool,
+) -> Result<[Expr; 2], Error> {
+    if sort_key(ctx, a, transparent)? <= sort_key(ctx, b, transparent)? {
+        Ok([a, b])
+    } else {
+        Ok([b, a])
+    }
+}
+
 /// Smaller prints first.
 fn sort_key(ctx: &Ctx<'_>, term: Expr, transparent: bool) -> Result<i64, Error> {
     let (_, view) = resolve(ctx, term, transparent)?;
@@ -211,7 +226,7 @@ fn sort_key(ctx: &Ctx<'_>, term: Expr, transparent: bool) -> Result<i64, Error> 
             }
             total
         }
-        _ => factor_degree(ctx, term, transparent)?,
+        _ => factor_degree_from_view(ctx, view, transparent)?,
     };
     Ok(degree.saturating_neg())
 }
@@ -220,6 +235,14 @@ fn sort_key(ctx: &Ctx<'_>, term: Expr, transparent: bool) -> Result<i64, Error> 
 /// anything else zero. Shallow on purpose: printing stays linear.
 fn factor_degree(ctx: &Ctx<'_>, factor: Expr, transparent: bool) -> Result<i64, Error> {
     let (_, view) = resolve(ctx, factor, transparent)?;
+    factor_degree_from_view(ctx, view, transparent)
+}
+
+fn factor_degree_from_view(
+    ctx: &Ctx<'_>,
+    view: NodeView<'_>,
+    transparent: bool,
+) -> Result<i64, Error> {
     Ok(match view {
         NodeView::Symbol(_) => 1,
         NodeView::Call {
