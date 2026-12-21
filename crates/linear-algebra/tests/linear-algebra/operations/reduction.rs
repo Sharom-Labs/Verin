@@ -72,6 +72,48 @@ fn symbolic_null_spaces_are_guarded() {
 }
 
 #[test]
+fn null_space_with_large_alternating_coordinates_satisfies_every_row() {
+    check_alternating_kernel(6, (1 << 33) + 1);
+}
+
+#[test]
+#[ignore = "slow: checks the kernel of a larger system with wide cancelling terms"]
+fn null_space_with_deep_alternating_coordinates_satisfies_every_row() {
+    for scale in [101, (1 << 33) + 1] {
+        check_alternating_kernel(20, scale);
+    }
+}
+
+fn check_alternating_kernel(rank_expected: usize, scale: i64) {
+    with_ctx(|ctx| {
+        // x0 = -1, x_i = -scale*x_(i-1). Add dependent rows with both signs
+        // so exact checks must carry across the limbs of huge, cancelling terms.
+        let n = rank_expected;
+        let mut rows = vec![vec![0; n + 1]; n + 2];
+        rows[0][0] = 1;
+        rows[0][n] = 1;
+        for (i, row) in rows.iter_mut().enumerate().take(n).skip(1) {
+            row[i] = 1;
+            row[i - 1] = scale;
+        }
+        for j in 0..=n {
+            rows[n][j] = 3 * rows[0][j] - 7 * rows[n - 1][j];
+            rows[n + 1][j] = 5 * rows[n - 2][j] + 2 * rows[n - 1][j];
+        }
+        let refs: Vec<_> = rows.iter().map(Vec::as_slice).collect();
+        let a = integers(ctx, &refs);
+        let result = null_space(ctx, a)?;
+        assert_eq!(result.len(), 1);
+        let zero_rows = vec![&[0][..]; n + 2];
+        assert_eq!(product(ctx, a, result[0])?, integers(ctx, &zero_rows));
+        assert_eq!(rank(ctx, a)?, n as i64);
+        let zero_columns = vec![&[0][..]; n + 1];
+        assert_ne!(result[0], integers(ctx, &zero_columns));
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: exercises modular reduction and both unlucky-prime fallbacks above the dense crossover"]
 fn rational_reduction_preserves_the_kernel_and_earliest_pivots() {
     with_ctx(|ctx| {

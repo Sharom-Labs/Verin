@@ -559,7 +559,7 @@ fn fingerprint(ctx: &Ctx<'_>, request: &Value, results: &[Expr]) -> Result<Optio
     }
     if matches!(
         request["operation"].as_str(),
-        Some("expand" | "multiply_expand" | "gcd")
+        Some("expand" | "multiply_expand" | "gcd" | "determinant")
     ) && let [result] = results
         && let Some(value) = rational_point::evaluate(ctx, *result, &replacements)?
     {
