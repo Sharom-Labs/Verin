@@ -263,18 +263,6 @@ fn at_positive_infinity(
     let f = exponentials(ctx, f, y)?;
     let omega = gruntz::positive_symbol(ctx, 1)?;
     let mut method = gruntz::Gruntz::new(ctx, y, omega)?;
-    if let Some(amplitude) = attempt(bounded::amplitude(ctx, f, y))?.flatten()
-        && let Some(Outcome::Value(value)) = soften(method.limit(amplitude))?
-        && matches!(ctx.view(value)?, NodeView::Integer(n) if n.is_zero())
-    {
-        let mut cites = method.cites;
-        cites.push("Verin.Rules.limitBoundedProduct");
-        return Ok(Answer {
-            outcome: Outcome::Value(value),
-            conditions: Vec::new(),
-            cites,
-        });
-    }
     match method.limit(f) {
         Ok(outcome) => {
             let mut cites = method.cites;
@@ -285,7 +273,26 @@ fn at_positive_infinity(
                 cites,
             })
         }
-        Err(Stop::Undecided) => oscillation(&mut method, f),
+        Err(Stop::Undecided) => {
+            // A bounded-factor proof is a fallback, not a scan of every
+            // product the ordinary methods can already decide. Use a new
+            // scale search so the failed search cannot exhaust its budget.
+            if let Some(amplitude) = attempt(bounded::amplitude(ctx, f, y))?.flatten() {
+                let mut squeeze = gruntz::Gruntz::new(ctx, y, omega)?;
+                if let Some(Outcome::Value(value)) = soften(squeeze.limit(amplitude))?
+                    && matches!(ctx.view(value)?, NodeView::Integer(n) if n.is_zero())
+                {
+                    let mut cites = squeeze.cites;
+                    cites.push("Verin.Rules.limitBoundedProduct");
+                    return Ok(Answer {
+                        outcome: Outcome::Value(value),
+                        conditions: Vec::new(),
+                        cites,
+                    });
+                }
+            }
+            oscillation(&mut method, f)
+        }
         Err(stop) => Err(stop),
     }
 }
