@@ -22,13 +22,23 @@ pub(crate) fn determinant(
     for x in &mut *a {
         *x = subtract(0, *x, p);
     }
-    hessenberg(a, n, p, run)?;
-    let mut polynomial = characteristic(a, n, p, run)?;
+    let mut polynomial = characteristic_image(a, n, p, run)?;
     let scale = Multiplier::new(scale, p);
     for x in &mut polynomial {
         *x = scale.apply(*x, p);
     }
     Ok(Some(polynomial))
+}
+
+/// The characteristic coefficients, in increasing degree, of a square image.
+pub(crate) fn characteristic_image(
+    a: &mut [u32],
+    n: usize,
+    p: u32,
+    run: &Run,
+) -> Result<Vec<u32>, Interrupt> {
+    hessenberg(a, n, p, run)?;
+    characteristic(a, n, p, run)
 }
 
 /// Similarity transformations zero entries below the first subdiagonal.

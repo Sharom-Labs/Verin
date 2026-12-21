@@ -54,5 +54,34 @@ class FlaggedRegressions(unittest.TestCase):
         self.assertEqual(gate.flagged_regressions(directory / "bad.json", since=0.0), [])
 
 
+class LandingPolicy(unittest.TestCase):
+    def command_for(self, onto, accept=None):
+        listed = gate.steps(2, None, Path("report.json"), onto, False, accept)
+        return next(command for name, command, _ in listed if name == "test")
+
+    def test_a_landing_on_main_fails_on_regressions(self):
+        self.assertIn("--fail-on-regression", self.command_for("main"))
+
+    def test_an_accepted_regression_only_flags(self):
+        self.assertNotIn("--fail-on-regression", self.command_for("main", "small inputs pay for the band split"))
+
+    def test_other_branches_only_flag(self):
+        self.assertNotIn("--fail-on-regression", self.command_for("lane-x"))
+        self.assertNotIn("--fail-on-regression", self.command_for(None))
+
+    def test_a_failing_regression_is_recognized(self):
+        directory = Path(self.enterContext(TemporaryDirectory()))
+        path = directory / "report.json"
+        path.write_text(json.dumps({"tests": [
+            {"id": "a/a::grew", "fails": True,
+             "findings": [finding("instruction_regression", "instructions 100 -> 164 (+64.0%)")]},
+        ]}))
+        self.assertTrue(gate.failing_regressions(path, since=0.0))
+        path.write_text(json.dumps({"tests": [
+            {"id": "a/a::slow", "fails": True, "findings": [finding("over_budget", "2.1 ms")]},
+        ]}))
+        self.assertFalse(gate.failing_regressions(path, since=0.0))
+
+
 if __name__ == "__main__":
     unittest.main()

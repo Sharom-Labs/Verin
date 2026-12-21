@@ -208,3 +208,38 @@ fn linear_lifting_does_not_require_a_new_minimal_polynomial() {
         )
         .unwrap();
 }
+
+#[test]
+#[ignore = "slow: two systems with exact algebraic fibres"]
+fn exact_algebraic_fibres_complete_coupled_polynomial_systems() {
+    use crate::engine::*;
+    for (variables, forms, count) in [
+        ("x, y", vec!["x^2-2*y^2", "y^2-y+1"], 4),
+        ("x, y, z", vec!["x^2+y+z-1", "x+y^2+z-1", "x+y+z^2-1"], 5),
+    ] {
+        with_ctx(|ctx| {
+            let system = forms
+                .iter()
+                .map(|f| format!("{f}=0"))
+                .collect::<Vec<_>>()
+                .join(" ∧ ");
+            let result = solve_with(ctx, &system, variables, "auto")?;
+            assert!(
+                ctx.is_complete(result, Default::default())?,
+                "{}",
+                cases_text(ctx, result)
+            );
+            let set = ctx.force(ctx.solution_set(result, Default::default())?)?;
+            let NodeView::Call {
+                function,
+                arguments: members,
+            } = ctx.view(set)?
+            else {
+                panic!("expected a finite set, got {}", text(ctx, set));
+            };
+            assert_eq!(Some(function), ctx.registry().function("FiniteSet"));
+            assert_eq!(members.len(), count);
+            Ok(())
+        });
+    }
+}

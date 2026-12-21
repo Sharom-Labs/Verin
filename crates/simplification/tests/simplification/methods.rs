@@ -36,6 +36,30 @@ fn double_angles_and_tangent() {
 }
 
 #[test]
+fn cubic_products_collect_in_double_angle_coordinates() {
+    with_ctx(|ctx| {
+        let options = SimplifyOptions {
+            method: methods(&["trig.matching"]),
+            ..Default::default()
+        };
+        for (source, expected) in [
+            (
+                "-sin(x)^3*cos(x)/4+cos(x)^3*sin(x)/4-sin(2*x)*cos(2*x)/8",
+                "0",
+            ),
+            ("-sin(x)^3*cos(x)+cos(x)^3*sin(x)", "sin(4*x)/4"),
+        ] {
+            assert_eq!(
+                ctx.simplify(parse(ctx, source), options.clone())?,
+                parse(ctx, expected),
+                "{source}"
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn tangent_square_contractions_keep_the_cosine_poles() {
     with_ctx(|ctx| {
         let cosine = parse(ctx, "cos(x)");
@@ -203,15 +227,42 @@ fn logarithms_contract_a_principal_arccosine_definition() {
 #[test]
 #[ignore = "slow: searches the default method portfolio on a nested trigonometric term"]
 fn search_simplifies_the_log_of_a_scaled_pythagorean_sum() {
-    with_ctx(|ctx| {
-        let input = parse(ctx, "log(2*sin(x)^2 + 2*cos(x)^2)");
-        let options = SimplifyOptions {
-            strategy: SimplifyStrategy::Search,
-            ..Default::default()
-        };
-        assert_eq!(ctx.simplify(input, options)?, parse(ctx, "log(2)"));
-        Ok(())
-    });
+    use std::sync::Arc;
+    use verin_execution::{CancelToken, Clock, Limits, Run};
+    use verin_kernel::{Error, Settings, Workspace};
+
+    let test = verin_test_support::start();
+    let workspace = Workspace::new(verin::registry());
+    test.track_engine_memory(workspace.engine_memory());
+    // The quota and the expression store must use the same counter.
+    let run = Run::new(
+        Limits::default(),
+        Clock::system(),
+        CancelToken::new(),
+        workspace.engine_memory().clone(),
+        1,
+    );
+    workspace
+        .run(Arc::new(Settings::default()), &run, |ctx| {
+            let input = parse(ctx, "log(2*sin(x)^2 + 2*cos(x)^2)");
+            let expected = parse(ctx, "log(2)");
+            let headroom = 12 * 1024;
+            let options = verin_simplification::Options {
+                strategy: verin_simplification::Strategy::Search,
+                memory_budget: Some(run.engine_memory().current() + headroom),
+                ..Default::default()
+            };
+            let (value, report) = verin_simplification::simplify_with_report(ctx, input, &options)?;
+            assert_eq!(value, expected);
+            assert!(
+                !report.budget_exhausted,
+                "the compact result fits in the search budget"
+            );
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+    drop(workspace);
+    test.finish();
 }
 
 #[test]
@@ -443,6 +494,53 @@ fn bessel_reduces_the_even_order_argument_without_a_branch_assumption() {
             ctx.simplify(parse(ctx, "bessel_j(2,-x)"), options)?,
             parse(ctx, "bessel_j(2,x)")
         );
+        Ok(())
+    });
+}
+
+#[test]
+fn checked_sign_and_magnitude_cancel_even_inside_one_summand() {
+    with_ctx(|ctx| {
+        let options = SimplifyOptions {
+            method: methods(&["components"]),
+            checked: true,
+            ..Default::default()
+        };
+        for (source, expected) in [
+            ("abs(x)*sign(x)", "x"),
+            ("abs(x**3+1)*(x**2+sign(x**3+1))", "x**3+1+x**2*abs(x**3+1)"),
+            ("abs(x)*(y+sign(z))", "abs(x)*(y+sign(z))"),
+        ] {
+            assert_eq!(
+                ctx.simplify(parse(ctx, source), options.clone())?,
+                parse(ctx, expected),
+                "{source}"
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn checked_euler_contractions_below_another_call() {
+    with_ctx(|ctx| {
+        let options = SimplifyOptions {
+            method: methods(&["trig"]),
+            checked: true,
+            ..Default::default()
+        };
+        for (source, expected) in [
+            ("sin(cos(x)+I*sin(x))", "sin(exp(I*x))"),
+            ("sin(cos(x)-I*sin(x))", "sin(exp(-I*x))"),
+            ("sin(cosh(x)-sinh(x))", "sin(exp(-x))"),
+            ("sin(cos(x)+I*sin(y))", "sin(cos(x)+I*sin(y))"),
+        ] {
+            assert_eq!(
+                ctx.simplify(parse(ctx, source), options.clone())?,
+                parse(ctx, expected),
+                "{source}"
+            );
+        }
         Ok(())
     });
 }

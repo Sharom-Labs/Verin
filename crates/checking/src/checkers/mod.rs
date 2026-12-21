@@ -200,7 +200,8 @@ fn special_identity(ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<bool, Er
         return Ok(false);
     };
     if function == BuiltinFunction::Multiply.id() {
-        gamma::identity(ctx, arguments, output)
+        Ok(gamma::identity(ctx, arguments, output)?
+            || components::sign_identity(ctx, arguments, output)?)
     } else if function == BuiltinFunction::Add.id() {
         bessel::adjacent(ctx, arguments, output)
     } else if has_name(ctx, function, "bessel_j") {
@@ -245,7 +246,8 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
     }
     // Exactly, when both sides read as the same rational function of the
     // same atoms with the same domain (rational normalization, collecting).
-    Ok(polynomial::square_instance(ctx, expression, result)?
+    Ok(direct_elementary_definition(ctx, expression, result)?
+        || polynomial::square_instance(ctx, expression, result)?
         || polynomial::exact_identity(ctx, expression, result)?
         || polynomial::euler::identity(ctx, expression, result)?
         || match ctx.view(result)? {
@@ -277,6 +279,41 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
             _ => false,
         }
         || special_identity(ctx, expression, result)?)
+}
+
+/// The registered body is the meaning of this elementary call. An
+/// identical body can be checked without polynomial conversion or sampling.
+fn direct_elementary_definition(
+    ctx: &Ctx<'_>,
+    expression: Expr,
+    result: Expr,
+) -> Result<bool, Error> {
+    let NodeView::Call {
+        function,
+        arguments: [arg],
+    } = ctx.view(expression)?
+    else {
+        return Ok(false);
+    };
+    // Only registered elementary heads have a definition property.
+    if function <= BuiltinFunction::Magnitude.id() {
+        return Ok(false);
+    }
+    let Some(verin_kernel::PropertyValue::Native(define)) = ctx
+        .registry()
+        .property_key("elementary_definition")
+        .and_then(|key| ctx.property(function, key))
+    else {
+        return Ok(false);
+    };
+    if !ctx.facts(*arg)?.is_finite_scalar() {
+        return Ok(false);
+    }
+    match define(ctx, &[Value::Expr(*arg)]) {
+        Ok(value) => Ok(value == Value::Expr(result)),
+        Err(error) if matches!(error.kind, verin_kernel::ErrorKind::Undefined { .. }) => Ok(false),
+        Err(error) => Err(error),
+    }
 }
 
 /// `assume(expression, condition) = result`: equal where `expression` is

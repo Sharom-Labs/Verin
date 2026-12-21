@@ -232,6 +232,19 @@ impl Congruence {
     }
 }
 
+/// An unguarded unary call on an exact literal. The normal graph still
+/// gets to explore this seed.
+fn closed_literal_call(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    let NodeView::Call {
+        arguments: [argument],
+        ..
+    } = ctx.view(e)?
+    else {
+        return Ok(false);
+    };
+    crate::rewrite::is_number(ctx, *argument)
+}
+
 impl<'w> Engine<'_, 'w, '_> {
     pub(super) fn explore(
         &mut self,
@@ -295,7 +308,29 @@ impl<'w> Engine<'_, 'w, '_> {
             return Ok(baseline);
         }
         match strategy {
-            Strategy::Search => self.saturate(input, baseline, &moves),
+            Strategy::Search => {
+                // Reuse the incumbent as the seed after an outsized contraction.
+                // For a closed, one-operation result the same rule is useful
+                // sooner: there is no remaining symbolic context to simplify.
+                // This is a search choice, not an optimality proof. Keep both
+                // representatives with a custom cost. The shorter threshold
+                // does not apply to guarded incumbents.
+                let seed = if input != baseline && self.tools.measure.is_default() {
+                    let original_cost = self.tools.size(input)?;
+                    if original_cost >= 128.max(cost.saturating_mul(8))
+                        || (cost == 1
+                            && original_cost >= 6
+                            && closed_literal_call(self.tools.ctx, baseline)?)
+                    {
+                        baseline
+                    } else {
+                        input
+                    }
+                } else {
+                    input
+                };
+                self.saturate(seed, baseline, &moves)
+            }
             Strategy::Portfolio => self.portfolio(baseline, &moves),
             Strategy::Passes => unreachable!(),
         }

@@ -109,3 +109,51 @@ fn square_exact_solve_preserves_multiple_right_sides_and_singular_fallback() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: checks multiple exact systems above the dense crossover"]
+fn dense_exact_solve_keeps_large_and_small_rational_solutions() {
+    with_ctx(|ctx| {
+        let n = 20;
+        // The upper-triangular first row makes the exceptional first pivot
+        // easy to specify; the other rows mix enough variables to require
+        // genuine back substitution and distinguish the two right sides.
+        for first in [7, 1_073_741_827, 2_305_843_009_213_693_951] {
+            let rows: Vec<Vec<i64>> = (0..n)
+                .map(|i| {
+                    (0..n)
+                        .map(|j| {
+                            if i == j {
+                                if i == 0 { first } else { 3 }
+                            } else if j > i {
+                                ((i + j) % 4) as i64
+                            } else {
+                                0
+                            }
+                        })
+                        .collect()
+                })
+                .collect();
+            let rhs: Vec<Vec<i64>> = (0..n).map(|i| vec![i as i64, 1 - i as i64]).collect();
+            let a = integers(ctx, &rows.iter().map(Vec::as_slice).collect::<Vec<_>>());
+            if first == 7 {
+                let small: Vec<_> = (0..n)
+                    .map(|i| {
+                        if i % 2 == 0 {
+                            &["-1/2", "2/3"][..]
+                        } else {
+                            &["1/3", "-1/4"][..]
+                        }
+                    })
+                    .collect();
+                let expected = matrix(ctx, &small);
+                let b = product(ctx, a, expected)?;
+                assert_eq!(solve(ctx, a, b)?, expected);
+                continue;
+            }
+            let b = integers(ctx, &rhs.iter().map(Vec::as_slice).collect::<Vec<_>>());
+            assert_eq!(product(ctx, a, solve(ctx, a, b)?)?, b);
+        }
+        Ok(())
+    });
+}

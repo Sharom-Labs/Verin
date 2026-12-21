@@ -17,8 +17,10 @@ measured calls. Each check is Wolfram code that reads the measured result
 - solutions: identical finite sets of exact solution tuples, after
   decoding Verin's indexed algebraic roots in Verin order.
 - equal: the same value (limits).
+- simplify: the same value and sampled domain, with no larger Verin answer.
 """
 
+import ast
 import json
 import re
 
@@ -77,15 +79,16 @@ def _quote(text: str) -> str:
 
 def _finite_set(result: str) -> str:
     result = result.replace('Expression.parse("FiniteSet")(', "FiniteSet(")
-    start = result.find("FiniteSet(")
-    if start < 0:
-        raise ValueError("no FiniteSet in the solution")
-    depth = 0
-    for index in range(start + len("FiniteSet"), len(result)):
-        depth += {"(": 1, ")": -1}.get(result[index], 0)
-        if depth == 0:
-            return result[start:index + 1]
-    raise ValueError("unbalanced solution")
+    try:
+        node = ast.parse(result, mode="eval").body
+    except SyntaxError as error:
+        raise ValueError("invalid solution code") from error
+    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+            and node.func.id == "solution" and len(node.args) == 3):
+        node = node.args[2]
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "FiniteSet":
+        return ast.get_source_segment(result, node)
+    raise ValueError("not a complete finite solution set")
 
 
 def check_code(kind: str, item: dict, verin: dict) -> str:
@@ -94,9 +97,23 @@ def check_code(kind: str, item: dict, verin: dict) -> str:
         return 'ok = Missing["verin failed"]; detail = "Verin did not answer";'
     point = item.get("point") or {}
     rules = "{" + ", ".join(f"{k} -> {v}" for k, v in point.items()) + "}"
+    if kind == "simplify":
+        from mathematica_simplify import sweep_check_code
+
+        return sweep_check_code(item["simplify_case"], verin)
     try:
         if kind in EXACT_MATRIX_CHECKS:
             return exact_check(kind, verin)
+        if kind == "matrix_algebraic_spectrum":
+            # A tuple preserves multiplicity; the root decoder supplies the
+            # engine's exact index order, not Wolfram's index order.
+            roots = ", ".join(verin["result"].split("; "))
+            listed = _solution_code(f"FiniteSet(Tuple({roots}))")
+            return (_VERIN_ROOT_ORDER + f"cs = Catch[First[ToExpression[{_quote(listed)}]], verinRootOrderFailure]; "
+                    "es = Sort[RootReduce /@ expected]; "
+                    "ok = VectorQ[cs, NumericQ] && VectorQ[r, NumericQ] && "
+                    "Sort[RootReduce /@ cs] === es && Sort[RootReduce /@ r] === es; "
+                    'detail = If[ok, "identical exact eigenvalue multisets", "eigenvalues or multiplicities differ"];')
         if kind in ("fingerprint", "fingerprint_unit"):
             fc = to_wolfram(verin["fingerprint"])
             same = "fm === fc || MemberQ[{-1}, Together[fm / fc]]" if kind == "fingerprint_unit" else "fm === fc"
@@ -107,7 +124,7 @@ def check_code(kind: str, item: dict, verin: dict) -> str:
             listed = _solution_code(verin["result"])
             root_order = _VERIN_ROOT_ORDER if "verinIndexedRoot[" in listed else ""
             return (root_order + f"cs = Catch[ToExpression[{_quote(listed)}], verinRootOrderFailure]; "
-                    "ms = vs /. r; "
+                    "ms = (vs /. # &) /@ r; "
                     "ok = ListQ[cs] && ListQ[ms] && Dimensions[cs] === Dimensions[ms] && "
                     "AllTrue[Join[cs, ms], VectorQ[#, NumericQ] && Length[#] === Length[vs] &] && "
                     "Sort[Map[RootReduce, cs, {2}]] === Sort[Map[RootReduce, ms, {2}]]; "

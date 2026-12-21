@@ -10,6 +10,8 @@ use verin_execution::{Interrupt, Run};
 use verin_kernel::Integer;
 use verin_number_theory::{Modulus, remainder_u64};
 
+use super::multimodular::{Multiplier, subtract_scaled};
+
 /// A dense matrix over `Z/pZ`, row-major, entries reduced.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModularMatrix {
@@ -36,6 +38,29 @@ impl ModularMatrix {
             columns,
             entries,
         }
+    }
+
+    /// The original row permutation and the independent columns found
+    /// by elimination modulo a prime. The first `pivots.len()` rows
+    /// together with those columns form a nonsingular minor.
+    pub(super) fn pivot_profile(
+        mut self,
+        modulus: &Modulus,
+        run: &Run,
+    ) -> Result<(Vec<usize>, Vec<usize>), Interrupt> {
+        let mut rows: Vec<_> = (0..self.rows).collect();
+        let mut pivots = Vec::new();
+        for column in 0..self.columns {
+            run.check()?;
+            let rank = pivots.len();
+            if let Some(row) = find_pivot(&self, rank, column) {
+                swap_rows(&mut self, rank, row);
+                rows.swap(rank, row);
+                clear_below(&mut self, modulus, rank, column);
+                pivots.push(column);
+            }
+        }
+        Ok((rows, pivots))
     }
 }
 
@@ -66,33 +91,16 @@ fn swap_rows(matrix: &mut ModularMatrix, first: usize, second: usize) {
     }
 }
 
-/// `row ← row − factor · source`, from column `start` on.
-fn subtract_row(
-    matrix: &mut ModularMatrix,
-    modulus: &Modulus,
-    row: usize,
-    source: usize,
-    factor: u64,
-    start: usize,
-) {
-    let width = matrix.columns;
-    for column in start..width {
-        let term = modulus.multiply(matrix.entries[source * width + column], factor);
-        let value = modulus.subtract(matrix.entries[row * width + column], term);
-        matrix.entries[row * width + column] = value;
-    }
-}
-
-/// Clears `column` below `pivot_row`.
+/// Clears `column` below `pivot_row`, updating only the live suffix.
 fn clear_below(matrix: &mut ModularMatrix, modulus: &Modulus, pivot_row: usize, column: usize) {
     let width = matrix.columns;
-    let pivot = matrix.entries[pivot_row * width + column];
-    let inverse = modulus.inverse(pivot).unwrap_or(0);
-    for row in pivot_row + 1..matrix.rows {
-        let entry = matrix.entries[row * width + column];
-        if entry != 0 {
-            let factor = modulus.multiply(entry, inverse);
-            subtract_row(matrix, modulus, row, pivot_row, factor, column);
+    let prime = modulus.value();
+    let (source, below) = matrix.entries[pivot_row * width..].split_at_mut(width);
+    let inverse = Multiplier::new(modulus.inverse(source[column]).unwrap_or(0), prime);
+    for row in below.chunks_exact_mut(width) {
+        if row[column] != 0 {
+            let factor = inverse.apply(row[column], prime);
+            subtract_scaled(&mut row[column + 1..], &source[column + 1..], factor, prime);
         }
     }
 }

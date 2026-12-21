@@ -624,3 +624,107 @@ def test_osr_real_root_rule_does_not_cross_the_complex_branch():
     assert expression.simplify(
         strategy="search", method="rational", cost=lambda e: int(e != false_target),
     ) == expression
+
+
+@pytest.mark.parametrize("strategy", ["passes", "search"])
+@pytest.mark.parametrize(("source", "expected", "regular", "pole"), [
+    ("sin(a)**2*sin(b)**2+cos(a)**2*cos(b)**2*tan(a)**2+cos(a)**2",
+     "1", {"a": "0", "b": "2"}, {"a": "pi/2", "b": "2"}),
+    ("5*abs((x**2-1)/(x-1))", "5*abs(x+1)", {"x": "2"}, {"x": "1"}),
+])
+def test_arithmetic_simplification_keeps_cancelled_poles(strategy, source, expected, regular, pole):
+    from verin import Symbol, Undefined
+
+    parse = Expression.parse
+
+    def bindings(points):
+        return {Symbol(name): parse(value) for name, value in points.items()}
+
+    original = parse(source)
+    result = original.simplify(strategy=strategy)
+    target = parse(expected)
+    assert result.operation_count() <= target.operation_count()
+    points = bindings(regular)
+    assert result.substitute(points).evaluate() == target.substitute(points).evaluate()
+    for form in (original, result):
+        with pytest.raises(Undefined):
+            form.substitute(bindings(pole)).evaluate()
+
+
+@pytest.mark.parametrize("strategy", ["passes", "search"])
+def test_trig_rational_normalization_keeps_complex_poles(strategy):
+    from verin import Symbol, Undefined
+
+    parse = Expression.parse
+    original = parse("(sin(x)**6+4*sin(x)**4*cos(x)**2+5*sin(x)**2*cos(x)**4+2*cos(x)**6)/(-sin(x)**2-2*cos(x)**2)")
+    result = original.simplify(strategy=strategy)
+    assert result.operation_count() == 0
+    assert result.substitute({Symbol("x"): 0}).evaluate() == Integer(-1)
+    # Here cos(x) = I, so sin(x)^2 = 2 and the source denominator is zero.
+    with pytest.raises(Undefined):
+        result.substitute({Symbol("x"): parse("arccos(I)")}).evaluate()
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("strategy", ["passes", "search"])
+def test_radical_angle_corpus_input_reduces_without_filling_poles(strategy):
+    import json
+    from pathlib import Path
+
+    from verin import Symbol, Undefined
+
+    fixture = Path(__file__).resolve().parents[2] / "benchmarks/mathematica/simplify.json"
+    cases = json.loads(fixture.read_text(encoding="utf-8"))["cases"]
+    case = next(row for row in cases if row["id"] == "radical-angle-rational")
+    parse = Expression.parse
+    source, reference = parse(case["expression"]), parse(case["reference"])
+    result = source.simplify(strategy=strategy)
+    assert result.operation_count() <= reference.operation_count()
+    at = {Symbol("a"): 2, Symbol("x"): parse("1/2"), Symbol("y"): 0, Symbol("z"): 0}
+    assert result.substitute(at).evaluate() == reference.substitute(at).evaluate() == Integer(1)
+    for point in ({Symbol("x"): 1}, {Symbol("y"): -1}):
+        for form in (source, result):
+            with pytest.raises(Undefined):
+                form.substitute(at | point).evaluate()
+
+
+@pytest.mark.parametrize(("source", "target", "point", "poles"), [
+    ("sin(2*x)/(sin(x)*cos(x))", "2", "pi/4", ["0", "pi/2"]),
+    ("sin(2*x)**2/(sin(x)**3*cos(x)**2)", "4/sin(x)", "pi/2 - pi/6", ["0", "pi/2"]),
+    ("sinh(2*x)/(sinh(x)*cosh(x))", "2", "1", ["0", "I*pi/2"]),
+])
+def test_passes_cancel_double_angles_without_filling_either_pole(source, target, point, poles):
+    from verin import Symbol, Undefined
+
+    parse = Expression.parse
+    x = Symbol("x")
+    original, target = parse(source), parse(target)
+    result = original.simplify()
+    assert result.operation_count() <= target.operation_count()
+    assert result.substitute({x: parse(point)}).evaluate() == target.substitute({x: parse(point)}).evaluate()
+    for pole in poles:
+        with pytest.raises(Undefined):
+            result.substitute({x: parse(pole)}).evaluate()
+
+
+@pytest.mark.parametrize("strategy", ["passes", "search"])
+def test_absorbing_a_scalar_into_a_binomial_reduces_a_fraction_without_filling_its_pole(strategy):
+    from verin import Symbol, Undefined
+
+    parse = Expression.parse
+    x = Symbol("x")
+    original = parse("2*(1-cos(pi*x))/(pi*x)")
+    result = original.simplify(strategy=strategy)
+    assert result.operation_count() < original.operation_count()
+    assert result.substitute({x: 1}).evaluate() == parse("4/pi").evaluate()
+    with pytest.raises(Undefined):
+        result.substitute({x: 0}).evaluate()
+
+
+@pytest.mark.parametrize("strategy", ["passes", "search"])
+@pytest.mark.parametrize("coefficient", [2, 5])
+def test_factored_affine_content_is_not_repeated_inside_the_product(strategy, coefficient):
+    parse = Expression.parse
+    original = parse(f"(x + 2*y)*({coefficient}*x + {coefficient})")
+    factored = parse(f"{coefficient}*(x + 2*y)*(x + 1)")
+    assert original.simplify.report(strategy=strategy, minimum_evidence="proved").result == factored

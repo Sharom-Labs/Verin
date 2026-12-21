@@ -20,7 +20,8 @@ NAMES = {
     "log": "Log", "exp": "Exp", "sin": "Sin", "cos": "Cos", "tan": "Tan",
     "arcsin": "ArcSin", "arccos": "ArcCos", "arctan": "ArcTan", "sinh": "Sinh", "sec": "Sec", "csc": "Csc", "cot": "Cot",
     "cosh": "Cosh", "tanh": "Tanh", "sqrt": "Sqrt", "abs": "Abs", "sign": "Sign",
-    "gamma": "Gamma", "factorial": "Factorial",
+    "gamma": "Gamma", "factorial": "Factorial", "error_function": "Erf",
+    "bessel_j": "BesselJ", "haversine": "Haversine", "versine": "verinVersine",
     "Rational": "Rational", "Matrix": "Identity", "matrix": "List", "Tuple": "List", "FiniteSet": "List",
     "root_of": "verinRootOf", "Piecewise": "verinPiecewise", "Integer": "Identity",
 }
@@ -75,10 +76,31 @@ def _skip_group(text: str, start: int) -> int:
     raise ValueError("unbalanced parentheses")
 
 
+def _receiver_start(parts):
+    """The last atom, parenthesized expression, or call in translated tokens."""
+    if not parts:
+        raise ValueError("a method needs a receiver")
+    depth = 0
+    for i in range(len(parts) - 1, -1, -1):
+        token = parts[i]
+        if token in (")", "]", "}"):
+            depth += 1
+        elif token.endswith(("(", "[", "{")):
+            depth -= 1
+            if depth == 0:
+                return i
+        elif depth == 0 and re.fullmatch(r"[A-Za-z0-9_$]+", token):
+            return i
+        elif depth == 0:
+            break
+    raise ValueError("unrecognized method receiver")
+
+
 def to_wolfram(text: str) -> str:
     """Verin code form -> Wolfram Language input form. Conditions attached
-    with `.assume(...)` are dropped; other method calls are not handled."""
+    with `.assume(...)` are dropped. Unrecognized methods raise ValueError."""
     text = text.strip()
+    text = re.sub(r'Function\("([A-Za-z][A-Za-z0-9]*)", codomain=Complexes\)', r"\1", text)
     text = re.sub(r'Symbol\("([A-Za-z][A-Za-z0-9]*)"\)', r"\1", text)
     output = []
     closers = []
@@ -101,6 +123,11 @@ def to_wolfram(text: str) -> str:
         elif power is not None:
             output.append("^")
         elif dot is not None:
+            if text.startswith("sign()", position):
+                output.insert(_receiver_start(output), "Sign[")
+                output.append("]")
+                position += len("sign()")
+                continue
             method = re.match(r"([A-Za-z_]+)\(", text[position:])
             if method and method.group(1) == "assume":
                 position = _skip_group(text, position + len(method.group(1)))

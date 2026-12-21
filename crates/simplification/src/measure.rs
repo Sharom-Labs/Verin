@@ -3,8 +3,10 @@
 //! The measure is a weighted operation count, per occurrence: a sum of
 //! `n` terms is `n - 1` operations, a product of `n` factors `n - 1`,
 //! and a power or ordinary call one. Exponentials cost two and uncommon
-//! trigonometric calls cost three by default. Numbers, symbols, and
-//! containers cost nothing; a guarded value counts its value
+//! trigonometric calls cost three by default. An affine binomial that
+//! repeats an exact integer coefficient costs one extra by default,
+//! preferring its factored form when the operation counts tie. Numbers,
+//! symbols, and containers cost nothing; a guarded value counts its value
 //! only (guards say where it is defined, they are not computed). A
 //! rewrite is kept only when it makes this whole number strictly smaller,
 //! so the passes always stop.
@@ -101,6 +103,12 @@ impl Measure {
                 for &argument in arguments {
                     total = total.saturating_add(self.size(ctx, argument)?);
                 }
+                if function == BuiltinFunction::Add.id()
+                    && self.is_default()
+                    && repeated_affine_coefficient(ctx, arguments)?.is_some()
+                {
+                    total = total.saturating_add(1);
+                }
                 total
             }
             NodeView::Apply { head, arguments } => {
@@ -121,4 +129,26 @@ impl Measure {
         self.memo.insert(e, size);
         Ok(size)
     }
+}
+
+/// Read `c*x + c` with a positive nonunit integer `c` and a symbol `x`.
+/// The canonical arithmetic nodes put the scalar first.
+pub(crate) fn repeated_affine_coefficient(
+    ctx: &Ctx<'_>,
+    terms: &[Expr],
+) -> Result<Option<(Expr, Expr)>, Error> {
+    let &[c, linear] = terms else { return Ok(None) };
+    let NodeView::Call {
+        function,
+        arguments: [coefficient, x],
+    } = ctx.view(linear)?
+    else {
+        return Ok(None);
+    };
+    if function != BuiltinFunction::Multiply.id() || *coefficient != c {
+        return Ok(None);
+    }
+    Ok((matches!(ctx.view(c)?, NodeView::Integer(n) if !n.is_negative() && *n != verin_kernel::Integer::ONE)
+        && matches!(ctx.view(*x)?, NodeView::Symbol(_)))
+        .then_some((c, *x)))
 }

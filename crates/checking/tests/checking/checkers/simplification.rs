@@ -64,6 +64,23 @@ simplify_cases! {
 }
 
 #[test]
+fn inverse_haversine_has_its_principal_branch_definition() {
+    with_ctx(|ctx| {
+        let expression = parse(ctx, "inverse_haversine(x)", false)?;
+        let body = parse(ctx, "2*arcsin(sqrt(x))", false)?;
+        assert!(verin_checking::exact_simplification(ctx, expression, body)?);
+        // The inverse uses the principal square root, not its negation.
+        let other_branch = parse(ctx, "2*arcsin(-sqrt(x))", false)?;
+        assert!(!verin_checking::exact_simplification(
+            ctx,
+            expression,
+            other_branch
+        )?);
+        Ok(())
+    });
+}
+
+#[test]
 fn tangent_poles_cannot_be_dropped() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x");

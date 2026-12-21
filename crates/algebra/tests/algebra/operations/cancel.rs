@@ -24,3 +24,13 @@ fn multivariate_common_factors_cancel() {
 fn polynomials_are_returned_expanded() {
     assert_eq!(after("(x+1)**2", cancel), "x² + 2·x + 1");
 }
+
+#[test]
+fn a_zero_numerator_still_excludes_the_affine_pole() {
+    with_ctx(|ctx| {
+        let input = parse(ctx, "(4+4*x-2*(2+2*x))/(2+2*x)");
+        let expected = ctx.guarded(parse(ctx, "0"), &[parse(ctx, "x != -1")])?;
+        assert_eq!(cancel(ctx, input)?, expected);
+        Ok(())
+    });
+}

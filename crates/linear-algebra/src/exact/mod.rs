@@ -15,3 +15,5 @@ pub mod integer;
 pub mod modular;
 pub mod multimodular;
 pub mod rational;
+
+mod residual;
