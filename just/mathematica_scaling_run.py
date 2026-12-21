@@ -44,7 +44,7 @@ class Budget:
                 self.checkpoint()
 
 
-def next_action(rows, ladder):
+def next_action(rows, ladder, *, fill=False):
     n = nearest(rows)
     points = mathematica_points(rows)
     near = n is not None and NEAR[0] <= points[n] <= NEAR[1]
@@ -64,6 +64,14 @@ def next_action(rows, ladder):
                   and not (r.get('verin') or r.get('verin_error') or r.get('scaling_target'))]
         if unused:
             return min(unused, key=lambda size: (size > n, abs(size - n))), 'reuse Mathematica timing for slope'
+        if fill:
+            # A fast-growing family can enter the band before we have
+            # three pairs. Sample lower, untried rungs without replacing
+            # the anchor or exceeding its known scale.
+            tried = {r['n'] for r in rows}
+            smaller = [size for size in ladder if size < n and size not in tried]
+            if smaller:
+                return max(smaller), 'measure a lower size for slope'
     return None, stop
 
 
@@ -180,7 +188,7 @@ def run(options, *, load_store, store_point, save_pass, run_record, side_summary
         family = rows.get(name, [])
         with kernel.Session() as session:
             while clock.left > 0:
-                n, reason = next_action(family, sizes)
+                n, reason = next_action(family, sizes, fill=True)
                 if n is None:
                     status[name] = reason
                     break
@@ -201,7 +209,7 @@ def run(options, *, load_store, store_point, save_pass, run_record, side_summary
                         break
                 old = next((r for r in family if r['n'] == n), None)
                 item = make(n)
-                need_pair = n == sizes[-1] or len(samples(family, 'seconds')) < 3
+                need_pair = n == sizes[-1] or len(samples([r for r in family if under_cap(r)], 'seconds')) < 3
                 row = measure(n, item, old, session, clock, side_summary=side_summary, need_pair=need_pair,
                               executable=options.executable, fit_only=reason.endswith('for slope'))
                 store_point(name, title, row, run_key, record)
@@ -209,7 +217,7 @@ def run(options, *, load_store, store_point, save_pass, run_record, side_summary
                 status[name] = f'probe at {n}'
                 print(f'{name}[{n}] ({reason}, {clock.used:.1f}/{clock.limit:g} s): {json.dumps(row)}', flush=True)
                 capped = row.get('mathematica_timeout') or row.get('mathematica_error') == 'kernel timeout'
-                if capped and clock.left > 0 and next_action(family, sizes)[0] is not None:
+                if capped and clock.left > 0 and next_action(family, sizes, fill=True)[0] is not None:
                     checkpoint()
                     continue
                 if capped or row.get('mathematica_error'):

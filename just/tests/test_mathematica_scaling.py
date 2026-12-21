@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from mathematica_scaling import fit, report, target
+from mathematica_scaling import fit, report, sized, target
 from mathematica_scaling_run import Budget, next_action, measure
 from bench_mathematica import side_summary
 
@@ -51,6 +51,13 @@ class Scaling(unittest.TestCase):
     def test_pairs_a_stored_smaller_observation_when_the_slope_is_missing(self):
         rows = [point(10, .04, .03), point(20, .29), point(30, .96, .65)]
         self.assertEqual(next_action(rows, [10, 20, 30]), (20, 'reuse Mathematica timing for slope'))
+
+    def test_fills_lower_rungs_without_retiming_a_checked_anchor(self):
+        rows = [point(30, 0.96, 0.65)]
+        self.assertEqual(next_action(rows, [10, 20, 30, 40], fill=True),
+                         (20, 'measure a lower size for slope'))
+        self.assertTrue(sized('limit_radical_sum'))
+        self.assertFalse(sized('limit_gruntz'))
 
     def test_capped_probe_is_not_used_as_a_timing_or_retried(self):
         capped = {'n': 144, 'mathematica_error': 'kernel timeout'}
