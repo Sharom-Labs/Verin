@@ -12,7 +12,7 @@ use super::reduction::{Element, normalize};
 use super::sparse::{Sparse, divides};
 use crate::{IntegerPolynomial, ModularPolynomial, PolynomialError};
 
-const MAX_PRIMES: usize = 48;
+const MAX_PRIMES: usize = 128;
 const MAX_POWER: usize = 128;
 const MAX_WEIGHT: usize = 1536;
 
@@ -157,8 +157,10 @@ fn spans_staircase(
 struct Pivot {
     /// Monic image in the parameter, indexed by parameter exponent.
     coefficients: Vec<u64>,
-    /// Its expression in the independent lexicographic monomials.
-    representation: Vec<u64>,
+    column: usize,
+    inverse: u64,
+    /// Earlier pivot columns subtracted before normalizing this column.
+    reductions: Vec<(usize, u64)>,
 }
 
 /// Enumerate monomials by increasing lexicographic order inside a weighted
@@ -187,6 +189,7 @@ fn image_basis(
     let ys = powers(lifts[1], limit / dy)?;
     let mut basis: Vec<Sparse<u64>> = Vec::new();
     let mut independent = Vec::<[u32; 4]>::new();
+    let mut pivot_degrees = Vec::new();
     let mut pivots: Vec<Option<Pivot>> = (0..=limit).map(|_| None).collect();
     let mut products: Vec<Vec<Option<ModularPolynomial>>> = xs
         .iter()
@@ -209,44 +212,40 @@ fn image_basis(
                 };
                 let mut coefficients = vec![0; i];
                 coefficients.extend_from_slice(product.coefficients());
-                let mut representation = vec![0; independent.len()];
-                representation.push(1);
+                let mut reductions = Vec::new();
                 loop {
                     while coefficients.last() == Some(&0) {
                         coefficients.pop();
                     }
                     let Some(&lead) = coefficients.last() else {
-                        let mut relation = Sparse::with_capacity(4, representation.len());
-                        relation.push(&row, 1);
-                        for (monomial, coefficient) in independent.iter().zip(representation).rev()
-                        {
-                            if coefficient != 0 {
-                                relation.push(monomial, coefficient);
-                            }
-                        }
-                        basis.push(relation);
+                        basis.push(relation(
+                            &row,
+                            &independent,
+                            &reductions,
+                            &pivot_degrees,
+                            &pivots,
+                            modulus,
+                        ));
                         break;
                     };
-                    let slot = &mut pivots[coefficients.len() - 1];
+                    let degree = coefficients.len() - 1;
+                    let slot = &mut pivots[degree];
                     if let Some(pivot) = slot {
                         cancel(&mut coefficients, &pivot.coefficients, lead, p, reciprocal);
-                        cancel(
-                            &mut representation,
-                            &pivot.representation,
-                            lead,
-                            p,
-                            reciprocal,
-                        );
+                        reductions.push((pivot.column, lead));
                     } else {
                         let inverse = modulus.inverse(lead).expect("nonzero over prime");
-                        for c in coefficients.iter_mut().chain(&mut representation) {
+                        for c in &mut coefficients {
                             *c = (*c * inverse) % p;
                         }
                         *slot = Some(Pivot {
                             coefficients,
-                            representation,
+                            column: independent.len(),
+                            inverse,
+                            reductions,
                         });
                         independent.push(row);
+                        pivot_degrees.push(degree);
                         break;
                     }
                 }
@@ -255,6 +254,38 @@ fn image_basis(
     }
     basis.reverse();
     Ok(basis)
+}
+
+/// Back-substitute only when a column vanishes. During elimination each
+/// pivot keeps its reductions by earlier pivots instead of updating a dense
+/// expression in the original monomials for every independent column.
+fn relation(
+    leading: &[u32; 4],
+    independent: &[[u32; 4]],
+    reductions: &[(usize, u64)],
+    pivot_degrees: &[usize],
+    pivots: &[Option<Pivot>],
+    modulus: Modulus,
+) -> Sparse<u64> {
+    let p = modulus.value();
+    let mut weights = vec![0; independent.len()];
+    for &(column, factor) in reductions {
+        weights[column] = factor;
+    }
+    let mut result = Sparse::with_capacity(4, 1 + independent.len());
+    result.push(leading, 1);
+    for (column, (&degree, monomial)) in pivot_degrees.iter().zip(independent).enumerate().rev() {
+        if weights[column] == 0 {
+            continue;
+        }
+        let pivot = pivots[degree].as_ref().expect("recorded pivot");
+        let factor = modulus.negate((weights[column] * pivot.inverse) % p);
+        result.push(monomial, factor);
+        for &(earlier, scale) in &pivot.reductions {
+            weights[earlier] = modulus.add(weights[earlier], (factor * scale) % p);
+        }
+    }
+    result
 }
 
 /// Subtract a multiple of a row modulo a 31-bit prime. The reciprocal
