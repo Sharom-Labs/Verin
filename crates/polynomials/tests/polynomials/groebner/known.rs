@@ -497,30 +497,54 @@ fn cyclic_six_finishes_and_agrees_with_the_prime_field_basis() {
 }
 
 fn cyclic_six(order: MonomialOrder) -> Vec<MultivariateIntegerPolynomial> {
-    use verin_polynomials::Monomial;
+    cyclic(6, order)
+}
 
-    const N: usize = 6;
-    (1..=N)
+fn cyclic(n: usize, order: MonomialOrder) -> Vec<MultivariateIntegerPolynomial> {
+    use verin_polynomials::Monomial;
+    (1..=n)
         .map(|degree| {
-            let terms = if degree == N {
+            let terms = if degree == n {
                 vec![
-                    (Monomial::new(vec![1; N]), crate::support::integer(1)),
-                    (Monomial::new(vec![0; N]), crate::support::integer(-1)),
+                    (Monomial::new(vec![1; n]), crate::support::integer(1)),
+                    (Monomial::new(vec![0; n]), crate::support::integer(-1)),
                 ]
             } else {
-                (0..N)
+                (0..n)
                     .map(|start| {
-                        let mut powers = vec![0; N];
+                        let mut powers = vec![0; n];
                         for j in 0..degree {
-                            powers[(start + j) % N] = 1;
+                            powers[(start + j) % n] = 1;
                         }
                         (Monomial::new(powers), crate::support::integer(1))
                     })
                     .collect()
             };
-            MultivariateIntegerPolynomial::new(N, order, terms).unwrap()
+            MultivariateIntegerPolynomial::new(n, order, terms).unwrap()
         })
         .collect()
+}
+
+#[test]
+#[ignore = "slow: full cyclic seven basis with one and two certificate workers"]
+fn large_graded_basis_does_not_depend_on_worker_count() {
+    use verin_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
+
+    let _guard = start();
+    let inputs = cyclic(7, REVERSE);
+    let basis = |threads| {
+        let run = Run::new(
+            Limits::default(),
+            Clock::system(),
+            CancelToken::new(),
+            EngineMemory::new(),
+            threads,
+        );
+        MultivariateIntegerPolynomial::groebner_basis(&inputs, &run).unwrap()
+    };
+    let serial = basis(1);
+    assert_eq!(serial.len(), 209);
+    assert_eq!(basis(2), serial);
 }
 
 #[test]
