@@ -81,3 +81,37 @@ fn rational_sign_cells_exclude_poles_and_preserve_closed_endpoints() {
         });
     }
 }
+
+#[test]
+fn an_everywhere_true_on_its_domain_constraint_still_excludes_the_pole() {
+    use crate::engine::NodeView;
+
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let expected = [
+            parse(ctx, "Interval(-infinity, 0, true, true)"),
+            parse(ctx, "Interval(0, infinity, true, true)"),
+        ];
+        for input in ["1/x ∈ Reals", "1/x^2 > 0"] {
+            let result = solve_with(ctx, input, "x", "auto")?;
+            let domains = ctx
+                .solution_introduced_symbols(result, Default::default())?
+                .into_iter()
+                .map(|parameter| {
+                    let NodeView::Symbol(id) = ctx.view(parameter)? else {
+                        unreachable!()
+                    };
+                    Ok(ctx.symbol_definition(id)?.domain)
+                })
+                .collect::<Result<Vec<_>, crate::engine::Error>>()?;
+            assert_eq!(domains.len(), expected.len(), "{input}");
+            assert!(
+                expected
+                    .iter()
+                    .all(|&interval| domains.contains(&Some(interval))),
+                "{input}"
+            );
+        }
+        Ok(())
+    });
+}
