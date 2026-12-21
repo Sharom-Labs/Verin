@@ -9,6 +9,8 @@ each answer checked against the other.
 
     uv run just/bench_mathematica.py sweeps [--only NAME]... [--load 8]
     uv run just/bench_mathematica.py report
+    uv run just/bench_mathematica.py scaling-report
+    uv run just/bench_mathematica.py scaling-pass [--only NAME]... --store PATH
 
 Each size runs in paired rounds (a Verin process and a persistent kernel),
 at reduced priority. A running gate delays all measurements. A sweep stops after the first size where
@@ -266,6 +268,11 @@ def workloads(options) -> None:
             store_references(rows, key, record)
 
 
+def save_scaling_pass(key, record):
+    with update_store() as store:
+        store.setdefault("scaling_passes", {})[key] = record
+
+
 def real_workloads(options) -> None:
     from mathematica_real_workloads import CASES, build_item
 
@@ -332,6 +339,20 @@ def main() -> None:
     table.add_argument("--store", type=Path, default=None, help="write here instead of the default store")
     table.add_argument("--store-references", action="store_true",
                        help="also write mathematica references into benchmarks/workloads/")
+    scaling = commands.add_parser("scaling-pass", help="compare at approximately one Mathematica second")
+    scaling.add_argument("--only", action="append", default=[], help="sweep family names containing this")
+    scaling.add_argument("--load", type=float, default=8.0, help="wait above this one-minute load")
+    scaling.add_argument("--no-wait", action="store_true", help="ignore load (still wait for gates)")
+    scaling.add_argument("--resume", action="store_true", help="continue with the remaining budget from the latest pass")
+    build_source = scaling.add_mutually_exclusive_group()
+    build_source.add_argument("--prebuilt", action="store_true", help="use the existing release sweep example from this revision")
+    build_source.add_argument("--executable", type=Path, help="use a pinned release sweep build")
+    scaling.add_argument("--revision", help="revision of the pinned executable (required with --executable)")
+    scaling.add_argument("--store", type=Path, required=True, help="working copy of the stored sweep results")
+    scaling_report = commands.add_parser("scaling-report", help="rank local slopes and crossover risk")
+    scaling_report.add_argument("--store", type=Path, help="use this results file instead of the default")
+
+
     real = commands.add_parser("real-workloads", help="paired cases from the SymPy and Verin test suites")
     real.add_argument("--output", type=Path, required=True, help="write local paired results here")
     real.add_argument("--references", type=Path, help="check against stored Mathematica answers too")
@@ -359,6 +380,19 @@ def main() -> None:
         if options.verin_timeout is not None and not 0 < options.verin_timeout < float("inf"):
             parser.error("--verin-timeout must be a positive finite number of seconds")
     STORE = getattr(options, "store", None) or STORE
+    if options.command == "scaling-report":
+        from mathematica_scaling import report
+        print(report(load_store()), end="")
+        return
+    if options.command == "scaling-pass":
+        if bool(options.executable) != bool(options.revision):
+            parser.error("--executable and --revision are required together")
+        if options.executable:
+            options.executable = options.executable.resolve(strict=True)
+        from mathematica_scaling_run import run
+        run(options, load_store=load_store, store_point=store_point, save_pass=save_scaling_pass,
+            run_record=run_record, side_summary=side_summary)
+        return
     if options.command == "wall-report":
         from mathematica_report import wall_gaps
         print(wall_gaps(load_store()), end="")
