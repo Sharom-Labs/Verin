@@ -114,12 +114,20 @@ fn laurent_series() {
 
 #[test]
 fn compositions() {
+    use crate::engine::*;
+    use crate::support::parse;
+
     with_ctx(|ctx| {
         assert_terms(ctx, "exp(sin(x))", "4", "1 + x + x^2/2 - x^4/8");
         assert_terms(ctx, "log(cos(x))", "4", "-x^2/2 - x^4/12");
         assert_terms(ctx, "sin(sin(x))", "3", "x - x^3/3");
         assert_terms(ctx, "arctan(tan(x+x^2))", "64", "x+x^2");
-        assert_terms(ctx, "arctan(tan(pi+x))", "4", "x");
+        let other_branch =
+            super::series(ctx, "arctan(tan(x))", "pi", "4", SeriesExpansionSide::Both)?;
+        assert_eq!(
+            ctx.without_big_o(other_branch, Default::default())?,
+            parse(ctx, "x-pi")
+        );
         Ok(())
     });
 }
