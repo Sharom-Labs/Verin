@@ -169,7 +169,18 @@ def check_code(kind: str, item: dict, verin: dict) -> str:
                     f"detail = If[ok, \"equal at the point\", \"differs at the point\"];")
         if kind == "solutions":
             listed = _solution_code(verin["result"])
-            root_order = _VERIN_ROOT_ORDER if "verinIndexedRoot[" in listed else ""
+            indexed = "verinIndexedRoot[" in listed
+            if indexed and "solution_graph" in item:
+                # The graph witness proves the returned set independently.
+                # A newly timed Solve must also have produced a finite answer
+                # with the expected number of fully specified tuples.
+                return _complete_solution_graph(item, listed) + """
+ms = If[ListQ[r], (vs /. # &) /@ r, $Failed];
+reference = ListQ[ms] && Length[ms] === Length[expected] &&
+  AllTrue[ms, VectorQ[#, NumericQ] && Length[#] === Length[vs] &];
+If[!TrueQ[reference], ok = False; detail = "Mathematica did not return the expected finite cardinality"];
+"""
+            root_order = _VERIN_ROOT_ORDER if indexed else ""
             return (root_order + f"cs = Catch[ToExpression[{_quote(listed)}], verinRootOrderFailure]; "
                     "ms = (vs /. # &) /@ r; "
                     "ok = ListQ[cs] && ListQ[ms] && Dimensions[cs] === Dimensions[ms] && "
