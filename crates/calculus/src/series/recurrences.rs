@@ -126,6 +126,12 @@ pub(crate) fn sine_cosine(
     hyperbolic: bool,
 ) -> Result<(Series, Series), Error> {
     let n = length(w, bound);
+    if n >= super::exponential_basis::MIN_LENGTH
+        && let Some([sine, cosine]) =
+            super::exponential_basis::sine_cosine(arithmetic.ctx, w, n, hyperbolic)?
+    {
+        return Ok((finish(w, sine, n), finish(w, cosine, n)));
+    }
     let mut s: Vec<Coefficient> = Vec::with_capacity(n);
     let mut c: Vec<Coefficient> = Vec::with_capacity(n);
     if n > 0 {
@@ -180,13 +186,24 @@ pub(crate) fn power(
     let relative_available = if a.is_exact() { EXACT } else { a.order - v };
     let relative_wanted = bound.units(a.denominator) - start;
     let n = relative_available.min(relative_wanted).max(0) as usize;
+    if a.is_exact() && a.coefficients.len() == 1 && a.coefficient_logs == 0 {
+        return Ok(Series::exact(start, a.denominator, vec![leading]));
+    }
     let c0 = a.coefficients[0].clone();
     let p_plus_one = arithmetic.add(exponent, &Coefficient::one())?;
     let mut b: Vec<Coefficient> = Vec::with_capacity(n);
     if n > 0 {
         b.push(leading);
     }
-    if n >= 64
+    // At short lengths the scaled lattice costs more than the recurrence,
+    // especially when only the last few coefficients can be nonzero.
+    if n >= 96
+        && let (Coefficient::Rational(p), Coefficient::Rational(leading)) = (exponent, &b[0])
+        && let Some(coefficients) =
+            super::rational_product::sparse_power(arithmetic.ctx, &a.coefficients, p, leading, n)?
+    {
+        b = coefficients;
+    } else if n >= 64
         && c0.is_one()
         && b[0].is_one()
         && let Coefficient::Rational(p) = exponent

@@ -189,8 +189,7 @@ impl<'c, 'w> Expander<'c, 'w> {
                 verin_kernel::Integer::from_i64(2),
                 self.ctx.run(),
             )?);
-            let base = self.with_valuation(arguments[0], bound)?;
-            return self.rational_power(base, &half, 1, 2, bound);
+            return self.rational_power_of(arguments[0], &half, 1, 2, bound);
         }
         self.function(e, function, arguments, bound)
     }
@@ -330,8 +329,7 @@ impl<'c, 'w> Expander<'c, 'w> {
                         "series_expansion supports rational exponents with numerator and denominator below 2^63",
                     ));
                 };
-                let b = self.with_valuation(base, bound)?;
-                self.rational_power(b, &p, r, s, bound)
+                self.rational_power_of(base, &p, r, s, bound)
             }
             Coefficient::Symbolic(_) => {
                 let b = self.with_valuation(base, bound)?;
@@ -385,6 +383,46 @@ impl<'c, 'w> Expander<'c, 'w> {
             start,
             bound,
         )
+    }
+
+    /// Request the input precision in its own exponent grid. A fractional
+    /// power preserves relative precision, not the absolute cutoff: for
+    /// example sqrt(t^40·exp(t)) needs its base through t^44 for a result
+    /// through t^24. Blindly padding the whole expression can miss this.
+    fn rational_power_of(
+        &mut self,
+        base: Expr,
+        p: &Coefficient,
+        r: i64,
+        s: i64,
+        bound: Bound,
+    ) -> Result<Series, Error> {
+        let mut b = self.with_valuation(base, bound)?;
+        if !b.is_exact() && b.start != 0 {
+            let v = i128::from(b.start);
+            let q = i128::from(b.denominator);
+            let wanted = i128::from(bound.numerator) * q;
+            let d = i128::from(bound.denominator);
+            let s = i128::from(s);
+            // Adding v - v*r/s to the requested bound in units of 1/q.
+            // Separate the integer and fractional parts to avoid multiplying
+            // the (possibly large) valuation by both denominators.
+            let shift = v * (s - i128::from(r));
+            let degree = wanted.div_euclid(d)
+                + shift.div_euclid(s)
+                + (wanted.rem_euclid(d) * s + shift.rem_euclid(s) * d) / (d * s);
+            if degree >= i128::from(b.order) {
+                let degree = i64::try_from(degree).map_err(|_| {
+                    Error::new(
+                        ErrorKind::PrecisionNotReached,
+                        "fractional power requires too many input terms",
+                    )
+                })?;
+                let needed = Bound::new(degree, b.denominator);
+                b = self.expand(base, needed)?;
+            }
+        }
+        self.rational_power(b, p, r, s, bound)
     }
 
     /// `b^(r/s)` for `s > 1`: the leading exponent `v·r/s` may need a finer

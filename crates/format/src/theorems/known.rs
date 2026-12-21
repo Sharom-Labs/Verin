@@ -280,6 +280,7 @@ pub const KNOWN_THEOREMS: &[&str] = &[
     "Verin.Rules.kroneckerEvaluate",
     "Verin.Rules.kroneckerPositivePower",
     "Verin.Rules.limitAtInfinity",
+    "Verin.Rules.limitBoundedProduct",
     "Verin.Rules.limitCases",
     "Verin.Rules.limitComplexInfinity",
     "Verin.Rules.limitComplexRestriction",

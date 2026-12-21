@@ -24,7 +24,7 @@ mod mrv;
 mod rewrite;
 mod sign;
 
-use verin_kernel::{Ctx, Error, Expr, IdMap, Integer, NodeView, SymbolOptions};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, Integer, NodeView, SymbolOptions};
 
 use super::outcome::{Outcome, Stop, constant_sign};
 use crate::derivative::dependence::Dependence;
@@ -141,6 +141,33 @@ impl<'c, 'w> Gruntz<'c, 'w> {
     fn limit_uncached(&mut self, e: Expr) -> Result<Outcome, Stop> {
         if e == self.y {
             return Ok(Outcome::PositiveInfinity);
+        }
+        // Resolve real outer heads before putting their entire nest into
+        // MRV classes. In particular exp(exp(...)) only needs the limit
+        // of each successive argument once, with no change of scale.
+        if let NodeView::Call {
+            function,
+            arguments: [argument],
+        } = self.ctx.view(e)?
+            && (function == BuiltinFunction::Exp.id() || function == BuiltinFunction::Log.id())
+            && super::outcome::is_real(self.ctx, *argument)?
+        {
+            let is_exp = function == BuiltinFunction::Exp.id();
+            match super::outcome::soften(self.limit(*argument))? {
+                Some(Outcome::PositiveInfinity) => {
+                    self.cite(if is_exp {
+                        "Verin.Rules.expInfinity"
+                    } else {
+                        "Verin.Rules.logInfinity"
+                    });
+                    return Ok(Outcome::PositiveInfinity);
+                }
+                Some(Outcome::NegativeInfinity) if is_exp => {
+                    self.cite("Verin.Rules.expNegativeInfinity");
+                    return Ok(Outcome::Value(self.ctx.integer(Integer::ZERO)?));
+                }
+                _ => {}
+            }
         }
         match self.lead(e)? {
             Lead::Vanishes => Ok(Outcome::Value(self.ctx.integer(Integer::ZERO)?)),
