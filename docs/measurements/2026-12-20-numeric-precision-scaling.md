@@ -10,6 +10,7 @@ A pair counts only if the returned intervals are narrow enough and enclose the i
 
 ```sh
 cargo build --locked --release -p verin-benchmarks --example sweep
+mkdir -p target/numeric-precision
 python3 just/mathematica_numeric_scaling.py \
   --executable target/release/examples/sweep --revision "$(git rev-parse HEAD)" \
   --store target/numeric-precision/baseline.json

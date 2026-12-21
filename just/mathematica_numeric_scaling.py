@@ -74,11 +74,12 @@ def exact_endpoint(text):
     def integer(digits):
         # Parse local high-precision results without disabling Python's
         # interpreter-wide limit on direct decimal integer conversion.
+        # 512 is below the smallest nonzero limit CPython allows.
         negative = digits.startswith('-')
         digits = digits.removeprefix('-')
         value = 0
-        for index in range(0, len(digits), 1000):
-            chunk = digits[index:index + 1000]
+        for index in range(0, len(digits), 512):
+            chunk = digits[index:index + 512]
             value = value * 10**len(chunk) + int(chunk)
         return -value if negative else value
 
