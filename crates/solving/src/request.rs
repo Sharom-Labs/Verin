@@ -432,7 +432,7 @@ pub(crate) fn filter(
                     };
                     tests.push(t);
                 }
-                let Some(keep) = build::conjunction(ctx, &tests)? else {
+                let Some(keep) = build::qualification(ctx, &tests)? else {
                     continue;
                 };
                 if let Some(([_, free @ ..], Some(where_))) = image {

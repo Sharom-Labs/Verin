@@ -92,7 +92,7 @@ fn an_everywhere_true_on_its_domain_constraint_still_excludes_the_pole() {
             parse(ctx, "Interval(-infinity, 0, true, true)"),
             parse(ctx, "Interval(0, infinity, true, true)"),
         ];
-        for input in ["1/x ∈ Reals", "1/x^2 > 0"] {
+        for input in ["1/x ∈ Reals", "1/x^2 > 0", "log(x) ∈ Complexes"] {
             let result = solve_with(ctx, input, "x", "auto")?;
             let domains = ctx
                 .solution_introduced_symbols(result, Default::default())?

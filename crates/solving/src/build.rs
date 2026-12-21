@@ -234,6 +234,20 @@ pub(crate) fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
 /// The conjunction of `parts`, dropping parts the facts prove; `None` when
 /// a part is proved false.
 pub(crate) fn conjunction(ctx: &Ctx<'_>, parts: &[Expr]) -> Result<Option<Expr>, Error> {
+    join_conditions(ctx, parts, false)
+}
+
+/// A solution also needs each qualifying test to be defined. A fact such
+/// as `1/x ∈ Reals` only holds on the domain where its operand exists.
+pub(crate) fn qualification(ctx: &Ctx<'_>, parts: &[Expr]) -> Result<Option<Expr>, Error> {
+    join_conditions(ctx, parts, true)
+}
+
+fn join_conditions(
+    ctx: &Ctx<'_>,
+    parts: &[Expr],
+    preserve_definedness: bool,
+) -> Result<Option<Expr>, Error> {
     let mut kept = Vec::new();
     for &part in parts {
         let conjuncts = match builtin_arguments(ctx, part, BuiltinFunction::And)? {
@@ -242,6 +256,16 @@ pub(crate) fn conjunction(ctx: &Ctx<'_>, parts: &[Expr]) -> Result<Option<Expr>,
         };
         for conjunct in conjuncts {
             match decide(ctx, conjunct)? {
+                Truth::True if preserve_definedness => {
+                    for guard in operand_definedness(ctx, conjunct)? {
+                        match decide(ctx, guard)? {
+                            Truth::True => {}
+                            Truth::False => return Ok(None),
+                            _ if !kept.contains(&guard) => kept.push(guard),
+                            _ => {}
+                        }
+                    }
+                }
                 Truth::True => {}
                 Truth::False => return Ok(None),
                 Truth::Unknown | Truth::UnknownWith(_) => {
@@ -257,6 +281,36 @@ pub(crate) fn conjunction(ctx: &Ctx<'_>, parts: &[Expr]) -> Result<Option<Expr>,
         1 => kept[0],
         _ => ctx.construct_builtin(BuiltinFunction::And, &kept)?,
     }))
+}
+
+fn operand_definedness(ctx: &Ctx<'_>, test: Expr) -> Result<Vec<Expr>, Error> {
+    use BuiltinFunction as F;
+    let NodeView::Call {
+        function,
+        arguments: arguments @ [value, _],
+    } = ctx.view(test)?
+    else {
+        return Ok(Vec::new());
+    };
+    let operands = if function == F::Element.id() {
+        // The set describes the domain, not a scalar operand.
+        std::slice::from_ref(value)
+    } else if [
+        F::Equal,
+        F::NotEqual,
+        F::Less,
+        F::LessOrEqual,
+        F::Greater,
+        F::GreaterOrEqual,
+    ]
+    .iter()
+    .any(|f| f.id() == function)
+    {
+        arguments
+    } else {
+        return Ok(Vec::new());
+    };
+    verin_core_functions::generator_guards(ctx, operands, &[])
 }
 
 /// Whether `e` mentions any of `symbols`.
