@@ -25,7 +25,7 @@ pub(super) fn basis(
     let [a, b] = inputs else { return Ok(None) };
     // In lex order the first row has the largest parameter exponent.
     // Reject small systems before allocating any univariate coefficients.
-    if a.is_zero() || b.is_zero() || a.leading()[1].max(b.leading()[1]) < 7 {
+    if a.is_zero() || b.is_zero() || a.leading()[1].max(b.leading()[1]) < 6 {
         return Ok(None);
     }
     let Some((x, y)) = graph(a, b).or_else(|| graph(b, a)) else {
@@ -316,34 +316,39 @@ fn back_substitute(
     modulus: Modulus,
 ) {
     let p = modulus.value();
+    let reciprocal = ((1u128 << 64) / u128::from(p)) as u64;
     for (column, &degree) in pivot_degrees[..weights.len()].iter().enumerate().rev() {
         let weight = weights[column];
         if weight == 0 {
             continue;
         }
         let pivot = pivots[degree].as_ref().expect("recorded pivot");
-        let factor = (weight * pivot.inverse) % p;
+        let factor = reduce_word(weight * pivot.inverse, p, reciprocal);
         weights[column] = factor;
         for &(earlier, scale) in &pivot.reductions {
-            weights[earlier] = modulus.subtract(weights[earlier], (factor * scale) % p);
+            weights[earlier] =
+                modulus.subtract(weights[earlier], reduce_word(factor * scale, p, reciprocal));
         }
     }
 }
 
-/// Subtract a multiple of a row modulo a 31-bit prime. The reciprocal
-/// rounds down, so for a product below p² the estimated quotient is exact
-/// or one too small. A single correction avoids division in the inner loop.
+/// For a product below p², the reciprocal rounded down gives a quotient
+/// that is exact or one too small. Correct it without dividing.
+fn reduce_word(product: u64, p: u64, reciprocal: u64) -> u64 {
+    let q = ((u128::from(product) * u128::from(reciprocal)) >> 64) as u64;
+    let remainder = product - q * p;
+    if remainder >= p {
+        remainder - p
+    } else {
+        remainder
+    }
+}
+
+/// Subtract a multiple of a row modulo a 31-bit prime.
 fn cancel(row: &mut [u64], pivot: &[u64], factor: u64, p: u64, reciprocal: u64) {
     for (value, &source) in row.iter_mut().zip(pivot) {
         if source != 0 {
-            let product = source * factor;
-            let q = ((u128::from(product) * u128::from(reciprocal)) >> 64) as u64;
-            let remainder = product - q * p;
-            let delta = if remainder >= p {
-                remainder - p
-            } else {
-                remainder
-            };
+            let delta = reduce_word(source * factor, p, reciprocal);
             *value = if delta <= *value {
                 *value - delta
             } else {
@@ -360,14 +365,18 @@ fn graph(
     y: &Sparse<Integer>,
 ) -> Option<(IntegerPolynomial, IntegerPolynomial)> {
     let lift = |poly: &Sparse<Integer>, v| {
+        let degree = poly.leading()[1] as usize;
+        if degree > 64 {
+            return None;
+        }
         let mut scale = None;
-        let mut result = vec![Integer::ZERO; 65];
+        let mut result = vec![Integer::ZERO; degree + 1];
         for j in 0..poly.len() {
             let row = poly.row(j);
             let coefficient = &poly.coefficients[j];
             if row[v] == 1 && row[0] == 1 && coefficient.abs() == Integer::ONE {
                 scale = Some(coefficient.signum() > 0);
-            } else if row[2] == 0 && row[3] == 0 && row[1] <= 64 {
+            } else if row[2] == 0 && row[3] == 0 {
                 result[row[1] as usize] = coefficient.clone();
             } else {
                 return None;
@@ -402,26 +411,40 @@ fn reconstruct(
         ring.run.check()?;
         let mut rational = Sparse::with_capacity(4, row.len());
         for j in 0..row.len() {
-            // Extended Euclid on (modulus, residue). At every step `r`
-            // is congruent to `s * residue` modulo `modulus`.
-            let (mut r0, mut r) = (modulus.clone(), row.coefficients[j].clone());
-            let (mut s0, mut s) = (Integer::ZERO, Integer::ONE);
-            while r >= bound {
-                let (q, rem) = r0.divide_floor(&r, ring.run)?;
-                (r0, r) = (r, rem);
-                let next = s0.subtract(&q.multiply(&s, ring.run)?);
-                (s0, s) = (s, next);
-            }
-            if s.is_zero() || s.abs() >= bound || r.is_zero() {
+            let Some(coefficient) =
+                reconstruct_coefficient(&row.coefficients[j], modulus, &bound, ring)?
+            else {
                 return Ok(None);
-            }
-            rational.push(row.row(j), Rational::new(r, s, ring.run)?);
+            };
+            rational.push(row.row(j), coefficient);
         }
         let mut entry = plain(convert::cleared(&rational, ring.run)?);
         normalize(ring, &mut entry)?;
         result.push(entry);
     }
     Ok(Some(result))
+}
+
+/// Recover one rational coefficient with bounded numerator and denominator.
+fn reconstruct_coefficient(
+    residue: &Integer,
+    modulus: &Integer,
+    bound: &Integer,
+    ring: &Integers<'_>,
+) -> Result<Option<Rational>, PolynomialError> {
+    // Extended Euclid: r is congruent to s * residue modulo modulus.
+    let (mut r0, mut r) = (modulus.clone(), residue.clone());
+    let (mut s0, mut s) = (Integer::ZERO, Integer::ONE);
+    while &r >= bound {
+        let (q, rem) = r0.divide_floor(&r, ring.run)?;
+        (r0, r) = (r, rem);
+        let next = s0.subtract(&q.multiply(&s, ring.run)?);
+        (s0, s) = (s, next);
+    }
+    if s.is_zero() || &s.abs() >= bound || r.is_zero() {
+        return Ok(None);
+    }
+    Ok(Some(Rational::new(r, s, ring.run)?))
 }
 
 fn plain(polynomial: Sparse<Integer>) -> Element<Integer> {

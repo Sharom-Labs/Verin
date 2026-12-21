@@ -437,21 +437,25 @@ fn cyclic_six_lexicographic_preserves_the_ideal() {
 #[test]
 #[ignore = "slow: exact elimination of a polynomial plane curve"]
 fn polynomial_graph_lexicographic_elimination_preserves_the_ideal() {
-    let inputs = parse_all(LEX, 3, &["x^12+x-y", "x^11+x^2-z"]);
-    let exact = MultivariateIntegerPolynomial::groebner_basis(
-        &inputs,
-        &run().within(std::time::Duration::from_secs(10)),
-    )
-    .unwrap();
-    assert!(
-        exact
-            .iter()
-            .any(|p| p.terms().iter().all(|(m, _)| m.exponents()[0] == 0))
-    );
-    let run = run().within(std::time::Duration::from_secs(60));
-    assert_contained_in_graded_ideal(&inputs, &exact, &run);
-    for f in inputs {
-        assert!(has_zero_fraction_free_remainder(f, &exact, &run));
+    // Both a modest-degree graph and a dense graph must return the entire
+    // elimination ideal, not just a polynomial vanishing on the curve.
+    for generators in [["x^6+x-y", "x^5+x^2-z"], ["x^12+x-y", "x^11+x^2-z"]] {
+        let inputs = parse_all(LEX, 3, &generators);
+        let exact = MultivariateIntegerPolynomial::groebner_basis(
+            &inputs,
+            &run().within(std::time::Duration::from_secs(10)),
+        )
+        .unwrap();
+        assert!(
+            exact
+                .iter()
+                .any(|p| p.terms().iter().all(|(m, _)| m.exponents()[0] == 0))
+        );
+        let run = run().within(std::time::Duration::from_secs(60));
+        assert_contained_in_graded_ideal(&inputs, &exact, &run);
+        for f in inputs {
+            assert!(has_zero_fraction_free_remainder(f, &exact, &run));
+        }
     }
 }
 

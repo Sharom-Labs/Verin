@@ -77,10 +77,14 @@ pub(super) fn basis(
             residual[i] = c;
         }
         let mut found = None;
+        let mut residues = vec![0; residual.len()];
+        let mut digits = vec![0; count];
         for step in 1..=MAX_PRIMES {
             ring.run.check()?;
-            let mut residues: Vec<_> = residual.iter().map(|r| r.rem_euclid(p) as u64).collect();
-            let mut digits = vec![0; count];
+            for (residue, &value) in residues.iter_mut().zip(&residual) {
+                *residue = value.rem_euclid(p) as u64;
+            }
+            digits.fill(0);
             for (degree, pivot) in image.pivots.iter().enumerate().rev() {
                 let value = residues[degree];
                 if value == 0 {
@@ -93,7 +97,8 @@ pub(super) fn basis(
                 super::cancel(&mut residues, &pivot.coefficients, value, prime, reciprocal);
             }
             super::back_substitute(&mut digits, &image.pivot_degrees, &image.pivots, modulus);
-            for ((coefficient, column), digit) in coefficients.iter_mut().zip(&exact).zip(digits) {
+            for ((coefficient, column), &digit) in coefficients.iter_mut().zip(&exact).zip(&digits)
+            {
                 if digit == 0 {
                     continue;
                 }
@@ -125,7 +130,18 @@ pub(super) fn basis(
                     row.push(m, sum.add(c));
                 }
             }
-            if let Some(candidate) = super::reconstruct(&[row], &sum, ring)?
+            let wide = row.len() >= 64 && step > 8;
+            if wide
+                && let Some(polynomial) =
+                    reconstruct_with_common_denominator(&row, &sum, bits, ring)?
+            {
+                found = Some(polynomial);
+                break;
+            }
+            // An incomplete denominator is only a missed shortcut. Keep
+            // the independent coefficient reconstruction as a fallback.
+            if (!wide || step.is_multiple_of(16) || step == MAX_PRIMES)
+                && let Some(candidate) = super::reconstruct(&[row], &sum, ring)?
                 && super::vanishes_on_graph(&candidate, lifts, ring)?
             {
                 found = candidate.into_iter().next().map(|entry| entry.polynomial);
@@ -136,4 +152,69 @@ pub(super) fn basis(
         basis.push(found);
     }
     Ok(Some(basis))
+}
+
+/// A dense relation often has the same large denominator in many
+/// coefficients. Guess their common denominator from a few inexpensive
+/// reconstructions instead of repeating extended Euclid across the row.
+/// Check the resulting relation by a coefficient bound: exact digit
+/// lifting already shows that substitution vanishes modulo `modulus`.
+fn reconstruct_with_common_denominator(
+    row: &Sparse<Integer>,
+    modulus: &Integer,
+    column_bits: u32,
+    ring: &Integers<'_>,
+) -> Result<Option<Sparse<Integer>>, PolynomialError> {
+    let bound = Integer::ONE.shift_left((modulus.bit_length() - 1) / 2);
+    let terms_bits = u64::from((row.len() - 1).ilog2() + 1);
+    let max_bits = modulus.bit_length() - 1;
+    let Some(coefficient_bits) = max_bits.checked_sub(u64::from(column_bits) + terms_bits) else {
+        return Ok(None);
+    };
+    let midpoint = modulus.shift_right_toward_zero(1);
+    let mut denominator = Integer::ONE;
+    let mut polynomial = Sparse::with_capacity(4, row.len());
+    // Use the first coefficient too large for the proof to refine the
+    // denominator. In a dense row one refinement often suffices.
+    for _ in 0..8 {
+        if denominator.bit_length() > coefficient_bits {
+            return Ok(None);
+        }
+        polynomial.exponents.clear();
+        polynomial.coefficients.clear();
+        polynomial.push(row.leading(), denominator.clone());
+        let mut missing = None;
+        for j in 1..row.len() {
+            let product = denominator.multiply(&row.coefficients[j], ring.run)?;
+            let (_, mut centered) = product.divide_floor(modulus, ring.run)?;
+            if centered > midpoint {
+                centered = centered.subtract(modulus);
+            }
+            if centered.is_zero() || centered.bit_length() > coefficient_bits {
+                missing = Some(j);
+                break;
+            }
+            polynomial.push(row.row(j), centered);
+        }
+        let Some(j) = missing else {
+            // All coefficients of the substituted row are strictly below
+            // 2^max_bits in magnitude and multiples of the modulus.
+            super::super::reduction::remove_content(ring, &mut polynomial)?;
+            return Ok(Some(polynomial));
+        };
+        let Some(coefficient) =
+            super::reconstruct_coefficient(&row.coefficients[j], modulus, &bound, ring)?
+        else {
+            return Ok(None);
+        };
+        let divisor = denominator.gcd(coefficient.denominator(), ring.run)?;
+        if &divisor == coefficient.denominator() {
+            return Ok(None);
+        }
+        denominator = denominator
+            .divide_floor(&divisor, ring.run)?
+            .0
+            .multiply(coefficient.denominator(), ring.run)?;
+    }
+    Ok(None)
 }
