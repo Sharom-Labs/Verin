@@ -282,6 +282,7 @@ def main() -> None:
     scaling.add_argument("--only", action="append", default=[], help="sweep family names containing this")
     scaling.add_argument("--load", type=float, default=8.0, help="wait above this one-minute load")
     scaling.add_argument("--no-wait", action="store_true", help="ignore load (still wait for gates)")
+    scaling.add_argument("--resume", action="store_true", help="continue with the remaining budget from the latest pass")
     scaling.add_argument("--prebuilt", action="store_true", help="use the existing release sweep example from this revision")
     scaling.add_argument("--store", type=Path, required=True, help="working copy of the stored sweep results")
     scaling_report = commands.add_parser("scaling-report", help="rank local slopes and crossover risk")

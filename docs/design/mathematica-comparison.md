@@ -191,5 +191,6 @@ The report records if Verin reaches the 10-second limit (over 10× the
 nominal one-second target). Queue waits and build time are not charged to
 the single one-hour measurement budget; time under the sample lock,
 including setup and checking, is charged. Results and family status are
-saved incrementally. Note revision differences when interpreting stored
+saved incrementally. Use `--resume` with the same store to continue under
+the original budget. Note revision differences when interpreting stored
 fits assembled from separate runs.
