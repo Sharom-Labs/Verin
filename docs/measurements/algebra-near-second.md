@@ -28,6 +28,15 @@ shared fitting routine) describe these ranges only:
 | Dense factorization | 480, 720, 900 | 3.16 / 2.08 | 3.32 / 2.34 |
 | Dense GCD | 10,800, 16,200, 24,300 | 1.06 / 1.14 | 1.17 / 1.11 |
 
+The inputs are the registered `apart_univariate`, `factor_univariate` and
+`gcd_univariate` sweeps. To retry the measured points with the shared driver:
+
+```sh
+just bench-mathematica sweeps --limit 10 --verin-timeout 10 --stop 10 \
+    --point apart_univariate:1152 --point factor_univariate:900 \
+    --point gcd_univariate:24300 --point gcd_univariate:115200 \
+    --store target/algebra-near-second.json
+```
 
 Partial fractions on the split linear workload used to cap before this
 rung. Computing residues directly from known distinct linear factors
