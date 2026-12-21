@@ -106,49 +106,53 @@ def next_action(rows, ladder, *, fill=False):
 
 def measure(n, item, stored, session, budget, *, side_summary, need_pair=False, executable=None, fit_only=False):
     """Probe Mathematica before deciding whether a Verin run is needed."""
+    with budget.group() as deadline:
+        return _measure(n, item, stored, session, deadline, side_summary, need_pair, executable, fit_only)
+
+
+def _measure(n, item, stored, session, deadline, side_summary, need_pair, executable, fit_only):
     def exchange(deadline, code):
         if deadline is None:
             return {'error': 'measurement budget exhausted'}
         return (session.run(code, CALL_LIMIT, deadline=deadline) or [{'error': 'no output'}])[-1]
 
     row = {'n': n, 'check': False, 'verin': {}, 'mathematica': {}}
-    with budget.group() as deadline:
-        if stored is None:
-            out = exchange(
-                deadline()[0],
-                f'{item["setup"]}\n'
-                f'{{samples, r}} = verinMeasure[{item["body"]},1,0,{KERNEL_CALL_LIMIT},1];\n'
-                'verinEmit[<|"samples" -> samples|>];'
-            )
-            if 'error' in out:
-                row['mathematica_error'] = out['error']
-                return row
-            samples = out['samples']
-            if not samples or any(s.get('aborted') for s in samples):
-                row['mathematica_timeout'] = CALL_LIMIT
-                return row
-            row['mathematica'] = side_summary(samples, 'seconds')
-            if row['mathematica']['seconds'] < NEAR[0] and not need_pair:
-                return row
-            if row['mathematica']['seconds'] >= NEAR[0]:
-                row['scaling_target'] = True
-        else:
-            row['mathematica'] = stored['mathematica']
-            if not fit_only:
-                row['scaling_target'] = True
-            row['mathematica_run'] = stored.get('mathematica_run') or stored.get('run')
+    if stored is None:
+        out = exchange(
+            deadline()[0],
+            f'{item["setup"]}\n'
+            f'{{samples, r}} = verinMeasure[{item["body"]},1,0,{KERNEL_CALL_LIMIT},1];\n'
+            'verinEmit[<|"samples" -> samples|>];'
+        )
+        if 'error' in out:
+            row['mathematica_error'] = out['error']
+            return row
+        samples = out['samples']
+        if not samples or any(s.get('aborted') for s in samples):
+            row['mathematica_timeout'] = CALL_LIMIT
+            return row
+        row['mathematica'] = side_summary(samples, 'seconds')
+        if row['mathematica']['seconds'] < NEAR[0] and not need_pair:
+            return row
+        if row['mathematica']['seconds'] >= NEAR[0]:
+            row['scaling_target'] = True
+    else:
+        row['mathematica'] = stored['mathematica']
+        if not fit_only:
+            row['scaling_target'] = True
+        row['mathematica_run'] = stored.get('mathematica_run') or stored.get('run')
 
-        row['scaling_paired'] = True
-        cutoff, full_call = deadline()
-        if cutoff is None:
-            row['verin_error'] = 'measurement budget exhausted'
-            return row
-        timeout = cutoff - time.monotonic()
-        if timeout <= 0:
-            row['verin_error'] = 'measurement budget exhausted'
-            return row
-        kwargs = {'executable': executable} if executable is not None else {}
-        reply = verin.run(dict(item['verin'], repeats=1, warm_up=False), timeout=timeout, **kwargs)
+    row['scaling_paired'] = True
+    cutoff, full_call = deadline()
+    if cutoff is None:
+        row['verin_error'] = 'measurement budget exhausted'
+        return row
+    timeout = cutoff - time.monotonic()
+    if timeout <= 0:
+        row['verin_error'] = 'measurement budget exhausted'
+        return row
+    kwargs = {'executable': executable} if executable is not None else {}
+    reply = verin.run(dict(item['verin'], repeats=1, warm_up=False), timeout=timeout, **kwargs)
     if reply.get('error'):
         row['verin_error'] = str(reply['error'])[:300]
         if full_call and row['verin_error'].startswith('timeout after'):
@@ -179,8 +183,7 @@ def measure(n, item, stored, session, budget, *, side_summary, need_pair=False, 
             witness = f'{setup}\n'
     if proof is None:
         proof = check_code(item['check'], item, reply)
-    with budget.sample() as cutoff:
-        out = exchange(cutoff, witness + proof + '\nverinEmit[<|"ok" -> TrueQ[ok], "detail" -> detail|>];')
+    out = exchange(deadline()[0], witness + proof + '\nverinEmit[<|"ok" -> TrueQ[ok], "detail" -> detail|>];')
     row['check'] = out.get('ok') is True
     row['check_detail'] = out.get('detail', out.get('error', 'no check result'))
     return row
@@ -250,6 +253,15 @@ def run(options, *, load_store, store_point, save_pass, run_record, side_summary
                 error = row.get('mathematica_error', '')
                 if error.startswith('kernel startup') or error == 'kernel suspended':
                     raise SystemExit(f'{error}; resume the same pass')
+                error = row.get('check_detail', '')
+                if isinstance(error, str) and (error == 'kernel suspended' or error.startswith('kernel startup')):
+                    # The measured Mathematica value is reusable, but this
+                    # did not establish a pair. Resume the interrupted row.
+                    row.pop('scaling_paired', None)
+                    row.pop('scaling_target', None)
+                    store_point(name, title, row, run_key, record)
+                    raise SystemExit(f'{error} during verification; resume the same pass')
+                row['mathematica_run'] = row.get('mathematica_run') or run_key
                 store_point(name, title, row, run_key, record)
                 family = [r for r in family if r['n'] != n] + [row]
                 status[name] = f'probe at {n}'
