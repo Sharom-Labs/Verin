@@ -95,13 +95,13 @@ pub(crate) fn approximate(value: &Dyadic) -> f64 {
     leading * 2f64.powi(exponent.min(1100) as i32)
 }
 
-/// Choose a grid for a cubic correction. Work backwards from the target
+/// Choose a grid for a fifth-order correction. Work backwards from the target
 /// so the penultimate iterate is only as wide as the final correction
 /// needs, instead of always tripling until just short of the target.
 pub(super) fn refinement_width(accurate: u64, goal: u64) -> u64 {
     let mut next = goal;
-    while next > 3 * accurate {
-        next = next.div_ceil(3) + 32;
+    while next >= 5 * accurate {
+        next = next.div_ceil(5) + 32;
     }
     next
 }

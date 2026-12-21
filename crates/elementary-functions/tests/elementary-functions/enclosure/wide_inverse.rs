@@ -81,3 +81,30 @@ fn wide_inverse_functions_enclose_independent_series_bounds() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: independent linear series at 66,000 bits"]
+fn short_ratios_enclose_independent_series_at_blocked_precision() {
+    with_ctx(|ctx| {
+        let bits = 66_000;
+        let fine = bits + 80;
+        let exponent = -(fine as i64);
+        for (name, argument, p, q, alternating) in [
+            ("arctan", rational(ctx, 1, 64), 1, 64, true),
+            ("log", rational(ctx, 63, 64), 1, 127, false),
+        ] {
+            let function = ctx.registry().function(name).unwrap();
+            let (sum, error) = odd_series(p, q, alternating, fine, ctx.run());
+            let (sum, error) = if alternating {
+                (sum, error)
+            } else {
+                (sum.shift_left(1).negate(), 2 * error)
+            };
+            let radius = Dyadic::from_parts(Integer::from_u64(error), exponent)?;
+            let reference = Ball::new(Dyadic::from_parts(sum, exponent)?, &radius)?;
+            let point = Region::exact(ctx, &argument, &rational(ctx, 0, 1));
+            contains(&reference, &enclose(ctx, function, &[point], bits)?, bits);
+        }
+        Ok(())
+    });
+}
