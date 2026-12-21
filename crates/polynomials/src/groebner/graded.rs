@@ -30,7 +30,7 @@ pub(super) fn basis(
     variables: usize,
     run: &Run,
 ) -> Result<Option<Vec<Sparse<Integer>>>, PolynomialError> {
-    if !(6..=10).contains(&variables) {
+    if !(6..=11).contains(&variables) {
         return Ok(None);
     }
     let nonzero = inputs.iter().filter(|p| !p.is_zero());
