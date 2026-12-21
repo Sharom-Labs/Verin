@@ -17,6 +17,13 @@ pub(super) fn applies(
     let ctx = tools.ctx;
     Ok(match args {
         [a, b] => {
+            if argument_of(ctx, *a, B::Cos.id())?.is_some()
+                || argument_of(ctx, *b, B::Cos.id())?.is_some()
+                || argument_of(ctx, *a, B::Exp.id())?.is_some()
+                || argument_of(ctx, *b, B::Exp.id())?.is_some()
+            {
+                return Ok(true);
+            }
             let wave =
                 |id| Some(id) == tools.sinh || Some(id) == tools.cosh || Some(id) == tools.tanh;
             let mut found = false;
@@ -94,6 +101,96 @@ fn quadruple(ctx: &Ctx<'_>, terms: &[Expr]) -> Result<Option<Expr>, Error> {
     )?))
 }
 
+/// Contract opposite Euler modes, or the circular form of a single mode.
+/// The independent Euler checker proves the whole result before selection.
+fn euler_pair(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Option<Expr>, Error> {
+    let minus_one = integer(ctx, -1)?;
+    let mut imaginary = None;
+    for (a, b) in [(a, b), (b, a)] {
+        if let Some(x) = argument_of(ctx, a, B::Cos.id())? {
+            let (negative, wave) = signed_unit(ctx, b, B::Sin.id(), true)?;
+            if let Some(y) = wave
+                && x == y
+            {
+                let i = ctx.power(minus_one, crate::rewrite::half(ctx)?)?;
+                let phase = ctx.multiply(i, x)?;
+                return Ok(Some(ctx.construct_builtin(
+                    B::Exp,
+                    &[if negative {
+                        ctx.multiply(minus_one, phase)?
+                    } else {
+                        phase
+                    }],
+                )?));
+            }
+        }
+        if let Some(v) = argument_of(ctx, a, B::Exp.id())? {
+            let (negative, w) = signed_unit(ctx, b, B::Exp.id(), false)?;
+            if let Some(w) = w
+                && w == ctx.multiply(minus_one, v)?
+            {
+                let i = match imaginary {
+                    Some(i) => i,
+                    None => {
+                        let i = ctx.power(minus_one, crate::rewrite::half(ctx)?)?;
+                        imaginary = Some(i);
+                        i
+                    }
+                };
+                // Extract the imaginary unit as an actual factor, not from
+                // a sign or realness heuristic about a symbolic exponent.
+                let mut parts = factors(ctx, v)?;
+                if let Some(k) = parts.iter().position(|&factor| factor == i) {
+                    parts.remove(k);
+                    let angle = crate::rewrite::product(ctx, &parts)?;
+                    let value =
+                        ctx.construct_builtin(if negative { B::Sin } else { B::Cos }, &[angle])?;
+                    let scale = integer(ctx, 2)?;
+                    return Ok(Some(crate::rewrite::product(
+                        ctx,
+                        &if negative {
+                            vec![scale, i, value]
+                        } else {
+                            vec![scale, value]
+                        },
+                    )?));
+                }
+            }
+        }
+    }
+    Ok(None)
+}
+
+fn signed_unit(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    head: FunctionId,
+    imaginary: bool,
+) -> Result<(bool, Option<Expr>), Error> {
+    let mut parts = factors(ctx, e)?;
+    let minus_one = integer(ctx, -1)?;
+    let negative = if let Some(k) = parts.iter().position(|&factor| factor == minus_one) {
+        parts.remove(k);
+        true
+    } else {
+        false
+    };
+    if imaginary {
+        let i = ctx.power(minus_one, crate::rewrite::half(ctx)?)?;
+        let Some(k) = parts.iter().position(|&factor| factor == i) else {
+            return Ok((false, None));
+        };
+        parts.remove(k);
+    }
+    Ok((
+        negative,
+        match parts.as_slice() {
+            [wave] => argument_of(ctx, *wave, head)?,
+            _ => None,
+        },
+    ))
+}
+
 fn hyperbolic(tools: &Tools<'_, '_>, a: Expr, b: Expr) -> Result<Option<Expr>, Error> {
     let (Some(sinh), Some(cosh)) = (tools.sinh, tools.cosh) else {
         return Ok(None);
@@ -127,10 +224,14 @@ fn hyperbolic(tools: &Tools<'_, '_>, a: Expr, b: Expr) -> Result<Option<Expr>, E
         let (negative, base, other) = read(b)?;
         if let Some(x) = argument_of(ctx, base, sinh)?
             && other.is_none()
-            && sign(ctx, x)?.real
         {
-            if !negative && argument_of(ctx, a, cosh)? == Some(x) {
-                return Ok(Some(ctx.construct_builtin(B::Exp, &[x])?));
+            if argument_of(ctx, a, cosh)? == Some(x) {
+                let phase = if negative {
+                    ctx.multiply(integer(ctx, -1)?, x)?
+                } else {
+                    x
+                };
+                return Ok(Some(ctx.construct_builtin(B::Exp, &[phase])?));
             }
             if negative && argument_of(ctx, a, B::Exp.id())? == Some(x) {
                 return Ok(Some(ctx.construct(cosh, &[x])?));
@@ -183,6 +284,7 @@ pub(super) fn simplify(
     let output = match *arguments {
         [a, b] => {
             let candidates = [
+                euler_pair(tools.ctx, a, b)?,
                 hyperbolic(tools, a, b)?,
                 super::hyperbolic::products(tools, a, b)?,
                 super::hyperbolic::tangent(tools, a, b)?,

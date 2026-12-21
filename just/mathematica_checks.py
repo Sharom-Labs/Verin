@@ -22,6 +22,7 @@ measured calls. Each check is Wolfram code that reads the measured result
 import json
 import re
 
+from mathematica_matrix_sweeps import EXACT_MATRIX_CHECKS, exact_check
 from mathematica_verin import to_wolfram
 
 
@@ -94,6 +95,18 @@ def check_code(kind: str, item: dict, verin: dict) -> str:
     point = item.get("point") or {}
     rules = "{" + ", ".join(f"{k} -> {v}" for k, v in point.items()) + "}"
     try:
+        if kind in EXACT_MATRIX_CHECKS:
+            return exact_check(kind, verin)
+        if kind == "matrix_algebraic_spectrum":
+            # A tuple preserves multiplicity; the root decoder supplies the
+            # engine's exact index order, not Wolfram's index order.
+            roots = ", ".join(verin["result"].split("; "))
+            listed = _solution_code(f"FiniteSet(Tuple({roots}))")
+            return (_VERIN_ROOT_ORDER + f"cs = Catch[First[ToExpression[{_quote(listed)}]], verinRootOrderFailure]; "
+                    "es = Sort[RootReduce /@ expected]; "
+                    "ok = VectorQ[cs, NumericQ] && VectorQ[r, NumericQ] && "
+                    "Sort[RootReduce /@ cs] === es && Sort[RootReduce /@ r] === es; "
+                    'detail = If[ok, "identical exact eigenvalue multisets", "eigenvalues or multiplicities differ"];')
         if kind in ("fingerprint", "fingerprint_unit"):
             fc = to_wolfram(verin["fingerprint"])
             same = "fm === fc || MemberQ[{-1}, Together[fm / fc]]" if kind == "fingerprint_unit" else "fm === fc"

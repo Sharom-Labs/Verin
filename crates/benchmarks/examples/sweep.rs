@@ -5,11 +5,13 @@
 //! `cargo run --release -p verin-benchmarks --example sweep -- REQUEST.json`
 //!
 //! The request names an `operation` and its inputs as Verin text
-//! (`expressions`, `variables`, `matrix` rows, `order`, `at`, `up_to`,
-//! `to`; `expand_inputs` expands them in setup), how many measured `repeats` to run after one unmeasured warm-up,
-//! and optionally a `point` (symbol name to value text) at which every
-//! result is evaluated exactly, a fingerprint to compare with Mathematica's
-//! answer when the result is too long to compare whole. Prints one JSON
+//! (`expressions`, `variables`, `matrix` and `right_side` rows, `order`,
+//! `at`, `up_to`, and `to`) and how many measured `repeats` to run after
+//! one unmeasured warm-up. `functions` declares undefined complex-valued
+//! functions before parsing; `expand_inputs` expands the inputs in setup.
+//! An optional `point` (symbol name to value text) evaluates every result
+//! exactly to make a fingerprint for comparison when the full result is too
+//! long. Prints one JSON
 //! object: instructions and wall nanoseconds per repeat, the result in code
 //! form (unless `"print": false`), and the fingerprint.
 
@@ -18,6 +20,9 @@ use std::cell::RefCell;
 use serde_json::{Value, json};
 use verin::*;
 use verin_benchmarks::session::{self, Session};
+
+#[path = "sweep/integer_point.rs"]
+mod integer_point;
 
 thread_local! {
     static REQUEST: RefCell<Value> = const { RefCell::new(Value::Null) };
@@ -70,11 +75,11 @@ fn code(ctx: &Ctx<'_>, e: Expr) -> Result<String, Error> {
     )
 }
 
-fn matrix(ctx: &Ctx<'_>, request: &Value) -> Result<Expr, Error> {
+fn matrix(ctx: &Ctx<'_>, request: &Value, key: &str) -> Result<Expr, Error> {
     let rows = request
-        .get("matrix")
+        .get(key)
         .and_then(Value::as_array)
-        .ok_or_else(|| invalid("the request needs matrix rows"))?;
+        .ok_or_else(|| invalid(format!("the request needs {key} rows")))?;
     let mut built = Vec::with_capacity(rows.len());
     for row in rows {
         let entries = row
@@ -132,6 +137,19 @@ fn small_calls(session: &Session<'_, '_>, count: usize, cancel: bool) -> Result<
 fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
     let ctx = session.ctx();
     let operation = field(request, "operation")?;
+    let functions = texts(request, "functions");
+    if !functions.is_empty() {
+        let domain = parse(ctx, "Functions(Complexes, ())")?;
+        for name in functions {
+            ctx.symbol(
+                &name,
+                SymbolOptions {
+                    domain: Some(domain),
+                    ..Default::default()
+                },
+            )?;
+        }
+    }
     let expressions = texts(request, "expressions")
         .iter()
         .map(|source| parse(ctx, source))
@@ -197,11 +215,11 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
             session.measure(|| ctx.groebner_basis(&expressions, &variables, options))
         }
         "determinant" => {
-            let m = matrix(ctx, request)?;
+            let m = matrix(ctx, request, "matrix")?;
             session.measure(|| one(ctx.determinant(m, DeterminantOptions::default())?))
         }
         "inverse" => {
-            let m = matrix(ctx, request)?;
+            let m = matrix(ctx, request, "matrix")?;
             session.measure(|| one(ctx.inverse(m, InverseOptions::default())?))
         }
         "simplify" => {
@@ -226,6 +244,38 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
                 ..Default::default()
             };
             session.measure(|| one(ctx.simplify(e, options)?))
+        }
+        "linear_solve" => {
+            let m = matrix(ctx, request, "matrix")?;
+            let rhs = matrix(ctx, request, "right_side")?;
+            session.measure(|| one(ctx.linear_solve(m, rhs, LinearSolveOptions::default())?))
+        }
+        "matrix_rank" => {
+            let m = matrix(ctx, request, "matrix")?;
+            let rank = session.measure(|| ctx.rank(m, RankOptions::default()))?;
+            Ok(vec![ctx.integer(rank)?])
+        }
+        "null_space" => {
+            let m = matrix(ctx, request, "matrix")?;
+            session.measure(|| ctx.null_space(m, NullSpaceOptions::default()))
+        }
+        "characteristic_polynomial" | "matrix_spectrum" => {
+            let m = matrix(ctx, request, "matrix")?;
+            let x = variable()?;
+            let spectrum = operation == "matrix_spectrum";
+            session.measure(|| {
+                let p = ctx.characteristic_polynomial(
+                    m,
+                    x,
+                    CharacteristicPolynomialOptions::default(),
+                )?;
+                let p = ctx.force(p)?;
+                if spectrum {
+                    ctx.all_roots(p, x, AllRootsOptions::default())
+                } else {
+                    Ok(vec![p])
+                }
+            })
         }
         "integrate" => {
             let (e, x) = (first()?, variable()?);
@@ -287,6 +337,14 @@ fn fingerprint(ctx: &Ctx<'_>, request: &Value, results: &[Expr]) -> Result<Optio
     for (name, value) in point {
         let symbol = ctx.symbol(name, SymbolOptions::default())?;
         replacements.push((symbol, parse(ctx, value.as_str().unwrap_or("0"))?));
+    }
+    if matches!(
+        request["operation"].as_str(),
+        Some("expand" | "multiply_expand")
+    ) && let [result] = results
+        && let Some(value) = integer_point::evaluate(ctx, *result, &replacements)?
+    {
+        return Ok(Some(code(ctx, ctx.integer(value)?)?));
     }
     let mut values = Vec::with_capacity(results.len());
     for &result in results {

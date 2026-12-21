@@ -8,6 +8,10 @@
 use verin_execution::{Run, map_in_order};
 use verin_kernel::{Error, Integer, Rational};
 
+pub(crate) mod characteristic;
+pub(crate) mod modular_reduction;
+mod small_solution;
+
 /// A dense matrix of rationals, row-major.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RationalMatrix {
@@ -277,6 +281,21 @@ pub fn solve_multimodular(
     run.check()?;
     let (size, width) = (matrix.rows, right.columns);
     let integers = integer_rows(matrix, Some(right), run)?;
+    if size >= small_solution::MIN_SIZE
+        && width <= 8
+        && let Some(image) = small_solution::Image::new(&integers, size, size, size + width, run)?
+        && image.pivots.len() == size
+        && let Some(coordinates) =
+            image.coordinates(&(size..size + width).collect::<Vec<_>>(), run)?
+    {
+        let mut result = RationalMatrix::zeros(size, width);
+        for (column, ratios) in coordinates.into_iter().enumerate() {
+            for (row, ratio) in ratios.into_iter().enumerate() {
+                result.set(row, column, ratio.rational(run)?);
+            }
+        }
+        return Ok(Some(result));
+    }
     let Some((numerators, determinant)) = super::multimodular::solve(size, width, &integers, run)?
     else {
         return Ok(None);
@@ -310,6 +329,21 @@ pub fn solve_multimodular(
 pub fn rank_multimodular(matrix: &RationalMatrix, run: &Run) -> Result<usize, Error> {
     run.check()?;
     let integers = integer_rows(matrix, None, run)?;
+    if matrix.rows.min(matrix.columns) >= small_solution::MIN_SIZE
+        && let Some(image) =
+            small_solution::Image::new(&integers, matrix.rows, matrix.columns, matrix.columns, run)?
+    {
+        let rank = image.pivots.len();
+        if rank == matrix.rows.min(matrix.columns) {
+            return Ok(rank);
+        }
+        let free: Vec<_> = (0..matrix.columns)
+            .filter(|j| image.pivots.binary_search(j).is_err())
+            .collect();
+        if image.coordinates(&free, run)?.is_some() {
+            return Ok(rank);
+        }
+    }
     super::multimodular::rank(matrix.rows, matrix.columns, &integers, run)
 }
 

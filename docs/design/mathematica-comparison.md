@@ -93,6 +93,15 @@ the workload notes. The two data-backed Jacobians require the same local
 `VERIN_SYMPY_BENCHMARKS` checkout on both sides; no inputs are copied into
 the repository.
 
+The exact dense sweeps also compare solve, rank, null space, eigenvalues,
+and characteristic polynomials at increasing sizes. A null-space basis
+need not match entry by entry: both answers must have the known dimension,
+be independent, and be annihilated by the input. The spectral inputs are
+dense rational matrices made by conjugating a diagonal matrix by a rational
+Householder reflection. This gives an independent exact spectrum. Verin’s
+eigenvalue timing includes forming the characteristic polynomial and finding
+all its roots; the characteristic-polynomial timing is reported separately.
+
 **Checked answers.** No answer is timed as a win unless it agrees
 (`just/mathematica_checks.py`): polynomials and matrices are evaluated exactly
 at the same random rational point on both sides (Verin in its own process),
