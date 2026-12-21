@@ -146,7 +146,11 @@ def environment(jobs: int) -> dict[str, str]:
     lean/lakefile.lean), Lean in elan's directory; both are added if present."""
     extra = [ROOT.parent.parent / "tools" / "bin", Path.home() / ".elan" / "bin"]
     path = [str(p) for p in extra if p.is_dir()] + [os.environ.get("PATH", "")]
-    return artifact_cache({**os.environ, "PATH": os.pathsep.join(path), "CARGO_BUILD_JOBS": str(jobs)})
+    env = {**os.environ, "PATH": os.pathsep.join(path), "CARGO_BUILD_JOBS": str(jobs)}
+    # Rust performance baselines use an unstamped storage library. The Python
+    # step stamps its own cdylib, keeping the shared storage artifact unchanged.
+    env.pop("VERIN_SOURCE_STAMP", None)
+    return artifact_cache(env)
 
 
 def steps(
@@ -190,7 +194,7 @@ def steps(
                     "--", "program::", "header::", "--ignored", "--test-threads", "1"], ROOT),
         # Documentation examples (the test runner builds test targets only).
         ("doc-tests", ["cargo", "test", "-q", "--doc", "--workspace"], ROOT),
-        ("test-python", [*uv, "just/python.py", "test"], ROOT),
+        ("test-python", [*uv, "just/python.py", "test-gate"], ROOT),
         ("oracle-build", ["cargo", "build", "-q", "--bin", "verin-oracle"], ROOT),
         ("angreal", [sys.executable, "just/angreal.py", str(target_directory() / "debug")], ROOT),
     ]

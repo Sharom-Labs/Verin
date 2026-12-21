@@ -4,7 +4,8 @@
 """Prints the source stamp: a hash of every tracked or new (not ignored)
 file that can change the engine's results.
 
-Builds that keep a disk cache compile it in (`VERIN_SOURCE_STAMP`), so
+Builds that keep a disk cache compile it in (`VERIN_PYTHON_SOURCE_STAMP`
+in the Python extension, or `VERIN_SOURCE_STAMP` in the Rust library), so
 identical sources share cached results and any edit starts afresh. See
 `crates/storage/src/identity.rs`.
 """
