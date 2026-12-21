@@ -16,6 +16,7 @@ from pathlib import Path
 import mathematica_kernel as kernel
 import mathematica_verin as verin
 from machine_lock import machine_lock
+from mathematica_simplify_ladders import FAMILIES, ladder_cases
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "benchmarks/mathematica/simplify.json"
@@ -272,6 +273,13 @@ def main():
     parser.add_argument("--sweep", type=Path, help="previously built sweep executable")
     parser.add_argument("--revision", help="source revision of a previously built --sweep")
     parser.add_argument("--only", action="append", default=[], help="select case IDs by substring")
+    parser.add_argument("--ladder", action="append", choices=FAMILIES, default=[],
+                        help="generate a size ladder instead of using the fixed corpus; repeatable")
+    parser.add_argument("--strategy", action="append", choices=PAIRS, default=[],
+                        help="select passes or search; the default compares both")
+    parser.add_argument("--size", action="append", type=int, default=[],
+                        help="generator width per ladder rung; repeatable")
+    parser.add_argument("--budget-ms", type=int, help="override the search budget on both engines")
     parser.add_argument("--load", type=float, default=8)
     parser.add_argument("--repeats", type=int, default=9)
     parser.add_argument("--rounds", type=int, default=3)
@@ -290,10 +298,21 @@ def main():
         parser.error("--rounds and --repeats must be positive")
     fixture_bytes = FIXTURE.read_bytes()
     fixture = json.loads(fixture_bytes)
-    cases = [c for c in fixture["cases"] if not args.only or any(s in c["id"] for s in args.only)]
+    if (args.size and not args.ladder) or any(s < 1 for s in args.size):
+        parser.error("--size requires --ladder and must be positive")
+    generated = list(ladder_cases(args.ladder, args.size)) if args.ladder else fixture["cases"]
+    cases = [c for c in generated if not args.only or any(s in c["id"] for s in args.only)]
     if not cases:
         parser.error("no matching cases")
-    budget = fixture["full_simplify_budget_ms"]
+    budget = fixture["full_simplify_budget_ms"] if args.budget_ms is None else args.budget_ms
+    if budget <= 0:
+        parser.error("the search budget must be positive")
+    if args.ladder:
+        # The generated source, references and probe points are the fixture
+        # contract, including when the same revision is benchmarked later.
+        fixture_bytes = json.dumps(generated, sort_keys=True).encode()
+    pairs = {strategy: function for strategy, function in PAIRS.items()
+             if not args.strategy or strategy in args.strategy}
     with kernel.Session() as session:
         with kernel.measurement(args.load):
             info = session.run(CHECK + 'verinEmit[<|"version" -> $Version|>];', 30)[0]
@@ -303,9 +322,9 @@ def main():
                         sympy_revision=fixture["sympy_revision"],
                         fixture_sha256=hashlib.sha256(fixture_bytes).hexdigest(),
                         requested_rows=[(case["id"], f"{strategy}/{function}") for case in cases
-                                        for strategy, function in PAIRS.items()])
+                                        for strategy, function in pairs.items()])
         for i, case in enumerate(cases):
-            for j, (strategy, function) in enumerate(PAIRS.items()):
+            for j, (strategy, function) in enumerate(pairs.items()):
                 request = dict(operation="simplify", expressions=[case["expression"]],
                                strategy=strategy, repeats=args.repeats,
                                functions=case.get("functions", []))
@@ -337,6 +356,8 @@ def main():
                            verin=rust_runs[0] | {"wall_nanoseconds": [s for v in rust_runs for s in v.get("wall_nanoseconds", [])]},
                            mathematica=math_runs[0] | {"samples": [s for m in math_runs for s in m.get("samples", [])]},
                            rounds=[dict(verin=v, mathematica=m) for v, m in zip(rust_runs, math_runs)])
+                if "family" in case:
+                    row.update(family=case["family"], size=case["size"])
                 print(summary(row), flush=True)
                 try:
                     save(args.output, metadata, row)

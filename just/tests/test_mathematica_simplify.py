@@ -3,12 +3,14 @@
 import json
 import sys
 import unittest
+from math import cos, sin, sqrt
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mathematica_simplify import MissingProbeVariable, check, rankings, save
+from mathematica_simplify_ladders import ladder_cases
 
 
 def case(name, verin_leaves, verin_ms, *, status="value-equal", hole=False):
@@ -71,3 +73,11 @@ class SimplifyRankingsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "different comparison settings"):
                 save(output, dict(second, commit="other-revision"), b)
             self.assertEqual(json.loads(output.read_text(encoding="utf-8")), result)
+
+
+class SimplifyLadderTests(unittest.TestCase):
+    def test_generated_rungs_have_the_independent_reference_values(self):
+        scope = {"__builtins__": {}, "sqrt": sqrt, "sin": sin, "cos": cos, "x": 0.28}
+        for case in ladder_cases(["surd-square", "shifted-double-angles"], [1, 3, 7]):
+            with self.subTest(rung=case["id"]):
+                self.assertAlmostEqual(eval(case["expression"], scope), eval(case["reference"], scope))
