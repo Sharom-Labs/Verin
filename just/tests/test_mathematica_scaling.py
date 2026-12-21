@@ -41,6 +41,12 @@ class Scaling(unittest.TestCase):
     def test_new_size_from_a_mathematica_bracket_respects_stride(self):
         n, reason = target([point(12, 0.25), point(36, 2.25)], [12, 36, 54])
         self.assertEqual((n, reason), (24, 'interpolate'))
+        self.assertEqual(target([point(4, 0.25), point(10, 2.25)], [4, 10]),
+                         (8, 'interpolate'))
+
+    def test_pairs_a_stored_smaller_observation_when_the_slope_is_missing(self):
+        rows = [point(10, .04, .03), point(20, .29), point(30, .96, .65)]
+        self.assertEqual(next_action(rows, [10, 20, 30]), (20, 'reuse Mathematica timing for slope'))
 
     def test_capped_probe_is_not_used_as_a_timing_or_retried(self):
         capped = {'n': 144, 'mathematica_error': 'kernel timeout'}

@@ -48,15 +48,28 @@ class Budget:
 
 def next_action(rows, ladder):
     n = nearest(rows)
-    if n is not None and NEAR[0] <= mathematica_points(rows)[n] <= NEAR[1]:
+    points = mathematica_points(rows)
+    near = n is not None and NEAR[0] <= points[n] <= NEAR[1]
+    if near:
         row = next(r for r in rows if r['n'] == n)
-        if row.get('check') is True or row.get('scaling_verin_timeout'):
-            return None, 'reused stored result'
-        return n, 'reuse Mathematica timing'
-    return target(rows, ladder)
+        if not (row.get('check') is True or row.get('scaling_verin_timeout')
+                or row.get('scaling_target')):
+            return n, 'reuse Mathematica timing'
+        stop = 'reused stored result' if row.get('check') is True else (
+            'near 1 s; Verin timed out' if row.get('scaling_verin_timeout') else 'near 1 s; Verin unverified')
+    else:
+        probe, stop = target(rows, ladder)
+        if probe is not None:
+            return probe, stop
+    if n is not None and len(samples(rows, 'seconds')) < 3:
+        unused = [r['n'] for r in rows if r['n'] != n and r['n'] in points and points[r['n']] <= CALL_LIMIT
+                  and not (r.get('verin') or r.get('verin_error') or r.get('scaling_target'))]
+        if unused:
+            return min(unused, key=lambda size: (size > n, abs(size - n))), 'reuse Mathematica timing for slope'
+    return None, stop
 
 
-def measure(n, item, stored, session, budget, *, side_summary, need_pair=False, executable=None):
+def measure(n, item, stored, session, budget, *, side_summary, need_pair=False, executable=None, fit_only=False):
     """Probe Mathematica before deciding whether a Verin run is needed."""
     def exchange(code):
         with budget.sample() as deadline:
@@ -85,7 +98,8 @@ def measure(n, item, stored, session, budget, *, side_summary, need_pair=False, 
             row['scaling_target'] = True
     else:
         row['mathematica'] = stored['mathematica']
-        row['scaling_target'] = True
+        if not fit_only:
+            row['scaling_target'] = True
         row['mathematica_run'] = stored.get('mathematica_run') or stored.get('run')
 
     with budget.sample() as deadline:
@@ -188,12 +202,12 @@ def run(options, *, load_store, store_point, save_pass, run_record, side_summary
                 old = next((r for r in family if r['n'] == n), None)
                 item = make(n)
                 need_pair = n == sizes[-1] or len(samples(family, 'seconds')) < 3
-                row = measure(n, item, old, session, clock, side_summary=side_summary, need_pair=need_pair, executable=options.executable)
+                row = measure(n, item, old, session, clock, side_summary=side_summary, need_pair=need_pair,
+                              executable=options.executable, fit_only=reason.endswith('for slope'))
                 store_point(name, title, row, run_key, record)
                 family = [r for r in family if r['n'] != n] + [row]
                 status[name] = f'probe at {n}'
                 print(f'{name}[{n}] ({reason}, {clock.used:.1f}/{clock.limit:g} s): {json.dumps(row)}', flush=True)
-                math = row.get('mathematica', {}).get('seconds')
                 capped = row.get('mathematica_timeout') or row.get('mathematica_error') == 'kernel timeout'
                 if capped and clock.left > 0 and next_action(family, sizes)[0] is not None:
                     checkpoint()
@@ -201,12 +215,6 @@ def run(options, *, load_store, store_point, save_pass, run_record, side_summary
                 if capped or row.get('mathematica_error'):
                     status[name] = ('budget reached during probe' if clock.left <= 0
                                     else 'Mathematica probe did not complete')
-                    break
-                if old is not None or (math is not None and math >= NEAR[0]):
-                    status[name] = ('near 1 s' if math is not None and NEAR[0] <= math <= NEAR[1]
-                                    else 'Mathematica passed 1 s between rungs')
-                    if not row.get('check'):
-                        status[name] += '; Verin timed out' if row.get('scaling_verin_timeout') else '; Verin unverified'
                     break
                 checkpoint()
         checkpoint()

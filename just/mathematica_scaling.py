@@ -85,10 +85,8 @@ def target(rows, ladder):
     tried = {r["n"] for r in rows}
     step = gcd(*ladder)
     candidates = [n for n in ladder if n not in tried]
-    if not candidates:
-        return None, "size ladder exhausted"
     if not points:
-        return candidates[0], "seed"
+        return (candidates[0], "seed") if candidates else (None, "size ladder exhausted")
     below = [n for n in points if points[n] < 1]
     above = [n for n in points if points[n] >= 1]
     if above:
@@ -177,8 +175,7 @@ def report(store):
            "| Family | Size near 1 s | Verin s | Mathematica s | Metric | Fitted sizes | Verin slope | Mathematica slope | Crossover size | Risk |",
            "|---|---:|---:|---:|---|---|---:|---:|---:|---|"]
     for _, name, time, instructions, rows in sorted(analyses):
-        selected = [r for r in rows if r.get("scaling_target")]
-        n = nearest(selected or rows)
+        n = nearest(rows)
         row = next((r for r in rows if r["n"] == n), {})
         m = row.get("mathematica", {}).get("seconds")
         v = row.get("verin", {}).get("seconds") if row.get("check") is True else None
