@@ -5,6 +5,8 @@
 
 use std::collections::{BTreeSet, HashMap};
 
+mod wide;
+
 use verin_arithmetic::{Integer, Rational};
 use verin_execution::Run;
 
@@ -17,16 +19,25 @@ use super::sparse::Sparse;
 
 // Bound the dense linear algebra and the temporary normal-form table, not the
 // size or shape of the input. Larger quotients use direct Buchberger.
-const DIMENSION_LIMIT: usize = 64;
+pub(super) const DIMENSION_LIMIT: usize = 64;
 const NORMAL_FORM_LIMIT: usize = 8192;
 const DEPTH_LIMIT: usize = 256;
 
 pub(super) type Basis = Vec<Sparse<Integer>>;
-pub(super) type Row = Vec<Rational>;
+type Row = Vec<Rational>;
 
 pub(super) fn lex_basis(
     source: &[Element<Integer>],
     width: usize,
+    run: &Run,
+) -> Result<Option<Basis>, PolynomialError> {
+    lex_basis_bounded(source, width, DIMENSION_LIMIT, run)
+}
+
+pub(super) fn lex_basis_bounded(
+    source: &[Element<Integer>],
+    width: usize,
+    dimension_limit: usize,
     run: &Run,
 ) -> Result<Option<Basis>, PolynomialError> {
     if source.len() == 1 && source[0].polynomial.is_constant() {
@@ -52,7 +63,7 @@ pub(super) fn lex_basis(
                 .any(|g| super::sparse::divides(g.polynomial.leading(), &next))
                 && !positions.contains_key(&next)
             {
-                if staircase.len() == DIMENSION_LIMIT {
+                if staircase.len() == dimension_limit {
                     return Ok(None);
                 }
                 positions.insert(next.clone(), staircase.len());
@@ -61,27 +72,8 @@ pub(super) fn lex_basis(
         }
         index += 1;
     }
-    let mut rules = Vec::with_capacity(source.len());
-    for g in source {
-        // Preserve the source order even when the variable permutation has
-        // already been undone on the exponents.
-        let g = &g.polynomial;
-        let mut rule = Sparse::with_capacity(width, g.len());
-        for i in 0..g.len() {
-            rule.push(
-                g.row(i),
-                Rational::new(g.coefficients[i].clone(), g.coefficients[0].clone(), run)?,
-            );
-        }
-        rules.push(rule);
-    }
     let dimension = positions.len();
-    let mut forms = NormalForms {
-        rules,
-        positions,
-        cache: HashMap::new(),
-        run,
-    };
+    let mut forms = NormalForms::new(source, positions, width, run)?;
 
     if let Some(result) = super::shape::basis(&mut forms, &staircase, width, run)? {
         return Ok(Some(result));
@@ -102,10 +94,9 @@ pub(super) fn lex_basis(
         {
             continue;
         }
-        let Some(image) = forms.of(&unit, 0)? else {
+        let Some((mut row, scale)) = forms.integral(&unit)? else {
             return Ok(None);
         };
-        let (mut row, scale) = integral_row(&image, run)?;
         let mut combination = vec![Integer::ZERO; standard.len() + 1];
         combination[standard.len()] = scale;
         for pivot in &pivots {
@@ -177,10 +168,7 @@ struct Pivot {
     combination: Vec<Integer>,
 }
 
-pub(super) fn integral_row(
-    row: &Row,
-    run: &Run,
-) -> Result<(Vec<Integer>, Integer), PolynomialError> {
+fn integral_row(row: &Row, run: &Run) -> Result<(Vec<Integer>, Integer), PolynomialError> {
     let ring = Integers { run };
     let mut denominator = Integer::ONE;
     for x in row {
@@ -237,15 +225,71 @@ fn subtract_multiple(
     Ok(())
 }
 
-pub(super) struct NormalForms<'a> {
+pub(super) struct NormalForms<'a>(FormKind<'a>);
+
+enum FormKind<'a> {
+    Small(SmallForms<'a>),
+    Wide(wide::Forms<'a>),
+}
+
+impl<'a> NormalForms<'a> {
+    fn new(
+        source: &'a [Element<Integer>],
+        positions: HashMap<Vec<u32>, usize>,
+        width: usize,
+        run: &'a Run,
+    ) -> Result<Self, PolynomialError> {
+        if positions.len() > DIMENSION_LIMIT {
+            return Ok(Self(FormKind::Wide(wide::Forms::new(
+                source, positions, run,
+            ))));
+        }
+        let mut rules = Vec::with_capacity(source.len());
+        for g in source {
+            // Preserve the source order even when the variable permutation has
+            // already been undone on the exponents.
+            let g = &g.polynomial;
+            let mut rule = Sparse::with_capacity(width, g.len());
+            for i in 0..g.len() {
+                rule.push(
+                    g.row(i),
+                    Rational::new(g.coefficients[i].clone(), g.coefficients[0].clone(), run)?,
+                );
+            }
+            rules.push(rule);
+        }
+
+        Ok(Self(FormKind::Small(SmallForms {
+            rules,
+            positions,
+            cache: HashMap::new(),
+            run,
+        })))
+    }
+
+    pub(super) fn integral(
+        &mut self,
+        key: &[u32],
+    ) -> Result<Option<(Vec<Integer>, Integer)>, PolynomialError> {
+        match &mut self.0 {
+            FormKind::Small(forms) => forms
+                .of(key, 0)?
+                .map(|row| integral_row(&row, forms.run))
+                .transpose(),
+            FormKind::Wide(forms) => forms.integral(key),
+        }
+    }
+}
+
+struct SmallForms<'a> {
     rules: Vec<Sparse<Rational>>,
     positions: HashMap<Vec<u32>, usize>,
     cache: HashMap<Vec<u32>, Row>,
     run: &'a Run,
 }
 
-impl NormalForms<'_> {
-    pub(super) fn of(&mut self, key: &[u32], depth: usize) -> Result<Option<Row>, PolynomialError> {
+impl SmallForms<'_> {
+    fn of(&mut self, key: &[u32], depth: usize) -> Result<Option<Row>, PolynomialError> {
         if let Some(&at) = self.positions.get(key) {
             let mut v = vec![Rational::ZERO; self.positions.len()];
             v[at] = Rational::ONE;

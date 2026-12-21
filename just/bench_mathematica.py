@@ -343,6 +343,8 @@ def main() -> None:
     scaling.add_argument("--only", action="append", default=[], help="sweep family names containing this")
     scaling.add_argument("--load", type=float, default=8.0, help="wait above this one-minute load")
     scaling.add_argument("--no-wait", action="store_true", help="ignore load (still wait for gates)")
+    scaling.add_argument("--allow-gates", action="store_true",
+                         help="allow measurements during gates but keep the per-sample lock")
     scaling.add_argument("--resume", action="store_true", help="continue with the remaining budget from the latest pass")
     build_source = scaling.add_mutually_exclusive_group()
     build_source.add_argument("--prebuilt", action="store_true", help="use the existing release sweep example from this revision")

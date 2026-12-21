@@ -51,7 +51,10 @@ pub(crate) fn root_parts(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<RootParts,
     })
 }
 
-fn read_arguments(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<(IntegerPolynomial, usize), Error> {
+pub(crate) fn read_arguments(
+    ctx: &Ctx<'_>,
+    arguments: &[Expr],
+) -> Result<(IntegerPolynomial, usize), Error> {
     let [lambda, index] = arguments else {
         return Err(invalid("root", "root takes a polynomial and an index"));
     };
@@ -83,18 +86,22 @@ fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Err
     let ctx = construction.ctx();
     let arguments = construction.arguments();
     let (polynomial, index) = read_arguments(ctx, arguments)?;
-    let factorization = polynomial.factor(ctx.run()).map_err(polynomial_error)?;
-    let irreducible = factorization.factors.len() == 1
-        && factorization.factors[0].1 == 1
-        && factorization.factors[0].0 == polynomial;
-    if !irreducible {
-        let ordered = order::ordered_roots(ctx, &factorization.factors)?;
-        let chosen = &ordered.roots[index];
-        let factor = &factorization.factors[chosen.factor].0;
-        return Ok(RuleOutcome::Rebuild(vec![
-            lambda_of(ctx, factor)?,
-            ctx.integer(Integer::from_i64(chosen.index as i64))?,
-        ]));
+    if !cache::is_known_irreducible(&polynomial) {
+        let factorization = polynomial.factor(ctx.run()).map_err(polynomial_error)?;
+        let irreducible = factorization.factors.len() == 1
+            && factorization.factors[0].1 == 1
+            && factorization.factors[0].0 == polynomial;
+        if !irreducible {
+            let ordered = order::ordered_roots(ctx, &factorization.factors)?;
+            let chosen = &ordered.roots[index];
+            let factor = &factorization.factors[chosen.factor].0;
+            cache::remember_irreducible(factor);
+            return Ok(RuleOutcome::Rebuild(vec![
+                lambda_of(ctx, factor)?,
+                ctx.integer(Integer::from_i64(chosen.index as i64))?,
+            ]));
+        }
+        cache::remember_irreducible(&polynomial);
     }
     if let Some(value) = radicals::fold(ctx, &polynomial, index)? {
         return Ok(RuleOutcome::Replace(value));

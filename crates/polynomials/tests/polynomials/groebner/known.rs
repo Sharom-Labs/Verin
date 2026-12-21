@@ -378,10 +378,27 @@ fn mixed_bivariate_constraints_give_the_basis_in_the_requested_order() {
 #[ignore = "slow: exact graded basis with substantial intermediate coefficient growth"]
 fn cyclic_six_finishes_and_agrees_with_the_prime_field_basis() {
     use std::time::Duration;
+
+    let inputs = cyclic_six(REVERSE);
+    let exact = MultivariateIntegerPolynomial::groebner_basis(
+        &inputs,
+        &run().within(Duration::from_secs(60)),
+    )
+    .unwrap();
+    assert_eq!(exact.len(), 45);
+    // Independent field reductions start from the original ideal and from
+    // the lifted result. At this good prime their reduced bases must agree.
+    let prime = modulus(2_147_483_647);
+    let image =
+        |polys| MultivariateIntegerPolynomial::groebner_basis_modulo(polys, prime, &run()).unwrap();
+    assert_eq!(image(&exact), image(&inputs));
+}
+
+fn cyclic_six(order: MonomialOrder) -> Vec<MultivariateIntegerPolynomial> {
     use verin_polynomials::Monomial;
 
     const N: usize = 6;
-    let inputs: Vec<_> = (1..=N)
+    (1..=N)
         .map(|degree| {
             let terms = if degree == N {
                 vec![
@@ -399,19 +416,131 @@ fn cyclic_six_finishes_and_agrees_with_the_prime_field_basis() {
                     })
                     .collect()
             };
-            MultivariateIntegerPolynomial::new(N, REVERSE, terms).unwrap()
+            MultivariateIntegerPolynomial::new(N, order, terms).unwrap()
         })
-        .collect();
+        .collect()
+}
+
+#[test]
+#[ignore = "slow: exact lexicographic elimination of a six-variable cyclic ideal"]
+fn cyclic_six_lexicographic_preserves_the_ideal() {
+    let inputs = cyclic_six(LEX);
     let exact = MultivariateIntegerPolynomial::groebner_basis(
         &inputs,
-        &run().within(Duration::from_secs(60)),
+        &run().within(std::time::Duration::from_secs(60)),
     )
     .unwrap();
-    assert_eq!(exact.len(), 45);
-    // Independent field reductions start from the original ideal and from
-    // the lifted result. At this good prime their reduced bases must agree.
-    let prime = modulus(2_147_483_647);
-    let image =
-        |polys| MultivariateIntegerPolynomial::groebner_basis_modulo(polys, prime, &run()).unwrap();
-    assert_eq!(image(&exact), image(&inputs));
+    assert_eq!(exact.len(), 17);
+    assert_same_ideal(&inputs, &exact);
+}
+
+#[test]
+#[ignore = "slow: exact elimination of a polynomial plane curve"]
+fn polynomial_graph_lexicographic_elimination_preserves_the_ideal() {
+    // Both a modest-degree graph and a dense graph must return the entire
+    // elimination ideal, not just a polynomial vanishing on the curve.
+    for generators in [["x^6+x-y", "x^5+x^2-z"], ["x^12+x-y", "x^11+x^2-z"]] {
+        let inputs = parse_all(LEX, 3, &generators);
+        let exact = MultivariateIntegerPolynomial::groebner_basis(
+            &inputs,
+            &run().within(std::time::Duration::from_secs(10)),
+        )
+        .unwrap();
+        assert!(
+            exact
+                .iter()
+                .any(|p| p.terms().iter().all(|(m, _)| m.exponents()[0] == 0))
+        );
+        let run = run().within(std::time::Duration::from_secs(60));
+        assert_contained_in_graded_ideal(&inputs, &exact, &run);
+        for f in inputs {
+            assert!(has_zero_fraction_free_remainder(f, &exact, &run));
+        }
+    }
+}
+
+fn assert_same_ideal(
+    inputs: &[MultivariateIntegerPolynomial],
+    lex: &[MultivariateIntegerPolynomial],
+) {
+    let run = run().within(std::time::Duration::from_secs(60));
+    assert_contained_in_graded_ideal(inputs, lex, &run);
+    let lex: Vec<_> = lex.iter().map(to_rational).collect();
+    for f in inputs {
+        let (_, remainder) = to_rational(f).reduce(&lex, &run).unwrap();
+        assert!(remainder.is_zero());
+    }
+}
+
+/// Reduce by an independently computed graded basis of the original ideal.
+fn assert_contained_in_graded_ideal(
+    inputs: &[MultivariateIntegerPolynomial],
+    lex: &[MultivariateIntegerPolynomial],
+    run: &verin_execution::Run,
+) {
+    let graded_inputs: Vec<_> = inputs.iter().map(|f| f.with_order(REVERSE)).collect();
+    let graded = MultivariateIntegerPolynomial::groebner_basis(&graded_inputs, run).unwrap();
+    let graded: Vec<_> = graded.iter().map(to_rational).collect();
+    for f in lex {
+        let (_, remainder) = to_rational(&f.with_order(REVERSE))
+            .divide_by_list(&graded, run)
+            .unwrap();
+        assert!(remainder.is_zero());
+    }
+}
+
+/// Cancel entire integer rows up to nonzero scalar multiples. This gives
+/// the same zero test over Q without normalizing a fraction at every term.
+fn has_zero_fraction_free_remainder(
+    mut f: MultivariateIntegerPolynomial,
+    basis: &[MultivariateIntegerPolynomial],
+    run: &verin_execution::Run,
+) -> bool {
+    use verin_arithmetic::Integer;
+    use verin_polynomials::Monomial;
+
+    let one = Monomial::new(vec![0; f.variable_count()]);
+    let mut steps = 0usize;
+    while let Some((m, c)) = f.terms().first() {
+        let Some((g, power, scale)) = basis
+            .iter()
+            .filter_map(|g| {
+                let (lm, lc) = g.terms().first()?;
+                Some((g, m.divide(lm)?, lc))
+            })
+            .min_by_key(|(g, _, lc)| (lc.bit_length(), g.terms().len()))
+        else {
+            return false;
+        };
+        let common = c.gcd(scale, run).unwrap();
+        let left = scale.divide_floor(&common, run).unwrap().0;
+        let right = c.divide_floor(&common, run).unwrap().0;
+        f = f
+            .multiply_by_term(&one, &left, run)
+            .unwrap()
+            .subtract(&g.multiply_by_term(&power, &right, run).unwrap())
+            .unwrap();
+        steps += 1;
+        if steps.is_multiple_of(8) && !f.is_zero() {
+            let mut content = Integer::ZERO;
+            for (_, c) in f.terms() {
+                content = content.gcd(c, run).unwrap();
+                if content == Integer::ONE {
+                    break;
+                }
+            }
+            if content != Integer::ONE {
+                f = MultivariateIntegerPolynomial::new(
+                    f.variable_count(),
+                    f.order(),
+                    f.terms()
+                        .iter()
+                        .map(|(m, c)| (m.clone(), c.divide_floor(&content, run).unwrap().0))
+                        .collect(),
+                )
+                .unwrap();
+            }
+        }
+    }
+    true
 }

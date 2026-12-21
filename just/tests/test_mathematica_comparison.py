@@ -1,6 +1,7 @@
 """The offline report never labels an unchecked CAS result as a speed win."""
 
 import sys
+import time
 import unittest
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -22,10 +23,14 @@ from mathematica_workload_run import _printed_tex, check_code
 class ComparisonTests(unittest.TestCase):
     def test_kernel_exit_during_initialization_is_not_a_python_error(self):
         command = [sys.executable, '-c', 'import sys; sys.exit("startup failure")']
-        with (patch('mathematica_kernel.kernel_command', return_value=command),
-              Session() as session):
-            result = session.run('1 + 1', 1, deadline=float('inf'))
-        self.assertEqual(result, [{'error': 'kernel exited', 'status': 1, 'diagnostic': 'startup failure'}])
+        for bounded, expected in [(False, 'kernel exited'), (True, 'kernel startup: kernel exited')]:
+            with (self.subTest(bounded=bounded),
+                  patch('mathematica_kernel.kernel_command', return_value=command),
+                  patch('mathematica_kernel.wait_until_quiet'),
+                  Session() as session):
+                deadline = time.monotonic() + 5 if bounded else None
+                result = session.run('1 + 1', 1, deadline=deadline)
+            self.assertEqual(result, [{'error': expected, 'status': 1, 'diagnostic': 'startup failure'}])
 
     def test_dense_workload_inputs_preserve_signed_convolution(self):
         rng = Random(88)
