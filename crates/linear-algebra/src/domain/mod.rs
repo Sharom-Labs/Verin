@@ -103,14 +103,6 @@ fn read_entries<'c, 'r>(
     ctx: &'c Ctx<'r>,
     entries: &[Expr],
 ) -> Result<Option<ReadEntries<'c, 'r>>, Error> {
-    read_entries_with(ctx, entries, |reader, entry| reader.read(entry))
-}
-
-fn read_entries_with<'c, 'r>(
-    ctx: &'c Ctx<'r>,
-    entries: &[Expr],
-    read: impl Fn(&mut Reader<'c, 'r>, Expr) -> Result<Option<Terms>, Error>,
-) -> Result<Option<ReadEntries<'c, 'r>>, Error> {
     let mut reader = Reader {
         ctx,
         variables: Vec::new(),
@@ -118,7 +110,7 @@ fn read_entries_with<'c, 'r>(
     };
     let mut terms = Vec::with_capacity(entries.len());
     for &entry in entries {
-        match read(&mut reader, entry)? {
+        match reader.read_entry(entry)? {
             Some(read) => terms.push(read),
             None => return Ok(None),
         }
@@ -226,18 +218,21 @@ impl<'r> ReadMatrix<'r> {
         for row in self.terms.chunks(self.columns.max(1)) {
             let lcm = row_denominator(ctx, row)?;
             for entry in row {
-                let value = match entry.first_key_value() {
-                    Some((_, (re, im))) => Gaussian {
-                        re: Wide::from_integer(&scaled(re, &lcm, ctx.run())?),
-                        im: Wide::from_integer(&scaled(im, &lcm, ctx.run())?),
-                    },
-                    None => Gaussian::ZERO,
-                };
-                entries.push(value);
+                entries.push(constant_value(entry, &lcm, ctx.run())?);
             }
             multipliers.push(Wide::from_integer(&lcm));
         }
         Ok((self.domain, entries, multipliers))
+    }
+
+    /// [`ReadMatrix::whole`] for a matrix of numbers.
+    fn constant_whole(self, ctx: &Ctx<'_>) -> Result<(Domain<'r>, Vec<Gaussian>, Integer), Error> {
+        let lcm = row_denominator(ctx, &self.terms)?;
+        let mut entries = Vec::with_capacity(self.terms.len());
+        for entry in &self.terms {
+            entries.push(constant_value(entry, &lcm, ctx.run())?);
+        }
+        Ok((self.domain, entries, lcm))
     }
 
     /// Each row multiplied by the least common multiple of its
@@ -442,6 +437,17 @@ impl<'a> CoefficientScale<'a> {
             Self::General(denominator) => Rational::new(coefficient, (*denominator).clone(), run)?,
         })
     }
+}
+
+/// A constant entry times `multiplier`, a multiple of its denominators.
+fn constant_value(entry: &Terms, multiplier: &Integer, run: &Run) -> Result<Gaussian, Error> {
+    Ok(match entry.first_key_value() {
+        Some((_, (re, im))) => Gaussian {
+            re: Wide::from_integer(&scaled(re, multiplier, run)?),
+            im: Wide::from_integer(&scaled(im, multiplier, run)?),
+        },
+        None => Gaussian::ZERO,
+    })
 }
 
 fn scaled(value: &Rational, multiplier: &Integer, run: &Run) -> Result<Integer, Error> {

@@ -77,9 +77,10 @@ impl Reader<'_, '_> {
         })
     }
 
-    /// Read Cartesian coefficients directly for inverse; all other entries
-    /// fall back to the polynomial reader.
-    pub(crate) fn read_inverse_entry(&mut self, e: Expr) -> Result<Option<Terms>, Error> {
+    /// A matrix entry: a Cartesian number `a + b·ⅈ` (or `b·ⅈ`) directly,
+    /// without the separate term maps of its parts; anything else by
+    /// [`Reader::read`].
+    pub(crate) fn read_entry(&mut self, e: Expr) -> Result<Option<Terms>, Error> {
         if let NodeView::Call {
             function,
             arguments,
