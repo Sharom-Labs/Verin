@@ -87,6 +87,20 @@ pub(super) fn sums<const N: usize>(
     scale: u64,
     run: &Run,
 ) -> Result<[Integer; N]> {
+    sums_with_quotient(range, ratio, leads, factors, scale, run, |n, d, run| {
+        Ok(n.divide_floor(d, run)?.0)
+    })
+}
+
+fn sums_with_quotient<const N: usize>(
+    range: std::ops::Range<u64>,
+    ratio: (&Integer, u64),
+    leads: [(&Integer, u64); N],
+    factors: impl Fn(u64) -> (u64, [u64; N]),
+    scale: u64,
+    run: &Run,
+    quotient: impl Fn(&Integer, &Integer, &Run) -> Result<Integer>,
+) -> Result<[Integer; N]> {
     let series = Series {
         numerator: ratio.0,
         denominator_bits: ratio.1,
@@ -107,9 +121,9 @@ pub(super) fn sums<const N: usize>(
             shift_right(&product, sh - scale)
         };
         *sum = if numerator.is_negative() {
-            numerator.negate().divide_floor(&value.q, run)?.0.negate()
+            quotient(&numerator.negate(), &value.q, run)?.negate()
         } else {
-            numerator.divide_floor(&value.q, run)?.0
+            quotient(&numerator, &value.q, run)?
         };
     }
     Ok(sums)
@@ -124,6 +138,36 @@ pub(super) fn sum(
     run: &Run,
 ) -> Result<Integer> {
     let [sum] = sums(range, ratio, [lead], |j| (factor(j), [1]), scale, run)?;
+    Ok(sum)
+}
+
+/// Evaluate a single sum within three working units: the right shift
+/// costs less than one unit before division, and the estimate costs two.
+pub(super) fn bounded_sum(
+    range: std::ops::Range<u64>,
+    ratio: (&Integer, u64),
+    lead: (&Integer, u64),
+    factor: impl Fn(u64) -> u64,
+    scale: u64,
+    run: &Run,
+) -> Result<Integer> {
+    let [sum] = sums_with_quotient(
+        range,
+        ratio,
+        [lead],
+        |j| (factor(j), [1]),
+        scale,
+        run,
+        |n, d, run| {
+            // The reciprocal grows to the quotient's width; a much
+            // shorter divisor is cheaper to divide into the dividend.
+            if n.bit_length() <= d.bit_length().saturating_mul(4) {
+                super::fast_quotient::approximate(n, d, 0, run)
+            } else {
+                Ok(n.divide_floor(d, run)?.0)
+            }
+        },
+    )?;
     Ok(sum)
 }
 
