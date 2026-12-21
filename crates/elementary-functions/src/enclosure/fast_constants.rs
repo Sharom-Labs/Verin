@@ -80,6 +80,28 @@ fn series(terms: u64, scale: u64, ratio: impl Fn(u64) -> (i64, u64), run: &Run) 
     }
 }
 
+/// Split a finite sum with exact short ratios and initial term `p/q`.
+/// The midpoint is within two working units of the sum; the caller
+/// bounds the omitted terms separately.
+pub(super) fn short_series(
+    terms: u64,
+    scale: u64,
+    p: u64,
+    q: u64,
+    ratio: impl Fn(u64) -> (i64, u64),
+    run: &Run,
+) -> Result<Integer> {
+    let s = series(terms, scale, ratio, run)?;
+    let numerator = s.sum.abs().multiply(&Integer::from_u64(p), run)?;
+    let denominator = s.q.multiply(&Integer::from_u64(q), run)?;
+    let value = super::fast_quotient::approximate(&numerator, &denominator, scale, run)?;
+    Ok(if s.sum.is_negative() {
+        value.negate()
+    } else {
+        value
+    })
+}
+
 fn atan_reciprocal(k: u64, quarter_bits: u64, scale: u64, run: &Run) -> Result<Integer> {
     // k^4 >= 2^quarter_bits, so the first omitted term is at most 2^-scale.
     let terms = (4 * scale).div_ceil(2 * quarter_bits);
