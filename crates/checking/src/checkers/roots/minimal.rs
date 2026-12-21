@@ -148,6 +148,20 @@ fn same_root(ctx: &Ctx<'_>, q: &Poly, e: Expr, value: Expr) -> Result<bool, Erro
             imaginary_lower: a.imaginary_lower.min(b.imaginary_lower),
             imaginary_upper: a.imaginary_upper.max(b.imaginary_upper),
         };
+        if hull.imaginary_lower.is_zero() && hull.imaginary_upper.is_zero() {
+            let interval = widen(&hull, bits, ctx.run())?;
+            if q.real_root_count(
+                Some(&interval.real_lower),
+                Some(&interval.real_upper),
+                ctx.run(),
+            )
+            .map_err(internal)?
+                == Some(1)
+            {
+                return Ok(true);
+            }
+            continue;
+        }
         let mut rect = widen(&hull, bits, ctx.run())?;
         let pad = widen(&hull, bits - 1, ctx.run())?;
         rect.imaginary_upper = pad.imaginary_upper;
@@ -157,6 +171,115 @@ fn same_root(ctx: &Ctx<'_>, q: &Poly, e: Expr, value: Expr) -> Result<bool, Erro
         }
     }
     Ok(false)
+}
+
+/// Square a product before elimination, eliminating its outer square
+/// roots (including reciprocal roots). Callers must establish definedness.
+pub fn squared_radical_product(ctx: &Ctx<'_>, expression: Expr) -> Result<Option<Expr>, Error> {
+    use verin_kernel::BuiltinFunction as B;
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(expression)?
+    else {
+        return Ok(None);
+    };
+    if function != B::Multiply.id() && function != B::Power.id() {
+        return Ok(None);
+    }
+    let parts = if function == B::Multiply.id() {
+        arguments
+    } else {
+        std::slice::from_ref(&expression)
+    };
+    let two = ctx.integer(verin_kernel::Integer::from_i64(2))?;
+    let mut squared = Vec::with_capacity(parts.len());
+    let mut eliminated = false;
+    for &part in parts {
+        if let NodeView::Call {
+            function,
+            arguments: [b, e],
+        } = ctx.view(part)?
+            && function == B::Power.id()
+            && let NodeView::Rational(q) = ctx.view(*e)?
+            && q.denominator().to_i64() == Some(2)
+        {
+            squared.push(ctx.power(*b, ctx.integer(q.numerator().clone())?)?);
+            eliminated = true;
+        } else {
+            squared.push(ctx.power(part, two)?);
+        }
+    }
+    if eliminated {
+        Ok(Some(ctx.construct_builtin(B::Multiply, &squared)?))
+    } else {
+        Ok(None)
+    }
+}
+
+/// Check compression to an indexed root: exact annihilation plus isolation
+/// of the value, not closeness of approximations. Also accept a real
+/// principal square root of an indexed root when the source is nonnegative.
+pub(in crate::checkers) fn simplify_to_root(
+    ctx: &Ctx<'_>,
+    expression: Expr,
+    result: Expr,
+) -> Result<bool, Error> {
+    use verin_kernel::BuiltinFunction as B;
+    let (expression, result) = if let NodeView::Call {
+        function,
+        arguments: [inner, exponent],
+    } = ctx.view(result)?
+        && function == B::Power.id()
+        && matches!(ctx.view(*exponent)?, NodeView::Rational(q) if q.numerator().to_i64() == Some(1) && q.denominator().to_i64() == Some(2))
+    {
+        if !matches!(ctx.view(*inner)?, NodeView::Call { function, .. } if Some(function) == ctx.registry().function("root"))
+        {
+            return Ok(false);
+        }
+        let Some(square) = squared_radical_product(ctx, expression)? else {
+            return Ok(false);
+        };
+        if !area(ctx, expression, 48)?.is_some_and(|b| {
+            b.imaginary_lower.is_zero()
+                && b.imaginary_upper.is_zero()
+                && b.real_lower >= Rational::ZERO
+        }) {
+            return Ok(false);
+        }
+        (square, *inner)
+    } else {
+        (expression, result)
+    };
+    let NodeView::Call {
+        function,
+        arguments: [lambda, _],
+    } = ctx.view(result)?
+    else {
+        return Ok(false);
+    };
+    if Some(function) != ctx.registry().function("root") {
+        return Ok(false);
+    }
+    let Some(q) = read_lambda(ctx, *lambda)? else {
+        return Ok(false);
+    };
+    let prove = || -> Result<bool, Error> {
+        if quotient::vanishes(ctx, expression, &q)? {
+            return same_root(ctx, &q, expression, result);
+        }
+        // The triangular quotient may include extra conjugate combinations.
+        // Remove the irrelevant factors by a guaranteed nonzero enclosure.
+        let ann = quotient::bounded_annihilator(ctx, expression, 32)?;
+        Ok(proves_root(ctx, expression, &ann, &q)? && same_root(ctx, &q, expression, result)?)
+    };
+    match prove() {
+        Ok(proved) => Ok(proved),
+        Err(_) => {
+            ctx.check()?;
+            Ok(false)
+        }
+    }
 }
 
 fn canonical_polynomial(ctx: &Ctx<'_>, result: Expr, x: Expr, q: &Poly) -> Result<bool, Error> {

@@ -1,6 +1,7 @@
 //! Quadratic surds. Only closed, exact rational coefficients are read;
 //! selection never guesses a sign or substitutes the other square-root branch.
 
+pub(crate) mod compact;
 mod field;
 
 use verin_kernel::{
@@ -21,12 +22,30 @@ pub(super) fn closed(tools: &mut Tools<'_, '_>, node: Expr) -> Result<Option<Rew
     tools.best(node, vec![Rewrite::new(output, &[])])
 }
 
+pub(crate) fn grouped_fractions(ctx: &Ctx<'_>, input: Expr) -> Result<Vec<Expr>, Error> {
+    // Most sums never contain a large non-integral coefficient. Detect
+    // that case before reading the field or allocating candidates.
+    let Some(terms) = arguments_of(ctx, input, B::Add.id())? else {
+        return Ok(Vec::new());
+    };
+    if !(4..=16).contains(&terms.len()) {
+        return Ok(Vec::new());
+    }
+    for &e in terms {
+        let c = factor_slice(ctx, &e)?[0];
+        if matches!(ctx.view(c)?, NodeView::Rational(q) if q.denominator().bit_length() > 64) {
+            return field::grouped::candidates(ctx, input, true);
+        }
+    }
+    Ok(Vec::new())
+}
+
 pub(super) fn applies(tools: &Tools<'_, '_>, _: FunctionId, args: &[Expr]) -> Result<bool, Error> {
     let [_, exponent] = args else {
         return Ok(false);
     };
     Ok(matches!(tools.ctx.view(*exponent)?, NodeView::Rational(q)
-        if q.numerator().to_i64() == Some(1) && q.denominator().to_i64() == Some(2)))
+        if q.numerator().to_i64().is_some_and(|n| n.unsigned_abs() == 1) && q.denominator().to_i64() == Some(2)))
 }
 
 /// `sqrt(a + b sqrt(c))` with positive `a,c`, and an exact square
@@ -41,6 +60,23 @@ pub(super) fn denest(
     let Some(&[base, exponent]) = arguments_of(ctx, node, B::Power.id())? else {
         return Ok(None);
     };
+    if matches!(ctx.view(exponent)?, NodeView::Rational(q) if q.signum() < 0) {
+        let Some(terms) = arguments_of(ctx, base, B::Add.id())? else {
+            return Ok(None);
+        };
+        let Some(output) = field::nested::recover(ctx, terms, crate::rewrite::half(ctx)?)? else {
+            return Ok(None);
+        };
+        if !verin_checking::checkers::roots::minimal::area(ctx, output, 48)?
+            .is_some_and(|b| b.real_lower.signum() > 0)
+        {
+            return Ok(None);
+        }
+        return tools.best(
+            node,
+            vec![Rewrite::new(ctx.power(output, integer(ctx, -1)?)?, &[])],
+        );
+    }
     if let Some(terms) = arguments_of(ctx, base, B::Add.id())?
         && let Some(output) = field::sparse_square::recover(ctx, terms, exponent)?
         && let Some(rewrite) = tools.best(node, vec![Rewrite::new(output, &[])])?
@@ -49,6 +85,12 @@ pub(super) fn denest(
     }
     if let Some(terms) = arguments_of(ctx, base, B::Add.id())?
         && let Some(output) = field::mixed_square::recover(ctx, node, terms, exponent)?
+        && let Some(rewrite) = tools.best(node, vec![Rewrite::new(output, &[])])?
+    {
+        return Ok(Some(rewrite));
+    }
+    if let Some(terms) = arguments_of(ctx, base, B::Add.id())?
+        && let Some(output) = field::nested::recover(ctx, terms, exponent)?
         && let Some(rewrite) = tools.best(node, vec![Rewrite::new(output, &[])])?
     {
         return Ok(Some(rewrite));
@@ -63,7 +105,19 @@ pub(super) fn denest(
     let Some((a, b, c)) = simple else {
         return match arguments_of(ctx, base, B::Add.id())? {
             Some(terms @ [_, _, _, _]) => denest_three_radicals(tools, node, terms, exponent),
-            Some(terms) => factor_positive_sum(tools, node, terms, exponent),
+            Some(terms) => {
+                if let Some(rewrite) = factor_positive_sum(tools, node, terms, exponent)? {
+                    return Ok(Some(rewrite));
+                }
+                if terms.len() >= 8 {
+                    let layouts = field::grouped::candidates(ctx, base, false)?
+                        .into_iter()
+                        .map(|e| Ok(Rewrite::new(ctx.power(e, exponent)?, &[])))
+                        .collect::<Result<Vec<_>, Error>>()?;
+                    return tools.best(node, layouts);
+                }
+                Ok(None)
+            }
             None => Ok(None),
         };
     };

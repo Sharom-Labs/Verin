@@ -58,6 +58,34 @@ fn rearranged_and_hyperbolic_pythagorean_identities() {
 }
 
 #[test]
+fn conjugate_wave_binomials_contract_without_expanding_other_factors() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes"), ("y", "Complexes")]);
+        for (input, expected) in [
+            ("y*(cos(x)-1)*(cos(x)+1)", "-y*sin(x)^2"),
+            ("y*(sin(x)-1)*(sin(x)+1)", "-y*cos(x)^2"),
+            ("y*(cosh(x)-1)*(cosh(x)+1)", "y*sinh(x)^2"),
+        ] {
+            let output = ctx.simplify(
+                parse(ctx, input),
+                SimplifyOptions {
+                    method: methods(&["trig.matching"]),
+                    checked: true,
+                    ..Default::default()
+                },
+            )?;
+            assert_eq!(
+                output,
+                parse(ctx, expected),
+                "{input}: {}",
+                text(ctx, output)
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn double_angles_and_tangent() {
     assert_eq!(simplified(&[], "2*sin(x)*cos(x)"), "sin(2·x)");
     assert_eq!(simplified(&[], "cos(x)^2 - sin(x)^2"), "cos(2·x)");
@@ -776,6 +804,66 @@ fn exact_closed_surd_arithmetic_uses_the_principal_root() {
                       (9/4-sqrt(5))^(1/2)*(9-4*sqrt(5))^(-1/2)";
         let answer = ctx.simplify(parse(ctx, source), options)?;
         assert_eq!(answer, parse(ctx, "1"), "{}", text(ctx, answer));
+        Ok(())
+    });
+}
+
+fn check_cubic_compaction(input: &str, index: usize) {
+    with_ctx(|ctx| {
+        let output = ctx.simplify(
+            parse(ctx, input),
+            SimplifyOptions {
+                strategy: SimplifyStrategy::Search,
+                checked: true,
+                ..Default::default()
+            },
+        )?;
+        let expected = parse(ctx, &format!("root((t ↦ t^3-3*t-7), {index})"));
+        assert_eq!(output, expected, "{}", text(ctx, output));
+        Ok(())
+    });
+}
+
+#[test]
+fn search_compacts_closed_real_cubic_radicals() {
+    check_cubic_compaction("((7+sqrt(45))/2)^(1/3) + ((7+sqrt(45))/2)^(-1/3)", 0);
+}
+
+#[test]
+#[ignore = "slow: independently isolates a nonreal conjugate after exact reduction"]
+fn search_compacts_closed_complex_cubic_radicals_without_changing_the_conjugate() {
+    check_cubic_compaction(
+        "((-1+I*sqrt(3))/2)*((7+sqrt(45))/2)^(1/3) + (((-1+I*sqrt(3))/2)*((7+sqrt(45))/2)^(1/3))^(-1)",
+        2,
+    );
+}
+
+#[test]
+fn denesting_splits_a_positive_square_over_a_quadratic_field() {
+    with_ctx(|ctx| {
+        let options = SimplifyOptions {
+            checked: true,
+            method: methods(&["radicals.denest", "powers.denest"]),
+            ..Default::default()
+        };
+        for (source, expected) in [
+            (
+                "sqrt(8+5*sqrt(2)+4*sqrt(2+sqrt(2))+2*sqrt(2*(2+sqrt(2))))",
+                "2+sqrt(2)+sqrt(2+sqrt(2))",
+            ),
+            (
+                "sqrt(16-2*sqrt(29)+2*sqrt(55-10*sqrt(29)))",
+                "sqrt(5)+sqrt(11-2*sqrt(29))",
+            ),
+        ] {
+            let result = ctx.simplify(parse(ctx, source), options.clone())?;
+            assert_eq!(
+                result,
+                parse(ctx, expected),
+                "{source}: {}",
+                text(ctx, result)
+            );
+        }
         Ok(())
     });
 }

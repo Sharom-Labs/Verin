@@ -204,33 +204,97 @@ impl Tower {
         self.roots.entry(lambda).or_default().push(v.clone());
         Ok(v)
     }
+    fn inverse(&self, v: &[Q], run: &Run) -> Result<Vector, Error> {
+        // A formal zero divisor can still denote a nonzero actual value.
+        // Remove the powers of X first; the enclosure checks the actual pole.
+        let p = dependence(&self.levels, v, MAX_DIMENSION, run)?;
+        let j = p.iter().position(|q| !q.is_zero()).ok_or_else(limit)?;
+        if j + 1 == p.len() {
+            return Err(Error::new(
+                ErrorKind::Undefined { condition: None },
+                "division by an algebraic zero",
+            ));
+        }
+        let mut out = horner(&self.levels, v, &p[j + 1..], run)?;
+        let scale = p[j].negate().reciprocal()?;
+        for c in &mut out {
+            *c = c.multiply(&scale, run)?;
+        }
+        Ok(out)
+    }
+
     fn power(&mut self, ctx: &Ctx<'_>, base: Expr, exponent: Expr) -> Result<Vector, Error> {
         let run = ctx.run();
         let e = number(ctx, exponent)?.ok_or_else(unsupported)?;
         let n = e.numerator().to_i64().ok_or_else(limit)?;
         let d = e.denominator().to_i64().ok_or_else(limit)? as usize;
-        let mut v = self.read(ctx, base)?;
         let mut k = n.unsigned_abs();
-        if k > 65536 || d > MAX_DIMENSION / self.dimension() {
+        if k > 65536 {
+            return Err(limit());
+        }
+        if n < 0 && d > 1 {
+            // The principal reciprocal is the inverse of the *same* positive
+            // power, not a freely chosen root of the inverse base.
+            let positive = ctx.power(base, ctx.rational(e.negate())?)?;
+            let v = self.read(ctx, positive)?;
+            return self.inverse(&v, run);
+        }
+        if n == 1 && d == 2 {
+            // Share the generators of small positive rational surds. In
+            // particular sqrt(6) must not introduce an independent root
+            // when sqrt(2) and sqrt(3) are already in the tower.
+            if let NodeView::Integer(value) = ctx.view(base)?
+                && let Some(mut m) = value.to_i64().filter(|n| (2..=4096).contains(n))
+            {
+                let mut factors = Vec::new();
+                let mut scale = 1;
+                let mut p = 2;
+                while p * p <= m {
+                    let mut count = 0;
+                    while m % p == 0 {
+                        m /= p;
+                        count += 1;
+                    }
+                    for _ in 0..count / 2 {
+                        scale *= p;
+                    }
+                    if count % 2 != 0 {
+                        factors.push(p);
+                    }
+                    p += 1;
+                }
+                if m > 1 {
+                    factors.push(m);
+                }
+                if scale != 1 || factors.len() > 1 {
+                    let mut out = vec![Q::from_integer(verin_kernel::Integer::from_i64(scale))];
+                    for p in factors {
+                        let atom =
+                            ctx.power(ctx.integer(verin_kernel::Integer::from_i64(p))?, exponent)?;
+                        let next = self.read(ctx, atom)?;
+                        out = multiply(&self.levels, &out, &next, run)?;
+                    }
+                    return Ok(out);
+                }
+            }
+            if let NodeView::Call {
+                function,
+                arguments: [a, b],
+            } = ctx.view(base)?
+                && function == B::Multiply.id()
+                && number(ctx, *a)?.is_some_and(|q| q.signum() > 0)
+            {
+                let a = self.read(ctx, ctx.power(*a, exponent)?)?;
+                let b = self.read(ctx, ctx.power(*b, exponent)?)?;
+                return multiply(&self.levels, &a, &b, run);
+            }
+        }
+        let mut v = self.read(ctx, base)?;
+        if d > MAX_DIMENSION / self.dimension() {
             return Err(limit());
         }
         if n < 0 {
-            // If v is a zero divisor remove the power of X: the actual
-            // denominator is nonzero, checked separately by enclosure.
-            let p = dependence(&self.levels, &v, MAX_DIMENSION, run)?;
-            let j = p.iter().position(|q| !q.is_zero()).ok_or_else(limit)?;
-            if j + 1 == p.len() {
-                return Err(Error::new(
-                    ErrorKind::Undefined { condition: None },
-                    "division by an algebraic zero",
-                ));
-            }
-            let mut b = horner(&self.levels, &v, &p[j + 1..], run)?;
-            let scale = p[j].negate().reciprocal()?;
-            for c in &mut b {
-                *c = c.multiply(&scale, run)?;
-            }
-            v = b;
+            v = self.inverse(&v, run)?;
         }
         let mut out = vec![Q::ONE];
         while k > 0 {
@@ -314,4 +378,16 @@ pub(super) fn vanishes(ctx: &Ctx<'_>, e: Expr, p: &Poly) -> Result<bool, Error> 
     Ok(horner(&t.levels, &v, q.coefficients(), ctx.run())?
         .iter()
         .all(Q::is_zero))
+}
+
+/// Zero by exact reduction, without inferring that any divisor is defined.
+pub(in crate::checkers) fn reduces_to_zero(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    let mut t = Tower::default();
+    match t.read(ctx, e) {
+        Ok(v) => Ok(v.iter().all(Q::is_zero)),
+        Err(_) => {
+            ctx.check()?;
+            Ok(false)
+        }
+    }
 }

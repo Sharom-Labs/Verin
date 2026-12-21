@@ -22,7 +22,9 @@ pub(super) fn identity(ctx: &Ctx<'_>, input: Expr, output: &[Expr]) -> Result<bo
     let [a, b] = output else {
         return positive_sparse_square(ctx, *radicand, output, *exponent);
     };
-    if nested_positive_square(ctx, *radicand, *a, *b, *exponent)? {
+    if nested_positive_square(ctx, *radicand, *a, *b, *exponent)?
+        || check_closed_quadratic_split(ctx, *radicand, *a, *b, *exponent)?
+    {
         return Ok(true);
     }
     let two = ctx.integer(Integer::from_i64(2))?;
@@ -66,6 +68,134 @@ pub(super) fn identity(ctx: &Ctx<'_>, input: Expr, output: &[Expr]) -> Result<bo
     Ok(square == *radicand
         || (closed_surd_arithmetic(ctx, *radicand, &mut 64)?
             && super::polynomial::same_rational_function(ctx, *radicand, square)?))
+}
+
+pub(super) fn principal_composition(
+    ctx: &Ctx<'_>,
+    input: Expr,
+    output: Expr,
+) -> Result<bool, Error> {
+    let NodeView::Call {
+        function,
+        arguments: [inner, b],
+    } = ctx.view(input)?
+    else {
+        return Ok(false);
+    };
+    if function != B::Power.id() {
+        return Ok(false);
+    }
+    let NodeView::Call {
+        function,
+        arguments: [base, a],
+    } = ctx.view(*inner)?
+    else {
+        return Ok(false);
+    };
+    if function != B::Power.id() || !super::principal_power_composition(ctx, *base, *a, *b)? {
+        return Ok(false);
+    }
+    Ok(ctx.power(*base, ctx.multiply(*a, *b)?)? == output)
+}
+
+pub(super) fn inverse_nested_square(
+    ctx: &Ctx<'_>,
+    input: Expr,
+    output: Expr,
+) -> Result<bool, Error> {
+    let (
+        NodeView::Call {
+            function,
+            arguments: [base, exponent],
+        },
+        NodeView::Call {
+            function: result,
+            arguments: [root, inverse],
+        },
+    ) = (ctx.view(input)?, ctx.view(output)?)
+    else {
+        return Ok(false);
+    };
+    if function != B::Power.id()
+        || result != B::Power.id()
+        || !matches!(ctx.view(*exponent)?, NodeView::Rational(q) if q.numerator().to_i64() == Some(-1) && q.denominator().to_i64() == Some(2))
+        || !matches!(ctx.view(*inverse)?, NodeView::Integer(n) if n.to_i64() == Some(-1))
+    {
+        return Ok(false);
+    }
+    let NodeView::Call {
+        function,
+        arguments: [a, b],
+    } = ctx.view(*root)?
+    else {
+        return Ok(false);
+    };
+    if function != B::Add.id() {
+        return Ok(false);
+    }
+    let half = ctx.rational(Rational::from_i128_ratio(1, 2)?)?;
+    check_closed_quadratic_split(ctx, *base, *a, *b, half)
+}
+
+fn check_closed_quadratic_split(
+    ctx: &Ctx<'_>,
+    base: Expr,
+    a: Expr,
+    b: Expr,
+    half: Expr,
+) -> Result<bool, Error> {
+    use super::roots::{minimal::area, quotient::reduces_to_zero};
+    // Do not use elimination for two elementary rational roots: the
+    // ordinary surd check handles those without constructing any tower.
+    let mut nested = false;
+    let mut radicands = Vec::with_capacity(2);
+    let two = ctx.integer(Integer::from_i64(2))?;
+    for e in [a, b] {
+        if let NodeView::Call {
+            function,
+            arguments: [r, h],
+        } = ctx.view(e)?
+            && function == B::Power.id()
+            && *h == half
+        {
+            nested |= matches!(ctx.view(*r)?, NodeView::Call { .. });
+            radicands.push(*r);
+        } else if matches!(ctx.view(e)?, NodeView::Integer(_) | NodeView::Rational(_)) {
+            radicands.push(ctx.power(e, two)?);
+        } else {
+            return Ok(false);
+        }
+    }
+    if !nested {
+        return Ok(false);
+    }
+    let good = |x| -> Result<bool, Error> {
+        Ok(area(ctx, x, 48)?.is_some_and(|q| {
+            q.imaginary_lower.is_zero()
+                && q.imaginary_upper.is_zero()
+                && q.real_lower >= Rational::ZERO
+        }))
+    };
+    if !good(a)? || !good(b)? || !good(base)? {
+        return Ok(false);
+    }
+    let minus = ctx.integer(Integer::from_i64(-1))?;
+    let [u, v] = radicands[..] else {
+        return Ok(false);
+    };
+    let cross = ctx.construct_builtin(
+        B::Add,
+        &[base, ctx.multiply(minus, u)?, ctx.multiply(minus, v)?],
+    )?;
+    if !good(cross)? {
+        return Ok(false);
+    }
+    let four = ctx.integer(Integer::from_i64(4))?;
+    let difference = ctx.add(
+        ctx.power(cross, two)?,
+        ctx.construct_builtin(B::Multiply, &[minus, four, u, v])?,
+    )?;
+    reduces_to_zero(ctx, difference)
 }
 
 /// A real expanded square has principal root equal to the magnitude of
@@ -360,6 +490,45 @@ fn nested_positive_square(
 
 /// Independently distribute a proposed product inside a principal root.
 /// Only closed positive surds are admitted, so no domain condition is lost.
+/// Exact arithmetic in a closed positive radical fragment. Restrict the
+/// input grammar before invoking the algebraic quotient, so this identity
+/// cannot erase a denominator pole or replace a symbolic subexpression.
+pub(super) fn grouped_field(ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<bool, Error> {
+    use super::roots::quotient::reduces_to_zero;
+    let (mut a, mut b) = (input, output);
+    if let NodeView::Call {
+        function,
+        arguments: [base, exp],
+    } = ctx.view(input)?
+        && function == B::Power.id()
+        && matches!(ctx.view(*exp)?, NodeView::Rational(q) if q.numerator().to_i64() == Some(1) && q.denominator().to_i64() == Some(2))
+    {
+        let NodeView::Call {
+            function,
+            arguments: [radicand, e],
+        } = ctx.view(output)?
+        else {
+            return Ok(false);
+        };
+        if function != B::Power.id() || exp != e {
+            return Ok(false);
+        }
+        (a, b) = (*base, *radicand);
+    }
+    if !matches!(ctx.view(a)?, NodeView::Call { function, arguments } if function == B::Add.id() && arguments.len() >= 4)
+    {
+        return Ok(false);
+    }
+    let mut budget = 128;
+    if !closed_surd_arithmetic(ctx, a, &mut budget)?
+        || !closed_surd_arithmetic(ctx, b, &mut budget)?
+    {
+        return Ok(false);
+    }
+    let minus = ctx.integer(Integer::from_i64(-1))?;
+    reduces_to_zero(ctx, ctx.add(a, ctx.multiply(minus, b)?)?)
+}
+
 pub(super) fn factored_root(ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<bool, Error> {
     let NodeView::Call {
         function,
