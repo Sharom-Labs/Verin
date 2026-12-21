@@ -253,8 +253,13 @@ class Session:
                 rows.append({"error": "kernel timeout", "diagnostic": ''.join(diagnostic).strip()})
                 return rows
             if text is None:
+                try:
+                    status = self.process.wait(timeout=min(0.1, max(0.0, deadline - time.monotonic())))
+                except subprocess.TimeoutExpired:
+                    status = None  # Stdout closed before the process exited.
                 self.close()
-                rows.append({"error": "kernel exited", "diagnostic": ''.join(diagnostic).strip()})
+                rows.append({"error": "kernel exited", "status": status,
+                             "diagnostic": ''.join(diagnostic).strip()})
                 return rows
             if text.startswith("@@DONE"):
                 return rows

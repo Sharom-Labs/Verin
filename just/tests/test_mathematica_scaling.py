@@ -105,7 +105,7 @@ class Scaling(unittest.TestCase):
         with (patch('mathematica_kernel.kernel_command', return_value=command),
               KernelSession() as session):
             result = session.run('1', 1, deadline=math.inf)
-        self.assertEqual(result, [{'error': 'kernel exited', 'diagnostic': 'startup failure'}])
+        self.assertEqual(result, [{'error': 'kernel exited', 'status': 1, 'diagnostic': 'startup failure'}])
 
     def test_numeric_resume_reuses_timing_but_audits_the_new_enclosure(self):
         class Session:
