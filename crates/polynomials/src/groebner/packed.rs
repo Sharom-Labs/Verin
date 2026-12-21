@@ -28,16 +28,23 @@ impl Layout {
         if row.len() < 48 || !(4..=MAX_WIDTH).contains(&row.width) {
             return None;
         }
-        let bits = u64::BITS / row.width as u32;
-        let mask = (1u64 << bits) - 1;
-        (u64::from(row.leading()[0]) <= mask).then_some(Self {
-            bits,
-            width: row.width,
-            mask,
-        })
+        Self::for_width(row.width, row.leading()[0])
     }
 
-    fn pack(self, row: &[u32]) -> u64 {
+    pub(super) fn for_width(width: usize, degree: u32) -> Option<Self> {
+        if !(4..=MAX_WIDTH).contains(&width) {
+            return None;
+        }
+        let bits = u64::BITS / width as u32;
+        let mask = (1u64 << bits) - 1;
+        (u64::from(degree) <= mask).then_some(Self { bits, width, mask })
+    }
+
+    pub(super) fn degree_fits(self, degree: u32) -> bool {
+        u64::from(degree) <= self.mask
+    }
+
+    pub(super) fn pack(self, row: &[u32]) -> u64 {
         let degree = row[0];
         let mut key = u64::from(degree);
         for &power in row[1..].iter().rev() {
@@ -46,7 +53,7 @@ impl Layout {
         key
     }
 
-    fn unpack(self, mut key: u64, row: &mut [u32]) {
+    pub(super) fn unpack(self, mut key: u64, row: &mut [u32]) {
         let degree = (key >> (self.bits * (self.width as u32 - 1))) as u32;
         row[0] = degree;
         for power in &mut row[1..] {
