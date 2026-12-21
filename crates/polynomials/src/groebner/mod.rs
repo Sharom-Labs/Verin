@@ -246,7 +246,9 @@ fn integral_basis(
         }
     }
     if order == MonomialOrder::Lexicographic && (4..=7).contains(&count) && inputs.len() >= count {
-        let mixed = multilinear_system(inputs);
+        // Direct lex is cheaper on small multiaffine systems. Keep the
+        // existing pure-power route independent of the larger-system heuristic.
+        let mixed = count >= 5 && multilinear_system(inputs);
         if mixed || has_pure_powers(inputs, count) {
             let graded = MonomialOrder::GradedReverseLexicographic;
             let reordered: Vec<_> = inputs.iter().map(|p| p.reordered(graded)).collect();

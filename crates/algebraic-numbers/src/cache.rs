@@ -1,4 +1,4 @@
-//! Isolations and irreducibility are derived from the polynomial alone, so
+//! Isolations are derived data, recomputed from the polynomial alone, so
 //! they are kept outside the canonical node: a small per-thread cache keyed
 //! by the polynomial's value (valid across workspaces; nothing about a
 //! workspace is in it).
@@ -15,29 +15,27 @@ use crate::polynomial_error;
 /// Entries kept before the cache starts over.
 const CAPACITY: usize = 256;
 
-#[derive(Clone)]
-enum Isolation {
-    Real(Rc<Vec<RealInterval>>),
-    All(Rc<RootIsolation>),
-}
-
 #[derive(Default)]
-struct Entry {
-    isolation: Option<Isolation>,
+struct IndexedRoots {
+    real: Option<Rc<Vec<RealInterval>>>,
     irreducible: bool,
 }
 
 thread_local! {
-    static ISOLATIONS: RefCell<HashMap<IntegerPolynomial, Entry>> =
+    static INDEXED_ROOTS: RefCell<HashMap<IntegerPolynomial, IndexedRoots>> =
+        RefCell::new(HashMap::new());
+    static ISOLATIONS: RefCell<HashMap<IntegerPolynomial, Rc<RootIsolation>>> =
         RefCell::new(HashMap::new());
 }
 
-fn get(polynomial: &IntegerPolynomial) -> Option<Isolation> {
-    ISOLATIONS.with(|cache| cache.borrow().get(polynomial)?.isolation.clone())
+// Keep small root/enclosure queries on the compact isolation cache. The
+// auxiliary data pays for itself on larger factors reused across indices.
+fn use_index_cache(polynomial: &IntegerPolynomial) -> bool {
+    polynomial.degree().is_some_and(|degree| degree >= 8)
 }
 
-fn update(polynomial: &IntegerPolynomial, set: impl FnOnce(&mut Entry)) {
-    ISOLATIONS.with(|cache| {
+fn update_index(polynomial: &IntegerPolynomial, set: impl FnOnce(&mut IndexedRoots)) {
+    INDEXED_ROOTS.with(|cache| {
         let mut cache = cache.borrow_mut();
         if let Some(entry) = cache.get_mut(polynomial) {
             set(entry);
@@ -45,7 +43,7 @@ fn update(polynomial: &IntegerPolynomial, set: impl FnOnce(&mut Entry)) {
             if cache.len() >= CAPACITY {
                 cache.clear();
             }
-            let mut entry = Entry::default();
+            let mut entry = IndexedRoots::default();
             set(&mut entry);
             cache.insert(polynomial.clone(), entry);
         }
@@ -53,41 +51,51 @@ fn update(polynomial: &IntegerPolynomial, set: impl FnOnce(&mut Entry)) {
 }
 
 pub(crate) fn is_known_irreducible(polynomial: &IntegerPolynomial) -> bool {
-    ISOLATIONS.with(|cache| {
-        cache
-            .borrow()
-            .get(polynomial)
-            .is_some_and(|entry| entry.irreducible)
-    })
+    use_index_cache(polynomial)
+        && INDEXED_ROOTS.with(|cache| {
+            cache
+                .borrow()
+                .get(polynomial)
+                .is_some_and(|entry| entry.irreducible)
+        })
 }
 
 /// Remember a factor only after exact factorization found it irreducible.
 pub(crate) fn remember_irreducible(polynomial: &IntegerPolynomial) {
-    update(polynomial, |entry| entry.irreducible = true);
+    if use_index_cache(polynomial) {
+        update_index(polynomial, |entry| entry.irreducible = true);
+    }
 }
 
-/// Facts and real roots do not need to separate or order the non-real roots.
+/// Facts and real roots need only the real prefix. Small queries share
+/// the full isolation with subsequent enclosure requests.
 pub(crate) fn with_real<T>(
     ctx: &Ctx<'_>,
     polynomial: &IntegerPolynomial,
     read: impl FnOnce(&[RealInterval]) -> T,
 ) -> Result<T, Error> {
-    Ok(match get(polynomial) {
-        Some(Isolation::All(found)) => read(&found.real),
-        Some(Isolation::Real(found)) => read(&found),
-        None => {
-            let found = Rc::new(
-                polynomial
-                    .isolate_real_roots(ctx.run())
-                    .map_err(polynomial_error)?,
-            );
-            let result = read(&found);
-            update(polynomial, |entry| {
-                entry.isolation = Some(Isolation::Real(found))
-            });
-            result
-        }
-    })
+    if !use_index_cache(polynomial) {
+        return Ok(read(&isolation(ctx, polynomial)?.real));
+    }
+    if let Some(all) = full_isolation(polynomial) {
+        return Ok(read(&all.real));
+    }
+    let real = INDEXED_ROOTS.with(|cache| cache.borrow().get(polynomial)?.real.clone());
+    if let Some(real) = real {
+        return Ok(read(&real));
+    }
+    let real = Rc::new(
+        polynomial
+            .isolate_real_roots(ctx.run())
+            .map_err(polynomial_error)?,
+    );
+    let result = read(&real);
+    update_index(polynomial, |entry| entry.real = Some(real));
+    Ok(result)
+}
+
+fn full_isolation(polynomial: &IntegerPolynomial) -> Option<Rc<RootIsolation>> {
+    ISOLATIONS.with(|cache| cache.borrow().get(polynomial).cloned())
 }
 
 /// Every root of a square-free polynomial, isolated, in root order.
@@ -95,7 +103,7 @@ pub(crate) fn isolation(
     ctx: &Ctx<'_>,
     polynomial: &IntegerPolynomial,
 ) -> Result<Rc<RootIsolation>, Error> {
-    if let Some(Isolation::All(found)) = get(polynomial) {
+    if let Some(found) = full_isolation(polynomial) {
         return Ok(found);
     }
     let computed = Rc::new(
@@ -103,8 +111,12 @@ pub(crate) fn isolation(
             .isolate_roots(ctx.run())
             .map_err(polynomial_error)?,
     );
-    update(polynomial, |entry| {
-        entry.isolation = Some(Isolation::All(computed.clone()))
+    ISOLATIONS.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if cache.len() >= CAPACITY {
+            cache.clear();
+        }
+        cache.insert(polynomial.clone(), computed.clone());
     });
     Ok(computed)
 }

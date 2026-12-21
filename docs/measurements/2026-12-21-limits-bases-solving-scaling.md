@@ -41,7 +41,9 @@ The original Verin path took 1.31 s at 5 and hit the process cap at 6.
 The baseline fit at sizes 3, 4, and 5 gives elapsed slopes 10.82/10.07
 and instruction slopes 13.45/10.35.
 The new path starts in graded reverse lexicographic order for systems
-with multiple nonlinear multiaffine generators. It changes order by FGLM
+in five or more variables with multiple nonlinear multiaffine generators.
+Four-variable multiaffine systems keep the cheaper direct route. The new
+path changes order by FGLM
 when the leading ideal gives a small finite quotient. Otherwise it uses
 the graded basis as generators for sugar-first lexicographic reduction.
 This covers positive-dimensional ideals without treating them as finite.
@@ -106,8 +108,9 @@ sizes. Both ladders were isolating and ordering the complex roots before
 returning exact indexed root values. When there is one irreducible
 factor, complete index enumeration needs no comparisons across factors.
 Real-root facts only ask for the real prefix. The new implementation
-also remembers exact irreducibility results for the repeated root-node
-constructions. Enclosures and recorded root-isolation certificates still
+also remembers exact irreducibility results for repeated constructions
+from larger factors, leaving small root/enclosure requests on the compact
+full-isolation cache. Enclosures and recorded root-isolation certificates still
 request actual isolation boxes.
 
 The high-degree checks prove that the equations define the same ideal

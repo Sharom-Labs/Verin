@@ -23,6 +23,11 @@ pub(super) fn basis(
     run: &Run,
 ) -> Result<Option<Vec<Sparse<Integer>>>, PolynomialError> {
     let [a, b] = inputs else { return Ok(None) };
+    // In lex order the first row has the largest parameter exponent.
+    // Reject small systems before allocating any univariate coefficients.
+    if a.is_zero() || b.is_zero() || a.leading()[1].max(b.leading()[1]) < 7 {
+        return Ok(None);
+    }
     let Some((x, y)) = graph(a, b).or_else(|| graph(b, a)) else {
         return Ok(None);
     };
@@ -375,8 +380,7 @@ fn graph(
         }
         Some(IntegerPolynomial::new(result))
     };
-    let (x, y) = (lift(x, 2)?, lift(y, 3)?);
-    (x.degree().max(y.degree()) >= Some(7)).then_some((x, y))
+    Some((lift(x, 2)?, lift(y, 3)?))
 }
 
 fn compatible(values: &[Sparse<Integer>], image: &[Sparse<u64>]) -> bool {
