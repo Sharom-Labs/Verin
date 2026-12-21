@@ -60,3 +60,40 @@ simplification library as additional test inputs.
 - The time rank pairs passes with `Simplify` and search with `FullSimplify`
   only when both results verified and their sizes agree. A faster but
   larger form or an answer that fills a sampled pole is not a timing win.
+
+## First complete capture and replay
+
+The ordinary selection recorded **4,325** direct calls across 42 operation
+names (13,293 test bodies passed); the slow selection added **44,452** calls
+across 16 operation names (226 bodies passed, 11 failed). Two slow reference
+calls reached the 10-second cap. Every recorded call has a row for each
+strategy. Both engines could be run for 3,198 ordinary calls and 2,438 slow
+calls per strategy; these include calls whose answers could not be verified.
+Ordinary and slow replays had 3,452 and 396 distinct translated
+challenge/strategy combinations, respectively. The largest unsupported family
+by count was the slow `nsimplify` string-input loop: 40,007 calls, mostly
+integer or rational strings rather than expression trees. The next largest
+slow family was unsupported hypergeometric expressions. Skipped tests and
+capture failures do not imply coverage of their calls.
+
+The first quality ranks led with matrix entries, residuals from integration
+and mechanics tests, and trigonometric rational expressions. Some shorter
+answers cancel a pole; those are not timing wins. The implementations added
+bounded reduction of rational numerators by radical relations, exact
+contraction of circular and hyperbolic products, and closed surd
+rationalization and denesting. A reported unguarded zero led to a separate
+fix: factoring a zero polynomial must retain the domain of its eliminated
+logarithms. An audit now also checks for poles of partial calls before
+releasing a held answer (for example, Wolfram evaluation of `1/Cot[0]`
+can produce zero), and a probe set with no admissible points is inconclusive.
+
+The largest first-run equal-size clock loss was a closed nested radical:
+search took 2.868 s, versus about 0.104 s for Mathematica, to find
+`10 + 6 sqrt(3)`. After contracting roots of proportional positive
+binomials and bounding distribution inside the remaining root, both Verin
+strategies produce that same result without a search being needed. The
+independent check squares the proposed nonnegative answer and compares it
+with the original radicand over the exact radical relations.
+
+Capture and replay JSONL, ranks, and rechecks are local under
+`target/clock-gaps/`; the large machine-generated corpus is not checked in.
