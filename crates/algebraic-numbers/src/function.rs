@@ -43,7 +43,11 @@ pub(crate) struct RootParts {
 /// The parts of a kept (canonical) root node's arguments.
 pub(crate) fn root_parts(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<RootParts, Error> {
     let (polynomial, index) = read_arguments(ctx, arguments)?;
-    let real = cache::with_real(ctx, &polynomial, |roots| roots.get(index).cloned())?;
+    let real = if cache::use_index_cache(&polynomial) {
+        cache::with_real(ctx, &polynomial, |roots| roots.get(index).cloned())?
+    } else {
+        None
+    };
     let location = if let Some(interval) = real {
         Some(RootLocation::Real(interval))
     } else {

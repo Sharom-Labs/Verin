@@ -114,7 +114,9 @@ fn conjugate(ctx: &Ctx<'_>, e: Expr, q: &Poly) -> Result<usize, Error> {
     if q.degree() == Some(1) {
         return Ok(0);
     }
-    if area(ctx, e, 48)?.is_some_and(|z| z.imaginary_lower.is_zero() && z.imaginary_upper.is_zero())
+    if cache::use_index_cache(q)
+        && area(ctx, e, 48)?
+            .is_some_and(|z| z.imaginary_lower.is_zero() && z.imaginary_upper.is_zero())
     {
         let intervals = cache::with_real(ctx, q, |real| real.to_vec())?;
         let mut roots: Vec<_> = intervals.into_iter().enumerate().collect();

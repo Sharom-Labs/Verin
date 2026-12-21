@@ -246,7 +246,9 @@ impl Tower {
             if let NodeView::Integer(value) = ctx.view(base)?
                 && let Some(mut m) = value.to_i64().filter(|n| (2..=4096).contains(n))
             {
-                let mut factors = Vec::new();
+                // At most five distinct prime factors: 2·3·5·7·11·13 > 4096.
+                let mut factors = [0; 5];
+                let mut len = 0;
                 let mut scale = 1;
                 let mut p = 2;
                 while p * p <= m {
@@ -259,16 +261,18 @@ impl Tower {
                         scale *= p;
                     }
                     if count % 2 != 0 {
-                        factors.push(p);
+                        factors[len] = p;
+                        len += 1;
                     }
                     p += 1;
                 }
                 if m > 1 {
-                    factors.push(m);
+                    factors[len] = m;
+                    len += 1;
                 }
-                if scale != 1 || factors.len() > 1 {
+                if scale != 1 || len > 1 {
                     let mut out = vec![Q::from_integer(verin_kernel::Integer::from_i64(scale))];
-                    for p in factors {
+                    for &p in &factors[..len] {
                         let atom =
                             ctx.power(ctx.integer(verin_kernel::Integer::from_i64(p))?, exponent)?;
                         let next = self.read(ctx, atom)?;
