@@ -2,10 +2,13 @@
 //! are monic; only the root needs an inverse of the input's leading term.
 
 mod bezout;
+mod digit;
 mod packed;
 
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
+
+use digit::Digit;
 
 use crate::{IntegerPolynomial, ModularPolynomial, PolynomialError};
 use verin_arithmetic::Integer;
@@ -186,7 +189,10 @@ fn pair_word(
         .map(|c| remainder_u64(c, precision))
         .collect();
     let mut error = vec![0; product.len() - 1];
-    let (s, t) = (Digit::new(&s, right), Digit::new(&t, left));
+    let (s, t) = (
+        Digit::new(&s, right, error.len(), run)?,
+        Digit::new(&t, left, error.len(), run)?,
+    );
     let mut work = Vec::new();
     while modulus < precision {
         run.check()?;
@@ -233,64 +239,6 @@ fn pair_word(
         )
     };
     Ok((center(g), center(h)))
-}
-
-// Fixed correction map modulo p. Delaying reduction allows packed word
-// updates: even product and division together contribute at most 8192
-// terms smaller than p² to a coefficient in the selected degree range.
-struct Digit {
-    p: u32,
-    cofactor: Vec<u32>,
-    divisor_tail: Vec<u32>,
-}
-
-impl Digit {
-    fn new(cofactor: &ModularPolynomial, divisor: &ModularPolynomial) -> Self {
-        let coeff = |p: &ModularPolynomial| p.coefficients().iter().map(|&c| c as u32).collect();
-        let mut divisor_tail: Vec<_> = coeff(divisor);
-        divisor_tail.pop();
-        Self {
-            p: divisor.modulus().value() as u32,
-            cofactor: coeff(cofactor),
-            divisor_tail,
-        }
-    }
-
-    fn add(
-        &self,
-        error: &[u32],
-        output: &mut [u64],
-        place: u64,
-        work: &mut Vec<u32>,
-        run: &Run,
-    ) -> Result<(), PolynomialError> {
-        work.clear();
-        work.resize(error.len() + self.cofactor.len() - 1, 0);
-        if self.cofactor.len().min(error.len()) >= 128 {
-            packed::multiply_digits(&self.cofactor, error, self.p, work, run)?;
-        } else {
-            for (i, &a) in self.cofactor.iter().enumerate() {
-                run.check()?;
-                for (slot, &b) in work[i..].iter_mut().zip(error) {
-                    *slot += a * b;
-                }
-            }
-        }
-        while work.len() > self.divisor_tail.len() {
-            run.check()?;
-            let top = work.pop().expect("nonempty correction") % self.p;
-            if top != 0 {
-                let offset = work.len() - self.divisor_tail.len();
-                for (slot, &c) in work[offset..].iter_mut().zip(&self.divisor_tail) {
-                    *slot += (self.p - top) * c;
-                }
-            }
-        }
-        for (slot, &digit) in output.iter_mut().zip(work.iter()) {
-            *slot += u64::from(digit % self.p) * place;
-        }
-        Ok(())
-    }
 }
 
 /// Reconstruct one short-lift candidate while every coefficient still fits

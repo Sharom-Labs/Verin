@@ -24,6 +24,7 @@
 
 mod accumulate;
 mod bands;
+mod dense;
 
 use std::collections::BinaryHeap;
 

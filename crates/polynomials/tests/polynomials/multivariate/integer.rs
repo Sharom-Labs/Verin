@@ -374,12 +374,13 @@ fn large_products_are_identical_on_any_number_of_threads() {
             spaced(grid(&mut generator, 31, 17, 1)),
         ),
         (
-            grid(&mut generator, 23, 23, 1),
-            grid(&mut generator, 31, 17, 1),
+            // Dense signed coefficients with exact cancellation.
+            grid(&mut generator, 31, 31, 1),
+            grid(&mut generator, 31, 31, 1).negate(),
         ),
         (
-            grid(&mut generator, 17, 31, 1 << 59),
-            grid(&mut generator, 24, 22, 1 << 59),
+            grid(&mut generator, 31, 31, 1 << 54),
+            grid(&mut generator, 31, 31, 1 << 54),
         ),
     ];
     for (left, right) in cases {

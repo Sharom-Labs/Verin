@@ -4,7 +4,7 @@
 use verin_arithmetic::Integer;
 use verin_execution::{EngineMemory, Run};
 
-use super::{Monomial, PRODUCTS_PER_CHECK, Packing, PolynomialError};
+use super::{Monomial, PRODUCTS_PER_CHECK, Packing, PolynomialError, dense};
 
 pub(super) fn multiply(
     left: &[(Monomial, Integer)],
@@ -44,16 +44,20 @@ pub(super) fn multiply(
     };
     let (left, left_bits) = left;
     let (right, right_bits) = right;
-    if left_bits
+    let bits = left_bits
         + right_bits
         + left
             .len()
             .min(right.len())
             .next_power_of_two()
-            .trailing_zeros()
-        > 127
-    {
+            .trailing_zeros();
+    if bits > 127 {
         return Ok(None);
+    }
+    let first = left_min + right_min;
+    if let Some(product) = dense::multiply(&left, &right, bits, first, last as usize, packing, run)?
+    {
+        return Ok(Some(product));
     }
     let memory = run.engine_memory();
     memory.allocate(bytes);
@@ -69,7 +73,6 @@ pub(super) fn multiply(
             }
         }
     }
-    let first = left_min + right_min;
     let mut terms = Vec::new();
     for (slot, sum) in sums.into_iter().enumerate().rev() {
         if slot.is_multiple_of(PRODUCTS_PER_CHECK) {
