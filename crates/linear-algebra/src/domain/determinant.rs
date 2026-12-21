@@ -19,6 +19,9 @@ use super::{CoefficientScale, Gaussian, ReadEntries, Wide, combine, rational_exp
 // monomial pairs it can visit. Larger cases use the general determinant path.
 const MAX_SUBSETS: usize = 1 << 10;
 const MAX_PRODUCTS: usize = 2_000_000;
+// The signed-support writer never builds prefix minors. Its space and work
+// are proportional to the number of leaves, not to the sum over all minors.
+const MAX_UNIT_TERMS: usize = 1 << 22;
 
 type Polynomial = HashMap<u128, Gaussian>;
 type EntryPolynomial = Vec<(u128, Gaussian)>;
@@ -38,11 +41,9 @@ pub(super) fn wide(
     let Some(mut layout) = Layout::new(&entries, n, reader.variables.len()) else {
         return Ok(None);
     };
-    let Some(work) = product_bounds(&entries, n) else {
-        return Ok(None);
-    };
+    let (work, total) = product_bounds(&entries, n);
     let all = work.len() - 1;
-    let canonical = if work[all] >= 1024
+    let canonical = if (1024..=MAX_UNIT_TERMS).contains(&work[all])
         && reader.imaginary.is_none()
         && layout.widths.iter().all(|&width| width == 1)
         && let Some(calls) = ctx.canonical_polynomial_calls()
@@ -53,6 +54,9 @@ pub(super) fn wide(
     } else {
         None
     };
+    if total > MAX_PRODUCTS && canonical.is_none() {
+        return Ok(None);
+    }
     let mut scale = Integer::ONE;
     let mut polynomials = Vec::with_capacity(entries.len());
     for row in entries.chunks_exact(n) {
@@ -86,6 +90,9 @@ pub(super) fn wide(
         && let Some(value) = unit_determinant(ctx, calls, &reader, &layout, &polynomials, n, &work)?
     {
         return Ok(Some(value));
+    }
+    if total > MAX_PRODUCTS {
+        return Ok(None);
     }
     let mut writer = Writer::new(ctx, reader, layout, &scale, canonical);
     if work[all] >= 1024 && disjoint_products(&polynomials, &writer.layout) {
@@ -322,7 +329,7 @@ fn stream(
 
 /// Number of unreduced monomials at each subset, counted by the same
 /// recurrence as the determinant but with the term counts and no signs.
-fn product_bounds(entries: &[Terms], n: usize) -> Option<Vec<usize>> {
+fn product_bounds(entries: &[Terms], n: usize) -> (Vec<usize>, usize) {
     let mut sizes = vec![0usize; 1 << n];
     sizes[0] = 1;
     let mut work = 0usize;
@@ -335,12 +342,9 @@ fn product_bounds(entries: &[Terms], n: usize) -> Option<Vec<usize>> {
             );
         }
         work = work.saturating_add(terms);
-        if work > MAX_PRODUCTS {
-            return None;
-        }
         sizes[subset] = terms;
     }
-    Some(sizes)
+    (sizes, work)
 }
 
 fn columns(mut subset: usize) -> impl Iterator<Item = (usize, usize)> {
