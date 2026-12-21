@@ -413,3 +413,43 @@ repeat on the merged engine (0.05373 ms Verin vs 0.14050 ms Mathematica,
 log-Pythagoras improvement: 0.27856 → 0.02196 ms against 0.53100 ms, and
 3.449 → 0.219 million Verin instructions. No equal-result wall-time loss
 was confirmed.
+
+## Tenth batch: timing recheck and shared scaling sweeps
+
+A rerun on the landed engine regenerated all 172 answers and conditions
+unchanged. Both 86-case rankings used 15 fresh warmed Verin samples per
+row against six saved Mathematica samples. Neither ranking had a positive
+wall-time delta. The closest pairings were `verin-haversine-leaf` against
+`Simplify` (−0.01125 ms) and guarded `zero-over-linear` against
+`FullSimplify` (−0.01513 ms). The previous raw leader,
+`rational-square-inverse`, also stayed ahead in four fresh alternating
+rounds of three samples per engine: 0.06029 vs 0.12250 ms against
+`Simplify`, and 0.17571 vs 0.55800 ms against `FullSimplify`. The two
+factorial size gaps and all pole guards remain unchanged. No engine
+change was warranted by these timings.
+
+### Shared scaling sweeps
+
+The two ladders are also in the shared sweep registry as
+`simplify_surd_square` and `simplify_shifted_double_angles`. They reuse
+the same generated expressions and four-second search budgets. On a
+checkout with the scaling-pass command, select both with:
+
+```sh
+just bench-mathematica scaling-pass --only simplify_ \
+  --store target/simplify-scaling.json --prebuilt
+```
+
+Use a matching release `sweep` for `--prebuilt`, or specify a pinned
+executable and its revision. The shared checker records timings even
+when it cannot admit the row to a scaling fit. Admission requires an
+audited equal value, no sampled domain difference, and a Verin value no
+larger than Mathematica's. This uses the same held probes as the fixed
+corpus.
+
+The scaling trial reused the calibrated Mathematica timing of 1.011 s
+at shifted-double-angle width 224. It excluded that pair from scaling
+fits: Mathematica returns 448 and fills sampled holes; Verin retains the
+source's poles. Surd width 6 is off target at 0.621 s, and Verin's value
+has 111 leaves versus Mathematica's 104. Only two smaller surd rungs met
+the comparison criteria, not enough for a three-point slope.

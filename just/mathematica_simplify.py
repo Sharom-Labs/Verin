@@ -118,31 +118,26 @@ class MissingProbeVariable(ValueError):
     """A symbolic input did not receive a numeric probe binding."""
 
 
-def check(kernel_session, case, mathematica, rust):
-    result = rust.get("simplify") or {}
-    if not result.get("complete") or mathematica.get("result") == "$Aborted":
-        return {"status": "incomplete", "detail": rust.get("error")}
-    try:
-        candidate = wl(result["value"], held=True)
-        conditions = held_conditions(result["conditions"])
-        source_conditions = held_conditions(case.get("source_conditions", []))
-        # to_wolfram drops .assume; refuse to silently discard a nested guard.
-        if any(".assume(" in text for text in [result["value"], *result["conditions"]]):
-            raise ValueError("nested guard in result")
-    except (KeyError, ValueError) as exc:
-        return {"status": "untranslated", "detail": str(exc)}
-    audit = kernel_session.run(f"""
+def comparison_code(case, result, answer_held):
+    """Assign comparisonAudit using identical held probes in both runners."""
+    candidate = wl(result["value"], held=True)
+    conditions = held_conditions(result["conditions"])
+    source_conditions = held_conditions(case.get("source_conditions", []))
+    # to_wolfram drops .assume; refuse to silently discard a nested guard.
+    if any(".assume(" in text for text in [result["value"], *result["conditions"]]):
+        raise ValueError("nested guard in result")
+    return f"""
         (* Substituting into an already evaluated expression can erase a
            source pole, e.g. when Wolfram evaluates Cos[x] Tan[x] to Sin[x]. *)
         sourceHeld = {wl(case['expression'], held=True)};
         expectedHeld = {wl(case['reference'], held=True)};
-        answerHeld = {wolfram_expression(mathematica['result'], held=True)};
+        answerHeld = {answer_held};
         candidateHeld = {candidate}; guardHeld = {conditions}; sourceGuardHeld = {source_conditions};
         comparisonPoints = {probes(case)};
         heldInputs = {{sourceHeld, expectedHeld, answerHeld, candidateHeld, guardHeld, sourceGuardHeld}};
         missing = Map[comparisonUnbound[heldInputs /. #] &, comparisonPoints];
-        If[AnyTrue[missing, # =!= {{}} &],
-            verinEmit[<|"missing_probe_variables" -> missing|>],
+        comparisonAudit = If[AnyTrue[missing, # =!= {{}} &],
+            <|"missing_probe_variables" -> missing|>,
         {{source, expected, answer, candidate, conditions}} = ReleaseHold /@
             {{sourceHeld, expectedHeld, answerHeld, candidateHeld, guardHeld}};
         comparisonResults = Map[Function[point, Module[{{a, b, c, guards}},
@@ -162,7 +157,7 @@ def check(kernel_session, case, mathematica, rust):
         values = TimeConstrained[{{comparisonEqual[source, expected],
             comparisonEqual[answer, expected], comparisonEqual[candidate, expected]}}, 8,
             {{False, False, False}}];
-        verinEmit[<|"status" -> Which[!(And @@ values[[1 ;; 2]]), "unverified-reference",
+        <|"status" -> Which[!(And @@ values[[1 ;; 2]]), "unverified-reference",
            MemberQ[comparisonResults[[All, 5]], True], "mathematica-counterexample",
            MemberQ[comparisonResults[[All, 1]], True], "wrong-value",
            MemberQ[comparisonResults[[All, 2]], True], "lost-domain",
@@ -171,13 +166,47 @@ def check(kernel_session, case, mathematica, rust):
            !Last[values], "unverified-value", True, "value-equal"],
           "checks" -> values, "probes" -> comparisonResults,
           "sizes" -> (LeafCount /@ {{source, answer, candidate}}),
-          "guards" -> (ToString[#, InputForm] & /@ conditions)|>]];
-    """, 15)[0]
+          "guards" -> (ToString[#, InputForm] & /@ conditions)|>];
+    """
+
+
+def check(kernel_session, case, mathematica, rust):
+    result = rust.get("simplify") or {}
+    if not result.get("complete") or mathematica.get("result") == "$Aborted":
+        return {"status": "incomplete", "detail": rust.get("error")}
+    try:
+        code = comparison_code(case, result, wolfram_expression(mathematica["result"], held=True))
+    except (KeyError, ValueError) as exc:
+        return {"status": "untranslated", "detail": str(exc)}
+    audit = kernel_session.run(code + "verinEmit[comparisonAudit];", 15)[0]
     if "missing_probe_variables" in audit:
         details = "; ".join(f"probe {i}: {', '.join(names)}" for i, names in
                             enumerate(audit["missing_probe_variables"], start=1) if names)
         raise MissingProbeVariable(f"{case['id']}: missing probe bindings ({details})")
     return audit
+
+
+def sweep_check_code(case, rust):
+    """Use the measured result r, and don't admit unlike answers to scaling fits."""
+    result = rust.get("simplify") or {}
+    if not result.get("complete"):
+        return 'ok = False; detail = "incomplete simplification";'
+    try:
+        code = comparison_code(case, result, "Function[value, HoldComplete[value]][r]")
+    except (KeyError, ValueError):
+        return 'ok = False; detail = "untranslated simplification";'
+    return CHECK + code + r"""
+        ok = False;
+        detail = Lookup[comparisonAudit, "status", "missing probe binding"];
+        If[detail === "value-equal",
+            comparisonSizes = comparisonAudit["sizes"];
+            If[MemberQ[comparisonAudit["probes"][[All, 4]], True],
+                detail = "Mathematica fills a sampled hole",
+                If[comparisonSizes[[3]] > comparisonSizes[[2]],
+                    detail = "Verin returned a larger value",
+                    ok = True]];
+            detail = ToString[{detail, comparisonSizes}, InputForm]];
+    """
 
 
 def med_ms(numbers, scale):
