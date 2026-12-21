@@ -252,53 +252,121 @@ fn katsura_4_lexicographic() {
 }
 
 #[test]
-#[ignore = "slow: exact lexicographic basis of a 32-dimensional quotient"]
+#[ignore = "slow: exact lexicographic basis of 32- and 64-dimensional quotients"]
 fn katsura_wide_lexicographic_basis_agrees_with_independent_field_reductions() {
+    for degree in [5, 6] {
+        check_katsura_lex_against_field_reductions(degree);
+    }
+}
+
+fn check_katsura_lex_against_field_reductions(degree: usize) {
     use verin_polynomials::Monomial;
 
-    const N: usize = 5;
     let term = |variables: &[usize], coefficient| {
-        let mut powers = vec![0; N + 1];
+        let mut powers = vec![0; degree + 1];
         for &i in variables {
             powers[i] += 1;
         }
         (Monomial::new(powers), crate::support::integer(coefficient))
     };
     let linear = std::iter::once(term(&[], -1))
-        .chain((0..=N).map(|i| term(&[i], if i == 0 { 1 } else { 2 })))
+        .chain((0..=degree).map(|i| term(&[i], if i == 0 { 1 } else { 2 })))
         .collect();
     let inputs: Vec<_> = std::iter::once(linear)
-        .chain((0..N as isize).map(|m| {
-            (-(N as isize)..=N as isize)
-                .filter(|&i| (m - i).unsigned_abs() <= N)
+        .chain((0..degree as isize).map(|m| {
+            (-(degree as isize)..=degree as isize)
+                .filter(|&i| (m - i).unsigned_abs() <= degree)
                 .map(|i| term(&[i.unsigned_abs(), (m - i).unsigned_abs()], 1))
                 .chain(std::iter::once(term(&[m as usize], -1)))
                 .collect()
         }))
-        .map(|terms| MultivariateIntegerPolynomial::new(N + 1, LEX, terms).unwrap())
+        .map(|terms| MultivariateIntegerPolynomial::new(degree + 1, LEX, terms).unwrap())
         .collect();
     let run = run();
     let exact = MultivariateIntegerPolynomial::groebner_basis(&inputs, &run).unwrap();
-    assert_eq!(exact.len(), N + 1);
+    if degree == 6 {
+        use verin_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
+        let serial = Run::new(
+            Limits::default(),
+            Clock::system(),
+            CancelToken::new(),
+            EngineMemory::new(),
+            1,
+        );
+        assert_eq!(
+            exact,
+            MultivariateIntegerPolynomial::groebner_basis(&inputs, &serial).unwrap(),
+        );
+    }
+    assert_eq!(exact.len(), degree + 1);
     assert_eq!(
-        exact.last().unwrap().leading_term().unwrap().0.exponents()[N],
-        1 << N
+        exact.last().unwrap().leading_term().unwrap().0.exponents()[degree],
+        1 << degree
     );
     let graded: Vec<_> = inputs.iter().map(|poly| poly.with_order(REVERSE)).collect();
     for p in [1_000_000_007, 2_147_483_647] {
         let prime = modulus(p);
         let reference =
             MultivariateIntegerPolynomial::groebner_basis_modulo(&graded, prime, &run).unwrap();
-        // The independently computed graded basis and the result in lex
-        // order must generate the same ideal at each good prime.
-        for poly in &exact {
-            assert!(
-                poly.with_order(REVERSE)
-                    .reduce_modulo(&reference, prime, &run)
-                    .unwrap()
-                    .1
-                    .is_zero()
-            );
+        if degree == 5 {
+            // The independently computed graded basis and the result in
+            // lex order must generate the same ideal at each good prime.
+            for poly in &exact {
+                assert!(
+                    poly.with_order(REVERSE)
+                        .reduce_modulo(&reference, prime, &run)
+                        .unwrap()
+                        .1
+                        .is_zero()
+                );
+            }
+        } else {
+            // Inclusion (below) and equality of the finite quotient
+            // dimensions imply equality of ideals. Counting the graded
+            // staircase avoids reducing a high power in graded order.
+            let leaders: Vec<_> = reference
+                .iter()
+                .map(|p| &p.leading_term().unwrap().0)
+                .collect();
+            let lex_leaders: Vec<_> = exact
+                .iter()
+                .enumerate()
+                .map(|(i, p)| {
+                    let (m, c) = p.leading_term().unwrap();
+                    assert_ne!(verin_number_theory::remainder_u64(c, prime.value()), 0);
+                    // Pairwise coprime leaders certify that these rows form
+                    // a Gröbner basis over the comparison field.
+                    assert!(m.exponents().iter().enumerate().all(|(j, &a)| {
+                        a == if i != j {
+                            0
+                        } else if i < degree {
+                            1
+                        } else {
+                            1 << degree
+                        }
+                    }));
+                    m
+                })
+                .collect();
+            for leaders in [leaders, lex_leaders] {
+                let zero = vec![0; degree + 1];
+                let mut visited = std::collections::BTreeSet::from([zero.clone()]);
+                let mut pending = vec![zero];
+                while let Some(row) = pending.pop() {
+                    for i in 0..row.len() {
+                        let mut next = row.clone();
+                        next[i] += 1;
+                        let standard = leaders
+                            .iter()
+                            .all(|m| m.exponents().iter().zip(&next).any(|(a, b)| a > b));
+                        if standard && visited.insert(next.clone()) {
+                            pending.push(next);
+                            assert!(visited.len() <= 1 << degree);
+                        }
+                    }
+                }
+                assert_eq!(visited.len(), 1 << degree);
+            }
         }
         for poly in &inputs {
             assert!(poly.reduce_modulo(&exact, prime, &run).unwrap().1.is_zero());
@@ -395,6 +463,23 @@ fn lexicographic_basis_need_not_be_in_shape_position() {
     assert_eq!(
         basis(LEX, 4, &inputs),
         parse_all(LEX, 4, &["x^2 - 1", "y^2 - 2", "z^2 - 3", "w^2 - 5"]),
+    );
+}
+
+#[test]
+fn wide_lexicographic_basis_preserves_multiplicity() {
+    let _guard = start();
+    // The quotient has dimension 32 and a non-square-free elimination
+    // polynomial. Its nilpotents must survive the change of order.
+    assert_eq!(
+        basis(
+            LEX,
+            4,
+            &[
+                "x - w^8", "y - w^9", "z - w^10", "x^4", "y^4", "z^4", "w^32"
+            ],
+        ),
+        parse_all(LEX, 4, &["x - w^8", "y - w^9", "z - w^10", "w^32"]),
     );
 }
 

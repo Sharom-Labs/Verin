@@ -1,6 +1,9 @@
 # Optional GMP arithmetic
 
-Verin defaults to its portable Rust integer arithmetic. For a native
+The published Linux and macOS Python wheels use GMP by default (approved
+2026-12-21); everything else defaults to Verin's portable Rust integer
+arithmetic, which stays reasonably competitive and gives identical results.
+For a native
 64-bit, little-endian macOS or Linux build, install the shared GMP
 library and its development headers, a C compiler and `pkg-config`.
 Enable the Cargo feature when building the Rust engine or the C library:

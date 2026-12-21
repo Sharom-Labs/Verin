@@ -72,18 +72,36 @@ impl Search<'_> {
         indices: &[usize],
         run: &Run,
     ) -> Result<Option<IntegerPolynomial>, PolynomialError> {
+        self.extract_retaining(indices, None, run)
+    }
+
+    fn extract_retaining(
+        &mut self,
+        indices: &[usize],
+        mut lifted: Option<&mut Vec<IntegerPolynomial>>,
+        run: &Run,
+    ) -> Result<Option<IntegerPolynomial>, PolynomialError> {
         if !self.plausible(indices, run)? {
             return Ok(None);
         }
-        let mut candidate = IntegerPolynomial::constant(self.remaining.leading_coefficient());
-        for &index in indices {
-            run.check()?;
-            candidate = lift::reduce(
-                &candidate.multiply(&self.leaves[index], run)?,
-                &self.modulus,
-                run,
-            )?;
-        }
+        let leading = self.remaining.leading_coefficient();
+        let candidate = if (1024..=4096).contains(&self.remaining.coefficients().len())
+            && indices.len() > 1
+            && let Some(modulus) = self.modulus.to_i64().filter(|&m| m <= 1 << 24)
+        {
+            lift::short_product(&leading, &self.leaves, indices, modulus as u64, run)?
+        } else {
+            let mut candidate = IntegerPolynomial::constant(leading);
+            for &index in indices {
+                run.check()?;
+                candidate = lift::reduce(
+                    &candidate.multiply(&self.leaves[index], run)?,
+                    &self.modulus,
+                    run,
+                )?;
+            }
+            candidate
+        };
         let primitive = candidate.primitive_part(run)?;
         match self.remaining.divide_exact(&primitive, run) {
             Err(PolynomialError::NotDivisible) => return Ok(None),
@@ -92,7 +110,13 @@ impl Search<'_> {
         }
         for &index in indices.iter().rev() {
             run.check()?;
-            self.leaves.remove(index);
+            let leaf = self.leaves.remove(index);
+            if let Some(lifted) = lifted.as_deref_mut() {
+                lifted.push(leaf);
+            }
+        }
+        if let Some(lifted) = lifted {
+            lifted.reverse();
         }
         Ok(Some(primitive))
     }
@@ -265,13 +289,8 @@ fn trial_split(
                 return constant::split(search, factors, run);
             }
             attempts += 1;
-            if let Some(left) = search.extract(&indices, run)? {
-                return Ok(Some(TrialSplit::new(
-                    left,
-                    search.remaining,
-                    factors,
-                    &indices,
-                )));
+            if let Some(split) = TrialSplit::extract(&mut search, factors, &indices, run)? {
+                return Ok(Some(split));
             }
             if !advance(&mut indices, factors.len(), run)? {
                 break;
@@ -288,9 +307,40 @@ struct TrialSplit {
     rf: Vec<ModularPolynomial>,
     left_certified: bool,
     right_certified: bool,
+    lift: Option<InheritedLift>,
+}
+
+struct InheritedLift {
+    modulus: Integer,
+    left: Vec<IntegerPolynomial>,
+    right: Vec<IntegerPolynomial>,
 }
 
 impl TrialSplit {
+    fn extract(
+        search: &mut Search<'_>,
+        factors: &[ModularPolynomial],
+        indices: &[usize],
+        run: &Run,
+    ) -> Result<Option<Self>, PolynomialError> {
+        let keep = search.remaining.coefficients().len() >= 512;
+        let mut lifted = Vec::new();
+        let Some(left) = search.extract_retaining(indices, keep.then_some(&mut lifted), run)?
+        else {
+            return Ok(None);
+        };
+        let right = std::mem::replace(&mut search.remaining, IntegerPolynomial::zero());
+        let mut split = Self::new(left, right, factors, indices);
+        if keep {
+            split.lift = Some(InheritedLift {
+                modulus: search.modulus.clone(),
+                left: lifted,
+                right: std::mem::take(&mut search.leaves),
+            });
+        }
+        Ok(Some(split))
+    }
+
     fn new(
         left: IntegerPolynomial,
         right: IntegerPolynomial,
@@ -312,6 +362,7 @@ impl TrialSplit {
             rf,
             left_certified: false,
             right_certified: false,
+            lift: None,
         }
     }
 }
@@ -497,7 +548,14 @@ fn finish_trial(
         rf,
         left_certified,
         right_certified,
+        lift,
     } = trial;
+    let (left_lift, right_lift) = lift.map_or((None, None), |lift| {
+        (
+            Some((lift.modulus.clone(), lift.left)),
+            Some((lift.modulus, lift.right)),
+        )
+    });
     let prime = parent.factors[0].modulus().value();
     // Child progress reports a remainder local to that child. Keep the
     // untouched right child in the reported remainder until its turn.
@@ -513,15 +571,7 @@ fn finish_trial(
     let mut pieces = if left_certified {
         vec![(left, evidence(prime, lf.len(), &parent.primes))]
     } else {
-        let reduced = prime::restrict(
-            &left,
-            lf,
-            &parent.possible,
-            &parent.primes,
-            &parent.alternatives,
-            run,
-        )?;
-        split_with_reduction(left, &reduced, run, callback, true)?
+        finish_child(left, lf, parent, left_lift, run, callback)?
     };
     if let Some(report) = progress.as_deref_mut() {
         report(&pieces.last().expect("nonconstant split").0, &right)?;
@@ -529,15 +579,55 @@ fn finish_trial(
     if right_certified {
         pieces.push((right, evidence(prime, rf.len(), &parent.primes)));
     } else {
-        let reduced = prime::restrict(
-            &right,
-            rf,
-            &parent.possible,
-            &parent.primes,
-            &parent.alternatives,
-            run,
-        )?;
-        pieces.extend(split_with_reduction(right, &reduced, run, progress, true)?);
+        pieces.extend(finish_child(right, rf, parent, right_lift, run, progress)?);
     }
     Ok(pieces)
+}
+
+fn finish_child(
+    input: IntegerPolynomial,
+    factors: Vec<ModularPolynomial>,
+    parent: &prime::Reduction,
+    lift: Option<(Integer, Vec<IntegerPolynomial>)>,
+    run: &Run,
+    progress: Option<&mut super::Progress<'_>>,
+) -> Result<Vec<Piece>, PolynomialError> {
+    let prime = factors[0].modulus().value();
+    let reduction = prime::restrict(
+        &input,
+        factors,
+        &parent.possible,
+        &parent.primes,
+        &parent.alternatives,
+        run,
+    )?;
+    if let Some(proof) = degree_proof(&reduction) {
+        return Ok(vec![(input, proof)]);
+    }
+    if let Some((modulus, leaves)) = lift
+        && reduction.factors[0].modulus().value() == prime
+    {
+        // Hensel uniqueness on the two exact divisors identifies their
+        // monic lifts with the two subsets of the parent's lifted leaves.
+        // An exhaustive constant test can exclude every proper subset
+        // without lifting the child again or computing another mod-p basis.
+        if constant::excludes_split(&input, &modulus, &leaves, &reduction.possible, run)? {
+            return Ok(vec![(
+                input,
+                evidence(prime, leaves.len(), &reduction.primes),
+            )]);
+        }
+        if constant::applicable(&input, &reduction.factors, run)? {
+            let search = Search {
+                modulus,
+                possible: &reduction.possible,
+                leaves,
+                remaining: input.clone(),
+            };
+            if let Some(trial) = constant::split(search, &reduction.factors, run)? {
+                return finish_trial(trial, &reduction, run, progress);
+            }
+        }
+    }
+    split_with_reduction(input, &reduction, run, progress, true)
 }

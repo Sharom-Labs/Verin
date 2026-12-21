@@ -47,6 +47,53 @@ fn squared_linear_circular_coordinates_simplify_without_search() {
 }
 
 #[test]
+fn affine_circular_radicands_keep_their_principal_root() {
+    with_ctx(|ctx| {
+        declare(
+            ctx,
+            &[("x", "Complexes"), ("f", "Functions(Complexes, ())")],
+        );
+        let input = parse(ctx, "sqrt((3+cos(f(x)))^2+sin(f(x))^2)");
+        let expected = parse(ctx, "sqrt(10+6*cos(f(x)))");
+        let options = SimplifyOptions {
+            method: methods(&["trig.matching"]),
+            checked: true,
+            ..Default::default()
+        };
+        assert_eq!(ctx.simplify(input, options)?, expected);
+        Ok(())
+    });
+}
+
+#[test]
+fn contracting_squared_waves_does_not_fill_a_pole_of_the_phase() {
+    with_ctx(|ctx| {
+        declare(
+            ctx,
+            &[("x", "Complexes"), ("f", "Functions(Complexes, ())")],
+        );
+        let input = parse(
+            ctx,
+            "(cos(f(1/x))+sin(f(1/x)))^2+(cos(f(1/x))-sin(f(1/x)))^2",
+        );
+        let output = ctx.simplify(
+            input,
+            SimplifyOptions {
+                method: methods(&["trig.matching"]),
+                checked: true,
+                ..Default::default()
+            },
+        )?;
+        assert_ne!(
+            output,
+            parse(ctx, "2"),
+            "a constant alone drops the pole at x=0"
+        );
+        Ok(())
+    });
+}
+
+#[test]
 fn rearranged_and_hyperbolic_pythagorean_identities() {
     with_ctx(|ctx| {
         for (input, expected) in [("1 - sin(x)^2", "cos(x)²"), ("cosh(x)^2 - sinh(x)^2", "1")] {

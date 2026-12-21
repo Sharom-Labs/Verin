@@ -419,11 +419,15 @@ impl<'w> Engine<'_, 'w, '_> {
                 // For a closed, one-operation result the same rule is useful
                 // sooner: there is no remaining symbolic context to simplify.
                 // This is a search choice, not an optimality proof. Keep both
-                // representatives with a custom cost. The shorter threshold
-                // does not apply to guarded incumbents.
+                // representatives with a custom cost. A compact guarded
+                // result is opaque to search; don't reconstruct numerous
+                // unguarded alternatives solely from a much larger source.
                 let seed = if input != baseline && self.tools.measure.is_default() {
                     let original_cost = self.tools.size(input)?;
                     if original_cost >= 128.max(cost.saturating_mul(8))
+                        || (cost <= 8
+                            && original_cost >= cost.saturating_mul(6)
+                            && matches!(self.tools.ctx.view(baseline)?, NodeView::Guarded { .. }))
                         || (original_cost >= cost.saturating_mul(2)
                             && recovered_magnitude(self.tools.ctx, input, baseline)?)
                         || (cost == 1

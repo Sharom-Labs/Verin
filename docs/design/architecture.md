@@ -18,7 +18,7 @@ be clear and unambiguous). From the bottom:
 
 | Layer | Crates |
 |---|---|
-| No expressions at all | `execution`, `arithmetic` (integers, rationals, core ball and `Float` operations), `number-theory`, `polynomials` (optional FLINT backend: deferred) |
+| No expressions at all | `execution`, `arithmetic` (integers, rationals, core ball and `Float` operations), `number-theory`, `polynomials` (optional FLINT backend, on by default in published wheels) |
 | Kernel | `kernel`: also `Ctx`, the operation dispatch table, constructors for built-in functions, evidence levels, and the certificate record |
 | Base | `core-functions`, registered into the kernel's construction table |
 | Libraries and services | `rewriting`, `printing`, `parsing`, `format` (the binary formats), `storage`, `lean`, `checking` |
@@ -218,7 +218,13 @@ is generated from the declarations used by its Python wrappers and stubs.
   its hardest case, including compiling rule sets into decision trees.
 - One default workspace per Python process; settings scopes per thread and
   async task.
-- FLINT: decision deferred.
+- LGPL accelerators (GMP, FLINT) (approved 2026-12-21): on by default in the
+  published Linux and macOS Python wheels, dynamically linked and bundled with
+  their license texts and source; Windows wheels follow once the build works.
+  The Rust crates, the C library built from source, and WebAssembly default to
+  the pure-Rust kernels, which stay reasonably competitive. Gates run the shared
+  tests on both backends, and results must be identical. See
+  [Optional GMP arithmetic](gmp-backend.md).
 
 ## Repository (approved 2026-12-16)
 

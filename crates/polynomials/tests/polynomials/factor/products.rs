@@ -191,21 +191,45 @@ fn every_reported_divisor_leaves_an_exact_retryable_quotient() {
 #[test]
 #[ignore = "slow: dense nonmonic factorization above degree 256"]
 fn dense_eisenstein_product_with_distinct_degrees() {
-    let mut rng = Generator::new(0x8dde_9734);
-    let factors: Vec<_> = [(23, 5), (73, 7), (179, 3)]
-        .into_iter()
-        .map(|(degree, leading)| {
-            // Eisenstein at 2 determines the expected irreducible factors
-            // independently of any modular elimination or lift strategy.
-            let mut coefficients = vec![2];
-            for _ in 1..degree {
-                coefficients.push(2 * rng.below(17) as i64 - 16);
-            }
-            coefficients.push(leading);
-            (polynomial(&coefficients), 1)
-        })
-        .collect();
-    super::assert_reference_factorization(integer(1), &factors);
+    use verin_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
+
+    for (sizes, multiplicities, check_single_thread) in [
+        ([23, 73, 179], [1, 1, 1], false),
+        ([23, 73, 179], [2, 1, 1], false),
+        ([211, 367, 449], [1, 1, 1], false),
+        ([313, 541, 739], [1, 1, 1], true),
+    ] {
+        let mut rng = Generator::new(0x8dde_9734);
+        let factors: Vec<_> = sizes
+            .into_iter()
+            .zip([5, 7, 3])
+            .zip(multiplicities)
+            .map(|((degree, leading), multiplicity)| {
+                // Eisenstein at 2 determines the expected irreducible factors
+                // independently of any modular elimination or lift strategy.
+                let mut coefficients = vec![2];
+                for _ in 1..degree {
+                    coefficients.push(2 * rng.below(17) as i64 - 16);
+                }
+                coefficients.push(leading);
+                (polynomial(&coefficients), multiplicity)
+            })
+            .collect();
+        super::assert_reference_factorization(integer(1), &factors);
+        if check_single_thread {
+            let serial = Run::new(
+                Limits::default(),
+                Clock::system(),
+                CancelToken::new(),
+                EngineMemory::new(),
+                1,
+            );
+            let input = super::reference_product(integer(1), &factors);
+            let result = input.factor(&serial).unwrap();
+            assert_eq!(result.content, integer(1));
+            assert_eq!(result.factors, factors);
+        }
+    }
 }
 
 #[test]

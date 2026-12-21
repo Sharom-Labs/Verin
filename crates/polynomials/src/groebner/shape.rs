@@ -4,6 +4,8 @@
 //! the integers, normalizing augmented rows on wider systems. A singular Krylov matrix is not a failure of
 //! FGLM: the general change of order can still proceed.
 
+mod modular;
+
 use verin_arithmetic::{ExactDivisor, Integer};
 use verin_execution::Run;
 
@@ -40,6 +42,7 @@ impl Column {
 pub(super) fn basis(
     forms: &mut NormalForms<'_>,
     staircase: &[Vec<u32>],
+    source: &[super::reduction::Element<Integer>],
     width: usize,
     run: &Run,
 ) -> Result<Option<Basis>, PolynomialError> {
@@ -111,22 +114,61 @@ pub(super) fn basis(
             denominator,
         });
     }
-    let Some(Solution {
-        denominator,
-        numerators: solutions,
-    }) = solve(&powers, n, run)?
-    else {
-        return Ok(None);
+    // The wide modular route uses the graded basis to certify the
+    // derivative-weighted coordinates. The bivariate order conversion
+    // supplies a swapped lexicographic basis instead.
+    // Dimension alone overestimates the elimination work for sparse
+    // Krylov matrices: the exact solver skips zero elimination entries.
+    // Leave matrices averaging at most two entries per column on that
+    // path rather than paying for modular images and certification.
+    let solutions = if width >= 5
+        && (32..=64).contains(&n)
+        && powers[..n]
+            .iter()
+            .flat_map(|col| &col.numerators)
+            .filter(|value| !value.is_zero())
+            .nth(2 * n)
+            .is_some()
+    {
+        modular::solve(&powers, &denominator, staircase, source, run)?
+    } else {
+        None
+    };
+    let solutions = if let Some(rows) = solutions {
+        rows
+    } else {
+        let Some(Solution {
+            denominator,
+            numerators,
+        }) = solve(&powers, n, run)?
+        else {
+            return Ok(None);
+        };
+        numerators
+            .into_iter()
+            .enumerate()
+            .map(|(j, values)| {
+                let denominator = denominator.multiply(&powers[n + j].denominator, run)?;
+                let numerators = values
+                    .into_iter()
+                    .zip(&powers)
+                    .map(|(value, power)| value.multiply(&power.denominator, run))
+                    .collect::<Result<_, _>>()?;
+                Ok(Column {
+                    numerators,
+                    denominator,
+                })
+            })
+            .collect::<Result<Vec<_>, PolynomialError>>()?
     };
     let ring = Integers { run };
     let mut result = Vec::with_capacity(width - 1);
-    for (j, coefficients) in solutions
+    for (j, solution) in solutions
         .iter()
         .enumerate()
         .skip(1)
         .chain(solutions.iter().enumerate().take(1))
     {
-        let divisor = denominator.multiply(&powers[n + j].denominator, run)?;
         let mut row = vec![0; width];
         let mut poly = Sparse::with_capacity(width, n + 1);
         let (variable, degree) = if j == 0 {
@@ -139,16 +181,15 @@ pub(super) fn basis(
         // All coefficients already have the same denominator. Build the
         // scaled integer row directly: removing its signed content gives
         // exactly the row obtained by clearing the monic rational row.
-        poly.push(&row, divisor);
+        poly.push(&row, solution.denominator.clone());
         row[variable] = 0;
-        for (i, c) in coefficients.iter().enumerate().rev() {
+        for (i, c) in solution.numerators.iter().enumerate().rev() {
             if c.is_zero() {
                 continue;
             }
             row[0] = i as u32;
             row[width - 1] = i as u32;
-            let numerator = c.multiply(&powers[i].denominator, run)?.negate();
-            poly.push(&row, numerator);
+            poly.push(&row, c.clone().negate());
         }
         super::reduction::remove_content(&ring, &mut poly)?;
         result.push(poly);

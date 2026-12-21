@@ -252,7 +252,7 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
         || radicals::inverse_identity(ctx, expression, result)?
         || polynomial::exact_identity(ctx, expression, result)?
         || quadratic_circle::identity(ctx, expression, result)?
-        || polynomial::euler::identity(ctx, expression, result)?
+        || polynomial::euler::zero_identity(ctx, expression, result)?
         || match ctx.view(result)? {
             NodeView::Call {
                 function,
