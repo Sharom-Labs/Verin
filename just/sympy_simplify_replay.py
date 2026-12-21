@@ -210,7 +210,8 @@ class Scalar:
                     value = '2' if a.get('even') else '1'
                 substitutions.append(f'{x} -> ({value})')
             for i, name in enumerate(self.functions.values()):
-                substitutions.append(f'{name} -> Function[{i + 1} + Total[{{##}}]]')
+                body = ('0', 'Pi/2', 'Pi')[k] if k < 3 else f'{i + 1} + Total[{{##}}]'
+                substitutions.append(f'{name} -> Function[{body}]')
             points.append('{' + ','.join(substitutions) + '}')
         return '{' + ','.join(dict.fromkeys(points)) + '}'
 
@@ -237,7 +238,7 @@ def challenge(row):
 
 
 AUDIT = r'''
-Clear[suiteEqual, suiteProbe, suiteAudit, suiteSize, suiteDenominatorDefined];
+Clear[suiteEqual, suiteProbe, suiteAudit, suiteSize, suiteDefined];
 (* Count the held result. Releasing it before measuring would credit the
    candidate with any transformations the Wolfram evaluator does for free. *)
 suiteSize[HoldComplete[Rational[_Integer, _Integer] | Times[_Integer, Power[_Integer, -1]]]] := 1;
@@ -247,18 +248,22 @@ suiteSize[HoldComplete[Identity[x_]]] := suiteSize[HoldComplete[x]];
 suiteSize[h : HoldComplete[f_[args___]]] := 1 +
     Total[Table[suiteSize[Extract[h, {1, i}, HoldComplete]], {i, Length[HoldComplete[args]]}]];
 suiteSize[HoldComplete[_]] := 1;
-(* Evaluating a denominator in an unselected piecewise branch is not
-   evidence about definedness of the function at the point. *)
-suiteDenominatorDefined[h_] := !FreeQ[h, _Piecewise] || FreeQ[
-    Cases[h, Power[b_, e_] :> If[comparisonUndefined[Quiet[b]] ||
+(* Inspect partial subexpressions before releasing the whole held term.
+   A pole can otherwise turn into a finite value, e.g. 1/Cot[0] -> 0.
+   Do not inspect inactive piecewise branches as if they were evaluated. *)
+suiteDefined[h_] := !FreeQ[h, _Piecewise] || (
+    FreeQ[Cases[h, Power[b_, e_] :> If[comparisonUndefined[Quiet[b]] ||
         (TrueQ[Quiet[b == 0]] && TrueQ[Quiet[Re[e] <= 0]]),
-        Undefined, True], {0, Infinity}], Undefined];
+        Undefined, True], {0, Infinity}], Undefined] &&
+    FreeQ[Cases[h, t : ((Tan | Cot | Sec | Csc | Tanh | Coth | Sech | Csch |
+        Gamma | Factorial | Log)[___]) :> If[comparisonUndefined[Quiet[t]], Undefined, True],
+        {0, Infinity}], Undefined]);
 suiteEqual[a_, b_, assumptions_] := TrueQ[a === b] ||
     TrueQ[TimeConstrained[Quiet[FullSimplify[a == b, Assumptions -> assumptions,
         TimeConstraint -> 0.2]], 0.5, False]];
 suiteProbe[source_, candidate_, guards_, point_] := Module[{a, b, g},
-    a = If[suiteDenominatorDefined[source /. point], Quiet[ReleaseHold[source /. point]], Undefined];
-    b = If[suiteDenominatorDefined[candidate /. point], Quiet[ReleaseHold[candidate /. point]], Undefined];
+    a = If[suiteDefined[source /. point], Quiet[ReleaseHold[source /. point]], Undefined];
+    b = If[suiteDefined[candidate /. point], Quiet[ReleaseHold[candidate /. point]], Undefined];
     g = Quiet[ReleaseHold[guards /. point]];
     Which[
         (comparisonWitness[a, b] || (BooleanQ[a] && BooleanQ[b] && a =!= b) ||
@@ -269,6 +274,7 @@ suiteProbe[source_, candidate_, guards_, point_] := Module[{a, b, g},
         comparisonUndefined[a] && comparisonFinite[b] && AllTrue[g, TrueQ], "extended-domain",
         True, "no-witness"]];
 suiteAudit[source_, candidate_, guards_, assumptions_, points_] := Module[{bindings, evidence, a, b},
+    If[points === {}, Return[<|"status" -> "unverified", "probes" -> 0|>]];
     bindings = comparisonUnbound[{source, candidate, guards} /. #] & /@ points;
     If[AnyTrue[bindings, # =!= {} &], Return[<|"status" -> "unbound", "missing" -> bindings|>]];
     evidence = DeleteDuplicates[(suiteProbe[source, candidate, guards, #] &) /@ points];
@@ -328,7 +334,7 @@ def native_result(text):
 def audits(session, form, source, expected, vr, mr):
     targets = {}
     if expected is not None:
-        targets['reference'] = wolfram_expression(expected, held=True), 'HoldComplete[{}]' 
+        targets['reference'] = wolfram_expression(expected, held=True), 'HoldComplete[{}]'
     if mr.get('result') and mr['result'] not in ('$Aborted', '$Failed'):
         targets['mathematica'] = wolfram_expression(mr['result'], held=True), 'HoldComplete[{}]'
     result = vr.get('simplify', {}) or {}
