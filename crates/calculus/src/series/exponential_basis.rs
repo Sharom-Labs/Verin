@@ -30,7 +30,27 @@ pub(super) fn exp(ctx: &Ctx<'_>, w: &Series, n: usize) -> Result<Option<Vec<Coef
         values.push(total);
         next_row(&mut binomial, weights.len().saturating_sub(1));
     }
-    Ok(Some(ordinary(ctx, values)?))
+    Ok(Some(ordinary(ctx, values, n)?))
+}
+
+/// Integrate `(1 + w)' / (1 + w)` in the factorial basis. A unit
+/// constant means every derivative of the result is integral whenever
+/// the corresponding derivatives of `w` are integral.
+pub(super) fn log_one_plus(
+    ctx: &Ctx<'_>,
+    w: &Series,
+    n: usize,
+) -> Result<Option<Vec<Coefficient>>, Error> {
+    if n < MIN_LENGTH || w.coefficients.len() < MIN_LENGTH / 2 || !plain(w) {
+        return Ok(None);
+    }
+    let Some(weights) = scale_input(ctx, w, n)? else {
+        return Ok(None);
+    };
+    let derivative = (1..n).map(|k| weights.get(k).cloned().unwrap_or(Integer::ZERO));
+    let derivatives = divide_unit(ctx, derivative, &weights, false)?;
+    let values = std::iter::once(Integer::ZERO).chain(derivatives);
+    Ok(Some(ordinary(ctx, values, n)?))
 }
 
 /// Direct series division instead of a separate reciprocal and product.
@@ -81,9 +101,31 @@ pub(super) fn quotient(
         return Ok(None);
     };
     source.resize(n, Integer::ZERO);
-    let mut values = Vec::with_capacity(n);
+    let values = divide_unit(ctx, source.into_iter(), &divisor, negative)?;
+    Ok(Some(
+        Series {
+            denominator: a.denominator,
+            start: 0,
+            coefficients: ordinary(ctx, values, n)?,
+            order,
+            logs: 0,
+            coefficient_logs: 0,
+        }
+        .normalized(),
+    ))
+}
+
+/// Solve `B Q = A`, given the factorial-scaled derivatives of `A` and
+/// the nonconstant derivatives of `B`. Its constant is +1 or -1.
+fn divide_unit(
+    ctx: &Ctx<'_>,
+    source: impl ExactSizeIterator<Item = Integer>,
+    divisor: &[Integer],
+    negative: bool,
+) -> Result<Vec<Integer>, Error> {
+    let mut values = Vec::with_capacity(source.len());
     let mut binomial = vec![Integer::ONE];
-    for (k, rhs) in source.into_iter().enumerate() {
+    for (k, rhs) in source.enumerate() {
         ctx.check()?;
         let mut total = Integer::ZERO;
         for (j, b) in divisor.iter().take(k + 1).enumerate().skip(1) {
@@ -97,17 +139,7 @@ pub(super) fn quotient(
         });
         next_row(&mut binomial, divisor.len());
     }
-    Ok(Some(
-        Series {
-            denominator: a.denominator,
-            start: 0,
-            coefficients: ordinary(ctx, values)?,
-            order,
-            logs: 0,
-            coefficient_logs: 0,
-        }
-        .normalized(),
-    ))
+    Ok(values)
 }
 
 fn plain(a: &Series) -> bool {
@@ -144,9 +176,13 @@ fn scale_input(ctx: &Ctx<'_>, a: &Series, n: usize) -> Result<Option<Vec<Integer
     Ok(Some(values))
 }
 
-fn ordinary(ctx: &Ctx<'_>, values: Vec<Integer>) -> Result<Vec<Coefficient>, Error> {
+fn ordinary(
+    ctx: &Ctx<'_>,
+    values: impl IntoIterator<Item = Integer>,
+    n: usize,
+) -> Result<Vec<Coefficient>, Error> {
     let mut factorial = Integer::ONE;
-    let mut coefficients = Vec::with_capacity(values.len());
+    let mut coefficients = Vec::with_capacity(n);
     for (k, value) in values.into_iter().enumerate() {
         if k > 1 {
             factorial = factorial.multiply(&Integer::from_i64(k as i64), ctx.run())?;

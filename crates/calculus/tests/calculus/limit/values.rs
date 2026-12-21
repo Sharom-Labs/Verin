@@ -78,3 +78,20 @@ fn a_symbolic_point_off_the_cut_is_a_condition() {
     );
     assert_eq!(limit("x**2", "a"), "a²");
 }
+
+#[test]
+fn a_wide_taylor_subtraction_keeps_the_first_uncancelled_term() {
+    let mut factorial = 1_u128;
+    let terms: Vec<_> = (0..24)
+        .map(|k| {
+            factorial *= k.max(1);
+            format!("x^{k}/{factorial}")
+        })
+        .collect();
+    super::with_ctx(|ctx| {
+        let input = format!("(exp(x) - ({}))/x^24", terms.join(" + "));
+        let answer = super::limit_in(ctx, &input, "0", LimitSide::Both)?;
+        assert_eq!(answer, super::parse(ctx, &format!("1/{}", factorial * 24)));
+        Ok(())
+    });
+}

@@ -161,6 +161,13 @@ impl<'c, 'w> Expander<'c, 'w> {
         let is = |builtin: BuiltinFunction| function == builtin.id();
         if is(BuiltinFunction::Add) {
             let mut total = Series::exact(0, 1, Vec::new());
+            if arguments.len() >= 16 {
+                for &term in arguments {
+                    let term = self.expand(term, bound)?;
+                    total.add_into(&self.arithmetic, term)?;
+                }
+                return Ok(total.normalized());
+            }
             for &term in arguments {
                 let term = self.expand(term, bound)?;
                 total = Series::add(&self.arithmetic, &total, &term)?;
