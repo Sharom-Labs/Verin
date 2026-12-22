@@ -42,26 +42,25 @@ pub(crate) fn determinant_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resul
 /// The determinant of a square explicit matrix, expanded.
 pub(crate) fn determinant_of(ctx: &Ctx<'_>, dense: &Dense) -> Result<Expr, Error> {
     // Triangular rational matrices need no elimination. Check both orientations.
-    if dense
-        .entries
-        .iter()
-        .all(|&e| crate::symbolic::is_number(ctx, e) == Ok(true))
+    let mut upper = true;
+    let mut lower = true;
+    'triangular: for i in 0..dense.rows {
+        for j in 0..i {
+            upper = upper && crate::symbolic::is_zero(ctx, dense.entry(i, j))?;
+            lower = lower && crate::symbolic::is_zero(ctx, dense.entry(j, i))?;
+            if !upper && !lower {
+                break 'triangular;
+            }
+        }
+    }
+    if (upper || lower)
+        && dense.entries.iter().all(|&e| crate::symbolic::is_number(ctx, e) == Ok(true))
     {
-        let mut upper = true;
-        let mut lower = true;
+        let mut d = crate::symbolic::integer(ctx, 1)?;
         for i in 0..dense.rows {
-            for j in 0..i {
-                upper &= crate::symbolic::is_zero(ctx, dense.entry(i, j))?;
-                lower &= crate::symbolic::is_zero(ctx, dense.entry(j, i))?;
-            }
+            d = ctx.multiply(d, dense.entry(i, i))?;
         }
-        if upper || lower {
-            let mut d = crate::symbolic::integer(ctx, 1)?;
-            for i in 0..dense.rows {
-                d = ctx.multiply(d, dense.entry(i, i))?
-            }
-            return Ok(d);
-        }
+        return Ok(d);
     }
     if let Some(matrix) = rational_matrix(ctx, dense)? {
         let value = exact::rational::determinant(&matrix, ctx.run())?;

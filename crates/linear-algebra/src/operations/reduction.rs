@@ -99,9 +99,15 @@ fn reduce_rational(
     matrix: &RationalMatrix,
     with_transform: bool,
 ) -> Result<Reduced, Error> {
-    // A square matrix of full rank reduces to the identity; the rank
-    // modulo a prime is a lower bound, so a full one decides it.
-    if matrix.rows == matrix.columns && !with_transform && full_rank_modulo_prime(ctx, matrix)? {
+    // A square matrix of full rank reduces to the identity. Below the
+    // modular reduction cutoff, prove that with a rank-only image. Above
+    // it, the reduction already uses a modular image and the preliminary
+    // rank pass would repeat the work on every deficient matrix.
+    if !with_transform
+        && matrix.rows == matrix.columns
+        && matrix.rows < modular_reduction::MINIMUM_SIZE
+        && full_rank_modulo_prime(ctx, matrix)?
+    {
         return Ok(Reduced::Exact(Reduction {
             reduced: RationalMatrix::identity(matrix.rows),
             pivots: (0..matrix.rows).collect(),
