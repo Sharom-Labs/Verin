@@ -24,7 +24,7 @@ mod operations;
 mod symbolic;
 
 #[doc(hidden)]
-pub use geometry::{GeometryArithmetic, geometry_binary};
+pub use geometry::{GeometryArithmetic, geometry_binary, transform_binary};
 pub use matrix::MATRIX;
 
 use verin_kernel::{Ctx, Error, Expr, RegistrationError, RegistryBuilder, Value};
@@ -77,6 +77,32 @@ pub const OPERATIONS: &[&str] = &[
     "vector",
     "point",
     "frame.world",
+    "frame",
+    "frame.ancestors",
+    "frame.axis",
+    "frame.origin",
+    "frame.parent",
+    "frame.pose_in",
+    "frame.x_axis",
+    "frame.y_axis",
+    "frame.z_axis",
+    "rigid_transform",
+    "rigid_transform.identity",
+    "rigid_transform.inverse",
+    "rigid_transform.rotation",
+    "rigid_transform.translation",
+    "rigid_transform_apply",
+    "rotation.axis_angle",
+    "rotation.euler",
+    "rotation.from_to",
+    "rotation.identity",
+    "rotation.inverse",
+    "rotation.linear",
+    "rotation.matrix",
+    "rotation.planar",
+    "rotation.quaternion",
+    "rotation.to_matrix",
+    "rotation_apply",
     "vector.components",
     "point.coordinates",
     "vector.dimension",
@@ -126,6 +152,8 @@ pub const OPERATIONS: &[&str] = &[
 #[doc(hidden)]
 pub const STATIC_NOTATIONS: &[verin_kernel::StaticNotations] = &[
     geometry::NOTATIONS,
+    geometry::FRAME_NOTATIONS,
+    geometry::ROTATION_NOTATIONS,
     operations::construction::NOTATIONS,
     operations::inverse::NOTATIONS,
     operations::norm::NOTATIONS,

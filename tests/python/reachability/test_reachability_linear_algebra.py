@@ -70,6 +70,32 @@ import verin as v
     ("Vector", "lerp", "call"),
     ("Point", "apply_each", "call"),
     ("Vector", "apply_each", "call"),
+    ("Rotation", "identity", "call"),
+    ("Rotation", "planar", "call"),
+    ("Rotation", "axis_angle", "call"),
+    ("Rotation", "quaternion", "call"),
+    ("Rotation", "euler", "call"),
+    ("Rotation", "from_to", "call"),
+    ("Rotation", "matrix", "call"),
+    ("Rotation", "inverse", "call"),
+    ("Rotation", "to_matrix", "call"),
+    ("Rotation", "linear", "property"),
+    ("Rotation", "__call__", "call"),
+    ("RigidTransform", "__new__", "constructor"),
+    ("RigidTransform", "identity", "call"),
+    ("RigidTransform", "inverse", "call"),
+    ("RigidTransform", "__call__", "call"),
+    ("RigidTransform", "rotation", "property"),
+    ("RigidTransform", "translation", "property"),
+    ("Frame", "__new__", "constructor"),
+    ("Frame", "parent", "property"),
+    ("Frame", "ancestors", "call"),
+    ("Frame", "pose_in", "call"),
+    ("Frame", "origin", "property"),
+    ("Frame", "axis", "call"),
+    ("Frame", "x_axis", "property"),
+    ("Frame", "y_axis", "property"),
+    ("Frame", "z_axis", "property"),
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
@@ -333,3 +359,107 @@ def test_call_point_apply_each():
 
 def test_call_vector_apply_each():
     v.Expression.parse("Vector(1, 2, 3)").apply_each(v.Expression.parse("(#1 ↦ #1)"))
+
+
+def test_call_rotation_identity():
+    v.Rotation.identity(1)
+
+
+def test_call_rotation_planar():
+    v.Rotation.planar(v.Expression.parse("1/2"))
+
+
+def test_call_rotation_axis_angle():
+    v.Rotation.axis_angle(v.Expression.parse("Vector(1, 2, 3)"), v.Expression.parse("1/2"))
+
+
+def test_call_rotation_quaternion():
+    v.Rotation.quaternion(w=v.Expression.parse("1/2"), x=v.Expression.parse("1/2"), y=v.Expression.parse("1/2"), z=v.Expression.parse("1/2"))
+
+
+def test_call_rotation_euler():
+    v.Rotation.euler("zyx", [v.Expression.parse("0"), v.Expression.parse("0"), v.Expression.parse("0")], axes="moving")
+
+
+def test_call_rotation_from_to():
+    v.Rotation.from_to(v.Expression.parse("Vector(1, 2, 3)"), v.Expression.parse("Vector(1, 2, 3)"))
+
+
+def test_call_rotation_matrix():
+    v.Rotation.matrix(v.Expression.parse("matrix((0,-1),(1,0))"))
+
+
+def test_call_rotation_inverse():
+    v.Expression.parse("rotation_identity(3)").inverse()
+
+
+def test_call_rotation_to_matrix():
+    v.Expression.parse("rotation_identity(3)").to_matrix()
+
+
+def test_call_rotation_linear():
+    v.Expression.parse("rotation_identity(3)").linear
+
+
+def test_call_rotation_apply():
+    v.Expression.parse("rotation_identity(3)")(v.Expression.parse("Point(1, 2, 3)"))
+
+
+def test_call_rigid_transform():
+    v.RigidTransform(rotation=v.Expression.parse("rotation_identity(3)"), translation=v.Expression.parse("Vector(1, 2, 3)"))
+
+
+def test_call_rigid_transform_identity():
+    v.RigidTransform.identity(1)
+
+
+def test_call_rigid_transform_inverse():
+    v.Expression.parse("rigid_transform(rotation_identity(3), Vector(1, 0, 0))").inverse()
+
+
+def test_call_rigid_transform_apply():
+    v.Expression.parse("rigid_transform(rotation_identity(3), Vector(1, 0, 0))")(v.Expression.parse("Point(1, 2, 3)"))
+
+
+def test_call_rigid_transform_rotation():
+    v.Expression.parse("rigid_transform(rotation_identity(3), Vector(1, 0, 0))").rotation
+
+
+def test_call_rigid_transform_translation():
+    v.Expression.parse("rigid_transform(rotation_identity(3), Vector(1, 0, 0))").translation
+
+
+def test_call_frame():
+    v.Frame("reachability_argument")
+
+
+def test_call_frame_parent():
+    v.Expression.parse("frame_child(reachability_frame, frame_world, rigid_transform(rotation_identity(3), Vector(1, 0, 0)))").parent
+
+
+def test_call_frame_ancestors():
+    v.Expression.parse("frame_child(reachability_frame, frame_world, rigid_transform(rotation_identity(3), Vector(1, 0, 0)))").ancestors()
+
+
+def test_call_frame_pose_in():
+    v.Expression.parse("frame_child(reachability_frame, frame_world, rigid_transform(rotation_identity(3), Vector(1, 0, 0)))").pose_in(v.Expression.parse("frame_child(reachability_frame, frame_world, rigid_transform(rotation_identity(3), Vector(1, 0, 0)))"))
+
+
+def test_call_frame_origin():
+    v.Expression.parse("frame_child(reachability_frame, frame_world, rigid_transform(rotation_identity(3), Vector(1, 0, 0)))").origin
+
+
+def test_call_frame_axis():
+    v.Expression.parse("frame_child(reachability_frame, frame_world, rigid_transform(rotation_identity(3), Vector(1, 0, 0)))").axis(1)
+
+
+def test_call_frame_x_axis():
+    v.Expression.parse("frame_child(reachability_frame, frame_world, rigid_transform(rotation_identity(3), Vector(1, 0, 0)))").x_axis
+
+
+def test_call_frame_y_axis():
+    v.Expression.parse("frame_child(reachability_frame, frame_world, rigid_transform(rotation_identity(3), Vector(1, 0, 0)))").y_axis
+
+
+def test_call_frame_z_axis():
+    v.Expression.parse("frame_child(reachability_frame, frame_world, rigid_transform(rotation_identity(3), Vector(1, 0, 0)))").z_axis

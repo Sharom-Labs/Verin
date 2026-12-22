@@ -68,6 +68,9 @@ pub(super) fn divide(a: &Poly, b: &Poly, run: &Run) -> Result<(Poly, Poly)> {
             .saturating_sub(b.coefficients().len())
             < QUOTIENT_CUTOFF
     {
+        if m.value() == crate::univariate::GCD_TRANSFORM_PRIME {
+            return divide_native(a, b, run);
+        }
         return a.divide_with_remainder(b, run);
     }
     let k = a.coefficients().len() - b.coefficients().len() + 1;
@@ -96,6 +99,51 @@ pub(super) fn divide(a: &Poly, b: &Poly, run: &Run) -> Result<(Poly, Poly)> {
     let remainder = a.subtract(&product(b, &quotient, run)?)?;
     debug_assert!(remainder.degree() < b.degree());
     Ok((quotient, remainder))
+}
+
+/// Short long-division steps in the native transform field. Centered
+/// coefficients keep each multiply-subtract in a signed 32-bit word and
+/// let the field reduction use 2^16 = -1 rather than a generic modulus.
+fn divide_native(a: &Poly, b: &Poly, run: &Run) -> Result<(Poly, Poly)> {
+    use convolution::{center, fold_native, native_mul};
+    let m = a.modulus();
+    let Some(degree) = b.degree() else {
+        return Err(PolynomialError::DivisionByZero);
+    };
+    if a.coefficients().len() < b.coefficients().len() {
+        return Ok((Poly::zero(m), a.clone()));
+    }
+    let inverse = center(
+        m.inverse(b.leading_coefficient())
+            .ok_or(PolynomialError::NotInvertible)? as i32,
+    );
+    let mut remainder: Vec<_> = a.coefficients().iter().map(|&c| center(c as i32)).collect();
+    let divisor: Vec<_> = b.coefficients()[..degree]
+        .iter()
+        .map(|&c| center(c as i32))
+        .collect();
+    let canonical =
+        |c: i32| (c + i32::from(c < 0) * crate::univariate::GCD_TRANSFORM_PRIME as i32) as u64;
+    let mut quotient = vec![0; remainder.len() - degree];
+    for (step, out) in quotient.iter_mut().enumerate().rev() {
+        run.check()?;
+        let top = remainder.pop().expect("nonempty dividend");
+        if top != 0 {
+            let q = native_mul(top, inverse);
+            *out = canonical(q);
+            for (r, &b) in remainder[step..].iter_mut().zip(&divisor) {
+                *r = fold_native(*r - q * b);
+            }
+        }
+    }
+    let normalize = |mut coefficients: Vec<u64>| {
+        coefficients.truncate(super::normalized_length(&coefficients));
+        Poly::from_normalized(m, coefficients)
+    };
+    Ok((
+        normalize(quotient),
+        normalize(remainder.into_iter().map(canonical).collect()),
+    ))
 }
 
 struct Matrix([[Poly; 2]; 2]);

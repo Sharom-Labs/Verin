@@ -173,3 +173,11 @@ POINT_METHODS = (
 FRAME_METHODS = (
     *linear_algebra.FRAME_METHODS,
 )
+
+ROTATION_METHODS = (
+    *linear_algebra.ROTATION_METHODS,
+)
+
+RIGIDTRANSFORM_METHODS = (
+    *linear_algebra.RIGIDTRANSFORM_METHODS,
+)

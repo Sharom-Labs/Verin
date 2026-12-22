@@ -16,6 +16,19 @@ use super::{
 
 fn airy(x: &Complex, bi: bool, w: u64, run: &Run) -> Result<Complex, Error> {
     let ratio = |n, d| quotient(&real(n), &real(d), w, run);
+    // Ai(x) = sqrt(x/3) K_(1/3)(2 x^(3/2)/3) / π on this part
+    // of the principal sector. This avoids cancellation of two large 0F1 terms.
+    if !bi
+        && super::intervals::lower(&x.real)? >= super::integrals::integer(8)
+        && super::intervals::magnitude(&x.imaginary)? <= super::intervals::lower(&x.real)?
+    {
+        let argument = product(&ratio(2, 3)?, &power(x, &ratio(3, 2)?, w, run)?, w, run)?;
+        if let Some(k) = super::bessel::modified_second_tail(&argument, &ratio(1, 3)?, w, run)? {
+            let root = power(&quotient(x, &real(3), w, run)?, &ratio(1, 2)?, w, run)?;
+            let pi = Complex::real(super::constants::pi_ball(w, run)?);
+            return quotient(&product(&root, &k, w, run)?, &pi, w, run);
+        }
+    }
     let a = ratio(2, 3)?;
     let scale = |a: &Complex| product(&power(&real(3), a, w, run)?, &gamma_box(a, w, run)?, w, run);
     let denominator = scale(&a)?;

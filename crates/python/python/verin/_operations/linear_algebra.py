@@ -14,7 +14,7 @@ from verin import _verin
 from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
-    from verin import Condition, EigenDecomposition, Eigenspace, Expression, Frame, Function, JordanDecomposition, LazyExpression, MathSequence, Matrix, MatrixDecomposition, Point, RowReduction, SetExpression, Subspace, Vector
+    from verin import Condition, EigenDecomposition, Eigenspace, Expression, Frame, Function, JordanDecomposition, LazyExpression, MathSequence, Matrix, MatrixDecomposition, Point, RigidTransform, Rotation, RowReduction, SetExpression, Subspace, Vector
 from verin._predicates import _Unknown, _decision
 
 
@@ -751,8 +751,242 @@ class LinearAlgebraFrameMethods:
 
     world: Frame = _verin.call("frame.world")
 
+    def __new__(cls, name: str, *, parent: Frame | None = None, pose: Expression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Frame | Expression:
+        """Constructs a named child frame.
+
+        Args:
+            name: The name of the child frame.
+            parent: The parent frame; defaults to Frame.world.
+            pose: The rigid pose mapping child coordinates into the parent.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("frame", name, parent, pose, budget=budget)
+
+    @property
+    def parent(self) -> Frame | None | Expression:
+        """The parent, or none for the world frame."""
+        return _verin.call("frame.parent", self)
+
+    def ancestors(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Frame] | Expression:
+        """Returns the parent chain, nearest first.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("frame.ancestors", self, budget=budget)
+
+    def pose_in(self, other: Frame, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> RigidTransform | Expression:
+        """Maps coordinates in this frame to coordinates in the destination frame.
+
+        Args:
+            other: The destination frame.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("frame.pose_in", self, other, budget=budget)
+
+    @property
+    def origin(self) -> Point | Expression:
+        """The origin of the frame."""
+        return _verin.call("frame.origin", self)
+
+    def axis(self, i: int, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Vector | Expression:
+        """Returns the indicated unit axis.
+
+        Args:
+            i: The zero-based axis index.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("frame.axis", self, i, budget=budget)
+
+    @property
+    def x_axis(self) -> Vector | Expression:
+        """The frame's first unit axis."""
+        return _verin.call("frame.x_axis", self)
+
+    @property
+    def y_axis(self) -> Vector | Expression:
+        """The frame's second unit axis."""
+        return _verin.call("frame.y_axis", self)
+
+    @property
+    def z_axis(self) -> Vector | Expression:
+        """The frame's third unit axis."""
+        return _verin.call("frame.z_axis", self)
+
 
 FRAME_METHODS = (LinearAlgebraFrameMethods,)
+
+
+class LinearAlgebraRotationMethods:
+    """`Rotation` methods owned by `verin-linear-algebra`."""
+
+    __slots__ = ()
+
+    @staticmethod
+    def identity(n: int, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Rotation | Expression:
+        """Returns the identity rotation.
+
+        Args:
+            n: A positive dimension.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("rotation.identity", n, budget=budget)
+
+    @staticmethod
+    def planar(theta: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Rotation | Expression:
+        """Returns a counterclockwise planar rotation.
+
+        Args:
+            theta: A real angle in radians.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("rotation.planar", theta, budget=budget)
+
+    @staticmethod
+    def axis_angle(axis: Vector, angle: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Rotation | Expression:
+        """Rotates about an axis by the right-hand rule.
+
+        Args:
+            axis: A nonzero real axis.
+            angle: A real angle in radians.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("rotation.axis_angle", axis, angle, budget=budget)
+
+    @staticmethod
+    def quaternion(*, w: Expression, x: Expression, y: Expression, z: Expression, budget: timedelta | dict[str, int | timedelta] | None = None) -> Rotation | Expression:
+        """Returns the rotation of a nonzero quaternion.
+
+        Args:
+            w: The real scalar component.
+            x: The x component.
+            y: The y component.
+            z: The z component.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("rotation.quaternion", w, x, y, z, budget=budget)
+
+    @staticmethod
+    def euler(sequence: str, angles: list[Expression], *, axes: Literal["moving", "fixed"], budget: timedelta | dict[str, int | timedelta] | None = None) -> Rotation | Expression:
+        """Returns a rotation from successive Euler angles.
+
+        Args:
+            sequence: The ordered sequence of axis letters.
+            angles: One angle per axis.
+            axes: Whether axes move with earlier rotations.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("rotation.euler", sequence, angles, axes, budget=budget)
+
+    @staticmethod
+    def from_to(u: Vector, v: Vector, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Rotation | Expression:
+        """Returns the shortest rotation between two directions.
+
+        Args:
+            u: The initial direction.
+            v: The final direction, not opposite to the initial one.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("rotation.from_to", u, v, budget=budget)
+
+    @staticmethod
+    def matrix(matrix: Matrix, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Rotation | Expression:
+        """Validates and wraps a rotation matrix.
+
+        Args:
+            matrix: An orthogonal real matrix of determinant one.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("rotation.matrix", matrix, budget=budget)
+
+    def inverse(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Rotation | Expression:
+        """Reverses the rotation.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("rotation.inverse", self, budget=budget)
+
+    def to_matrix(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix | Expression:
+        """Returns the rotation matrix.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("rotation.to_matrix", self, budget=budget)
+
+    @property
+    def linear(self) -> Matrix | Expression:
+        """The linear part of the rotation."""
+        return _verin.call("rotation.linear", self)
+
+    def __call__(self, value: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Applies the rotation.
+
+        Args:
+            value: A point, vector or covector.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("rotation_apply", self, value, budget=budget)
+
+
+ROTATION_METHODS = (LinearAlgebraRotationMethods,)
+
+
+class LinearAlgebraRigidTransformMethods:
+    """`RigidTransform` methods owned by `verin-linear-algebra`."""
+
+    __slots__ = ()
+
+    def __new__(cls, *, rotation: Rotation, translation: Vector, budget: timedelta | dict[str, int | timedelta] | None = None) -> RigidTransform | Expression:
+        """Constructs a rotation followed by a translation.
+
+        Args:
+            rotation: The orientation.
+            translation: The displacement after rotation.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("rigid_transform", rotation, translation, budget=budget)
+
+    @staticmethod
+    def identity(n: int, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> RigidTransform | Expression:
+        """Returns the identity rigid transform.
+
+        Args:
+            n: A positive dimension.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("rigid_transform.identity", n, budget=budget)
+
+    def inverse(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> RigidTransform | Expression:
+        """Reverses the rigid transform.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("rigid_transform.inverse", self, budget=budget)
+
+    def __call__(self, value: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Applies the transform; only points receive the translation.
+
+        Args:
+            value: A point, vector or covector.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("rigid_transform_apply", self, value, budget=budget)
+
+    @property
+    def rotation(self) -> Rotation | Expression:
+        """The rotation of the transform."""
+        return _verin.call("rigid_transform.rotation", self)
+
+    @property
+    def translation(self) -> Vector | Expression:
+        """The translation of the transform."""
+        return _verin.call("rigid_transform.translation", self)
+
+
+RIGIDTRANSFORM_METHODS = (LinearAlgebraRigidTransformMethods,)
 
 
 @_WithLazy.deferred_by_default
@@ -766,4 +1000,4 @@ def exp(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timede
     """
     return _verin._defer("exp", expression, budget=budget)
 
-__all__ = ["LinearAlgebraMethods", "LinearAlgebraMatrixMethods", "LinearAlgebraMathSequenceMethods", "LinearAlgebraSubspaceMethods", "LinearAlgebraEigenspaceMethods", "LinearAlgebraEigenDecompositionMethods", "LinearAlgebraVectorMethods", "LinearAlgebraPointMethods", "LinearAlgebraFrameMethods", "exp"]
+__all__ = ["LinearAlgebraMethods", "LinearAlgebraMatrixMethods", "LinearAlgebraMathSequenceMethods", "LinearAlgebraSubspaceMethods", "LinearAlgebraEigenspaceMethods", "LinearAlgebraEigenDecompositionMethods", "LinearAlgebraVectorMethods", "LinearAlgebraPointMethods", "LinearAlgebraFrameMethods", "LinearAlgebraRotationMethods", "LinearAlgebraRigidTransformMethods", "exp"]

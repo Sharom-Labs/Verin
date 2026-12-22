@@ -88,6 +88,8 @@ pub(crate) enum Kind {
     Covector,
     Point,
     Frame,
+    Rotation,
+    RigidTransform,
     Solution,
     OffsetScale,
 }
@@ -291,6 +293,12 @@ pub(crate) struct Point {}
 /// A coordinate frame.
 #[pyclass(module = "verin", extends = Expression, frozen)]
 pub(crate) struct Frame {}
+
+#[pyclass(module = "verin", extends = Expression, frozen)]
+pub(crate) struct Rotation {}
+
+#[pyclass(module = "verin", extends = Expression, frozen)]
+pub(crate) struct RigidTransform {}
 
 /// Everything `solve` returns: cases covering every parameter value, each
 /// a set of solutions (its accessors are set from Python).
@@ -527,6 +535,8 @@ fn wrap_class(py: Python<'_>, expression: Expression, kind: Kind) -> PyResult<Py
         Kind::Covector => any(Py::new(py, base.add_subclass(Covector {}))),
         Kind::Point => any(Py::new(py, base.add_subclass(Point {}))),
         Kind::Frame => any(Py::new(py, base.add_subclass(Frame {}))),
+        Kind::Rotation => any(Py::new(py, base.add_subclass(Rotation {}))),
+        Kind::RigidTransform => any(Py::new(py, base.add_subclass(RigidTransform {}))),
         Kind::MathSequence => any(Py::new(py, base.add_subclass(MathSequence {}))),
         Kind::RowReduction => any(Py::new(py, base.add_subclass(RowReduction {}))),
         Kind::Subspace => any(Py::new(py, base.add_subclass(Subspace {}))),
@@ -669,7 +679,17 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
             Some("Vector") => Kind::Vector,
             Some("Covector") => Kind::Covector,
             Some("Point") => Kind::Point,
-            Some("frame_world") => Kind::Frame,
+            Some("frame_world" | "frame_child") => Kind::Frame,
+            Some(
+                "rotation_axis_angle"
+                | "rotation_identity"
+                | "rotation_inverse"
+                | "rotation_matrix"
+                | "rotation_planar"
+                | "rotation_product"
+                | "rotation_quaternion",
+            ) => Kind::Rotation,
+            Some("rigid_transform") => Kind::RigidTransform,
             Some("math_sequence" | "eigenspace_cases") => Kind::MathSequence,
             Some("row_reduction" | "row_reduction_cases") => Kind::RowReduction,
             Some("subspace" | "row_subspace" | "column_subspace" | "subspace_cases") => {

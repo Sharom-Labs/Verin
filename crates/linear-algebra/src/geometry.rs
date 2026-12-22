@@ -12,7 +12,12 @@ use verin_kernel::{
 use crate::matrix::split_guards;
 use crate::operations::{expression, invalid};
 
+mod frames;
 mod operations;
+mod rotations;
+
+pub(crate) use frames::NOTATIONS as FRAME_NOTATIONS;
+pub(crate) use rotations::NOTATIONS as ROTATION_NOTATIONS;
 
 const COVECTOR: &str = "Covector";
 const VECTOR: &str = "Vector";
@@ -168,34 +173,19 @@ pub(crate) fn vector_column(ctx: &Ctx<'_>, value: Expr) -> Result<Option<Expr>, 
     Ok(Some(ctx.guarded(column, &guards)?))
 }
 
-fn frame_guards(ctx: &Ctx<'_>, arg: Option<&Value>) -> Result<Vec<Expr>, Error> {
-    match arg {
-        None | Some(Value::Nothing) => return Ok(Vec::new()),
-        Some(Value::Expr(e)) => {
-            let (frame, guards) = split_guards(ctx, ctx.force(*e)?)?;
-            if frame == make(ctx, WORLD, &[])? {
-                return Ok(guards);
-            }
-        }
-        _ => {}
-    }
-    Err(invalid(
-        "frame",
-        "use Frame.world for standard-frame components",
-    ))
-}
-
 fn construct(ctx: &Ctx<'_>, args: &[Value], name: &str) -> Result<Value, Error> {
-    let guards = frame_guards(ctx, args.get(1))?;
+    let frame = frames::argument(ctx, args.get(1))?;
     let Some(Value::List(args)) = args.first() else {
         return Err(invalid("components", "give the ordered scalar components"));
     };
     let values = (0..args.len())
         .map(|i| expression(name, args, i))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Value::Expr(
-        ctx.guarded(make(ctx, name, &values)?, &guards)?,
-    ))
+    Ok(Value::Expr(frames::in_world(
+        ctx,
+        frame,
+        make(ctx, name, &values)?,
+    )?))
 }
 
 fn head(ctx: &Ctx<'_>, e: Expr, name: &str) -> Result<bool, Error> {
@@ -325,8 +315,9 @@ fn entries<'w>(ctx: &Ctx<'w>, value: Expr, name: &str) -> Result<Components<'w>,
 }
 
 fn components(ctx: &Ctx<'_>, args: &[Value], name: &str) -> Result<Value, Error> {
-    let (values, mut guards) = entries(ctx, expression(name, args, 0)?, name)?;
-    guards.extend(frame_guards(ctx, args.get(1))?);
+    let frame = frames::argument(ctx, args.get(1))?;
+    let value = frames::from_world(ctx, frame, expression(name, args, 0)?)?;
+    let (values, guards) = entries(ctx, value, name)?;
     Ok(Value::List(
         values
             .iter()
@@ -417,8 +408,9 @@ fn products(ctx: &Ctx<'_>, args: &[Value], cross: bool) -> Result<Value, Error> 
 
 fn norm(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let value = expression("norm", args, 0)?;
+    let frame = frames::argument(ctx, args.get(2))?;
+    let value = frames::from_world(ctx, frame, value)?;
     let (plain, mut guards) = split_guards(ctx, ctx.force(value)?)?;
-    guards.extend(frame_guards(ctx, args.get(2))?);
     let two = ctx.integer(Integer::from_i64(2))?;
     let p = match args.get(1) {
         Some(Value::Expr(p)) => {
@@ -499,6 +491,36 @@ pub enum GeometryArithmetic {
     Multiply,
     Divide,
     Power,
+}
+
+/// Left application and composition of rigid transforms.
+#[doc(hidden)]
+pub fn transform_binary(
+    ctx: &Ctx<'_>,
+    op: GeometryArithmetic,
+    a: Expr,
+    b: Expr,
+) -> Result<Option<Expr>, Error> {
+    let is_transform = |value| {
+        let (value, _) = split_guards(ctx, value)?;
+        Ok::<_, Error>(frames::is_rigid(ctx, value)? || rotations::parts(ctx, value)?.is_some())
+    };
+    let (left, right) = (is_transform(a)?, is_transform(b)?);
+    match (op, left, right) {
+        (_, false, false) => Ok(None),
+        (GeometryArithmetic::Multiply, true, true) => frames::compose(ctx, a, b).map(Some),
+        (GeometryArithmetic::Multiply, true, false) => frames::apply(ctx, a, b).map(Some),
+        (GeometryArithmetic::Multiply, false, true) => Err(Error::new(
+            ErrorKind::InvalidArgument {
+                parameter: "operands".into(),
+            },
+            "Verin applies transforms on the left: write R * v. A row-vector chain v * A * B becomes B * A * v",
+        )),
+        _ => Err(invalid(
+            "operands",
+            "use multiplication to apply or compose transforms",
+        )),
+    }
 }
 
 /// Handles an explicit vector or point operand, or declines for ordinary values.

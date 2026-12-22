@@ -5,7 +5,7 @@ use verin_execution::Run;
 use verin_kernel::{Ctx, Error, Value};
 
 use super::{
-    bessel::{Family, value},
+    bessel::{Family, outgoing_tail, value},
     complex::{Complex, sine_and_cosine},
     constants::pi_ball,
     gamma::{add, binary, negate, power, quotient, real, small_integer},
@@ -14,6 +14,15 @@ use super::{
 };
 
 fn hankel(x: &Complex, nu: &Complex, bits: u64, run: &Run, second: bool) -> Result<Complex, Error> {
+    if bits <= 448
+        && (!second || super::intervals::is_real(x))
+        && let Some(mut hankel) = outgoing_tail(x, nu, bits + 48, run)?
+    {
+        if second {
+            hankel.imaginary = hankel.imaginary.negate();
+        }
+        return Ok(hankel);
+    }
     let y = value(Family::Y, x, nu, bits, run)?;
     let iy = Complex {
         real: y.imaginary.negate(),

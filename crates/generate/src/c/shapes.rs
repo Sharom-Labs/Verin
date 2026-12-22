@@ -44,6 +44,8 @@ pub fn argument(kind: Type) -> Argument {
         | Type::Covector
         | Type::Point
         | Type::Frame
+        | Type::Rotation
+        | Type::RigidTransform
         | Type::Solution
         | Type::SetExpression
         | Type::Interval
@@ -86,6 +88,8 @@ pub fn argument(kind: Type) -> Argument {
             | Type::Covector
             | Type::Point
             | Type::Frame
+            | Type::Rotation
+            | Type::RigidTransform
             | Type::Solution
             | Type::SetExpression
             | Type::Interval
@@ -162,6 +166,8 @@ pub fn output(kind: Type) -> Output {
         | Type::Covector
         | Type::Point
         | Type::Frame
+        | Type::Rotation
+        | Type::RigidTransform
         | Type::Solution
         | Type::SetExpression
         | Type::Interval
@@ -203,6 +209,8 @@ pub fn output(kind: Type) -> Output {
             | Type::Covector
             | Type::Point
             | Type::Frame
+            | Type::Rotation
+            | Type::RigidTransform
             | Type::Solution
             | Type::SetExpression
             | Type::Interval
@@ -256,6 +264,8 @@ pub fn spelling(kind: Type) -> String {
         | Type::Covector
         | Type::Point
         | Type::Frame
+        | Type::Rotation
+        | Type::RigidTransform
         | Type::Solution
         | Type::SetExpression
         | Type::Interval

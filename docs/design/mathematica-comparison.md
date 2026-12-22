@@ -172,11 +172,34 @@ three points is a local signal, not a claim about asymptotic complexity.
 An item number (such as the Gruntz suite index) is not a size.
 
 The [five-second algebra and simplification ranking](../measurements/2026-12-22-algebra-gap-ranking.md)
-reports elapsed ratios and local slopes on matched, checked sizes for
-factoring, GCD, partial fractions, and simplification. It keeps domain
-changes and censored observations out of the ranking. Its [follow-up](../measurements/2026-12-22-algebra-gap-ranking.md#after-the-first-round-of-improvements)
-records the new checked sizes and the remaining wall-time gap on shorter
-univariate GCDs.
+excludes domain-changing, failed and censored comparisons. The [latest
+checked panel](../measurements/2026-12-22-algebra-gap-ranking.md#after-centered-short-division)
+puts univariate GCD closest to parity, but the former wall losses at
+19,200 and 40,000 did not persist after the changes. At 15,200 the
+paired wall ratio was 1.03, within the observed run-to-run spread.
+
+The table is ordered by the ratio of wall medians at each family's
+largest shared checked size. Slopes are local log–log fits on the stated
+matched sizes, not asymptotic estimates. The linked panel identifies
+which earlier fit is retained if the latest retries did not check enough
+shared sizes.
+
+| Family | Largest matched size | Wall ratio, V/M | Fit sizes | Wall slopes, V / M | Instruction slopes, V / M |
+|---|---:|---:|---|---:|---:|
+| Univariate GCD | 48,000 | 0.721 | 15,200, 19,200, 40,000, 48,000 | 0.86 / 1.16 | 0.92 / 1.11 |
+| Dense univariate factor | 900 | 0.116 | 480, 720, 900 | 1.25 / 1.55 | 2.05 / 2.33 |
+| Swinnerton–Dyer factor | 7 | 0.083 | 5, 6, 7 (pre-change, fit on $2^k$) | 1.80 / 3.35 | 1.71 / 3.10 |
+| Multivariate factor | 33 | 0.066 | 25, 29, 33 | 3.11 / 2.97 | 2.91 / 4.70 |
+| Multivariate GCD | 36 | 0.062 | 30, 33, 36 | 3.79 / 5.04 | 3.45 / 4.33 |
+| Partial fractions | 1,296 | 0.0085 | 972, 1,152, 1,296 (earlier panel) | 1.78 / 0.66 | 1.75 / 2.00 |
+| Integration by partial fractions | 32 | 0.0012 | 8, 16, 32 | 0.78 / 2.03 | 1.12 / 3.32 |
+| Surd-square simplification | 6 | 0.00015 | 4, 5, 6 | 2.27 / 4.67 | 2.25 / 4.93 |
+
+The remaining positive wall-slope differences are partial fractions
+(+1.12) and multivariate factor (+0.14). Neither has a higher
+instruction slope or a measured wall loss at its checked frontier.
+The largest partial-fraction retry checked a large elapsed lead but
+could not replace the noisy three-size wall fit.
 
 For an extended pass, copy the existing results to a working store and
 run the following. `--only NAME` can restrict the families; `--prebuilt`

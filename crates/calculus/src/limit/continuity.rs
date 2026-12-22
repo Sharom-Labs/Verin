@@ -140,7 +140,9 @@ impl Walk<'_, '_> {
                     | Named::SineIntegral
                     | Named::HyperbolicSineIntegral
                     | Named::FresnelSine
-                    | Named::FresnelCosine => Ok(true),
+                    | Named::FresnelCosine
+                    | Named::AiryAi
+                    | Named::AiryBi => Ok(true),
                     Named::Tanh => {
                         let cosh = Named::Cosh.call(ctx, &[u])?;
                         self.nonzero(cosh)
@@ -160,6 +162,14 @@ impl Walk<'_, '_> {
                         self.complete_gamma(named, &arguments)
                     }
                     Named::ZetaFunction if arguments.len() == 1 => self.zeta_regular(u),
+                    Named::HankelFirst
+                    | Named::HankelSecond
+                    | Named::SphericalJ
+                    | Named::SphericalY
+                    | Named::BesselJ
+                    | Named::BesselY
+                    | Named::BesselI
+                    | Named::BesselK => self.cylindrical_value(named, u, arguments[1]),
                     Named::GeneralizedExponentialIntegral
                     | Named::GammaLower
                     | Named::GammaUpper
@@ -177,16 +187,6 @@ impl Walk<'_, '_> {
                     | Named::EllipticFirst
                     | Named::EllipticSecond
                     | Named::EllipticThird
-                    | Named::AiryAi
-                    | Named::AiryBi
-                    | Named::HankelFirst
-                    | Named::HankelSecond
-                    | Named::SphericalJ
-                    | Named::SphericalY
-                    | Named::BesselJ
-                    | Named::BesselY
-                    | Named::BesselI
-                    | Named::BesselK
                     | Named::Beta
                     | Named::BetaIncomplete
                     | Named::BetaRegularized
@@ -198,6 +198,26 @@ impl Walk<'_, '_> {
             }
             _ => Ok(false),
         }
+    }
+
+    /// The single-valued integer extensions do not need the principal
+    /// slit guard. In particular, the real axis left of zero is not a
+    /// branch boundary for J_n, I_n, or either spherical integer family.
+    fn cylindrical_value(&mut self, head: Named, x: Expr, order: Expr) -> Result<bool, Error> {
+        match (head, self.ctx.view(order)?) {
+            (Named::BesselJ | Named::BesselI, NodeView::Integer(_)) => return Ok(true),
+            (Named::SphericalJ, NodeView::Integer(n)) if n.signum() >= 0 => return Ok(true),
+            (Named::SphericalY, NodeView::Integer(n)) if n.signum() >= 0 => {
+                return self.nonzero(x);
+            }
+            _ => {}
+        }
+        let point = match super::outcome::attempt(self.at_point(x)) {
+            Ok(Some(point)) => point,
+            Err(super::outcome::Stop::Error(error)) => return Err(error),
+            _ => return Ok(false),
+        };
+        self.require_off_cut(point)
     }
 
     /// Riemann zeta is continuous away from one. A certified enclosure

@@ -57,3 +57,76 @@ def test_bessel_order_is_required_and_not_silently_dropped_by_derivative():
     x = Symbol("bessel_x", domain=Reals)
     with pytest.raises(InvalidArgument):
         special.bessel_second_kind(x, order=x).derivative(x)
+
+
+@pytest.mark.parametrize("fn,expected", [
+    (special.bessel_first_kind, "-1/16"),
+    (special.modified_bessel_first_kind, "1/16"),
+])
+def test_cylindrical_order_one_cubic_series_coefficient(fn, expected):
+    from verin import Expression
+
+    x = Symbol("cylindrical_order_one_series_x")
+    series = fn(x, order=1).series_expansion(x, up_to=3)
+    assert series.coefficient_of(power=x**3) == Expression.parse(expected)
+
+
+def test_modified_bessel_k_encloses_nonhalf_integer_tail():
+    reference = exact("5.18076454109493975025538416234671612782024940889258673309103483448297636493e-113")
+    value = special.modified_bessel_second_kind(256, order=Rational(1, 4))
+    assert reference.element_of(value.numeric(bits=24).enclosure).always()
+
+
+@pytest.mark.parametrize("fn,reference", [
+    (special.bessel_first_kind, "0.0146103998608702482611958553403810055987663509753256222921661022856609639133"),
+    (special.bessel_second_kind, "-0.0202048295772575714701477995043454914134314614809635840981034544765897671927"),
+])
+def test_cylindrical_order_zero_encloses_large_oscillatory_values(fn, reference):
+    value = fn(1024, order=0).numeric(bits=24).enclosure
+    assert exact(reference).element_of(value).always()
+
+
+def test_cylindrical_integer_does_not_acquire_a_cut_in_a_finite_limit():
+    x = Symbol("cylindrical_negative_integer_limit_x")
+    value = special.bessel_first_kind(x, order=2).limit(x, to=-3)
+    assert value == special.bessel_first_kind(-3, order=2)
+
+
+def test_modified_bessel_k_encloses_complex_half_integer_tail():
+    from verin import I
+
+    value = special.modified_bessel_second_kind(64 - 50 * I, order=Rational(9, 2))
+    rect = value.numeric(bits=24).enclosure
+    re = exact("2.43284181662484228405083983364875095026802934659479537515803784196298693552e-29")
+    im = exact("3.45738180327066307227362740635513640960722971251802388973016306106337528171e-30")
+    assert re.element_of(rect.real).always()
+    assert im.element_of(rect.imaginary).always()
+
+
+def test_cylindrical_j_reflects_negative_integer_order_exactly():
+    x = Symbol("cylindrical_order_reflection_x")
+    assert special.bessel_first_kind(x, order=-3) == -special.bessel_first_kind(x, order=3)
+    assert special.bessel_first_kind(0, order=0) == exact("1")
+    assert special.bessel_first_kind(0, order=-3) == exact("0")
+
+
+@pytest.mark.parametrize("fn,pole,constant", [
+    (special.bessel_second_kind, "-4/pi", "-1/pi"),
+    (special.modified_bessel_second_kind, "2", "-1/2"),
+])
+def test_cylindrical_second_kind_has_the_integer_order_polar_part(fn, pole, constant):
+    from verin import Expression
+
+    x = Symbol("cylindrical_second_kind_laurent_x")
+    series = fn(x, order=2).series_expansion(x, up_to=0, side="right")
+    assert series.coefficient_of(power=x**-2) == Expression.parse(pole)
+    assert series.coefficient_of(power=x**0) == Expression.parse(constant)
+
+
+def test_k_zero_has_the_normalized_logarithmic_germ():
+    x = Symbol("cylindrical_k_zero_log_series_x")
+    germ = special.modified_bessel_second_kind(x, order=0).series_expansion(x, up_to=0, side="right")
+    # The log-plus-constant jet at x=1/2 evaluates to log(4) − γ.
+    value = germ.without_big_o().substitute({x: Rational(1, 2)})
+    reference = exact("0.80907869621835775822795215283395")
+    assert reference.element_of(value.numeric(bits=20).enclosure).always()
