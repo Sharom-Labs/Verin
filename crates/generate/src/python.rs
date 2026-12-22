@@ -53,7 +53,8 @@ const RECEIVERS: &[&str] = &[
 // exposing the proper three-valued decision on new APIs.
 fn checked_truth(operation: &Operation) -> bool {
     operation.result == Type::Truth
-        && (operation.area == Area::Conditions || operation.name == "is_diagonalizable")
+        && (operation.area == Area::Conditions
+            || matches!(operation.name, "is_diagonalizable" | "is_invertible"))
 }
 
 pub fn outputs(areas: &[(Area, Vec<&Operation>)]) -> Vec<OutputFile> {
@@ -668,6 +669,8 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
             "Expression | int | None".to_owned()
         } else if operation.name == "function.from_table" {
             "dict[tuple[_ExactOperand, ...], _ExactOperand]".to_owned()
+        } else if operation.name == "norm" && parameter.name == "p" {
+            "Expression | int | None".to_owned()
         } else if operation.name == "solve" && parameter.name == "domain" {
             "Expression | dict[Expression, Expression] | None".to_owned()
         } else if operation.name == "solve" && parameter.name == "method" {

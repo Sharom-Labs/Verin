@@ -122,6 +122,18 @@ fn trace_reaches_the_public_rust_api() {
 
 #[test]
 #[rustfmt::skip]
+fn norm_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.norm(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn determinant_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let observed = ctx.determinant(
@@ -130,6 +142,18 @@ fn determinant_reaches_the_public_rust_api() {
         )?;
         let observed = ctx.force(observed)?;
         assert_eq!(observed, ctx.parse("-2", Default::default())?);
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn is_invertible_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.is_invertible(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
         Ok(())
     });
 }

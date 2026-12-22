@@ -6,11 +6,11 @@ pub(super) mod parameters;
 pub(super) mod schur;
 pub(super) mod singular;
 
-use std::sync::Mutex;
+use std::sync::{Arc, LazyLock, Mutex};
 
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, Facts, Integer, NodeView, PendingSpec, Truth,
-    Value,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, Facts, Integer, NodeView, PendingSpec, Rational,
+    Settings, Truth, Value,
 };
 
 use self::core::{Spectrum, SpectrumMemo, evaluate};
@@ -71,13 +71,22 @@ fn with_spectrum<T>(
     name: &str,
     body: impl FnOnce(&Ctx<'_>, &Spectrum) -> Result<T, Error>,
 ) -> Result<T, Error> {
-    let memo = pending(
-        ctx,
-        SPECTRUM,
-        vec![Value::Expr(source)],
+    // The characteristic factors and their exact embeddings do not depend
+    // on working precision or rounding. Use one key per explicit rational
+    // matrix; the user-facing sequence still captures its own settings.
+    static EXACT_SETTINGS: LazyLock<Arc<Settings>> =
+        LazyLock::new(|| Arc::new(Settings::default()));
+    let operation = operation(ctx, SPECTRUM)?;
+    let memo = ctx.unbounded_pending(
+        PendingSpec {
+            operation,
+            arguments: vec![Value::Expr(source)],
+            settings: Arc::clone(&EXACT_SETTINGS),
+            facts: Facts::default(),
+        },
         "matrix spectrum memo",
     )?;
-    ctx.with_unbounded::<SpectrumMemo, _>(memo, operation(ctx, SPECTRUM)?, |ctx, _, state| {
+    ctx.with_unbounded::<SpectrumMemo, _>(memo, operation, |ctx, _, state| {
         let spectrum = state.get(ctx, || {
             let dense = matrix::read_dense(ctx, name, source)?;
             rational_matrix(ctx, &dense)?.ok_or_else(|| {
@@ -90,6 +99,81 @@ fn with_spectrum<T>(
         body(ctx, &spectrum)
     })?
     .ok_or_else(|| internal("missing matrix spectrum memo"))
+}
+
+pub(super) fn spectral_norm(
+    ctx: &Ctx<'_>,
+    matrix: &crate::exact::rational::RationalMatrix,
+) -> Result<Expr, Error> {
+    let transposed = singular::transpose(matrix);
+    let gram = if matrix.rows >= matrix.columns {
+        transposed.multiply(matrix, ctx.run())?
+    } else {
+        matrix.multiply(&transposed, ctx.run())?
+    };
+    let spectrum = Spectrum::new(ctx, gram)?;
+    let order = Order {
+        key: Key::Value,
+        descending: true,
+        real_only: true,
+        within: None,
+    };
+    let values = order.prefix(ctx, &spectrum, 1)?;
+    let Some(&greatest) = values.first() else {
+        return Err(internal("a nonempty Gram matrix has no real eigenvalues"));
+    };
+    singular::root(ctx, greatest)
+}
+
+/// For each rational irreducible characteristic factor, its exponent in
+/// the minimal polynomial is the size of the largest Jordan block at a
+/// root. Compute that size in the residue field, without any embeddings.
+pub(crate) fn minimal_polynomial(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    use verin_polynomials::RationalPolynomial;
+
+    let name = "minimal_polynomial";
+    let (matrix, guards) = source(ctx, name, args)?;
+    let variable = super::expression(name, args, 1)?;
+    let polynomial = with_spectrum(ctx, matrix, name, |ctx, spectrum| {
+        let run = ctx.run();
+        let mut result = RationalPolynomial::constant(Rational::ONE);
+        for factor in &spectrum.factors {
+            let exponent = if factor.multiplicity == 1 {
+                1
+            } else {
+                factor
+                    .chains(ctx, &spectrum.matrix, true)?
+                    .iter()
+                    .map(Vec::len)
+                    .max()
+                    .ok_or_else(|| internal("characteristic factor has no Jordan block"))?
+            };
+            let polynomial = RationalPolynomial::from_integer_polynomial(&factor.polynomial);
+            let leading = polynomial.coefficient(factor.degree());
+            let monic = polynomial.scale(&leading.reciprocal()?, run)?;
+            for _ in 0..exponent {
+                result = result.multiply(&monic, run)?;
+            }
+        }
+        Ok(result)
+    })?;
+    let mut terms = Vec::new();
+    for (power, coefficient) in polynomial.coefficients().iter().enumerate() {
+        if coefficient.is_zero() {
+            continue;
+        }
+        let coefficient = super::rational_expression(ctx, coefficient)?;
+        terms.push(match power {
+            0 => coefficient,
+            1 => ctx.multiply(coefficient, variable)?,
+            _ => {
+                let power = ctx.integer(Integer::from_u64(power as u64))?;
+                ctx.multiply(coefficient, ctx.power(variable, power)?)?
+            }
+        });
+    }
+    let result = crate::symbolic::sum(ctx, &terms)?;
+    Ok(Value::Expr(with_guards(ctx, result, &guards)?))
 }
 
 pub(crate) fn eigenvalues(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
@@ -174,8 +258,11 @@ pub(crate) fn is_diagonalizable(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, 
     let name = "is_diagonalizable";
     let (matrix, guards) = source(ctx, name, args)?;
     let dense = matrix::read_dense(ctx, name, matrix)?;
-    if !guards.is_empty() || rational_matrix(ctx, &dense)?.is_none() {
+    if !guards.is_empty() {
         return Ok(Value::Truth(Truth::Unknown));
+    }
+    if rational_matrix(ctx, &dense)?.is_none() {
+        return Ok(Value::Truth(parameters::diagonalizable(ctx, &dense)?));
     }
     with_spectrum(ctx, matrix, name, |ctx, spectrum| {
         for factor in &spectrum.factors {

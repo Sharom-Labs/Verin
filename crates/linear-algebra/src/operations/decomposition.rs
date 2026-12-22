@@ -430,7 +430,7 @@ fn factor(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
 }
 
 fn solve(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
-    let (head, factors, guards) = parts(ctx, args)?;
+    let (head, factors, mut guards) = parts(ctx, args)?;
     let Some(Value::Expr(b)) = args.get(1) else {
         return Err(invalid("right_side", "expected a right-side matrix"));
     };
@@ -464,9 +464,37 @@ fn solve(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         (HERMITE, &[u, h]) => solve(h, multiply(u, *b)?)?,
         (HESSENBERG, &[q, h]) => multiply(q, solve(h, multiply(adjoint(ctx, q)?, *b)?)?)?,
         (SCHUR, &[q, t]) => multiply(q, solve(t, multiply(adjoint(ctx, q)?, *b)?)?)?,
-        (SVD, &[u, s, v]) => solve(multiply(multiply(u, s)?, transpose(v)?)?, *b)?,
-        (POLAR, &[u, p]) => solve(multiply(u, p)?, *b)?,
-        (LEFT_POLAR, &[u, p]) => solve(multiply(p, u)?, *b)?,
+        (SVD, &[u, s, v]) => {
+            // Solving with U checks that b is in its range even for reduced
+            // tall SVD. With thin V, keep the free directions in ker(Vᴴ).
+            let (u_rows, u_width) = crate::matrix::explicit_rows(ctx, "decomposition.solve", u)?;
+            let y = if u_rows.len() == u_width {
+                multiply(adjoint(ctx, u)?, *b)?
+            } else {
+                solve(u, *b)?
+            };
+            let (v_rows, v_width) = crate::matrix::explicit_rows(ctx, "decomposition.solve", v)?;
+            if v_rows.len() == v_width {
+                multiply(v, solve(s, y)?)?
+            } else {
+                solve(multiply(s, adjoint(ctx, v)?)?, y)?
+            }
+        }
+        (POLAR, &[u, p]) => {
+            // On range(P), U is an isometry with inverse Uᴴ. Checking
+            // U z = b first excludes inconsistent right sides instead of
+            // silently returning a least-squares answer.
+            let (_, conditions) = split_guards(ctx, solve(u, *b)?)?;
+            guards.extend(conditions);
+            solve(p, multiply(adjoint(ctx, u)?, *b)?)?
+        }
+        (LEFT_POLAR, &[u, p]) => {
+            // Project any solution of P y = b onto range(U) = range(P).
+            // This removes only ker(P); the final solve preserves ker(U).
+            let y = solve(p, *b)?;
+            let projected = multiply(u, multiply(adjoint(ctx, u)?, y)?)?;
+            solve(u, projected)?
+        }
         _ => return Err(invalid("decomposition", "expected a matrix decomposition")),
     };
     Ok(Value::Expr(with_guards(ctx, x, &guards)?))

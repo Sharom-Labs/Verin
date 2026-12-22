@@ -219,3 +219,115 @@ fn eigenspaces_expose_eigenvalue_collisions_and_geometric_multiplicity() {
         Ok(())
     });
 }
+
+#[test]
+fn minimal_polynomial_uses_the_largest_block_at_each_irreducible_factor() {
+    use crate::support::parse;
+
+    with_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        let minimal = |a| ctx.minimal_polynomial(a, x, MinimalPolynomialOptions::default());
+        // Same characteristic polynomial in both cases. The upper right
+        // identity joins the two rotation blocks into a longer chain.
+        let a = |coupling| {
+            integers(
+                ctx,
+                &[
+                    &[0, -1, coupling, 0],
+                    &[1, 0, 0, coupling],
+                    &[0, 0, 0, -1],
+                    &[0, 0, 1, 0],
+                ],
+            )
+        };
+        assert_eq!(minimal(a(0))?, parse(ctx, "x^2 + 1"));
+        assert_eq!(minimal(a(1))?, parse(ctx, "x^4 + 2*x^2 + 1"));
+        assert_eq!(minimal(matrix(ctx, &[&["1/2"]]))?, parse(ctx, "x - 1/2"));
+        assert_eq!(minimal(integers(ctx, &[]))?, parse(ctx, "1"));
+        Ok(())
+    });
+}
+
+#[test]
+fn spectral_factor_solves_work_for_multiple_right_sides() {
+    with_ctx(|ctx| {
+        let a = integers(ctx, &[&[4, 2], &[2, 1]]);
+        let b = integers(ctx, &[&[6, 2], &[3, 1]]);
+        for kind in [DecompositionKind::Svd, DecompositionKind::Polar] {
+            let d = ctx.decomposition(a, kind, Default::default())?;
+            let x = ctx.decomposition_solve(d, b, Default::default())?;
+            let actual = ctx.force(product(ctx, a, x)?)?;
+            for i in [Integer::ZERO, Integer::ONE] {
+                for j in [Integer::ZERO, Integer::ONE] {
+                    let entry = ctx.entry(actual, &i, &j, Default::default())?;
+                    let expanded = ctx.force(ctx.expand(entry, Default::default())?)?;
+                    assert_eq!(expanded, ctx.entry(b, &i, &j, Default::default())?);
+                }
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn a_symbolic_triangular_matrix_needs_a_basis_not_just_a_split_polynomial() {
+    with_ctx(|ctx| {
+        for (rows, expected) in [
+            ([&["x", "0"][..], &["x", "x"][..]], Truth::Unknown),
+            ([&["x", "0"][..], &["1", "x"][..]], Truth::False),
+            ([&["x", "0"][..], &["1", "x + 1"][..]], Truth::True),
+        ] {
+            let a = matrix(ctx, &rows);
+            assert_eq!(ctx.is_diagonalizable(a, Default::default())?, expected);
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn exact_spectrum_consumers_agree_across_precision_settings() {
+    use std::sync::Arc;
+
+    with_ctx(|ctx| {
+        let a = integers(
+            ctx,
+            &[&[0, 2, 0, 0], &[1, 0, 0, 0], &[0, 0, 0, 3], &[0, 0, 1, 0]],
+        );
+        let eigenvalues = ctx.eigenvalues(a, Default::default())?;
+        let count = Integer::from_i64(4);
+        let values = ctx.sequence_prefix(eigenvalues, &count, Default::default())?;
+        for (i, kind) in [DecompositionKind::Eigen, DecompositionKind::Jordan]
+            .into_iter()
+            .enumerate()
+        {
+            let settings = Arc::new(Settings {
+                precision_bits: 128 << i,
+                ..Settings::default()
+            });
+            ctx.with_settings(settings, |ctx| -> Result<(), Error> {
+                let spaces = ctx.eigenvectors(a, Default::default())?;
+                let spaces = ctx.sequence_prefix(spaces, &count, Default::default())?;
+                let roots = spaces
+                    .into_iter()
+                    .map(|space| ctx.eigenvalue(space, Default::default()))
+                    .collect::<Result<Vec<_>, _>>()?;
+                assert_eq!(roots.len(), values.len());
+                assert!(roots.iter().all(|root| values.contains(root)));
+                let d = ctx.decomposition(a, kind, Default::default())?;
+                let (basis, normal) = match kind {
+                    DecompositionKind::Eigen => (
+                        ctx.eigenvector_matrix(d, Default::default())?,
+                        ctx.diagonal_matrix(d, Default::default())?,
+                    ),
+                    _ => (
+                        ctx.jordan_p(d, Default::default())?,
+                        ctx.jordan_j(d, Default::default())?,
+                    ),
+                };
+                assert_eq!(product(ctx, a, basis)?, product(ctx, basis, normal)?);
+                Ok(())
+            })?;
+        }
+        Ok(())
+    });
+}
