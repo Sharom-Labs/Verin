@@ -74,6 +74,25 @@ reach the requested accuracy within its limits, numeric evaluation reports
 `PrecisionNotReached`. The Lean rules formalize the primitive normalization and
 chain rules. Integrators do not yet produce these functions.
 
+For large complex arguments, use the horizontal integral of the Gaussian
+after extracting $e^{-z^2}$. Repeated integration by parts against
+$e^{-2zt}$ gives the asymptotic coefficients and an integral remainder.
+If $\Re z\ge -1$, Cauchy's estimate on the unit circle about each real
+$t\ge 0$ bounds the absolute integral of the $N$th derivative, weighted
+by $|e^{-2zt}|$, by $4096N!$ (or $64N!$ when $\Re z\ge0$). After
+extracting $e^{-z^2}/(z\sqrt{\pi})$ the error is thus bounded by
+$4096N!/(2|z|)^{N-1}$. The evaluator uses only truncations with an
+adequate proved remainder, including near the imaginary axis. It uses
+reflection and the rotation $\operatorname{erf}(iz)=i\operatorname{erfi}(z)$
+to cover the other directions. Precision and ambiguous input boxes can
+still exhaust the available methods.
+
+A finite Taylor germ integrates the Gaussian chain rule term by term
+with its value at the center as the constant. On the real rays, erf tends
+to $\pm1$, erfc tends to $0$ at $+\infty$ and $2$ at $-\infty$, and
+erfi tends to $\pm\infty$. Oddness, complementary reflection, and the
+imaginary-argument connections apply exactly to finite complex scalars.
+
 ## Exponential and logarithmic integrals: branch contract
 
 Use the real and complex conventions of the OSR heads `ExpIntegralEi`,
@@ -329,6 +348,14 @@ $\zeta(0,a)=1/2-a$. In particular, multiplying zero by a call at the pole
 would not implement that derivative. The `s` derivative differentiates the
 meromorphic continuation (equivalently differentiates the Dirichlet
 series on $\Re s>1$), and keeps the pole guard.
+
+Far to the left, the Riemann specialization can use the functional equation
+with the gamma and zeta factors at $1-s$ in the right half-plane. The
+trigonometric factor is multiplied, not inverted. Exact negative even
+zeros and bounded integer Bernoulli values normalize before enclosure.
+The order series at zero has constant $-1/2$ and linear coefficient
+$-\log(2\pi)/2$. The first two Laurent terms at one are
+$(s-1)^{-1}-\psi(1)$. The limit along the positive real ray is one.
 
 `polylog(z, order=s)` continues $\sum_{n\ge1}z^n n^{-s}$ from the unit disk
 on the complex plane slit along $[1,\infty)$, with value zero at zero.

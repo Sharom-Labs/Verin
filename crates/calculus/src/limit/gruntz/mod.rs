@@ -142,6 +142,9 @@ impl<'c, 'w> Gruntz<'c, 'w> {
         if e == self.y {
             return Ok(Outcome::PositiveInfinity);
         }
+        if let Some(result) = super::special_functions::error_function_tail(self, e)? {
+            return Ok(result);
+        }
         // Resolve real outer heads before putting their entire nest into
         // MRV classes. In particular exp(exp(...)) only needs the limit
         // of each successive argument once, with no change of scale.
