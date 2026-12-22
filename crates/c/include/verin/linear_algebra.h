@@ -207,7 +207,7 @@ verin_status verin_linear_solve(verin_context* ctx, verin_expression matrix, ver
 verin_status verin_linear_solve_lazy(verin_context* ctx, verin_expression matrix, verin_expression right_side, const verin_linear_solve_options* options, verin_expression* result);
 
 /*
- * row_reduce: Returns the reduced row echelon form of a matrix.
+ * row_reduce: Returns the reduced row echelon form and pivot columns, including parameter cases.
  *   matrix (expression): An explicit matrix.
  * Result (expression): an expression.
  * Claim (row_reduction): The result is the reduced row echelon form of `matrix` over the field of its entries, wherever the result is defined.
@@ -236,10 +236,10 @@ void verin_pivot_columns_options_init(verin_pivot_columns_options* options);
 verin_status verin_pivot_columns(verin_context* ctx, verin_expression matrix, const verin_pivot_columns_options* options, verin_value** result);
 
 /*
- * rank: Returns the rank of a matrix.
+ * rank: Returns the rank, as an integer or a piecewise expression when it depends on parameters.
  *   matrix (expression): An explicit matrix.
- * Result (integer): an integer expression.
- * Claim (rank): The result is the rank of `matrix` over the field of its entries (for symbolic entries, the rank for all values outside a proper algebraic subset).
+ * Result (expression): an expression.
+ * Claim (rank): At every parameter value where `matrix` is defined, the result is its rank.
  * Certificate: row_reduction, checked by matrix_at_points.
  */
 typedef struct verin_rank_options {
@@ -248,11 +248,12 @@ typedef struct verin_rank_options {
 } verin_rank_options;
 void verin_rank_options_init(verin_rank_options* options);
 verin_status verin_rank(verin_context* ctx, verin_expression matrix, const verin_rank_options* options, verin_expression* result);
+verin_status verin_rank_lazy(verin_context* ctx, verin_expression matrix, const verin_rank_options* options, verin_expression* result);
 
 /*
- * null_space: Returns a basis of the null space as column vectors.
+ * null_space: Returns the null subspace, including its basis and any parameter cases.
  *   matrix (expression): An explicit matrix.
- * Result (list[expression]): a verin_value, freed with verin_value_free.
+ * Result (expression): an expression.
  * Claim (kernel_vectors): The result is a basis of the column vectors `v` with `matrix * v = 0`, wherever its vectors are defined.
  * Certificate: kernel_vectors, checked by matrix_at_points.
  */
@@ -261,7 +262,8 @@ typedef struct verin_null_space_options {
     const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_null_space_options;
 void verin_null_space_options_init(verin_null_space_options* options);
-verin_status verin_null_space(verin_context* ctx, verin_expression matrix, const verin_null_space_options* options, verin_value** result);
+verin_status verin_null_space(verin_context* ctx, verin_expression matrix, const verin_null_space_options* options, verin_expression* result);
+verin_status verin_null_space_lazy(verin_context* ctx, verin_expression matrix, const verin_null_space_options* options, verin_expression* result);
 
 /*
  * characteristic_polynomial: Returns the characteristic polynomial `det(variable * I - matrix)` of a square matrix.
@@ -400,6 +402,420 @@ typedef struct verin_is_nilpotent_options {
 } verin_is_nilpotent_options;
 void verin_is_nilpotent_options_init(verin_is_nilpotent_options* options);
 verin_status verin_is_nilpotent(verin_context* ctx, verin_expression matrix, const verin_is_nilpotent_options* options, verin_expression* result);
+
+/*
+ * eigenvalues: Returns the lazy exact eigenvalue sequence, counted with multiplicity.
+ *   matrix (expression): A square exact rational matrix.
+ * Result (expression): an expression.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef int32_t verin_eigenvalues_by;
+#define VERIN_EIGENVALUES_BY_ABSENT 0
+#define VERIN_EIGENVALUES_BY_VALUE 1
+#define VERIN_EIGENVALUES_BY_MAGNITUDE 2
+#define VERIN_EIGENVALUES_BY_REAL_PART 3
+#define VERIN_EIGENVALUES_BY_IMAGINARY_PART 4
+typedef int32_t verin_eigenvalues_ordered;
+#define VERIN_EIGENVALUES_ORDERED_ABSENT 0
+#define VERIN_EIGENVALUES_ORDERED_ASCENDING 1
+#define VERIN_EIGENVALUES_ORDERED_DESCENDING 2
+typedef struct verin_eigenvalues_options {
+    size_t size; /* sizeof(verin_eigenvalues_options), set by verin_eigenvalues_options_init */
+    verin_expression over; /* Use Complexes for all eigenvalues or Reals for the real ones. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    verin_eigenvalues_by by; /* Order by value (only for real values), magnitude, real part, or imaginary part. Default: absent. */
+    verin_eigenvalues_ordered ordered; /* Ascending by default; use descending to reverse the order. Default: absent. */
+    verin_expression nearest; /* Order by distance to this point, without by or ordered. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    verin_expression within; /* Retain only eigenvalues in this region, such as a real interval or a ComplexInterval rectangle. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_eigenvalues_options;
+void verin_eigenvalues_options_init(verin_eigenvalues_options* options);
+verin_status verin_eigenvalues(verin_context* ctx, verin_expression matrix, const verin_eigenvalues_options* options, verin_expression* result);
+
+/*
+ * eigenvectors: Returns one eigenspace per distinct eigenvalue, with cases when multiplicities or bases depend on parameters.
+ *   matrix (expression): A square exact rational matrix.
+ * Result (expression): an expression.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef struct verin_eigenvectors_options {
+    size_t size; /* sizeof(verin_eigenvectors_options), set by verin_eigenvectors_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_eigenvectors_options;
+void verin_eigenvectors_options_init(verin_eigenvectors_options* options);
+verin_status verin_eigenvectors(verin_context* ctx, verin_expression matrix, const verin_eigenvectors_options* options, verin_expression* result);
+
+/*
+ * is_diagonalizable: Decides whether an exact rational matrix has an eigenvector basis over the complex numbers.
+ *   matrix (expression): A square exact rational matrix.
+ * Result (truth): a verin_truth.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef struct verin_is_diagonalizable_options {
+    size_t size; /* sizeof(verin_is_diagonalizable_options), set by verin_is_diagonalizable_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_is_diagonalizable_options;
+void verin_is_diagonalizable_options_init(verin_is_diagonalizable_options* options);
+verin_status verin_is_diagonalizable(verin_context* ctx, verin_expression matrix, const verin_is_diagonalizable_options* options, verin_truth* result);
+
+/*
+ * decomposition: Returns the requested exact decomposition of a rational matrix (integer entries for Smith and Hermite).
+ *   matrix (expression): A square exact rational matrix.
+ *   kind (choice[eigen, jordan, lu, ldl, rank, qr, cholesky, smith, hermite, hessenberg, schur, polar, svd]): The decomposition kind.
+ * Result (expression): an expression.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef int32_t verin_decomposition_kind;
+#define VERIN_DECOMPOSITION_KIND_EIGEN 1
+#define VERIN_DECOMPOSITION_KIND_JORDAN 2
+#define VERIN_DECOMPOSITION_KIND_LU 3
+#define VERIN_DECOMPOSITION_KIND_LDL 4
+#define VERIN_DECOMPOSITION_KIND_RANK 5
+#define VERIN_DECOMPOSITION_KIND_QR 6
+#define VERIN_DECOMPOSITION_KIND_CHOLESKY 7
+#define VERIN_DECOMPOSITION_KIND_SMITH 8
+#define VERIN_DECOMPOSITION_KIND_HERMITE 9
+#define VERIN_DECOMPOSITION_KIND_HESSENBERG 10
+#define VERIN_DECOMPOSITION_KIND_SCHUR 11
+#define VERIN_DECOMPOSITION_KIND_POLAR 12
+#define VERIN_DECOMPOSITION_KIND_SVD 13
+typedef int32_t verin_decomposition_pivoting;
+#define VERIN_DECOMPOSITION_PIVOTING_ABSENT 0
+#define VERIN_DECOMPOSITION_PIVOTING_NONE 1
+#define VERIN_DECOMPOSITION_PIVOTING_PARTIAL 2
+#define VERIN_DECOMPOSITION_PIVOTING_FULL 3
+#define VERIN_DECOMPOSITION_PIVOTING_ROOK 4
+#define VERIN_DECOMPOSITION_PIVOTING_COLUMN 5
+typedef int32_t verin_decomposition_side;
+#define VERIN_DECOMPOSITION_SIDE_ABSENT 0
+#define VERIN_DECOMPOSITION_SIDE_RIGHT 1
+#define VERIN_DECOMPOSITION_SIDE_LEFT 2
+typedef struct verin_decomposition_options {
+    size_t size; /* sizeof(verin_decomposition_options), set by verin_decomposition_options_init */
+    verin_expression over; /* Use Complexes for all eigenvalues or Reals for the real ones. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    verin_decomposition_pivoting pivoting; /* Selects the pivot strategy for the requested kind. Default: absent. */
+    const verin_value* full; /* Use full orthogonal bases for QR or SVD; the default is reduced. Default: absent. NULL when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+    verin_decomposition_side side; /* For polar decomposition, use A = U·P (right, default) or A = P·U (left). Default: absent. */
+} verin_decomposition_options;
+void verin_decomposition_options_init(verin_decomposition_options* options);
+verin_status verin_decomposition(verin_context* ctx, verin_expression matrix, verin_decomposition_kind kind, const verin_decomposition_options* options, verin_expression* result);
+
+/*
+ * sequence.prefix: Observes at most the requested number of terms of a mathematical sequence.
+ *   sequence (expression): The mathematical sequence.
+ *   count (integer): The largest number of terms requested.
+ * Result (list[expression]): a verin_value, freed with verin_value_free.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef struct verin_sequence_prefix_options {
+    size_t size; /* sizeof(verin_sequence_prefix_options), set by verin_sequence_prefix_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_sequence_prefix_options;
+void verin_sequence_prefix_options_init(verin_sequence_prefix_options* options);
+verin_status verin_sequence_prefix(verin_context* ctx, verin_expression sequence, int64_t count, const verin_sequence_prefix_options* options, verin_value** result);
+
+/*
+ * sequence.len: Returns the exact length of this finite mathematical sequence.
+ *   sequence (expression): The mathematical sequence.
+ * Result (integer): an integer expression.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef struct verin_sequence_len_options {
+    size_t size; /* sizeof(verin_sequence_len_options), set by verin_sequence_len_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_sequence_len_options;
+void verin_sequence_len_options_init(verin_sequence_len_options* options);
+verin_status verin_sequence_len(verin_context* ctx, verin_expression sequence, const verin_sequence_len_options* options, verin_expression* result);
+
+/*
+ * minimum: Returns the mathematical minimum of a sequence, independently of its current ordering.
+ *   sequence (expression): The mathematical sequence.
+ * Result (expression): an expression.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef int32_t verin_minimum_by;
+#define VERIN_MINIMUM_BY_ABSENT 0
+#define VERIN_MINIMUM_BY_VALUE 1
+#define VERIN_MINIMUM_BY_MAGNITUDE 2
+#define VERIN_MINIMUM_BY_REAL_PART 3
+#define VERIN_MINIMUM_BY_IMAGINARY_PART 4
+typedef struct verin_minimum_options {
+    size_t size; /* sizeof(verin_minimum_options), set by verin_minimum_options_init */
+    verin_minimum_by by; /* Order by value (only for real values), magnitude, real part, or imaginary part. Default: absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_minimum_options;
+void verin_minimum_options_init(verin_minimum_options* options);
+verin_status verin_minimum(verin_context* ctx, verin_expression sequence, const verin_minimum_options* options, verin_expression* result);
+
+/*
+ * maximum: Returns the mathematical maximum of a sequence, independently of its current ordering.
+ *   sequence (expression): The mathematical sequence.
+ * Result (expression): an expression.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef int32_t verin_maximum_by;
+#define VERIN_MAXIMUM_BY_ABSENT 0
+#define VERIN_MAXIMUM_BY_VALUE 1
+#define VERIN_MAXIMUM_BY_MAGNITUDE 2
+#define VERIN_MAXIMUM_BY_REAL_PART 3
+#define VERIN_MAXIMUM_BY_IMAGINARY_PART 4
+typedef struct verin_maximum_options {
+    size_t size; /* sizeof(verin_maximum_options), set by verin_maximum_options_init */
+    verin_maximum_by by; /* Order by value (only for real values), magnitude, real part, or imaginary part. Default: absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_maximum_options;
+void verin_maximum_options_init(verin_maximum_options* options);
+verin_status verin_maximum(verin_context* ctx, verin_expression sequence, const verin_maximum_options* options, verin_expression* result);
+
+/*
+ * contains: Returns the condition that the vector belongs to this eigenspace.
+ *   space (expression): The eigenspace.
+ *   vector (expression): A column vector with the ambient dimension.
+ * Result (condition): an expression.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef struct verin_contains_options {
+    size_t size; /* sizeof(verin_contains_options), set by verin_contains_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_contains_options;
+void verin_contains_options_init(verin_contains_options* options);
+verin_status verin_contains(verin_context* ctx, verin_expression space, verin_expression vector, const verin_contains_options* options, verin_expression* result);
+
+/*
+ * decomposition.factor: Returns the named factor of the decomposition.
+ *   decomposition (expression): A matrix decomposition.
+ *   factor (text): The case-sensitive textbook factor letter.
+ * Result (expression): an expression.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef struct verin_decomposition_factor_options {
+    size_t size; /* sizeof(verin_decomposition_factor_options), set by verin_decomposition_factor_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_decomposition_factor_options;
+void verin_decomposition_factor_options_init(verin_decomposition_factor_options* options);
+verin_status verin_decomposition_factor(verin_context* ctx, verin_expression decomposition, const char* factor, size_t factor_length, const verin_decomposition_factor_options* options, verin_expression* result);
+
+/*
+ * decomposition.solve: Solves the original system using the existing factors.
+ *   decomposition (expression): A matrix decomposition.
+ *   right_side (expression): The right side of the original linear system.
+ * Result (expression): an expression.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef struct verin_decomposition_solve_options {
+    size_t size; /* sizeof(verin_decomposition_solve_options), set by verin_decomposition_solve_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_decomposition_solve_options;
+void verin_decomposition_solve_options_init(verin_decomposition_solve_options* options);
+verin_status verin_decomposition_solve(verin_context* ctx, verin_expression decomposition, verin_expression right_side, const verin_decomposition_solve_options* options, verin_expression* result);
+
+/*
+ * eigenvalue: Returns the eigenvalue of this eigenspace.
+ *   space (expression): The eigenspace.
+ * Result (expression): an expression.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef struct verin_eigenvalue_options {
+    size_t size; /* sizeof(verin_eigenvalue_options), set by verin_eigenvalue_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_eigenvalue_options;
+void verin_eigenvalue_options_init(verin_eigenvalue_options* options);
+verin_status verin_eigenvalue(verin_context* ctx, verin_expression space, const verin_eigenvalue_options* options, verin_expression* result);
+
+/*
+ * algebraic_multiplicity: Returns the multiplicity of the eigenvalue in the characteristic polynomial.
+ *   space (expression): The eigenspace.
+ * Result (expression): an expression.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef struct verin_algebraic_multiplicity_options {
+    size_t size; /* sizeof(verin_algebraic_multiplicity_options), set by verin_algebraic_multiplicity_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_algebraic_multiplicity_options;
+void verin_algebraic_multiplicity_options_init(verin_algebraic_multiplicity_options* options);
+verin_status verin_algebraic_multiplicity(verin_context* ctx, verin_expression space, const verin_algebraic_multiplicity_options* options, verin_expression* result);
+
+/*
+ * basis: Returns the basis vectors as exact column matrices.
+ *   space (expression): The eigenspace.
+ * Result (list[expression]): a verin_value, freed with verin_value_free.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef struct verin_basis_options {
+    size_t size; /* sizeof(verin_basis_options), set by verin_basis_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_basis_options;
+void verin_basis_options_init(verin_basis_options* options);
+verin_status verin_basis(verin_context* ctx, verin_expression space, const verin_basis_options* options, verin_value** result);
+
+/*
+ * dimension: Returns the geometric multiplicity of the eigenvalue.
+ *   space (expression): The eigenspace.
+ * Result (expression): an expression.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef struct verin_dimension_options {
+    size_t size; /* sizeof(verin_dimension_options), set by verin_dimension_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_dimension_options;
+void verin_dimension_options_init(verin_dimension_options* options);
+verin_status verin_dimension(verin_context* ctx, verin_expression space, const verin_dimension_options* options, verin_expression* result);
+
+/*
+ * eigenvector_matrix: Returns the invertible eigenvector matrix V.
+ *   decomposition (expression): The eigen decomposition.
+ * Result (expression): an expression.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef struct verin_eigenvector_matrix_options {
+    size_t size; /* sizeof(verin_eigenvector_matrix_options), set by verin_eigenvector_matrix_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_eigenvector_matrix_options;
+void verin_eigenvector_matrix_options_init(verin_eigenvector_matrix_options* options);
+verin_status verin_eigenvector_matrix(verin_context* ctx, verin_expression decomposition, const verin_eigenvector_matrix_options* options, verin_expression* result);
+
+/*
+ * diagonal_matrix: Returns the diagonal matrix D in A·V = V·D.
+ *   decomposition (expression): The eigen decomposition.
+ * Result (expression): an expression.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef struct verin_diagonal_matrix_options {
+    size_t size; /* sizeof(verin_diagonal_matrix_options), set by verin_diagonal_matrix_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_diagonal_matrix_options;
+void verin_diagonal_matrix_options_init(verin_diagonal_matrix_options* options);
+verin_status verin_diagonal_matrix(verin_context* ctx, verin_expression decomposition, const verin_diagonal_matrix_options* options, verin_expression* result);
+
+/*
+ * matrix_cases: Returns the disjoint cases of a structured matrix answer.
+ *   answer (expression): A structured matrix answer.
+ * Result (list[expression]): a verin_value, freed with verin_value_free.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef struct verin_matrix_cases_options {
+    size_t size; /* sizeof(verin_matrix_cases_options), set by verin_matrix_cases_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_matrix_cases_options;
+void verin_matrix_cases_options_init(verin_matrix_cases_options* options);
+verin_status verin_matrix_cases(verin_context* ctx, verin_expression answer, const verin_matrix_cases_options* options, verin_value** result);
+
+/*
+ * matrix_condition: Returns the condition carried by a selected matrix answer.
+ *   answer (expression): A structured matrix answer.
+ * Result (condition): an expression.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef struct verin_matrix_condition_options {
+    size_t size; /* sizeof(verin_matrix_condition_options), set by verin_matrix_condition_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_matrix_condition_options;
+void verin_matrix_condition_options_init(verin_matrix_condition_options* options);
+verin_status verin_matrix_condition(verin_context* ctx, verin_expression answer, const verin_matrix_condition_options* options, verin_expression* result);
+
+/*
+ * matrix_generic: Returns the generic case with its conditions.
+ *   answer (expression): A structured matrix answer.
+ * Result (expression): an expression.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef struct verin_matrix_generic_options {
+    size_t size; /* sizeof(verin_matrix_generic_options), set by verin_matrix_generic_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_matrix_generic_options;
+void verin_matrix_generic_options_init(verin_matrix_generic_options* options);
+verin_status verin_matrix_generic(verin_context* ctx, verin_expression answer, const verin_matrix_generic_options* options, verin_expression* result);
+
+/*
+ * matrix_when: Restricts a structured matrix answer to a condition.
+ *   answer (expression): A structured matrix answer.
+ *   condition (condition): The selecting condition.
+ * Result (expression): an expression.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef struct verin_matrix_when_options {
+    size_t size; /* sizeof(verin_matrix_when_options), set by verin_matrix_when_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_matrix_when_options;
+void verin_matrix_when_options_init(verin_matrix_when_options* options);
+verin_status verin_matrix_when(verin_context* ctx, verin_expression answer, verin_expression condition, const verin_matrix_when_options* options, verin_expression* result);
+
+/*
+ * row_reduction.matrix: Returns the reduced matrix after selecting a case.
+ *   answer (expression): A row reduction.
+ * Result (expression): an expression.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef struct verin_row_reduction_matrix_options {
+    size_t size; /* sizeof(verin_row_reduction_matrix_options), set by verin_row_reduction_matrix_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_row_reduction_matrix_options;
+void verin_row_reduction_matrix_options_init(verin_row_reduction_matrix_options* options);
+verin_status verin_row_reduction_matrix(verin_context* ctx, verin_expression answer, const verin_row_reduction_matrix_options* options, verin_expression* result);
+
+/*
+ * row_reduction.pivot_columns: Returns the zero-based pivot columns after selecting a case.
+ *   answer (expression): A row reduction.
+ * Result (list[integer]): a verin_value, freed with verin_value_free.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef struct verin_row_reduction_pivot_columns_options {
+    size_t size; /* sizeof(verin_row_reduction_pivot_columns_options), set by verin_row_reduction_pivot_columns_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_row_reduction_pivot_columns_options;
+void verin_row_reduction_pivot_columns_options_init(verin_row_reduction_pivot_columns_options* options);
+verin_status verin_row_reduction_pivot_columns(verin_context* ctx, verin_expression answer, const verin_row_reduction_pivot_columns_options* options, verin_value** result);
+
+/*
+ * jordan.p: Returns the change of basis P.
+ *   decomposition (expression): The Jordan decomposition.
+ * Result (expression): an expression.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef struct verin_jordan_p_options {
+    size_t size; /* sizeof(verin_jordan_p_options), set by verin_jordan_p_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_jordan_p_options;
+void verin_jordan_p_options_init(verin_jordan_p_options* options);
+verin_status verin_jordan_p(verin_context* ctx, verin_expression decomposition, const verin_jordan_p_options* options, verin_expression* result);
+
+/*
+ * jordan.j: Returns the Jordan matrix J in A·P = P·J.
+ *   decomposition (expression): The Jordan decomposition.
+ * Result (expression): an expression.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef struct verin_jordan_j_options {
+    size_t size; /* sizeof(verin_jordan_j_options), set by verin_jordan_j_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_jordan_j_options;
+void verin_jordan_j_options_init(verin_jordan_j_options* options);
+verin_status verin_jordan_j(verin_context* ctx, verin_expression decomposition, const verin_jordan_j_options* options, verin_expression* result);
 
 #ifdef __cplusplus
 }

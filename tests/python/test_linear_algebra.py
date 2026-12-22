@@ -4,7 +4,7 @@ guards in results. The mathematics is tested in Rust
 
 import pytest
 
-from verin import Expression, Matrix, ShapeMismatch, SingularMatrix, Symbol
+from verin import Expression, Integer, Matrix, ShapeMismatch, SingularMatrix, Symbol
 
 
 def test_matrices_have_their_own_class():
@@ -53,13 +53,160 @@ def test_operators():
 
 def test_rank_null_space_and_row_reduce():
     m = Matrix([[1, 2, 3], [2, 4, 6]])
-    assert m.rank() == 1
+    assert m.rank() == Integer(1)
     assert [str(v) for v in m.null_space()] == [
         "matrix((-2,), (1,), (0,))",
         "matrix((-3,), (0,), (1,))",
     ]
-    assert str(m.row_reduce()) == "matrix((1, 2, 3), (0, 0, 0))"
+    assert str(m.row_reduce().matrix) == "matrix((1, 2, 3), (0, 0, 0))"
     assert m.pivot_columns() == [0]
+
+
+
+def test_matrix_parameter_cases_specialize_rank_null_space_and_rank_decomposition():
+    from verin import RankDecomposition, RowReduction, Subspace
+
+    x = Symbol("matrix_parameter_x")
+    a = Matrix([[x, 0]])
+    rank = a.rank()
+    assert rank.substitute({x: 0}) == Integer(0)
+    assert rank.substitute({x: 2}) == Integer(1)
+    assert rank.when(x.equal_to(0)).substitute({x: 0}) == Integer(0)
+    space = a.null_space()
+    reduction = a.row_reduce()
+    factors = a.decomposition("rank")
+    assert isinstance(space, Subspace)
+    assert isinstance(reduction, RowReduction)
+    assert isinstance(factors, RankDecomposition)
+    for answer in (rank, space, reduction, factors):
+        assert len(answer.cases) == 2
+        assert answer.generic.condition.substitute({x: 2}).always() is True
+        assert answer.generic.condition.substitute({x: 0}).always() is False
+    with pytest.raises(ShapeMismatch, match="cases"):
+        _ = space.basis
+    with pytest.raises(ShapeMismatch, match="cases"):
+        _ = reduction.matrix
+    with pytest.raises(ShapeMismatch, match="cases"):
+        _ = factors.C
+    zero = x.equal_to(0)
+    assert len(space.when(zero).basis) == 2
+    assert reduction.when(zero).pivot_columns == []
+    assert factors.when(zero).C.shape()[1].substitute({x: 0}) == Integer(0)
+    assert space.generic.contains(Matrix([[0], [1]])).always() is True
+
+@pytest.mark.parametrize("pivoting", ["partial", "full", "rook"])
+def test_symbolic_lu_reconstructs_at_a_zero_or_nonzero_pivot(pivoting):
+    x = Symbol("lu_parameter_x")
+    a = Matrix([[x, 1], [1, 0]])
+    d = a.decomposition("lu", pivoting=pivoting)
+    for value in [0, 2]:
+        numeric = {x: value}
+        factors = [f.substitute(numeric) for f in d.when(x.equal_to(value))]
+        p, lower, upper, *rest = factors
+        product = p * lower * upper
+        if rest:
+            product *= rest[0]
+        assert product == a.substitute(numeric)
+
+
+@pytest.mark.parametrize("kind", ["qr", "hessenberg"])
+def test_symbolic_orthogonal_decomposition_selects_restarts(kind):
+    from verin import HessenbergDecomposition, QRDecomposition, Reals
+
+    x = Symbol("orthogonal_parameter_x", domain=Reals)
+    if kind == "qr":
+        a = Matrix([[x, 0], [0, 1]])
+        cls = QRDecomposition
+    else:
+        a = Matrix([[1, 0, 0], [0, 2, 0], [x, 0, 3]])
+        cls = HessenbergDecomposition
+    d = a.decomposition(kind)
+    assert isinstance(d, cls)
+    assert len(d.cases) == 2
+    assert d.generic.condition.substitute({x: 0}).always() is False
+    with pytest.raises(ShapeMismatch, match="cases"):
+        _ = d.Q
+    for value in [0, -2]:
+        location = {x: value}
+        q, form = (f.substitute(location) for f in d.when(x.equal_to(value)))
+        assert q.transpose() * q == Matrix.identity(2 if kind == "qr" else 3)
+        if kind == "qr":
+            assert q * form == a.substitute(location)
+            assert form[1, 0] == Integer(0)
+            assert form[0, 0] == Integer(abs(value))
+        else:
+            assert a.substitute(location) * q == q * form
+            assert form[2, 0] == Integer(0)
+
+
+def test_symbolic_eigenspaces_observe_the_colliding_root_case():
+    from verin import NotDiagonalizableError
+
+    x = Symbol("eigenspace_parameter_x")
+    a = Matrix([[x, 1], [0, 0]])
+    spaces = a.eigenvectors()
+    assert len(spaces.cases) == 2
+    assert spaces.generic.condition.substitute({x: 2}).always() is True
+    with pytest.raises(ShapeMismatch, match="cases"):
+        len(spaces)
+    repeated, = spaces.when(x.equal_to(0))[:]
+    assert repeated.eigenvalue.equal_to(0).always() is True
+    assert repeated.algebraic_multiplicity.equal_to(2).always() is True
+    assert repeated.dimension.equal_to(1).always() is True
+
+    eigen = a.decomposition("eigen")
+    assert eigen.generic.condition.substitute({x: 0}).always() is False
+    with pytest.raises(NotDiagonalizableError):
+        eigen.when(x.equal_to(0))
+    jordan = a.decomposition("jordan")
+    assert len(jordan.cases) == 2
+    for value in (0, 2):
+        p, j = (f.substitute({x: value}) for f in jordan.when(x.equal_to(value)))
+        assert a.substitute({x: value}) * p == p * j
+        assert p.rank() == Integer(2)
+        assert j[0, 1] == Integer(int(value == 0))
+
+
+def test_symbolic_diagonal_singular_factors_keep_the_zero_case():
+    from verin import Reals
+
+    x = Symbol("singular_parameter_x", domain=Reals)
+    a = Matrix([[x, 0], [0, 1]])
+    svd = a.decomposition("svd")
+    polar = a.decomposition("polar")
+    assert len(svd.cases) == 3
+    assert len(polar.cases) == 2
+    for value in (0, -2):
+        condition = x.equal_to(value)
+        selected = {x: value}
+        u, s, v = (f.substitute(selected) for f in svd.when(condition))
+        assert u * s * v.transpose() == a.substitute(selected)
+        assert s[0, 0] == Integer(max(abs(value), 1))
+        u, p = (f.substitute(selected) for f in polar.when(condition))
+        assert u * p == a.substitute(selected)
+        assert u[0, 0] == Integer(0 if value == 0 else -1)
+
+
+def test_symbolic_integer_form_can_be_observed_at_an_exact_specialization():
+    x = Symbol("smith_parameter_x")
+    a = Matrix([[x, 0], [0, 6]])
+    d = a.decomposition("smith")
+    condition = x.equal_to(4)
+    u, s, v = (f.substitute({x: 4}) for f in d.when(condition))
+    assert u * a.substitute({x: 4}) * v == s
+    assert s == Matrix([[2, 0], [0, 12]])
+
+
+def test_symbolic_cholesky_only_answers_where_positive_definite():
+    from verin import Reals, Undefined
+
+    x = Symbol("cholesky_parameter_x", domain=Reals)
+    a = Matrix([[x, 0], [0, 1]])
+    d = a.decomposition("cholesky")
+    good = d.when(x.equal_to(4)).L.substitute({x: 4})
+    assert good * good.transpose() == a.substitute({x: 4})
+    with pytest.raises(Undefined):
+        d.when(x.equal_to(-1))
 
 
 def test_characteristic_polynomial():
@@ -186,8 +333,8 @@ def test_matrix_entry_domain_stays_with_the_value():
     assert a * a.inverse() == identity
     assert a**-1 == a.inverse()
     assert a.linear_solve(identity) == a.inverse()
-    assert a.row_reduce() == identity
-    assert a.transpose().rank() == 2
+    assert a.row_reduce().matrix == identity
+    assert a.transpose().rank() == Integer(2)
     with pytest.raises(InvalidArgument, match="Matrix\\(M, entry_domain="):
         a + Matrix.identity(2)
     with pytest.raises(InvalidArgument, match="Matrix\\(M, entry_domain="):
@@ -253,3 +400,410 @@ def test_matrix_exponential_propagates_on_an_invariant_plane(sign, k):
     expected = Matrix([[(cos if sign < 0 else cosh)(k)], [(sin if sign < 0 else sinh)(k)], [0]])
     assert exponential * b == expected
     assert exponential.is_deferred
+
+
+def test_exact_matrix_spectrum_order_and_multiplicity():
+    from verin import Integer, MathSequence, Rational
+
+    a = Matrix([[-3, 0, 0], [0, Rational(1, 2), 1], [0, 0, Rational(1, 2)]])
+    levels = a.eigenvalues(ordered="descending")
+    assert isinstance(levels, MathSequence)
+    assert len(levels) == 3
+    assert levels[:2] == [Rational(1, 2), Rational(1, 2)]
+    assert levels[-1] == Integer(-3)
+    assert levels.minimum() == Integer(-3)
+    assert levels.maximum() == Rational(1, 2)
+    assert a.eigenvalues(nearest=-2)[:2] == [Integer(-3), Rational(1, 2)]
+    assert a.eigenvalues(by="magnitude")[0] == Rational(1, 2)
+    assert a.eigenvalues(nearest=0)[:3] == [Rational(1, 2), Rational(1, 2), Integer(-3)]
+    with pytest.raises(ValueError, match="nearest"):
+        a.eigenvalues(by="value", nearest=0)
+
+
+def test_diagonalization_and_jordan_for_exact_rational_matrices():
+    from verin import Eigenspace, Integer, NotDiagonalizableError, Unknown
+
+    a = Matrix([[2, 1], [0, 3]])
+    assert bool(a.is_diagonalizable())
+    result = a.decomposition("eigen")
+    assert (result.V, result.D) == tuple(result)
+    v, d = result
+    assert a * v == v * d
+    assert v.rank() == Integer(2)
+
+    a = Matrix([[2, 1], [0, 2]])
+    assert not bool(a.is_diagonalizable())
+    spaces = a.eigenvectors()
+    assert len(spaces) == 1
+    space = spaces[0]
+    assert isinstance(space, Eigenspace)
+    assert space.eigenvalue == Integer(2)
+    assert space.algebraic_multiplicity == Integer(2)
+    assert space.dimension == Integer(1)
+    assert a * space.basis[0] == 2 * space.basis[0]
+    assert space.contains(space.basis[0]).always() is True
+    assert space.contains(Matrix([[0], [1]])).always() is False
+    assert Matrix([[Symbol("spectral_t"), 1], [0, 0]]).is_diagonalizable() is Unknown
+    with pytest.raises(NotDiagonalizableError):
+        a.decomposition("eigen")
+    form = a.decomposition("jordan")
+    assert (form.P, form.J) == tuple(form)
+    p, j = form
+    right = Matrix([[5], [4]])
+    assert a * form.solve(right) == right
+    assert a * p == p * j
+    assert p.rank() == Integer(2)
+
+
+def test_spectral_orders_do_not_guess_for_nonreal_eigenvalues():
+    from verin import ComplexInterval, I, Integer, Interval, NotDiagonalizableError, Reals
+
+    a = Matrix([[0, -1, 0], [1, 0, 0], [0, 0, 2]])
+    with pytest.raises(ValueError, match="not real"):
+        a.eigenvalues()[0]
+    assert a.eigenvalues(over=Reals)[:] == [Integer(2)]
+    with pytest.raises(NotDiagonalizableError, match="non-real"):
+        a.decomposition("eigen", over=Reals)
+    low, high, last = a.eigenvalues(by="real_part")[:3]
+    assert low == high.conjugate()
+    assert last == Integer(2)
+    negative, real, positive = a.eigenvalues(by="imaginary_part")[:3]
+    assert negative == positive.conjugate()
+    assert negative.imaginary_part() == Integer(-1)
+    assert positive.imaginary_part() == Integer(1)
+    assert real == Integer(2)
+    assert a.eigenvalues(nearest=I)[0] == positive
+    upper_half = ComplexInterval(real=Interval(-1, 1), imaginary=Interval(0, 2, left_open=True))
+    selected = a.eigenvalues(within=upper_half, by="magnitude")
+    assert len(selected) == 1
+    assert selected[:] == [positive]
+    with pytest.raises(ValueError, match="not real"):
+        a.eigenvalues(within=upper_half)[0]
+
+
+@pytest.mark.parametrize("rectangle", [False, True])
+def test_spectral_filter_applies_before_value_order_and_extrema(rectangle):
+    from verin import ComplexInterval, Interval
+
+    a = Matrix([[0, -1, 0], [1, 0, 0], [0, 0, 2]])
+    region = Interval(1, 3)
+    if rectangle:
+        region = ComplexInterval(real=region, imaginary=Interval(-1, 1))
+    levels = a.eigenvalues(within=region, ordered="descending")
+    assert len(levels) == 1
+    assert levels[:] == [Integer(2)]
+    assert levels.minimum() == levels.maximum() == Integer(2)
+
+
+def test_exact_spectrum_can_be_filtered_by_an_open_interval():
+    from verin import Integer, Interval
+
+    a = Matrix([[1, 0, 0], [0, 2, 0], [0, 0, 3]])
+    assert a.eigenvalues(within=Interval(1, 3, left_open=True))[:] == [Integer(2), Integer(3)]
+
+
+@pytest.mark.parametrize("pivoting", [None, "partial", "full", "rook"])
+def test_lu_reconstructs_and_solves_after_pivoting(pivoting):
+    from verin import Integer, LUDecomposition
+
+    a = Matrix([[0, 1, 9], [4, 0, 10], [0, 2, 0]])
+    result = a.decomposition("lu", **({} if pivoting is None else {"pivoting": pivoting}))
+    assert isinstance(result, LUDecomposition)
+    factors = tuple(result)
+    p, l, u = factors[:3]
+    assert (p, l, u) == (result.permutation, result.lower, result.upper)
+    assert p * p.transpose() == Matrix.identity(3)
+    assert all(l[i, i] == Integer(1) for i in range(3))
+    assert all(l[i, j] == u[j, i] == Integer(0) for i in range(3) for j in range(i + 1, 3))
+    product = p * l * u
+    if pivoting in ("full", "rook"):
+        q = factors[3]
+        assert q == result.Q and q != Matrix.identity(3)
+        assert q * q.transpose() == Matrix.identity(3)
+        product *= q
+    else:
+        assert len(factors) == 3
+    assert product == a
+    b = Matrix([[1, 3], [1, -2], [4, 0]])
+    assert a * result.solve(b) == b
+
+
+def test_lu_without_pivoting_rejects_a_required_swap():
+    from verin import Rational, Undefined
+
+    a = Matrix([[Rational(1, 2), 1, 3], [1, 0, 1]])
+    p, l, u = a.decomposition("lu", pivoting="none")
+    assert p == Matrix.identity(2)
+    assert p * l * u == a
+    with pytest.raises(Undefined, match="zero pivot"):
+        Matrix([[0, 1], [1, 0]]).decomposition("lu", pivoting="none")
+
+
+def test_ldl_reconstructs_and_solves_an_indefinite_matrix():
+    from verin import LDLDecomposition, Undefined
+
+    a = Matrix([[2, 4], [4, 1]])
+    result = a.decomposition("ldl")
+    assert isinstance(result, LDLDecomposition)
+    l, d = result
+    assert l * d * l.transpose() == a
+    assert d == Matrix([[2, 0], [0, -7]])
+    b = Matrix([[3], [1]])
+    assert a * result.solve(b) == b
+    with pytest.raises(Undefined, match="symmetric"):
+        Matrix([[2, 3], [1, 2]]).decomposition("ldl")
+
+
+def test_ldl_symmetric_pivoting_retains_permutation_and_indefinite_blocks():
+    from verin import Integer
+
+    a = Matrix([[0, 1, 7, 0], [1, 0, 0, 4], [7, 0, 0, 2], [0, 4, 2, 0]])
+    result = a.decomposition("ldl", pivoting="full")
+    p, l, d = result
+    assert p != Matrix.identity(4)
+    assert p * p.transpose() == Matrix.identity(4)
+    assert d[0, 0] == Integer(0) and d[0, 1] == d[1, 0] == Integer(7)
+    assert p * l * d * l.transpose() * p.transpose() == a
+    b = Matrix([[3], [1], [4], [-2]])
+    assert a * result.solve(b) == b
+
+
+def test_rank_decomposition_keeps_rank_size_including_zero_rank():
+    from verin import Integer, RankDecomposition
+
+    for a, rank in ((Matrix([[1, 2, 3], [2, 4, 6]]), 1), (Matrix.zeros(2, 3), 0)):
+        result = a.decomposition("rank")
+        assert isinstance(result, RankDecomposition)
+        c, f = result
+        assert (c, f) == (result.C, result.F)
+        assert c.shape() == [Integer(2), Integer(rank)]
+        assert f.shape() == [Integer(rank), Integer(3)]
+        assert f.transpose().transpose() == f
+        assert c * f == a
+    b = Matrix([[2], [4]])
+    a = Matrix([[1, 2, 3], [2, 4, 6]])
+    reconstructed = a * a.decomposition("rank").solve(b)
+    assert all(reconstructed[i, 0].expand() == b[i, 0] for i in range(2))
+
+
+@pytest.mark.parametrize("full", [False, True])
+@pytest.mark.parametrize("pivoting", ["none", "column"])
+def test_qr_exact_orthogonality_and_reconstruction(full, pivoting):
+    from verin import QRDecomposition, Integer
+
+    a = Matrix([[1, 3], [1, 0], [0, 1]])
+    result = a.decomposition("qr", full=full, pivoting=pivoting)
+    assert isinstance(result, QRDecomposition)
+    q, r, *p = result
+    assert (q, r) == (result.orthogonal, result.upper)
+    assert q.transpose() * q == Matrix.identity(3 if full else 2)
+    assert all(r[i, i].greater_than(0).always() is True for i in range(2))
+    assert r[1, 0] == Integer(0)
+    if pivoting == "column":
+        assert p == [Matrix([[0, 1], [1, 0]])]
+        assert a * p[0] == q * r
+    else:
+        assert not p
+        assert q * r == a
+    b = Matrix([[7], [1], [2]])
+    assert a * result.solve(b) == b
+
+
+def test_qr_completes_an_orthogonal_basis_for_dependent_columns():
+    a = Matrix([[0, 1], [0, 2], [0, 3]])
+    q, r = a.decomposition("qr")
+    assert q.transpose() * q == Matrix.identity(2)
+    assert q * r == a
+
+
+@pytest.mark.parametrize("pivoting", ["none", "full"])
+def test_cholesky_reconstructs_and_solves_with_exact_roots(pivoting):
+    from verin import CholeskyDecomposition, Integer, sqrt
+
+    a = Matrix([[2, 2], [2, 5]])
+    result = a.decomposition("cholesky", pivoting=pivoting)
+    assert isinstance(result, CholeskyDecomposition)
+    l = result.L
+    assert l[0, 1] == Integer(0)
+    if pivoting == "full":
+        p, lower = result
+        assert lower == l
+        assert p == Matrix([[0, 1], [1, 0]])
+        assert p * l * l.transpose() * p.transpose() == a
+    else:
+        assert tuple(result) == (l,)
+        assert l[0, 0] == sqrt(2)
+        assert l * l.transpose() == a
+    b = Matrix([[9], [6]])
+    assert a * result.solve(b) == b
+
+
+def test_cholesky_rejects_non_positive_definiteness_and_unused_options():
+    from verin import Undefined
+
+    a = Matrix([[2, 2], [2, 1]])
+    with pytest.raises(Undefined, match="positive definite"):
+        a.decomposition("cholesky")
+    with pytest.raises(ValueError, match="full"):
+        a.decomposition("rank", full=False)
+
+
+@pytest.mark.parametrize(
+    ("rows", "diagonal"),
+    [([[6, 0], [0, 10]], (2, 30)), ([[0, -4, 8], [6, 0, 0]], (2, 12)),
+     ([[0, -6, 12], [0, 4, -8], [0, 2, -4]], (2, 0, 0))],
+)
+def test_smith_invariant_factors_and_unimodular_reconstruction(rows, diagonal):
+    from verin import Integer, SmithDecomposition
+
+    a = Matrix(rows)
+    result = a.decomposition("smith")
+    assert isinstance(result, SmithDecomposition)
+    u, s, v = result
+    assert (u, s, v) == (result.U, result.S, result.V)
+    assert u * a * v == s
+    assert u.determinant().evaluate() in (Integer(1), Integer(-1))
+    assert v.determinant().evaluate() in (Integer(1), Integer(-1))
+    assert s == Matrix([
+        [diagonal[i] if i == j else 0 for j in range(len(rows[0]))]
+        for i in range(len(rows))
+    ])
+
+
+@pytest.mark.parametrize(("rows", "expected"), [
+    ([[0, 4, 9], [0, -6, -12], [2, 5, 1]], [[2, 1, 1], [0, 2, 0], [0, 0, 3]]),
+    ([[0, -8, 12], [0, 6, -9], [0, 0, 0]], [[0, 2, -3], [0, 0, 0], [0, 0, 0]]),
+])
+def test_row_hermite_positive_pivots_and_reduced_residues(rows, expected):
+    from verin import HermiteDecomposition, Integer
+
+    a = Matrix(rows)
+    result = a.decomposition("hermite")
+    assert isinstance(result, HermiteDecomposition)
+    u, h = result
+    assert (u, h) == (result.U, result.H)
+    assert u * a == h == Matrix(expected)
+    assert u.determinant().evaluate() in (Integer(1), Integer(-1))
+
+
+@pytest.mark.parametrize("kind", ["smith", "hermite"])
+def test_integer_normal_forms_solve_the_original_system(kind):
+    from verin import Rational
+
+    a = Matrix([[0, -4], [6, 10]])
+    b = Matrix([[1], [2]])
+    assert a * a.decomposition(kind).solve(b) == b
+    with pytest.raises(ValueError, match="integer entries"):
+        Matrix([[1, Rational(1, 2)]]).decomposition(kind)
+
+
+@pytest.mark.parametrize("rows", [
+    [[1, 2, 3], [3, 0, 1], [4, 2, 0]],
+    [[2, 1, 1, 1], [0, 3, 0, 0], [0, 3, 1, 0], [0, 4, 0, 2]],
+    [[4, 1, 1, 0], [1, 2, 0, 1], [1, 0, 2, -1], [0, 1, -1, 3]],
+    [[4, 1, 1, 0], [1, 2, 0, 1], [1, 0, 3, -1], [0, 1, -1, 3]],
+])
+def test_hessenberg_exact_similarity_including_an_arnoldi_restart(rows):
+    from verin import HessenbergDecomposition, Integer
+
+    a = Matrix(rows)
+    d = a.decomposition("hessenberg")
+    assert isinstance(d, HessenbergDecomposition)
+    q, h = d
+    n = len(rows)
+    assert (q, h) == (d.Q, d.H)
+    assert q.transpose() * q == Matrix.identity(n)
+    assert all(h[i, j] == Integer(0) for i in range(n) for j in range(i - 1))
+    aq, qh = a * q, q * h
+    assert all(aq[i, j].expand() == qh[i, j].expand() for i in range(n) for j in range(n))
+
+
+@pytest.mark.parametrize("real", [False, True])
+def test_schur_unitary_similarity_for_nonreal_spectrum(real):
+    from verin import Complexes, Integer, Reals, SchurDecomposition
+
+    a = Matrix([[0, -2], [2, 0]])
+    d = a.decomposition("schur", over=Reals if real else Complexes)
+    assert isinstance(d, SchurDecomposition)
+    q, t = d
+    assert (q, t) == (d.Q, d.T)
+    adjoint = Matrix([[q[j, i].conjugate() for j in range(2)] for i in range(2)])
+    assert adjoint * q == Matrix.identity(2)
+    assert a * q == q * t
+    if not real:
+        assert t[1, 0] == Integer(0)
+    else:
+        assert t[0, 1] * t[1, 0] == Integer(-4)
+
+
+@pytest.mark.parametrize("a_rows, spectrum", [
+    ([[2, 1, 1], [1, 2, 1], [1, 1, 2]], [1, 1, 4]),
+    ([[10, -2, -4, 0], [-2, 10, 0, -4], [-4, 0, 10, -2], [0, -4, -2, 10]], [4, 8, 12, 16]),
+])
+def test_schur_of_symmetric_matrix_gives_orthonormal_eigenspaces(a_rows, spectrum):
+    a = Matrix(a_rows)
+    n = len(a_rows)
+    q, t = a.decomposition("schur")
+    assert q.transpose() * q == Matrix.identity(n)
+    assert a * q == q * t
+    assert all(t[i, j] == Integer(0) for i in range(n) for j in range(n) if i != j)
+    diagonal = [t[i, i] for i in range(n)]
+    assert all(diagonal.count(Integer(value)) == spectrum.count(value) for value in set(spectrum))
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_positive_definite_matrix_is_its_own_positive_polar_factor(side):
+    a = Matrix([[2, 1], [1, 2]])
+    u, p = a.decomposition("polar", side=side)
+    assert u == Matrix.identity(2)
+    assert p == a
+
+
+@pytest.mark.parametrize("full", [False, True])
+@pytest.mark.parametrize("wide", [False, True])
+def test_svd_rectangular_rank_deficient_bases_and_nonnegative_values(full, wide):
+    from verin import Integer, SVDDecomposition, sqrt
+
+    a = Matrix([[0, 1], [0, 1], [0, 0]])
+    if wide:
+        a = a.transpose()
+    d = a.decomposition("svd", full=full)
+    assert isinstance(d, SVDDecomposition)
+    u, s, v = d
+    assert (u, s, v) == (d.U, d.S, d.V)
+    uc, vc = (2 if wide or not full else 3), (3 if wide and full else 2)
+    assert u.transpose() * u == Matrix.identity(uc)
+    assert v.transpose() * v == Matrix.identity(vc)
+    assert s.shape() == [Integer(uc), Integer(vc)]
+    assert s[0, 0] == sqrt(2) and s[1, 1] == Integer(0)
+    assert u * s * v.transpose() == a
+
+
+@pytest.mark.parametrize("side", ["right", "left"])
+def test_polar_rank_deficient_partial_isometry_and_positive_factor(side):
+    from verin import Integer, PolarDecomposition, sqrt
+
+    a = Matrix([[0, 1], [0, 1], [0, 0]])
+    d = a.decomposition("polar", side=side)
+    assert isinstance(d, PolarDecomposition)
+    u, p = d
+    assert (u, p) == (d.U, d.P)
+    assert u * u.transpose() * u == u
+    assert p == p.transpose()
+    if side == "left":
+        assert p * u == a
+        assert p * p == a * a.transpose()
+        assert p[0, 0] == sqrt(2) / Integer(2)
+    else:
+        assert u * p == a
+        assert p * p == a.transpose() * a
+        assert p[1, 1] == sqrt(2)
+
+
+@pytest.mark.parametrize("a_rows", [[[3, 1], [1, 3]], [[1, 3], [3, 1]]])
+def test_svd_orders_singular_values_of_a_nondiagonal_gram_matrix(a_rows):
+    a = Matrix(a_rows)
+    u, s, v = a.decomposition("svd")
+    assert s == Matrix([[4, 0], [0, 2]])
+    assert u.transpose() * u == v.transpose() * v == Matrix.identity(2)
+    assert u * s * v.transpose() == a

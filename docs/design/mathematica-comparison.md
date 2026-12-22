@@ -253,3 +253,101 @@ building pinned executables are outside that budget. Interrupted runs can
 resume using the same output and revision; `--retry-errors` retries transport
 failures, `--refresh-audit` checks saved answers without repeating their
 timings, and `--script-kernel` uses a fresh local Wolfram kernel per call.
+
+## Exact matrix operations (2026-12-22)
+
+Each pair uses identical integer or rational entries and asks for an exact
+answer. The sweep generates dense integer matrices for determinant and
+inverse, dense rectangular-rank profiles in square arrays for rank and null
+space, and dense rational symmetric matrices for the spectrum and four
+factorizations. The factorization family is positive definite with simple
+spectrum; it does not represent the nonsymmetric or general algebraic case.
+The generating eigenvalues are used by the checker, not given to either timed
+operation. The null-space checker compares dimensions, independence and
+annihilation, not the choice of basis. The decomposition checker separately
+checks exact entries, factor shape, orthogonality and the defining equations
+for both engines.
+
+Mathematica 15.0.0's built-in `HessenbergDecomposition` and
+`SchurDecomposition` returned approximate factors for these inputs. Their
+native times are not exact speed comparisons. The exact counterparts in the
+sweep use a rational Krylov orthogonalization for Hessenberg and normalized
+`Eigensystem` vectors for symmetric Schur. The exact SVD uses
+`SingularValueDecomposition`; the exact polar reference builds the two polar
+factors from that SVD. That polar reference is general for the full-rank
+square inputs; the Verin optimization additionally exploits certified
+positive definiteness.
+
+```sh
+just bench-mathematica sweeps --sizes 3 --limit 5 --stop 5 \
+  --only matrix_determinant_exact --only matrix_inverse_exact \
+  --only matrix_rank_exact --only matrix_null_space_exact \
+  --only matrix_spectrum_exact --only matrix_decomposition_ \
+  --store target/exact-matrix-sweeps.json
+```
+
+The measurements cap each operation, warm-up and exact check at five seconds;
+startup, parsing and result rendering are not timed as operations. Local
+Wolfram startup is outside the per-call cap. The sweep supports
+`--script-kernel` if a persistent kernel is unavailable, and
+`--executable PATH --revision COMMIT` for repeating a fixed Verin release build.
+
+Report medians from three samples per point. The instruction counts exclude
+Verin's measured empty-call floor. Wall times are supporting observations:
+with separate batches they are more sensitive to contention than instruction
+counts. A stored Wolfram reference and its exact check can be reused only
+when the input and the complete serialized Verin answer are unchanged.
+
+All 27 points passed the exact checks. The baseline Verin build was
+`082ee1e5` and the optimized build was `a8da8cd7`. The latter produced
+byte-identical complete answers on all 27 inputs, so the exact Wolfram
+reference samples and verdicts are shared between builds.
+
+| Operation | Size | Verin before (M instr.) | Verin after (M instr.) | Mathematica (M instr.) | Verin / Mathematica (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Determinant | 16 | 1.947 | 1.942 | 3.896 | 0.262 / 0.602 |
+| Determinant | 32 | 2.773 | 2.625 | 5.297 | 0.993 / 1.540 |
+| Determinant | 64 | 23.394 | 22.941 | 35.793 | 5.258 / 5.599 |
+| Inverse | 16 | 4.663 | 4.638 | 8.385 | 2.212 / 1.870 |
+| Inverse | 32 | 22.932 | 22.999 | 67.682 | 5.826 / 14.404 |
+| Inverse | 64 | 174.973 | 174.114 | 681.212 | 29.867 / 112.200 |
+| Rank | 16 | 0.330 | 0.328 | 3.289 | 0.077 / 1.151 |
+| Rank | 32 | 1.003 | 0.995 | 21.142 | 0.445 / 5.174 |
+| Rank | 64 | 5.181 | 5.193 | 97.948 | 1.160 / 29.563 |
+| Null space | 16 | 1.615 | 1.387 | 3.571 | 0.276 / 1.226 |
+| Null space | 32 | 7.883 | 6.965 | 20.638 | 2.796 / 5.468 |
+| Null space | 64 | 56.425 | 52.382 | 100.711 | 13.936 / 16.213 |
+| Eigenvalues | 8 | 1.632 | 1.628 | 13.435 | 0.699 / 4.323 |
+| Eigenvalues | 12 | 2.791 | 2.827 | 38.826 | 1.252 / 12.700 |
+| Eigenvalues | 16 | 5.311 | 5.289 | 108.461 | 1.912 / 28.460 |
+| Hessenberg | 4 | 0.885 | 0.824 | 4.826 | 0.158 / 2.528 |
+| Hessenberg | 8 | 15.611 | 13.304 | 144.629 | 5.002 / 52.140 |
+| Hessenberg | 12 | 101.018 | 86.984 | 1299.675 | 30.708 / 433.028 |
+| Schur | 4 | 3.621 | 1.102 | 3.473 | 0.232 / 1.852 |
+| Schur | 8 | 30.046 | 3.251 | 21.628 | 0.638 / 8.646 |
+| Schur | 12 | 106.832 | 6.969 | 73.489 | 1.291 / 23.900 |
+| SVD | 4 | 2.548 | 1.181 | 5.138 | 0.214 / 1.870 |
+| SVD | 8 | 18.703 | 3.706 | 27.395 | 0.716 / 9.547 |
+| SVD | 12 | 78.602 | 8.709 | 83.595 | 3.462 / 24.981 |
+| Polar | 4 | 3.752 | 0.106 | 6.274 | 0.022 / 1.950 |
+| Polar | 8 | 28.215 | 0.508 | 29.546 | 0.098 / 10.655 |
+| Polar | 12 | 110.386 | 1.773 | 88.845 | 0.863 / 28.265 |
+
+At the largest matched size, the initial gaps were Schur first, then polar
+and SVD. Schur now uses mutually orthogonal symmetric eigenspaces directly
+instead of orthogonalizing a generalized eigenvector flag. SVD avoids
+forming the Gram matrix when an exact LDL factorization certifies positive
+definiteness. In that case the polar factors need no spectral computation at
+all. A word-size kernel image proposes simple rational eigenvectors for Schur
+and SVD; its reconstructed vectors are checked exactly before use. The
+symmetric Hessenberg path uses the three-term orthogonal recurrence. Early
+exit from a failed triangular test reduces the dense determinant's scanning
+cost, and large null-space computations reuse the modular reduction's rank
+information instead of running a preliminary rank-only elimination.
+
+The inverse's 16-row wall comparison flipped on a repeat of the same build
+(0.826 ms Verin vs the stored 1.870 ms Wolfram median), despite similar
+instruction counts. The slower first wall median is retained above; it was
+not a reproducible slowdown. Every matched point is below Mathematica in
+measured instructions. This does not establish asymptotic crossover points
+or parity with approximate Hessenberg and Schur routines.

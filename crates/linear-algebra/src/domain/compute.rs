@@ -334,6 +334,28 @@ pub(crate) fn row_reduce(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Symbolic
     .map(Some)
 }
 
+/// The numbers-only domain, where every pivot is known exactly.
+pub(crate) fn gaussian_row_reduce(
+    ctx: &Ctx<'_>,
+    dense: &Dense,
+) -> Result<Option<SymbolicReduction>, Error> {
+    let Some(read) = read_matrix(
+        ctx,
+        dense.rows,
+        dense.columns,
+        &dense.entries,
+        Reach::Minors,
+    )?
+    else {
+        return Ok(None);
+    };
+    if !read.domain.variables.is_empty() {
+        return Ok(None);
+    }
+    let (domain, entries, _) = read.constant_rows(ctx)?;
+    row_reduce_numbers(ctx, &domain, dense.rows, dense.columns, entries).map(Some)
+}
+
 /// [`row_reduce`] over the Gaussian integers, for matrices of numbers:
 /// exact pivots need no guards.
 fn row_reduce_numbers(
@@ -343,6 +365,20 @@ fn row_reduce_numbers(
     columns: usize,
     entries: Vec<Gaussian>,
 ) -> Result<SymbolicReduction, Error> {
+    if rows == 1 && columns == 1 {
+        // The Gaussian reader has already tested the scalar exactly;
+        // neither a pivot search nor fraction-free elimination is needed.
+        if !entries[0].is_zero() {
+            return identity_reduction(ctx, 1, Vec::new());
+        }
+        return Ok(SymbolicReduction {
+            rows,
+            columns,
+            reduced: vec![ctx.integer(Integer::ZERO)?],
+            pivots: Vec::new(),
+            guards: Vec::new(),
+        });
+    }
     let mut numbers = Numbers::new(ctx.run());
     if rows == columns && rows > 0 {
         let bareiss = eliminate(&mut numbers, rows, rows, entries.clone(), rows, false)?;

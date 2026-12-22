@@ -14,6 +14,16 @@ impl RegistryBuilder {
     /// exactly one implementation and every implementation was declared.
     /// Problems are reported in name order, unimplemented ones first.
     pub fn finish(self, declared_operations: &[&str]) -> Result<Registry, RegistrationError> {
+        self.finish_with_static_catalogues(declared_operations, None)
+    }
+
+    /// Reuse a process-wide index when building from a known set of registrars.
+    #[doc(hidden)]
+    pub fn finish_with_static_catalogues(
+        self,
+        declared_operations: &[&str],
+        storage: Option<&'static crate::StaticCatalogueStorage>,
+    ) -> Result<Registry, RegistrationError> {
         let RegistryBuilder {
             functions,
             static_notations,
@@ -30,31 +40,13 @@ impl RegistryBuilder {
             properties,
             certificate_kinds,
         } = self;
-        let mut previous = None;
-        for name in static_notations.names() {
-            if previous == Some(name) {
-                return Err(RegistrationError::DuplicateOperation(name.into()));
-            }
-            if previous.is_some_and(|earlier| earlier > name) {
-                return Err(RegistrationError::UnsortedStaticNotations);
-            }
-            previous = Some(name);
-            if functions
-                .find(name, &crate::Decorations::default())
-                .is_some()
-            {
-                return Err(RegistrationError::DuplicateFunction(name.into()));
-            }
-            if operation_names.find(name).is_some() {
-                return Err(RegistrationError::DuplicateOperation(name.into()));
-            }
-        }
-        check_declared(&operation_names, static_notations, declared_operations)?;
+        let static_notations = static_notations.freeze(storage, &functions, &operation_names)?;
+        check_declared(&operation_names, &static_notations, declared_operations)?;
         // Catalogue operations intentionally have neither cache entries nor
         // registry-local checkers. A requested policy must never vanish.
         if let Some(name) = early_names
             .iter()
-            .find(|name| static_notations.lookup(name).is_some())
+            .find(|name| static_notations.operation_id(name).is_some())
         {
             return Err(RegistrationError::StaticNotationPolicy(name.into()));
         }
@@ -120,16 +112,16 @@ impl RegistryBuilder {
 /// implemented one is declared; each kind of problem in name order.
 fn check_declared(
     names: &Names,
-    statics: crate::StaticNotations,
+    statics: &crate::registry::StaticCatalogues,
     declared: &[&str],
 ) -> Result<(), RegistrationError> {
     let mut is_declared = vec![false; names.len()];
     let mut unimplemented: Option<&str> = None;
-    // Up to one word of catalogue flags stays on the stack, with no allocation
-    // even as the catalogue grows to the first 128 notation operations.
-    let mut inline = [false; 128];
+    // Use the same inline row budget as the index. A head-only row also
+    // has a position but will not need a declaration.
+    let mut inline = [false; crate::registry::static_notation::INLINE_ROWS];
     let mut overflow = Vec::new();
-    let static_count = statics.rows().len();
+    let static_count = statics.len();
     let declared_static = if static_count <= inline.len() {
         &mut inline[..static_count]
     } else {
@@ -137,9 +129,10 @@ fn check_declared(
         &mut overflow
     };
     for name in declared {
-        match names.find(name) {
+        let hash = crate::registry::index::text_hash(name);
+        match names.find_hashed(name, hash) {
             Some(number) => is_declared[number as usize] = true,
-            None => match statics.lookup(name) {
+            None => match statics.operation_id_hashed(name, hash) {
                 Some(id) => {
                     declared_static[(id - crate::registry::static_notation::STATIC_ID) as usize] =
                         true
@@ -156,9 +149,11 @@ fn check_declared(
         .map(|number| names.get(number))
         .chain(
             statics
-                .names()
+                .rows()
                 .zip(declared_static.iter())
-                .filter_map(|(name, marked)| (!marked).then_some(name)),
+                .filter_map(|(row, marked)| {
+                    (!marked && row.operation.is_some()).then_some(row.name)
+                }),
         )
         .min();
     match undeclared {

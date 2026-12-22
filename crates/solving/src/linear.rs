@@ -1,13 +1,12 @@
 //! `method="gauss"`: linear systems by Gauss–Jordan elimination of the
 //! augmented matrix `[A | b]`: over the rationals here when every
-//! coefficient is a number, otherwise through the linear-algebra area's
-//! `row_reduce`.
+//! coefficient is a number, otherwise through guarded row reduction.
 //!
 //! A pivot in the right side's column means no solution; unknowns without
 //! a pivot are free, and the answer is a family over them. Symbolic pivots
 //! are divided by under guards `p ≠ 0`, which become the case split.
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
 
 use crate::build::{self, builtin_arguments};
 use crate::operation::Solver;
@@ -144,8 +143,8 @@ fn rational_rows(ctx: &Ctx<'_>, rows: &[Row]) -> Result<Vec<numeric::Sparse>, Er
     Ok(numbers)
 }
 
-/// The reduced rows through the linear-algebra area's `row_reduce`, and
-/// the guards `p ≠ 0` of the symbolic pivots it divided by.
+/// Reduced rows and the guards `p ≠ 0` of the symbolic pivots. The solver
+/// handles their exceptional cases itself; do not build public matrix cases.
 fn reduce_symbolic(ctx: &Ctx<'_>, rows: &[Row], n: usize) -> Result<Option<Reduced>, Error> {
     let zero = build::integer(ctx, 0)?;
     let mut tuples = Vec::with_capacity(rows.len());
@@ -157,7 +156,7 @@ fn reduce_symbolic(ctx: &Ctx<'_>, rows: &[Row], n: usize) -> Result<Option<Reduc
         tuples.push(build::tuple(ctx, &dense)?);
     }
     let matrix = build::call(ctx, "matrix", &tuples)?;
-    let reduced = build::operation(ctx, "row_reduce", &[Value::Expr(matrix)])?;
+    let reduced = verin_linear_algebra::guarded_row_reduce(ctx, matrix)?;
     let (reduced, guards) = match ctx.view(reduced)? {
         NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
         _ => (reduced, Vec::new()),
