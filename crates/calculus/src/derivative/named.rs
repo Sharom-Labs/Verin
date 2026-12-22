@@ -21,9 +21,20 @@ pub(crate) enum Named {
     ErrorFunction,
     ComplementaryErrorFunction,
     ImaginaryErrorFunction,
+    ExponentialIntegral,
+    LogarithmicIntegral,
+    GeneralizedExponentialIntegral,
+    GammaLower,
+    GammaUpper,
+    SineIntegral,
+    CosineIntegral,
+    HyperbolicSineIntegral,
+    HyperbolicCosineIntegral,
+    FresnelSine,
+    FresnelCosine,
 }
 
-const NAMES: [(&str, Named); 13] = [
+const NAMES: &[(&str, Named)] = &[
     ("arcsin", Named::Arcsin),
     ("arccos", Named::Arccos),
     ("arctan", Named::Arctan),
@@ -40,6 +51,23 @@ const NAMES: [(&str, Named); 13] = [
         Named::ComplementaryErrorFunction,
     ),
     ("imaginary_error_function", Named::ImaginaryErrorFunction),
+    ("exponential_integral", Named::ExponentialIntegral),
+    ("logarithmic_integral", Named::LogarithmicIntegral),
+    ("gamma_lower", Named::GammaLower),
+    ("gamma_upper", Named::GammaUpper),
+    (
+        "generalized_exponential_integral",
+        Named::GeneralizedExponentialIntegral,
+    ),
+    ("sine_integral", Named::SineIntegral),
+    ("cosine_integral", Named::CosineIntegral),
+    ("hyperbolic_sine_integral", Named::HyperbolicSineIntegral),
+    (
+        "hyperbolic_cosine_integral",
+        Named::HyperbolicCosineIntegral,
+    ),
+    ("fresnel_sine", Named::FresnelSine),
+    ("fresnel_cosine", Named::FresnelCosine),
 ];
 
 impl Named {

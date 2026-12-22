@@ -87,6 +87,16 @@ had no facts at all (not even scalar). The hook's presence is part of the
 registry fingerprint. Nothing else in the kernel changed: declared functions
 are symbols.
 
+**Static notation catalogue:** Special-function declarations generate a
+name-sorted table of ordinary operations and their undecorated heads. The
+registry checks it against the declared surface without growing its dynamic
+function, property, or operation indexes. An exact lookup finds a head by
+its static row; only construction or a descriptor query materializes a
+function descriptor. Properties use the same keys as dynamic entries; the
+registry fingerprint describes the same surface regardless of how a head is
+registered. Notation operations with registry-local checkers or cache
+policies still belong in the dynamic registry.
+
 **As built (presentation views):** a plug-in can mark a call as a view of
 its first argument, with distinct printing data. Ordinary construction and
 forcing consume the underlying value; printing can retain the view. The

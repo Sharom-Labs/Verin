@@ -109,7 +109,12 @@ impl Lift {
     }
 
     fn add(&mut self, image: &[u64], modulus: Modulus, run: &Run) -> Result<(), PolynomialError> {
-        accumulate(&mut self.values, &mut self.modulus, image, modulus, run)?;
+        accumulate(
+            self.values.iter_mut().zip(image.iter().copied()),
+            &mut self.modulus,
+            modulus,
+            run,
+        )?;
         self.primes += 1;
         Ok(())
     }

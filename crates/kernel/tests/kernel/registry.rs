@@ -277,3 +277,35 @@ fn every_one_of_many_names_is_found() {
     }
     assert_eq!(registry.operation("operation100"), None);
 }
+
+#[test]
+fn notation_catalogue_does_not_change_surface_fingerprints() {
+    // A cache keyed by the declared surface must not invalidate merely
+    // because an eager plug-in moved a constructor into immutable data.
+    static ROWS: [StaticNotation; 1] = [StaticNotation::new("form", 1, nothing, |_| {
+        static PROPERTIES: &[(&str, PropertyValue)] = &[("total", PropertyValue::Flag(true))];
+        NotationMetadata {
+            construct: None,
+            facts: None,
+            properties: PROPERTIES,
+        }
+    })];
+    const CATALOGUE: StaticNotations = StaticNotations::new(&ROWS);
+    let build = |catalogue| {
+        let mut b = RegistryBuilder::new();
+        let total = b.property_key("total");
+        b.operation("another", nothing).unwrap();
+        if catalogue {
+            b.static_notations(CATALOGUE).unwrap();
+        } else {
+            let mut descriptor = plain("form");
+            descriptor.arity = Some(1);
+            let form = b.function(descriptor).unwrap();
+            b.operation("form", nothing).unwrap();
+            b.function_property(form, total, PropertyValue::Flag(true))
+                .unwrap();
+        }
+        b.finish(&["form", "another"]).unwrap()
+    };
+    assert_eq!(build(true).fingerprint(), build(false).fingerprint());
+}

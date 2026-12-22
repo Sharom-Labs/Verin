@@ -1,6 +1,6 @@
 //! A content hash of what a registry declares, for cache keys.
 
-use crate::hash::{ContentHasher, tag};
+use crate::hash::{ContentHasher, function_hash, tag};
 
 use super::Registry;
 
@@ -16,13 +16,28 @@ impl Registry {
     /// its name changing), so a cache also keys on the engine's source.
     pub fn fingerprint(&self) -> u128 {
         let mut hasher = ContentHasher::new(tag::REGISTRY);
-        hasher.length(self.operations.len());
+        hasher.length(self.operations.len() + self.static_notations.rows().len());
+        let mut statics = self.static_notations.names().peekable();
         for (number, entry) in self.operation_numbers.iter().zip(&self.operations) {
             let name = self.operation_names.get(*number);
+            while let Some(earlier) = statics.next_if(|other| *other < name) {
+                hasher.text(earlier);
+                hasher.byte(0);
+            }
             hasher.text(name);
             hasher.byte(u8::from(entry.cacheable));
         }
-        let mut functions: Vec<u128> = self.functions.entries().map(|entry| entry.hash).collect();
+        for name in statics {
+            hasher.text(name);
+            hasher.byte(0);
+        }
+        let static_hash = |name| function_hash(name, &crate::Decorations::default());
+        let mut functions: Vec<u128> = self
+            .functions
+            .entries()
+            .map(|entry| entry.hash)
+            .chain(self.static_notations.names().map(static_hash))
+            .collect();
         functions.sort_unstable();
         hasher.length(functions.len());
         for function in functions {
@@ -60,6 +75,11 @@ impl Registry {
                 let function = self.function_entry(function)?.hash;
                 Some((function, self.property_keys.get(key.0)))
             })
+            .chain(self.static_notations.rows().iter().flat_map(|row| {
+                row.properties()
+                    .iter()
+                    .map(move |(name, _)| (static_hash(row.name), *name))
+            }))
             .collect();
         properties.sort_unstable();
         hasher.length(key_names.len());

@@ -252,9 +252,9 @@ fn katsura_4_lexicographic() {
 }
 
 #[test]
-#[ignore = "slow: exact lexicographic basis of 32- and 64-dimensional quotients"]
+#[ignore = "slow: exact lexicographic basis of 32- to 128-dimensional quotients"]
 fn katsura_wide_lexicographic_basis_agrees_with_independent_field_reductions() {
-    for degree in [5, 6] {
+    for degree in [5, 6, 7] {
         check_katsura_lex_against_field_reductions(degree);
     }
 }
@@ -283,7 +283,11 @@ fn check_katsura_lex_against_field_reductions(degree: usize) {
         .map(|terms| MultivariateIntegerPolynomial::new(degree + 1, LEX, terms).unwrap())
         .collect();
     let run = run();
-    let exact = MultivariateIntegerPolynomial::groebner_basis(&inputs, &run).unwrap();
+    let exact = MultivariateIntegerPolynomial::groebner_basis(
+        &inputs,
+        &run.within(std::time::Duration::from_secs(30)),
+    )
+    .unwrap();
     if degree == 6 {
         use verin_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
         let serial = Run::new(
@@ -674,9 +678,14 @@ fn shape_basis_beyond_the_exact_conversion_limit_preserves_the_ideal() {
 #[test]
 #[ignore = "slow: exact elimination of a polynomial plane curve"]
 fn polynomial_graph_lexicographic_elimination_preserves_the_ideal() {
-    // Both a modest-degree graph and a dense graph must return the entire
-    // elimination ideal, not just a polynomial vanishing on the curve.
-    for generators in [["x^6+x-y", "x^5+x^2-z"], ["x^12+x-y", "x^11+x^2-z"]] {
+    // Polynomial graphs must return the entire elimination ideal, not just
+    // a polynomial vanishing on the curve. Include generators with signed,
+    // nonunit coefficients, which produce cancellations in their powers.
+    for generators in [
+        ["x^6+x-y", "x^5+x^2-z"],
+        ["x^12+x-y", "x^11+x^2-z"],
+        ["2*x^10-x-y", "x^9+3*x^2-z"],
+    ] {
         let inputs = parse_all(LEX, 3, &generators);
         let exact = MultivariateIntegerPolynomial::groebner_basis(
             &inputs,

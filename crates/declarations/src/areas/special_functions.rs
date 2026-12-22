@@ -16,12 +16,41 @@ const fn unary(name: &'static str, documentation: &'static str) -> Operation {
         lazy: LazyForm::No,
         cacheable: false,
         claim: Claim::None {
-            reason: "Constructs an entire function of its argument.",
+            reason: "Builds the function call; construction itself asserts no value.",
         },
         certificate: Certification::None {
             reason: "Construction is not a verification claim.",
         },
         documentation,
+    }
+}
+
+const EXPONENTIAL: &[Parameter] = &[
+    SCALAR[0],
+    Parameter::required_keyword(
+        "order",
+        Type::Expression,
+        "The order n of the exponential integral Eₙ.",
+    ),
+];
+
+const INCOMPLETE_GAMMA: &[Parameter] = &[
+    Parameter::required("x", Type::Expression, "A real or complex scalar argument."),
+    Parameter::required_keyword(
+        "s",
+        Type::Expression,
+        "The shape s of the incomplete gamma function.",
+    ),
+];
+
+const fn parameterized(
+    name: &'static str,
+    parameters: &'static [Parameter],
+    documentation: &'static str,
+) -> Operation {
+    Operation {
+        parameters,
+        ..unary(name, documentation)
     }
 }
 
@@ -37,5 +66,60 @@ pub const OPERATIONS: &[Operation] = &[
     unary(
         "imaginary_error_function",
         "The entire primitive of 2 exp(z²)/√π with value zero at zero.",
+    ),
+    unary(
+        "exponential_integral",
+        "The exponential integral Ei, with a real principal value on the negative axis.",
+    ),
+    parameterized(
+        "generalized_exponential_integral",
+        EXPONENTIAL,
+        "The generalized exponential integral of the required order on its principal branch.",
+    ),
+    unary(
+        "logarithmic_integral",
+        "The logarithmic integral li, with a real principal value for positive real arguments other than one.",
+    ),
+    unary(
+        "sine_integral",
+        "The entire sine integral, normalized to zero at zero.",
+    ),
+    unary(
+        "cosine_integral",
+        "The cosine integral with the principal logarithm.",
+    ),
+    unary(
+        "hyperbolic_sine_integral",
+        "The entire hyperbolic sine integral, normalized to zero at zero.",
+    ),
+    unary(
+        "hyperbolic_cosine_integral",
+        "The hyperbolic cosine integral with the principal logarithm.",
+    ),
+    unary(
+        "fresnel_sine",
+        "The Fresnel integral of sine with phase πz²/2.",
+    ),
+    unary(
+        "fresnel_cosine",
+        "The Fresnel integral of cosine with phase πz²/2.",
+    ),
+    unary(
+        "gamma_function",
+        "The meromorphic complete gamma function, with poles at nonpositive integers.",
+    ),
+    unary(
+        "log_gamma",
+        "The analytic logarithm of gamma on the nonpositive-real slit, normalized at one.",
+    ),
+    parameterized(
+        "gamma_lower",
+        INCOMPLETE_GAMMA,
+        "The lower incomplete gamma function on its principal branch.",
+    ),
+    parameterized(
+        "gamma_upper",
+        INCOMPLETE_GAMMA,
+        "The upper incomplete gamma function on its principal branch.",
     ),
 ];

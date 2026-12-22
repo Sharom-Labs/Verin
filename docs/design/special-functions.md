@@ -51,8 +51,8 @@ functions and their inverses, `exp`, `log`, `sqrt`, `root`, `phase`, `heaviside`
 
 In waves, each function with its branch cuts, derivative rules, certified numeric
 evaluation, and Lean coverage before any integration rule may return it: error functions
-(entire, no cuts); exponential, sine, cosine, and logarithmic integrals and the incomplete
-gamma functions; `polylog`; elliptic integrals; `hypergeometric` and `appell_f1`. Meijer G
+(entire, no cuts); exponential, logarithmic, sine, cosine, and hyperbolic sine and cosine
+integrals; Fresnel integrals; incomplete gamma functions; `polylog`; elliptic integrals; `hypergeometric` and `appell_f1`. Meijer G
 and the orthogonal polynomials later. Lean's totalized values at poles are never imported
 as mathematical values. Branch contracts per family are recorded with each wave.
 
@@ -73,3 +73,141 @@ subtracting two approximations near one. Where neither enclosure method can
 reach the requested accuracy within its limits, numeric evaluation reports
 `PrecisionNotReached`. The Lean rules formalize the primitive normalization and
 chain rules. Integrators do not yet produce these functions.
+
+## Exponential and logarithmic integrals: branch contract
+
+Use the real and complex conventions of the OSR heads `ExpIntegralEi`,
+`ExpIntegralE`, and `LogIntegral`. In Verin the argument is first, and
+`generalized_exponential_integral(z, order=n)` requires `order=` even for
+integer orders. These are separate functions; the generalized function
+with order one is not `exponential_integral(z)`.
+
+| Function | Complex analytic domain | Real convention |
+|---|---|---|
+| `exponential_integral(z)` | Off $(-\infty,0]$, use $\gamma+\operatorname{Log}z+\sum_{k\ge1}z^k/(k\,k!)$, with the principal logarithm and Euler's constant $\gamma$. | At nonzero real $x$, use the principal value, replacing $\operatorname{Log}x$ in this formula by $\log|x|$. On the negative axis the real value is the mean of the two complex boundary values, which differ from it by $+i\pi$ above and $-i\pi$ below. |
+| `logarithmic_integral(z)` | Off $(-\infty,1]$, compose the complex exponential integral with the principal logarithm. | For $x>0$, $x\ne1$, use the real exponential integral of $\log x$. On $0<x<1$ the exact real input takes the principal value, not either complex boundary value. The continuous real endpoint at zero is zero. |
+| `generalized_exponential_integral(z, order=n)` | Off $(-\infty,0]$, use $z^{n-1}\Gamma(1-n,z)$ with principal power and upper incomplete gamma. For $n=0,-1,-2,\ldots$ this continues across the cut at every $z\ne0$. | For real $n$, the real branch is defined for $x>0$ and also for $x<0$ at nonpositive integer orders. Do not assign real values on the cut at other orders. |
+
+`exponential_integral(0)` and `logarithmic_integral(1)` are logarithmic
+singularities, not finite values. The continuous real-endpoint value
+$\operatorname{li}(0)=0$ and the generalized value $E_n(0)=1/(n-1)$
+for $\Re n>1$ extend the domains stated by the OSR heads. They require
+their own argument or proof; Lean's totalized values outside those domains
+are not evidence. At nonpositive integer order $n=-k$,
+$E_{-k}(z)=e^{-z}\sum_{j=0}^{k} k!/[ (k-j)! z^{j+1}]$ for $z\ne0$;
+in particular $E_0(z)=e^{-z}/z$.
+
+With a fixed order, the derivatives with respect to the argument are
+$e^z/z$, $1/\operatorname{Log}z$, and $-E_{n-1}(z)$, respectively. Apply
+the chain rule on the domain of the corresponding real or complex
+derivative. In particular, the real derivative on a principal-value
+segment does not certify a complex derivative there. Do not drop the
+order derivative when the order depends on the differentiation variable.
+
+The real value at zero follows from the negative Ei tail, not from a
+value of the logarithm at zero. For $0<x\le e^{-1}$ put $T=-\log x\ge1$.
+Then $|\operatorname{li}(x)|=\int_T^\infty e^{-t}/t\,dt\le e^{-T}/T\le x$,
+so the continuous real endpoint is zero. This extension supplies a value,
+not a complex derivative at zero.
+
+For the exponential integral, bound the tail of the entire series in
+its definition separately from the logarithm. For the logarithmic
+integral, propagate the enclosure through the composition only after
+establishing the branch. The generalized function shares the upper
+incomplete gamma continuation; the integral on $[1,\infty)$ with integrand
+$t^{-n}e^{-zt}$ also gives the same branch for $\Re z>0$. Evaluate a
+real-axis value by its real convention, not by projecting an enclosure
+that straddles a discontinuity. If branch membership or the requested
+accuracy cannot be certified, decline rather than return an unchecked
+approximation. Integrators must not return any of these functions.
+
+## Sine and cosine integrals: branch contract
+
+The sine integrals `sine_integral` and `hyperbolic_sine_integral` normalize
+entire primitives of $\sin z/z$ and $\sinh z/z$ to zero at the origin.
+Their integrands have the removable value one there. The derivatives use
+that value, not a branch guard or a quotient by zero.
+
+`cosine_integral` and `hyperbolic_cosine_integral` use Euler's constant,
+the principal logarithm, and the primitive of $(\cos z-1)/z$ or
+$(\cosh z-1)/z$ anchored at zero. The analytic domain is the slit plane.
+On the negative real axis the value is the upper boundary value (the
+corresponding positive-axis value plus $i\pi$), not the real principal
+value used by Ei. The derivative along a real path therefore holds on
+both nonzero rays; the complex derivative is off the cut only. Both
+functions have a logarithmic singularity at zero. The enclosures bound
+all omitted terms by the Taylor majorant, and decline boxes meeting the
+cut that are not confined to the real axis.
+
+## Generalized exponential integral evaluation
+
+Evaluate the upper integral in $z^{n-1}\Gamma(1-n,z)$ by integrating the
+Taylor expansion of $w^{-n}e^{-w}$ on short horizontal segments, with a
+Cauchy bound on omitted coefficients and a separate bound on the remote
+exponential tail. At nonpositive integer orders the incomplete gamma factor
+has a positive integer shape, so an exponential times a finite polynomial
+and an integer power avoid the cut without computing a logarithm. Exact
+zero is handled by the convergent integral $\int_1^\infty t^{-n}\,dt$ when
+$\Re(n)>1$. This endpoint is separate from the slit-plane derivative.
+
+## Fresnel integrals: normalization and enclosures
+
+`fresnel_sine` and `fresnel_cosine` are the entire primitives of
+$\sin(\pi z^2/2)$ and $\cos(\pi z^2/2)$ with zero at zero. They have no
+branch guards. Substitution $t=u z$ in the defining segment integral
+makes each Taylor term of the sine or cosine of $v=\pi z^2/2$ pick up a
+factor $z/(2k+1)$, with $k$ the power of $v$. The enclosures bound the
+omitted terms by an exponential-series majorant; they decline if that
+bound cannot settle the requested precision within the work limit.
+
+## Incomplete gamma: shape and argument domains
+
+`gamma_upper(x, s=a)` and `gamma_lower(x, s=a)` use the same principal power.
+For the upper function integrate $w^{a-1}e^{-w}$ from $x$ to infinity along
+a horizontal ray, off the nonpositive real axis. Equivalently, subtract the
+segment integral from $1$ to $x$ from the real tail integral starting at $1$:
+truncate both contours and close them with a vertical segment at the far end,
+whose integral tends to zero. The lower function is $\Gamma(a)-\Gamma(a,x)$;
+its continuation has poles at nonpositive integer shapes. Positive integer
+shape makes both argument functions entire, including on the negative axis.
+
+With the shape fixed, the argument derivatives are $-x^{a-1}e^{-x}$ (upper)
+and $x^{a-1}e^{-x}$ (lower). The chain rule retains the argument-domain and
+shape-pole guards. No argument-only rule applies to a varying shape.
+
+For positive integer upper shape, an exponential times a finite polynomial
+avoids continuation across the cut. Otherwise the upper enclosure integrates
+Taylor coefficients on certified short segments and bounds the remote tail
+by a decaying exponential times a power. The lower enclosure uses the
+convergent series $x^a\sum_{k\ge0}(-x)^k/[k!(a+k)]$ and a geometric tail
+majorant, retaining the meromorphic dependence on shape. At zero and
+$\Re(a)>0$ the lower endpoint is zero; the upper endpoint is the complete
+gamma integral, the sum of the lower and upper integrals at one. For a
+positive integer shape the same value is the corresponding factorial. Other endpoints or a box whose
+branch, shape pole, or accuracy cannot be resolved may be declined rather
+than assigned a value by totalization. The generalized exponential integral
+uses the same upper enclosure and a principal power, with the convergent
+endpoint value at zero when $\Re(n)>1$.
+
+## Complete gamma and logarithmic gamma
+
+`gamma_function(z)` is the meromorphic continuation of the complete gamma
+integral. It has poles at the nonpositive integers and no branch cut. In
+particular, real values between its negative-axis poles need not be positive.
+
+`log_gamma(z)` is the analytic logarithm of gamma on the plane slit along
+$(-\infty,0]$, normalized to zero at one. It agrees with the real logarithm
+of gamma on the positive real axis. This matches OSR's `LogGamma` and is
+not the composition of the principal logarithm with `gamma_function`.
+Neither the cut nor a pole is assigned a finite value by totalization.
+
+Writing $\psi$ for digamma (polygamma of order zero), the derivatives
+with respect to the argument are $\Gamma(z)\psi(z)$ and $\psi(z)$,
+respectively, on the same domains. The chain rules preserve those domains.
+
+For certified evaluation, shift to the right half-plane and use the
+Euler–Maclaurin expansion of the logarithmic gamma function with the
+periodic Bernoulli remainder bound. Shift back by subtracting principal
+logarithms for `log_gamma`; for `gamma_function`, exponentiate first and
+shift back by dividing by the product of the intervening arguments, so
+negative real nonintegers are handled without crossing a logarithmic cut.

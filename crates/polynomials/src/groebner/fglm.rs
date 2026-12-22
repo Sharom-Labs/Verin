@@ -82,13 +82,19 @@ pub(super) fn lex_basis_bounded(
         index += 1;
     }
     let dimension = positions.len();
-    if dimension > dimension_limit {
+    let allow_exact = dimension <= dimension_limit;
+    if !allow_exact && !(width >= 5 && dimension <= super::shape::WIDE_LIMIT) {
         return modular::shape_basis(source, &positions, generators, width, run);
     }
+    let fallback_positions = (!allow_exact).then(|| positions.clone());
     let mut forms = NormalForms::new(source, positions, width, run)?;
-
-    if let Some(result) = super::shape::basis(&mut forms, &staircase, source, width, run)? {
+    if let Some(result) =
+        super::shape::basis(&mut forms, &staircase, source, width, allow_exact, run)?
+    {
         return Ok(Some(result));
+    }
+    if let Some(positions) = fallback_positions {
+        return modular::shape_basis(source, &positions, generators, width, run);
     }
 
     // Lex compares only the exponents, without the total degree.
@@ -284,6 +290,17 @@ impl<'a> NormalForms<'a> {
             cache: HashMap::new(),
             run,
         })))
+    }
+
+    pub(super) fn remember_last_axis(
+        &mut self,
+        powers: impl Iterator<Item = (Vec<Integer>, Integer)>,
+        columns: impl Iterator<Item = Vec<Integer>>,
+        denominator: Integer,
+    ) {
+        if let FormKind::Wide(forms) = &mut self.0 {
+            forms.remember_last_axis(powers, columns, denominator);
+        }
     }
 
     pub(super) fn integral(

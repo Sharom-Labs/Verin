@@ -55,11 +55,20 @@ impl Differentiator<'_, '_> {
         if self.real_path(u)? {
             return Ok(Cut::RealPath);
         }
+        self.require_slit_plane(w)?;
+        Ok(Cut::Guarded)
+    }
+
+    pub(super) fn require_slit_plane(&mut self, w: Expr) -> Result<(), Error> {
+        let ctx = self.ctx;
+        if ctx.facts(w)?.bits.contains(FactBits::POSITIVE) {
+            return Ok(());
+        }
         let set = self.nonpositive_reals()?;
         let member = ctx.construct_builtin(BuiltinFunction::Element, &[w, set])?;
         let guard = ctx.construct_builtin(BuiltinFunction::Not, &[member])?;
         self.definedness.add_conditions(&[guard]);
-        Ok(Cut::Guarded)
+        Ok(())
     }
 
     /// `u^c` for a constant exponent: no cut for an integer `c`; else off
@@ -124,7 +133,7 @@ impl Differentiator<'_, '_> {
     }
 
     /// Whether the variable is real and `u` real by its facts.
-    fn real_path(&mut self, u: Expr) -> Result<bool, Error> {
+    pub(super) fn real_path(&mut self, u: Expr) -> Result<bool, Error> {
         let real = |e: Expr| -> Result<bool, Error> {
             Ok(self
                 .ctx

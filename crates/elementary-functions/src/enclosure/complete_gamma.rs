@@ -1,0 +1,161 @@
+//! Certified shifted Euler–Maclaurin enclosures on the complete gamma domains.
+
+use verin_arithmetic::{ArithmeticError, Ball, Dyadic};
+use verin_execution::Run;
+use verin_kernel::{Ctx, Error, Value};
+
+use super::{
+    balls::{exact, scale},
+    complex::{self, Complex},
+    constants::pi_ball,
+    euler_maclaurin::even_coefficients,
+    gamma::{add, negate, power, quotient, real, scaled, small_integer, widened},
+    integrals::{integer, product, slit_log, undefined},
+    intervals::{check, is_real, lower},
+    unary,
+};
+
+pub(crate) fn gamma_function(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    unary(ctx, args, |z, bits, run| {
+        evaluate(z, bits, Mode::Gamma, run)
+    })
+}
+
+pub(crate) fn log_gamma(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    unary(ctx, args, |z, bits, run| evaluate(z, bits, Mode::Log, run))
+}
+
+#[derive(Clone, Copy)]
+enum Mode {
+    Gamma,
+    Log,
+}
+
+fn factorial(n: i64, bits: u64, run: &Run) -> Result<Ball, Error> {
+    let mut value = exact(Dyadic::ONE);
+    for j in 2..=n {
+        value = value.multiply(&exact(integer(j)), bits, run)?;
+    }
+    Ok(value)
+}
+
+fn evaluate(z: &Complex, bits: u64, mode: Mode, run: &Run) -> Result<Complex, Error> {
+    check(&z.real)?;
+    check(&z.imaginary)?;
+    if is_real(z)
+        && z.real.is_exact()
+        && z.real.midpoint().signum() <= 0
+        && z.real.midpoint().exponent() >= 0
+    {
+        return Err(undefined(
+            "gamma has a pole at nonpositive integer arguments",
+        ));
+    }
+    if matches!(mode, Mode::Log) {
+        // Verify the whole input before any recurrence across the cut.
+        slit_log(z, bits.min(256) + 16, run)?;
+    }
+    if let Some(n @ 1..=128) = small_integer(z) {
+        if matches!(mode, Mode::Gamma) {
+            return Ok(Complex::real(factorial(n - 1, bits + 24, run)?));
+        }
+        if matches!(mode, Mode::Log) && n <= 2 {
+            return Ok(real(0));
+        }
+    }
+    if bits > 512 {
+        return Err(ArithmeticError::NotDetermined.into());
+    }
+    let degree = (bits + 40).div_ceil(5) as i64;
+    let threshold = integer(2 * degree + 1);
+    let w = bits + 52;
+    let mut shift = 0;
+    let mut x = z.clone();
+    while lower(&x.real)? < threshold {
+        run.check()?;
+        shift += 1;
+        if shift > 1024 {
+            return Err(ArithmeticError::NotDetermined.into());
+        }
+        x = add(z, &real(shift), w)?;
+    }
+    let sum = stirling(&x, degree, 0, w, run)?;
+    match mode {
+        Mode::Gamma => {
+            let mut denominator = real(1);
+            for j in 0..shift {
+                run.check()?;
+                denominator = product(&denominator, &add(z, &real(j), w)?, w, run)?;
+            }
+            quotient(&complex::exp(&sum, w, run)?, &denominator, w, run)
+        }
+        Mode::Log => {
+            let mut sum = sum;
+            for j in 0..shift {
+                run.check()?;
+                sum = add(&sum, &negate(&slit_log(&add(z, &real(j), w)?, w, run)?), w)?;
+            }
+            Ok(sum)
+        }
+    }
+}
+
+fn stirling(x: &Complex, degree: i64, r: i64, w: u64, run: &Run) -> Result<Complex, Error> {
+    let half = scale(&exact(Dyadic::ONE), -1)?;
+    let inv = quotient(&real(1), x, w, run)?;
+    let inv_squared = product(&inv, &inv, w, run)?;
+    let log = || slit_log(x, w, run);
+    let mut sum = match r {
+        0 => {
+            let twice_pi = Complex::real(scale(&pi_ball(w, run)?, 1)?);
+            let constant = scaled(&slit_log(&twice_pi, w, run)?, &half, w, run)?;
+            let shifted = add(x, &Complex::real(half.negate()), w)?;
+            add(
+                &add(&product(&shifted, &log()?, w, run)?, &negate(x), w)?,
+                &constant,
+                w,
+            )?
+        }
+        1 => add(&log()?, &scaled(&inv, &half.negate(), w, run)?, w)?,
+        _ => {
+            let leading = power(&inv, &real(r - 1), w, run)?;
+            let correction = product(&leading, &inv, w, run)?;
+            let a = scaled(&leading, &factorial(r - 2, w, run)?, w, run)?;
+            let b = scaled(&correction, &scale(&factorial(r - 1, w, run)?, -1)?, w, run)?;
+            let positive = add(&a, &b, w)?;
+            if r % 2 == 0 {
+                positive
+            } else {
+                negate(&positive)
+            }
+        }
+    };
+    let factorial = factorial(r, w, run)?;
+    let signed = if r % 2 == 0 {
+        factorial
+    } else {
+        factorial.negate()
+    };
+    let mut derivative = scaled(&power(&inv, &real(r + 1), w, run)?, &signed, w, run)?;
+    for (k, coefficient) in even_coefficients(degree as usize, w, run)?
+        .iter()
+        .enumerate()
+        .skip(1)
+    {
+        run.check()?;
+        sum = add(&sum, &scaled(&derivative, coefficient, w, run)?, w)?;
+        let j = 2 * k as i64 + r;
+        derivative = scaled(
+            &product(&derivative, &inv_squared, w, run)?,
+            &exact(integer(j * (j - 1))),
+            w,
+            run,
+        )?;
+    }
+    // With terms through B_(2p), the differentiable remainder is the
+    // integral of periodic B_(2p)/(2p)! times the derivative of (x+t)^(-2p),
+    // scaled by (2p-1)!. Thus its modulus is bounded by
+    // 4(2p+r-2)! / [6^(2p) Re(x)^(2p+r-1)].  Re(x) >= 2p+r+1 bounds
+    // the factorial ratio by 1, and 6² > 2⁵. The integral is real on ℝ.
+    widened(sum, &Dyadic::power_of_two(2 - 5 * degree), is_real(x))
+}

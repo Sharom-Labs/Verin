@@ -42,3 +42,175 @@ The entire primitive of 2 exp(z²)/√π with value zero at zero.
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `z` | `expression` | Required | A real or complex scalar. |
+
+## `exponential_integral`
+
+The exponential integral Ei, with a real principal value on the negative axis.
+
+- Python: `special.exponential_integral(…)`
+- Rust: `ctx.exponential_integral(…)`
+- C: `verin_exponential_integral(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+
+## `generalized_exponential_integral`
+
+The generalized exponential integral of the required order on its principal branch.
+
+- Python: `special.generalized_exponential_integral(…)`
+- Rust: `ctx.generalized_exponential_integral(…)`
+- C: `verin_generalized_exponential_integral(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+| `order` | `expression` | Required | The order n of the exponential integral Eₙ. |
+
+## `logarithmic_integral`
+
+The logarithmic integral li, with a real principal value for positive real arguments other than one.
+
+- Python: `special.logarithmic_integral(…)`
+- Rust: `ctx.logarithmic_integral(…)`
+- C: `verin_logarithmic_integral(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+
+## `sine_integral`
+
+The entire sine integral, normalized to zero at zero.
+
+- Python: `special.sine_integral(…)`
+- Rust: `ctx.sine_integral(…)`
+- C: `verin_sine_integral(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+
+## `cosine_integral`
+
+The cosine integral with the principal logarithm.
+
+- Python: `special.cosine_integral(…)`
+- Rust: `ctx.cosine_integral(…)`
+- C: `verin_cosine_integral(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+
+## `hyperbolic_sine_integral`
+
+The entire hyperbolic sine integral, normalized to zero at zero.
+
+- Python: `special.hyperbolic_sine_integral(…)`
+- Rust: `ctx.hyperbolic_sine_integral(…)`
+- C: `verin_hyperbolic_sine_integral(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+
+## `hyperbolic_cosine_integral`
+
+The hyperbolic cosine integral with the principal logarithm.
+
+- Python: `special.hyperbolic_cosine_integral(…)`
+- Rust: `ctx.hyperbolic_cosine_integral(…)`
+- C: `verin_hyperbolic_cosine_integral(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+
+## `fresnel_sine`
+
+The Fresnel integral of sine with phase πz²/2.
+
+- Python: `special.fresnel_sine(…)`
+- Rust: `ctx.fresnel_sine(…)`
+- C: `verin_fresnel_sine(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+
+## `fresnel_cosine`
+
+The Fresnel integral of cosine with phase πz²/2.
+
+- Python: `special.fresnel_cosine(…)`
+- Rust: `ctx.fresnel_cosine(…)`
+- C: `verin_fresnel_cosine(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+
+## `gamma_function`
+
+The meromorphic complete gamma function, with poles at nonpositive integers.
+
+- Python: `special.gamma_function(…)`
+- Rust: `ctx.gamma_function(…)`
+- C: `verin_gamma_function(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+
+## `log_gamma`
+
+The analytic logarithm of gamma on the nonpositive-real slit, normalized at one.
+
+- Python: `special.log_gamma(…)`
+- Rust: `ctx.log_gamma(…)`
+- C: `verin_log_gamma(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+
+## `gamma_lower`
+
+The lower incomplete gamma function on its principal branch.
+
+- Python: `special.gamma_lower(…)`
+- Rust: `ctx.gamma_lower(…)`
+- C: `verin_gamma_lower(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `s` | `expression` | Required | The shape s of the incomplete gamma function. |
+
+## `gamma_upper`
+
+The upper incomplete gamma function on its principal branch.
+
+- Python: `special.gamma_upper(…)`
+- Rust: `ctx.gamma_upper(…)`
+- C: `verin_gamma_upper(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `s` | `expression` | Required | The shape s of the incomplete gamma function. |
