@@ -28,6 +28,12 @@ RETRY = {'measurement-error', 'audit-error', 'audit-timeout', 'timeout', 'untran
 # Numerical agreement is separate from exact symbolic agreement. In
 # particular, no finite sample establishes equality of the domains.
 SAMPLED = r'''
+(* InputForm inserts a leading 1 for x's reciprocal but not for x^(-1).
+   Verin also spells the imaginary unit as its exact principal half power.
+   Normalize these serialization aliases, not general identities. *)
+suiteSize[HoldComplete[Times[1, x_]]] := suiteSize[HoldComplete[x]];
+suiteSize[HoldComplete[Power[n_Integer, -1]]] /; n != 0 := 1;
+suiteSize[HoldComplete[Power[-1, Rational[1, 2]]]] := 1;
 (* Resolve the first active piecewise branch before testing its enclosing
    arithmetic. An inactive pole is not a source obstruction; an undefined
    ordered test is not False. Inspect shorter positions first so a nested
@@ -47,6 +53,9 @@ frontierAt[h_] := Module[{held = h, failure = False, pos, pw, n, i, test, select
         If[comparisonUndefined[value] || value === $Failed, failure = value,
             held = ReplacePart[held, pos -> value]]];
     If[failure =!= False, failure, If[suiteDefined[held], Quiet[ReleaseHold[held]], Undefined]]];
+frontierSheets[points_, vs_] := If[points === {} || vs === {}, {},
+    With[{base = Select[Last[points], !MemberQ[vs, First[#]] &]},
+        Table[Join[base, (# -> z & /@ vs)], {z, {-2, -2+I/7, -2-I/7}}]]];
 frontierAxisPoints[points_, vs_] := If[points === {} || vs === {}, {},
     With[{base = Last[points], unit = Join[Select[Last[points], !MemberQ[vs, First[#]] &], (# -> 1 & /@ vs)]},
         Flatten[Table[Join[Select[p, First[#] =!= x &], {x -> z}],
@@ -160,6 +169,7 @@ def audit(session, case, result, *, is_native):
         return {'status': 'untranslated', 'reason': str(exc)}
     domains = case['domains']
     variables = ', '.join(domains)
+    complex_variables = ', '.join(x for x, domain in domains.items() if domain == 'Complexes')
     closed = str(not domains and not case['functions'])
     finite = str('ExtendedReals' not in domains.values())
     targeted = ','.join('{' + ','.join(f'{x}->({v})' for x, v in p.items() if x in domains) + '}'
@@ -174,7 +184,7 @@ def audit(session, case, result, *, is_native):
         fTargeted = Flatten[Table[Join[DeleteCases[p, r_Rule /; MemberQ[First /@ q, First[r]]], q],
             {{p, Take[fGeneric, UpTo[1]]}}, {{q, {{{targeted}}}}}], 1];
         fPoints = Select[DeleteDuplicates[Join[fGeneric, fTargeted, frontierAxisPoints[fGeneric, fVars],
-            workloadPolePoints[fSource, fVars, {"Complexes" if list(domains.values()) == ['Complexes'] else "Reals"}]]],
+            frontierSheets[fGeneric, {{{complex_variables}}}], workloadPolePoints[fSource, fVars, {"Complexes" if list(domains.values()) == ['Complexes'] else "Reals"}]]],
             Function[point, TrueQ[Quiet[workloadDomain /. point]]]];
         verinEmit[TimeConstrained[Join[<|"input_size" -> suiteSize[fSource], "size" -> suiteSize[fOutput]|>,
             frontierAudit[fSource, fOutput, fGuards, fSourceGuards, workloadDomain, fPoints, {closed}, {finite}]], 4.4,
@@ -182,7 +192,7 @@ def audit(session, case, result, *, is_native):
     ''')
 
 
-def measure_case(case, executable, index, load, previous=None):
+def measure_case(session, case, executable, index, previous=None):
     row = {k: case[k] for k in ('id', 'origin', 'source', 'expression', 'domains', 'families')}
     previous = previous or {}
     if 'version' in previous:
@@ -190,32 +200,41 @@ def measure_case(case, executable, index, load, previous=None):
     for mode in MODES:
         if mode in previous and status(previous[mode]) not in RETRY:
             row[mode] = previous[mode].copy()
-    # Start inside the shared reservation and close before releasing it, so
-    # no idle kernel holds a license during the next admission wait.
-    with kernel.measurement(load), kernel.Session() as session:
-        treatments = [('verin', lambda: native(case, executable)),
-                      *((mode, lambda m=mode: reference(session, case, m)) for mode in MODES if mode not in row)]
-        for name, measure in treatments[::(-1 if index % 2 else 1)]:
-            try:
-                if name != 'verin':
-                    row['version'] = boot(session)
-                row[name] = measure()
-            except KernelUnavailable as exc:
-                row[name] = {'error': str(exc)}
-        for name, _ in treatments:
-            if row[name].get('error'):
-                row[name]['audit'] = {'status': 'measurement-error', 'reason': row[name]['error']}
-                continue
-            old = previous.get(name, {})
-            if (name == 'verin' and old.get('simplify') == row[name].get('simplify') and
-                    'audit' in old and status(old) not in RETRY):
-                row[name]['audit'] = old['audit']
-                continue
-            try:
-                row['version'] = boot(session)
-                row[name]['audit'] = audit(session, case, row[name], is_native=name == 'verin')
-            except KernelUnavailable as exc:
-                row[name]['audit'] = {'status': 'audit-error', 'reason': str(exc)}
+    treatments = [('verin', lambda: native(case, executable)),
+                  *((mode, lambda m=mode: reference(session, case, m)) for mode in MODES if mode not in row)]
+    startup_error = None
+
+    def ensure_kernel():
+        nonlocal startup_error
+        if startup_error:
+            raise KernelUnavailable(startup_error)
+        try:
+            row['version'] = boot(session)
+        except KernelUnavailable as exc:
+            startup_error = str(exc)
+            raise
+
+    for name, measure in treatments[::(-1 if index % 2 else 1)]:
+        try:
+            if name != 'verin':
+                ensure_kernel()
+            row[name] = measure()
+        except KernelUnavailable as exc:
+            row[name] = {'error': str(exc)}
+    for name, _ in treatments:
+        if row[name].get('error'):
+            row[name]['audit'] = {'status': 'measurement-error', 'reason': row[name]['error']}
+            continue
+        old = previous.get(name, {})
+        if (name == 'verin' and old.get('simplify') == row[name].get('simplify') and
+                'audit' in old and status(old) not in RETRY):
+            row[name]['audit'] = old['audit']
+            continue
+        try:
+            ensure_kernel()
+            row[name]['audit'] = audit(session, case, row[name], is_native=name == 'verin')
+        except KernelUnavailable as exc:
+            row[name]['audit'] = {'status': 'audit-error', 'reason': str(exc)}
     return row
 
 
@@ -316,26 +335,38 @@ def main():
     if data['metadata'] != metadata:
         parser.error('the executable, workload, or auditor changed; use another output')
     args.output.parent.mkdir(parents=True, exist_ok=True)
+    names = ('verin', *MODES)
+    pending = []
     for i, case in enumerate(cases):
         case_id = case['id']
         if args.only and not any(s in case_id for s in args.only):
             continue
         prior = data['rows'].get(case_id)
-        names = ('verin', *MODES)
-        if prior and not (args.retry_errors and any(status(prior[n]) in RETRY for n in names)):
-            continue
-        row = measure_case(case, executable, i, args.load, prior or previous.get(case_id))
-        if prior:
-            # Preserve completed measurements while retrying a failed comparison.
-            row = {**prior, **row}
-            for name in names:
-                if status(row[name]) in RETRY and status(prior[name]) not in RETRY:
-                    row[name] = prior[name]
-        compare_sizes(row)
-        data['rows'][case_id] = row
-        atomic_save(args.output, data)
-        args.output.with_suffix('.md').write_text(report(list(data['rows'].values())), encoding='utf-8')
-        print(f'{len(data["rows"])}/{len(cases)} {case_id}: ' + ', '.join(status(row[n]) for n in ('verin', *MODES)), flush=True)
+        if not prior or (args.retry_errors and any(status(prior[n]) in RETRY for n in names)):
+            pending.append((i, case, prior))
+    start = 0
+    while start < len(pending):
+        # Keep the same kernel for a short batch under one shared reservation.
+        # Close before waiting for the next reservation or a quiet machine.
+        with kernel.measurement(args.load), kernel.Session() as session:
+            until = time.monotonic() + 30
+            for i, case, prior in pending[start:start + 8]:
+                case_id = case['id']
+                row = measure_case(session, case, executable, i, prior or previous.get(case_id))
+                if prior:
+                    # Do not lose completed sides while retrying a failure.
+                    row = {**prior, **row}
+                    for name in names:
+                        if status(row[name]) in RETRY and status(prior[name]) not in RETRY:
+                            row[name] = prior[name]
+                compare_sizes(row)
+                data['rows'][case_id] = row
+                atomic_save(args.output, data)
+                args.output.with_suffix('.md').write_text(report(list(data['rows'].values())), encoding='utf-8')
+                print(f'{len(data["rows"])}/{len(cases)} {case_id}: ' + ', '.join(status(row[n]) for n in names), flush=True)
+                start += 1
+                if time.monotonic() >= until or kernel.busy_reason(args.load):
+                    break
 
 
 if __name__ == '__main__':

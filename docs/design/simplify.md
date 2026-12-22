@@ -416,14 +416,16 @@ uv run just/simplify_frontier.py --revision "$(git rev-parse HEAD)" \
 ```
 
 Each operation is attempted with a five-second outer watchdog and a shorter
-engine limit. Each input uses one Wolfram session under the shared license
-lock and closes it before the next admission wait. Kernel startup and the
+engine limit. Short serial batches share one Wolfram session under the
+license lock and close it before the next admission wait. Kernel startup and the
 correctness audit are outside the timed simplification. The runner writes
 full expressions, conditions, timings, audits, and per-input comparisons
 outside the tracked tree. The
 size measure counts every occurrence of a head or atomic value in the held
 expression. Rationals count as one atom, exponential spellings as one head,
-and square-root spellings as the corresponding half power. Only value size
+and square-root spellings as the corresponding half power. Reciprocal syntax
+and the code-form literal for the imaginary unit are normalized to the same
+size as their alternate spellings. Only value size
 is compared; retained conditions are reported, not counted as extra value
 size. Verin's output is not pre-simplified by Mathematica to count its size.
 
