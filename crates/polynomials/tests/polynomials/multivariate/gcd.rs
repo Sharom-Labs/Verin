@@ -447,3 +447,17 @@ fn monic_quadratics_with_nonconstant_linear_remainder() {
     let (result, left, right) = assert_gcd(&product(&[&g, &a]), &product(&[&g, &b]));
     assert_eq!((result, left, right), (g, a, b));
 }
+
+#[test]
+#[ignore = "slow: dense weighted-coordinate products and cofactors"]
+fn gcd_in_a_shared_linear_coordinate_recovers_signed_cofactors() {
+    let power = sparse(3, "1 + x - 2*y + 3*z").power(5, &run()).unwrap();
+    let common = power.add(&sparse(3, "1")).unwrap();
+    let left = power.add(&sparse(3, "-3")).unwrap();
+    let right = power.add(&sparse(3, "-5")).unwrap().negate();
+    // The two signed cofactors sum to 2. They are primitive, so their
+    // only common divisors over the integers are units.
+    let a = product(&[&common, &left]);
+    let b = product(&[&common, &right]);
+    assert_eq!(assert_gcd(&a, &b), (common, left, right));
+}
