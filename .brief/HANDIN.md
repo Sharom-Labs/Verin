@@ -63,3 +63,168 @@ Baseline: `72c4a667`, against `docs/design/special-functions.md` and the delegat
 | `fresnel_cosine` | Entire series with work caps; no oscillatory/asymptotic tail | z | — / no finite singularity | Finite continuity; no infinite tail | 0 | Entire; π/2 convention | R | No oddness/erf connection |
 
 Meijer G, Marcum Q, and both Mathieu functions are excluded (not implementation gaps to take on). No new public names proposed. Whole-domain certification is not synonymous with returning an enclosure over a box containing a pole or mixing opposite branch values. Items outside an explicitly approved branch (for example Re(a)≤0 for Hurwitz zeta or nonreal Lambert W branches under the delegated design) should not be assigned a branch silently.
+
+## Follow-up to the baseline
+
+The baseline above is historical. These entries track the remaining gaps after the family hand-ins through `c536bdbe`; a bounded numerical route still declines outside its certified domain.
+
+### Coverage progress: complete gamma and text audit
+
+- Public text probe: 60 successful symbolic print/parse cases, including
+  every `verin.special` export, both real Lambert W branches, the complete
+  and incomplete elliptic signatures, and both associated Legendre phase
+  choices. This checks representative forms, not every concrete argument
+  expression or declaration environment. Probe and output are under
+  `target/special-functions/special-roundtrip*`.
+- Complete gamma development commit `73e5f3fd`: exact values and proven
+  contractions under the approved head; signed real pole limits and
+  regular finite limits; rational-center jets, Laurent expansion at
+  supported nonpositive integer centers, and the right logarithmic germ
+  of `log_gamma` at zero. The reflected enclosure reaches past the shift
+  limit for gamma without making that promise for log gamma or polygamma.
+  The full Python suite on this intermediate commit passed (1955 passed,
+  1 skipped); the complete-gamma tests and Lean proofs passed. This is a
+  development checkpoint, not the gamma-family hand-in. Shape derivatives,
+  noninteger incomplete-gamma expansions and large-domain cases are still
+  open; the baseline rows are not marked complete.
+
+### Gamma-family follow-up
+
+| Head | Added after baseline | Still uncovered |
+|---|---|---|
+| `gamma_function` | Half-integer/integer values, guarded recurrence and reflection, positive-ray infinity, signed pole limits, Taylor/Laurent jets, far-left numeric reflection | Precision cap and unresolved input boxes; Laurent centers outside the supported shift bound |
+| `log_gamma` | Values at 1 and 2, guarded shift, right-side logarithmic expansion at 0, positive-ray infinity, and unwrapped numeric reflection far to the left, above and below the negative cut | On-cut values are excluded; neighborhoods of the other cut endpoints and limits along their complex approaches are not expanded; precision cap remains |
+| `polygamma` | Guarded shift for series, supported-center Laurent and Taylor jets, far-left numeric reflection for supported orders | Numeric order cap, exact special values and parameter-dependent limits |
+| `gamma_lower` | Exact convergent endpoint, fixed or coupled argument/shape derivatives off the slit and shape poles, positive-tail limit, integer Taylor and right rational-shape Puiseux jets; certified right-tail complement | Branch cuts that are not removed by integer shape; regular argument series away from the origin, shape-pole expansions and general symbolic transformations |
+| `gamma_upper` | Same endpoint, derivatives, origin jets and tail limit; bounded right-half-plane expansion, near-origin complement and positive-real half-shape connection | Shape partial at removable shape singularities, logarithmic/polar origin germs at nonpositive integer shape, other regular argument series; unresolved boxes outside the available routes |
+
+The right-tail error is bounded before multiplying by the exponentially small
+scale; an asymptotic series alone does not certify an enclosure. Each numeric
+route may still decline at work limits or when its ball cannot certify the
+requested accuracy. No new operation name, integration rule, or generated
+operation binding is part of this change.
+
+Verification for this checkpoint: the entire Python suite passed (1,977
+passed, 1 skipped); all 63 gamma-family Python cases ran in under 1 ms
+apiece with the timing run capped at 5 s. Scoped Rust and C tests,
+warnings-denied Clippy, and both gamma rule modules in Lean also passed.
+This checkpoint does not close the gaps in the last column.
+
+### Error-function family follow-up
+
+| Heads | Added after baseline | Remaining boundary |
+|---|---|---|
+| `error_function`, `complementary_error_function`, `imaginary_error_function` | Certified large arguments along horizontal and nearly vertical rays; reflection and imaginary-argument connections; finite Taylor jets including at zero; signed limits on both real rays | Entire at all finite points, so no finite pole or branch series. Direction-dependent behavior at infinity is not a global complex limit. Very high work requests and boxes too wide for either enclosure method still decline. |
+
+The extreme-value regressions use 130-bit dyadic references computed
+independently at 100 decimal digits. This keeps the input reference exact
+without making the tests spend time materializing very large powers of ten.
+The whole Python suite passed (1,990 passed, 1 skipped). The special-function
+file passed its capped timing run with no case reaching 1 ms. The Lean
+normalizations, rotations and limits passed warnings-denied checking.
+
+
+### Zeta follow-up
+
+| Head | Added after baseline | Still uncovered |
+|---|---|---|
+| `zeta_function(s)` | Exact negative even zeros, bounded integer Bernoulli values, certified functional equation on the far left, regular Taylor jets including the exact slope at zero, pole residue and Laurent constant with signed real limits, and the positive-real infinity limit | The `s` derivatives other than the exact zero slope remain formal; Laurent coefficients above the constant and boxes that outgrow the enclosure budgets remain uncovered |
+| `zeta_function(s, a=)` | Exact order-zero on the positive real shift, Riemann specialization at one, certified shift-identity and text round-trip regressions | Only `Re(a)>0` is in the contract; Euler–Maclaurin work limits remain on that half-plane. The `s` partial is formal, and general Hurwitz Taylor and Laurent jets and explicit symbolic shift reductions remain uncovered |
+
+Far-left enclosures multiply the analytic functional-equation factors,
+without dividing by a trigonometric factor at its zeros. The right-tail
+shortcut uses an integral test for the omitted Dirichlet series, not a
+comparison to an unproved approximation.
+
+### Bessel and Airy follow-up
+
+| Heads | Added after baseline | Still uncovered |
+|---|---|---|
+| `bessel_first_kind`, `modified_bessel_first_kind` | Certified elementary half-integer enclosures, large positive-axis J, rational-order origin germs, regular finite limits. J additionally has exact integer reflection and origin values. | Varying order, general complex tails, larger work limits; symbolic half-integer forms are not exposed as simplifications. |
+| `bessel_second_kind`, `modified_bessel_second_kind` | Certified half-integer bases, large positive-axis Y, certified K across supported right-half-plane and near-imaginary sectors, regular finite limits, and positive-side integer Laurent/logarithmic jets. | Varying order, noninteger origin jets and unsupported sectors/order boxes. The principal origin remains excluded even when a one-sided limit is finite. |
+| `hankel_first_kind`, `hankel_second_kind` | Certified outgoing rotation from K near the positive axis (incoming by conjugation for real arguments); regular finite limits. | General incoming and outgoing sectors, order derivatives, origin jets. |
+| `spherical_bessel_first_kind`, `spherical_bessel_second_kind` | Regular finite limits, including across the negative axis for the integer extensions. | General origin jets, order derivatives, broader enclosures and symbolic elementary reductions. |
+| `airy_ai`, `airy_bi` | Exact values at zero, Taylor jets from the Airy equation, regular finite limits, and a certified decaying Ai tail in the right sector. | Ai outside covered sectors, Bi large-argument tails, and directional asymptotic limits. Neither function has a finite singularity. |
+
+The K tail uses the integrated Taylor remainder with a certified
+sector-dependent bound, not a convergent-asymptotic-series assumption.
+The Y/K logarithmic jets use the integer-order expansions (DLMF 10.8.1
+and 10.31.1), retaining the logarithm in the remainder when needed.
+
+### Elliptic and Jacobi follow-up
+
+| Heads | Added after baseline | Still uncovered |
+|---|---|---|
+| `elliptic_integral_first_kind`, `elliptic_integral_second_kind` | Certified AGM on real m<1 with bounded tail; oriented, noncentral real amplitudes on the no-cut domain; local origin moments; left-hand Frobenius and logarithmic germs at m=1 | Complex boxes outside the central convergence disks, incomplete parameter partials, regular nonzero finite-point series and explicit finite limits |
+| `elliptic_integral_third_kind` | Real periods on the no-cut domain; exact-parameter m=0 principal-root enclosure (including complex n off the characteristic cut); origin amplitude series | Other off-cut complex boxes outside the central disks, characteristic and parameter partials, and singularity series or limits |
+| `jacobi_sn`, `jacobi_cn`, `jacobi_dn`, `jacobi_amplitude` | Common origin series from the coupled differential equations at supported rational parameters | Numeric complex continuation and real parameters outside 0≤m≤1 are excluded by the current design; varying parameter, nonzero centers, finite and asymptotic limits remain uncovered |
+
+The AGM tail is bounded using contraction of the arithmetic/geometric mean
+interval; real amplitude continuation uses the integral period and a local
+kernel away from the turning-point singularity. The stored references include
+noncentral first-, second-, and third-kind values and the complex
+zero-parameter third-kind root. Legendre's relation cross-checks the complete
+real enclosures. A noncentral zero of sin is not treated as zero amplitude
+in a local series. No new public names.
+
+### Polylogarithm follow-up
+
+| Head | Added after baseline | Still uncovered |
+|---|---|---|
+| `polylog` | Off-disk numerical continuation at order two; origin series with bounded (possibly varying) order; left logarithmic jets at one for small positive integer orders; finite limits by off-cut continuity; formal order partial with both chain-rule terms; guarded exact orders −16…1 and convergent endpoint zeta connection | Noninteger-order continuation outside the defining disk, numeric order derivatives, general complex or noninteger-order singular germs, and nonfinite limits; any uncertain cut or unresolved precision still declines |
+
+The dilogarithm log-coordinate series widens both components by a
+geometric Bernoulli majorant before reflection or inversion. Stored
+complex references and a duplication identity independently check the
+principal enclosures.
+
+### Lambert W and Lerch follow-up
+
+| Head | Added after baseline | Still uncovered |
+|---|---|---|
+| `lambert_w` | Exact principal Taylor jet at zero via Lagrange inversion; signed local square-root jets at the real meeting point; interior real continuity, positive principal infinity and lower-branch negative divergence at zero from the left | The lower-branch logarithmic/iterated-log germ at zero, regular nonzero Taylor jets and inverse-composition simplifications. Other branch enclosures are outside the currently approved real-branch implementation. |
+| `lerch_transcendent` | Origin jets with a certified positive shift center; disk-chart finite continuity; exact shift partial and formal order partial, both with chain rule | The numerical order partial, other argument centers and singular jets, and exact reductions at special orders or shifts; the numeric contract remains the open disk and positive real part of the shift. |
+
+Stored references and the forward-map identity continue to check the two
+real Lambert enclosures. The branch-point tests check opposite inverse
+slopes; the lower-branch limit additionally verifies the sign of approach
+before assigning a divergent value. No new public names.
+
+### Orthogonal polynomials follow-up
+
+| Heads | Added after baseline | Still uncovered |
+|---|---|---|
+| Chebyshev T/U, physicists’ and probabilists’ Hermite, Legendre | Exact odd parity zero at the origin without constructing the polynomial; Legendre also specializes at both endpoints at arbitrary exact degree | Very large degrees at generic points still use the computation budget; unrestricted symbolic degrees remain named calls |
+| Laguerre, Gegenbauer, Jacobi, Bernoulli | Exact zero-shape endpoint normalizations, protected odd Gegenbauer zeros, and odd Bernoulli endpoint zeros above degree one | Large-degree special values not covered by these shortcuts, e.g. general Jacobi parameters and even Bernoulli endpoint values |
+| Associated Legendre, spherical harmonics | Associated Legendre endpoint values retain the signed order and explicit phase contract even for very large degree. Existing spherical harmonic references pass unchanged. | Ferrers and angular series or limits when the existing exact lowering cannot establish the branch, and large angular degrees outside the computational budget |
+
+### Beta follow-up
+
+| Heads | Added after baseline | Still uncovered |
+|---|---|---|
+| `beta_function` | Exact positive integer quotient and `B(a,1)=1/a` for certified positive real `a`; faster independent certified half-disk sum for moderate complex positive-real-part shapes | Singular intersections deliberately fail closed, numeric work limits remain, and meromorphic pole jets and further exact recurrence/reflection values are not covered |
+| `beta_incomplete`, `beta_incomplete_regularized` | Principal enclosures on certified disks at zero and one; both shape partials on the guarded positive real chart; series at both endpoints for positive rational shapes; regular continuity, exact positive-shape endpoints, and keyword round trips | Other off-cut regions, cut-removing parameter specializations, shape-pole/cancellation neighborhoods, and complex derivative charts beyond the design's guarded real rule |
+
+In the fast chart the contiguous Gauss factors cancel before summation.
+The decreasing uniform ratio majorant bounds the omitted primitive terms;
+normalization sums the bounded primitives for both halves before division.
+The tested complex reference is independent of this algorithm. The shape
+partials cross-check the cases with one unit shape, including a path where
+both the argument and a shape vary.
+
+### Exponential, trigonometric, and Fresnel integral follow-up
+
+| Heads | Added after baseline | Still uncovered |
+|---|---|---|
+| `exponential_integral`, `logarithmic_integral` | Certified exponentially small negative-real Ei via upper gamma; large positive Ei via a bounded geometric kernel and outward exponential scaling, inherited by li; one-sided logarithmic germs at zero and one respectively; real ray limits and the right endpoint limit of li; text round trips | Uncovered large complex sectors and branch-boundary boxes; regular nonzero Taylor centers and an expansion of li at zero beyond its right limit |
+| `generalized_exponential_integral` | Integer-order Laurent and logarithmic origin germs; order keyword text round trip | Noninteger origin germs, varying-order derivative and additional symbolic reductions, and the certified upper gamma chart's remaining accuracy/domain bounds |
+| Si, Ci, Shi, Chi | Real tail enclosures, ordinary or logarithmic origin jets, signed Si/Shi real limits, Ci's distinct negative-ray limit, text round trips | General complex tail charts; symbolic connections and parity reductions; non-origin jets and direction-dependent asymptotic limits |
+| Fresnel S and C | Certified real tails, entire origin jets, signed real limits and text round trips | General complex tails and nonzero Taylor jets; symbolic parity and error-function connections |
+
+The oscillatory tails bound the remainder independently by integration by
+parts rather than assuming the asymptotic series converges. Real Ei tails
+use a geometric remainder and an independent bound for the remote
+contribution. Stored high-precision references check oscillatory phases,
+large and exponentially small real values, and the upper value on the
+negative axis. The Taylor jets cross-check the independently normalized
+primitive moments.
