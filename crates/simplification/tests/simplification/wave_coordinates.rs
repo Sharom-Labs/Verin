@@ -145,3 +145,42 @@ fn a_shared_reciprocal_can_cancel_before_local_angle_rewrites() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: exact checked cancellation of a shifted half-angle rational expression"]
+fn a_shifted_half_angle_residual_keeps_the_poles_of_both_coordinates() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes")]);
+        let source = parse(
+            ctx,
+            "-1/(2+cos(x+pi/3)+sin(x)) + (4/3)*             (1+(2/3-sqrt(3)/3+tan(x/2))^2/(8/9+4*sqrt(3)/9))^(-1)*             (8/9+4*sqrt(3)/9)^(-1)*(1/2+tan(x/2)^2/2)",
+        );
+        let zero = parse(ctx, "0");
+        for strategy in [SimplifyStrategy::Passes, SimplifyStrategy::Search] {
+            let output = ctx.simplify(
+                source,
+                SimplifyOptions {
+                    strategy,
+                    checked: true,
+                    ..Default::default()
+                },
+            )?;
+            assert!(verin_checking::exact_simplification(ctx, source, output)?);
+            assert_eq!(
+                ctx.substitute_exact(output, &[(parse(ctx, "x"), zero)], Default::default())?,
+                zero
+            );
+            assert!(
+                matches!(ctx.substitute_exact(output, &[(parse(ctx, "x"), parse(ctx, "pi"))], Default::default()),
+                Err(error) if matches!(error.kind, verin::ErrorKind::Undefined { .. }))
+            );
+            assert!(
+                matches!(ctx.view(output)?, verin::NodeView::Guarded { value, .. } if value == zero),
+                "{}",
+                text(ctx, output)
+            );
+        }
+        assert!(!verin_checking::exact_simplification(ctx, source, zero)?);
+        Ok(())
+    });
+}
