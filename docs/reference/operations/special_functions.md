@@ -4,6 +4,66 @@
 
 [All areas](index.md) · Implemented by `verin-elementary-functions`.
 
+## `jacobi_sn`
+
+The Jacobi elliptic sine.
+
+- Python: `special.jacobi_sn(…)`
+- Rust: `ctx.jacobi_sn(…)`
+- C: `verin_jacobi_sn(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `parameter` | `optional[expression]` | Absent | The parameter m. Supply exactly one of parameter and modulus. |
+| `modulus` | `optional[expression]` | Absent | The modulus k, using parameter k². Supply exactly one of parameter and modulus. |
+
+## `jacobi_cn`
+
+The Jacobi elliptic cosine.
+
+- Python: `special.jacobi_cn(…)`
+- Rust: `ctx.jacobi_cn(…)`
+- C: `verin_jacobi_cn(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `parameter` | `optional[expression]` | Absent | The parameter m. Supply exactly one of parameter and modulus. |
+| `modulus` | `optional[expression]` | Absent | The modulus k, using parameter k². Supply exactly one of parameter and modulus. |
+
+## `jacobi_dn`
+
+The Jacobi elliptic delta amplitude.
+
+- Python: `special.jacobi_dn(…)`
+- Rust: `ctx.jacobi_dn(…)`
+- C: `verin_jacobi_dn(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `parameter` | `optional[expression]` | Absent | The parameter m. Supply exactly one of parameter and modulus. |
+| `modulus` | `optional[expression]` | Absent | The modulus k, using parameter k². Supply exactly one of parameter and modulus. |
+
+## `jacobi_amplitude`
+
+The unwrapped real Jacobi amplitude.
+
+- Python: `special.jacobi_amplitude(…)`
+- Rust: `ctx.jacobi_amplitude(…)`
+- C: `verin_jacobi_amplitude(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `parameter` | `optional[expression]` | Absent | The parameter m. Supply exactly one of parameter and modulus. |
+| `modulus` | `optional[expression]` | Absent | The modulus k, using parameter k². Supply exactly one of parameter and modulus. |
+
 ## `hankel_first_kind`
 
 The principal Hankel function of the first kind.

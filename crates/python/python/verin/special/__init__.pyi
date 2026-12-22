@@ -5,6 +5,18 @@ from verin._verin import _ExactOperand
 from verin import Expression
 
 
+def jacobi_sn(x: _ExactOperand, *, parameter: _ExactOperand | None = None, modulus: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+
+
+def jacobi_cn(x: _ExactOperand, *, parameter: _ExactOperand | None = None, modulus: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+
+
+def jacobi_dn(x: _ExactOperand, *, parameter: _ExactOperand | None = None, modulus: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+
+
+def jacobi_amplitude(x: _ExactOperand, *, parameter: _ExactOperand | None = None, modulus: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+
+
 def hankel_first_kind(x: _ExactOperand, *, order: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
 
 

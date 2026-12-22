@@ -50,7 +50,12 @@ pub fn output(operations: &[&Operation]) -> OutputFile {
     .unwrap();
     for operation in special {
         assert!(matches!(operation.style, CallStyle::MathFunction));
-        if operation.name.starts_with("elliptic_integral_") {
+        if operation.name.starts_with("elliptic_integral_")
+            || matches!(
+                operation.name,
+                "jacobi_sn" | "jacobi_cn" | "jacobi_dn" | "jacobi_amplitude"
+            )
+        {
             writeln!(
                 contents,
                 "    StaticNotation::new({0:?}, {1}, |ctx, args| super::elliptic_notation::operation(ctx, {0:?}, args), super::special_metadata::metadata).with_variable_arity(),",

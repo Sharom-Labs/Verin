@@ -6,6 +6,42 @@ use crate::support::with_ctx;
 
 #[test]
 #[rustfmt::skip]
+fn jacobi_sn_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.jacobi_sn(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn jacobi_cn_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.jacobi_cn(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn jacobi_dn_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.jacobi_dn(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn jacobi_amplitude_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.jacobi_amplitude(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn hankel_first_kind_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.hankel_first_kind(

@@ -110,6 +110,8 @@ const ELLIPTIC: &[Parameter] = &[
     ),
 ];
 
+const JACOBI_ELLIPTIC: &[Parameter] = &[BESSEL[0], ELLIPTIC[1], ELLIPTIC[2]];
+
 const ELLIPTIC_THIRD: &[Parameter] = &[
     ELLIPTIC[0],
     Parameter::required_keyword(
@@ -159,6 +161,18 @@ const fn parameterized(
 }
 
 pub const OPERATIONS: &[Operation] = &[
+    parameterized("jacobi_sn", JACOBI_ELLIPTIC, "The Jacobi elliptic sine."),
+    parameterized("jacobi_cn", JACOBI_ELLIPTIC, "The Jacobi elliptic cosine."),
+    parameterized(
+        "jacobi_dn",
+        JACOBI_ELLIPTIC,
+        "The Jacobi elliptic delta amplitude.",
+    ),
+    parameterized(
+        "jacobi_amplitude",
+        JACOBI_ELLIPTIC,
+        "The unwrapped real Jacobi amplitude.",
+    ),
     parameterized(
         "hankel_first_kind",
         BESSEL,

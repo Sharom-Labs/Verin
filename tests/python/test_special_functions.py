@@ -22,6 +22,7 @@ def test_special_functions_use_only_the_approved_full_word_names():
         "beta_function", "beta_incomplete", "beta_incomplete_regularized",
         "polylog", "zeta_function",
         "hypergeometric", "appell_f1",
+        "jacobi_sn", "jacobi_cn", "jacobi_dn", "jacobi_amplitude",
         "elliptic_integral_first_kind", "elliptic_integral_second_kind", "elliptic_integral_third_kind",
     }
     assert set(special.__all__) == names

@@ -16,6 +16,54 @@ if TYPE_CHECKING:
     from verin import Expression
 
 
+def jacobi_sn(x: _ExactOperand, *, parameter: _ExactOperand | None = None, modulus: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The Jacobi elliptic sine.
+
+    Args:
+        x: A real or complex scalar argument.
+        parameter: The parameter m. Supply exactly one of parameter and modulus.
+        modulus: The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("jacobi_sn", x, parameter, modulus, budget=budget)
+
+
+def jacobi_cn(x: _ExactOperand, *, parameter: _ExactOperand | None = None, modulus: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The Jacobi elliptic cosine.
+
+    Args:
+        x: A real or complex scalar argument.
+        parameter: The parameter m. Supply exactly one of parameter and modulus.
+        modulus: The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("jacobi_cn", x, parameter, modulus, budget=budget)
+
+
+def jacobi_dn(x: _ExactOperand, *, parameter: _ExactOperand | None = None, modulus: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The Jacobi elliptic delta amplitude.
+
+    Args:
+        x: A real or complex scalar argument.
+        parameter: The parameter m. Supply exactly one of parameter and modulus.
+        modulus: The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("jacobi_dn", x, parameter, modulus, budget=budget)
+
+
+def jacobi_amplitude(x: _ExactOperand, *, parameter: _ExactOperand | None = None, modulus: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The unwrapped real Jacobi amplitude.
+
+    Args:
+        x: A real or complex scalar argument.
+        parameter: The parameter m. Supply exactly one of parameter and modulus.
+        modulus: The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("jacobi_amplitude", x, parameter, modulus, budget=budget)
+
+
 def hankel_first_kind(x: _ExactOperand, *, order: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
     """The principal Hankel function of the first kind.
 
@@ -417,4 +465,4 @@ def zeta_function(s: _ExactOperand, *, a: _ExactOperand | None = None, budget: t
     """
     return _verin.call("zeta_function", s, a, budget=budget)
 
-__all__ = ["hankel_first_kind", "hankel_second_kind", "spherical_bessel_first_kind", "spherical_bessel_second_kind", "airy_ai", "airy_bi", "bessel_first_kind", "bessel_second_kind", "modified_bessel_first_kind", "modified_bessel_second_kind", "beta_function", "beta_incomplete", "beta_incomplete_regularized", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"]
+__all__ = ["jacobi_sn", "jacobi_cn", "jacobi_dn", "jacobi_amplitude", "hankel_first_kind", "hankel_second_kind", "spherical_bessel_first_kind", "spherical_bessel_second_kind", "airy_ai", "airy_bi", "bessel_first_kind", "bessel_second_kind", "modified_bessel_first_kind", "modified_bessel_second_kind", "beta_function", "beta_incomplete", "beta_incomplete_regularized", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"]

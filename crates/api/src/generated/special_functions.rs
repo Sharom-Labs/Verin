@@ -7,13 +7,17 @@ use verin_kernel::{Ctx, Error, Expr, Value};
 use crate::{CallBudget, OperationCache, TypedCall, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["hankel_first_kind", "hankel_second_kind", "spherical_bessel_first_kind", "spherical_bessel_second_kind", "airy_ai", "airy_bi", "bessel_first_kind", "bessel_second_kind", "modified_bessel_first_kind", "modified_bessel_second_kind", "beta_function", "beta_incomplete", "beta_incomplete_regularized", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["jacobi_sn", "jacobi_cn", "jacobi_dn", "jacobi_amplitude", "hankel_first_kind", "hankel_second_kind", "spherical_bessel_first_kind", "spherical_bessel_second_kind", "airy_ai", "airy_bi", "bessel_first_kind", "bessel_second_kind", "modified_bessel_first_kind", "modified_bessel_second_kind", "beta_function", "beta_incomplete", "beta_incomplete_regularized", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
+    crate::OperationSignature { name: "jacobi_sn", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "jacobi_cn", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "jacobi_dn", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "jacobi_amplitude", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "hankel_first_kind", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "hankel_second_kind", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "spherical_bessel_first_kind", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -52,6 +56,14 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "polylog", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "zeta_function", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
+
+static JACOBI_SN: OperationCache = OperationCache::new("jacobi_sn");
+
+static JACOBI_CN: OperationCache = OperationCache::new("jacobi_cn");
+
+static JACOBI_DN: OperationCache = OperationCache::new("jacobi_dn");
+
+static JACOBI_AMPLITUDE: OperationCache = OperationCache::new("jacobi_amplitude");
 
 static HANKEL_FIRST_KIND: OperationCache = OperationCache::new("hankel_first_kind");
 
@@ -126,6 +138,90 @@ static APPELL_F1: OperationCache = OperationCache::new("appell_f1");
 static POLYLOG: OperationCache = OperationCache::new("polylog");
 
 static ZETA_FUNCTION: OperationCache = OperationCache::new("zeta_function");
+
+/// Options for `jacobi_sn`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct JacobiSnOptions {
+    /// The parameter m. Supply exactly one of parameter and modulus.
+    pub parameter: Option<Expr>,
+    /// The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+    pub modulus: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for JacobiSnOptions {
+    fn default() -> JacobiSnOptions {
+        JacobiSnOptions {
+            parameter: None,
+            modulus: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `jacobi_cn`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct JacobiCnOptions {
+    /// The parameter m. Supply exactly one of parameter and modulus.
+    pub parameter: Option<Expr>,
+    /// The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+    pub modulus: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for JacobiCnOptions {
+    fn default() -> JacobiCnOptions {
+        JacobiCnOptions {
+            parameter: None,
+            modulus: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `jacobi_dn`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct JacobiDnOptions {
+    /// The parameter m. Supply exactly one of parameter and modulus.
+    pub parameter: Option<Expr>,
+    /// The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+    pub modulus: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for JacobiDnOptions {
+    fn default() -> JacobiDnOptions {
+        JacobiDnOptions {
+            parameter: None,
+            modulus: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `jacobi_amplitude`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct JacobiAmplitudeOptions {
+    /// The parameter m. Supply exactly one of parameter and modulus.
+    pub parameter: Option<Expr>,
+    /// The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+    pub modulus: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for JacobiAmplitudeOptions {
+    fn default() -> JacobiAmplitudeOptions {
+        JacobiAmplitudeOptions {
+            parameter: None,
+            modulus: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
 
 /// Options for `hankel_first_kind`.
 #[derive(Clone, Debug, PartialEq)]
@@ -714,6 +810,38 @@ impl Default for ZetaFunctionOptions {
 
 /// Operations owned by `verin-elementary-functions`, as methods on [`Ctx`].
 pub trait SpecialFunctionsOperations {
+    /// The Jacobi elliptic sine.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn jacobi_sn(&self, x: Expr, options: JacobiSnOptions) -> Result<Expr, Error>;
+
+    /// The Jacobi elliptic cosine.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn jacobi_cn(&self, x: Expr, options: JacobiCnOptions) -> Result<Expr, Error>;
+
+    /// The Jacobi elliptic delta amplitude.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn jacobi_dn(&self, x: Expr, options: JacobiDnOptions) -> Result<Expr, Error>;
+
+    /// The unwrapped real Jacobi amplitude.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn jacobi_amplitude(&self, x: Expr, options: JacobiAmplitudeOptions) -> Result<Expr, Error>;
+
     /// The principal Hankel function of the first kind.
     ///
     /// - `x`: A real or complex scalar argument.
@@ -1032,6 +1160,46 @@ pub trait SpecialFunctionsOperations {
 }
 
 macro_rules! methods { () => {
+    fn jacobi_sn(&self, x: Expr, options: JacobiSnOptions) -> Result<Expr, Error> {
+        let JacobiSnOptions { parameter, modulus, budget } = options;
+        let result = self.typed_call(&JACOBI_SN, &[
+            Value::Expr(x),
+            match parameter { Some(value) => Value::Expr(value), None => Value::Nothing },
+            match modulus { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("jacobi_sn", result)
+    }
+
+    fn jacobi_cn(&self, x: Expr, options: JacobiCnOptions) -> Result<Expr, Error> {
+        let JacobiCnOptions { parameter, modulus, budget } = options;
+        let result = self.typed_call(&JACOBI_CN, &[
+            Value::Expr(x),
+            match parameter { Some(value) => Value::Expr(value), None => Value::Nothing },
+            match modulus { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("jacobi_cn", result)
+    }
+
+    fn jacobi_dn(&self, x: Expr, options: JacobiDnOptions) -> Result<Expr, Error> {
+        let JacobiDnOptions { parameter, modulus, budget } = options;
+        let result = self.typed_call(&JACOBI_DN, &[
+            Value::Expr(x),
+            match parameter { Some(value) => Value::Expr(value), None => Value::Nothing },
+            match modulus { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("jacobi_dn", result)
+    }
+
+    fn jacobi_amplitude(&self, x: Expr, options: JacobiAmplitudeOptions) -> Result<Expr, Error> {
+        let JacobiAmplitudeOptions { parameter, modulus, budget } = options;
+        let result = self.typed_call(&JACOBI_AMPLITUDE, &[
+            Value::Expr(x),
+            match parameter { Some(value) => Value::Expr(value), None => Value::Nothing },
+            match modulus { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("jacobi_amplitude", result)
+    }
+
     fn hankel_first_kind(&self, x: Expr, order: Expr, options: HankelFirstKindOptions) -> Result<Expr, Error> {
         let HankelFirstKindOptions { budget } = options;
         let result = self.typed_call(&HANKEL_FIRST_KIND, &[

@@ -17,6 +17,7 @@ mod elliptic;
 mod error_functions;
 mod euler_maclaurin;
 mod hypergeometric;
+mod jacobi;
 
 mod exponential;
 mod fast_atan;
@@ -77,6 +78,7 @@ pub(crate) use elliptic::{
     elliptic_integral_first_kind, elliptic_integral_second_kind, elliptic_integral_third_kind,
 };
 pub(crate) use hypergeometric::{appell_f1, hypergeometric};
+pub(crate) use jacobi::{jacobi_amplitude, jacobi_cn, jacobi_dn, jacobi_sn};
 
 pub(crate) use error_functions::{
     complementary_error_function, error_function, imaginary_error_function,

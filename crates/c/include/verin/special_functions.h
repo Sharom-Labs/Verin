@@ -11,6 +11,70 @@ extern "C" {
 #endif
 
 /*
+ * jacobi_sn: The Jacobi elliptic sine.
+ *   x (expression): A real or complex scalar argument.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_jacobi_sn_options {
+    size_t size; /* sizeof(verin_jacobi_sn_options), set by verin_jacobi_sn_options_init */
+    verin_expression parameter; /* The parameter m. Supply exactly one of parameter and modulus. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    verin_expression modulus; /* The modulus k, using parameter k². Supply exactly one of parameter and modulus. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_jacobi_sn_options;
+void verin_jacobi_sn_options_init(verin_jacobi_sn_options* options);
+verin_status verin_jacobi_sn(verin_context* ctx, verin_expression x, const verin_jacobi_sn_options* options, verin_expression* result);
+
+/*
+ * jacobi_cn: The Jacobi elliptic cosine.
+ *   x (expression): A real or complex scalar argument.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_jacobi_cn_options {
+    size_t size; /* sizeof(verin_jacobi_cn_options), set by verin_jacobi_cn_options_init */
+    verin_expression parameter; /* The parameter m. Supply exactly one of parameter and modulus. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    verin_expression modulus; /* The modulus k, using parameter k². Supply exactly one of parameter and modulus. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_jacobi_cn_options;
+void verin_jacobi_cn_options_init(verin_jacobi_cn_options* options);
+verin_status verin_jacobi_cn(verin_context* ctx, verin_expression x, const verin_jacobi_cn_options* options, verin_expression* result);
+
+/*
+ * jacobi_dn: The Jacobi elliptic delta amplitude.
+ *   x (expression): A real or complex scalar argument.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_jacobi_dn_options {
+    size_t size; /* sizeof(verin_jacobi_dn_options), set by verin_jacobi_dn_options_init */
+    verin_expression parameter; /* The parameter m. Supply exactly one of parameter and modulus. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    verin_expression modulus; /* The modulus k, using parameter k². Supply exactly one of parameter and modulus. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_jacobi_dn_options;
+void verin_jacobi_dn_options_init(verin_jacobi_dn_options* options);
+verin_status verin_jacobi_dn(verin_context* ctx, verin_expression x, const verin_jacobi_dn_options* options, verin_expression* result);
+
+/*
+ * jacobi_amplitude: The unwrapped real Jacobi amplitude.
+ *   x (expression): A real or complex scalar argument.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_jacobi_amplitude_options {
+    size_t size; /* sizeof(verin_jacobi_amplitude_options), set by verin_jacobi_amplitude_options_init */
+    verin_expression parameter; /* The parameter m. Supply exactly one of parameter and modulus. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    verin_expression modulus; /* The modulus k, using parameter k². Supply exactly one of parameter and modulus. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_jacobi_amplitude_options;
+void verin_jacobi_amplitude_options_init(verin_jacobi_amplitude_options* options);
+verin_status verin_jacobi_amplitude(verin_context* ctx, verin_expression x, const verin_jacobi_amplitude_options* options, verin_expression* result);
+
+/*
  * hankel_first_kind: The principal Hankel function of the first kind.
  *   x (expression): A real or complex scalar argument.
  *   order (expression): The order of the Bessel function.

@@ -5,6 +5,10 @@ import verin as v
 
 
 @pytest.mark.parametrize("owner, member, mode", [
+    ("verin.special", "jacobi_sn", "call"),
+    ("verin.special", "jacobi_cn", "call"),
+    ("verin.special", "jacobi_dn", "call"),
+    ("verin.special", "jacobi_amplitude", "call"),
     ("verin.special", "hankel_first_kind", "call"),
     ("verin.special", "hankel_second_kind", "call"),
     ("verin.special", "spherical_bessel_first_kind", "call"),
@@ -45,6 +49,22 @@ import verin as v
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
+
+
+def test_call_jacobi_sn():
+    v.special.jacobi_sn(v.Expression.parse("1/2"))
+
+
+def test_call_jacobi_cn():
+    v.special.jacobi_cn(v.Expression.parse("1/2"))
+
+
+def test_call_jacobi_dn():
+    v.special.jacobi_dn(v.Expression.parse("1/2"))
+
+
+def test_call_jacobi_amplitude():
+    v.special.jacobi_amplitude(v.Expression.parse("1/2"))
 
 
 def test_call_hankel_first_kind():

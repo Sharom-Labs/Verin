@@ -119,6 +119,13 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
             elliptic_integral_third_kind,
             Some(crate::elliptic_notation::construct_third)
         ),
+        "jacobi_sn" => entry!(jacobi_sn, Some(crate::elliptic_notation::construct_jacobi)),
+        "jacobi_cn" => entry!(jacobi_cn, Some(crate::elliptic_notation::construct_jacobi)),
+        "jacobi_dn" => entry!(jacobi_dn, Some(crate::elliptic_notation::construct_jacobi)),
+        "jacobi_amplitude" => entry!(
+            jacobi_amplitude,
+            Some(crate::elliptic_notation::construct_jacobi)
+        ),
         "polylog" => entry!(polylog, None),
         "zeta_function" => entry!(zeta_function, Some(crate::zeta_notation::construct)),
         "sine_integral" => entire!(

@@ -63,6 +63,7 @@ import all Verin.Rules.Infinities
 import all Verin.Rules.Integration
 import all Verin.Rules.InverseDerivatives
 import all Verin.Rules.InverseTrigonometric
+import all Verin.Rules.JacobiElliptic
 import all Verin.Rules.LimitLeading
 import all Verin.Rules.LimitOscillation
 import all Verin.Rules.Limits

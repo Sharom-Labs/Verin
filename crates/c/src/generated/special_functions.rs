@@ -18,6 +18,42 @@ use crate::{calls, raw};
 /// The operations' descriptions, for `verin_operation_call` and `verin_declared_operation_*`.
 pub(crate) const OPERATIONS: &[OperationInfo] = &[
     OperationInfo {
+        name: c"jacobi_sn",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"parameter", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"modulus", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"jacobi_cn",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"parameter", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"modulus", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"jacobi_dn",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"parameter", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"modulus", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"jacobi_amplitude",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"parameter", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"modulus", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"hankel_first_kind",
         parameters: &[
             ParameterInfo { name: c"x", kind: c"expression", default: None },
@@ -309,6 +345,290 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
 ];
+
+/// Options for `jacobi_sn`. Start from `verin_jacobi_sn_options_init`.
+#[repr(C)]
+pub struct verin_jacobi_sn_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The parameter m. Supply exactly one of parameter and modulus.
+    pub parameter: u64,
+    /// The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+    pub modulus: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_jacobi_sn_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_jacobi_sn_options_init(options: *mut verin_jacobi_sn_options) {
+    let defaults = verin_jacobi_sn_options {
+        size: size_of::<verin_jacobi_sn_options>(),
+        parameter: 0,
+        modulus: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_jacobi_sn_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_jacobi_sn_options` of at least its `size` bytes.
+unsafe fn jacobi_sn_options(ctx: &Ctx<'_>, options: *const verin_jacobi_sn_options) -> Result<JacobiSnOptions, Error> {
+    let mut chosen = JacobiSnOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_jacobi_sn_options, parameter)) { chosen.parameter = optional_expression(bits); }
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_jacobi_sn_options, modulus)) { chosen.modulus = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_jacobi_sn_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The Jacobi elliptic sine.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_jacobi_sn(
+    ctx: *const Context,
+    x: u64,
+    options: *const verin_jacobi_sn_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let options = jacobi_sn_options(ctx, options)?;
+            ctx.jacobi_sn(x, options)
+        })
+    }
+}
+
+/// Options for `jacobi_cn`. Start from `verin_jacobi_cn_options_init`.
+#[repr(C)]
+pub struct verin_jacobi_cn_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The parameter m. Supply exactly one of parameter and modulus.
+    pub parameter: u64,
+    /// The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+    pub modulus: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_jacobi_cn_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_jacobi_cn_options_init(options: *mut verin_jacobi_cn_options) {
+    let defaults = verin_jacobi_cn_options {
+        size: size_of::<verin_jacobi_cn_options>(),
+        parameter: 0,
+        modulus: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_jacobi_cn_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_jacobi_cn_options` of at least its `size` bytes.
+unsafe fn jacobi_cn_options(ctx: &Ctx<'_>, options: *const verin_jacobi_cn_options) -> Result<JacobiCnOptions, Error> {
+    let mut chosen = JacobiCnOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_jacobi_cn_options, parameter)) { chosen.parameter = optional_expression(bits); }
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_jacobi_cn_options, modulus)) { chosen.modulus = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_jacobi_cn_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The Jacobi elliptic cosine.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_jacobi_cn(
+    ctx: *const Context,
+    x: u64,
+    options: *const verin_jacobi_cn_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let options = jacobi_cn_options(ctx, options)?;
+            ctx.jacobi_cn(x, options)
+        })
+    }
+}
+
+/// Options for `jacobi_dn`. Start from `verin_jacobi_dn_options_init`.
+#[repr(C)]
+pub struct verin_jacobi_dn_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The parameter m. Supply exactly one of parameter and modulus.
+    pub parameter: u64,
+    /// The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+    pub modulus: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_jacobi_dn_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_jacobi_dn_options_init(options: *mut verin_jacobi_dn_options) {
+    let defaults = verin_jacobi_dn_options {
+        size: size_of::<verin_jacobi_dn_options>(),
+        parameter: 0,
+        modulus: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_jacobi_dn_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_jacobi_dn_options` of at least its `size` bytes.
+unsafe fn jacobi_dn_options(ctx: &Ctx<'_>, options: *const verin_jacobi_dn_options) -> Result<JacobiDnOptions, Error> {
+    let mut chosen = JacobiDnOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_jacobi_dn_options, parameter)) { chosen.parameter = optional_expression(bits); }
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_jacobi_dn_options, modulus)) { chosen.modulus = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_jacobi_dn_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The Jacobi elliptic delta amplitude.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_jacobi_dn(
+    ctx: *const Context,
+    x: u64,
+    options: *const verin_jacobi_dn_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let options = jacobi_dn_options(ctx, options)?;
+            ctx.jacobi_dn(x, options)
+        })
+    }
+}
+
+/// Options for `jacobi_amplitude`. Start from `verin_jacobi_amplitude_options_init`.
+#[repr(C)]
+pub struct verin_jacobi_amplitude_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The parameter m. Supply exactly one of parameter and modulus.
+    pub parameter: u64,
+    /// The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+    pub modulus: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_jacobi_amplitude_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_jacobi_amplitude_options_init(options: *mut verin_jacobi_amplitude_options) {
+    let defaults = verin_jacobi_amplitude_options {
+        size: size_of::<verin_jacobi_amplitude_options>(),
+        parameter: 0,
+        modulus: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_jacobi_amplitude_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_jacobi_amplitude_options` of at least its `size` bytes.
+unsafe fn jacobi_amplitude_options(ctx: &Ctx<'_>, options: *const verin_jacobi_amplitude_options) -> Result<JacobiAmplitudeOptions, Error> {
+    let mut chosen = JacobiAmplitudeOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_jacobi_amplitude_options, parameter)) { chosen.parameter = optional_expression(bits); }
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_jacobi_amplitude_options, modulus)) { chosen.modulus = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_jacobi_amplitude_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The unwrapped real Jacobi amplitude.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_jacobi_amplitude(
+    ctx: *const Context,
+    x: u64,
+    options: *const verin_jacobi_amplitude_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let options = jacobi_amplitude_options(ctx, options)?;
+            ctx.jacobi_amplitude(x, options)
+        })
+    }
+}
 
 /// Options for `hankel_first_kind`. Start from `verin_hankel_first_kind_options_init`.
 #[repr(C)]

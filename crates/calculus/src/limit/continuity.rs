@@ -164,6 +164,10 @@ impl Walk<'_, '_> {
                     | Named::LogarithmicIntegral
                     | Named::CosineIntegral
                     | Named::HyperbolicCosineIntegral
+                    | Named::JacobiSn
+                    | Named::JacobiCn
+                    | Named::JacobiDn
+                    | Named::JacobiAmplitude
                     | Named::EllipticFirst
                     | Named::EllipticSecond
                     | Named::EllipticThird
