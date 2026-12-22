@@ -21,7 +21,7 @@ fn branch(ctx: &Ctx<'_>, k: Expr) -> Result<Option<i64>, Error> {
     })
 }
 
-pub(super) fn conditions(
+pub(crate) fn conditions(
     ctx: &Ctx<'_>,
     f: Named,
     args: &[Expr],
@@ -67,20 +67,41 @@ impl Differentiator<'_, '_> {
         let minus = ctx.integer(Integer::from_i64(-1))?;
         let mut guards = Vec::new();
         conditions(ctx, f, args, &mut guards)?;
-        let slope = if f == Named::Lerch {
+        if f == Named::Lerch {
             let [s, a] = [args[1], args[2]];
-            if self.mentions(s)? || self.mentions(a)? {
-                return Err(varying(
-                    "expression",
-                    "the Lerch argument derivative requires fixed s and a",
-                ));
+            let [dz, ds, da] = [self.argument(z)?, self.argument(s)?, self.argument(a)?];
+            let mut terms = Vec::with_capacity(3);
+            if dz != self.zero {
+                let shifted_a = ctx.add(a, self.one)?;
+                let left = f.call(ctx, &[z, ctx.add(s, minus)?, shifted_a])?;
+                let right = self.multiply(&[minus, a, f.call(ctx, &[z, s, shifted_a])?])?;
+                self.cite("Verin.Rules.derivativeLerchTranscendent");
+                terms.push(ctx.multiply(ctx.add(left, right)?, dz)?);
             }
-            let shifted_a = ctx.add(a, self.one)?;
-            let left = f.call(ctx, &[z, ctx.add(s, minus)?, shifted_a])?;
-            let right = self.multiply(&[minus, a, f.call(ctx, &[z, s, shifted_a])?])?;
-            self.cite("Verin.Rules.derivativeLerchTranscendent");
-            ctx.add(left, right)?
-        } else {
+            if ds != self.zero {
+                let head = ctx
+                    .registry()
+                    .function("lerch_transcendent")
+                    .ok_or_else(|| {
+                        Error::new(ErrorKind::Internal, "lerch_transcendent is not registered")
+                    })?;
+                let partial = verin_sets::derivative_of::build(ctx, ctx.function_value(head)?, 2)?;
+                terms.push(ctx.multiply(ctx.apply(partial, args)?, ds)?);
+            }
+            if da != self.zero {
+                // In the convergent chart the derivative is termwise:
+                // ∂a (a+n)^(-s) = -s (a+n)^(-s-1).
+                terms.push(self.multiply(&[
+                    minus,
+                    s,
+                    f.call(ctx, &[z, ctx.add(s, self.one)?, a])?,
+                    da,
+                ])?);
+            }
+            self.definedness.add_conditions(&guards);
+            return ctx.construct_builtin(B::Add, &terms);
+        }
+        let slope = {
             let k = args[1];
             let Some(real_branch @ (-1 | 0)) = branch(ctx, k)? else {
                 return Err(varying(

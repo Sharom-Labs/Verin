@@ -31,6 +31,7 @@ mod gamma;
 mod general;
 mod infinite;
 mod jacobi;
+mod lambert;
 pub(crate) mod leading;
 pub(crate) mod node;
 pub(crate) mod operations;

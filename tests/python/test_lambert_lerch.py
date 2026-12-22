@@ -2,7 +2,7 @@
 
 import pytest
 
-from verin import I, InvalidArgument, PrecisionNotReached, Rational, Reals, Symbol, exact, exp, lambert_w, special
+from verin import I, PrecisionNotReached, Rational, Reals, Symbol, exact, exp, lambert_w, special
 
 
 @pytest.mark.parametrize("w,k", [(2, 0), (-2, -1)])
@@ -46,12 +46,66 @@ def test_lerch_argument_derivative_at_zero_is_the_linear_coefficient():
 
 
 def test_lerch_derivative_does_not_drop_a_varying_parameter():
-    x = Symbol("lerch_x", domain=Reals)
-    with pytest.raises(InvalidArgument):
-        special.lerch_transcendent(x, s=x, a=2).derivative(x)
+    x = Symbol("lerch_varying_s_x")
+    q = Rational(1, 4)
+    direct = special.lerch_transcendent(q, s=x, a=2).derivative(x)
+    chained = special.lerch_transcendent(q, s=2*x, a=2).derivative(x)
+    assert chained.substitute({x: 1}) == 2*direct.substitute({x: 2})
 
 
 def test_lerch_accepts_complex_shifts_in_the_right_half_plane():
     value = special.lerch_transcendent(0, s=1, a=1+I).numeric(bits=12).enclosure
     assert Rational(1, 2).element_of(value.real).always()
     assert Rational(-1, 2).element_of(value.imaginary).always()
+
+
+
+def test_lambert_principal_origin_jet_is_the_local_inverse():
+    x = Symbol("lambert_origin_jet_x")
+    germ = lambert_w(x).series_expansion(x, up_to=3)
+    assert germ.coefficient_of(power=x**3) == Rational(3, 2)
+
+
+@pytest.mark.parametrize("branch, sign", [(0, 1), (-1, -1)])
+def test_lambert_branches_split_as_opposite_square_roots(branch, sign):
+    from verin import E
+
+    t = Symbol("lambert_branch_point_t")
+    z = (t**2/2 - 1) / E
+    germ = lambert_w(z, branch=branch).series_expansion(t, up_to=1, side="right")
+    assert germ.coefficient_of(power=t) == Rational(sign, 1)
+
+
+def test_lerch_origin_jet_includes_the_initial_term():
+    x = Symbol("lerch_initial_jet_x")
+    germ = special.lerch_transcendent(x, s=3, a=2).series_expansion(x, up_to=2)
+    assert germ.coefficient_of(power=x**0) == Rational(1, 8)
+    assert germ.coefficient_of(power=x**2) == Rational(1, 64)
+
+
+def test_lerch_shift_derivative_at_origin_has_exact_slope():
+    a = Symbol("lerch_shift_derivative_a")
+    slope = special.lerch_transcendent(0, s=2, a=a).derivative(a)
+    result = slope.substitute({a: 2}).numeric(bits=14).enclosure
+    assert Rational(-1, 4).element_of(result).always()
+
+
+def test_lambert_principal_grows_without_bound_on_the_positive_ray():
+    from verin import infinity
+
+    x = Symbol("lambert_tail_limit_x", domain=Reals)
+    assert lambert_w(2*x).limit(x, to=infinity) == infinity
+
+
+def test_lambert_real_lower_branch_is_continuous_inside_its_interval():
+    x = Symbol("lambert_lower_limit_x", domain=Reals)
+    q = Rational(-1, 4)
+    value = lambert_w(x, branch=-1)
+    assert value.limit(x, to=q) == lambert_w(q, branch=-1)
+
+
+def test_lerch_is_continuous_in_the_disk_at_a_positive_shift():
+    x = Symbol("lerch_regular_limit_x")
+    q = Rational(1, 4)
+    value = special.lerch_transcendent(x, s=2, a=2)
+    assert value.limit(x, to=q) == special.lerch_transcendent(q, s=2, a=2)

@@ -173,6 +173,10 @@ impl Walk<'_, '_> {
                         }
                     }
                     Named::Polylog => Ok(false),
+                    Named::LambertW if let [z, k] = arguments[..] => self.lambert_regular(z, k),
+                    Named::LambertW => Ok(false),
+                    Named::Lerch if arguments.len() == 3 => self.lerch_regular(&arguments),
+                    Named::Lerch => Ok(false),
                     Named::HankelFirst
                     | Named::HankelSecond
                     | Named::SphericalJ
@@ -189,8 +193,6 @@ impl Walk<'_, '_> {
                     | Named::LogarithmicIntegral
                     | Named::CosineIntegral
                     | Named::HyperbolicCosineIntegral
-                    | Named::LambertW
-                    | Named::Lerch
                     | Named::JacobiSn
                     | Named::JacobiCn
                     | Named::JacobiDn
@@ -278,6 +280,72 @@ impl Walk<'_, '_> {
         }
         let mut guards = Vec::new();
         crate::derivative::complete_gamma::conditions(self.ctx, named, &[z], &mut guards)?;
+        for guard in guards {
+            if !self.require(guard)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// Continuity of the two real inverses on their open intervals.
+    fn lambert_regular(&mut self, z: Expr, k: Expr) -> Result<bool, Error> {
+        let ctx = self.ctx;
+        let NodeView::Integer(k) = ctx.view(k)? else {
+            return Ok(false);
+        };
+        let Some(k @ (-1 | 0)) = k.to_i64() else {
+            return Ok(false);
+        };
+        if !self.real_variable || !super::outcome::is_real(ctx, z)? {
+            return Ok(false);
+        }
+        let zero = ctx.integer(Integer::ZERO)?;
+        let minus = ctx.integer(Integer::from_i64(-1))?;
+        let euler = ctx
+            .registry()
+            .function("E")
+            .expect("registered Euler constant");
+        let boundary = ctx.multiply(minus, ctx.power(ctx.construct(euler, &[])?, minus)?)?;
+        let delta = ctx.add(z, ctx.multiply(minus, boundary)?)?;
+        let sign = match super::outcome::attempt(super::enclosure::enclosed_sign(ctx, delta)) {
+            Ok(Some(sign)) => sign,
+            Err(super::outcome::Stop::Error(error)) => return Err(error),
+            _ => None,
+        };
+        if let Some(sign) = sign {
+            if sign < 1 {
+                return Ok(false);
+            }
+        } else if !self.require(ctx.construct_builtin(BuiltinFunction::Less, &[boundary, z])?)? {
+            return Ok(false);
+        }
+        if k == 0 {
+            return Ok(true);
+        }
+        match ctx.view(z)? {
+            NodeView::Integer(n) => Ok(n.is_negative()),
+            NodeView::Rational(q) => Ok(q.signum() < 0),
+            _ => self.require(ctx.construct_builtin(BuiltinFunction::Less, &[z, zero])?),
+        }
+    }
+
+    fn lerch_regular(&mut self, arguments: &[Expr]) -> Result<bool, Error> {
+        let mut evaluated = Vec::with_capacity(arguments.len());
+        for &argument in arguments {
+            match super::outcome::attempt(self.at_point(argument)) {
+                Ok(Some(value)) => evaluated.push(value),
+                Err(super::outcome::Stop::Error(error)) => return Err(error),
+                _ => return Ok(false),
+            }
+        }
+        let mut guards = Vec::new();
+        crate::derivative::lambert_lerch::conditions(
+            self.ctx,
+            Named::Lerch,
+            &evaluated,
+            &mut guards,
+        )?;
         for guard in guards {
             if !self.require(guard)? {
                 return Ok(false);
