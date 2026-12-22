@@ -469,14 +469,14 @@ fn solve(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         (SVD, &[u, s, v]) => {
             // Solving with U checks that b is in its range even for reduced
             // tall SVD. With thin V, keep the free directions in ker(Vᴴ).
-            let (u_rows, u_width) = crate::matrix::explicit_rows(ctx, "decomposition.solve", u)?;
-            let y = if u_rows.len() == u_width {
+            let u_rows = crate::matrix::explicit_rows(ctx, "decomposition.solve", u)?;
+            let y = if u_rows.len() == u_rows.columns {
                 multiply(adjoint(ctx, u)?, *b)?
             } else {
                 solve(u, *b)?
             };
-            let (v_rows, v_width) = crate::matrix::explicit_rows(ctx, "decomposition.solve", v)?;
-            if v_rows.len() == v_width {
+            let v_rows = crate::matrix::explicit_rows(ctx, "decomposition.solve", v)?;
+            if v_rows.len() == v_rows.columns {
                 multiply(v, solve(s, y)?)?
             } else {
                 solve(multiply(s, adjoint(ctx, v)?)?, y)?

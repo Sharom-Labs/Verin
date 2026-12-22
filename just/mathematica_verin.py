@@ -20,6 +20,7 @@ NAMES = {
     "log": "Log", "exp": "Exp", "sin": "Sin", "cos": "Cos", "tan": "Tan",
     "arcsin": "ArcSin", "arccos": "ArcCos", "arctan": "ArcTan", "sinh": "Sinh", "sec": "Sec", "csc": "Csc", "cot": "Cot",
     "cosh": "Cosh", "tanh": "Tanh", "sqrt": "Sqrt", "abs": "Abs", "sign": "Sign",
+    "conjugate": "Conjugate", "real_part": "Re", "imaginary_part": "Im",
     "gamma": "Gamma", "factorial": "Factorial", "error_function": "Erf",
     "bessel_j": "BesselJ", "haversine": "Haversine", "versine": "verinVersine",
     "Rational": "Rational", "Matrix": "Identity", "matrix": "List", "Tuple": "List", "FiniteSet": "List",

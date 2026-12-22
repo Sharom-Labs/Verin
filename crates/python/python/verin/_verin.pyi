@@ -11,7 +11,7 @@ from verin import Decorations
 from verin._storage import SaveReport
 from verin._operations._services import EvaluationMethods, RecordingMethods, WorkspaceMethods
 from verin._operations._types import ExpressionMethods
-from verin._operations.calculus import CalculusCoordinatesMethods, CalculusVectorMethods
+from verin._operations.calculus import CalculusCoordinatesMethods, CalculusCurveMethods, CalculusVectorMethods
 from verin._operations.linear_algebra import LinearAlgebraAffineTransformMethods, LinearAlgebraFrameMethods, LinearAlgebraPointMethods, LinearAlgebraRigidTransformMethods, LinearAlgebraRotationMethods, LinearAlgebraVectorMethods
 from verin._operations.numeric import NumericApproximationMethods, NumericComplexIntervalMethods, NumericFloatMethods
 
@@ -135,6 +135,7 @@ class ImageSet(SetExpression, SetsImageSetMethods): ...
 class InfiniteValue(Expression): ...
 
 class Frame(Expression, LinearAlgebraFrameMethods): ...
+class Curve(Expression, CalculusCurveMethods): ...
 class Coordinates(Expression, CalculusCoordinatesMethods):
     def __iter__(self) -> Iterator[Expression]: ...
 _GeometricValue = TypeVar("_GeometricValue", bound=Expression)

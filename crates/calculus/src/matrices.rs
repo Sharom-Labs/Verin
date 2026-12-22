@@ -31,7 +31,29 @@ pub(crate) fn read(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Dense>, Error> {
         return Ok(None);
     };
     if head != function {
-        return Ok(None);
+        if Some(head) != ctx.registry().function("symmetric_matrix") {
+            return Ok(None);
+        }
+        let lower = rows
+            .iter()
+            .map(|&row| match ctx.view(row)? {
+                NodeView::Call { arguments, .. } => Ok(arguments),
+                _ => Err(Error::new(ErrorKind::Internal, "invalid packed matrix row")),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let n = lower.len();
+        let mut entries = Vec::new();
+        for i in 0..n {
+            ctx.check()?;
+            for j in 0..n {
+                entries.push(lower[i.max(j)][i.min(j)]);
+            }
+        }
+        return Ok(Some(Dense {
+            rows: n,
+            columns: n,
+            entries,
+        }));
     }
     let mut entries = Vec::new();
     let mut columns = 0;
@@ -60,6 +82,24 @@ pub(crate) fn build(ctx: &Ctx<'_>, dense: &Dense) -> Result<Expr, Error> {
     for i in 0..dense.rows {
         let row = &dense.entries[i * dense.columns..(i + 1) * dense.columns];
         rows.push(ctx.construct_builtin(BuiltinFunction::Tuple, row)?);
+    }
+    ctx.construct(function, &rows)
+}
+
+/// Builds a square matrix from just the entries on and below its diagonal.
+pub(crate) fn build_symmetric(ctx: &Ctx<'_>, n: usize, lower: &[Expr]) -> Result<Expr, Error> {
+    let function = ctx.registry().function("symmetric_matrix").ok_or_else(|| {
+        Error::new(
+            ErrorKind::Internal,
+            "the symmetric matrix function is not registered",
+        )
+    })?;
+    let mut rows = Vec::with_capacity(n);
+    let mut first = 0;
+    for width in 1..=n {
+        let end = first + width;
+        rows.push(ctx.construct_builtin(BuiltinFunction::Tuple, &lower[first..end])?);
+        first = end;
     }
     ctx.construct(function, &rows)
 }

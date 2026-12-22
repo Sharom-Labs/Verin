@@ -492,6 +492,51 @@ typedef struct verin_vector_in_coordinates_options {
 void verin_vector_in_coordinates_options_init(verin_vector_in_coordinates_options* options);
 verin_status verin_vector_in_coordinates(verin_context* ctx, verin_expression vector, verin_expression coordinates, const verin_vector_in_coordinates_options* options, verin_expression* result);
 
+/*
+ * curve.parametric: Creates a parametric curve in the direction of increasing parameter.
+ *   parameter (expression): The real curve parameter, bound only in the components.
+ *   components (list[expression]): The Cartesian world-frame components of the curve.
+ *   over (list[expression]): Two finite real endpoints ordered from start to finish.
+ * Result (expression): an expression.
+ * No claim: Constructs an oriented geometry value or delegates its pullback to definite integration.
+ * No certificate: Constructs an oriented geometry value or delegates its pullback to definite integration.
+ */
+typedef struct verin_curve_parametric_options {
+    size_t size; /* sizeof(verin_curve_parametric_options), set by verin_curve_parametric_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_curve_parametric_options;
+void verin_curve_parametric_options_init(verin_curve_parametric_options* options);
+verin_status verin_curve_parametric(verin_context* ctx, verin_expression parameter, const verin_value* components, const verin_value* over, const verin_curve_parametric_options* options, verin_expression* result);
+
+/*
+ * curve.reversed: Traverses the same curve in the opposite direction.
+ *   curve (expression): An oriented curve.
+ * Result (expression): an expression.
+ * No claim: Constructs an oriented geometry value or delegates its pullback to definite integration.
+ * No certificate: Constructs an oriented geometry value or delegates its pullback to definite integration.
+ */
+typedef struct verin_curve_reversed_options {
+    size_t size; /* sizeof(verin_curve_reversed_options), set by verin_curve_reversed_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_curve_reversed_options;
+void verin_curve_reversed_options_init(verin_curve_reversed_options* options);
+verin_status verin_curve_reversed(verin_context* ctx, verin_expression curve, const verin_curve_reversed_options* options, verin_expression* result);
+
+/*
+ * vector.line_integral: Integrates the tangential pullback of the vector field. An unproved path condition leaves the integral unevaluated.
+ *   vector (expression): A constant vector or a Cartesian vector field.
+ *   along (expression): The oriented integration path.
+ * Result (expression): an expression.
+ * No claim: Constructs an oriented geometry value or delegates its pullback to definite integration.
+ * No certificate: Constructs an oriented geometry value or delegates its pullback to definite integration.
+ */
+typedef struct verin_vector_line_integral_options {
+    size_t size; /* sizeof(verin_vector_line_integral_options), set by verin_vector_line_integral_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_vector_line_integral_options;
+void verin_vector_line_integral_options_init(verin_vector_line_integral_options* options);
+verin_status verin_vector_line_integral(verin_context* ctx, verin_expression vector, verin_expression along, const verin_vector_line_integral_options* options, verin_expression* result);
+
 #ifdef __cplusplus
 }
 #endif

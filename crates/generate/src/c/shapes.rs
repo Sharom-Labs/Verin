@@ -45,6 +45,7 @@ pub fn argument(kind: Type) -> Argument {
         | Type::Point
         | Type::Frame
         | Type::Coordinates
+        | Type::Curve
         | Type::Rotation
         | Type::RigidTransform
         | Type::AffineTransform
@@ -92,6 +93,7 @@ pub fn argument(kind: Type) -> Argument {
             | Type::Point
             | Type::Frame
             | Type::Coordinates
+            | Type::Curve
             | Type::Rotation
             | Type::RigidTransform
             | Type::AffineTransform
@@ -173,6 +175,7 @@ pub fn output(kind: Type) -> Output {
         | Type::Point
         | Type::Frame
         | Type::Coordinates
+        | Type::Curve
         | Type::Rotation
         | Type::RigidTransform
         | Type::AffineTransform
@@ -219,6 +222,7 @@ pub fn output(kind: Type) -> Output {
             | Type::Point
             | Type::Frame
             | Type::Coordinates
+            | Type::Curve
             | Type::Rotation
             | Type::RigidTransform
             | Type::AffineTransform
@@ -277,6 +281,7 @@ pub fn spelling(kind: Type) -> String {
         | Type::Point
         | Type::Frame
         | Type::Coordinates
+        | Type::Curve
         | Type::Rotation
         | Type::RigidTransform
         | Type::AffineTransform

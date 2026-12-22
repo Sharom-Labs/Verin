@@ -54,6 +54,27 @@ pub(crate) fn write(
             }
             return Ok(true);
         }
+        ("symmetric_matrix", rows) if code => {
+            // Rebuild the stored triangle, not a different dense expression.
+            out.push_str("Expression.parse(\"symmetric_matrix\")(");
+            for (i, &row) in rows.iter().enumerate() {
+                if i > 0 {
+                    out.push_str(", ");
+                }
+                if let NodeView::Call { arguments, .. } = ctx.view(row)? {
+                    out.push_str("Expression.parse(\"tuple\")(");
+                    for (column, &item) in arguments.iter().enumerate() {
+                        if column != 0 {
+                            out.push_str(", ");
+                        }
+                        write_text(ctx, item, form, out)?;
+                    }
+                    out.push(')');
+                }
+            }
+            out.push(')');
+            return Ok(true);
+        }
         ("matrix", rows) if code => {
             out.push_str("Matrix([");
             for (i, &row) in rows.iter().enumerate() {
