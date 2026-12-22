@@ -1,4 +1,4 @@
-//! Certified generalized exponential integral via upper incomplete gamma.
+//! Certified enclosures of upper/lower incomplete gamma and generalized Ei.
 use verin_arithmetic::{ArithmeticError, Ball, Dyadic};
 use verin_execution::Run;
 use verin_kernel::{Ctx, Error, Value};
@@ -7,13 +7,36 @@ use super::{
     balls::{exact, one, top, widen, zero},
     complex::{self, Complex},
     decode, encode,
-    integrals::{integer, norm, product, slit_log},
+    integrals::{integer, norm, product, slit_log, undefined},
     intervals::{check, is_real, is_zero, lower, magnitude, upper},
     invalid, precision,
 };
 
 const MAX_SEGMENTS: usize = 4096;
 const MAX_RADIUS_BITS: i64 = 12;
+
+pub(crate) fn gamma_upper(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    binary(ctx, args, |x, a, bits, run| {
+        if !zero_box(x) || small_integer(a).is_some_and(|n| (1..=128).contains(&n)) {
+            return upper_gamma(x, a, bits, run);
+        }
+        if lower(&a.real)?.signum() <= 0 {
+            return Err(ArithmeticError::NotDetermined.into());
+        }
+        // At zero with Re(a)>0 the complete integral splits at one.
+        let w = bits + 24;
+        let mid = real(1);
+        add(
+            &lower_gamma(&mid, a, w, run)?,
+            &upper_gamma(&mid, a, w, run)?,
+            w,
+        )
+    })
+}
+
+pub(crate) fn gamma_lower(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    binary(ctx, args, lower_gamma)
+}
 
 pub(crate) fn generalized_exponential_integral(
     ctx: &Ctx<'_>,
@@ -278,6 +301,43 @@ fn upper_gamma(z: &Complex, a: &Complex, bits: u64, run: &Run) -> Result<Complex
         }
     }
     widened(sum, &error, is_real(z) && is_real(a))
+}
+
+fn lower_gamma(z: &Complex, a: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
+    let w = bits + 32;
+    if small_integer(a).is_some_and(|n| n <= 0) {
+        return Err(undefined(
+            "lower incomplete gamma has a pole at nonpositive integer shape",
+        ));
+    }
+    let int_shape = small_integer(a).is_some_and(|n| n > 0);
+    if zero_box(z) && lower(&a.real)?.signum() > 0 {
+        return Ok(real(0));
+    }
+    if !int_shape {
+        slit_log(z, w, run)?;
+    }
+    let abs_z = norm(z)?;
+    let z_bound = magnitude_bound(&abs_z)?;
+    let a_bound = magnitude_bound(&norm(a)?)?;
+    let w = w + 2 * z_bound as u64;
+    let mut sum = real(0);
+    let mut term = real(1);
+    for k in 0..=(4 * z_bound + 2 * a_bound + 2 * bits as i64 + 64) {
+        run.check()?;
+        if k >= 2 * a_bound && k >= 2 * z_bound {
+            // Re(a+k) >= k/2; |term_(j+1)| / |term_j| <= 1/2 for j>=k.
+            // Bound the tail by four times |term_k| (omitting the factor 1/k).
+            let tail = norm(&term)?.multiply_by_power_of_two(2)?;
+            if tail <= Dyadic::power_of_two(-(bits as i64) - 12) {
+                let series = widened(sum, &tail, is_real(z) && is_real(a))?;
+                return product(&power(z, a, w, run)?, &series, w, run);
+            }
+        }
+        sum = add(&sum, &quotient(&term, &add(a, &real(k), w)?, w, run)?, w)?;
+        term = quotient(&product(&term, &negate(z), w, run)?, &real(k + 1), w, run)?;
+    }
+    Err(ArithmeticError::NotDetermined.into())
 }
 
 fn generalized(z: &Complex, order: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {

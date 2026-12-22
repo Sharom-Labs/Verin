@@ -157,6 +157,8 @@ impl Walk<'_, '_> {
                         self.function_cut(w, u)
                     }
                     Named::GeneralizedExponentialIntegral
+                    | Named::GammaLower
+                    | Named::GammaUpper
                     | Named::ArctanXY
                     | Named::ExponentialIntegral
                     | Named::LogarithmicIntegral

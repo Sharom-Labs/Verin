@@ -179,6 +179,36 @@ typedef struct verin_fresnel_cosine_options {
 void verin_fresnel_cosine_options_init(verin_fresnel_cosine_options* options);
 verin_status verin_fresnel_cosine(verin_context* ctx, verin_expression z, const verin_fresnel_cosine_options* options, verin_expression* result);
 
+/*
+ * gamma_lower: The lower incomplete gamma function on its principal branch.
+ *   x (expression): A real or complex scalar argument.
+ *   s (expression): The shape s of the incomplete gamma function.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_gamma_lower_options {
+    size_t size; /* sizeof(verin_gamma_lower_options), set by verin_gamma_lower_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_gamma_lower_options;
+void verin_gamma_lower_options_init(verin_gamma_lower_options* options);
+verin_status verin_gamma_lower(verin_context* ctx, verin_expression x, verin_expression s, const verin_gamma_lower_options* options, verin_expression* result);
+
+/*
+ * gamma_upper: The upper incomplete gamma function on its principal branch.
+ *   x (expression): A real or complex scalar argument.
+ *   s (expression): The shape s of the incomplete gamma function.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_gamma_upper_options {
+    size_t size; /* sizeof(verin_gamma_upper_options), set by verin_gamma_upper_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_gamma_upper_options;
+void verin_gamma_upper_options_init(verin_gamma_upper_options* options);
+verin_status verin_gamma_upper(verin_context* ctx, verin_expression x, verin_expression s, const verin_gamma_upper_options* options, verin_expression* result);
+
 #ifdef __cplusplus
 }
 #endif

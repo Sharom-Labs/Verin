@@ -39,3 +39,9 @@ def fresnel_sine(z: _ExactOperand, *, budget: timedelta | dict[str, int | timede
 
 
 def fresnel_cosine(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+
+
+def gamma_lower(x: _ExactOperand, *, s: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+
+
+def gamma_upper(x: _ExactOperand, *, s: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...

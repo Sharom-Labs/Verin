@@ -135,7 +135,7 @@ pub(super) fn slit_log(z: &Complex, w: u64, run: &Run) -> Result<Complex, Error>
     Err(ArithmeticError::NotDetermined.into())
 }
 
-fn undefined(message: &str) -> Error {
+pub(super) fn undefined(message: &str) -> Error {
     Error::new(ErrorKind::Undefined { condition: None }, message)
 }
 

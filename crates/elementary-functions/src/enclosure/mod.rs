@@ -51,7 +51,7 @@ use complex::Complex;
 pub(crate) use error_functions::{
     complementary_error_function, error_function, imaginary_error_function,
 };
-pub(crate) use gamma::generalized_exponential_integral;
+pub(crate) use gamma::{gamma_lower, gamma_upper, generalized_exponential_integral};
 pub(crate) use hooks::{
     arccos, arcosh, arcsin, arctan, arctan_xy, arsinh, artanh, cosh, sinh, tanh,
 };

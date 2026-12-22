@@ -69,6 +69,13 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         box_key,
         PropertyValue::Native(enclosure::generalized_exponential_integral),
     )?;
+    for (name, implementation) in [
+        ("gamma_lower", enclosure::gamma_lower as Implementation),
+        ("gamma_upper", enclosure::gamma_upper),
+    ] {
+        let id = builder.function(descriptor(name, 2, None, None))?;
+        builder.function_property(id, box_key, PropertyValue::Native(implementation))?;
+    }
     Ok(())
 }
 

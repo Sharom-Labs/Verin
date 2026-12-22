@@ -23,6 +23,10 @@ CHECK_C_SYMBOL(verin_fresnel_sine);
 CHECK_C_SYMBOL(verin_fresnel_sine_options_init);
 CHECK_C_SYMBOL(verin_fresnel_cosine);
 CHECK_C_SYMBOL(verin_fresnel_cosine_options_init);
+CHECK_C_SYMBOL(verin_gamma_lower);
+CHECK_C_SYMBOL(verin_gamma_lower_options_init);
+CHECK_C_SYMBOL(verin_gamma_upper);
+CHECK_C_SYMBOL(verin_gamma_upper_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_error_function(ctx, parse(ctx, "1/2"), NULL, &result), "verin_error_function");
@@ -70,4 +74,12 @@ CHECK_C_SYMBOL(verin_fresnel_cosine_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_fresnel_cosine(ctx, parse(ctx, "1/2"), NULL, &result), "verin_fresnel_cosine");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_gamma_lower(ctx, parse(ctx, "1/2"), parse(ctx, "1/2"), NULL, &result), "verin_gamma_lower");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_gamma_upper(ctx, parse(ctx, "1/2"), parse(ctx, "1/2"), NULL, &result), "verin_gamma_upper");
 }

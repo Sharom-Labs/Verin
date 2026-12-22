@@ -102,6 +102,22 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         ],
         result: c"expression",
     },
+    OperationInfo {
+        name: c"gamma_lower",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"s", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"gamma_upper",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"s", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
 ];
 
 /// Options for `error_function`. Start from `verin_error_function_options_init`.
@@ -858,6 +874,136 @@ pub unsafe extern "C" fn verin_fresnel_cosine(
             let z = Expr::from_bits(z);
             let options = fresnel_cosine_options(ctx, options)?;
             ctx.fresnel_cosine(z, options)
+        })
+    }
+}
+
+/// Options for `gamma_lower`. Start from `verin_gamma_lower_options_init`.
+#[repr(C)]
+pub struct verin_gamma_lower_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_gamma_lower_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_gamma_lower_options_init(options: *mut verin_gamma_lower_options) {
+    let defaults = verin_gamma_lower_options {
+        size: size_of::<verin_gamma_lower_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_gamma_lower_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_gamma_lower_options` of at least its `size` bytes.
+unsafe fn gamma_lower_options(ctx: &Ctx<'_>, options: *const verin_gamma_lower_options) -> Result<GammaLowerOptions, Error> {
+    let mut chosen = GammaLowerOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_gamma_lower_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The lower incomplete gamma function on its principal branch.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_gamma_lower(
+    ctx: *const Context,
+    x: u64,
+    s: u64,
+    options: *const verin_gamma_lower_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let s = Expr::from_bits(s);
+            let options = gamma_lower_options(ctx, options)?;
+            ctx.gamma_lower(x, s, options)
+        })
+    }
+}
+
+/// Options for `gamma_upper`. Start from `verin_gamma_upper_options_init`.
+#[repr(C)]
+pub struct verin_gamma_upper_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_gamma_upper_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_gamma_upper_options_init(options: *mut verin_gamma_upper_options) {
+    let defaults = verin_gamma_upper_options {
+        size: size_of::<verin_gamma_upper_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_gamma_upper_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_gamma_upper_options` of at least its `size` bytes.
+unsafe fn gamma_upper_options(ctx: &Ctx<'_>, options: *const verin_gamma_upper_options) -> Result<GammaUpperOptions, Error> {
+    let mut chosen = GammaUpperOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_gamma_upper_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The upper incomplete gamma function on its principal branch.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_gamma_upper(
+    ctx: *const Context,
+    x: u64,
+    s: u64,
+    options: *const verin_gamma_upper_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let s = Expr::from_bits(s);
+            let options = gamma_upper_options(ctx, options)?;
+            ctx.gamma_upper(x, s, options)
         })
     }
 }

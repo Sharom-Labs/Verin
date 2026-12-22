@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Value};
 use crate::{CallBudget, OperationCache, TypedCall, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_lower", "gamma_upper"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
@@ -26,6 +26,8 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "hyperbolic_cosine_integral", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "fresnel_sine", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "fresnel_cosine", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "gamma_lower", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "gamma_upper", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
 
 static ERROR_FUNCTION: OperationCache = OperationCache::new("error_function");
@@ -51,6 +53,10 @@ static HYPERBOLIC_COSINE_INTEGRAL: OperationCache = OperationCache::new("hyperbo
 static FRESNEL_SINE: OperationCache = OperationCache::new("fresnel_sine");
 
 static FRESNEL_COSINE: OperationCache = OperationCache::new("fresnel_cosine");
+
+static GAMMA_LOWER: OperationCache = OperationCache::new("gamma_lower");
+
+static GAMMA_UPPER: OperationCache = OperationCache::new("gamma_upper");
 
 /// Options for `error_function`.
 #[derive(Clone, Debug, PartialEq)]
@@ -232,6 +238,36 @@ impl Default for FresnelCosineOptions {
     }
 }
 
+/// Options for `gamma_lower`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GammaLowerOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for GammaLowerOptions {
+    fn default() -> GammaLowerOptions {
+        GammaLowerOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `gamma_upper`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GammaUpperOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for GammaUpperOptions {
+    fn default() -> GammaUpperOptions {
+        GammaUpperOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
 /// Operations owned by `verin-elementary-functions`, as methods on [`Ctx`].
 pub trait SpecialFunctionsOperations {
     /// The entire primitive of 2 exp(-z²)/√π with value zero at zero.
@@ -330,6 +366,24 @@ pub trait SpecialFunctionsOperations {
     /// No claim: Builds the function call; construction itself asserts no value.
     /// No certificate: Construction is not a verification claim.
     fn fresnel_cosine(&self, z: Expr, options: FresnelCosineOptions) -> Result<Expr, Error>;
+
+    /// The lower incomplete gamma function on its principal branch.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    /// - `s`: The shape s of the incomplete gamma function.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn gamma_lower(&self, x: Expr, s: Expr, options: GammaLowerOptions) -> Result<Expr, Error>;
+
+    /// The upper incomplete gamma function on its principal branch.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    /// - `s`: The shape s of the incomplete gamma function.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn gamma_upper(&self, x: Expr, s: Expr, options: GammaUpperOptions) -> Result<Expr, Error>;
 }
 
 macro_rules! methods { () => {
@@ -406,6 +460,24 @@ macro_rules! methods { () => {
         let FresnelCosineOptions { budget } = options;
         let result = self.typed_call(&FRESNEL_COSINE, &[Value::Expr(z)], budget, crate::CallResultKind::Expression)?;
         into_expression("fresnel_cosine", result)
+    }
+
+    fn gamma_lower(&self, x: Expr, s: Expr, options: GammaLowerOptions) -> Result<Expr, Error> {
+        let GammaLowerOptions { budget } = options;
+        let result = self.typed_call(&GAMMA_LOWER, &[
+            Value::Expr(x),
+            Value::Expr(s),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("gamma_lower", result)
+    }
+
+    fn gamma_upper(&self, x: Expr, s: Expr, options: GammaUpperOptions) -> Result<Expr, Error> {
+        let GammaUpperOptions { budget } = options;
+        let result = self.typed_call(&GAMMA_UPPER, &[
+            Value::Expr(x),
+            Value::Expr(s),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("gamma_upper", result)
     }
 } }
 

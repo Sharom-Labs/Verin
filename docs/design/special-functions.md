@@ -159,3 +159,32 @@ makes each Taylor term of the sine or cosine of $v=\pi z^2/2$ pick up a
 factor $z/(2k+1)$, with $k$ the power of $v$. The enclosures bound the
 omitted terms by an exponential-series majorant; they decline if that
 bound cannot settle the requested precision within the work limit.
+
+## Incomplete gamma: shape and argument domains
+
+`gamma_upper(x, s=a)` and `gamma_lower(x, s=a)` use the same principal power.
+For the upper function integrate $w^{a-1}e^{-w}$ from $x$ to infinity along
+a horizontal ray, off the nonpositive real axis. Equivalently, subtract the
+segment integral from $1$ to $x$ from the real tail integral starting at $1$:
+truncate both contours and close them with a vertical segment at the far end,
+whose integral tends to zero. The lower function is $\Gamma(a)-\Gamma(a,x)$;
+its continuation has poles at nonpositive integer shapes. Positive integer
+shape makes both argument functions entire, including on the negative axis.
+
+With the shape fixed, the argument derivatives are $-x^{a-1}e^{-x}$ (upper)
+and $x^{a-1}e^{-x}$ (lower). The chain rule retains the argument-domain and
+shape-pole guards. No argument-only rule applies to a varying shape.
+
+For positive integer upper shape, an exponential times a finite polynomial
+avoids continuation across the cut. Otherwise the upper enclosure integrates
+Taylor coefficients on certified short segments and bounds the remote tail
+by a decaying exponential times a power. The lower enclosure uses the
+convergent series $x^a\sum_{k\ge0}(-x)^k/[k!(a+k)]$ and a geometric tail
+majorant, retaining the meromorphic dependence on shape. At zero and
+$\Re(a)>0$ the lower endpoint is zero; the upper endpoint is the complete
+gamma integral, the sum of the lower and upper integrals at one. For a
+positive integer shape the same value is the corresponding factorial. Other endpoints or a box whose
+branch, shape pole, or accuracy cannot be resolved may be declined rather
+than assigned a value by totalization. The generalized exponential integral
+uses the same upper enclosure and a principal power, with the convergent
+endpoint value at zero when $\Re(n)>1$.

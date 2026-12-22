@@ -2,7 +2,7 @@
 use verin_kernel::{RegistrationError, RegistryBuilder};
 
 /// The elementary operations for a registry built from a subset of crates.
-pub const OPERATIONS: &[&str] = &["lambert_w", "log", "sin", "cos", "tan", "sqrt", "arcsin", "arccos", "arctan", "arctan_xy", "sinh", "cosh", "tanh", "arsinh", "arcosh", "artanh", "sec", "csc", "cot", "sech", "csch", "coth", "pi", "e", "i", "magnitude", "conjugate", "real_part", "imaginary_part", "sign", "phase", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine"];
+pub const OPERATIONS: &[&str] = &["lambert_w", "log", "sin", "cos", "tan", "sqrt", "arcsin", "arccos", "arctan", "arctan_xy", "sinh", "cosh", "tanh", "arsinh", "arcosh", "artanh", "sec", "csc", "cot", "sech", "csch", "coth", "pi", "e", "i", "magnitude", "conjugate", "real_part", "imaginary_part", "sign", "phase", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_lower", "gamma_upper"];
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.operation("lambert_w", |ctx, args| super::construct_notation(ctx, "lambert_w", 2, args))?;
@@ -42,5 +42,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     builder.operation("hyperbolic_cosine_integral", |ctx, args| super::construct_notation(ctx, "hyperbolic_cosine_integral", 1, args))?;
     builder.operation("fresnel_sine", |ctx, args| super::construct_notation(ctx, "fresnel_sine", 1, args))?;
     builder.operation("fresnel_cosine", |ctx, args| super::construct_notation(ctx, "fresnel_cosine", 1, args))?;
+    builder.operation("gamma_lower", |ctx, args| super::construct_notation(ctx, "gamma_lower", 2, args))?;
+    builder.operation("gamma_upper", |ctx, args| super::construct_notation(ctx, "gamma_upper", 2, args))?;
     Ok(())
 }

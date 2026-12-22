@@ -133,3 +133,29 @@ fn fresnel_cosine_reaches_the_public_rust_api() {
         Ok(())
     });
 }
+
+#[test]
+#[rustfmt::skip]
+fn gamma_lower_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.gamma_lower(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn gamma_upper_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.gamma_upper(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}

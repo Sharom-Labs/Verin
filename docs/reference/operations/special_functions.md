@@ -160,3 +160,31 @@ The Fresnel integral of cosine with phase πz²/2.
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `z` | `expression` | Required | A real or complex scalar. |
+
+## `gamma_lower`
+
+The lower incomplete gamma function on its principal branch.
+
+- Python: `special.gamma_lower(…)`
+- Rust: `ctx.gamma_lower(…)`
+- C: `verin_gamma_lower(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `s` | `expression` | Required | The shape s of the incomplete gamma function. |
+
+## `gamma_upper`
+
+The upper incomplete gamma function on its principal branch.
+
+- Python: `special.gamma_upper(…)`
+- Rust: `ctx.gamma_upper(…)`
+- C: `verin_gamma_upper(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `s` | `expression` | Required | The shape s of the incomplete gamma function. |

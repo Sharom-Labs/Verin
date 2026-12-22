@@ -17,6 +17,8 @@ import verin as v
     ("verin.special", "hyperbolic_cosine_integral", "call"),
     ("verin.special", "fresnel_sine", "call"),
     ("verin.special", "fresnel_cosine", "call"),
+    ("verin.special", "gamma_lower", "call"),
+    ("verin.special", "gamma_upper", "call"),
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
@@ -68,3 +70,11 @@ def test_call_fresnel_sine():
 
 def test_call_fresnel_cosine():
     v.special.fresnel_cosine(v.Expression.parse("1/2"))
+
+
+def test_call_gamma_lower():
+    v.special.gamma_lower(v.Expression.parse("1/2"), s=v.Expression.parse("1/2"))
+
+
+def test_call_gamma_upper():
+    v.special.gamma_upper(v.Expression.parse("1/2"), s=v.Expression.parse("1/2"))

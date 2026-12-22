@@ -19,6 +19,7 @@ fn member(ctx: &Ctx<'_>, arg: Expr, set: &'static str) -> Result<Expr, Error> {
 /// differentiation drops a constant term (which needs to be defined).
 pub(super) fn conditions(
     ctx: &Ctx<'_>,
+    function: Named,
     z: Expr,
     a: Expr,
     out: &mut Vec<Expr>,
@@ -32,16 +33,18 @@ pub(super) fn conditions(
     let nonpositive = af
         .bits
         .contains(FactBits::NEGATIVE | FactBits::ZERO | FactBits::NONPOSITIVE);
-    let continued = integral && nonpositive;
-    let cannot_continue = positive;
+    let en = function == Named::GeneralizedExponentialIntegral;
+    let continued = integral && if en { nonpositive } else { positive };
+    let cannot_continue = if en { positive } else { nonpositive };
     if !ctx.facts(z)?.bits.contains(FactBits::POSITIVE) {
         let zero = ctx.integer(Integer::ZERO)?;
         let nonzero = || ctx.construct_builtin(B::NotEqual, &[z, zero]);
         if continued {
-            if !ctx
-                .facts(z)?
-                .bits
-                .contains(FactBits::NONZERO | FactBits::NEGATIVE)
+            if en
+                && !ctx
+                    .facts(z)?
+                    .bits
+                    .contains(FactBits::NONZERO | FactBits::NEGATIVE)
             {
                 out.push(nonzero()?);
             }
@@ -51,12 +54,29 @@ pub(super) fn conditions(
                 out.push(slit);
             } else {
                 let integers = member(ctx, a, "Integers")?;
-                let shape_sign = member(ctx, a, "NonpositiveReals")?;
-                let remove_cut =
-                    ctx.construct_builtin(B::And, &[integers, shape_sign, nonzero()?])?;
+                let shape_sign = member(
+                    ctx,
+                    a,
+                    if en {
+                        "NonpositiveReals"
+                    } else {
+                        "PositiveReals"
+                    },
+                )?;
+                let mut clauses = vec![integers, shape_sign];
+                if en {
+                    clauses.push(nonzero()?);
+                }
+                let remove_cut = ctx.construct_builtin(B::And, &clauses)?;
                 out.push(ctx.construct_builtin(B::Or, &[slit, remove_cut])?);
             }
         }
+    }
+    if function == Named::GammaLower && !positive {
+        let integer = member(ctx, a, "Integers")?;
+        let nonpositive = member(ctx, a, "NonpositiveReals")?;
+        let pole = ctx.construct_builtin(B::And, &[integer, nonpositive])?;
+        out.push(ctx.construct_builtin(B::Not, &[pole])?);
     }
     Ok(())
 }
@@ -84,11 +104,22 @@ impl Differentiator<'_, '_> {
             return Ok(self.zero);
         }
         let mut guards = Vec::new();
-        conditions(ctx, z, shape, &mut guards)?;
+        conditions(ctx, function, z, shape, &mut guards)?;
         self.definedness.add_conditions(&guards);
         let minus_one = ctx.integer(Integer::from_i64(-1))?;
         let shape_down = ctx.add(shape, minus_one)?;
-        self.cite("Verin.Rules.derivativeGeneralizedExponentialIntegral");
-        self.multiply(&[minus_one, function.call(ctx, &[z, shape_down])?, dz])
+        if function == Named::GeneralizedExponentialIntegral {
+            self.cite("Verin.Rules.derivativeGeneralizedExponentialIntegral");
+            return self.multiply(&[minus_one, function.call(ctx, &[z, shape_down])?, dz]);
+        }
+        let power = ctx.power(z, shape_down)?;
+        let exp = ctx.construct_builtin(B::Exp, &[ctx.multiply(minus_one, z)?])?;
+        if function == Named::GammaUpper {
+            self.cite("Verin.Rules.derivativeGammaUpper");
+            self.multiply(&[minus_one, power, exp, dz])
+        } else {
+            self.cite("Verin.Rules.derivativeGammaLower");
+            self.multiply(&[power, exp, dz])
+        }
     }
 }

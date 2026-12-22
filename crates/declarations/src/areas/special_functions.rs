@@ -34,6 +34,15 @@ const EXPONENTIAL: &[Parameter] = &[
     ),
 ];
 
+const INCOMPLETE_GAMMA: &[Parameter] = &[
+    Parameter::required("x", Type::Expression, "A real or complex scalar argument."),
+    Parameter::required_keyword(
+        "s",
+        Type::Expression,
+        "The shape s of the incomplete gamma function.",
+    ),
+];
+
 const fn parameterized(
     name: &'static str,
     parameters: &'static [Parameter],
@@ -94,5 +103,15 @@ pub const OPERATIONS: &[Operation] = &[
     unary(
         "fresnel_cosine",
         "The Fresnel integral of cosine with phase πz²/2.",
+    ),
+    parameterized(
+        "gamma_lower",
+        INCOMPLETE_GAMMA,
+        "The lower incomplete gamma function on its principal branch.",
+    ),
+    parameterized(
+        "gamma_upper",
+        INCOMPLETE_GAMMA,
+        "The upper incomplete gamma function on its principal branch.",
     ),
 ];
