@@ -441,33 +441,33 @@ Wolfram measurements and the audit of an unchanged Verin value and its
 conditions. New Verin values and conditions are audited again. A reused
 reference timing is not a fresh paired wall-clock sample.
 
-**Initial panel, Verin `7aacebee` against Wolfram 15.0.0.** After one
-retry of incomplete measurements, there were no witnessed Verin wrong
-values or domain changes. This is not a clean correctness result: two
-rows had unresolved guards (`e0f000dd96130409c696d00b`,
-`44ba894fc31f34011cbf23c7`), two had unresolved point values
-(`6721b1480105e474a513ee5f`, `c68b7dce7fc886044b2df5ed`), six had audit
-errors, and one had a measurement error. There were 168 symbolic value
-equalities and four sampled-only agreements; separately, 89 Verin domains
-were checked and 83 were only sampled. Mathematica
-`Simplify` extended the domain in 38 rows and lost it in one;
-`FullSimplify` extended it in 39 and lost it in one. For instance,
+**Initial panel, Verin `7aacebee` against Wolfram 15.0.0.** The baseline
+has a Verin answer and a `Simplify` answer on all 183 inputs after retrying
+interrupted measurements. No probe witnessed a Verin wrong value or
+domain change. This is not a clean correctness result: two rows had
+unresolved guards (`e0f000dd96130409c696d00b`, `44ba894fc31f34011cbf23c7`)
+and two had unresolved point values (`6721b1480105e474a513ee5f`,
+`c68b7dce7fc886044b2df5ed`). There were 175 symbolic value equalities
+and four sampled-only agreements; separately, 93 Verin domains were
+checked and 86 were only sampled. Mathematica `Simplify` and
+`FullSimplify` each extended the domain in 40 rows and lost it in one.
+One `FullSimplify` call timed out and five were interrupted. For instance,
 `FullSimplify` fills an undefined test at `x = 0` in
 `piecewise-zip-ordered`, and both fill the `x + y = 0` hole in
 `rational-square`.
 
 | Family | Inputs | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify |
 |---|---:|---:|---:|
-| All (distinct inputs) | 183 | 40 / 94 / 38 | 50 / 99 / 17 |
-| Rational | 58 | 26 / 22 / 4 | 25 / 22 / 0 |
-| Radical | 67 | 16 / 20 / 25 | 26 / 20 / 12 |
-| Assumptions | 32 | 15 / 10 / 3 | 16 / 11 / 0 |
-| Exponential and logarithmic | 45 | 15 / 21 / 6 | 16 / 21 / 1 |
-| Trigonometric | 65 | 14 / 41 / 8 | 17 / 44 / 2 |
+| All (distinct inputs) | 183 | 42 / 97 / 40 | 52 / 103 / 18 |
+| Rational | 58 | 28 / 22 / 4 | 27 / 22 / 0 |
+| Assumptions | 32 | 16 / 12 / 4 | 17 / 13 / 1 |
+| Exponential and logarithmic | 45 | 16 / 22 / 6 | 17 / 22 / 1 |
+| Radical | 67 | 16 / 21 / 26 | 26 / 22 / 12 |
+| Trigonometric | 65 | 14 / 42 / 8 | 17 / 45 / 2 |
+| Complex | 26 | 3 / 12 / 10 | 7 / 17 / 1 |
 | Hyperbolic | 11 | 3 / 6 / 2 | 5 / 6 / 0 |
-| Complex | 26 | 2 / 12 / 10 | 6 / 17 / 1 |
+| Piecewise | 4 | 1 / 2 / 1 | 1 / 2 / 1 |
 | Algebraic | 7 | 0 / 3 / 4 | 0 / 4 / 3 |
-| Piecewise | 4 | 0 / 2 / 0 | 0 / 2 / 0 |
 
 Family tags overlap. Counts omit inconclusive comparisons and include
 known reference domain extensions only as size comparisons on the shared
