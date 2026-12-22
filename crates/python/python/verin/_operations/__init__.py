@@ -164,6 +164,7 @@ FUNCTION_METHODS = (
 
 VECTOR_METHODS = (
     *linear_algebra.VECTOR_METHODS,
+    *calculus.VECTOR_METHODS,
 )
 
 POINT_METHODS = (
@@ -172,6 +173,10 @@ POINT_METHODS = (
 
 FRAME_METHODS = (
     *linear_algebra.FRAME_METHODS,
+)
+
+COORDINATES_METHODS = (
+    *calculus.COORDINATES_METHODS,
 )
 
 ROTATION_METHODS = (

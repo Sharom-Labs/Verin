@@ -1,4 +1,4 @@
-//! Coordinate partial derivatives in the standard Euclidean frame.
+//! Differential operators in Cartesian and curvilinear Euclidean charts.
 //!
 //! The scalar differentiator owns differentiability and definedness. In
 //! particular a zero obtained by cancellation is still restricted to the
@@ -9,9 +9,13 @@ use verin_kernel::{
     StaticNotations, Value,
 };
 
+use crate::coordinates;
 use crate::derivative::{Definedness, derivative, guard, strip};
 
-static ROWS: [N; 4] = [
+mod orthogonal;
+
+static ROWS: [N; 6] = [
+    N::operation("coordinate_jacobian", coordinate_jacobian, 0),
     N::operation("curl", |ctx, args| evaluate(ctx, args, Operator::Curl), 0),
     N::operation(
         "divergence",
@@ -23,6 +27,7 @@ static ROWS: [N; 4] = [
         |ctx, args| evaluate(ctx, args, Operator::Gradient),
         0,
     ),
+    N::operation("hessian", hessian, 0),
     N::operation(
         "laplacian",
         |ctx, args| evaluate(ctx, args, Operator::Laplacian),
@@ -74,6 +79,137 @@ fn variables(ctx: &Ctx<'_>, argument: Option<&Value>) -> Result<Vec<Expr>, Error
     Ok(variables)
 }
 
+fn coordinate_jacobian(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    let [Value::Expr(value), ..] = args else {
+        return Err(crate::invalid(
+            "matrix",
+            "give a vector field or a row or column matrix",
+        ));
+    };
+    let chart = selected_chart(ctx, *value, args.get(1))?;
+    let axes = match &chart {
+        Some(chart) => chart.axes.clone(),
+        None => variables(ctx, args.get(1))?,
+    };
+    let mut domain = Definedness::default();
+    let plain = strip(ctx, &mut domain, ctx.force_tree(*value)?)?;
+    let input = if let Some(matrix) = crate::matrices::read(ctx, plain)? {
+        if matrix.rows != 1 && matrix.columns != 1 {
+            return Err(crate::invalid(
+                "matrix",
+                "give a vector field or a row or column matrix",
+            ));
+        }
+        matrix.entries
+    } else if let Some((source, entries, _)) = coordinates::field_parts(ctx, plain)? {
+        if let Some(chart) = &chart
+            && chart.expression != source
+        {
+            let field = coordinates::convert_field(ctx, *value, chart.expression)?;
+            let field = strip(ctx, &mut domain, field)?;
+            coordinates::field_parts(ctx, field)?
+                .expect("conversion returns a chart field")
+                .1
+                .to_vec()
+        } else {
+            entries.to_vec()
+        }
+    } else {
+        components(ctx, plain)?
+    };
+    let input = if let Some(chart) = &chart {
+        input
+            .iter()
+            .map(|&e| coordinates::scalar_in(ctx, e, chart))
+            .collect::<Result<Vec<_>, _>>()?
+    } else {
+        input
+    };
+    let matrix = crate::matrices::build(
+        ctx,
+        &crate::matrices::Dense {
+            rows: input.len(),
+            columns: 1,
+            entries: input,
+        },
+    )?;
+    let guards = domain.guards_for(ctx, &[matrix])?;
+    let (out, _) = crate::jacobian::jacobian(ctx, guard(ctx, matrix, &guards)?, &axes)?;
+    if let Some(chart) = &chart {
+        Ok(Value::Expr(guard(ctx, out, &chart.regularity(ctx)?)?))
+    } else {
+        Ok(Value::Expr(out))
+    }
+}
+
+fn selected_chart<'w>(
+    ctx: &Ctx<'w>,
+    expression: Expr,
+    argument: Option<&Value>,
+) -> Result<Option<coordinates::Chart<'w>>, Error> {
+    match argument {
+        Some(Value::Expr(chart)) => Ok(Some(coordinates::require(ctx, *chart)?)),
+        None | Some(Value::Nothing) => coordinates::infer(ctx, expression)?
+            .map(|chart| coordinates::require(ctx, chart))
+            .transpose(),
+        _ => Ok(None),
+    }
+}
+
+fn hessian(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    let [Value::Expr(expression), ..] = args else {
+        return Err(crate::invalid("expression", "give a scalar field"));
+    };
+    let chart = selected_chart(ctx, *expression, args.get(1))?;
+    let mut domain = Definedness::default();
+    let mut field = strip(ctx, &mut domain, ctx.force_tree(*expression)?)?;
+    if let Some(chart) = &chart {
+        field = strip(ctx, &mut domain, coordinates::scalar_in(ctx, field, chart)?)?;
+    }
+    if !ctx.facts(field)?.is_finite_scalar() {
+        return Err(crate::invalid(
+            "expression",
+            "hessian needs a finite scalar field",
+        ));
+    }
+    let chart_guards = chart
+        .as_ref()
+        .map_or_else(|| Ok(Vec::new()), |chart| chart.regularity(ctx))?;
+    let (n, values) = if let Some(chart) = &chart
+        && chart.kind != coordinates::Kind::Cartesian
+    {
+        let mut metric = orthogonal::Metric::new(ctx, chart, &mut domain)?;
+        (chart.axes.len(), metric.hessian(field)?)
+    } else {
+        let axes = match chart {
+            Some(chart) => chart.axes,
+            None => variables(ctx, args.get(1))?,
+        };
+        let mut values = Vec::new();
+        for &x in &axes {
+            let (first, _) = derivative(ctx, field, x, 1)?;
+            let first = strip(ctx, &mut domain, first)?;
+            for &y in &axes {
+                ctx.check()?;
+                let (second, _) = derivative(ctx, first, y, 1)?;
+                values.push(strip(ctx, &mut domain, second)?);
+            }
+        }
+        (axes.len(), values)
+    };
+    let mut guards = domain.guards_for(ctx, &values)?;
+    guards.extend(chart_guards);
+    let result = crate::matrices::build(
+        ctx,
+        &crate::matrices::Dense {
+            rows: n,
+            columns: n,
+            entries: values,
+        },
+    )?;
+    Ok(Value::Expr(guard(ctx, result, &guards)?))
+}
+
 fn geometric_value(ctx: &Ctx<'_>, name: &str, entries: &[Expr]) -> Result<Expr, Error> {
     let function = ctx.registry().function(name).ok_or_else(|| {
         Error::new(
@@ -121,12 +257,21 @@ fn evaluate(ctx: &Ctx<'_>, args: &[Value], operator: Operator) -> Result<Value, 
             "give a scalar or vector field",
         ));
     };
-    let variables = variables(ctx, args.get(1))?;
+    let argument = args.get(1);
+    let chart = selected_chart(ctx, *expression, argument)?;
+    let variables = match &chart {
+        Some(chart) => chart.axes.clone(),
+        None => variables(ctx, argument)?,
+    };
     let mut domain = Definedness::default();
     let field = strip(ctx, &mut domain, ctx.force_tree(*expression)?)?;
     let scalar = ctx.facts(field)?.is_finite_scalar();
     let entries = match (operator, scalar) {
-        (Operator::Gradient | Operator::Laplacian, true) => vec![field],
+        (Operator::Gradient | Operator::Laplacian, true) => vec![if let Some(chart) = &chart {
+            strip(ctx, &mut domain, coordinates::scalar_in(ctx, field, chart)?)?
+        } else {
+            field
+        }],
         (Operator::Gradient, false) => {
             return Err(crate::invalid(
                 "expression",
@@ -134,7 +279,44 @@ fn evaluate(ctx: &Ctx<'_>, args: &[Value], operator: Operator) -> Result<Value, 
             ));
         }
         _ => {
-            let entries = components(ctx, field)?;
+            let entries = if let Some((source, values, _)) = coordinates::field_parts(ctx, field)? {
+                let Some(chart) = &chart else {
+                    return Err(crate::invalid(
+                        "variables",
+                        "pass a Coordinates system to retain this field's basis",
+                    ));
+                };
+                if chart.expression != source {
+                    let field = coordinates::convert_field(ctx, *expression, chart.expression)?;
+                    let field = strip(ctx, &mut domain, field)?;
+                    coordinates::field_parts(ctx, field)?
+                        .expect("conversion returns a chart field")
+                        .1
+                        .to_vec()
+                } else {
+                    values.to_vec()
+                }
+            } else {
+                if let Some(chart) = &chart {
+                    let world = matches!(ctx.view(chart.frame)?, NodeView::Call { function, .. }
+                        if Some(function) == ctx.registry().function("frame_world"));
+                    if chart.kind != coordinates::Kind::Cartesian || !world {
+                        return Err(crate::invalid(
+                            "expression",
+                            "construct the field as Vector(X, components) to give it the chart's basis",
+                        ));
+                    }
+                }
+                components(ctx, field)?
+            };
+            let entries = if let Some(chart) = &chart {
+                entries
+                    .iter()
+                    .map(|&e| coordinates::scalar_in(ctx, e, chart))
+                    .collect::<Result<Vec<_>, _>>()?
+            } else {
+                entries
+            };
             if entries.len() != variables.len() {
                 return Err(Error::new(
                     ErrorKind::ShapeMismatch,
@@ -144,6 +326,25 @@ fn evaluate(ctx: &Ctx<'_>, args: &[Value], operator: Operator) -> Result<Value, 
             entries
         }
     };
+    if let Some(chart) = &chart
+        && chart.kind != coordinates::Kind::Cartesian
+    {
+        let mut metric = orthogonal::Metric::new(ctx, chart, &mut domain)?;
+        let values = metric.evaluate(operator, &entries, scalar)?;
+        let result = match operator {
+            Operator::Gradient => coordinates::field(ctx, chart.expression, &values, true)?,
+            Operator::Curl if values.len() == 3 => {
+                coordinates::field(ctx, chart.expression, &values, false)?
+            }
+            Operator::Laplacian if !scalar => {
+                coordinates::field(ctx, chart.expression, &values, false)?
+            }
+            _ => values[0],
+        };
+        let mut guards = domain.guards_for(ctx, &values)?;
+        guards.extend(chart.regularity(ctx)?);
+        return Ok(Value::Expr(guard(ctx, result, &guards)?));
+    }
     let mut partial = |row: usize, column: usize, order| -> Result<Expr, Error> {
         ctx.check()?;
         let (result, _) = derivative(ctx, entries[row], variables[column], order)?;
@@ -196,10 +397,16 @@ fn evaluate(ctx: &Ctx<'_>, args: &[Value], operator: Operator) -> Result<Value, 
             (!scalar).then_some("Vector"),
         ),
     };
-    let result = match kind {
-        Some(head) => geometric_value(ctx, head, &values)?,
-        None => values[0],
+    let result = match (kind, &chart) {
+        (Some(head), Some(chart)) => {
+            coordinates::field(ctx, chart.expression, &values, head == "Covector")?
+        }
+        (Some(head), None) => geometric_value(ctx, head, &values)?,
+        (None, _) => values[0],
     };
-    let guards = domain.guards_for(ctx, &values)?;
+    let mut guards = domain.guards_for(ctx, &values)?;
+    if let Some(chart) = &chart {
+        guards.extend(chart.guards);
+    }
     Ok(Value::Expr(guard(ctx, result, &guards)?))
 }

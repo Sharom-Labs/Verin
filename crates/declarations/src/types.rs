@@ -22,6 +22,8 @@ pub enum Type {
     Covector,
     Point,
     Frame,
+    /// A coordinate chart owning an ordered list of scalar symbols.
+    Coordinates,
     Rotation,
     RigidTransform,
     AffineTransform,
@@ -147,6 +149,7 @@ impl Type {
                 | Type::Covector
                 | Type::Point
                 | Type::Frame
+                | Type::Coordinates
                 | Type::Rotation
                 | Type::RigidTransform
                 | Type::AffineTransform

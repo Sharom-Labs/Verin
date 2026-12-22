@@ -52,6 +52,7 @@ from verin._verin import (
     Covector,
     Point,
     Frame,
+    Coordinates,
     Rotation,
     RigidTransform,
     Transform,
@@ -141,7 +142,7 @@ _mix_in(Float, FLOAT_METHODS)
 _mix_in(Approximation, APPROXIMATION_METHODS)
 _mix_in(ComplexInterval, COMPLEXINTERVAL_METHODS)
 _mix_in(NoLimit, NOLIMIT_METHODS)
-from verin._operations.calculus import SERIESEXPANSION_METHODS
+from verin._operations.calculus import COORDINATES_METHODS, SERIESEXPANSION_METHODS, VECTOR_METHODS as CHART_VECTOR_METHODS
 
 from verin._operations.linear_algebra import (
     AFFINETRANSFORM_METHODS, FRAME_METHODS, POINT_METHODS, RIGIDTRANSFORM_METHODS,
@@ -153,13 +154,18 @@ class Scaling(*SCALING_METHODS):
 
 
 _mix_in(Frame, FRAME_METHODS)
+_mix_in(Coordinates, COORDINATES_METHODS)
 _mix_in(AffineTransform, AFFINETRANSFORM_METHODS, override_inherited=True)
 _mix_in(Rotation, ROTATION_METHODS, override_inherited=True)
 _mix_in(RigidTransform, RIGIDTRANSFORM_METHODS, override_inherited=True)
 from verin._transform_protocol import install as _install_transform_protocol
 _install_transform_protocol(Transform, RigidTransform)
 _mix_in(Point, POINT_METHODS)
-_mix_in(Vector, VECTOR_METHODS)
+_mix_in(Vector, VECTOR_METHODS + CHART_VECTOR_METHODS)
+from verin._coordinates import _install_coordinates
+_install_coordinates(Coordinates, Vector, Expression)
+Covector.components = Vector.components
+Covector.in_coordinates = Vector.in_coordinates
 Covector.dot = Vector.dot
 Covector.normalize = Vector.normalize
 # Declared geometric dimensions belong to symbols, not to a separate class.
@@ -374,6 +380,7 @@ __all__ = [
     "Covector",
     "Point",
     "Frame",
+    "Coordinates",
     "Rotation",
     "RigidTransform",
     "Transform",
