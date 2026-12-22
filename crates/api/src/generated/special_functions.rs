@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Value};
 use crate::{CallBudget, OperationCache, TypedCall, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_lower", "gamma_upper"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
@@ -26,6 +26,8 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "hyperbolic_cosine_integral", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "fresnel_sine", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "fresnel_cosine", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "gamma_function", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "log_gamma", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "gamma_lower", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "gamma_upper", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
@@ -53,6 +55,10 @@ static HYPERBOLIC_COSINE_INTEGRAL: OperationCache = OperationCache::new("hyperbo
 static FRESNEL_SINE: OperationCache = OperationCache::new("fresnel_sine");
 
 static FRESNEL_COSINE: OperationCache = OperationCache::new("fresnel_cosine");
+
+static GAMMA_FUNCTION: OperationCache = OperationCache::new("gamma_function");
+
+static LOG_GAMMA: OperationCache = OperationCache::new("log_gamma");
 
 static GAMMA_LOWER: OperationCache = OperationCache::new("gamma_lower");
 
@@ -238,6 +244,36 @@ impl Default for FresnelCosineOptions {
     }
 }
 
+/// Options for `gamma_function`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GammaFunctionOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for GammaFunctionOptions {
+    fn default() -> GammaFunctionOptions {
+        GammaFunctionOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `log_gamma`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LogGammaOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for LogGammaOptions {
+    fn default() -> LogGammaOptions {
+        LogGammaOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
 /// Options for `gamma_lower`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GammaLowerOptions {
@@ -367,6 +403,22 @@ pub trait SpecialFunctionsOperations {
     /// No certificate: Construction is not a verification claim.
     fn fresnel_cosine(&self, z: Expr, options: FresnelCosineOptions) -> Result<Expr, Error>;
 
+    /// The meromorphic complete gamma function, with poles at nonpositive integers.
+    ///
+    /// - `z`: A real or complex scalar.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn gamma_function(&self, z: Expr, options: GammaFunctionOptions) -> Result<Expr, Error>;
+
+    /// The analytic logarithm of gamma on the nonpositive-real slit, normalized at one.
+    ///
+    /// - `z`: A real or complex scalar.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn log_gamma(&self, z: Expr, options: LogGammaOptions) -> Result<Expr, Error>;
+
     /// The lower incomplete gamma function on its principal branch.
     ///
     /// - `x`: A real or complex scalar argument.
@@ -460,6 +512,18 @@ macro_rules! methods { () => {
         let FresnelCosineOptions { budget } = options;
         let result = self.typed_call(&FRESNEL_COSINE, &[Value::Expr(z)], budget, crate::CallResultKind::Expression)?;
         into_expression("fresnel_cosine", result)
+    }
+
+    fn gamma_function(&self, z: Expr, options: GammaFunctionOptions) -> Result<Expr, Error> {
+        let GammaFunctionOptions { budget } = options;
+        let result = self.typed_call(&GAMMA_FUNCTION, &[Value::Expr(z)], budget, crate::CallResultKind::Expression)?;
+        into_expression("gamma_function", result)
+    }
+
+    fn log_gamma(&self, z: Expr, options: LogGammaOptions) -> Result<Expr, Error> {
+        let LogGammaOptions { budget } = options;
+        let result = self.typed_call(&LOG_GAMMA, &[Value::Expr(z)], budget, crate::CallResultKind::Expression)?;
+        into_expression("log_gamma", result)
     }
 
     fn gamma_lower(&self, x: Expr, s: Expr, options: GammaLowerOptions) -> Result<Expr, Error> {

@@ -161,6 +161,32 @@ The Fresnel integral of cosine with phase πz²/2.
 | --- | --- | --- | --- |
 | `z` | `expression` | Required | A real or complex scalar. |
 
+## `gamma_function`
+
+The meromorphic complete gamma function, with poles at nonpositive integers.
+
+- Python: `special.gamma_function(…)`
+- Rust: `ctx.gamma_function(…)`
+- C: `verin_gamma_function(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+
+## `log_gamma`
+
+The analytic logarithm of gamma on the nonpositive-real slit, normalized at one.
+
+- Python: `special.log_gamma(…)`
+- Rust: `ctx.log_gamma(…)`
+- C: `verin_log_gamma(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+
 ## `gamma_lower`
 
 The lower incomplete gamma function on its principal branch.

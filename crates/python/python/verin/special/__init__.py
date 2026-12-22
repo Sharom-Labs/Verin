@@ -137,6 +137,26 @@ def fresnel_cosine(z: _ExactOperand, *, budget: timedelta | dict[str, int | time
     return _verin.call("fresnel_cosine", z, budget=budget)
 
 
+def gamma_function(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The meromorphic complete gamma function, with poles at nonpositive integers.
+
+    Args:
+        z: A real or complex scalar.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("gamma_function", z, budget=budget)
+
+
+def log_gamma(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The analytic logarithm of gamma on the nonpositive-real slit, normalized at one.
+
+    Args:
+        z: A real or complex scalar.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("log_gamma", z, budget=budget)
+
+
 def gamma_lower(x: _ExactOperand, *, s: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
     """The lower incomplete gamma function on its principal branch.
 
@@ -158,4 +178,4 @@ def gamma_upper(x: _ExactOperand, *, s: _ExactOperand, budget: timedelta | dict[
     """
     return _verin.call("gamma_upper", x, s, budget=budget)
 
-__all__ = ["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_lower", "gamma_upper"]
+__all__ = ["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper"]

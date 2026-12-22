@@ -64,6 +64,8 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
             fresnel_sine,
             Some(|c| integrals::zero(c, "Verin.Rules.fresnelSineZero"))
         ),
+        "gamma_function" => unary!(gamma_function, None),
+        "log_gamma" => unary!(log_gamma, None),
         "gamma_lower" => entry!(gamma_lower, None),
         "gamma_upper" => entry!(gamma_upper, None),
         "generalized_exponential_integral" => entry!(generalized_exponential_integral, None),

@@ -5,35 +5,30 @@ use verin_execution::Run;
 use verin_kernel::{Ctx, Error, Value};
 
 use super::{
-    balls::{exact, scale}, complex::{self, Complex}, constants::pi_ball,
+    balls::{exact, scale},
+    complex::{self, Complex},
+    constants::pi_ball,
     euler_maclaurin::even_coefficients,
-    gamma::{add, binary, negate, power, quotient, real, scaled, small_integer, widened},
+    gamma::{add, negate, power, quotient, real, scaled, small_integer, widened},
     integrals::{integer, product, slit_log, undefined},
-    intervals::{check, is_real, lower}, unary,
+    intervals::{check, is_real, lower},
+    unary,
 };
 
 pub(crate) fn gamma_function(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
-    unary(ctx, args, |z, bits, run| evaluate(z, bits, Mode::Gamma, run))
+    unary(ctx, args, |z, bits, run| {
+        evaluate(z, bits, Mode::Gamma, run)
+    })
 }
 
 pub(crate) fn log_gamma(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     unary(ctx, args, |z, bits, run| evaluate(z, bits, Mode::Log, run))
 }
 
-pub(crate) fn polygamma(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
-    binary(ctx, args, |z, order, bits, run| {
-        let Some(n @ 0..=32) = small_integer(order) else {
-            return Err(ArithmeticError::NotDetermined.into());
-        };
-        evaluate(z, bits, Mode::Derivative(n + 1), run)
-    })
-}
-
 #[derive(Clone, Copy)]
 enum Mode {
     Gamma,
     Log,
-    Derivative(i64),
 }
 
 fn factorial(n: i64, bits: u64, run: &Run) -> Result<Ball, Error> {
@@ -47,10 +42,14 @@ fn factorial(n: i64, bits: u64, run: &Run) -> Result<Ball, Error> {
 fn evaluate(z: &Complex, bits: u64, mode: Mode, run: &Run) -> Result<Complex, Error> {
     check(&z.real)?;
     check(&z.imaginary)?;
-    if is_real(z) && z.real.is_exact() && z.real.midpoint().signum() <= 0
+    if is_real(z)
+        && z.real.is_exact()
+        && z.real.midpoint().signum() <= 0
         && z.real.midpoint().exponent() >= 0
     {
-        return Err(undefined("gamma has a pole at nonpositive integer arguments"));
+        return Err(undefined(
+            "gamma has a pole at nonpositive integer arguments",
+        ));
     }
     if matches!(mode, Mode::Log) {
         // Verify the whole input before any recurrence across the cut.
@@ -67,10 +66,9 @@ fn evaluate(z: &Complex, bits: u64, mode: Mode, run: &Run) -> Result<Complex, Er
     if bits > 512 {
         return Err(ArithmeticError::NotDetermined.into());
     }
-    let r = match mode { Mode::Derivative(r) => r, _ => 0 };
     let degree = (bits + 40).div_ceil(5) as i64;
-    let threshold = integer(2 * degree + r + 1);
-    let w = bits + 52 + (r as u64) * 8;
+    let threshold = integer(2 * degree + 1);
+    let w = bits + 52;
     let mut shift = 0;
     let mut x = z.clone();
     while lower(&x.real)? < threshold {
@@ -81,7 +79,7 @@ fn evaluate(z: &Complex, bits: u64, mode: Mode, run: &Run) -> Result<Complex, Er
         }
         x = add(z, &real(shift), w)?;
     }
-    let sum = stirling(&x, degree, r, w, run)?;
+    let sum = stirling(&x, degree, 0, w, run)?;
     match mode {
         Mode::Gamma => {
             let mut denominator = real(1);
@@ -99,17 +97,6 @@ fn evaluate(z: &Complex, bits: u64, mode: Mode, run: &Run) -> Result<Complex, Er
             }
             Ok(sum)
         }
-        Mode::Derivative(r) => {
-            let mut sum = sum;
-            let coefficient = factorial(r - 1, w, run)?;
-            let coefficient = if r % 2 == 0 { coefficient } else { coefficient.negate() };
-            for j in 0..shift {
-                run.check()?;
-                let term = power(&add(z, &real(j), w)?, &real(-r), w, run)?;
-                sum = add(&sum, &scaled(&term, &coefficient, w, run)?, w)?;
-            }
-            Ok(sum)
-        }
     }
 }
 
@@ -123,7 +110,11 @@ fn stirling(x: &Complex, degree: i64, r: i64, w: u64, run: &Run) -> Result<Compl
             let twice_pi = Complex::real(scale(&pi_ball(w, run)?, 1)?);
             let constant = scaled(&slit_log(&twice_pi, w, run)?, &half, w, run)?;
             let shifted = add(x, &Complex::real(half.negate()), w)?;
-            add(&add(&product(&shifted, &log()?, w, run)?, &negate(x), w)?, &constant, w)?
+            add(
+                &add(&product(&shifted, &log()?, w, run)?, &negate(x), w)?,
+                &constant,
+                w,
+            )?
         }
         1 => add(&log()?, &scaled(&inv, &half.negate(), w, run)?, w)?,
         _ => {
@@ -132,17 +123,34 @@ fn stirling(x: &Complex, degree: i64, r: i64, w: u64, run: &Run) -> Result<Compl
             let a = scaled(&leading, &factorial(r - 2, w, run)?, w, run)?;
             let b = scaled(&correction, &scale(&factorial(r - 1, w, run)?, -1)?, w, run)?;
             let positive = add(&a, &b, w)?;
-            if r % 2 == 0 { positive } else { negate(&positive) }
+            if r % 2 == 0 {
+                positive
+            } else {
+                negate(&positive)
+            }
         }
     };
     let factorial = factorial(r, w, run)?;
-    let signed = if r % 2 == 0 { factorial } else { factorial.negate() };
+    let signed = if r % 2 == 0 {
+        factorial
+    } else {
+        factorial.negate()
+    };
     let mut derivative = scaled(&power(&inv, &real(r + 1), w, run)?, &signed, w, run)?;
-    for (k, coefficient) in even_coefficients(degree as usize, w, run)?.iter().enumerate().skip(1) {
+    for (k, coefficient) in even_coefficients(degree as usize, w, run)?
+        .iter()
+        .enumerate()
+        .skip(1)
+    {
         run.check()?;
         sum = add(&sum, &scaled(&derivative, coefficient, w, run)?, w)?;
         let j = 2 * k as i64 + r;
-        derivative = scaled(&product(&derivative, &inv_squared, w, run)?, &exact(integer(j * (j - 1))), w, run)?;
+        derivative = scaled(
+            &product(&derivative, &inv_squared, w, run)?,
+            &exact(integer(j * (j - 1))),
+            w,
+            run,
+        )?;
     }
     // With terms through B_(2p), the differentiable remainder is the
     // integral of periodic B_(2p)/(2p)! times the derivative of (x+t)^(-2p),

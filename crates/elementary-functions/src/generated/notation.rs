@@ -2,7 +2,7 @@
 use verin_kernel::{RegistrationError, RegistryBuilder, StaticNotation, StaticNotations};
 
 /// The elementary operations for a registry built from a subset of crates.
-pub const OPERATIONS: &[&str] = &["lambert_w", "log", "sin", "cos", "tan", "sqrt", "arcsin", "arccos", "arctan", "arctan_xy", "sinh", "cosh", "tanh", "arsinh", "arcosh", "artanh", "sec", "csc", "cot", "sech", "csch", "coth", "pi", "e", "i", "magnitude", "conjugate", "real_part", "imaginary_part", "sign", "phase", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_lower", "gamma_upper"];
+pub const OPERATIONS: &[&str] = &["lambert_w", "log", "sin", "cos", "tan", "sqrt", "arcsin", "arccos", "arctan", "arctan_xy", "sinh", "cosh", "tanh", "arsinh", "arcosh", "artanh", "sec", "csc", "cot", "sech", "csch", "coth", "pi", "e", "i", "magnitude", "conjugate", "real_part", "imaginary_part", "sign", "phase", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper"];
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.operation("lambert_w", |ctx, args| super::construct_notation(ctx, "lambert_w", 2, args))?;
@@ -33,19 +33,21 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     builder.static_notations(SPECIAL)
 }
 
-static SPECIAL_ROWS: [StaticNotation; 14] = [
+static SPECIAL_ROWS: [StaticNotation; 16] = [
     StaticNotation::new("complementary_error_function", 1, |ctx, args| super::construct_notation(ctx, "complementary_error_function", 1, args), super::special_metadata::metadata),
     StaticNotation::new("cosine_integral", 1, |ctx, args| super::construct_notation(ctx, "cosine_integral", 1, args), super::special_metadata::metadata),
     StaticNotation::new("error_function", 1, |ctx, args| super::construct_notation(ctx, "error_function", 1, args), super::special_metadata::metadata),
     StaticNotation::new("exponential_integral", 1, |ctx, args| super::construct_notation(ctx, "exponential_integral", 1, args), super::special_metadata::metadata),
     StaticNotation::new("fresnel_cosine", 1, |ctx, args| super::construct_notation(ctx, "fresnel_cosine", 1, args), super::special_metadata::metadata),
     StaticNotation::new("fresnel_sine", 1, |ctx, args| super::construct_notation(ctx, "fresnel_sine", 1, args), super::special_metadata::metadata),
+    StaticNotation::new("gamma_function", 1, |ctx, args| super::construct_notation(ctx, "gamma_function", 1, args), super::special_metadata::metadata),
     StaticNotation::new("gamma_lower", 2, |ctx, args| super::construct_notation(ctx, "gamma_lower", 2, args), super::special_metadata::metadata),
     StaticNotation::new("gamma_upper", 2, |ctx, args| super::construct_notation(ctx, "gamma_upper", 2, args), super::special_metadata::metadata),
     StaticNotation::new("generalized_exponential_integral", 2, |ctx, args| super::construct_notation(ctx, "generalized_exponential_integral", 2, args), super::special_metadata::metadata),
     StaticNotation::new("hyperbolic_cosine_integral", 1, |ctx, args| super::construct_notation(ctx, "hyperbolic_cosine_integral", 1, args), super::special_metadata::metadata),
     StaticNotation::new("hyperbolic_sine_integral", 1, |ctx, args| super::construct_notation(ctx, "hyperbolic_sine_integral", 1, args), super::special_metadata::metadata),
     StaticNotation::new("imaginary_error_function", 1, |ctx, args| super::construct_notation(ctx, "imaginary_error_function", 1, args), super::special_metadata::metadata),
+    StaticNotation::new("log_gamma", 1, |ctx, args| super::construct_notation(ctx, "log_gamma", 1, args), super::special_metadata::metadata),
     StaticNotation::new("logarithmic_integral", 1, |ctx, args| super::construct_notation(ctx, "logarithmic_integral", 1, args), super::special_metadata::metadata),
     StaticNotation::new("sine_integral", 1, |ctx, args| super::construct_notation(ctx, "sine_integral", 1, args), super::special_metadata::metadata),
 ];

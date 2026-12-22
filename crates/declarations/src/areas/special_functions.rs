@@ -104,6 +104,14 @@ pub const OPERATIONS: &[Operation] = &[
         "fresnel_cosine",
         "The Fresnel integral of cosine with phase πz²/2.",
     ),
+    unary(
+        "gamma_function",
+        "The meromorphic complete gamma function, with poles at nonpositive integers.",
+    ),
+    unary(
+        "log_gamma",
+        "The analytic logarithm of gamma on the nonpositive-real slit, normalized at one.",
+    ),
     parameterized(
         "gamma_lower",
         INCOMPLETE_GAMMA,

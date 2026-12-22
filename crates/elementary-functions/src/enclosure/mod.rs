@@ -4,8 +4,8 @@
 
 mod balls;
 mod chudnovsky;
-mod complex;
 mod complete_gamma;
+mod complex;
 
 mod constants;
 mod dyadic_series;
@@ -51,8 +51,8 @@ use std::sync::Mutex;
 use verin_arithmetic::{Ball, Dyadic, Integer};
 use verin_kernel::{Ctx, Error, ErrorKind, Value};
 
+pub(crate) use complete_gamma::{gamma_function, log_gamma};
 use complex::Complex;
-pub(crate) use complete_gamma::{gamma_function, log_gamma, polygamma};
 
 pub(crate) use error_functions::{
     complementary_error_function, error_function, imaginary_error_function,

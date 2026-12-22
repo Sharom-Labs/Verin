@@ -180,6 +180,34 @@ void verin_fresnel_cosine_options_init(verin_fresnel_cosine_options* options);
 verin_status verin_fresnel_cosine(verin_context* ctx, verin_expression z, const verin_fresnel_cosine_options* options, verin_expression* result);
 
 /*
+ * gamma_function: The meromorphic complete gamma function, with poles at nonpositive integers.
+ *   z (expression): A real or complex scalar.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_gamma_function_options {
+    size_t size; /* sizeof(verin_gamma_function_options), set by verin_gamma_function_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_gamma_function_options;
+void verin_gamma_function_options_init(verin_gamma_function_options* options);
+verin_status verin_gamma_function(verin_context* ctx, verin_expression z, const verin_gamma_function_options* options, verin_expression* result);
+
+/*
+ * log_gamma: The analytic logarithm of gamma on the nonpositive-real slit, normalized at one.
+ *   z (expression): A real or complex scalar.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_log_gamma_options {
+    size_t size; /* sizeof(verin_log_gamma_options), set by verin_log_gamma_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_log_gamma_options;
+void verin_log_gamma_options_init(verin_log_gamma_options* options);
+verin_status verin_log_gamma(verin_context* ctx, verin_expression z, const verin_log_gamma_options* options, verin_expression* result);
+
+/*
  * gamma_lower: The lower incomplete gamma function on its principal branch.
  *   x (expression): A real or complex scalar argument.
  *   s (expression): The shape s of the incomplete gamma function.

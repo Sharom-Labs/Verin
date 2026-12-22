@@ -4,7 +4,10 @@ use verin_arithmetic::Ball;
 use verin_execution::Run;
 use verin_kernel::Error;
 
-use super::{balls::{one, zero}, integrals::integer};
+use super::{
+    balls::{one, zero},
+    integrals::integer,
+};
 
 /// Compute B_(2k)/(2k)! for k=0..=degree using the even generating function
 /// (t/2)coth(t/2). Multiply by sinh(t/2)/(t/2) and match cosh(t/2).
