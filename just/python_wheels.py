@@ -121,9 +121,11 @@ def smoke(wheel: Path, work: Path) -> None:
     # A clean installation after the build prefix has been removed must
     # actually load GMP from its own wheel, not from a runner's system paths.
     env = {k: v for k, v in os.environ.items()
-           if k not in {"PYTHONPATH", "LD_LIBRARY_PATH", "LD_PRELOAD"} and not k.startswith("DYLD_")}
+           if k not in {"LD_LIBRARY_PATH", "LD_PRELOAD"} and not k.startswith("DYLD_")}
+    # Exercise the linked arithmetic even if this machine has a warm disk cache.
+    env["VERIN_CACHE"] = "off"
     venv = work / "venv"
-    run(sys.executable, "-m", "venv", venv, cwd=work, env=env)
+    run(sys.executable, "-I", "-m", "venv", venv, cwd=work, env=env)
     python = venv / "bin/python"
     run(python, "-I", "-m", "pip", "--disable-pip-version-check", "install", "--no-index", "--no-deps",
         wheel, cwd=work, env=env)
