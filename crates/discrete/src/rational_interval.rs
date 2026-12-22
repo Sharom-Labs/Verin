@@ -1,10 +1,11 @@
 //! A finite sum of exact rational expressions can evaluate its lexical
 //! body directly at integer points, without rebuilding an expression at
 //! each point. Keep the input's arithmetic structure so a pole cannot be
-//! hidden by cancellation. Sum the fractions in a balanced tree and
-//! normalize only the resulting fraction.
+//! hidden by cancellation. Sum the fractions in a balanced tree to
+//! combine operands of similar sizes. Reduced partial sums keep shared
+//! denominator factors from accumulating in the larger fractions.
 
-use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, Integer, NodeView, Rational};
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView, Rational};
 
 use super::MAX_TERMS;
 
@@ -34,11 +35,10 @@ pub(super) fn sum(
     let Some(body) = Evaluation::read(ctx, body, &mut 64)? else {
         return Ok(None);
     };
-    let Some((numerator, denominator)) = body.total(ctx, lo, span as u64)? else {
+    let Some(value) = body.total(ctx, lo, span as u64)? else {
         return Ok(None);
     };
-    ctx.rational(Rational::new(numerator, denominator, ctx.run())?)
-        .map(Some)
+    ctx.rational(value).map(Some)
 }
 
 #[derive(Clone, Copy)]
@@ -163,32 +163,28 @@ impl Evaluation {
         }
     }
 
-    fn total(
-        &self,
-        ctx: &Ctx<'_>,
-        start: i64,
-        count: u64,
-    ) -> Result<Option<(Integer, Integer)>, Error> {
+    fn total(&self, ctx: &Ctx<'_>, start: i64, count: u64) -> Result<Option<Rational>, Error> {
         ctx.check()?;
-        if count == 1 {
-            return Ok(self
-                .at(start)
-                .map(|Fraction(n, d)| (Integer::from_i128(n), Integer::from_i128(d))));
+        // Accumulate small groups in machine arithmetic first. If such a
+        // group overflows, split it further instead of giving up on the range.
+        if count <= 4 {
+            let sum = (0..count).try_fold(Fraction(0, 1), |sum, offset| {
+                sum.add(self.at(start + offset as i64)?)
+            });
+            if let Some(Fraction(n, d)) = sum {
+                return Ok(Some(Rational::from_i128_ratio(n, d)?));
+            }
+            if count == 1 {
+                return Ok(None);
+            }
         }
         let half = count / 2;
-        let Some((a, b)) = self.total(ctx, start, half)? else {
+        let Some(left) = self.total(ctx, start, half)? else {
             return Ok(None);
         };
-        let Some((c, d)) = self.total(ctx, start + half as i64, count - half)? else {
+        let Some(right) = self.total(ctx, start + half as i64, count - half)? else {
             return Ok(None);
         };
-        if b == d {
-            return Ok(Some((a.add(&c), b)));
-        }
-        let run = ctx.run();
-        Ok(Some((
-            a.multiply(&d, run)?.add(&c.multiply(&b, run)?),
-            b.multiply(&d, run)?,
-        )))
+        Ok(Some(left.add(&right, ctx.run())?))
     }
 }
