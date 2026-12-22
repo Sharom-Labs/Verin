@@ -19,7 +19,7 @@ from verin import (
     "pseudo_remainder", "resultant", "assume", "derivative", "jacobian",
     "series_expansion", "limit", "integrate", "replace_matching", "substitute",
     "substitute_exact", "simplify", "solve", "linear_solve", "row_reduce",
-    "characteristic_polynomial", "echelon_form", "determinant", "inverse",
+    "characteristic_polynomial", "echelon_form", "det", "inverse",
     "matrix_power", "cofactor_matrix", "adjugate", "exp",
 ])
 def test_deferred_operations_are_observationally_equivalent(tmp_path, operation, n):
@@ -30,7 +30,7 @@ def test_deferred_operations_are_observationally_equivalent(tmp_path, operation,
         matrix = Matrix([[n, 0], [0, 1]])
         default = {
             "expand": lambda: x**2 + 2*n*x + n*n,
-            "determinant": lambda: Integer(n),
+            "det": lambda: Integer(n),
             "inverse": lambda: Matrix([[Rational(1, n), 0], [0, 1]]),
             "matrix_power": lambda: Matrix([[n**3, 0], [0, 1]]),
             "cofactor_matrix": lambda: Matrix([[1, 0], [0, n]]),
@@ -138,7 +138,7 @@ def test_default_matrix_power_keeps_shape_without_evaluating():
 
 
 @pytest.mark.parametrize("name, args", [
-    ("inverse", ()), ("determinant", ()), ("matrix_power", (2,)),
+    ("inverse", ()), ("det", ()), ("matrix_power", (2,)),
     ("adjugate", ()), ("cofactor_matrix", ()),
 ])
 def test_bad_shapes_raise_when_creating_the_pending_value(name, args):
