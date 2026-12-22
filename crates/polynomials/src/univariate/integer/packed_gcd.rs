@@ -38,11 +38,10 @@ pub(super) fn try_gcd(
     let leading_b = b.leading_coefficient();
     let packed_limit = if long <= 50_000 { 1_000_000 } else { 260_000 };
     let fits_packed = long.saturating_mul(bits) <= packed_limit;
-    // The fused small-prime image and exact division win while both
-    // dense inputs fit 32K coefficients. The half-GCD setup and padded
-    // transforms cost more at those sizes. At larger sizes the last
-    // half-GCD row can supply both cofactors and avoid exact division.
-    if long > 32_768
+    // Below the measured crossover, the fused small-prime image and
+    // packed exact division avoid the half-GCD transform setup. Above
+    // it, the last half-GCD row can supply both cofactors directly.
+    if long > 24 * 1024
         && fits_packed
         && remainder_u64(&leading_a, GCD_TRANSFORM_PRIME) != 0
         && remainder_u64(&leading_b, GCD_TRANSFORM_PRIME) != 0
