@@ -129,12 +129,15 @@ def test_complete_elliptic_encloses_values_near_parameter_one(fn, expected):
     assert exact(expected).element_of(ball).always()
 
 
-@pytest.mark.parametrize("fn,expected", [
-    (special.elliptic_integral_first_kind, "-3.47996108547193975930178556126545221515169851412967681244576681140454954957"),
-    (special.elliptic_integral_second_kind, "-3.04327878227788087495332006010931861064877089212982596348564058426651362127"),
+@pytest.mark.parametrize("fn,amplitude,parameter,expected", [
+    (special.elliptic_integral_first_kind, "-3.25", "0.25", "-3.47996108547193975930178556126545221515169851412967681244576681140454954957"),
+    (special.elliptic_integral_second_kind, "-3.25", "0.25", "-3.04327878227788087495332006010931861064877089212982596348564058426651362127"),
+    (special.elliptic_integral_first_kind, "-0.5", "-0.75", "-0.4861997240170594144490964209508348542752825521598160534435756968"),
+    (special.elliptic_integral_second_kind, "-0.5", "-0.75", "-0.5144943769945738781077299770238438310018110011476043454945161901"),
 ])
-def test_incomplete_elliptic_integrals_keep_the_oriented_real_amplitude(fn, expected):
-    ball = fn(exact("-3.25"), parameter=exact("0.25")).numeric(bits=28).enclosure
+def test_incomplete_elliptic_integrals_keep_the_oriented_real_amplitude(fn, amplitude, parameter, expected):
+    # Stored mpmath references include a central negative-parameter chart.
+    ball = fn(exact(amplitude), parameter=exact(parameter)).numeric(bits=28).enclosure
     assert exact(expected).element_of(ball).always()
 
 

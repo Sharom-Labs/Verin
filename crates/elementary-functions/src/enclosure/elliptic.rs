@@ -16,6 +16,7 @@ use super::{
 };
 
 mod complex_agm;
+mod real_pair;
 
 #[derive(Clone, Copy)]
 pub(super) enum Kind {
@@ -182,6 +183,14 @@ fn central(
         .unwrap_or(Dyadic::ZERO);
     if q >= Dyadic::ONE {
         return Err(ArithmeticError::NotDetermined.into());
+    }
+    if real_inputs
+        && phi.is_some()
+        && characteristic.is_none()
+        && q <= Dyadic::power_of_two(-1)
+        && bits <= 256
+    {
+        return real_pair::enclose(&factors, &prefactor.real, q, bits, w, run);
     }
     let q = exact(q);
     let prefactor_bound = exact(norm(&prefactor)?);

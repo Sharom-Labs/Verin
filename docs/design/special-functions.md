@@ -436,7 +436,12 @@ this strip, not on all amplitudes. On the real no-cut domain these are the
 usual oriented integrals from zero to $\phi$ of
 $(1-m\sin^2\theta)^{\mp 1/2}$. Certified enclosures restrict the
 binomial-series paths to boxes strictly inside their convergence disks;
-an unsupported box is not assigned a value.
+an unsupported box is not assigned a value. For the two real moment
+factors in the first and second kinds, the logarithmic derivative of
+the product yields a two-term coefficient recurrence, avoiding repeated
+convolution. When both base magnitudes are at most $q\le1/2$, the
+majorant $(j+1)q^j$ decreases by a ratio at most $3/4$ after degree one;
+this bounds the entire omitted tail, not just the last term.
 For complete real values with $m\le -1$, reversing the sine moment factors
 out $1-m$ and evaluates at $m/(m-1)$. For complete complex $K$ and $E$
 off $[1,\infty)$, the arithmetic–geometric iteration starts with
