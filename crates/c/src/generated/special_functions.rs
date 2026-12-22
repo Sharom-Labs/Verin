@@ -46,7 +46,43 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
     OperationInfo {
+        name: c"generalized_exponential_integral",
+        parameters: &[
+            ParameterInfo { name: c"z", kind: c"expression", default: None },
+            ParameterInfo { name: c"order", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"logarithmic_integral",
+        parameters: &[
+            ParameterInfo { name: c"z", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"sine_integral",
+        parameters: &[
+            ParameterInfo { name: c"z", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"cosine_integral",
+        parameters: &[
+            ParameterInfo { name: c"z", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"hyperbolic_sine_integral",
+        parameters: &[
+            ParameterInfo { name: c"z", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"hyperbolic_cosine_integral",
         parameters: &[
             ParameterInfo { name: c"z", kind: c"expression", default: None },
         ],
@@ -306,6 +342,71 @@ pub unsafe extern "C" fn verin_exponential_integral(
     }
 }
 
+/// Options for `generalized_exponential_integral`. Start from `verin_generalized_exponential_integral_options_init`.
+#[repr(C)]
+pub struct verin_generalized_exponential_integral_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_generalized_exponential_integral_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_generalized_exponential_integral_options_init(options: *mut verin_generalized_exponential_integral_options) {
+    let defaults = verin_generalized_exponential_integral_options {
+        size: size_of::<verin_generalized_exponential_integral_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_generalized_exponential_integral_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_generalized_exponential_integral_options` of at least its `size` bytes.
+unsafe fn generalized_exponential_integral_options(ctx: &Ctx<'_>, options: *const verin_generalized_exponential_integral_options) -> Result<GeneralizedExponentialIntegralOptions, Error> {
+    let mut chosen = GeneralizedExponentialIntegralOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_generalized_exponential_integral_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The generalized exponential integral of the required order on its principal branch.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_generalized_exponential_integral(
+    ctx: *const Context,
+    z: u64,
+    order: u64,
+    options: *const verin_generalized_exponential_integral_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let z = Expr::from_bits(z);
+            let order = Expr::from_bits(order);
+            let options = generalized_exponential_integral_options(ctx, options)?;
+            ctx.generalized_exponential_integral(z, order, options)
+        })
+    }
+}
+
 /// Options for `logarithmic_integral`. Start from `verin_logarithmic_integral_options_init`.
 #[repr(C)]
 pub struct verin_logarithmic_integral_options {
@@ -365,6 +466,258 @@ pub unsafe extern "C" fn verin_logarithmic_integral(
             let z = Expr::from_bits(z);
             let options = logarithmic_integral_options(ctx, options)?;
             ctx.logarithmic_integral(z, options)
+        })
+    }
+}
+
+/// Options for `sine_integral`. Start from `verin_sine_integral_options_init`.
+#[repr(C)]
+pub struct verin_sine_integral_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_sine_integral_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_sine_integral_options_init(options: *mut verin_sine_integral_options) {
+    let defaults = verin_sine_integral_options {
+        size: size_of::<verin_sine_integral_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_sine_integral_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_sine_integral_options` of at least its `size` bytes.
+unsafe fn sine_integral_options(ctx: &Ctx<'_>, options: *const verin_sine_integral_options) -> Result<SineIntegralOptions, Error> {
+    let mut chosen = SineIntegralOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_sine_integral_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The entire sine integral, normalized to zero at zero.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_sine_integral(
+    ctx: *const Context,
+    z: u64,
+    options: *const verin_sine_integral_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let z = Expr::from_bits(z);
+            let options = sine_integral_options(ctx, options)?;
+            ctx.sine_integral(z, options)
+        })
+    }
+}
+
+/// Options for `cosine_integral`. Start from `verin_cosine_integral_options_init`.
+#[repr(C)]
+pub struct verin_cosine_integral_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_cosine_integral_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_cosine_integral_options_init(options: *mut verin_cosine_integral_options) {
+    let defaults = verin_cosine_integral_options {
+        size: size_of::<verin_cosine_integral_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_cosine_integral_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_cosine_integral_options` of at least its `size` bytes.
+unsafe fn cosine_integral_options(ctx: &Ctx<'_>, options: *const verin_cosine_integral_options) -> Result<CosineIntegralOptions, Error> {
+    let mut chosen = CosineIntegralOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_cosine_integral_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The cosine integral with the principal logarithm.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_cosine_integral(
+    ctx: *const Context,
+    z: u64,
+    options: *const verin_cosine_integral_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let z = Expr::from_bits(z);
+            let options = cosine_integral_options(ctx, options)?;
+            ctx.cosine_integral(z, options)
+        })
+    }
+}
+
+/// Options for `hyperbolic_sine_integral`. Start from `verin_hyperbolic_sine_integral_options_init`.
+#[repr(C)]
+pub struct verin_hyperbolic_sine_integral_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_hyperbolic_sine_integral_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_hyperbolic_sine_integral_options_init(options: *mut verin_hyperbolic_sine_integral_options) {
+    let defaults = verin_hyperbolic_sine_integral_options {
+        size: size_of::<verin_hyperbolic_sine_integral_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_hyperbolic_sine_integral_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_hyperbolic_sine_integral_options` of at least its `size` bytes.
+unsafe fn hyperbolic_sine_integral_options(ctx: &Ctx<'_>, options: *const verin_hyperbolic_sine_integral_options) -> Result<HyperbolicSineIntegralOptions, Error> {
+    let mut chosen = HyperbolicSineIntegralOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_hyperbolic_sine_integral_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The entire hyperbolic sine integral, normalized to zero at zero.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_hyperbolic_sine_integral(
+    ctx: *const Context,
+    z: u64,
+    options: *const verin_hyperbolic_sine_integral_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let z = Expr::from_bits(z);
+            let options = hyperbolic_sine_integral_options(ctx, options)?;
+            ctx.hyperbolic_sine_integral(z, options)
+        })
+    }
+}
+
+/// Options for `hyperbolic_cosine_integral`. Start from `verin_hyperbolic_cosine_integral_options_init`.
+#[repr(C)]
+pub struct verin_hyperbolic_cosine_integral_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_hyperbolic_cosine_integral_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_hyperbolic_cosine_integral_options_init(options: *mut verin_hyperbolic_cosine_integral_options) {
+    let defaults = verin_hyperbolic_cosine_integral_options {
+        size: size_of::<verin_hyperbolic_cosine_integral_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_hyperbolic_cosine_integral_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_hyperbolic_cosine_integral_options` of at least its `size` bytes.
+unsafe fn hyperbolic_cosine_integral_options(ctx: &Ctx<'_>, options: *const verin_hyperbolic_cosine_integral_options) -> Result<HyperbolicCosineIntegralOptions, Error> {
+    let mut chosen = HyperbolicCosineIntegralOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_hyperbolic_cosine_integral_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The hyperbolic cosine integral with the principal logarithm.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_hyperbolic_cosine_integral(
+    ctx: *const Context,
+    z: u64,
+    options: *const verin_hyperbolic_cosine_integral_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let z = Expr::from_bits(z);
+            let options = hyperbolic_cosine_integral_options(ctx, options)?;
+            ctx.hyperbolic_cosine_integral(z, options)
         })
     }
 }

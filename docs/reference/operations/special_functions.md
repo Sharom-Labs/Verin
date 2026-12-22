@@ -56,6 +56,20 @@ The exponential integral Ei, with a real principal value on the negative axis.
 | --- | --- | --- | --- |
 | `z` | `expression` | Required | A real or complex scalar. |
 
+## `generalized_exponential_integral`
+
+The generalized exponential integral of the required order on its principal branch.
+
+- Python: `special.generalized_exponential_integral(…)`
+- Rust: `ctx.generalized_exponential_integral(…)`
+- C: `verin_generalized_exponential_integral(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+| `order` | `expression` | Required | The order n of the exponential integral Eₙ. |
+
 ## `logarithmic_integral`
 
 The logarithmic integral li, with a real principal value for positive real arguments other than one.
@@ -63,6 +77,58 @@ The logarithmic integral li, with a real principal value for positive real argum
 - Python: `special.logarithmic_integral(…)`
 - Rust: `ctx.logarithmic_integral(…)`
 - C: `verin_logarithmic_integral(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+
+## `sine_integral`
+
+The entire sine integral, normalized to zero at zero.
+
+- Python: `special.sine_integral(…)`
+- Rust: `ctx.sine_integral(…)`
+- C: `verin_sine_integral(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+
+## `cosine_integral`
+
+The cosine integral with the principal logarithm.
+
+- Python: `special.cosine_integral(…)`
+- Rust: `ctx.cosine_integral(…)`
+- C: `verin_cosine_integral(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+
+## `hyperbolic_sine_integral`
+
+The entire hyperbolic sine integral, normalized to zero at zero.
+
+- Python: `special.hyperbolic_sine_integral(…)`
+- Rust: `ctx.hyperbolic_sine_integral(…)`
+- C: `verin_hyperbolic_sine_integral(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+
+## `hyperbolic_cosine_integral`
+
+The hyperbolic cosine integral with the principal logarithm.
+
+- Python: `special.hyperbolic_cosine_integral(…)`
+- Rust: `ctx.hyperbolic_cosine_integral(…)`
+- C: `verin_hyperbolic_cosine_integral(…)`
 - Result: `expression`
 
 | Parameter | Type | Default | Description |

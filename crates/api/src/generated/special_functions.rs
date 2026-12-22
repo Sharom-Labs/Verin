@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Value};
 use crate::{CallBudget, OperationCache, TypedCall, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "logarithmic_integral"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
@@ -18,7 +18,12 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "complementary_error_function", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "imaginary_error_function", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "exponential_integral", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "generalized_exponential_integral", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "logarithmic_integral", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "sine_integral", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "cosine_integral", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "hyperbolic_sine_integral", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "hyperbolic_cosine_integral", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
 
 static ERROR_FUNCTION: OperationCache = OperationCache::new("error_function");
@@ -29,7 +34,17 @@ static IMAGINARY_ERROR_FUNCTION: OperationCache = OperationCache::new("imaginary
 
 static EXPONENTIAL_INTEGRAL: OperationCache = OperationCache::new("exponential_integral");
 
+static GENERALIZED_EXPONENTIAL_INTEGRAL: OperationCache = OperationCache::new("generalized_exponential_integral");
+
 static LOGARITHMIC_INTEGRAL: OperationCache = OperationCache::new("logarithmic_integral");
+
+static SINE_INTEGRAL: OperationCache = OperationCache::new("sine_integral");
+
+static COSINE_INTEGRAL: OperationCache = OperationCache::new("cosine_integral");
+
+static HYPERBOLIC_SINE_INTEGRAL: OperationCache = OperationCache::new("hyperbolic_sine_integral");
+
+static HYPERBOLIC_COSINE_INTEGRAL: OperationCache = OperationCache::new("hyperbolic_cosine_integral");
 
 /// Options for `error_function`.
 #[derive(Clone, Debug, PartialEq)]
@@ -91,6 +106,21 @@ impl Default for ExponentialIntegralOptions {
     }
 }
 
+/// Options for `generalized_exponential_integral`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GeneralizedExponentialIntegralOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for GeneralizedExponentialIntegralOptions {
+    fn default() -> GeneralizedExponentialIntegralOptions {
+        GeneralizedExponentialIntegralOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
 /// Options for `logarithmic_integral`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LogarithmicIntegralOptions {
@@ -101,6 +131,66 @@ pub struct LogarithmicIntegralOptions {
 impl Default for LogarithmicIntegralOptions {
     fn default() -> LogarithmicIntegralOptions {
         LogarithmicIntegralOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `sine_integral`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SineIntegralOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for SineIntegralOptions {
+    fn default() -> SineIntegralOptions {
+        SineIntegralOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `cosine_integral`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CosineIntegralOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for CosineIntegralOptions {
+    fn default() -> CosineIntegralOptions {
+        CosineIntegralOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `hyperbolic_sine_integral`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HyperbolicSineIntegralOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for HyperbolicSineIntegralOptions {
+    fn default() -> HyperbolicSineIntegralOptions {
+        HyperbolicSineIntegralOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `hyperbolic_cosine_integral`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HyperbolicCosineIntegralOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for HyperbolicCosineIntegralOptions {
+    fn default() -> HyperbolicCosineIntegralOptions {
+        HyperbolicCosineIntegralOptions {
             budget: CallBudget::default(),
         }
     }
@@ -140,6 +230,15 @@ pub trait SpecialFunctionsOperations {
     /// No certificate: Construction is not a verification claim.
     fn exponential_integral(&self, z: Expr, options: ExponentialIntegralOptions) -> Result<Expr, Error>;
 
+    /// The generalized exponential integral of the required order on its principal branch.
+    ///
+    /// - `z`: A real or complex scalar.
+    /// - `order`: The order n of the exponential integral Eₙ.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn generalized_exponential_integral(&self, z: Expr, order: Expr, options: GeneralizedExponentialIntegralOptions) -> Result<Expr, Error>;
+
     /// The logarithmic integral li, with a real principal value for positive real arguments other than one.
     ///
     /// - `z`: A real or complex scalar.
@@ -147,6 +246,38 @@ pub trait SpecialFunctionsOperations {
     /// No claim: Builds the function call; construction itself asserts no value.
     /// No certificate: Construction is not a verification claim.
     fn logarithmic_integral(&self, z: Expr, options: LogarithmicIntegralOptions) -> Result<Expr, Error>;
+
+    /// The entire sine integral, normalized to zero at zero.
+    ///
+    /// - `z`: A real or complex scalar.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn sine_integral(&self, z: Expr, options: SineIntegralOptions) -> Result<Expr, Error>;
+
+    /// The cosine integral with the principal logarithm.
+    ///
+    /// - `z`: A real or complex scalar.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn cosine_integral(&self, z: Expr, options: CosineIntegralOptions) -> Result<Expr, Error>;
+
+    /// The entire hyperbolic sine integral, normalized to zero at zero.
+    ///
+    /// - `z`: A real or complex scalar.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn hyperbolic_sine_integral(&self, z: Expr, options: HyperbolicSineIntegralOptions) -> Result<Expr, Error>;
+
+    /// The hyperbolic cosine integral with the principal logarithm.
+    ///
+    /// - `z`: A real or complex scalar.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn hyperbolic_cosine_integral(&self, z: Expr, options: HyperbolicCosineIntegralOptions) -> Result<Expr, Error>;
 }
 
 macro_rules! methods { () => {
@@ -174,10 +305,43 @@ macro_rules! methods { () => {
         into_expression("exponential_integral", result)
     }
 
+    fn generalized_exponential_integral(&self, z: Expr, order: Expr, options: GeneralizedExponentialIntegralOptions) -> Result<Expr, Error> {
+        let GeneralizedExponentialIntegralOptions { budget } = options;
+        let result = self.typed_call(&GENERALIZED_EXPONENTIAL_INTEGRAL, &[
+            Value::Expr(z),
+            Value::Expr(order),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("generalized_exponential_integral", result)
+    }
+
     fn logarithmic_integral(&self, z: Expr, options: LogarithmicIntegralOptions) -> Result<Expr, Error> {
         let LogarithmicIntegralOptions { budget } = options;
         let result = self.typed_call(&LOGARITHMIC_INTEGRAL, &[Value::Expr(z)], budget, crate::CallResultKind::Expression)?;
         into_expression("logarithmic_integral", result)
+    }
+
+    fn sine_integral(&self, z: Expr, options: SineIntegralOptions) -> Result<Expr, Error> {
+        let SineIntegralOptions { budget } = options;
+        let result = self.typed_call(&SINE_INTEGRAL, &[Value::Expr(z)], budget, crate::CallResultKind::Expression)?;
+        into_expression("sine_integral", result)
+    }
+
+    fn cosine_integral(&self, z: Expr, options: CosineIntegralOptions) -> Result<Expr, Error> {
+        let CosineIntegralOptions { budget } = options;
+        let result = self.typed_call(&COSINE_INTEGRAL, &[Value::Expr(z)], budget, crate::CallResultKind::Expression)?;
+        into_expression("cosine_integral", result)
+    }
+
+    fn hyperbolic_sine_integral(&self, z: Expr, options: HyperbolicSineIntegralOptions) -> Result<Expr, Error> {
+        let HyperbolicSineIntegralOptions { budget } = options;
+        let result = self.typed_call(&HYPERBOLIC_SINE_INTEGRAL, &[Value::Expr(z)], budget, crate::CallResultKind::Expression)?;
+        into_expression("hyperbolic_sine_integral", result)
+    }
+
+    fn hyperbolic_cosine_integral(&self, z: Expr, options: HyperbolicCosineIntegralOptions) -> Result<Expr, Error> {
+        let HyperbolicCosineIntegralOptions { budget } = options;
+        let result = self.typed_call(&HYPERBOLIC_COSINE_INTEGRAL, &[Value::Expr(z)], budget, crate::CallResultKind::Expression)?;
+        into_expression("hyperbolic_cosine_integral", result)
     }
 } }
 

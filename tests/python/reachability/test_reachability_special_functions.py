@@ -9,7 +9,12 @@ import verin as v
     ("verin.special", "complementary_error_function", "call"),
     ("verin.special", "imaginary_error_function", "call"),
     ("verin.special", "exponential_integral", "call"),
+    ("verin.special", "generalized_exponential_integral", "call"),
     ("verin.special", "logarithmic_integral", "call"),
+    ("verin.special", "sine_integral", "call"),
+    ("verin.special", "cosine_integral", "call"),
+    ("verin.special", "hyperbolic_sine_integral", "call"),
+    ("verin.special", "hyperbolic_cosine_integral", "call"),
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
@@ -31,5 +36,25 @@ def test_call_exponential_integral():
     v.special.exponential_integral(v.Expression.parse("1/2"))
 
 
+def test_call_generalized_exponential_integral():
+    v.special.generalized_exponential_integral(v.Expression.parse("1/2"), order=v.Expression.parse("1/2"))
+
+
 def test_call_logarithmic_integral():
     v.special.logarithmic_integral(v.Expression.parse("1/2"))
+
+
+def test_call_sine_integral():
+    v.special.sine_integral(v.Expression.parse("1/2"))
+
+
+def test_call_cosine_integral():
+    v.special.cosine_integral(v.Expression.parse("1/2"))
+
+
+def test_call_hyperbolic_sine_integral():
+    v.special.hyperbolic_sine_integral(v.Expression.parse("1/2"))
+
+
+def test_call_hyperbolic_cosine_integral():
+    v.special.hyperbolic_cosine_integral(v.Expression.parse("1/2"))

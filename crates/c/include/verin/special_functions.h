@@ -67,6 +67,21 @@ void verin_exponential_integral_options_init(verin_exponential_integral_options*
 verin_status verin_exponential_integral(verin_context* ctx, verin_expression z, const verin_exponential_integral_options* options, verin_expression* result);
 
 /*
+ * generalized_exponential_integral: The generalized exponential integral of the required order on its principal branch.
+ *   z (expression): A real or complex scalar.
+ *   order (expression): The order n of the exponential integral Eₙ.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_generalized_exponential_integral_options {
+    size_t size; /* sizeof(verin_generalized_exponential_integral_options), set by verin_generalized_exponential_integral_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_generalized_exponential_integral_options;
+void verin_generalized_exponential_integral_options_init(verin_generalized_exponential_integral_options* options);
+verin_status verin_generalized_exponential_integral(verin_context* ctx, verin_expression z, verin_expression order, const verin_generalized_exponential_integral_options* options, verin_expression* result);
+
+/*
  * logarithmic_integral: The logarithmic integral li, with a real principal value for positive real arguments other than one.
  *   z (expression): A real or complex scalar.
  * Result (expression): an expression.
@@ -79,6 +94,62 @@ typedef struct verin_logarithmic_integral_options {
 } verin_logarithmic_integral_options;
 void verin_logarithmic_integral_options_init(verin_logarithmic_integral_options* options);
 verin_status verin_logarithmic_integral(verin_context* ctx, verin_expression z, const verin_logarithmic_integral_options* options, verin_expression* result);
+
+/*
+ * sine_integral: The entire sine integral, normalized to zero at zero.
+ *   z (expression): A real or complex scalar.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_sine_integral_options {
+    size_t size; /* sizeof(verin_sine_integral_options), set by verin_sine_integral_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_sine_integral_options;
+void verin_sine_integral_options_init(verin_sine_integral_options* options);
+verin_status verin_sine_integral(verin_context* ctx, verin_expression z, const verin_sine_integral_options* options, verin_expression* result);
+
+/*
+ * cosine_integral: The cosine integral with the principal logarithm.
+ *   z (expression): A real or complex scalar.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_cosine_integral_options {
+    size_t size; /* sizeof(verin_cosine_integral_options), set by verin_cosine_integral_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_cosine_integral_options;
+void verin_cosine_integral_options_init(verin_cosine_integral_options* options);
+verin_status verin_cosine_integral(verin_context* ctx, verin_expression z, const verin_cosine_integral_options* options, verin_expression* result);
+
+/*
+ * hyperbolic_sine_integral: The entire hyperbolic sine integral, normalized to zero at zero.
+ *   z (expression): A real or complex scalar.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_hyperbolic_sine_integral_options {
+    size_t size; /* sizeof(verin_hyperbolic_sine_integral_options), set by verin_hyperbolic_sine_integral_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_hyperbolic_sine_integral_options;
+void verin_hyperbolic_sine_integral_options_init(verin_hyperbolic_sine_integral_options* options);
+verin_status verin_hyperbolic_sine_integral(verin_context* ctx, verin_expression z, const verin_hyperbolic_sine_integral_options* options, verin_expression* result);
+
+/*
+ * hyperbolic_cosine_integral: The hyperbolic cosine integral with the principal logarithm.
+ *   z (expression): A real or complex scalar.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_hyperbolic_cosine_integral_options {
+    size_t size; /* sizeof(verin_hyperbolic_cosine_integral_options), set by verin_hyperbolic_cosine_integral_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_hyperbolic_cosine_integral_options;
+void verin_hyperbolic_cosine_integral_options_init(verin_hyperbolic_cosine_integral_options* options);
+verin_status verin_hyperbolic_cosine_integral(verin_context* ctx, verin_expression z, const verin_hyperbolic_cosine_integral_options* options, verin_expression* result);
 
 #ifdef __cplusplus
 }

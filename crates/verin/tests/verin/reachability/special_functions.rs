@@ -51,9 +51,64 @@ fn exponential_integral_reaches_the_public_rust_api() {
 
 #[test]
 #[rustfmt::skip]
+fn generalized_exponential_integral_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.generalized_exponential_integral(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn logarithmic_integral_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.logarithmic_integral(
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn sine_integral_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.sine_integral(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn cosine_integral_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.cosine_integral(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn hyperbolic_sine_integral_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.hyperbolic_sine_integral(
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn hyperbolic_cosine_integral_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.hyperbolic_cosine_integral(
             ctx.parse("1/2", Default::default())?,
             Default::default(),
         )?;

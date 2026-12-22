@@ -2,7 +2,7 @@
 use verin_kernel::{RegistrationError, RegistryBuilder};
 
 /// The elementary operations for a registry built from a subset of crates.
-pub const OPERATIONS: &[&str] = &["lambert_w", "log", "sin", "cos", "tan", "sqrt", "arcsin", "arccos", "arctan", "arctan_xy", "sinh", "cosh", "tanh", "arsinh", "arcosh", "artanh", "sec", "csc", "cot", "sech", "csch", "coth", "pi", "e", "i", "magnitude", "conjugate", "real_part", "imaginary_part", "sign", "phase", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "logarithmic_integral"];
+pub const OPERATIONS: &[&str] = &["lambert_w", "log", "sin", "cos", "tan", "sqrt", "arcsin", "arccos", "arctan", "arctan_xy", "sinh", "cosh", "tanh", "arsinh", "arcosh", "artanh", "sec", "csc", "cot", "sech", "csch", "coth", "pi", "e", "i", "magnitude", "conjugate", "real_part", "imaginary_part", "sign", "phase", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral"];
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.operation("lambert_w", |ctx, args| super::construct_notation(ctx, "lambert_w", 2, args))?;
@@ -34,6 +34,11 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     builder.operation("complementary_error_function", |ctx, args| super::construct_notation(ctx, "complementary_error_function", 1, args))?;
     builder.operation("imaginary_error_function", |ctx, args| super::construct_notation(ctx, "imaginary_error_function", 1, args))?;
     builder.operation("exponential_integral", |ctx, args| super::construct_notation(ctx, "exponential_integral", 1, args))?;
+    builder.operation("generalized_exponential_integral", |ctx, args| super::construct_notation(ctx, "generalized_exponential_integral", 2, args))?;
     builder.operation("logarithmic_integral", |ctx, args| super::construct_notation(ctx, "logarithmic_integral", 1, args))?;
+    builder.operation("sine_integral", |ctx, args| super::construct_notation(ctx, "sine_integral", 1, args))?;
+    builder.operation("cosine_integral", |ctx, args| super::construct_notation(ctx, "cosine_integral", 1, args))?;
+    builder.operation("hyperbolic_sine_integral", |ctx, args| super::construct_notation(ctx, "hyperbolic_sine_integral", 1, args))?;
+    builder.operation("hyperbolic_cosine_integral", |ctx, args| super::construct_notation(ctx, "hyperbolic_cosine_integral", 1, args))?;
     Ok(())
 }
