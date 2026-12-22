@@ -1154,6 +1154,18 @@ fn rigid_transform_translation_reaches_the_public_rust_api() {
 
 #[test]
 #[rustfmt::skip]
+fn rigid_transform_translation_only_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.rigid_transform_translation_only(
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn frame_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.frame("reachability_argument", Default::default())?;
@@ -1524,6 +1536,19 @@ fn scaling_along_reaches_the_public_rust_api() {
         let _ = ctx.scaling_along(
             ctx.parse("Vector(1, 2, 3)", Default::default())?,
             ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn transform_apply_collection_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.transform_apply_collection(
+            ctx.parse("affine_transform(matrix((2,0,0),(0,1,0),(0,0,1)), Vector(1,0,0))", Default::default())?,
+            &[ctx.parse("Point(1, 2, 3)", Default::default())?, ctx.parse("Vector(4, 5, 6)", Default::default())?],
             Default::default(),
         )?;
         Ok(())

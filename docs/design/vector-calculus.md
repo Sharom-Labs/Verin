@@ -126,6 +126,13 @@ through the origin normal to `n`. Two such mirrors in 3D compose to a rotation.
 symbolic factor retains its nonzero condition. An all-unit scaling is an
 identity rotation.
 
+Use `T * [Point(1, 2, 3), Vector(1, 0, 0)]` to apply a transform to mixed
+geometric values at once. Lists, tuples and sets are returned in the same
+container type. Only points get the translation. Ordinary Python iterables can
+use `map(T, items)`, and numbers are not interpreted as point coordinates.
+Bulk application reads the linear part once and prepares the inverse transpose
+only when it encounters a covector.
+
 `Frame.tree(camera, lidar)` walks the frames present in its arguments and
 returns nested `(frame, children)` expressions. It does not enumerate frames
 that merely exist in the workspace.

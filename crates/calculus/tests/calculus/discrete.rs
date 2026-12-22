@@ -41,3 +41,24 @@ fn rational_telescope_keeps_symbolic_upper_endpoint() {
         Ok(())
     });
 }
+
+#[test]
+fn finite_rational_sum_preserves_poles_and_negative_denominators() {
+    with_ctx(|ctx| {
+        let k = parse(ctx, "k");
+        let bounds = (parse(ctx, "-4"), parse(ctx, "3"));
+        // The reciprocals 1/(2k+1) cancel in pairs on this interval.
+        let regular = parse(ctx, "(k-2)/(2*k+1) + 1/3");
+        assert_eq!(
+            ctx.force(ctx.sum(regular, k, bounds, Default::default())?)?,
+            parse(ctx, "20/3"),
+        );
+        let singular = parse(ctx, "1/(k-2)");
+        let error = ctx
+            .sum(singular, k, bounds, Default::default())
+            .and_then(|sum| ctx.force(sum))
+            .unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::Undefined { .. }));
+        Ok(())
+    });
+}
