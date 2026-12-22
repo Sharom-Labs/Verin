@@ -53,6 +53,24 @@ fn normal_form_is_unique() {
 }
 
 #[test]
+fn large_sums_have_a_canonical_normal_form() {
+    let _test = verin_test_support::start();
+    // Reordering a large sum or appending opposite terms cannot change
+    // its canonical value, even with exponents crossing binary widths.
+    let grid = (0..28).flat_map(|x| (0..22).map(move |y| term(&[x * 7, y * 13], 1)));
+    let grid: Vec<_> = grid.collect();
+    let expected = MultivariateIntegerPolynomial::new(2, LEX, grid.clone()).unwrap();
+    let permuted = grid.iter().rev().cloned().chain(
+        grid.iter()
+            .flat_map(|(m, _)| [(m.clone(), integer(9)), (m.clone(), integer(-9))]),
+    );
+    assert_eq!(
+        MultivariateIntegerPolynomial::new(2, LEX, permuted.collect()).unwrap(),
+        expected
+    );
+}
+
+#[test]
 fn ring_laws() {
     let _test = verin_test_support::start();
     let run = run();

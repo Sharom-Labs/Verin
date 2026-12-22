@@ -6,7 +6,7 @@ mod lift;
 mod prime;
 mod recombine;
 
-use crate::{IntegerPolynomial, PolynomialError, RationalPolynomial};
+use crate::{IntegerPolynomial, ModularPolynomial, PolynomialError, RationalPolynomial};
 use verin_arithmetic::{Integer, Rational};
 use verin_execution::Run;
 
@@ -163,11 +163,13 @@ impl IntegerPolynomial {
     ) -> Result<IntegerFactorization, PolynomialError> {
         run.check()?;
         let mut first = None;
-        let early_layer = if self
-            .degree()
-            .is_some_and(|degree| (2..=64).contains(&degree))
-            && !self.coefficient(0).is_zero()
-        {
+        // Below the small-field GCD's word-accumulation limit, a
+        // degree-preserving square-free image can avoid a large-prime GCD.
+        // Keep the small-input path for x-divisible inputs, where testing
+        // several images costs more than ordinary square-free splitting.
+        let early_layer = if self.degree().is_some_and(|degree| {
+            (2..4096).contains(&degree) && (degree > 64 || !self.coefficient(0).is_zero())
+        }) {
             let mut content = self.content(run)?;
             if self.leading_coefficient().is_negative() {
                 content = content.negate();
@@ -210,6 +212,12 @@ impl IntegerPolynomial {
             if layer.coefficient(0).is_zero() {
                 let variable = Self::variable();
                 layer = layer.divide_exact(&variable, run)?;
+                if let Some(image) = first.take() {
+                    // A square-free image has the same simple factor x.
+                    // Reuse its quotient as the image of the remainder.
+                    let x = ModularPolynomial::variable(image.modulus());
+                    first = Some(image.divide_exact(&x, run)?);
+                }
                 update(&mut state, &variable, &layer);
                 result.insert(
                     (variable, IrreducibilityEvidence::Linear),

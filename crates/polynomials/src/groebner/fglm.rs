@@ -75,7 +75,7 @@ pub(super) fn lex_basis_bounded(
     let dimension = positions.len();
     let mut forms = NormalForms::new(source, positions, width, run)?;
 
-    if let Some(result) = super::shape::basis(&mut forms, &staircase, width, run)? {
+    if let Some(result) = super::shape::basis(&mut forms, &staircase, source, width, run)? {
         return Ok(Some(result));
     }
 

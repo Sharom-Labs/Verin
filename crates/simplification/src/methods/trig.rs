@@ -3,7 +3,7 @@
 //! angle, and `sin/cos` to `tan`. These identities hold for complex
 //! arguments. Cancellation retains the poles of eliminated reciprocals.
 
-use verin_kernel::{BuiltinFunction, Error, Expr, FunctionId, IdMap, NodeView};
+use verin_kernel::{BuiltinFunction, Error, ErrorKind, Expr, FunctionId, IdMap, NodeView, Value};
 
 use super::Tools;
 use crate::rewrite::{
@@ -31,10 +31,10 @@ pub(crate) fn matching(
     }
 }
 
-/// A quadratic in one circular coordinate may be constant, even when
-/// written as several squared linear forms. Its constant, if any, is its
-/// value at (sin, cos) = (0, 1). Propose it without distributing the input;
-/// independently certify the three coefficients before dropping the angle.
+/// A quadratic in one circular coordinate may be affine, even when
+/// written as several squared linear forms. Try a constant without
+/// distributing first, then look for quadratic cancellation by expansion.
+/// The independent checker reads the original squares in either case.
 fn squared_linear_waves(tools: &mut Tools<'_, '_>, node: Expr) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
     let add = BuiltinFunction::Add.id();
@@ -46,6 +46,7 @@ fn squared_linear_waves(tools: &mut Tools<'_, '_>, node: Expr) -> Result<Option<
         return Ok(None);
     }
     let mut binomial = false;
+    let mut offset = false;
     for &term in terms {
         let mut square = term;
         if let Some(&[a, b]) = arguments_of(ctx, term, BuiltinFunction::Multiply.id())? {
@@ -61,8 +62,14 @@ fn squared_linear_waves(tools: &mut Tools<'_, '_>, node: Expr) -> Result<Option<
         if small_integer(ctx, exponent)? != Some(2) {
             return Ok(None);
         }
-        if let Some(&[_, _]) = arguments_of(ctx, base, add)? {
+        if let Some(parts) = arguments_of(ctx, base, add)? {
+            if !(2..=3).contains(&parts.len()) {
+                return Ok(None);
+            }
             binomial = true;
+            for &part in parts {
+                offset |= crate::rewrite::is_number(ctx, part)?;
+            }
         }
     }
     if !binomial {
@@ -71,12 +78,32 @@ fn squared_linear_waves(tools: &mut Tools<'_, '_>, node: Expr) -> Result<Option<
     let Some(output) = at_circle_origin(ctx, node, &mut 96)? else {
         return Ok(None);
     };
-    if !crate::rewrite::is_number(ctx, output)?
-        || !verin_checking::exact_simplification(ctx, node, output)?
+    if crate::rewrite::is_number(ctx, output)?
+        && verin_checking::exact_simplification(ctx, node, output)?
     {
+        return tools.best(node, vec![Rewrite::new(output, &[])]);
+    }
+    // A homogeneous quadratic cannot reduce to a nonconstant affine
+    // expression; the cheap constant check already exhausted that case.
+    if !offset {
         return Ok(None);
     }
-    tools.best(node, vec![Rewrite::new(output, &[])])
+    let expanded = match ctx.call_named("expand", &[Value::Expr(node)]) {
+        Ok(Value::Expr(expanded)) => ctx.force(expanded)?,
+        Ok(_) => return Ok(None),
+        Err(err) if err.kind == ErrorKind::NotPolynomial => return Ok(None),
+        Err(err) => return Err(err),
+    };
+    if expanded == node {
+        return Ok(None);
+    }
+    let Some(proposal) = squares(tools, expanded, false)? else {
+        return Ok(None);
+    };
+    if !verin_checking::exact_simplification(ctx, node, proposal.output)? {
+        return Ok(None);
+    }
+    tools.best(node, vec![Rewrite::new(proposal.output, &[])])
 }
 
 fn at_circle_origin(

@@ -6,3 +6,4 @@ mod certification;
 mod methods;
 mod options;
 mod properties;
+mod wave_coordinates;

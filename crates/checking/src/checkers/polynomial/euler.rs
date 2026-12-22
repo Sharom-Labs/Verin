@@ -53,6 +53,7 @@ enum Slot {
 struct Coordinates {
     symbols: Vec<Slot>,
     composite_angles: bool,
+    quadratics: Option<Vec<(usize, Rational)>>,
     denominator: i64,
     remaining: usize,
     waves: bool,
@@ -78,6 +79,7 @@ impl Coordinates {
         Self {
             symbols: Vec::new(),
             composite_angles: false,
+            quadratics: None,
             waves: false,
             denominator: 1,
             remaining: MAX_NODES,
@@ -302,6 +304,95 @@ impl Coordinates {
         }
     }
 
+    /// Read a shared reciprocal once instead of multiplying its Laurent
+    /// numerator into each intermediate denominator. Strict scalar sums
+    /// and products have the same domain on both sides of distribution.
+    fn common_reciprocal(ctx: &Ctx<'_>, terms: &[Expr]) -> Result<Option<Expr>, Error> {
+        let [first, rest @ ..] = terms else {
+            return Ok(None);
+        };
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(*first)?
+        else {
+            return Ok(None);
+        };
+        if function != B::Multiply.id() {
+            return Ok(None);
+        }
+        for &part in arguments.iter().take(12) {
+            let NodeView::Call {
+                function,
+                arguments,
+            } = ctx.view(part)?
+            else {
+                continue;
+            };
+            if function != B::Power.id()
+                || !reading::integer_exponent(ctx, arguments)?.is_some_and(|n| n < 0)
+            {
+                continue;
+            }
+            let mut shared = true;
+            for &term in rest {
+                if term != part
+                    && !matches!(ctx.view(term)?, NodeView::Call { function, arguments }
+                    if function == B::Multiply.id() && arguments.contains(&part))
+                {
+                    shared = false;
+                    break;
+                }
+            }
+            if shared {
+                return Ok(Some(part));
+            }
+        }
+        Ok(None)
+    }
+
+    fn lower_factored(
+        &mut self,
+        ctx: &Ctx<'_>,
+        terms: &[Expr],
+        common: Expr,
+        depth: usize,
+    ) -> Result<Option<Term>, Error> {
+        let Some(denominator) = self.lower(ctx, Input::Expr(common), depth)? else {
+            return Ok(None);
+        };
+        let mut numerator = None;
+        for &term in terms {
+            let mut product = None;
+            if term != common {
+                let NodeView::Call { arguments, .. } = ctx.view(term)? else {
+                    return Ok(None);
+                };
+                let mut removed = false;
+                for &part in arguments {
+                    if !removed && part == common {
+                        removed = true;
+                        continue;
+                    }
+                    let Some(x) = self.lower(ctx, Input::Expr(part), depth + arguments.len())?
+                    else {
+                        return Ok(None);
+                    };
+                    product = Some(match product {
+                        None => x,
+                        Some(y) => Term::Multiply(Box::new(y), Box::new(x)),
+                    });
+                }
+            }
+            let term = product.unwrap_or(Term::Constant(Gaussian::ONE));
+            numerator = Some(match numerator {
+                None => term,
+                Some(y) => Term::Add(Box::new(y), Box::new(term)),
+            });
+        }
+        Ok(numerator.map(|n| Term::Multiply(Box::new(n), Box::new(denominator))))
+    }
+
     fn lower(
         &mut self,
         ctx: &Ctx<'_>,
@@ -328,6 +419,18 @@ impl Coordinates {
                 function,
                 arguments,
             } if function == B::Power.id() => {
+                if self.quadratics.is_some()
+                    && let Input::Expr(e) = input
+                    && let Some(q) = zero::quadratic(ctx, arguments)?
+                {
+                    let slot = self.slot(Slot::Expression(e));
+                    if let Some(relations) = &mut self.quadratics
+                        && !relations.iter().any(|&(i, _)| i == slot)
+                    {
+                        relations.push((slot, q));
+                    }
+                    return Ok(Some(Term::Symbol(slot)));
+                }
                 let Some(k) = reading::integer_exponent(ctx, arguments)? else {
                     return Ok(None);
                 };
@@ -341,6 +444,13 @@ impl Coordinates {
             } if function == B::Add.id() || function == B::Multiply.id() => {
                 if depth + arguments.len() > MAX_DEPTH {
                     return Ok(None);
+                }
+                if self.composite_angles
+                    && function == B::Add.id()
+                    && (3..=16).contains(&arguments.len())
+                    && let Some(common) = Self::common_reciprocal(ctx, arguments)?
+                {
+                    return self.lower_factored(ctx, arguments, common, depth + arguments.len());
                 }
                 let mut out = None;
                 for &arg in arguments {
@@ -393,10 +503,11 @@ impl Coordinates {
                     }
                     return Ok(None);
                 };
-                // The exact circular identities can substitute any total
-                // finite angle; keep the exponential and derivative
-                // readers' affine restrictions.
-                let composite = self.composite_angles && matches!(w, Wave::Sin | Wave::Cos);
+                // Composite total angles are coordinate substitutions in
+                // circular equality and in the syntactic zero shortcut. Keep
+                // general exponential and derivative checks affine.
+                let composite = self.composite_angles
+                    && (self.quadratics.is_some() || matches!(w, Wave::Sin | Wave::Cos));
                 let Some(x) = self.linear(ctx, arg, depth + 1, composite)? else {
                     // Only derivative sources register non-affine arguments.
                     return Ok(self
