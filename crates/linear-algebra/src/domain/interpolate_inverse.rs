@@ -45,36 +45,49 @@ pub(super) fn adjugate(
     .collect::<Option<Vec<_>>>() else {
         return Ok(None);
     };
-    let crt = BatchCrt::new(&primes, run)?;
     // Hadamard bounds each (n−1)-row minor by the product of those row
     // bounds; the full product still bounds them (all row norms ≥ 1).
-    let chunks: Vec<_> = (0..cells).step_by(16).collect();
-    let entries = map_in_order(run, &chunks, |_, &start| -> Result<Vec<_>, Error> {
-        let mut entries = Vec::new();
-        for cell in start..(start + 16).min(cells) {
-            let mut terms = Vec::with_capacity(degree + 1);
-            // Domain polynomials keep the leading term first.
-            for power in (0..=degree).rev() {
-                let coefficient =
-                    crt.reconstruct(|prime| u64::from(images[prime][power * cells + cell]), run)?;
-                if !coefficient.is_zero() {
-                    terms.push((
-                        power as u64,
-                        Gaussian {
-                            re: Wide::from_integer(&coefficient),
-                            im: Wide::ZERO,
-                        },
-                    ));
-                }
-            }
-            entries.push(Polynomial { terms });
-        }
-        Ok(entries)
-    })?
-    .into_iter()
-    .flatten()
-    .collect();
+    let entries = lift_images(&primes, &images, cells, degree, run)?;
     Ok(Some((entries, determinant)))
+}
+
+/// Lift all coefficients of the polynomial outputs together.
+pub(super) fn lift_images(
+    primes: &[u64],
+    images: &[Vec<u32>],
+    cells: usize,
+    degree: usize,
+    run: &Run,
+) -> Result<Vec<Polynomial>, Error> {
+    let crt = BatchCrt::new(primes, run)?;
+    let chunks: Vec<_> = (0..cells).step_by(16).collect();
+    Ok(
+        map_in_order(run, &chunks, |_, &start| -> Result<Vec<_>, Error> {
+            let mut entries = Vec::new();
+            for cell in start..(start + 16).min(cells) {
+                let mut terms = Vec::with_capacity(degree + 1);
+                // Domain polynomials keep the leading term first.
+                for power in (0..=degree).rev() {
+                    let coefficient = crt
+                        .reconstruct(|prime| u64::from(images[prime][power * cells + cell]), run)?;
+                    if !coefficient.is_zero() {
+                        terms.push((
+                            power as u64,
+                            Gaussian {
+                                re: Wide::from_integer(&coefficient),
+                                im: Wide::ZERO,
+                            },
+                        ));
+                    }
+                }
+                entries.push(Polynomial { terms });
+            }
+            Ok(entries)
+        })?
+        .into_iter()
+        .flatten()
+        .collect(),
+    )
 }
 
 fn image(
@@ -112,7 +125,7 @@ fn image(
 /// the monic product of (x − point) for every sampled point, the j-th
 /// basis polynomial is P(x) / ((x − point_j) · P'(point_j)). Construct
 /// the numerator by synthetic division and get P' by evaluation.
-fn interpolate(
+pub(super) fn interpolate(
     points: &[u32],
     values: &[u32],
     cells: usize,

@@ -224,15 +224,59 @@ eliminants with word-prime images and a bounded, exact CRT lift. The
 integer discriminant now leads at degree 512 (0.609 s vs 0.711 s,
 two exact pairs); the integer resultant leads at degree 256 (0.0336 s
 vs 0.0884 s, three pairs). The checked degree-256 discriminant fell
-from 1.255 s to 0.0437 s. Larger censored calls do not move the frontier.
-The polynomial-entry solve is the largest loss in the baseline after
-these two replacements.
+from 1.255 s to 0.0437 s. Interpolation extends the same improvement
+to polynomial coefficients: the discriminant leads at degree 40
+(0.0354 s vs 2.195 s, two pairs) and the resultant at degree 48
+(0.0678 s vs 3.633 s, three pairs). Larger censored calls do not move
+the frontier.
+
+The polynomial-entry solve also now leads. Modular evaluation of the
+augmented matrix gives the Cramer numerators and determinant together.
+The 24-row Verin median fell from 1.595 s to 0.0217 s (Mathematica:
+0.232 s), and the checked frontier moved to 32 rows (0.0468 s vs 0.860 s,
+three pairs). Exact checks include both the full solution and determinant
+guard. Balanced exact accumulation closed the rational sum's old
+512-term loss (0.886 ms vs 2.863 ms). Dense mixed-radix trial division
+also closed the two five-variable GCD wall losses without requiring
+cofactors to differ by a constant.
+
+**After the changes**, the ranked checked frontiers are:
+
+| Family | Checked size | Pairs | Wall ratio, V/M |
+|---|---:|---:|---:|
+| Rational definite sum | 4,096 | 8 | 1.005 |
+| Integer discriminant | 512 | 2 | 0.856 |
+| Laurent quotient series | 384 | 3 | 0.643 |
+| Five-variable GCD (independent cofactors) | 7 | 2 | 0.620 |
+| Integer resultant | 256 | 3 | 0.380 |
+| Katsura Gröbner basis (graded reverse lexicographic) | 5 | 3 | 0.280 |
+| Polynomial definite sum (distinct inputs) | 32 | 7 | 0.126 |
+| Katsura Gröbner basis (lexicographic) | 5 | 3 | 0.123 |
+| Cyclic Gröbner basis | 6 | 3 | 0.113 |
+| Taylor quotient series | 1,920 | 3 | 0.078 |
+| Polynomial-entry linear solve | 32 | 3 | 0.054 |
+| Five-variable GCD (consecutive cofactors) | 8 | 3 | 0.042 |
+| Four-variable GCD | 11 | 3 | 0.026 |
+| Polynomial-coefficient resultant | 48 | 3 | 0.019 |
+| Polynomial-coefficient discriminant | 40 | 2 | 0.016 |
+
+The rational sum is within wall-time noise at 4,096 terms (pooled
+32.69 ms vs 32.53 ms), but still loses on instructions (125.7M vs
+97.5M). Profiling points to shared large-integer rational reduction.
+Further work needs a choice
+between improving the portable arithmetic and extending the optional
+native backend with the same resource limits. Independent five-variable
+GCD still retires more instructions despite its wall lead. Its next
+rung is censored; further work needs a reconstruction and verification
+strategy for dense cofactor support.
 
 The separate degree-32 polynomial sum controls, with seven distinct
 sums rather than repeated evaluations, have a ratio of 0.126 (2.18 ms
 versus 17.28 ms). Algebraic-extension factoring is unranked: Verin has
 no coefficient-field argument, so its rational factorization is not an
-answer over the requested extension.
+answer over the requested extension. Matching the reference requires
+an explicit number-field API, including field selection and factor
+normalization.
 
 The remaining positive wall-slope differences in the earlier panel are partial fractions
 (+1.12) and multivariate factor (+0.14). Neither has a higher
@@ -240,9 +284,15 @@ instruction slope or a measured wall loss at its checked frontier.
 The largest partial-fraction retry checked a large elapsed lead but
 could not replace the noisy three-size wall fit.
 
-For an extended pass, copy the existing results to a working store and
-run the following. `--only NAME` can restrict the families; `--prebuilt`
-uses a release sweep example already built from this revision.
+To rerun the wider panel, use `just bench-mathematica sweeps` with a
+local `--store`, `--limit 5 --stop 5`, and `--only FAMILY` for the desired
+ladders. Use `--point FAMILY:SIZE --verin-timeout 5` to retry a single
+registered rung with one timed call per engine. The published medians
+use independent, exact-checked pairs; do not include censored trials.
+
+For the separate scaling pass, copy the existing results to a working
+store and run the following. `--only NAME` can restrict the families;
+`--prebuilt` uses a release sweep example already built from this revision.
 
 ```sh
 cp benchmarks/mathematica/sweeps.json target/scaling.json

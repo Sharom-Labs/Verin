@@ -5,6 +5,7 @@ import verin as v
 
 
 @pytest.mark.parametrize("owner, member, mode", [
+    ("Expression", "hessian", "call"),
     ("Expression", "gradient", "call"),
     ("Expression", "divergence", "call"),
     ("Expression", "curl", "call"),
@@ -15,7 +16,6 @@ import verin as v
     ("NoLimit", "right", "property"),
     ("NoLimit", "bounds", "property"),
     ("Expression", "derivative", "lazy"),
-    ("Expression", "hessian", "call"),
     ("Expression", "jacobian", "lazy"),
     ("Expression", "series_expansion", "lazy"),
     ("SeriesExpansion", "without_big_o", "call"),
@@ -26,9 +26,20 @@ import verin as v
     ("SeriesExpansion", "series_multiply", "call"),
     ("Expression", "coefficient_of", "call"),
     ("Expression", "limit", "lazy"),
+    ("Vector", "is_conservative", "call"),
+    ("Vector", "potential", "call"),
+    ("Coordinates", "cartesian", "call"),
+    ("Coordinates", "polar", "call"),
+    ("Coordinates", "cylindrical", "call"),
+    ("Coordinates", "spherical", "call"),
+    ("Vector", "in_coordinates", "call"),
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
+
+
+def test_call_hessian():
+    v.Expression.parse("x^2 + y^2").hessian(variables=[v.Expression.parse("x"), v.Expression.parse("y"), v.Expression.parse("z")])
 
 
 def test_call_gradient():
@@ -71,10 +82,6 @@ def test_call_derivative():
     assert v.Expression.parse("x^3").derivative(v.Expression.parse("x")) == v.Expression.parse("3*x^2")
 
 
-def test_call_hessian():
-    v.Expression.parse("x^2").hessian([v.Expression.parse("x")])
-
-
 def test_call_jacobian():
     v.Expression.parse("Vector(x, x^2)").jacobian([v.Expression.parse("x")])
 
@@ -113,3 +120,31 @@ def test_call_coefficient_of():
 
 def test_call_limit():
     v.Expression.parse("x^2").limit(v.Expression.parse("x"), to=v.Expression.parse("0"))
+
+
+def test_call_vector_is_conservative():
+    v.Expression.parse("coordinate_vector(coordinates_cartesian(((120,), (121,)), frame_world), (1, 2))").is_conservative()
+
+
+def test_call_vector_potential():
+    v.Expression.parse("coordinate_vector(coordinates_cartesian(((120,), (121,)), frame_world), (1, 2))").potential()
+
+
+def test_call_coordinates_cartesian():
+    v.Coordinates.cartesian(*["reach_chart_x", "reach_chart_y"])
+
+
+def test_call_coordinates_polar():
+    v.Coordinates.polar(radius="reach_r", azimuth="reach_phi")
+
+
+def test_call_coordinates_cylindrical():
+    v.Coordinates.cylindrical(radius="reach_r", azimuth="reach_phi")
+
+
+def test_call_coordinates_spherical():
+    v.Coordinates.spherical(radius="reach_r", polar="reach_theta", azimuth="reach_phi")
+
+
+def test_call_vector_in_coordinates():
+    v.Expression.parse("coordinate_vector(coordinates_cartesian(((120,), (121,)), frame_world), (1, 2))").in_coordinates(v.Expression.parse("coordinates_cartesian(((97,), (98,)), frame_world)"))

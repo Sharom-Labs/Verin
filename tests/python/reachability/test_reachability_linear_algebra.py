@@ -19,7 +19,7 @@ import verin as v
     ("Expression", "trace", "call"),
     ("Matrix", "norm", "call"),
     ("Expression", "det", "lazy"),
-    ("Matrix", "is_invertible", "call"),
+    ("Expression", "is_invertible", "call"),
     ("Expression", "inverse", "lazy"),
     ("Expression", "linear_solve", "lazy"),
     ("Expression", "row_reduce", "lazy"),

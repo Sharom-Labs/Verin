@@ -1,5 +1,8 @@
 use crate::*;
 
+mod coordinates;
+pub(crate) use coordinates::OPERATIONS as COORDINATE_OPERATIONS;
+
 const NO_LIMIT_RECEIVER: &[Parameter] = &[Parameter::required(
     "answer",
     Type::NoLimit,
@@ -70,9 +73,9 @@ const FIELD_PARAMETERS: &[Parameter] = &[
     ),
     Parameter::option(
         "variables",
-        Type::Optional(&Type::List(&Type::Expression)),
+        Type::Optional(&Type::ExpressionOrTuple),
         DefaultValue::Nothing,
-        "The ordered Cartesian variables; required when a coordinate system cannot be inferred.",
+        "A coordinate system or ordered Cartesian variables; omitted when the system can be inferred.",
     ),
 ];
 
@@ -90,7 +93,7 @@ const fn field_operation(
         lazy: LazyForm::No,
         cacheable: false,
         claim: Claim::None {
-            reason: "Combines scalar partial derivatives in the standard frame.",
+            reason: "Combines scalar partial derivatives with the chart metric.",
         },
         certificate: Certification::None {
             reason: "There is no separate checker for the combined result.",
@@ -101,24 +104,29 @@ const fn field_operation(
 
 pub const OPERATIONS: &[Operation] = &[
     field_operation(
+        "hessian",
+        Type::Matrix,
+        "Returns the Euclidean Hessian of a scalar field as a matrix in the orthonormal chart basis.",
+    ),
+    field_operation(
         "gradient",
         Type::Covector,
-        "Returns the covector of Cartesian partial derivatives of a scalar field.",
+        "Returns the differential of a scalar field in the orthonormal chart basis.",
     ),
     field_operation(
         "divergence",
         Type::Expression,
-        "Returns the sum of diagonal Cartesian partial derivatives of a vector field.",
+        "Returns the divergence of a vector field in an orthogonal chart.",
     ),
     field_operation(
         "curl",
         Type::Expression,
-        "Returns the Cartesian curl: a scalar in 2D or a vector in 3D.",
+        "Returns the curl: a scalar in 2D or a vector in 3D.",
     ),
     field_operation(
         "laplacian",
         Type::Expression,
-        "Returns the Cartesian Laplacian of a scalar or vector field.",
+        "Returns the Euclidean Laplacian of a scalar or vector field.",
     ),
     discrete(
         "sum",
@@ -179,33 +187,6 @@ pub const OPERATIONS: &[Operation] = &[
             checker: "taylor_at_points",
         },
         documentation: "Returns the derivative of this expression with respect to `variable`, `order` times.",
-    },
-    Operation {
-        name: "hessian",
-        area: Area::Calculus,
-        style: CallStyle::Method,
-        parameters: &[
-            Parameter::required(
-                "expression",
-                Type::Expression,
-                "The finite scalar expression to differentiate.",
-            ),
-            Parameter::required(
-                "variables",
-                Type::ExpressionOrTuple,
-                "A fixed-size vector symbol or ordered sequence of scalar symbols, one row and column per coordinate.",
-            ),
-        ],
-        result: Type::Matrix,
-        lazy: LazyForm::No,
-        cacheable: false,
-        claim: Claim::None {
-            reason: "Returns exact second derivatives on the domain where the derivative rules hold, retaining their guards.",
-        },
-        certificate: Certification::None {
-            reason: "There is no independent Hessian checker yet.",
-        },
-        documentation: "Returns the symmetric Hessian matrix. If the engine cannot establish agreement of the two orders of mixed differentiation, it declines rather than assuming symmetry.",
     },
     Operation {
         name: "jacobian",

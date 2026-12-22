@@ -101,6 +101,19 @@ def test_incomplete_gamma_half_shape_has_a_right_puiseux_series(function, expect
     assert germ.without_big_o() == Expression.parse(expected)
 
 
+@pytest.mark.parametrize("shape", [0, -1])
+def test_upper_gamma_nonpositive_integer_shape_keeps_the_origin_logarithm(shape):
+    from verin import Reals, log
+
+    x = Symbol("upper_gamma_singular_x", domain=Reals)
+    germ = special.gamma_upper(x, s=shape).series_expansion(x, up_to=0, side="right")
+    digamma_one = special.polygamma(1, order=0)
+    expected = digamma_one - log(x) if shape == 0 else log(x) - digamma_one - 1
+    log_matches = germ.coefficient_of(power=x**0) == expected
+    pole_matches = shape == 0 or germ.coefficient_of(power=x**-1) == exact("1")
+    assert log_matches and pole_matches
+
+
 @pytest.mark.parametrize("function, shape, expected", [
     (special.gamma_upper, "0", "0"),
     (special.gamma_lower, "1/2", "sqrt(pi)"),
@@ -148,3 +161,14 @@ def test_substituting_shape_resolves_the_argument_cut():
     assert derivative.substitute({x: 1, shape: half}) == Expression.parse("-exp(-1)")
     with pytest.raises(Undefined):
         derivative.substitute({x: -1, shape: half})
+
+
+@pytest.mark.parametrize("fn", [special.gamma_upper, special.gamma_lower])
+def test_incomplete_gamma_fixed_integer_shape_is_continuous_across_the_negative_axis(fn):
+    x = Symbol("gamma_integer_continuity_x")
+    assert fn(x, s=2).limit(x, to=-2) == fn(-2, s=2)
+
+
+def test_lower_gamma_coupled_shape_and_argument_have_their_regular_limit():
+    t = Symbol("gamma_joint_continuity_t")
+    assert special.gamma_lower(1 + t, s=2 + t).limit(t, to=0) == special.gamma_lower(1, s=2)

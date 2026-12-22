@@ -74,10 +74,9 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
         ("solve", "expression") => COND,
         ("explicit", _) | ("when", "expression") => SOLUTION,
         ("curl" | "divergence", "expression") => E("Vector(y, 0, x)"),
-        ("gradient" | "laplacian", "expression") => E("x^2 + y^2"),
+        ("gradient" | "hessian" | "laplacian", "expression") => E("x^2 + y^2"),
         ("jacobian", "matrix") => E("Vector(x, x^2)"),
-        ("jacobian" | "hessian", "variables") => L(&[X]),
-        ("hessian", "expression") => E("x^2"),
+        ("jacobian", "variables") => L(&[X]),
         ("convert_units" | "as_kind", "expression") => E("1[m]"),
         ("unit", _) => T("m"),
         ("quantity_kind", _) => T("length"),
@@ -89,9 +88,27 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
         }
         ("vector.slerp", "vector") => E("Vector(1,0,0)"),
         ("vector.slerp", "other") => E("Vector(0,1,0)"),
+        ("transform_apply_collection", "values") => L(&[E("Point(1, 2, 3)"), E("Vector(4, 5, 6)")]),
         ("frame.tree", "things") => L(&[E("frame_world")]),
         ("scaling", "factors") => E("2"),
         ("rotation.euler", "angles") => L(&[E("0"), E("0"), E("0")]),
+        ("coordinate_jacobian", "matrix") => E("matrix((x,), (x^2,))"),
+        ("coordinate_jacobian", "variables") => L(&[E("x")]),
+        ("coordinate_vector", "components") => L(&[E("1"), E("2")]),
+        ("coordinates.cartesian", "names") => L(&[T("reach_chart_x"), T("reach_chart_y")]),
+        ("coordinates.polar" | "coordinates.cylindrical" | "coordinates.spherical", "radius") => {
+            T("reach_r")
+        }
+        ("coordinates.spherical", "polar") => T("reach_theta"),
+        ("coordinates.polar" | "coordinates.cylindrical" | "coordinates.spherical", "azimuth") => {
+            T("reach_phi")
+        }
+        ("vector.in_coordinates" | "vector.is_conservative" | "vector.potential", "vector") => {
+            E("coordinate_vector(coordinates_cartesian(((120,), (121,)), frame_world), (1, 2))")
+        }
+        ("vector.in_coordinates", "coordinates") => {
+            E("coordinates_cartesian(((97,), (98,)), frame_world)")
+        }
         ("rotation.matrix", "matrix") => E("matrix((0,-1),(1,0))"),
         ("rotation_apply" | "rigid_transform_apply" | "affine_transform_apply", "value") => {
             E("Point(1, 2, 3)")
@@ -138,6 +155,7 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
             Type::Matrix | Type::MatrixInput => MATRIX,
             Type::Vector => E("Vector(1, 2, 3)"),
             Type::Point => E("Point(1, 2, 3)"),
+            Type::Coordinates => E("coordinates_cartesian(((120,), (121,)), frame_world)"),
             Type::Frame => E(
                 "frame_child(reachability_frame, frame_world, rigid_transform(rotation_identity(3), Vector(1, 0, 0)))",
             ),
@@ -164,7 +182,8 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
 // Operations that need a non-default option for a valid, bounded example.
 pub(super) fn option(op: &Operation) -> Option<(&'static str, Input)> {
     match op.name {
-        "curl" | "divergence" | "gradient" | "laplacian" => {
+        "coordinate_jacobian" => Some(("variables", XS)),
+        "curl" | "divergence" | "gradient" | "hessian" | "laplacian" => {
             Some(("variables", L(&[X, E("y"), E("z")])))
         }
         "point.angle_to" => Some(("at", E("Point(0, 0, 0)"))),

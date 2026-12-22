@@ -88,6 +88,7 @@ pub const ENCLOSURE: &str = "enclosure";
 // interval is [(m-1) * 2^-61, (m+1) * 2^-61].
 const POINT_ENCLOSURE: &str = "point_enclosure";
 const GROUPED_ENCLOSURE: &str = "grouped_enclosure";
+const FIRST_PARTIAL_ENCLOSURE: &str = "first_partial_enclosure";
 
 /// The per-function property `Flag(true)` of a total function: a call is
 /// a finite complex value wherever its arguments are defined. The core
@@ -161,6 +162,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     let key = builder.property_key(ENCLOSURE);
     let point = builder.property_key(POINT_ENCLOSURE);
     builder.property_key(GROUPED_ENCLOSURE);
+    builder.property_key(FIRST_PARTIAL_ENCLOSURE);
     let rational_power = builder.property_key("rational_power_enclosure");
     builder.function_property(
         BuiltinFunction::Power.id(),

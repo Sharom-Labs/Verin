@@ -1,6 +1,7 @@
 //! Division-free characteristic coefficients and operations on square matrices.
 use super::{Dense, Ring, invalid};
-use verin_kernel::{BuiltinFunction as F, Error, Expr};
+use verin_algebra::CoefficientDomain;
+use verin_kernel::{BuiltinFunction as F, Error, Expr, Integer, NodeView, StandardDomain, Truth};
 
 impl Ring<'_, '_> {
     /// Berkowitz, in the declared ring (including small characteristic).
@@ -45,6 +46,35 @@ impl Ring<'_, '_> {
             Ok(c)
         } else {
             self.neg(c)
+        }
+    }
+    pub(super) fn invertibility(&self, a: &Dense, guards: &[Expr]) -> Result<Truth, Error> {
+        if !a.is_square() {
+            return Ok(Truth::False);
+        }
+        let determinant = self.det(a)?;
+        if self.is_zero(determinant)? {
+            return Ok(Truth::False);
+        }
+        let status =
+            crate::operations::inverse::determinant_nonzero(self.ctx, determinant, guards)?;
+        if status == Truth::False {
+            return Ok(status);
+        }
+        match self.coeff {
+            Some(CoefficientDomain::Standard(StandardDomain::INTEGERS)) => {
+                // Over Integers, a nonzero determinant is not enough.
+                Ok(match self.ctx.view(determinant)? {
+                    NodeView::Integer(n) if n.abs() == Integer::ONE => Truth::True,
+                    NodeView::Integer(_) => Truth::False,
+                    _ => Truth::Unknown,
+                })
+            }
+            Some(_) => Ok(status), // the other supported coefficient domains are fields
+            None if determinant == self.one || determinant == self.neg(self.one)? => {
+                Ok(Truth::True)
+            }
+            None => Ok(Truth::Unknown),
         }
     }
     pub(super) fn cofactor(&self, a: &Dense, i: usize, j: usize) -> Result<Expr, Error> {

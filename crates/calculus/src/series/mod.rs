@@ -30,6 +30,7 @@ mod exponential_basis;
 mod functions;
 mod gamma;
 mod general;
+mod hypergeometric;
 mod infinite;
 mod integrals;
 mod jacobi;

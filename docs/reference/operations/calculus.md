@@ -4,9 +4,23 @@
 
 [All areas](index.md) · Implemented by `verin-calculus`.
 
+## `hessian`
+
+Returns the Euclidean Hessian of a scalar field as a matrix in the orthonormal chart basis.
+
+- Python: `value.hessian(…)`
+- Rust: `ctx.hessian(…)`
+- C: `verin_hessian(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `expression` | `expression` | Required | The field to differentiate. |
+| `variables` | `optional[expression_or_tuple]` | Absent | A coordinate system or ordered Cartesian variables; omitted when the system can be inferred. |
+
 ## `gradient`
 
-Returns the covector of Cartesian partial derivatives of a scalar field.
+Returns the differential of a scalar field in the orthonormal chart basis.
 
 - Python: `value.gradient(…)`
 - Rust: `ctx.gradient(…)`
@@ -16,11 +30,11 @@ Returns the covector of Cartesian partial derivatives of a scalar field.
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `expression` | `expression` | Required | The field to differentiate. |
-| `variables` | `optional[list[expression]]` | Absent | The ordered Cartesian variables; required when a coordinate system cannot be inferred. |
+| `variables` | `optional[expression_or_tuple]` | Absent | A coordinate system or ordered Cartesian variables; omitted when the system can be inferred. |
 
 ## `divergence`
 
-Returns the sum of diagonal Cartesian partial derivatives of a vector field.
+Returns the divergence of a vector field in an orthogonal chart.
 
 - Python: `value.divergence(…)`
 - Rust: `ctx.divergence(…)`
@@ -30,11 +44,11 @@ Returns the sum of diagonal Cartesian partial derivatives of a vector field.
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `expression` | `expression` | Required | The field to differentiate. |
-| `variables` | `optional[list[expression]]` | Absent | The ordered Cartesian variables; required when a coordinate system cannot be inferred. |
+| `variables` | `optional[expression_or_tuple]` | Absent | A coordinate system or ordered Cartesian variables; omitted when the system can be inferred. |
 
 ## `curl`
 
-Returns the Cartesian curl: a scalar in 2D or a vector in 3D.
+Returns the curl: a scalar in 2D or a vector in 3D.
 
 - Python: `value.curl(…)`
 - Rust: `ctx.curl(…)`
@@ -44,11 +58,11 @@ Returns the Cartesian curl: a scalar in 2D or a vector in 3D.
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `expression` | `expression` | Required | The field to differentiate. |
-| `variables` | `optional[list[expression]]` | Absent | The ordered Cartesian variables; required when a coordinate system cannot be inferred. |
+| `variables` | `optional[expression_or_tuple]` | Absent | A coordinate system or ordered Cartesian variables; omitted when the system can be inferred. |
 
 ## `laplacian`
 
-Returns the Cartesian Laplacian of a scalar or vector field.
+Returns the Euclidean Laplacian of a scalar or vector field.
 
 - Python: `value.laplacian(…)`
 - Rust: `ctx.laplacian(…)`
@@ -58,7 +72,7 @@ Returns the Cartesian Laplacian of a scalar or vector field.
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `expression` | `expression` | Required | The field to differentiate. |
-| `variables` | `optional[list[expression]]` | Absent | The ordered Cartesian variables; required when a coordinate system cannot be inferred. |
+| `variables` | `optional[expression_or_tuple]` | Absent | A coordinate system or ordered Cartesian variables; omitted when the system can be inferred. |
 
 ## `sum`
 
@@ -148,20 +162,6 @@ Returns the derivative of this expression with respect to `variable`, `order` ti
 | `order` | `integer` | `1` | How many times to differentiate, at least 0. |
 
 **Claim:** Wherever `expression` is differentiable `order` times in `variable` (complex-differentiable; for a real `variable`, along the reals; a call variable such as `q(t)` is replaced by a fresh symbol, differentiated with respect to, and put back), the result equals that derivative, with undefined functions differentiated by the chain rule through `derivative_of(f, i)` heads (mixed partials taken to commute); it keeps the guards of `expression`, adds a guard for every requirement of a dropped term, and adds a guard for every rule that holds only off a branch cut (`¬(w ∈ NonpositiveReals)` for `log`, non-integer and varying powers, `phase`, and the inverse functions; `x > 0 ∨ y ≠ 0` for `arctan_xy(y, x)`), omitted where the facts prove it or the path stays on the real line (a real argument along a real variable); where a guard fails nothing is claimed, and where the derivative does not exist (a zero of a root's argument) nothing is claimed either. A piecewise value is differentiated branch by branch, each branch keeping its own requirements and cut guards; nothing is claimed on the boundary of a condition that mentions `variable`, where the chosen branch's derivative may differ from the value's.
-
-## `hessian`
-
-Returns the symmetric Hessian matrix. If the engine cannot establish agreement of the two orders of mixed differentiation, it declines rather than assuming symmetry.
-
-- Python: `value.hessian(…)`
-- Rust: `ctx.hessian(…)`
-- C: `verin_hessian(…)`
-- Result: `expression`
-
-| Parameter | Type | Default | Description |
-| --- | --- | --- | --- |
-| `expression` | `expression` | Required | The finite scalar expression to differentiate. |
-| `variables` | `expression_or_tuple` | Required | A fixed-size vector symbol or ordered sequence of scalar symbols, one row and column per coordinate. |
 
 ## `jacobian`
 
@@ -314,3 +314,144 @@ Returns the limit of this expression as `variable` approaches `to`: a value, an 
 | `side` | `choice[both, left, right]` | `"both"` | Which side to approach from: "both" (the two-sided limit: along the reals for a real variable, through a punctured neighborhood for a complex one), "left" (from below), or "right" (from above). |
 
 **Claim:** The result is the limit of `expression` as `variable` tends to `to` from `side` (through values where `expression` is defined; along the reals at `infinity` and `-infinity` and for one-sided limits; through a punctured neighborhood for "both" and a complex variable): a finite value, `infinity` or `-infinity` (the values tend to that infinity in the extended reals), or `complex_infinity` (the modulus tends to infinity, no direction claimed). `no_limit(expression, variable, to[, side], evidence)` states that the limit does not exist: `one_sided_limits(left, right)` gives two different one-sided limits, `oscillation_bounds(low, high)` that every value between the bounds is approached arbitrarily close to the point. A piecewise value holds branch by branch: each branch's value is the limit where its condition holds, and an otherwise branch `limit(...)` claims nothing. The unevaluated `limit(expression, variable, to[, side])` claims nothing. For an integer `variable`, the limit of the sequence; a function limit that does not exist is never reported for a sequence.
+
+## `vector.is_conservative`
+
+Decides conservativity when an exact potential or a nonconservative witness is found; otherwise returns Unknown.
+
+- Python: `value.is_conservative(…)`
+- Rust: `ctx.vector_is_conservative(…)`
+- C: `verin_vector_is_conservative(…)`
+- Result: `truth`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `vector` | `expression` | Required | A vector field. |
+
+## `vector.potential`
+
+Returns a verified polynomial potential and a fresh additive constant; raises if no potential is established.
+
+- Python: `value.potential(…)`
+- Rust: `ctx.vector_potential(…)`
+- C: `verin_vector_potential(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `vector` | `expression` | Required | A vector field. |
+
+## `coordinate_jacobian`
+
+Returns the Jacobian of the components with respect to the selected chart axes.
+
+- Python: `Expression.jacobian`
+- Rust: `ctx.coordinate_jacobian(…)`
+- C: `verin_coordinate_jacobian(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `matrix` | `expression` | Required | A vector field or a row or column of scalar expressions. |
+| `variables` | `optional[expression_or_tuple]` | Absent | A chart or ordered variables; omit for an inferable chart. |
+
+## `coordinates.cartesian`
+
+Returns the Cartesian chart of the given axes.
+
+- Python: `Coordinates.cartesian(…)`
+- Rust: `ctx.coordinates_cartesian(…)`
+- C: `verin_coordinates_cartesian(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `names` | `list[text]` | Required | One name per Cartesian axis. |
+| `frame` | `optional[expression]` | Absent | The frame; defaults to Frame.world. |
+
+## `coordinates.polar`
+
+Returns a planar polar chart, regular away from the origin and angular seam.
+
+- Python: `Coordinates.polar(…)`
+- Rust: `ctx.coordinates_polar(…)`
+- C: `verin_coordinates_polar(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `radius` | `text` | Required | The name of the radial coordinate. |
+| `azimuth` | `text` | Required | The name of the angle from positive x toward positive y. |
+| `frame` | `optional[expression]` | Absent | The frame; defaults to Frame.world. |
+
+## `coordinates.cylindrical`
+
+Returns a cylindrical chart with axial coordinate z.
+
+- Python: `Coordinates.cylindrical(…)`
+- Rust: `ctx.coordinates_cylindrical(…)`
+- C: `verin_coordinates_cylindrical(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `radius` | `text` | Required | The name of the radial coordinate. |
+| `azimuth` | `text` | Required | The name of the angle from positive x toward positive y. |
+| `frame` | `optional[expression]` | Absent | The frame; defaults to Frame.world. |
+
+## `coordinates.spherical`
+
+Returns a spherical chart, regular away from the origin, the poles and the angular seam.
+
+- Python: `Coordinates.spherical(…)`
+- Rust: `ctx.coordinates_spherical(…)`
+- C: `verin_coordinates_spherical(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `radius` | `text` | Required | The name of the radial coordinate. |
+| `polar` | `text` | Required | The name of the polar angle measured from positive z. |
+| `azimuth` | `text` | Required | The name of the angle from positive x toward positive y. |
+| `frame` | `optional[expression]` | Absent | The frame; defaults to Frame.world. |
+
+## `coordinates_unpack`
+
+Returns the ordered symbols owned by the coordinate system.
+
+- Python: `Coordinates.__iter__`
+- Rust: `ctx.coordinates_unpack(…)`
+- C: `verin_coordinates_unpack(…)`
+- Result: `list[expression]`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `coordinates` | `expression` | Required | A coordinate system. |
+
+## `coordinate_vector`
+
+Constructs a vector field in a coordinate basis.
+
+- Python: `Vector.__new__`
+- Rust: `ctx.coordinate_vector(…)`
+- C: `verin_coordinate_vector(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `coordinates` | `expression` | Required | A coordinate system. |
+| `components` | `list[expression]` | Required | The components in the chart's orthonormal basis. |
+
+## `vector.in_coordinates`
+
+Changes both variable names and the orthonormal basis of a vector field.
+
+- Python: `value.in_coordinates(…)`
+- Rust: `ctx.vector_in_coordinates(…)`
+- C: `verin_vector_in_coordinates(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `vector` | `expression` | Required | A vector field in a coordinate basis. |
+| `coordinates` | `expression` | Required | A coordinate system. |

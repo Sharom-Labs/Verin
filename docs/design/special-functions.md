@@ -236,10 +236,16 @@ corresponding factorial, and local series use the finite exponential
 polynomial for the upper function and its complement for the lower one.
 For rational nonintegral shape and a one-sided approach through positive
 arguments, the same convergent lower series gives a Puiseux expansion; the
-upper expansion subtracts it from the complete value.
+upper expansion subtracts it from the complete value. For nonpositive
+integer upper shapes, $\Gamma(n,x)=x^n E_{1-n}(x)$ gives the logarithmic
+and polar terms as $x$ approaches zero through positive reals; it does
+not supply a lower-gamma value at a shape pole.
 Along the positive real tail, the upper value tends to zero for any fixed
 finite shape. The lower value tends to complete gamma when the shape is
-not a pole. Other endpoints or a box whose
+not a pole. At finite points, substitution gives the limit jointly in
+shape and argument off the argument slit (and away from lower shape
+poles); a fixed positive integer shape is continuous even across the
+argument slit. Other endpoints or a box whose
 branch, shape pole, or accuracy cannot be resolved may be declined rather
 than assigned a value by totalization. The generalized exponential integral
 uses the same upper enclosure and a principal power, with the convergent
@@ -310,6 +316,11 @@ The numeric evaluator currently caps the order at 64 and fails closed
 when it cannot enclose the requested result. For fixed order the
 symbolic series uses higher orders as Taylor coefficients and the
 differentiated recurrence for Laurent terms at supported poles.
+At bounded integer and half-integer points, digamma shifts to its value
+at one (using $\psi(1/2)=\psi(1)-2\log 2$ for the half-integers). For
+positive integer $m$ and positive order $n$, the exact reduction is
+$(-1)^{n+1}n!\,[\zeta(n+1)-\sum_{k=1}^{m-1} k^{-n-1}]$; bounded
+orders and shifts use it without computing an enclosure.
 
 ## Beta functions: principal branches and parameter poles
 
@@ -370,11 +381,19 @@ series on $\Re s>1$), and keeps the pole guard.
 
 Far to the left, the Riemann specialization can use the functional equation
 with the gamma and zeta factors at $1-s$ in the right half-plane. The
-trigonometric factor is multiplied, not inverted. Exact negative even
-zeros and bounded integer Bernoulli values normalize before enclosure.
+trigonometric factor is multiplied, not inverted. The differentiated
+reflection uses the product rule without dividing by any factor; at
+negative even orders only the differentiated trigonometric factor
+survives. A Dirichlet bound on the right-half-plane derivative tail can
+be used as an absolute error in the reflected expression. Exact negative
+even zeros and bounded integer Bernoulli values normalize before enclosure.
 The order series at zero has constant $-1/2$ and linear coefficient
 $-\log(2\pi)/2$. The first two Laurent terms at one are
-$(s-1)^{-1}-\psi(1)$. The limit along the positive real ray is one.
+$(s-1)^{-1}-\psi(1)$. The limit along the positive real ray is one. At
+fixed positive real Hurwitz shift $a$, the linear coefficient at order
+zero is $\log\Gamma(a)-\log(2\pi)/2$, which reduces to $-\log(2)/2$ at
+$a=1/2$. The Laurent constant at
+one is $-\psi(a)$, with residue one as in the Riemann specialization.
 
 `polylog(z, order=s)` continues $\sum_{n\ge1}z^n n^{-s}$ from the unit disk
 on the complex plane slit along $[1,\infty)$, with value zero at zero.
@@ -385,7 +404,13 @@ value one at zero. The fixed-order rule never drops a varying order.
 
 Hurwitz evaluation uses a finite sum followed by an Euler–Maclaurin
 correction with a periodic Bernoulli remainder bound, uniform on a
-certified box. Polylogarithm's defining series is enclosed by bounding the
+certified box. On the Euler–Maclaurin chart the first order partial
+can differentiate the finite terms and bound the differentiated remainder
+by Cauchy's estimate on a radius-$1/4$ order disk about each input point.
+This estimate is applied to the analytic remainder, not to the zeta pole.
+The differentiated integral term retains the pole and rejects boxes on
+which its denominator cannot be separated from zero.
+Polylogarithm's defining series is enclosed by bounding the
 ratio of absolute terms uniformly beyond a chosen index. The exact orders
 zero and one also have elementary enclosures off the cut; at the endpoint
 one use the zeta enclosure. Both evaluators decline when they cannot prove
@@ -621,3 +646,26 @@ majorants. Outside the certified series region or when the requested
 accuracy exceeds its limits, evaluation fails closed. The Lean series
 proofs justify the shifts and termwise derivatives under summable
 majorants. Neither function is produced by integration rules.
+
+For Gauss's ${}_2F_1$ the evaluator can also use Pfaff's map
+$z\mapsto z/(z-1)$ with the principal prefactor $(1-z)^{-a}$.
+Appell's Euler transformation applies the analogous map to both
+arguments, replacing $a$ by $c-a$ and multiplying by
+$(1-x)^{-b_1}(1-y)^{-b_2}$. Each source box must avoid the respective
+cuts and each image must fit the proven series domain. When just one
+Appell axis terminates, the evaluator can instead sum the finite
+polynomial in that variable with Gauss coefficients in the other.
+Neither transformation extends a nonterminating series to its cut.
+
+At the argument origin, fixed rational parameters admit exact Taylor
+coefficients, including terminating polynomials when no denominator
+vanishes before the last retained term of the polynomial. Appell's
+unweighted total-degree coefficients come from the generating function
+$(1-xt)^{-b_1}(1-yt)^{-b_2}$; the tail bound still uses the absolute
+binomial majorant, not the size of the computed shell. With finite
+upper parameters and positive lower parameter, an exact zero Appell
+argument reduces the function to Gauss in the other argument.
+The exact Gauss parameters $(1,1;2)$ admit the logarithm quotient on the
+positive real interior away from zero. Exact, equal, regular Appell
+parameters $a=c$ let the bidisk series separate into two binomial factors;
+equality of rounded parameter boxes is not used for cancellation.

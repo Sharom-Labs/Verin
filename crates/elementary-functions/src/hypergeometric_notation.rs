@@ -1,7 +1,8 @@
 //! Grouped parameters keep their boundaries in the symbolic call.
 
 use verin_kernel::{
-    BuiltinFunction, Construction, Ctx, Error, ErrorKind, Expr, NodeView, RuleOutcome, Value,
+    BuiltinFunction, Construction, Ctx, Error, ErrorKind, Expr, FactBits, Integer, NodeView,
+    RuleOutcome, Value,
 };
 
 fn invalid(parameter: &'static str, message: &'static str) -> Error {
@@ -78,23 +79,69 @@ fn tuple<'w>(ctx: &Ctx<'w>, expr: Expr, name: &'static str) -> Result<&'w [Expr]
 }
 
 pub(super) fn construct_hypergeometric(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
-    let &[_, a, b] = c.arguments() else {
-        unreachable!("the function descriptor checks arity")
+    let &[z, upper, lower] = c.arguments() else {
+        unreachable!("the function descriptor checks arity");
     };
-    tuple(c.ctx(), a, "upper")?;
-    tuple(c.ctx(), b, "lower")?;
+    let ctx = c.ctx();
+    let (upper, lower) = (tuple(ctx, upper, "upper")?, tuple(ctx, lower, "lower")?);
+    if upper.is_empty() && lower.is_empty() && ctx.facts(z)?.is_finite_scalar() {
+        return Ok(RuleOutcome::Replace(
+            ctx.construct_builtin(BuiltinFunction::Exp, &[z])?,
+        ));
+    }
+    if upper.len() <= lower.len() + 1 && ctx.facts(z)?.bits.contains(FactBits::ZERO) {
+        for &value in upper {
+            if !ctx.facts(value)?.is_finite_scalar() {
+                return Ok(RuleOutcome::Keep);
+            }
+        }
+        for &value in lower {
+            if !ctx.facts(value)?.bits.contains(FactBits::POSITIVE) {
+                return Ok(RuleOutcome::Keep);
+            }
+        }
+        return Ok(RuleOutcome::Replace(ctx.integer(Integer::ONE)?));
+    }
     Ok(RuleOutcome::Keep)
 }
 
 pub(super) fn construct_appell(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
-    let &[_, _, _, bs, _] = c.arguments() else {
-        unreachable!("the function descriptor checks arity")
+    let &[x, y, a, bs, lower] = c.arguments() else {
+        unreachable!("the function descriptor checks arity");
     };
-    if tuple(c.ctx(), bs, "upper_per_variable")?.len() != 2 {
+    let ctx = c.ctx();
+    let &[b1, b2] = tuple(ctx, bs, "upper_per_variable")? else {
         return Err(invalid(
             "upper_per_variable",
             "expected exactly two upper parameters, one per variable",
         ));
+    };
+    if !ctx.facts(lower)?.bits.contains(FactBits::POSITIVE) {
+        return Ok(RuleOutcome::Keep);
     }
-    Ok(RuleOutcome::Keep)
+    for value in [a, b1, b2] {
+        if !ctx.facts(value)?.is_finite_scalar() {
+            return Ok(RuleOutcome::Keep);
+        }
+    }
+    let (x_zero, y_zero) = (
+        ctx.facts(x)?.bits.contains(FactBits::ZERO),
+        ctx.facts(y)?.bits.contains(FactBits::ZERO),
+    );
+    let (arg, b) = if x_zero {
+        (y, b2)
+    } else if y_zero {
+        (x, b1)
+    } else {
+        return Ok(RuleOutcome::Keep);
+    };
+    let upper = ctx.construct_builtin(BuiltinFunction::Tuple, &[a, b])?;
+    let lower = ctx.construct_builtin(BuiltinFunction::Tuple, &[lower])?;
+    let gauss = ctx
+        .registry()
+        .function("hypergeometric")
+        .expect("registered hypergeometric function");
+    Ok(RuleOutcome::Replace(
+        ctx.construct(gauss, &[arg, upper, lower])?,
+    ))
 }

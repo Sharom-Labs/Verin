@@ -11,60 +11,75 @@ extern "C" {
 #endif
 
 /*
- * gradient: Returns the covector of Cartesian partial derivatives of a scalar field.
+ * hessian: Returns the Euclidean Hessian of a scalar field as a matrix in the orthonormal chart basis.
  *   expression (expression): The field to differentiate.
  * Result (expression): an expression.
- * No claim: Combines scalar partial derivatives in the standard frame.
+ * No claim: Combines scalar partial derivatives with the chart metric.
+ * No certificate: There is no separate checker for the combined result.
+ */
+typedef struct verin_hessian_options {
+    size_t size; /* sizeof(verin_hessian_options), set by verin_hessian_options_init */
+    const verin_value* variables; /* A coordinate system or ordered Cartesian variables; omitted when the system can be inferred. Default: absent. NULL when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_hessian_options;
+void verin_hessian_options_init(verin_hessian_options* options);
+verin_status verin_hessian(verin_context* ctx, verin_expression expression, const verin_hessian_options* options, verin_expression* result);
+
+/*
+ * gradient: Returns the differential of a scalar field in the orthonormal chart basis.
+ *   expression (expression): The field to differentiate.
+ * Result (expression): an expression.
+ * No claim: Combines scalar partial derivatives with the chart metric.
  * No certificate: There is no separate checker for the combined result.
  */
 typedef struct verin_gradient_options {
     size_t size; /* sizeof(verin_gradient_options), set by verin_gradient_options_init */
-    const verin_value* variables; /* The ordered Cartesian variables; required when a coordinate system cannot be inferred. Default: absent. NULL when absent. */
+    const verin_value* variables; /* A coordinate system or ordered Cartesian variables; omitted when the system can be inferred. Default: absent. NULL when absent. */
     const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_gradient_options;
 void verin_gradient_options_init(verin_gradient_options* options);
 verin_status verin_gradient(verin_context* ctx, verin_expression expression, const verin_gradient_options* options, verin_expression* result);
 
 /*
- * divergence: Returns the sum of diagonal Cartesian partial derivatives of a vector field.
+ * divergence: Returns the divergence of a vector field in an orthogonal chart.
  *   expression (expression): The field to differentiate.
  * Result (expression): an expression.
- * No claim: Combines scalar partial derivatives in the standard frame.
+ * No claim: Combines scalar partial derivatives with the chart metric.
  * No certificate: There is no separate checker for the combined result.
  */
 typedef struct verin_divergence_options {
     size_t size; /* sizeof(verin_divergence_options), set by verin_divergence_options_init */
-    const verin_value* variables; /* The ordered Cartesian variables; required when a coordinate system cannot be inferred. Default: absent. NULL when absent. */
+    const verin_value* variables; /* A coordinate system or ordered Cartesian variables; omitted when the system can be inferred. Default: absent. NULL when absent. */
     const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_divergence_options;
 void verin_divergence_options_init(verin_divergence_options* options);
 verin_status verin_divergence(verin_context* ctx, verin_expression expression, const verin_divergence_options* options, verin_expression* result);
 
 /*
- * curl: Returns the Cartesian curl: a scalar in 2D or a vector in 3D.
+ * curl: Returns the curl: a scalar in 2D or a vector in 3D.
  *   expression (expression): The field to differentiate.
  * Result (expression): an expression.
- * No claim: Combines scalar partial derivatives in the standard frame.
+ * No claim: Combines scalar partial derivatives with the chart metric.
  * No certificate: There is no separate checker for the combined result.
  */
 typedef struct verin_curl_options {
     size_t size; /* sizeof(verin_curl_options), set by verin_curl_options_init */
-    const verin_value* variables; /* The ordered Cartesian variables; required when a coordinate system cannot be inferred. Default: absent. NULL when absent. */
+    const verin_value* variables; /* A coordinate system or ordered Cartesian variables; omitted when the system can be inferred. Default: absent. NULL when absent. */
     const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_curl_options;
 void verin_curl_options_init(verin_curl_options* options);
 verin_status verin_curl(verin_context* ctx, verin_expression expression, const verin_curl_options* options, verin_expression* result);
 
 /*
- * laplacian: Returns the Cartesian Laplacian of a scalar or vector field.
+ * laplacian: Returns the Euclidean Laplacian of a scalar or vector field.
  *   expression (expression): The field to differentiate.
  * Result (expression): an expression.
- * No claim: Combines scalar partial derivatives in the standard frame.
+ * No claim: Combines scalar partial derivatives with the chart metric.
  * No certificate: There is no separate checker for the combined result.
  */
 typedef struct verin_laplacian_options {
     size_t size; /* sizeof(verin_laplacian_options), set by verin_laplacian_options_init */
-    const verin_value* variables; /* The ordered Cartesian variables; required when a coordinate system cannot be inferred. Default: absent. NULL when absent. */
+    const verin_value* variables; /* A coordinate system or ordered Cartesian variables; omitted when the system can be inferred. Default: absent. NULL when absent. */
     const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_laplacian_options;
 void verin_laplacian_options_init(verin_laplacian_options* options);
@@ -163,21 +178,6 @@ typedef struct verin_derivative_options {
 void verin_derivative_options_init(verin_derivative_options* options);
 verin_status verin_derivative(verin_context* ctx, verin_expression expression, verin_expression variable, const verin_derivative_options* options, verin_expression* result);
 verin_status verin_derivative_lazy(verin_context* ctx, verin_expression expression, verin_expression variable, const verin_derivative_options* options, verin_expression* result);
-
-/*
- * hessian: Returns the symmetric Hessian matrix. If the engine cannot establish agreement of the two orders of mixed differentiation, it declines rather than assuming symmetry.
- *   expression (expression): The finite scalar expression to differentiate.
- *   variables (expression_or_tuple): A fixed-size vector symbol or ordered sequence of scalar symbols, one row and column per coordinate.
- * Result (expression): an expression.
- * No claim: Returns exact second derivatives on the domain where the derivative rules hold, retaining their guards.
- * No certificate: There is no independent Hessian checker yet.
- */
-typedef struct verin_hessian_options {
-    size_t size; /* sizeof(verin_hessian_options), set by verin_hessian_options_init */
-    const verin_call_budget* budget; /* NULL inherits the scope limits. */
-} verin_hessian_options;
-void verin_hessian_options_init(verin_hessian_options* options);
-verin_status verin_hessian(verin_context* ctx, verin_expression expression, const verin_value* variables, const verin_hessian_options* options, verin_expression* result);
 
 /*
  * jacobian: Returns the Jacobian matrix of this vector of expressions with respect to `variables`.
@@ -340,6 +340,157 @@ typedef struct verin_limit_options {
 void verin_limit_options_init(verin_limit_options* options);
 verin_status verin_limit(verin_context* ctx, verin_expression expression, verin_expression variable, const verin_limit_options* options, verin_expression* result);
 verin_status verin_limit_lazy(verin_context* ctx, verin_expression expression, verin_expression variable, const verin_limit_options* options, verin_expression* result);
+
+/*
+ * vector.is_conservative: Decides conservativity when an exact potential or a nonconservative witness is found; otherwise returns Unknown.
+ *   vector (expression): A vector field.
+ * Result (truth): a verin_truth.
+ * No claim: The result is obtained by construction from the chart or the field's components.
+ * No certificate: The result is obtained by construction from the chart or the field's components.
+ */
+typedef struct verin_vector_is_conservative_options {
+    size_t size; /* sizeof(verin_vector_is_conservative_options), set by verin_vector_is_conservative_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_vector_is_conservative_options;
+void verin_vector_is_conservative_options_init(verin_vector_is_conservative_options* options);
+verin_status verin_vector_is_conservative(verin_context* ctx, verin_expression vector, const verin_vector_is_conservative_options* options, verin_truth* result);
+
+/*
+ * vector.potential: Returns a verified polynomial potential and a fresh additive constant; raises if no potential is established.
+ *   vector (expression): A vector field.
+ * Result (expression): an expression.
+ * No claim: The result is obtained by construction from the chart or the field's components.
+ * No certificate: The result is obtained by construction from the chart or the field's components.
+ */
+typedef struct verin_vector_potential_options {
+    size_t size; /* sizeof(verin_vector_potential_options), set by verin_vector_potential_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_vector_potential_options;
+void verin_vector_potential_options_init(verin_vector_potential_options* options);
+verin_status verin_vector_potential(verin_context* ctx, verin_expression vector, const verin_vector_potential_options* options, verin_expression* result);
+
+/*
+ * coordinate_jacobian: Returns the Jacobian of the components with respect to the selected chart axes.
+ *   matrix (expression): A vector field or a row or column of scalar expressions.
+ * Result (expression): an expression.
+ * No claim: The result is obtained by construction from the chart or the field's components.
+ * No certificate: The result is obtained by construction from the chart or the field's components.
+ */
+typedef struct verin_coordinate_jacobian_options {
+    size_t size; /* sizeof(verin_coordinate_jacobian_options), set by verin_coordinate_jacobian_options_init */
+    const verin_value* variables; /* A chart or ordered variables; omit for an inferable chart. Default: absent. NULL when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_coordinate_jacobian_options;
+void verin_coordinate_jacobian_options_init(verin_coordinate_jacobian_options* options);
+verin_status verin_coordinate_jacobian(verin_context* ctx, verin_expression matrix, const verin_coordinate_jacobian_options* options, verin_expression* result);
+
+/*
+ * coordinates.cartesian: Returns the Cartesian chart of the given axes.
+ *   names (list[text]): One name per Cartesian axis.
+ * Result (expression): an expression.
+ * No claim: The result is obtained by construction from the chart or the field's components.
+ * No certificate: The result is obtained by construction from the chart or the field's components.
+ */
+typedef struct verin_coordinates_cartesian_options {
+    size_t size; /* sizeof(verin_coordinates_cartesian_options), set by verin_coordinates_cartesian_options_init */
+    verin_expression frame; /* The frame; defaults to Frame.world. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_coordinates_cartesian_options;
+void verin_coordinates_cartesian_options_init(verin_coordinates_cartesian_options* options);
+verin_status verin_coordinates_cartesian(verin_context* ctx, const verin_value* names, const verin_coordinates_cartesian_options* options, verin_expression* result);
+
+/*
+ * coordinates.polar: Returns a planar polar chart, regular away from the origin and angular seam.
+ *   radius (text): The name of the radial coordinate.
+ *   azimuth (text): The name of the angle from positive x toward positive y.
+ * Result (expression): an expression.
+ * No claim: The result is obtained by construction from the chart or the field's components.
+ * No certificate: The result is obtained by construction from the chart or the field's components.
+ */
+typedef struct verin_coordinates_polar_options {
+    size_t size; /* sizeof(verin_coordinates_polar_options), set by verin_coordinates_polar_options_init */
+    verin_expression frame; /* The frame; defaults to Frame.world. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_coordinates_polar_options;
+void verin_coordinates_polar_options_init(verin_coordinates_polar_options* options);
+verin_status verin_coordinates_polar(verin_context* ctx, const char* radius, size_t radius_length, const char* azimuth, size_t azimuth_length, const verin_coordinates_polar_options* options, verin_expression* result);
+
+/*
+ * coordinates.cylindrical: Returns a cylindrical chart with axial coordinate z.
+ *   radius (text): The name of the radial coordinate.
+ *   azimuth (text): The name of the angle from positive x toward positive y.
+ * Result (expression): an expression.
+ * No claim: The result is obtained by construction from the chart or the field's components.
+ * No certificate: The result is obtained by construction from the chart or the field's components.
+ */
+typedef struct verin_coordinates_cylindrical_options {
+    size_t size; /* sizeof(verin_coordinates_cylindrical_options), set by verin_coordinates_cylindrical_options_init */
+    verin_expression frame; /* The frame; defaults to Frame.world. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_coordinates_cylindrical_options;
+void verin_coordinates_cylindrical_options_init(verin_coordinates_cylindrical_options* options);
+verin_status verin_coordinates_cylindrical(verin_context* ctx, const char* radius, size_t radius_length, const char* azimuth, size_t azimuth_length, const verin_coordinates_cylindrical_options* options, verin_expression* result);
+
+/*
+ * coordinates.spherical: Returns a spherical chart, regular away from the origin, the poles and the angular seam.
+ *   radius (text): The name of the radial coordinate.
+ *   polar (text): The name of the polar angle measured from positive z.
+ *   azimuth (text): The name of the angle from positive x toward positive y.
+ * Result (expression): an expression.
+ * No claim: The result is obtained by construction from the chart or the field's components.
+ * No certificate: The result is obtained by construction from the chart or the field's components.
+ */
+typedef struct verin_coordinates_spherical_options {
+    size_t size; /* sizeof(verin_coordinates_spherical_options), set by verin_coordinates_spherical_options_init */
+    verin_expression frame; /* The frame; defaults to Frame.world. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_coordinates_spherical_options;
+void verin_coordinates_spherical_options_init(verin_coordinates_spherical_options* options);
+verin_status verin_coordinates_spherical(verin_context* ctx, const char* radius, size_t radius_length, const char* polar, size_t polar_length, const char* azimuth, size_t azimuth_length, const verin_coordinates_spherical_options* options, verin_expression* result);
+
+/*
+ * coordinates_unpack: Returns the ordered symbols owned by the coordinate system.
+ *   coordinates (expression): A coordinate system.
+ * Result (list[expression]): a verin_value, freed with verin_value_free.
+ * No claim: The result is obtained by construction from the chart or the field's components.
+ * No certificate: The result is obtained by construction from the chart or the field's components.
+ */
+typedef struct verin_coordinates_unpack_options {
+    size_t size; /* sizeof(verin_coordinates_unpack_options), set by verin_coordinates_unpack_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_coordinates_unpack_options;
+void verin_coordinates_unpack_options_init(verin_coordinates_unpack_options* options);
+verin_status verin_coordinates_unpack(verin_context* ctx, verin_expression coordinates, const verin_coordinates_unpack_options* options, verin_value** result);
+
+/*
+ * coordinate_vector: Constructs a vector field in a coordinate basis.
+ *   coordinates (expression): A coordinate system.
+ *   components (list[expression]): The components in the chart's orthonormal basis.
+ * Result (expression): an expression.
+ * No claim: The result is obtained by construction from the chart or the field's components.
+ * No certificate: The result is obtained by construction from the chart or the field's components.
+ */
+typedef struct verin_coordinate_vector_options {
+    size_t size; /* sizeof(verin_coordinate_vector_options), set by verin_coordinate_vector_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_coordinate_vector_options;
+void verin_coordinate_vector_options_init(verin_coordinate_vector_options* options);
+verin_status verin_coordinate_vector(verin_context* ctx, verin_expression coordinates, const verin_value* components, const verin_coordinate_vector_options* options, verin_expression* result);
+
+/*
+ * vector.in_coordinates: Changes both variable names and the orthonormal basis of a vector field.
+ *   vector (expression): A vector field in a coordinate basis.
+ *   coordinates (expression): A coordinate system.
+ * Result (expression): an expression.
+ * No claim: The result is obtained by construction from the chart or the field's components.
+ * No certificate: The result is obtained by construction from the chart or the field's components.
+ */
+typedef struct verin_vector_in_coordinates_options {
+    size_t size; /* sizeof(verin_vector_in_coordinates_options), set by verin_vector_in_coordinates_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_vector_in_coordinates_options;
+void verin_vector_in_coordinates_options_init(verin_vector_in_coordinates_options* options);
+verin_status verin_vector_in_coordinates(verin_context* ctx, verin_expression vector, verin_expression coordinates, const verin_vector_in_coordinates_options* options, verin_expression* result);
 
 #ifdef __cplusplus
 }

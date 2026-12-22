@@ -2,29 +2,29 @@
 
 //! Operations owned by `verin-calculus`.
 
-use verin_kernel::{Ctx, Error, Expr, Integer, Value};
+use verin_kernel::{Ctx, Error, Expr, Integer, Truth, Value};
 
-use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_list, lazy_call};
+use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_list, into_truth, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["gradient", "divergence", "curl", "laplacian", "sum", "product", "no_limit.left", "no_limit.right", "no_limit.bounds", "derivative", "hessian", "jacobian", "series_expansion", "without_big_o", "big_o", "up_to", "general_term", "series_add", "series_multiply", "coefficient_of", "limit"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["hessian", "gradient", "divergence", "curl", "laplacian", "sum", "product", "no_limit.left", "no_limit.right", "no_limit.bounds", "derivative", "jacobian", "series_expansion", "without_big_o", "big_o", "up_to", "general_term", "series_add", "series_multiply", "coefficient_of", "limit", "vector.is_conservative", "vector.potential", "coordinate_jacobian", "coordinates.cartesian", "coordinates.polar", "coordinates.cylindrical", "coordinates.spherical", "coordinates_unpack", "coordinate_vector", "vector.in_coordinates"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["derivative", "jacobian", "series_expansion", "limit"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "gradient", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Expression))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "divergence", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Expression))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "curl", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Expression))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "laplacian", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Expression))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "hessian", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::ExpressionOrTuple)], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "gradient", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::ExpressionOrTuple)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "divergence", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::ExpressionOrTuple)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "curl", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::ExpressionOrTuple)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "laplacian", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::ExpressionOrTuple)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "sum", parameters: &[crate::ParameterType::Expression, crate::ParameterType::ExpressionOrTuple, crate::ParameterType::ExpressionOrTuple], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "product", parameters: &[crate::ParameterType::Expression, crate::ParameterType::ExpressionOrTuple, crate::ParameterType::ExpressionOrTuple], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "no_limit.left", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "no_limit.right", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "no_limit.bounds", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "derivative", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "hessian", parameters: &[crate::ParameterType::Expression, crate::ParameterType::ExpressionOrTuple], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "jacobian", parameters: &[crate::ParameterType::Expression, crate::ParameterType::ExpressionOrTuple], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "series_expansion", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["both", "left", "right"])], pending_class: crate::PendingClass::SeriesExpansion, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "without_big_o", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -35,7 +35,19 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "series_multiply", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::SeriesExpansion, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "coefficient_of", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "limit", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["both", "left", "right"])], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "vector.is_conservative", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Truth },
+    crate::OperationSignature { name: "vector.potential", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "coordinate_jacobian", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::ExpressionOrTuple)], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "coordinates.cartesian", parameters: &[crate::ParameterType::List(&crate::ParameterType::Text), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "coordinates.polar", parameters: &[crate::ParameterType::Text, crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "coordinates.cylindrical", parameters: &[crate::ParameterType::Text, crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "coordinates.spherical", parameters: &[crate::ParameterType::Text, crate::ParameterType::Text, crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "coordinates_unpack", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "coordinate_vector", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "vector.in_coordinates", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
+
+static HESSIAN: OperationCache = OperationCache::new("hessian");
 
 static GRADIENT: OperationCache = OperationCache::new("gradient");
 
@@ -57,8 +69,6 @@ static NO_LIMIT_BOUNDS: OperationCache = OperationCache::new("no_limit.bounds");
 
 static DERIVATIVE: OperationCache = OperationCache::new("derivative");
 
-static HESSIAN: OperationCache = OperationCache::new("hessian");
-
 static JACOBIAN: OperationCache = OperationCache::new("jacobian");
 
 static SERIES_EXPANSION: OperationCache = OperationCache::new("series_expansion");
@@ -79,11 +89,49 @@ static COEFFICIENT_OF: OperationCache = OperationCache::new("coefficient_of");
 
 static LIMIT: OperationCache = OperationCache::new("limit");
 
+static VECTOR_IS_CONSERVATIVE: OperationCache = OperationCache::new("vector.is_conservative");
+
+static VECTOR_POTENTIAL: OperationCache = OperationCache::new("vector.potential");
+
+static COORDINATE_JACOBIAN: OperationCache = OperationCache::new("coordinate_jacobian");
+
+static COORDINATES_CARTESIAN: OperationCache = OperationCache::new("coordinates.cartesian");
+
+static COORDINATES_POLAR: OperationCache = OperationCache::new("coordinates.polar");
+
+static COORDINATES_CYLINDRICAL: OperationCache = OperationCache::new("coordinates.cylindrical");
+
+static COORDINATES_SPHERICAL: OperationCache = OperationCache::new("coordinates.spherical");
+
+static COORDINATES_UNPACK: OperationCache = OperationCache::new("coordinates_unpack");
+
+static COORDINATE_VECTOR: OperationCache = OperationCache::new("coordinate_vector");
+
+static VECTOR_IN_COORDINATES: OperationCache = OperationCache::new("vector.in_coordinates");
+
+/// Options for `hessian`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HessianOptions {
+    /// A coordinate system or ordered Cartesian variables; omitted when the system can be inferred.
+    pub variables: Option<Value>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for HessianOptions {
+    fn default() -> HessianOptions {
+        HessianOptions {
+            variables: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
 /// Options for `gradient`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GradientOptions {
-    /// The ordered Cartesian variables; required when a coordinate system cannot be inferred.
-    pub variables: Option<Vec<Expr>>,
+    /// A coordinate system or ordered Cartesian variables; omitted when the system can be inferred.
+    pub variables: Option<Value>,
     /// Time and memory caps for this call.
     pub budget: CallBudget,
 }
@@ -100,8 +148,8 @@ impl Default for GradientOptions {
 /// Options for `divergence`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DivergenceOptions {
-    /// The ordered Cartesian variables; required when a coordinate system cannot be inferred.
-    pub variables: Option<Vec<Expr>>,
+    /// A coordinate system or ordered Cartesian variables; omitted when the system can be inferred.
+    pub variables: Option<Value>,
     /// Time and memory caps for this call.
     pub budget: CallBudget,
 }
@@ -118,8 +166,8 @@ impl Default for DivergenceOptions {
 /// Options for `curl`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CurlOptions {
-    /// The ordered Cartesian variables; required when a coordinate system cannot be inferred.
-    pub variables: Option<Vec<Expr>>,
+    /// A coordinate system or ordered Cartesian variables; omitted when the system can be inferred.
+    pub variables: Option<Value>,
     /// Time and memory caps for this call.
     pub budget: CallBudget,
 }
@@ -136,8 +184,8 @@ impl Default for CurlOptions {
 /// Options for `laplacian`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LaplacianOptions {
-    /// The ordered Cartesian variables; required when a coordinate system cannot be inferred.
-    pub variables: Option<Vec<Expr>>,
+    /// A coordinate system or ordered Cartesian variables; omitted when the system can be inferred.
+    pub variables: Option<Value>,
     /// Time and memory caps for this call.
     pub budget: CallBudget,
 }
@@ -239,21 +287,6 @@ impl Default for DerivativeOptions {
     fn default() -> DerivativeOptions {
         DerivativeOptions {
             order: Integer::from_i64(1),
-            budget: CallBudget::default(),
-        }
-    }
-}
-
-/// Options for `hessian`.
-#[derive(Clone, Debug, PartialEq)]
-pub struct HessianOptions {
-    /// Time and memory caps for this call.
-    pub budget: CallBudget,
-}
-
-impl Default for HessianOptions {
-    fn default() -> HessianOptions {
-        HessianOptions {
             budget: CallBudget::default(),
         }
     }
@@ -482,37 +515,210 @@ impl Default for LimitOptions {
     }
 }
 
+/// Options for `vector.is_conservative`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VectorIsConservativeOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for VectorIsConservativeOptions {
+    fn default() -> VectorIsConservativeOptions {
+        VectorIsConservativeOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `vector.potential`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VectorPotentialOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for VectorPotentialOptions {
+    fn default() -> VectorPotentialOptions {
+        VectorPotentialOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `coordinate_jacobian`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CoordinateJacobianOptions {
+    /// A chart or ordered variables; omit for an inferable chart.
+    pub variables: Option<Value>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for CoordinateJacobianOptions {
+    fn default() -> CoordinateJacobianOptions {
+        CoordinateJacobianOptions {
+            variables: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `coordinates.cartesian`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CoordinatesCartesianOptions {
+    /// The frame; defaults to Frame.world.
+    pub frame: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for CoordinatesCartesianOptions {
+    fn default() -> CoordinatesCartesianOptions {
+        CoordinatesCartesianOptions {
+            frame: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `coordinates.polar`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CoordinatesPolarOptions {
+    /// The frame; defaults to Frame.world.
+    pub frame: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for CoordinatesPolarOptions {
+    fn default() -> CoordinatesPolarOptions {
+        CoordinatesPolarOptions {
+            frame: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `coordinates.cylindrical`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CoordinatesCylindricalOptions {
+    /// The frame; defaults to Frame.world.
+    pub frame: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for CoordinatesCylindricalOptions {
+    fn default() -> CoordinatesCylindricalOptions {
+        CoordinatesCylindricalOptions {
+            frame: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `coordinates.spherical`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CoordinatesSphericalOptions {
+    /// The frame; defaults to Frame.world.
+    pub frame: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for CoordinatesSphericalOptions {
+    fn default() -> CoordinatesSphericalOptions {
+        CoordinatesSphericalOptions {
+            frame: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `coordinates_unpack`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CoordinatesUnpackOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for CoordinatesUnpackOptions {
+    fn default() -> CoordinatesUnpackOptions {
+        CoordinatesUnpackOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `coordinate_vector`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CoordinateVectorOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for CoordinateVectorOptions {
+    fn default() -> CoordinateVectorOptions {
+        CoordinateVectorOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `vector.in_coordinates`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VectorInCoordinatesOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for VectorInCoordinatesOptions {
+    fn default() -> VectorInCoordinatesOptions {
+        VectorInCoordinatesOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
 /// Operations owned by `verin-calculus`, as methods on [`Ctx`].
 pub trait CalculusOperations {
-    /// Returns the covector of Cartesian partial derivatives of a scalar field.
+    /// Returns the Euclidean Hessian of a scalar field as a matrix in the orthonormal chart basis.
     ///
     /// - `expression`: The field to differentiate.
     ///
-    /// No claim: Combines scalar partial derivatives in the standard frame.
+    /// No claim: Combines scalar partial derivatives with the chart metric.
+    /// No certificate: There is no separate checker for the combined result.
+    fn hessian(&self, expression: Expr, options: HessianOptions) -> Result<Expr, Error>;
+
+    /// Returns the differential of a scalar field in the orthonormal chart basis.
+    ///
+    /// - `expression`: The field to differentiate.
+    ///
+    /// No claim: Combines scalar partial derivatives with the chart metric.
     /// No certificate: There is no separate checker for the combined result.
     fn gradient(&self, expression: Expr, options: GradientOptions) -> Result<Expr, Error>;
 
-    /// Returns the sum of diagonal Cartesian partial derivatives of a vector field.
+    /// Returns the divergence of a vector field in an orthogonal chart.
     ///
     /// - `expression`: The field to differentiate.
     ///
-    /// No claim: Combines scalar partial derivatives in the standard frame.
+    /// No claim: Combines scalar partial derivatives with the chart metric.
     /// No certificate: There is no separate checker for the combined result.
     fn divergence(&self, expression: Expr, options: DivergenceOptions) -> Result<Expr, Error>;
 
-    /// Returns the Cartesian curl: a scalar in 2D or a vector in 3D.
+    /// Returns the curl: a scalar in 2D or a vector in 3D.
     ///
     /// - `expression`: The field to differentiate.
     ///
-    /// No claim: Combines scalar partial derivatives in the standard frame.
+    /// No claim: Combines scalar partial derivatives with the chart metric.
     /// No certificate: There is no separate checker for the combined result.
     fn curl(&self, expression: Expr, options: CurlOptions) -> Result<Expr, Error>;
 
-    /// Returns the Cartesian Laplacian of a scalar or vector field.
+    /// Returns the Euclidean Laplacian of a scalar or vector field.
     ///
     /// - `expression`: The field to differentiate.
     ///
-    /// No claim: Combines scalar partial derivatives in the standard frame.
+    /// No claim: Combines scalar partial derivatives with the chart metric.
     /// No certificate: There is no separate checker for the combined result.
     fn laplacian(&self, expression: Expr, options: LaplacianOptions) -> Result<Expr, Error>;
 
@@ -570,15 +776,6 @@ pub trait CalculusOperations {
     /// Claim (`derivative`): Wherever `expression` is differentiable `order` times in `variable` (complex-differentiable; for a real `variable`, along the reals; a call variable such as `q(t)` is replaced by a fresh symbol, differentiated with respect to, and put back), the result equals that derivative, with undefined functions differentiated by the chain rule through `derivative_of(f, i)` heads (mixed partials taken to commute); it keeps the guards of `expression`, adds a guard for every requirement of a dropped term, and adds a guard for every rule that holds only off a branch cut (`¬(w ∈ NonpositiveReals)` for `log`, non-integer and varying powers, `phase`, and the inverse functions; `x > 0 ∨ y ≠ 0` for `arctan_xy(y, x)`), omitted where the facts prove it or the path stays on the real line (a real argument along a real variable); where a guard fails nothing is claimed, and where the derivative does not exist (a zero of a root's argument) nothing is claimed either. A piecewise value is differentiated branch by branch, each branch keeping its own requirements and cut guards; nothing is claimed on the boundary of a condition that mentions `variable`, where the chosen branch's derivative may differ from the value's.
     /// Certificate: `derivative`, checked by `taylor_at_points`.
     fn derivative(&self, expression: Expr, variable: Expr, options: DerivativeOptions) -> Result<Expr, Error>;
-
-    /// Returns the symmetric Hessian matrix. If the engine cannot establish agreement of the two orders of mixed differentiation, it declines rather than assuming symmetry.
-    ///
-    /// - `expression`: The finite scalar expression to differentiate.
-    /// - `variables`: A fixed-size vector symbol or ordered sequence of scalar symbols, one row and column per coordinate.
-    ///
-    /// No claim: Returns exact second derivatives on the domain where the derivative rules hold, retaining their guards.
-    /// No certificate: There is no independent Hessian checker yet.
-    fn hessian(&self, expression: Expr, variables: impl crate::ExpressionOrTuple, options: HessianOptions) -> Result<Expr, Error>;
 
     /// Returns the Jacobian matrix of this vector of expressions with respect to `variables`.
     ///
@@ -665,14 +862,109 @@ pub trait CalculusOperations {
     /// Claim (`limit`): The result is the limit of `expression` as `variable` tends to `to` from `side` (through values where `expression` is defined; along the reals at `infinity` and `-infinity` and for one-sided limits; through a punctured neighborhood for "both" and a complex variable): a finite value, `infinity` or `-infinity` (the values tend to that infinity in the extended reals), or `complex_infinity` (the modulus tends to infinity, no direction claimed). `no_limit(expression, variable, to[, side], evidence)` states that the limit does not exist: `one_sided_limits(left, right)` gives two different one-sided limits, `oscillation_bounds(low, high)` that every value between the bounds is approached arbitrarily close to the point. A piecewise value holds branch by branch: each branch's value is the limit where its condition holds, and an otherwise branch `limit(...)` claims nothing. The unevaluated `limit(expression, variable, to[, side])` claims nothing. For an integer `variable`, the limit of the sequence; a function limit that does not exist is never reported for a sequence.
     /// Certificate: `limit`, checked by `limit_leading_terms`.
     fn limit(&self, expression: Expr, variable: Expr, options: LimitOptions) -> Result<Expr, Error>;
+
+    /// Decides conservativity when an exact potential or a nonconservative witness is found; otherwise returns Unknown.
+    ///
+    /// - `vector`: A vector field.
+    ///
+    /// No claim: The result is obtained by construction from the chart or the field's components.
+    /// No certificate: The result is obtained by construction from the chart or the field's components.
+    fn vector_is_conservative(&self, vector: Expr, options: VectorIsConservativeOptions) -> Result<Truth, Error>;
+
+    /// Returns a verified polynomial potential and a fresh additive constant; raises if no potential is established.
+    ///
+    /// - `vector`: A vector field.
+    ///
+    /// No claim: The result is obtained by construction from the chart or the field's components.
+    /// No certificate: The result is obtained by construction from the chart or the field's components.
+    fn vector_potential(&self, vector: Expr, options: VectorPotentialOptions) -> Result<Expr, Error>;
+
+    /// Returns the Jacobian of the components with respect to the selected chart axes.
+    ///
+    /// - `matrix`: A vector field or a row or column of scalar expressions.
+    ///
+    /// No claim: The result is obtained by construction from the chart or the field's components.
+    /// No certificate: The result is obtained by construction from the chart or the field's components.
+    fn coordinate_jacobian(&self, matrix: Expr, options: CoordinateJacobianOptions) -> Result<Expr, Error>;
+
+    /// Returns the Cartesian chart of the given axes.
+    ///
+    /// - `names`: One name per Cartesian axis.
+    ///
+    /// No claim: The result is obtained by construction from the chart or the field's components.
+    /// No certificate: The result is obtained by construction from the chart or the field's components.
+    fn coordinates_cartesian(&self, names: &[String], options: CoordinatesCartesianOptions) -> Result<Expr, Error>;
+
+    /// Returns a planar polar chart, regular away from the origin and angular seam.
+    ///
+    /// - `radius`: The name of the radial coordinate.
+    /// - `azimuth`: The name of the angle from positive x toward positive y.
+    ///
+    /// No claim: The result is obtained by construction from the chart or the field's components.
+    /// No certificate: The result is obtained by construction from the chart or the field's components.
+    fn coordinates_polar(&self, radius: &str, azimuth: &str, options: CoordinatesPolarOptions) -> Result<Expr, Error>;
+
+    /// Returns a cylindrical chart with axial coordinate z.
+    ///
+    /// - `radius`: The name of the radial coordinate.
+    /// - `azimuth`: The name of the angle from positive x toward positive y.
+    ///
+    /// No claim: The result is obtained by construction from the chart or the field's components.
+    /// No certificate: The result is obtained by construction from the chart or the field's components.
+    fn coordinates_cylindrical(&self, radius: &str, azimuth: &str, options: CoordinatesCylindricalOptions) -> Result<Expr, Error>;
+
+    /// Returns a spherical chart, regular away from the origin, the poles and the angular seam.
+    ///
+    /// - `radius`: The name of the radial coordinate.
+    /// - `polar`: The name of the polar angle measured from positive z.
+    /// - `azimuth`: The name of the angle from positive x toward positive y.
+    ///
+    /// No claim: The result is obtained by construction from the chart or the field's components.
+    /// No certificate: The result is obtained by construction from the chart or the field's components.
+    fn coordinates_spherical(&self, radius: &str, polar: &str, azimuth: &str, options: CoordinatesSphericalOptions) -> Result<Expr, Error>;
+
+    /// Returns the ordered symbols owned by the coordinate system.
+    ///
+    /// - `coordinates`: A coordinate system.
+    ///
+    /// No claim: The result is obtained by construction from the chart or the field's components.
+    /// No certificate: The result is obtained by construction from the chart or the field's components.
+    fn coordinates_unpack(&self, coordinates: Expr, options: CoordinatesUnpackOptions) -> Result<Vec<Expr>, Error>;
+
+    /// Constructs a vector field in a coordinate basis.
+    ///
+    /// - `coordinates`: A coordinate system.
+    /// - `components`: The components in the chart's orthonormal basis.
+    ///
+    /// No claim: The result is obtained by construction from the chart or the field's components.
+    /// No certificate: The result is obtained by construction from the chart or the field's components.
+    fn coordinate_vector(&self, coordinates: Expr, components: &[Expr], options: CoordinateVectorOptions) -> Result<Expr, Error>;
+
+    /// Changes both variable names and the orthonormal basis of a vector field.
+    ///
+    /// - `vector`: A vector field in a coordinate basis.
+    /// - `coordinates`: A coordinate system.
+    ///
+    /// No claim: The result is obtained by construction from the chart or the field's components.
+    /// No certificate: The result is obtained by construction from the chart or the field's components.
+    fn vector_in_coordinates(&self, vector: Expr, coordinates: Expr, options: VectorInCoordinatesOptions) -> Result<Expr, Error>;
 }
 
 macro_rules! methods { () => {
+    fn hessian(&self, expression: Expr, options: HessianOptions) -> Result<Expr, Error> {
+        let HessianOptions { variables, budget } = options;
+        let result = self.typed_call(&HESSIAN, &[
+            Value::Expr(expression),
+            variables.unwrap_or(Value::Nothing),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("hessian", result)
+    }
+
     fn gradient(&self, expression: Expr, options: GradientOptions) -> Result<Expr, Error> {
         let GradientOptions { variables, budget } = options;
         let result = self.typed_call(&GRADIENT, &[
             Value::Expr(expression),
-            match variables { Some(value) => Value::List(value.into_iter().map(|item| Value::Expr(item)).collect()), None => Value::Nothing },
+            variables.unwrap_or(Value::Nothing),
         ], budget, crate::CallResultKind::Expression)?;
         into_expression("gradient", result)
     }
@@ -681,7 +973,7 @@ macro_rules! methods { () => {
         let DivergenceOptions { variables, budget } = options;
         let result = self.typed_call(&DIVERGENCE, &[
             Value::Expr(expression),
-            match variables { Some(value) => Value::List(value.into_iter().map(|item| Value::Expr(item)).collect()), None => Value::Nothing },
+            variables.unwrap_or(Value::Nothing),
         ], budget, crate::CallResultKind::Expression)?;
         into_expression("divergence", result)
     }
@@ -690,7 +982,7 @@ macro_rules! methods { () => {
         let CurlOptions { variables, budget } = options;
         let result = self.typed_call(&CURL, &[
             Value::Expr(expression),
-            match variables { Some(value) => Value::List(value.into_iter().map(|item| Value::Expr(item)).collect()), None => Value::Nothing },
+            variables.unwrap_or(Value::Nothing),
         ], budget, crate::CallResultKind::Expression)?;
         into_expression("curl", result)
     }
@@ -699,7 +991,7 @@ macro_rules! methods { () => {
         let LaplacianOptions { variables, budget } = options;
         let result = self.typed_call(&LAPLACIAN, &[
             Value::Expr(expression),
-            match variables { Some(value) => Value::List(value.into_iter().map(|item| Value::Expr(item)).collect()), None => Value::Nothing },
+            variables.unwrap_or(Value::Nothing),
         ], budget, crate::CallResultKind::Expression)?;
         into_expression("laplacian", result)
     }
@@ -749,15 +1041,6 @@ macro_rules! methods { () => {
             Value::Integer(order),
         ], budget, crate::CallResultKind::Expression)?;
         into_expression("derivative", result)
-    }
-
-    fn hessian(&self, expression: Expr, variables: impl crate::ExpressionOrTuple, options: HessianOptions) -> Result<Expr, Error> {
-        let HessianOptions { budget } = options;
-        let result = self.typed_call(&HESSIAN, &[
-            Value::Expr(expression),
-            variables.into_value(),
-        ], budget, crate::CallResultKind::Expression)?;
-        into_expression("hessian", result)
     }
 
     fn jacobian(&self, matrix: Expr, variables: impl crate::ExpressionOrTuple, options: JacobianOptions) -> Result<Expr, Error> {
@@ -841,6 +1124,91 @@ macro_rules! methods { () => {
             Value::Text(side.name().to_owned()),
         ], budget, crate::CallResultKind::Expression)?;
         into_expression("limit", result)
+    }
+
+    fn vector_is_conservative(&self, vector: Expr, options: VectorIsConservativeOptions) -> Result<Truth, Error> {
+        let VectorIsConservativeOptions { budget } = options;
+        let result = self.typed_call(&VECTOR_IS_CONSERVATIVE, &[Value::Expr(vector)], budget, crate::CallResultKind::Truth)?;
+        into_truth("vector.is_conservative", result)
+    }
+
+    fn vector_potential(&self, vector: Expr, options: VectorPotentialOptions) -> Result<Expr, Error> {
+        let VectorPotentialOptions { budget } = options;
+        let result = self.typed_call(&VECTOR_POTENTIAL, &[Value::Expr(vector)], budget, crate::CallResultKind::Expression)?;
+        into_expression("vector.potential", result)
+    }
+
+    fn coordinate_jacobian(&self, matrix: Expr, options: CoordinateJacobianOptions) -> Result<Expr, Error> {
+        let CoordinateJacobianOptions { variables, budget } = options;
+        let result = self.typed_call(&COORDINATE_JACOBIAN, &[
+            Value::Expr(matrix),
+            variables.unwrap_or(Value::Nothing),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("coordinate_jacobian", result)
+    }
+
+    fn coordinates_cartesian(&self, names: &[String], options: CoordinatesCartesianOptions) -> Result<Expr, Error> {
+        let CoordinatesCartesianOptions { frame, budget } = options;
+        let result = self.typed_call(&COORDINATES_CARTESIAN, &[
+            Value::List(names.iter().map(|item| Value::Text(item.to_owned())).collect()),
+            match frame { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("coordinates.cartesian", result)
+    }
+
+    fn coordinates_polar(&self, radius: &str, azimuth: &str, options: CoordinatesPolarOptions) -> Result<Expr, Error> {
+        let CoordinatesPolarOptions { frame, budget } = options;
+        let result = self.typed_call(&COORDINATES_POLAR, &[
+            Value::Text(radius.to_owned()),
+            Value::Text(azimuth.to_owned()),
+            match frame { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("coordinates.polar", result)
+    }
+
+    fn coordinates_cylindrical(&self, radius: &str, azimuth: &str, options: CoordinatesCylindricalOptions) -> Result<Expr, Error> {
+        let CoordinatesCylindricalOptions { frame, budget } = options;
+        let result = self.typed_call(&COORDINATES_CYLINDRICAL, &[
+            Value::Text(radius.to_owned()),
+            Value::Text(azimuth.to_owned()),
+            match frame { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("coordinates.cylindrical", result)
+    }
+
+    fn coordinates_spherical(&self, radius: &str, polar: &str, azimuth: &str, options: CoordinatesSphericalOptions) -> Result<Expr, Error> {
+        let CoordinatesSphericalOptions { frame, budget } = options;
+        let result = self.typed_call(&COORDINATES_SPHERICAL, &[
+            Value::Text(radius.to_owned()),
+            Value::Text(polar.to_owned()),
+            Value::Text(azimuth.to_owned()),
+            match frame { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("coordinates.spherical", result)
+    }
+
+    fn coordinates_unpack(&self, coordinates: Expr, options: CoordinatesUnpackOptions) -> Result<Vec<Expr>, Error> {
+        let CoordinatesUnpackOptions { budget } = options;
+        let result = self.typed_call(&COORDINATES_UNPACK, &[Value::Expr(coordinates)], budget, crate::CallResultKind::Other)?;
+        into_list("coordinates_unpack", result)?.into_iter().map(|item| into_expression("coordinates_unpack", item)).collect()
+    }
+
+    fn coordinate_vector(&self, coordinates: Expr, components: &[Expr], options: CoordinateVectorOptions) -> Result<Expr, Error> {
+        let CoordinateVectorOptions { budget } = options;
+        let result = self.typed_call(&COORDINATE_VECTOR, &[
+            Value::Expr(coordinates),
+            Value::List(components.iter().map(|item| Value::Expr(*item)).collect()),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("coordinate_vector", result)
+    }
+
+    fn vector_in_coordinates(&self, vector: Expr, coordinates: Expr, options: VectorInCoordinatesOptions) -> Result<Expr, Error> {
+        let VectorInCoordinatesOptions { budget } = options;
+        let result = self.typed_call(&VECTOR_IN_COORDINATES, &[
+            Value::Expr(vector),
+            Value::Expr(coordinates),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("vector.in_coordinates", result)
     }
 } }
 

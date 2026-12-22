@@ -74,3 +74,21 @@ fn invertibility_distinguishes_singular_regular_and_parameter_dependent_matrices
         Ok(())
     });
 }
+
+#[test]
+fn integer_ring_invertibility_requires_a_unit_determinant() {
+    with_ctx(|ctx| {
+        let domain = parse(ctx, "Integers");
+        for (entry, expected) in [(2, Truth::False), (-1, Truth::True)] {
+            let a = ctx.matrix(
+                &[vec![ctx.integer(Integer::from_i64(entry))?]],
+                MatrixOptions {
+                    entry_domain: Some(domain),
+                    ..Default::default()
+                },
+            )?;
+            assert_eq!(ctx.is_invertible(a, Default::default())?, expected);
+        }
+        Ok(())
+    });
+}

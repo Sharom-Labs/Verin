@@ -6,7 +6,7 @@ use super::*;
 const FRAME: &str = "frame_child";
 pub(super) const RIGID: &str = "rigid_transform";
 
-static ROWS: [N; 17] = [
+static ROWS: [N; 18] = [
     N::operation("frame", frame, 0),
     N::operation("frame.ancestors", ancestors, 0),
     N::operation("frame.axis", axis, 0),
@@ -32,6 +32,7 @@ static ROWS: [N; 17] = [
         0,
     ),
     N::operation("rigid_transform_apply", apply_operation, 0),
+    N::operation("rigid_transform_translation_only", translation_only, 0),
 ];
 pub(crate) const NOTATIONS: StaticNotations = StaticNotations::new(&ROWS);
 
@@ -402,6 +403,14 @@ fn inverse_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     )?))
 }
 
+fn translation_only(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    let shift = expression("translation", args, 0)?;
+    let (values, _) = entries(ctx, shift, VECTOR)?;
+    let n = ctx.integer(Integer::from_u64(values.len() as u64))?;
+    let rotation = make(ctx, "rotation_identity", &[n])?;
+    Ok(Value::Expr(make(ctx, RIGID, &[rotation, shift])?))
+}
+
 fn with_translation(ctx: &Ctx<'_>, r: Expr, t: Expr) -> Result<Expr, Error> {
     let (values, guards) = entries(ctx, t, VECTOR)?;
     let zero = ctx.integer(Integer::ZERO)?;
@@ -479,6 +488,7 @@ fn tree(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
                 }
                 NodeView::Lambda { body, .. } => pending.push(body),
                 NodeView::Operator { formula, .. } => pending.push(formula),
+                NodeView::Symbol(id) => pending.extend(ctx.symbol_definition(id)?.domain),
                 _ => (),
             }
         }

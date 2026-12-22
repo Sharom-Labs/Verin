@@ -356,12 +356,20 @@ fn rust_input(input: &Input, kind: Type, nested: bool) -> String {
         Input::Text(text) if matches!(kind, Type::FloatInput | Type::UnitTarget) => {
             format!("Value::Text({text:?}.to_owned())")
         }
+        Input::Text(text) if nested => format!("{text:?}.to_owned()"),
         Input::Text(text) => format!("{text:?}"),
         Input::Bool(value) => value.to_string(),
         Input::Integer(value) => format!(
             "{}Integer::from_i64({value})",
             if nested { "" } else { "&" }
         ),
+        Input::List(inputs) if kind == Type::ExpressionOrTuple && nested => {
+            let items = inputs
+                .iter()
+                .map(|item| format!("Value::Expr({})", rust_input(item, Type::Expression, true)))
+                .collect::<Vec<_>>();
+            format!("Value::List(vec![{}])", items.join(", "))
+        }
         Input::List(inputs) => {
             let items = match kind {
                 Type::List(inner) => inputs
