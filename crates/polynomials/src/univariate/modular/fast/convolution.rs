@@ -3,6 +3,8 @@
 //! substitution. Two transform primes suffice when the checked bound
 //! on an integer coefficient is below their product.
 
+use std::sync::OnceLock;
+
 use verin_execution::{Interrupt, Run};
 
 use crate::univariate::GCD_TRANSFORM_PRIME;
@@ -211,20 +213,16 @@ fn transform_reversed<const M: u64, const INVERSE: bool>(
     values: &mut [u64],
     run: &Run,
 ) -> Result<(), Interrupt> {
+    debug_assert_eq!(M, GCD_TRANSFORM_PRIME);
     let stages = values.len().trailing_zeros();
-    let mut roots = vec![1; values.len() / 2];
     for stage in 0..stages {
         run.check()?;
-        let width = 1 << if INVERSE { stage + 1 } else { stages - stage };
-        let half = width / 2;
-        let stride = (M - 1) / width as u64;
-        let root = pow::<M>(GENERATOR, if INVERSE { M - 1 - stride } else { stride });
-        for i in 1..half {
-            roots[i] = roots[i - 1] * root % M;
-        }
+        let log_width = if INVERSE { stage + 1 } else { stages - stage };
+        let width = 1 << log_width;
+        let roots = native_roots::<INVERSE>(log_width);
         for block in values.chunks_exact_mut(width) {
-            let (left, right) = block.split_at_mut(half);
-            for ((x, y), &w) in left.iter_mut().zip(right).zip(&roots) {
+            let (left, right) = block.split_at_mut(width / 2);
+            for ((x, y), &w) in left.iter_mut().zip(right).zip(roots) {
                 let u = *x;
                 let v = if INVERSE { *y * w % M } else { *y };
                 let plus = u + v;
@@ -236,6 +234,24 @@ fn transform_reversed<const M: u64, const INVERSE: bool>(
         }
     }
     Ok(())
+}
+
+/// The native transform field supports just sixteen stage widths. Build
+/// a stage on first use; all convolutions at that width use the same roots.
+fn native_roots<const INVERSE: bool>(log_width: u32) -> &'static [u64] {
+    type Stages = [OnceLock<Box<[u64]>>; 16];
+    static ROOTS: [Stages; 2] = [const { [const { OnceLock::new() }; 16] }; 2];
+    ROOTS[usize::from(INVERSE)][log_width as usize - 1].get_or_init(|| {
+        const M: u64 = GCD_TRANSFORM_PRIME;
+        let width = 1 << log_width;
+        let stride = (M - 1) / width;
+        let root = pow::<M>(GENERATOR, if INVERSE { M - 1 - stride } else { stride });
+        let mut values = vec![1; width as usize / 2];
+        for i in 1..values.len() {
+            values[i] = (values[i - 1] * root) % M;
+        }
+        values.into_boxed_slice()
+    })
 }
 
 fn transform<const M: u64>(values: &mut [u64], inverse: bool, run: &Run) -> Result<(), Interrupt> {
