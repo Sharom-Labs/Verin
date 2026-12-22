@@ -76,3 +76,24 @@ above a pivot is reduced into `[0, pivot)`. The input must have integer
 entries. As with Smith, `d.solve(b)` solves the original linear system
 over the ordinary scalar domain; it does not require the unknown to be
 integer-valued.
+
+## Maintainer decisions (2026-12-22; revisable)
+
+The maintainer accepted these factor layouts: rook LU unpacks `P, L, U, Q`;
+full-pivot LDL unpacks `P, L, D`; full-pivot Cholesky unpacks `P, L`.
+
+The decomposition classes share the `MatrixDecomposition` base:
+`EigenDecomposition`, `JordanDecomposition`, `LUDecomposition`,
+`LDLDecomposition`, `RankDecomposition`, `QRDecomposition`,
+`CholeskyDecomposition`, `SmithDecomposition`, and `HermiteDecomposition`.
+Python uses slicing, `len()`, factor properties, and `d.solve(b)`; Rust and C
+use these corresponding names:
+
+| Rust (`Ctx`) | C |
+| --- | --- |
+| `sequence_prefix` | `verin_sequence_prefix` |
+| `sequence_len` | `verin_sequence_len` |
+| `jordan_p` | `verin_jordan_p` |
+| `jordan_j` | `verin_jordan_j` |
+| `decomposition_factor` | `verin_decomposition_factor` |
+| `decomposition_solve` | `verin_decomposition_solve` |
