@@ -52,6 +52,9 @@ fn parameter_type(kind: Type) -> String {
     match kind {
         Type::Expression
         | Type::Matrix
+        | Type::Vector
+        | Type::Point
+        | Type::Frame
         | Type::Solution
         | Type::SetExpression
         | Type::Interval

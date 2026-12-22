@@ -65,6 +65,9 @@ pub(crate) enum Kind {
     ImageSet,
     SeriesExpansion,
     Matrix,
+    Vector,
+    Point,
+    Frame,
     Solution,
     OffsetScale,
 }
@@ -251,6 +254,18 @@ pub(crate) struct ImageSet {}
 #[pyclass(module = "verin", name = "Matrix", extends = Expression, subclass, frozen)]
 pub(crate) struct Matrix {}
 
+/// A displacement, not a row or column matrix.
+#[pyclass(module = "verin", extends = Expression, frozen)]
+pub(crate) struct Vector {}
+
+/// A position in a frame.
+#[pyclass(module = "verin", extends = Expression, frozen)]
+pub(crate) struct Point {}
+
+/// A coordinate frame.
+#[pyclass(module = "verin", extends = Expression, frozen)]
+pub(crate) struct Frame {}
+
 /// Everything `solve` returns: cases covering every parameter value, each
 /// a set of solutions (its accessors are set from Python).
 #[pyclass(module = "verin", name = "Solution", extends = Expression, subclass, frozen)]
@@ -418,6 +433,9 @@ fn wrap_class(py: Python<'_>, expression: Expression, kind: Kind) -> PyResult<Py
             base.add_subclass(SetExpression { kind })
                 .add_subclass(ImageSet {}),
         )),
+        Kind::Vector => any(Py::new(py, base.add_subclass(Vector {}))),
+        Kind::Point => any(Py::new(py, base.add_subclass(Point {}))),
+        Kind::Frame => any(Py::new(py, base.add_subclass(Frame {}))),
         Kind::Matrix => any(Py::new(py, base.add_subclass(Matrix {}))),
         Kind::Solution => any(Py::new(py, base.add_subclass(Solution {}))),
         Kind::OffsetScale => any(Py::new(py, base.add_subclass(OffsetScale {}))),
@@ -485,6 +503,9 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
                 "matrix_in_ring" | "matrix_add" | "matrix_multiply" | "matrix_exp" | "matrix_power"
                 | "inverse" | "transpose" | "linear_solve",
             ) => Kind::Matrix,
+            Some("Vector") => Kind::Vector,
+            Some("Point") => Kind::Point,
+            Some("frame_world") => Kind::Frame,
             Some("truncated_series") => Kind::SeriesExpansion,
             Some("PolynomialRing") => Kind::PolynomialRing,
             Some("Indeterminate") => Kind::Indeterminate,

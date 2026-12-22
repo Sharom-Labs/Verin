@@ -18,10 +18,13 @@ mod certificates;
 mod deferred;
 mod domain;
 pub mod exact;
+mod geometry;
 mod matrix;
 mod operations;
 mod symbolic;
 
+#[doc(hidden)]
+pub use geometry::{GeometryArithmetic, geometry_binary};
 pub use matrix::MATRIX;
 
 use verin_kernel::{RegistrationError, RegistryBuilder};
@@ -55,6 +58,15 @@ pub const OPERATIONS: &[&str] = &[
     "cofactor_matrix",
     "adjugate",
     "is_nilpotent",
+    "vector",
+    "point",
+    "frame.world",
+    "vector.components",
+    "point.coordinates",
+    "vector.dimension",
+    "vector.dot",
+    "vector.cross",
+    "vector.norm",
 ];
 
 /// Registers the `matrix` function and this area's operations.
@@ -69,6 +81,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         };
     }
     matrix::register(builder)?;
+    geometry::register(builder)?;
     builder.operation_with_pending_facts(
         "exp",
         strict!("exp", deferred::exp),

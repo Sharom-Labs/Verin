@@ -14,7 +14,7 @@ from verin import _verin
 from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
-    from verin import Condition, Expression, LazyExpression, Matrix
+    from verin import Condition, Expression, Frame, LazyExpression, Matrix, Point, Vector
 
 
 class LinearAlgebraMethods:
@@ -301,6 +301,106 @@ EXPRESSION_METHODS = (LinearAlgebraMethods,)
 CONDITION_METHODS = ()
 
 
+class LinearAlgebraVectorMethods:
+    """`Vector` methods owned by `verin-linear-algebra`."""
+
+    __slots__ = ()
+
+    def __new__(cls, *components: Expression | int, frame: Frame | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Vector | Expression:
+        """Constructs a vector in the given frame.
+
+        Args:
+            components: The ordered scalar components.
+            frame: The frame; defaults to Frame.world.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("vector", list(components), frame, budget=budget)
+
+    def components(self, frame: Frame | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
+        """Returns the vector's components in the given frame.
+
+        Args:
+            frame: The frame; defaults to Frame.world.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("vector.components", self, frame, budget=budget)
+
+    @property
+    def dimension(self) -> int | Expression:
+        """The number of components of the vector."""
+        return _verin.call("vector.dimension", self)
+
+    def dot(self, other: Vector, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the bilinear dot product, without conjugation.
+
+        Args:
+            other: The second vector.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("vector.dot", self, other, budget=budget)
+
+    def cross(self, other: Vector, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Vector | Expression:
+        """Returns the right-handed cross product of two 3D vectors.
+
+        Args:
+            other: The second vector.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("vector.cross", self, other, budget=budget)
+
+    def norm(self, *, p: Expression | int | None = None, frame: Frame | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the Euclidean norm, or the specified p-norm in the given frame.
+
+        Args:
+            p: The exponent, at least one, or infinity. Defaults to two.
+            frame: The frame; defaults to Frame.world.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("vector.norm", self, p, frame, budget=budget)
+
+
+VECTOR_METHODS = (LinearAlgebraVectorMethods,)
+
+
+class LinearAlgebraPointMethods:
+    """`Point` methods owned by `verin-linear-algebra`."""
+
+    __slots__ = ()
+
+    def __new__(cls, *components: Expression | int, frame: Frame | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Point | Expression:
+        """Constructs a point in the given frame.
+
+        Args:
+            components: The ordered scalar components.
+            frame: The frame; defaults to Frame.world.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("point", list(components), frame, budget=budget)
+
+    def coordinates(self, frame: Frame | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
+        """Returns the point's coordinates in the given frame.
+
+        Args:
+            frame: The frame; defaults to Frame.world.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("point.coordinates", self, frame, budget=budget)
+
+
+POINT_METHODS = (LinearAlgebraPointMethods,)
+
+
+class LinearAlgebraFrameMethods:
+    """`Frame` methods owned by `verin-linear-algebra`."""
+
+    __slots__ = ()
+
+    world: Frame = _verin.call("frame.world")
+
+
+FRAME_METHODS = (LinearAlgebraFrameMethods,)
+
+
 @_WithLazy.deferred_by_default
 def exp(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
     """[deferred] Deferred: computed when observed.
@@ -312,4 +412,4 @@ def exp(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timede
     """
     return _verin._defer("exp", expression, budget=budget)
 
-__all__ = ["LinearAlgebraMethods", "exp"]
+__all__ = ["LinearAlgebraMethods", "LinearAlgebraVectorMethods", "LinearAlgebraPointMethods", "LinearAlgebraFrameMethods", "exp"]

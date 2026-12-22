@@ -136,10 +136,12 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
                 );
             }
         }
-        CallStyle::Constant { python } => {
-            if !operation.parameters.is_empty()
-                || !matches!(operation.result, Type::Expression | Type::NamedConstant)
-                || operation.lazy != LazyForm::No
+        CallStyle::Constant { python } | CallStyle::ClassConstant { python, .. } => {
+            let result_allowed = match operation.style {
+                CallStyle::ClassConstant { on, .. } => on.is_expression() && operation.result == on,
+                _ => matches!(operation.result, Type::Expression | Type::NamedConstant),
+            };
+            if !operation.parameters.is_empty() || !result_allowed || operation.lazy != LazyForm::No
             {
                 report("a constant is an eager nullary expression constructor".to_owned());
             }

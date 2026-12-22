@@ -181,6 +181,8 @@ pub enum CallStyle {
     /// A nullary constructor in Rust and C, exposed as a value in Python.
     /// The Python spelling is also the registered mathematical name.
     Constant { python: &'static str },
+    /// A nullary operation exposed as a class value in Python.
+    ClassConstant { on: Type, python: &'static str },
 }
 
 /// Whether an operation has a lazy form (see evaluation and laziness).

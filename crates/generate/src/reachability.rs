@@ -47,6 +47,9 @@ pub(crate) fn python_path(operation: &Operation) -> PythonPath {
         "temperature_difference" => (owner, member, "scale.difference(…)".into()),
         _ => match operation.style {
             CallStyle::Constant { python } => (owner, python.into(), python.into()),
+            CallStyle::ClassConstant { python, .. } => {
+                (owner, python.into(), format!("{owner}.{python}"))
+            }
             CallStyle::Constructor { .. } => (owner, member, format!("{owner}(…)")),
             CallStyle::Callable => (owner, member, "value(…)".into()),
             CallStyle::Property => {
@@ -147,7 +150,7 @@ fn python_cases(operations: &[&Operation], probes: &[Call<'_>]) -> String {
             (
                 path.member.as_str(),
                 match path.style {
-                    CallStyle::Constant { .. } => "value",
+                    CallStyle::Constant { .. } | CallStyle::ClassConstant { .. } => "value",
                     CallStyle::Property => "property",
                     CallStyle::Constructor { .. } => "constructor",
                     _ if op.lazy != LazyForm::No => "lazy",

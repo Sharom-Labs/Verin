@@ -32,8 +32,8 @@ pub use verin_numeric::{
 #[doc(hidden)]
 pub use verin_rewriting::binder;
 
-/// Shared operator dispatch for C and Python. Inspect shape before forcing
-/// either operand: otherwise a pending inverse cannot turn into a solve.
+/// Shared operator dispatch for shaped values in C and Python. Inspect shape
+/// before forcing either operand: a pending inverse can then turn into a solve.
 #[doc(hidden)]
 pub fn matrix_binary(
     ctx: &Ctx<'_>,
@@ -41,7 +41,24 @@ pub fn matrix_binary(
     a: Expr,
     b: Expr,
 ) -> Result<Option<Expr>, Error> {
-    if ctx.facts(a)?.domain.shape.is_some() || ctx.facts(b)?.domain.shape.is_some() {
+    use verin_linear_algebra::{GeometryArithmetic as G, geometry_binary};
+    let (left, right) = (&ctx.facts(a)?.domain.shape, &ctx.facts(b)?.domain.shape);
+    if [left, right]
+        .into_iter()
+        .any(|shape| shape.as_ref().is_some_and(|s| s.0.len() == 1))
+    {
+        let op = match operation {
+            Arithmetic::Add => G::Add,
+            Arithmetic::Subtract => G::Subtract,
+            Arithmetic::Multiply => G::Multiply,
+            Arithmetic::Divide => G::Divide,
+            Arithmetic::Power => G::Power,
+        };
+        if let Some(value) = geometry_binary(ctx, op, a, b)? {
+            return Ok(Some(value));
+        }
+    }
+    if left.is_some() || right.is_some() {
         let value = match operation {
             Arithmetic::Multiply => ctx.matrix_multiply(a, b, Default::default())?,
             Arithmetic::Add => ctx.matrix_add(a, b, Default::default())?,

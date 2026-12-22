@@ -79,6 +79,7 @@ impl Call<'_> {
         let member = path.member;
         let call = match (path.style, receiver) {
             (CallStyle::Constant { .. }, _) => format!("v.{member}"),
+            (CallStyle::ClassConstant { .. }, _) => format!("v.{}.{member}", path.owner),
             (CallStyle::Property, Some(r)) => format!("{r}.{member}"),
             (CallStyle::Callable, Some(r)) => format!("{r}({args})"),
             (CallStyle::Method, Some(r)) if op.name.ends_with(".report") => {

@@ -38,6 +38,9 @@ const RECEIVERS: &[&str] = &[
     "Rule",
     "SequencePatternVariable",
     "Function",
+    "Vector",
+    "Point",
+    "Frame",
 ];
 
 pub fn outputs(areas: &[(Area, Vec<&Operation>)]) -> Vec<OutputFile> {
@@ -180,6 +183,14 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
             if !stub {
                 out.push('\n');
             }
+            if let CallStyle::ClassConstant { python, .. } = operation.style {
+                write!(out, "    {python}: {}", hint(operation.result)).unwrap();
+                if !stub {
+                    write!(out, " = _verin.call({:?})", operation.name).unwrap();
+                }
+                writeln!(out).unwrap();
+                continue;
+            }
             let constructor = matches!(operation.style, CallStyle::Constructor { .. });
             let static_method = matches!(operation.style, CallStyle::Static { .. });
             if static_method {
@@ -301,7 +312,9 @@ pub(crate) fn on(operation: &Operation) -> Option<&'static str> {
         CallStyle::Method | CallStyle::Property | CallStyle::Callable => {
             Some(class_name(operation.parameters[0].kind))
         }
-        CallStyle::Static { on } | CallStyle::Constructor { on } => Some(class_name(on)),
+        CallStyle::Static { on }
+        | CallStyle::Constructor { on }
+        | CallStyle::ClassConstant { on, .. } => Some(class_name(on)),
         CallStyle::Function | CallStyle::MathFunction | CallStyle::Constant { .. } => None,
     }
 }
@@ -310,6 +323,9 @@ fn class_name(kind: Type) -> &'static str {
     match kind {
         Type::Condition => "Condition",
         Type::Matrix => "Matrix",
+        Type::Vector => "Vector",
+        Type::Point => "Point",
+        Type::Frame => "Frame",
         Type::Solution => "Solution",
         Type::SetExpression => "SetExpression",
         Type::Interval => "Interval",
@@ -333,7 +349,9 @@ fn class_name(kind: Type) -> &'static str {
 // A Python property has no argument slot. Its operation still uses the
 // shared dispatch and inherits the scope limits.
 fn budget_keyword(operation: &Operation) -> bool {
-    operation.style != CallStyle::Property && operation.has_call_budget()
+    operation.style != CallStyle::Property
+        && !matches!(operation.style, CallStyle::ClassConstant { .. })
+        && operation.has_call_budget()
 }
 
 fn imports(operations: &[&Operation], stub: bool) -> String {
@@ -471,6 +489,9 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         | Type::Approximation
         | Type::NamedConstant
         | Type::Matrix
+        | Type::Vector
+        | Type::Point
+        | Type::Frame
         | Type::Solution
         | Type::SetExpression
         | Type::Interval
@@ -541,7 +562,15 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
         if parameter.python_variadic
             && let Type::List(item) = parameter.kind
         {
-            parameters.push(format!("*{}: {}", parameter.name, hint(*item)));
+            let kind = if constructor
+                && operation.area == Area::LinearAlgebra
+                && *item == Type::Expression
+            {
+                "Expression | int".to_owned()
+            } else {
+                hint(*item)
+            };
+            parameters.push(format!("*{}: {kind}", parameter.name));
             arguments.push(format!("list({})", parameter.name));
             keyword_marker = true;
             continue;
@@ -552,6 +581,8 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
         }
         let kind = if operation.style == CallStyle::MathFunction {
             "_ExactOperand".to_owned()
+        } else if operation.name == "vector.norm" && parameter.name == "p" {
+            "Expression | int | None".to_owned()
         } else if operation.name == "function.from_table" {
             "dict[tuple[_ExactOperand, ...], _ExactOperand]".to_owned()
         } else if operation.name == "solve" && parameter.name == "domain" {
@@ -607,6 +638,8 @@ pub(crate) fn member(operation: &Operation) -> String {
         "__new__".to_owned()
     } else if operation.style == CallStyle::Callable {
         "__call__".to_owned()
+    } else if matches!(on(operation), Some("Vector" | "Point")) {
+        identifier(operation).split_once('_').unwrap().1.to_owned()
     } else if operation.name == "function.from_table" {
         "from_table".to_owned()
     } else if on(operation) == Some("Float") {
@@ -836,6 +869,9 @@ fn hint(kind: Type) -> String {
         | Type::Approximation
         | Type::NamedConstant
         | Type::Matrix
+        | Type::Vector
+        | Type::Point
+        | Type::Frame
         | Type::Solution
         | Type::SetExpression
         | Type::Interval

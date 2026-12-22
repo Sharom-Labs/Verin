@@ -135,3 +135,15 @@ SEQUENCEPATTERNVARIABLE_METHODS = (
 FUNCTION_METHODS = (
     *rewriting.FUNCTION_METHODS,
 )
+
+VECTOR_METHODS = (
+    *linear_algebra.VECTOR_METHODS,
+)
+
+POINT_METHODS = (
+    *linear_algebra.POINT_METHODS,
+)
+
+FRAME_METHODS = (
+    *linear_algebra.FRAME_METHODS,
+)

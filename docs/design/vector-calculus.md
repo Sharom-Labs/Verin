@@ -10,11 +10,13 @@ vector or a point. Operations that need no choice of basis are methods.
   it, and accept the explicit `frame=Frame.world` spelling.
 - `u.components()` and `p.coordinates()` read the standard-frame
   components; the optional explicit frame is the same root in this slice.
-  A vector also supports zero-based `u[i]` and `u.dimension`.
+  `u.dimension` gives the dimension. The component-indexing extension
+  uses the approved zero-based `u[i]` spelling.
 - `u.dot(v)` is bilinear, without conjugation. `u.cross(v)` is the
   right-handed 3D cross product and raises in other dimensions.
-  `u.norm()` is Euclidean, with the Hermitian scalar product on complex
-  components. Other `p=` norms use the requested frame.
+  `u.norm()` is Euclidean, using absolute values squared for complex
+  components. A finite `p=` must be real and at least one; `p=infinity`
+  takes the maximum component magnitude.
 - Vector addition, subtraction, scaling and division preserve vectors.
   Point minus point is a vector; translating a point by a vector is a
   point. A sum of points, a scalar multiple of a point, or a binary
@@ -34,6 +36,14 @@ uses the approved positional component syntax; Rust and C pass the same
 ordered component data as a slice. The root is a class value in Python and
 a nullary operation in the handle-based Rust and C APIs. No second
 arithmetic implementation lives in a binding.
+
+## Scope and representation
+
+The initial cross product computes the three oriented minors directly.
+It does not expose a bivector or a dual operation; those require the
+separate geometric-algebra layer. Only explicit finite scalar components
+and the standard frame are accepted here. This slice does not give shape
+semantics to symbols or define transformation rules for axial vectors.
 
 ## Later slices
 

@@ -14,7 +14,7 @@
 
 use verin_arithmetic::Rational;
 use verin_kernel::{
-    BuiltinFunction, Construction, Error, FactBits, Integer, NodeView, RuleOutcome,
+    BuiltinFunction, Construction, Error, ErrorKind, FactBits, Integer, NodeView, RuleOutcome,
 };
 
 use super::definedness::require_defined;
@@ -30,6 +30,19 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
     };
     let argument = *argument;
     let facts = ctx.facts(argument)?;
+    if facts
+        .domain
+        .shape
+        .as_ref()
+        .is_some_and(|shape| shape.0.len() == 1)
+    {
+        return Err(Error::new(
+            ErrorKind::InvalidArgument {
+                parameter: "argument".into(),
+            },
+            "use u.norm() for a vector's length; magnitude takes a scalar",
+        ));
+    }
     if !eligible(&facts) {
         if let Some(result) = verin_core_functions::rounded_function(
             ctx,

@@ -4,7 +4,7 @@ from typing import Protocol
 from datetime import timedelta
 
 from verin._verin import _ExactOperand
-from verin import Condition, Expression, LazyExpression, Matrix
+from verin import Condition, Expression, Frame, LazyExpression, Matrix, Point, Vector
 
 
 class _DeterminantCall(Protocol):
@@ -91,6 +91,34 @@ class LinearAlgebraMethods:
 EXPRESSION_METHODS: tuple[type, ...] = (LinearAlgebraMethods,)
 
 CONDITION_METHODS: tuple[type, ...] = ()
+
+
+class LinearAlgebraVectorMethods:
+    def __new__(cls, *components: Expression | int, frame: Frame | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Vector | Expression: ...
+    def components(self, frame: Frame | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression: ...
+    @property
+    def dimension(self) -> int | Expression: ...
+    def dot(self, other: Vector, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+    def cross(self, other: Vector, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Vector | Expression: ...
+    def norm(self, *, p: Expression | int | None = None, frame: Frame | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+
+
+VECTOR_METHODS: tuple[type, ...] = (LinearAlgebraVectorMethods,)
+
+
+class LinearAlgebraPointMethods:
+    def __new__(cls, *components: Expression | int, frame: Frame | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Point | Expression: ...
+    def coordinates(self, frame: Frame | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression: ...
+
+
+POINT_METHODS: tuple[type, ...] = (LinearAlgebraPointMethods,)
+
+
+class LinearAlgebraFrameMethods:
+    world: Frame
+
+
+FRAME_METHODS: tuple[type, ...] = (LinearAlgebraFrameMethods,)
 
 
 exp: _ExpCall

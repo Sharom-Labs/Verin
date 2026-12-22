@@ -30,6 +30,9 @@ from verin._verin import (
     ImageSet,
     Integer,
     Matrix,
+    Vector,
+    Point,
+    Frame,
     PolynomialRing,
     Indeterminate,
     _RingElement,
@@ -114,6 +117,11 @@ _mix_in(ComplexInterval, COMPLEXINTERVAL_METHODS)
 _mix_in(NoLimit, NOLIMIT_METHODS)
 from verin._operations.calculus import SERIESEXPANSION_METHODS
 
+from verin._operations.linear_algebra import FRAME_METHODS, POINT_METHODS, VECTOR_METHODS
+
+_mix_in(Frame, FRAME_METHODS)
+_mix_in(Point, POINT_METHODS)
+_mix_in(Vector, VECTOR_METHODS)
 _mix_in(SeriesExpansion, SERIESEXPANSION_METHODS)
 SeriesExpansion.__add__ = SeriesExpansion.__radd__ = SeriesExpansion.series_add
 SeriesExpansion.__mul__ = SeriesExpansion.__rmul__ = SeriesExpansion.series_multiply
@@ -274,6 +282,9 @@ __all__ = [
     "LazyExpression",
     "Unknown",
     "Matrix",
+    "Vector",
+    "Point",
+    "Frame",
     "Ring",
     "Field",
     "PolynomialRing",

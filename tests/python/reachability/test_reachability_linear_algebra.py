@@ -31,6 +31,15 @@ import verin as v
     ("Expression", "cofactor_matrix", "lazy"),
     ("Expression", "adjugate", "lazy"),
     ("Expression", "is_nilpotent", "call"),
+    ("Frame", "world", "value"),
+    ("Vector", "__new__", "constructor"),
+    ("Point", "__new__", "constructor"),
+    ("Vector", "components", "call"),
+    ("Point", "coordinates", "call"),
+    ("Vector", "dimension", "property"),
+    ("Vector", "dot", "call"),
+    ("Vector", "cross", "call"),
+    ("Vector", "norm", "call"),
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
@@ -138,3 +147,39 @@ def test_call_adjugate():
 
 def test_call_is_nilpotent():
     v.Expression.parse("matrix((2,0),(0,3))").is_nilpotent()
+
+
+def test_call_frame_world():
+    v.Frame.world
+
+
+def test_call_vector():
+    v.Vector(*[v.Expression.parse("1"), v.Expression.parse("2"), v.Expression.parse("3")])
+
+
+def test_call_point():
+    v.Point(*[v.Expression.parse("1"), v.Expression.parse("2"), v.Expression.parse("3")])
+
+
+def test_call_vector_components():
+    v.Expression.parse("Vector(1, 2, 3)").components()
+
+
+def test_call_point_coordinates():
+    v.Expression.parse("Point(1, 2, 3)").coordinates()
+
+
+def test_call_vector_dimension():
+    v.Expression.parse("Vector(1, 2, 3)").dimension
+
+
+def test_call_vector_dot():
+    v.Expression.parse("Vector(1, 2, 3)").dot(v.Expression.parse("Vector(1, 2, 3)"))
+
+
+def test_call_vector_cross():
+    v.Expression.parse("Vector(1, 2, 3)").cross(v.Expression.parse("Vector(1, 2, 3)"))
+
+
+def test_call_vector_norm():
+    v.Expression.parse("Vector(1, 2, 3)").norm()
