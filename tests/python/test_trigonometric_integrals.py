@@ -5,7 +5,7 @@ import pytest
 from verin import Expression, I, Symbol, exact, special
 
 # mpmath 1.3.0 at 75 decimal digits.
-
+@pytest.mark.parametrize("fun, re, im", [
     (special.sine_integral, "1.104222658235581739558753969850168", "0.882453805007917743376124044694948"),
     (special.cosine_integral, "0.882172180555936325050614116656290", "0.287249133519955939527283572386123"),
     (special.hyperbolic_sine_integral, "0.882453805007917743376124044694948", "1.104222658235581739558753969850168"),

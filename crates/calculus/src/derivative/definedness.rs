@@ -9,7 +9,7 @@
 //! `1 + u² ≠ 0` for `arctan(u)`, `1 - u² ≠ 0` for `artanh(u)`,
 //! `cosh(u) ≠ 0` for `tanh(u)`, `x² + y² ≠ 0`, `y ∈ ℝ`, and `x ∈ ℝ` for
 //! `arctan(x=x, y=y)`, and the guards of guarded parts; omitted where the facts
-//! prove them. Ei also requires `u ≠ 0`, and li requires the logarithm slit plane and
+//! prove them. Ei, Ci and Chi also require `u ≠ 0`, and li requires the logarithm slit plane and
 //! `u ≠ 1`. The other named functions are total. A power
 //! whose exponent's sign is unknown adds nothing (`0^w` is defined for
 //! some `w`), so such a result may be defined at a few points where the
