@@ -28,13 +28,37 @@ pub(super) fn construct(c: &mut Construction<'_, '_>, f: Family) -> Result<RuleO
     } else {
         (args[0], args[1])
     };
-    let Some(n) = literal(ctx, degree)?.filter(|&i| i >= 0) else {
+    let NodeView::Integer(degree) = ctx.view(degree)? else {
         return Ok(RuleOutcome::Keep);
     };
-    // Keep construction deterministic and bounded even on pathological degrees.
-    if n > 4096 {
+    if degree.is_negative() {
         return Ok(RuleOutcome::Keep);
     }
+    // At the endpoints neither recurrence needs a loop or a machine-sized degree.
+    if matches!(f, Family::T | Family::U)
+        && let Some(endpoint @ (-1 | 1)) = literal(ctx, x)?
+    {
+        let value = match f {
+            Family::T => Integer::ONE,
+            Family::U => degree.add(&Integer::ONE),
+            _ => unreachable!(),
+        };
+        let two = Integer::from_i64(2);
+        let value = if endpoint == -1 && !degree.divide_floor(&two, ctx.run())?.1.is_zero() {
+            value.negate()
+        } else {
+            value
+        };
+        return Ok(RuleOutcome::Replace(ctx.integer(value)?));
+    }
+    // The coefficient formulas index up to twice the degree. For all
+    // representable indices use the ordinary run budget, not a degree cutoff.
+    let Some(n) = degree
+        .to_i64()
+        .filter(|&n| n <= i64::MAX / 2 && usize::try_from(2 * n).is_ok())
+    else {
+        return Ok(RuleOutcome::Keep);
+    };
     let value = match f {
         Family::T | Family::U | Family::H | Family::He => recurrence(ctx, f, x, n)?,
         Family::Legendre => legendre_derivative(ctx, x, n, 0)?,

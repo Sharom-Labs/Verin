@@ -18,6 +18,19 @@ theorem chebyshevSecondStep (n : ℤ) :
     Chebyshev.U ℚ (n + 2) = 2 * X * Chebyshev.U ℚ (n + 1) - Chebyshev.U ℚ n :=
   Chebyshev.U_add_two ℚ n
 
+theorem chebyshevFirstAtOne (n : ℤ) : (Chebyshev.T ℚ n).eval 1 = 1 :=
+  Chebyshev.T_eval_one ℚ n
+
+theorem chebyshevFirstAtNegOne (n : ℤ) : (Chebyshev.T ℚ n).eval (-1) = n.negOnePow :=
+  Chebyshev.T_eval_neg_one ℚ n
+
+theorem chebyshevSecondAtOne (n : ℤ) : (Chebyshev.U ℚ n).eval 1 = n + 1 :=
+  Chebyshev.U_eval_one ℚ n
+
+theorem chebyshevSecondAtNegOne (n : ℤ) :
+    (Chebyshev.U ℚ n).eval (-1) = n.negOnePow * (n + 1) :=
+  Chebyshev.U_eval_neg_one ℚ n
+
 -- The derivative and recurrence are proved together, using the defining
 -- relation He_(n+1) = X He_n - He_n'.
 theorem hermiteProbabilistsDerivative (n : ℕ) :

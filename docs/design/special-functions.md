@@ -342,8 +342,10 @@ when `condon_shortley_phase=True`. The polynomial factor is exact; for
 odd $m$ the principal square root is unavoidable outside a purely
 polynomial representation. Off the real Ferrers interval this choice
 has cuts where $1-x^2$ is nonpositive real; endpoint values are evaluated
-as finite limits. Negative order, when $|m|\le l$, has the standard
-factorial normalization, with the sign following the selected phase.
+as finite limits. For order $-s$ with $0<s\le l$, multiply the same
+unphased derivative factor by $(l-s)!/(l+s)!$. The sign is $+1$ with
+`condon_shortley_phase=True` and $(-1)^s$ with it disabled; switching
+phase multiplies either signed order by $(-1)^{|m|}$.
 Out-of-range degree or order stays unevaluated rather than inventing a
 factorial at a negative argument.
 
@@ -358,10 +360,12 @@ No parameter pole is added for an unsupported order. `degree` and
 
 Exact construction exposes derivatives through the resulting polynomial,
 principal power, or entire angular expression. The finite constructor
-polls the run budget and leaves degrees over 4096 named, rather than
-allocating an unbounded expansion. A retained call is not silently
-differentiated as a polynomial or evaluated numerically. No integration
-rules or compiled-expression operations are added.
+polls the run budget instead of imposing a polynomial-degree cutoff.
+Expansions whose indices do not fit in native integers stay named.
+Chebyshev values at $x=\pm 1$ require no expansion and work at any
+nonnegative integer degree. A retained call is not silently differentiated
+as a polynomial or evaluated numerically. No integration rules or
+compiled-expression operations are added.
 
 ## Lambert W and Lerch transcendent
 

@@ -2,7 +2,7 @@
 
 import pytest
 
-from verin import Expression, Integer, Rational, Symbol, exact, special
+from verin import Expression, Integer, PrecisionNotReached, Rational, Symbol, exact, special
 
 
 @pytest.mark.parametrize(("name", "options", "value"), [
@@ -23,6 +23,14 @@ def test_half_argument_has_exact_normalization(name, options, value):
     assert getattr(special, name)(Rational(1, 2), **options) == (Integer(value) if isinstance(value, int) else value)
 
 
+@pytest.mark.parametrize(("function", "expected"), [
+    (special.chebyshev_first_kind, -1),
+    (special.chebyshev_second_kind, -(10**20 + 2)),
+])
+def test_chebyshev_endpoints_are_exact_even_for_a_large_integer_degree(function, expected):
+    assert function(-1, degree=10**20 + 1) == Integer(expected)
+
+
 @pytest.mark.parametrize(("phase", "expected"), [(True, -1), (False, 1)])
 def test_associated_legendre_phase_is_explicit(phase, expected):
     assert special.associated_legendre(0, degree=1, order=1, condon_shortley_phase=phase) == Integer(expected)
@@ -38,8 +46,13 @@ def test_polynomial_values_at_endpoints_do_not_form_zero_to_the_zero():
     assert special.jacobi_polynomial(1, degree=2, alpha=0, beta=0) == Integer(1)
 
 
-def test_associated_legendre_negative_order_uses_factorial_ratio():
-    assert special.associated_legendre(0, degree=2, order=-2, condon_shortley_phase=True) == Rational(1, 8)
+@pytest.mark.parametrize(("degree", "order", "phase", "expected"), [
+    (2, -2, True, Rational(1, 8)),
+    (1, -1, True, Rational(1, 2)),
+    (1, -1, False, Rational(-1, 2)),
+])
+def test_associated_legendre_negative_order_uses_factorial_ratio(degree, order, phase, expected):
+    assert special.associated_legendre(0, degree=degree, order=order, condon_shortley_phase=phase) == expected
 
 
 # mpmath 1.4.1 at 75 digits: the Condon–Shortley value -sqrt(3/(8*pi)).
@@ -67,3 +80,9 @@ def test_unsupported_degrees_remain_named_calls(degree):
     value = special.legendre(0, degree=degree)
     assert value.function == Expression.parse("legendre")
     assert value.arguments == (Integer(0), Integer(degree) if isinstance(degree, int) else degree)
+
+
+def test_unsupported_associated_legendre_order_does_not_get_an_enclosure():
+    value = special.associated_legendre(0, degree=2, order=3, condon_shortley_phase=True)
+    with pytest.raises(PrecisionNotReached):
+        value.numeric(bits=16)
