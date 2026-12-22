@@ -88,3 +88,34 @@ def install(sequence, subspace, decomposition, eigen, jordan):
     jordan.P = property(lambda self: _verin.call("jordan.p", self))
     jordan.J = property(lambda self: _verin.call("jordan.j", self))
     jordan.__iter__ = _jordan_factors
+
+
+def _factor_property(letter, optional):
+    def get(self):
+        try:
+            return _verin.call("decomposition.factor", self, letter)
+        except ValueError as exc:
+            if optional:
+                raise AttributeError(str(exc)) from exc
+            raise
+
+    return property(get)
+
+
+def _install_decomposition(cls, kind, letters, *, optional="", aliases=None):
+    cls.kind = property(lambda self: kind)
+    for letter in letters:
+        setattr(cls, letter, _factor_property(letter, letter in optional))
+    for alias, letter in (aliases or {}).items():
+        setattr(cls, alias, getattr(cls, letter))
+
+    def factors(self):
+        for letter in letters:
+            if letter in optional:
+                value = getattr(self, letter, None)
+                if value is not None:
+                    yield value
+            else:
+                yield getattr(self, letter)
+
+    cls.__iter__ = factors

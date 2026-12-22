@@ -79,6 +79,8 @@ CHECK_C_SYMBOL(verin_maximum);
 CHECK_C_SYMBOL(verin_maximum_options_init);
 CHECK_C_SYMBOL(verin_contains);
 CHECK_C_SYMBOL(verin_contains_options_init);
+CHECK_C_SYMBOL(verin_decomposition_factor);
+CHECK_C_SYMBOL(verin_decomposition_factor_options_init);
 CHECK_C_SYMBOL(verin_decomposition_solve);
 CHECK_C_SYMBOL(verin_decomposition_solve_options_init);
 CHECK_C_SYMBOL(verin_eigenvalue);
@@ -257,6 +259,10 @@ CHECK_C_SYMBOL(verin_jordan_j_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_contains(ctx, parse(ctx, "eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))"), parse(ctx, "matrix((1,),(0,))"), NULL, &result), "verin_contains");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_decomposition_factor(ctx, parse(ctx, "eigen_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))"), "V", VERIN_NUL_TERMINATED, NULL, &result), "verin_decomposition_factor");
 }
 {
     verin_expression result = VERIN_NO_EXPRESSION;

@@ -543,10 +543,11 @@ pub const OPERATIONS: &[Operation] = &[
             SPECTRAL_MATRIX,
             Parameter::required(
                 "kind",
-                Type::Choice(&["eigen", "jordan"]),
+                Type::Choice(&["eigen", "jordan", "lu", "ldl"]),
                 "The decomposition kind.",
             ),
             OVER,
+            PIVOTING,
         ],
         Type::MatrixDecomposition,
         "Returns the requested exact decomposition of a rational matrix.",
@@ -598,14 +599,24 @@ pub const OPERATIONS: &[Operation] = &[
         "Returns the condition that the vector belongs to this eigenspace.",
     ),
     spectral_protocol(
+        "decomposition.factor",
+        "decomposition.<factor>",
+        &[
+            DECOMPOSITION,
+            Parameter::required(
+                "factor",
+                Type::Text,
+                "The case-sensitive textbook factor letter.",
+            ),
+        ],
+        Type::Matrix,
+        "Returns the named factor of the decomposition.",
+    ),
+    spectral_protocol(
         "decomposition.solve",
         "decomposition.solve(b)",
         &[
-            Parameter::required(
-                "decomposition",
-                Type::MatrixDecomposition,
-                "An eigen or Jordan decomposition.",
-            ),
+            DECOMPOSITION,
             Parameter::required(
                 "right_side",
                 Type::Matrix,
@@ -613,7 +624,7 @@ pub const OPERATIONS: &[Operation] = &[
             ),
         ],
         Type::Matrix,
-        "Solves the original system using the existing change of basis and diagonal or Jordan factors.",
+        "Solves the original system using the existing factors.",
     ),
     spectral_property(
         "eigenvalue",
@@ -681,6 +692,17 @@ const JORDAN: Parameter = Parameter::required(
     "decomposition",
     Type::JordanDecomposition,
     "The Jordan decomposition.",
+);
+const DECOMPOSITION: Parameter = Parameter::required(
+    "decomposition",
+    Type::MatrixDecomposition,
+    "A matrix decomposition.",
+);
+const PIVOTING: Parameter = Parameter::keyword(
+    "pivoting",
+    Type::Optional(&Type::Choice(&["none", "partial", "full", "rook"])),
+    DefaultValue::Nothing,
+    "Selects the pivot strategy for the requested kind.",
 );
 const OVER: Parameter = Parameter::keyword(
     "over",

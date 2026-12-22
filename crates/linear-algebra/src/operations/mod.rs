@@ -4,6 +4,7 @@ pub(crate) mod arithmetic;
 pub(crate) mod characteristic;
 pub(crate) mod cofactor;
 pub(crate) mod construction;
+pub(crate) mod decomposition;
 pub(crate) mod determinant;
 pub(crate) mod echelon;
 pub(crate) mod inverse;

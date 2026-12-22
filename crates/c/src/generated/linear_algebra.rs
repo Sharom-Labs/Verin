@@ -240,8 +240,9 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         name: c"decomposition",
         parameters: &[
             ParameterInfo { name: c"matrix", kind: c"expression", default: None },
-            ParameterInfo { name: c"kind", kind: c"choice[eigen, jordan]", default: None },
+            ParameterInfo { name: c"kind", kind: c"choice[eigen, jordan, lu, ldl]", default: None },
             ParameterInfo { name: c"over", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"pivoting", kind: c"optional[choice[none, partial, full, rook]]", default: Some(DefaultValue::Nothing) },
         ],
         result: c"expression",
     },
@@ -283,6 +284,14 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
             ParameterInfo { name: c"vector", kind: c"expression", default: None },
         ],
         result: c"condition",
+    },
+    OperationInfo {
+        name: c"decomposition.factor",
+        parameters: &[
+            ParameterInfo { name: c"decomposition", kind: c"expression", default: None },
+            ParameterInfo { name: c"factor", kind: c"text", default: None },
+        ],
+        result: c"expression",
     },
     OperationInfo {
         name: c"decomposition.solve",
@@ -2497,6 +2506,8 @@ pub struct verin_decomposition_options {
     pub size: usize,
     /// Use Complexes for all eigenvalues or Reals for the real ones.
     pub over: u64,
+    /// Selects the pivot strategy for the requested kind.
+    pub pivoting: i32,
     pub budget: *const crate::CallBudget,
 }
 
@@ -2510,6 +2521,7 @@ pub unsafe extern "C" fn verin_decomposition_options_init(options: *mut verin_de
     let defaults = verin_decomposition_options {
         size: size_of::<verin_decomposition_options>(),
         over: 0,
+        pivoting: 0,
         budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
@@ -2528,6 +2540,7 @@ unsafe fn decomposition_options(ctx: &Ctx<'_>, options: *const verin_decompositi
     unsafe {
         let size = raw::options_size(options);
         if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_decomposition_options, over)) { chosen.over = optional_expression(bits); }
+        if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_decomposition_options, pivoting)) { chosen.pivoting = decomposition_pivoting(number, "pivoting")?; }
         if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_decomposition_options, budget)) {
             chosen.budget = crate::CallBudget::read(budget)?;
         }
@@ -2541,7 +2554,21 @@ fn decomposition_kind(number: i32, parameter: &str) -> Result<Option<Decompositi
         0 => Ok(None),
         1 => Ok(Some(DecompositionKind::Eigen)),
         2 => Ok(Some(DecompositionKind::Jordan)),
+        3 => Ok(Some(DecompositionKind::Lu)),
+        4 => Ok(Some(DecompositionKind::Ldl)),
         other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_DECOMPOSITION_KIND_* constants"))),
+    }
+}
+
+/// `verin_decomposition_pivoting` as a choice of `decomposition`'s `pivoting` (0: absent).
+fn decomposition_pivoting(number: i32, parameter: &str) -> Result<Option<DecompositionPivoting>, Error> {
+    match number {
+        0 => Ok(None),
+        1 => Ok(Some(DecompositionPivoting::None)),
+        2 => Ok(Some(DecompositionPivoting::Partial)),
+        3 => Ok(Some(DecompositionPivoting::Full)),
+        4 => Ok(Some(DecompositionPivoting::Rook)),
+        other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_DECOMPOSITION_PIVOTING_* constants"))),
     }
 }
 
@@ -2921,6 +2948,72 @@ pub unsafe extern "C" fn verin_contains(
     }
 }
 
+/// Options for `decomposition.factor`. Start from `verin_decomposition_factor_options_init`.
+#[repr(C)]
+pub struct verin_decomposition_factor_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_decomposition_factor_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_decomposition_factor_options_init(options: *mut verin_decomposition_factor_options) {
+    let defaults = verin_decomposition_factor_options {
+        size: size_of::<verin_decomposition_factor_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_decomposition_factor_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_decomposition_factor_options` of at least its `size` bytes.
+unsafe fn decomposition_factor_options(ctx: &Ctx<'_>, options: *const verin_decomposition_factor_options) -> Result<DecompositionFactorOptions, Error> {
+    let mut chosen = DecompositionFactorOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_decomposition_factor_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the named factor of the decomposition.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_decomposition_factor(
+    ctx: *const Context,
+    decomposition: u64,
+    factor: *const c_char,
+    factor_length: usize,
+    options: *const verin_decomposition_factor_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let decomposition = Expr::from_bits(decomposition);
+            let factor = raw::text(factor, factor_length, "factor")?;
+            let options = decomposition_factor_options(ctx, options)?;
+            ctx.decomposition_factor(decomposition, factor, options)
+        })
+    }
+}
+
 /// Options for `decomposition.solve`. Start from `verin_decomposition_solve_options_init`.
 #[repr(C)]
 pub struct verin_decomposition_solve_options {
@@ -2962,7 +3055,7 @@ unsafe fn decomposition_solve_options(ctx: &Ctx<'_>, options: *const verin_decom
     Ok(chosen)
 }
 
-/// Solves the original system using the existing change of basis and diagonal or Jordan factors.
+/// Solves the original system using the existing factors.
 ///
 /// # Safety
 ///

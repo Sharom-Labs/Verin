@@ -461,7 +461,7 @@ verin_status verin_is_diagonalizable(verin_context* ctx, verin_expression matrix
 /*
  * decomposition: Returns the requested exact decomposition of a rational matrix.
  *   matrix (expression): A square exact rational matrix.
- *   kind (choice[eigen, jordan]): The decomposition kind.
+ *   kind (choice[eigen, jordan, lu, ldl]): The decomposition kind.
  * Result (expression): an expression.
  * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
  * No certificate: Spectral claim checking is not yet registered.
@@ -469,9 +469,18 @@ verin_status verin_is_diagonalizable(verin_context* ctx, verin_expression matrix
 typedef int32_t verin_decomposition_kind;
 #define VERIN_DECOMPOSITION_KIND_EIGEN 1
 #define VERIN_DECOMPOSITION_KIND_JORDAN 2
+#define VERIN_DECOMPOSITION_KIND_LU 3
+#define VERIN_DECOMPOSITION_KIND_LDL 4
+typedef int32_t verin_decomposition_pivoting;
+#define VERIN_DECOMPOSITION_PIVOTING_ABSENT 0
+#define VERIN_DECOMPOSITION_PIVOTING_NONE 1
+#define VERIN_DECOMPOSITION_PIVOTING_PARTIAL 2
+#define VERIN_DECOMPOSITION_PIVOTING_FULL 3
+#define VERIN_DECOMPOSITION_PIVOTING_ROOK 4
 typedef struct verin_decomposition_options {
     size_t size; /* sizeof(verin_decomposition_options), set by verin_decomposition_options_init */
     verin_expression over; /* Use Complexes for all eigenvalues or Reals for the real ones. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    verin_decomposition_pivoting pivoting; /* Selects the pivot strategy for the requested kind. Default: absent. */
     const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_decomposition_options;
 void verin_decomposition_options_init(verin_decomposition_options* options);
@@ -564,8 +573,23 @@ void verin_contains_options_init(verin_contains_options* options);
 verin_status verin_contains(verin_context* ctx, verin_expression space, verin_expression vector, const verin_contains_options* options, verin_expression* result);
 
 /*
- * decomposition.solve: Solves the original system using the existing change of basis and diagonal or Jordan factors.
- *   decomposition (expression): An eigen or Jordan decomposition.
+ * decomposition.factor: Returns the named factor of the decomposition.
+ *   decomposition (expression): A matrix decomposition.
+ *   factor (text): The case-sensitive textbook factor letter.
+ * Result (expression): an expression.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef struct verin_decomposition_factor_options {
+    size_t size; /* sizeof(verin_decomposition_factor_options), set by verin_decomposition_factor_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_decomposition_factor_options;
+void verin_decomposition_factor_options_init(verin_decomposition_factor_options* options);
+verin_status verin_decomposition_factor(verin_context* ctx, verin_expression decomposition, const char* factor, size_t factor_length, const verin_decomposition_factor_options* options, verin_expression* result);
+
+/*
+ * decomposition.solve: Solves the original system using the existing factors.
+ *   decomposition (expression): A matrix decomposition.
  *   right_side (expression): The right side of the original linear system.
  * Result (expression): an expression.
  * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.

@@ -337,3 +337,69 @@ def test_exact_spectrum_can_be_filtered_by_an_open_interval():
 
     a = Matrix([[1, 0, 0], [0, 2, 0], [0, 0, 3]])
     assert a.eigenvalues(within=Interval(1, 3, left_open=True))[:] == [Integer(2), Integer(3)]
+
+
+@pytest.mark.parametrize("pivoting", [None, "partial", "full", "rook"])
+def test_lu_reconstructs_and_solves_after_pivoting(pivoting):
+    from verin import Integer, LUDecomposition
+
+    a = Matrix([[0, 1, 9], [4, 0, 10], [0, 2, 0]])
+    result = a.decomposition("lu", **({} if pivoting is None else {"pivoting": pivoting}))
+    assert isinstance(result, LUDecomposition)
+    factors = tuple(result)
+    p, l, u = factors[:3]
+    assert (p, l, u) == (result.permutation, result.lower, result.upper)
+    assert p * p.transpose() == Matrix.identity(3)
+    assert all(l[i, i] == Integer(1) for i in range(3))
+    assert all(l[i, j] == u[j, i] == Integer(0) for i in range(3) for j in range(i + 1, 3))
+    product = p * l * u
+    if pivoting in ("full", "rook"):
+        q = factors[3]
+        assert q == result.Q and q != Matrix.identity(3)
+        assert q * q.transpose() == Matrix.identity(3)
+        product *= q
+    else:
+        assert len(factors) == 3
+    assert product == a
+    b = Matrix([[1, 3], [1, -2], [4, 0]])
+    assert a * result.solve(b) == b
+
+
+def test_lu_without_pivoting_rejects_a_required_swap():
+    from verin import Rational, Undefined
+
+    a = Matrix([[Rational(1, 2), 1, 3], [1, 0, 1]])
+    p, l, u = a.decomposition("lu", pivoting="none")
+    assert p == Matrix.identity(2)
+    assert p * l * u == a
+    with pytest.raises(Undefined, match="zero pivot"):
+        Matrix([[0, 1], [1, 0]]).decomposition("lu", pivoting="none")
+
+
+def test_ldl_reconstructs_and_solves_an_indefinite_matrix():
+    from verin import LDLDecomposition, Undefined
+
+    a = Matrix([[2, 4], [4, 1]])
+    result = a.decomposition("ldl")
+    assert isinstance(result, LDLDecomposition)
+    l, d = result
+    assert l * d * l.transpose() == a
+    assert d == Matrix([[2, 0], [0, -7]])
+    b = Matrix([[3], [1]])
+    assert a * result.solve(b) == b
+    with pytest.raises(Undefined, match="symmetric"):
+        Matrix([[2, 3], [1, 2]]).decomposition("ldl")
+
+
+def test_ldl_symmetric_pivoting_retains_permutation_and_indefinite_blocks():
+    from verin import Integer
+
+    a = Matrix([[0, 1, 7, 0], [1, 0, 0, 4], [7, 0, 0, 2], [0, 4, 2, 0]])
+    result = a.decomposition("ldl", pivoting="full")
+    p, l, d = result
+    assert p != Matrix.identity(4)
+    assert p * p.transpose() == Matrix.identity(4)
+    assert d[0, 0] == Integer(0) and d[0, 1] == d[1, 0] == Integer(7)
+    assert p * l * d * l.transpose() * p.transpose() == a
+    b = Matrix([[3], [1], [4], [-2]])
+    assert a * result.solve(b) == b

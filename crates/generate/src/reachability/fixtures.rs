@@ -81,6 +81,7 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
         (_, "polynomials") => L(&[E("x - 1")]),
         (_, "variable") => X,
         (_, "variables" | "unknowns") if p.kind == Type::List(&Type::Expression) => XS,
+        ("decomposition.factor", "factor") => T("V"),
         _ => match p.kind {
             Type::Integer => I(1 + i64::from(op.name == "finite_field")),
             Type::Text => T("reachability_argument"),

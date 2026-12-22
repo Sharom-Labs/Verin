@@ -236,15 +236,12 @@ pub(crate) fn eigenvectors(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error
     })
 }
 
-fn decomposition(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
-    let [matrix, Value::Text(kind), over] = args else {
-        return Err(invalid("kind", "use eigen or jordan"));
-    };
-    let jordan = match kind.as_str() {
-        "eigen" => false,
-        "jordan" => true,
-        _ => return Err(invalid("kind", "use eigen or jordan")),
-    };
+pub(super) fn decompose(
+    ctx: &Ctx<'_>,
+    matrix: &Value,
+    over: &Value,
+    jordan: bool,
+) -> Result<Value, Error> {
     let name = "decomposition";
     let (matrix, guards) = source(ctx, name, std::slice::from_ref(matrix))?;
     let order = Order::parse(
@@ -367,7 +364,6 @@ pub(crate) fn register(
     }
     builder.operation("eigenvalues", eigenvalues)?;
     builder.operation("eigenvectors", eigenvectors)?;
-    builder.operation("decomposition", decomposition)?;
     builder.operation("is_diagonalizable", is_diagonalizable)?;
     builder.operation_with_structural_query("sequence.prefix", |ctx, args| {
         let count = crate::operations::size(args, 1, "count")?;
@@ -381,7 +377,6 @@ pub(crate) fn register(
     builder.operation_with_structural_query("minimum", |ctx, args| extreme(ctx, args, false))?;
     builder.operation_with_structural_query("maximum", |ctx, args| extreme(ctx, args, true))?;
     builder.operation("contains", contains_vector)?;
-    builder.operation("decomposition.solve", solve)?;
     builder.operation("eigenvalue", |ctx, args| {
         factor_value(ctx, args, "eigenspace", 0)
     })?;
@@ -560,37 +555,4 @@ fn contains_vector(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let condition = ctx.construct_builtin(BuiltinFunction::And, &equalities)?;
     vector_guards.extend(guards);
     Ok(Value::Expr(with_guards(ctx, condition, &vector_guards)?))
-}
-
-fn solve(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
-    let (value, guards) = split_guards(ctx, receiver(args)?)?;
-    let NodeView::Call {
-        function,
-        arguments: [basis, normal],
-    } = ctx.view(value)?
-    else {
-        return Err(invalid(
-            "decomposition",
-            "expected an eigen or Jordan decomposition",
-        ));
-    };
-    if function != result_head(ctx, "eigen_decomposition")?
-        && function != result_head(ctx, "jordan_decomposition")?
-    {
-        return Err(invalid(
-            "decomposition",
-            "expected an eigen or Jordan decomposition",
-        ));
-    }
-    let Some(Value::Expr(right)) = args.get(1) else {
-        return Err(invalid("right_side", "expected a right-side matrix"));
-    };
-    let solve = operation(ctx, "linear_solve")?;
-    let transformed = ctx.call(solve, &[Value::Expr(*basis), Value::Expr(*right)])?;
-    let solution = ctx.call(solve, &[Value::Expr(*normal), transformed])?;
-    let multiply = operation(ctx, "matrix_multiply")?;
-    let Value::Expr(result) = ctx.call(multiply, &[Value::Expr(*basis), solution])? else {
-        return Err(internal("decomposition solve did not return a matrix"));
-    };
-    Ok(Value::Expr(with_guards(ctx, result, &guards)?))
 }

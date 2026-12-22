@@ -35,6 +35,8 @@ from verin._verin import (
     MatrixDecomposition,
     EigenDecomposition,
     JordanDecomposition,
+    LUDecomposition,
+    LDLDecomposition,
     Matrix,
     PolynomialRing,
     Indeterminate,
@@ -129,13 +131,17 @@ from verin._operations.linear_algebra import (
     MATHSEQUENCE_METHODS,
     MATRIX_METHODS,
 )
-from verin._spectral import install as _install_spectral
+from verin._spectral import install as _install_spectral, _install_decomposition
 
 _mix_in(Matrix, MATRIX_METHODS)
 _mix_in(MathSequence, MATHSEQUENCE_METHODS)
 _mix_in(Eigenspace, EIGENSPACE_METHODS)
 _mix_in(EigenDecomposition, EIGENDECOMPOSITION_METHODS)
 _install_spectral(MathSequence, Subspace, MatrixDecomposition, EigenDecomposition, JordanDecomposition)
+_install_decomposition(LUDecomposition, "lu", "PLUQ", optional="Q", aliases={
+    "permutation": "P", "lower": "L", "upper": "U",
+})
+_install_decomposition(LDLDecomposition, "ldl", "PLD", optional="P")
 _mix_in(Rule, RULE_METHODS)
 from verin._operations.rewriting import FUNCTION_METHODS, SEQUENCEPATTERNVARIABLE_METHODS
 
@@ -298,6 +304,8 @@ __all__ = [
     "MatrixDecomposition",
     "EigenDecomposition",
     "JordanDecomposition",
+    "LUDecomposition",
+    "LDLDecomposition",
     "Matrix",
     "Ring",
     "Field",

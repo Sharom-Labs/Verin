@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Truth, Value};
 use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_integer, into_list, into_truth, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "eigenvalues", "eigenvectors", "is_diagonalizable", "decomposition", "sequence.prefix", "sequence.len", "minimum", "maximum", "contains", "decomposition.solve", "eigenvalue", "algebraic_multiplicity", "basis", "dimension", "eigenvector_matrix", "diagonal_matrix", "jordan.p", "jordan.j"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "eigenvalues", "eigenvectors", "is_diagonalizable", "decomposition", "sequence.prefix", "sequence.len", "minimum", "maximum", "contains", "decomposition.factor", "decomposition.solve", "eigenvalue", "algebraic_multiplicity", "basis", "dimension", "eigenvector_matrix", "diagonal_matrix", "jordan.p", "jordan.j"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent"];
@@ -43,12 +43,13 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "eigenvalues", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["value", "magnitude", "real_part", "imaginary_part"])), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["ascending", "descending"])), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::MathSequence, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "eigenvectors", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "is_diagonalizable", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Truth },
-    crate::OperationSignature { name: "decomposition", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Choice(&["eigen", "jordan"]), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "decomposition", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Choice(&["eigen", "jordan", "lu", "ldl"]), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["none", "partial", "full", "rook"]))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "sequence.prefix", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "sequence.len", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "minimum", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Choice(&["value", "magnitude", "real_part", "imaginary_part"]))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "maximum", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Choice(&["value", "magnitude", "real_part", "imaginary_part"]))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "contains", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "decomposition.factor", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Text], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "decomposition.solve", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "eigenvalue", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "algebraic_multiplicity", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -129,6 +130,8 @@ static MINIMUM: OperationCache = OperationCache::new("minimum");
 static MAXIMUM: OperationCache = OperationCache::new("maximum");
 
 static CONTAINS: OperationCache = OperationCache::new("contains");
+
+static DECOMPOSITION_FACTOR: OperationCache = OperationCache::new("decomposition.factor");
 
 static DECOMPOSITION_SOLVE: OperationCache = OperationCache::new("decomposition.solve");
 
@@ -664,6 +667,8 @@ impl Default for IsDiagonalizableOptions {
 pub enum DecompositionKind {
     Eigen,
     Jordan,
+    Lu,
+    Ldl,
 }
 
 impl DecompositionKind {
@@ -672,6 +677,8 @@ impl DecompositionKind {
         match self {
             DecompositionKind::Eigen => "eigen",
             DecompositionKind::Jordan => "jordan",
+            DecompositionKind::Lu => "lu",
+            DecompositionKind::Ldl => "ldl",
         }
     }
 
@@ -680,6 +687,40 @@ impl DecompositionKind {
         match name {
             "eigen" => Some(DecompositionKind::Eigen),
             "jordan" => Some(DecompositionKind::Jordan),
+            "lu" => Some(DecompositionKind::Lu),
+            "ldl" => Some(DecompositionKind::Ldl),
+            _ => None,
+        }
+    }
+}
+
+/// The choices for `decomposition`'s `pivoting`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DecompositionPivoting {
+    None,
+    Partial,
+    Full,
+    Rook,
+}
+
+impl DecompositionPivoting {
+    /// The exact name the engine receives.
+    pub fn name(self) -> &'static str {
+        match self {
+            DecompositionPivoting::None => "none",
+            DecompositionPivoting::Partial => "partial",
+            DecompositionPivoting::Full => "full",
+            DecompositionPivoting::Rook => "rook",
+        }
+    }
+
+    /// The choice with this exact name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "none" => Some(DecompositionPivoting::None),
+            "partial" => Some(DecompositionPivoting::Partial),
+            "full" => Some(DecompositionPivoting::Full),
+            "rook" => Some(DecompositionPivoting::Rook),
             _ => None,
         }
     }
@@ -690,6 +731,8 @@ impl DecompositionKind {
 pub struct DecompositionOptions {
     /// Use Complexes for all eigenvalues or Reals for the real ones.
     pub over: Option<Expr>,
+    /// Selects the pivot strategy for the requested kind.
+    pub pivoting: Option<DecompositionPivoting>,
     /// Time and memory caps for this call.
     pub budget: CallBudget,
 }
@@ -698,6 +741,7 @@ impl Default for DecompositionOptions {
     fn default() -> DecompositionOptions {
         DecompositionOptions {
             over: None,
+            pivoting: None,
             budget: CallBudget::default(),
         }
     }
@@ -843,6 +887,21 @@ pub struct ContainsOptions {
 impl Default for ContainsOptions {
     fn default() -> ContainsOptions {
         ContainsOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `decomposition.factor`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DecompositionFactorOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for DecompositionFactorOptions {
+    fn default() -> DecompositionFactorOptions {
+        DecompositionFactorOptions {
             budget: CallBudget::default(),
         }
     }
@@ -1290,9 +1349,18 @@ pub trait LinearAlgebraOperations {
     /// No certificate: Spectral claim checking is not yet registered.
     fn contains(&self, space: Expr, vector: Expr, options: ContainsOptions) -> Result<Expr, Error>;
 
-    /// Solves the original system using the existing change of basis and diagonal or Jordan factors.
+    /// Returns the named factor of the decomposition.
     ///
-    /// - `decomposition`: An eigen or Jordan decomposition.
+    /// - `decomposition`: A matrix decomposition.
+    /// - `factor`: The case-sensitive textbook factor letter.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn decomposition_factor(&self, decomposition: Expr, factor: &str, options: DecompositionFactorOptions) -> Result<Expr, Error>;
+
+    /// Solves the original system using the existing factors.
+    ///
+    /// - `decomposition`: A matrix decomposition.
     /// - `right_side`: The right side of the original linear system.
     ///
     /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
@@ -1570,11 +1638,12 @@ macro_rules! methods { () => {
     }
 
     fn decomposition(&self, matrix: Expr, kind: DecompositionKind, options: DecompositionOptions) -> Result<Expr, Error> {
-        let DecompositionOptions { over, budget } = options;
+        let DecompositionOptions { over, pivoting, budget } = options;
         let result = self.typed_call(&DECOMPOSITION, &[
             Value::Expr(matrix),
             Value::Text(kind.name().to_owned()),
             match over { Some(value) => Value::Expr(value), None => Value::Nothing },
+            match pivoting { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
         ], budget, crate::CallResultKind::Expression)?;
         into_expression("decomposition", result)
     }
@@ -1619,6 +1688,15 @@ macro_rules! methods { () => {
             Value::Expr(vector),
         ], budget, crate::CallResultKind::Expression)?;
         into_expression("contains", result)
+    }
+
+    fn decomposition_factor(&self, decomposition: Expr, factor: &str, options: DecompositionFactorOptions) -> Result<Expr, Error> {
+        let DecompositionFactorOptions { budget } = options;
+        let result = self.typed_call(&DECOMPOSITION_FACTOR, &[
+            Value::Expr(decomposition),
+            Value::Text(factor.to_owned()),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("decomposition.factor", result)
     }
 
     fn decomposition_solve(&self, decomposition: Expr, right_side: Expr, options: DecompositionSolveOptions) -> Result<Expr, Error> {

@@ -451,8 +451,9 @@ Returns the requested exact decomposition of a rational matrix.
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `matrix` | `expression` | Required | A square exact rational matrix. |
-| `kind` | `choice[eigen, jordan]` | Required | The decomposition kind. |
+| `kind` | `choice[eigen, jordan, lu, ldl]` | Required | The decomposition kind. |
 | `over` | `optional[expression]` | Absent | Use Complexes for all eigenvalues or Reals for the real ones. |
+| `pivoting` | `optional[choice[none, partial, full, rook]]` | Absent | Selects the pivot strategy for the requested kind. |
 
 ## `sequence.prefix`
 
@@ -523,9 +524,23 @@ Returns the condition that the vector belongs to this eigenspace.
 | `space` | `expression` | Required | The eigenspace. |
 | `vector` | `expression` | Required | A column vector with the ambient dimension. |
 
+## `decomposition.factor`
+
+Returns the named factor of the decomposition.
+
+- Python: `decomposition.<factor>`
+- Rust: `ctx.decomposition_factor(…)`
+- C: `verin_decomposition_factor(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `decomposition` | `expression` | Required | A matrix decomposition. |
+| `factor` | `text` | Required | The case-sensitive textbook factor letter. |
+
 ## `decomposition.solve`
 
-Solves the original system using the existing change of basis and diagonal or Jordan factors.
+Solves the original system using the existing factors.
 
 - Python: `decomposition.solve(b)`
 - Rust: `ctx.decomposition_solve(…)`
@@ -534,7 +549,7 @@ Solves the original system using the existing change of basis and diagonal or Jo
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `decomposition` | `expression` | Required | An eigen or Jordan decomposition. |
+| `decomposition` | `expression` | Required | A matrix decomposition. |
 | `right_side` | `expression` | Required | The right side of the original linear system. |
 
 ## `eigenvalue`

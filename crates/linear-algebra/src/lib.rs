@@ -66,6 +66,7 @@ pub const OPERATIONS: &[&str] = &[
     "eigenvalue",
     "contains",
     "decomposition.solve",
+    "decomposition.factor",
     "algebraic_multiplicity",
     "basis",
     "dimension",
@@ -88,6 +89,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     }
     matrix::register(builder)?;
     spectral::register(builder)?;
+    decomposition::register(builder)?;
     builder.operation_with_pending_facts(
         "exp",
         strict!("exp", deferred::exp),

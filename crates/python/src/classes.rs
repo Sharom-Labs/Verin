@@ -67,6 +67,8 @@ pub(crate) enum Kind {
     Eigenspace,
     EigenDecomposition,
     JordanDecomposition,
+    LDLDecomposition,
+    LUDecomposition,
     SeriesExpansion,
     Matrix,
     Solution,
@@ -282,6 +284,12 @@ pub(crate) struct EigenDecomposition {}
 #[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
 pub(crate) struct JordanDecomposition {}
 
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct LUDecomposition {}
+
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct LDLDecomposition {}
+
 /// A result handle with its class, decided inside the engine call.
 pub(crate) struct Described {
     handle: Expr,
@@ -455,6 +463,16 @@ fn wrap_class(py: Python<'_>, expression: Expression, kind: Kind) -> PyResult<Py
             base.add_subclass(MatrixDecomposition {})
                 .add_subclass(JordanDecomposition {}),
         )),
+        Kind::LUDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(LUDecomposition {}),
+        )),
+        Kind::LDLDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(LDLDecomposition {}),
+        )),
         Kind::Matrix => any(Py::new(py, base.add_subclass(Matrix {}))),
         Kind::Solution => any(Py::new(py, base.add_subclass(Solution {}))),
         Kind::OffsetScale => any(Py::new(py, base.add_subclass(OffsetScale {}))),
@@ -526,6 +544,8 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
             Some("eigenspace") => Kind::Eigenspace,
             Some("eigen_decomposition") => Kind::EigenDecomposition,
             Some("jordan_decomposition") => Kind::JordanDecomposition,
+            Some("lu_decomposition" | "pluq_decomposition") => Kind::LUDecomposition,
+            Some("ldl_decomposition" | "pldl_decomposition") => Kind::LDLDecomposition,
             Some("truncated_series") => Kind::SeriesExpansion,
             Some("PolynomialRing") => Kind::PolynomialRing,
             Some("Indeterminate") => Kind::Indeterminate,

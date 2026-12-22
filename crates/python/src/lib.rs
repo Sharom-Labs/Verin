@@ -53,6 +53,8 @@ fn _verin(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<classes::MatrixDecomposition>()?;
     module.add_class::<classes::EigenDecomposition>()?;
     module.add_class::<classes::JordanDecomposition>()?;
+    module.add_class::<classes::LUDecomposition>()?;
+    module.add_class::<classes::LDLDecomposition>()?;
     module.add_class::<classes::_LazySeriesExpansion>()?;
     module.add_class::<computation::StepIterator>()?;
     module.add_class::<classes::Number>()?;
