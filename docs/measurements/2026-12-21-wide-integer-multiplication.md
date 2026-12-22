@@ -6,8 +6,9 @@ margin checks protect integer reconstruction. A product that does not meet the
 layout or rounding bound is left to the existing exact modular transform or
 Toom/Karatsuba code. The squaring path reuses one forward transform. Dispatch
 uses separate short-side thresholds by padded order and excludes ratios greater
-than 3:2; targets without hardware fused multiply-add keep the previous
-selector. The extracted `Integer::multiply` and native GMP route are unchanged.
+than 3:2. The FFT is selected on AArch64 and on targets with fused
+multiply-add enabled at compile time; other builds keep the previous selector.
+The extracted `Integer::multiply` and native GMP route are unchanged.
 
 ## Measurement scope
 
@@ -62,5 +63,5 @@ A separate 100-shape sweep compared full magnitudes with exact
 GMP products and squares on both Rust builds. It covered the transform order
 jumps, the 3:2 shape boundary, and fallbacks up to 40,960 limbs. Across this
 grid the largest increase in retired instructions was under 0.4%; selected
-cases reduced instructions by up to 62%. All 48 stage runs and 200 individual
+cases reduced instructions by up to 62.5%. All 48 stage runs and 200 individual
 grid runs completed within their 4.9-second per-process cap.
