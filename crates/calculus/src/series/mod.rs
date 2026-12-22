@@ -20,6 +20,7 @@
 mod airy;
 pub(crate) mod arithmetic;
 mod bessel;
+mod bessel_log;
 mod branches;
 mod coefficient;
 mod expand;

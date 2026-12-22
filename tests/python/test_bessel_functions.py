@@ -108,3 +108,25 @@ def test_cylindrical_j_reflects_negative_integer_order_exactly():
     assert special.bessel_first_kind(x, order=-3) == -special.bessel_first_kind(x, order=3)
     assert special.bessel_first_kind(0, order=0) == exact("1")
     assert special.bessel_first_kind(0, order=-3) == exact("0")
+
+
+@pytest.mark.parametrize("fn,pole,constant", [
+    (special.bessel_second_kind, "-4/pi", "-1/pi"),
+    (special.modified_bessel_second_kind, "2", "-1/2"),
+])
+def test_cylindrical_second_kind_has_the_integer_order_polar_part(fn, pole, constant):
+    from verin import Expression
+
+    x = Symbol("cylindrical_second_kind_laurent_x")
+    series = fn(x, order=2).series_expansion(x, up_to=0, side="right")
+    assert series.coefficient_of(power=x**-2) == Expression.parse(pole)
+    assert series.coefficient_of(power=x**0) == Expression.parse(constant)
+
+
+def test_k_zero_has_the_normalized_logarithmic_germ():
+    x = Symbol("cylindrical_k_zero_log_series_x")
+    germ = special.modified_bessel_second_kind(x, order=0).series_expansion(x, up_to=0, side="right")
+    # The log-plus-constant jet at x=1/2 evaluates to log(4) − γ.
+    value = germ.without_big_o().substitute({x: Rational(1, 2)})
+    reference = exact("0.80907869621835775822795215283395")
+    assert reference.element_of(value.numeric(bits=20).enclosure).always()
