@@ -205,7 +205,7 @@ fn enclose_order_partial(s: &Complex, a: &Complex, bits: u64, run: &Run) -> Resu
     let terminal = add(a, &real(n), w)?;
     let minus_s = negate(s);
     let integer_order = small_integer(s).is_some();
-    let powered = |base, log| {
+    let powered = |base: &Complex, log: &Complex| {
         if integer_order {
             power(base, &minus_s, w, run)
         } else {
