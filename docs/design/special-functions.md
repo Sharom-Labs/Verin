@@ -242,7 +242,8 @@ $B_0(a,b)=0$ for $\operatorname{Re}(a)>0$, and $B_1(a,b)=B(a,b)$ when
 both real parts are positive. Special parameters can remove a cut. The
 continuation in $a$ has possible poles at nonpositive integers (a
 vanishing series coefficient can remove a pole). Away from the cuts
-and parameter poles its $x$ derivative is $x^{a-1}(1-x)^{b-1}$;
+and parameter poles its $x$ derivative is $x^{a-1}(1-x)^{b-1}$.
+The guarded derivative rule covers positive real shapes and $0<x<1$;
 parameter derivatives are not silently dropped.
 
 `beta_incomplete_regularized(x, alpha=a, beta=b)` has the same principal

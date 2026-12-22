@@ -5,6 +5,9 @@ import verin as v
 
 
 @pytest.mark.parametrize("owner, member, mode", [
+    ("verin.special", "beta_function", "call"),
+    ("verin.special", "beta_incomplete", "call"),
+    ("verin.special", "beta_incomplete_regularized", "call"),
     ("verin.special", "error_function", "call"),
     ("verin.special", "complementary_error_function", "call"),
     ("verin.special", "imaginary_error_function", "call"),
@@ -32,6 +35,18 @@ import verin as v
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
+
+
+def test_call_beta_function():
+    v.special.beta_function(v.Expression.parse("1/2"), v.Expression.parse("1/2"))
+
+
+def test_call_beta_incomplete():
+    v.special.beta_incomplete(v.Expression.parse("1/2"), alpha=v.Expression.parse("1/2"), beta=v.Expression.parse("1/2"))
+
+
+def test_call_beta_incomplete_regularized():
+    v.special.beta_incomplete_regularized(v.Expression.parse("1/2"), alpha=v.Expression.parse("1/2"), beta=v.Expression.parse("1/2"))
 
 
 def test_call_error_function():

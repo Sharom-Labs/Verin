@@ -56,6 +56,9 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
         }};
     }
     match name {
+        "beta_function" => entry!(beta_function, None),
+        "beta_incomplete" => entry!(beta_incomplete, None),
+        "beta_incomplete_regularized" => entry!(beta_incomplete_regularized, None),
         "hypergeometric" => grouped!(hypergeometric, construct_hypergeometric),
         "appell_f1" => grouped!(appell_f1, construct_appell),
         "complementary_error_function" => erf!(

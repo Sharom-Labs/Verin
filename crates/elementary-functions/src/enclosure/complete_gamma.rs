@@ -16,9 +16,11 @@ use super::{
 };
 
 pub(crate) fn gamma_function(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
-    unary(ctx, args, |z, bits, run| {
-        evaluate(z, bits, Mode::Gamma, run)
-    })
+    unary(ctx, args, gamma_box)
+}
+
+pub(super) fn gamma_box(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
+    evaluate(z, bits, Mode::Gamma, run)
 }
 
 pub(crate) fn log_gamma(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {

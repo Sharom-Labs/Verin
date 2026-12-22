@@ -4,6 +4,50 @@
 
 [All areas](index.md) · Implemented by `verin-elementary-functions`.
 
+## `beta_function`
+
+The meromorphic complete beta function.
+
+- Python: `special.beta_function(…)`
+- Rust: `ctx.beta_function(…)`
+- C: `verin_beta_function(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `a` | `expression` | Required | The first beta parameter. |
+| `b` | `expression` | Required | The second beta parameter. |
+
+## `beta_incomplete`
+
+The incomplete beta function on its principal branch.
+
+- Python: `special.beta_incomplete(…)`
+- Rust: `ctx.beta_incomplete(…)`
+- C: `verin_beta_incomplete(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | The upper integration endpoint. |
+| `alpha` | `expression` | Required | The first beta shape. |
+| `beta` | `expression` | Required | The second beta shape. |
+
+## `beta_incomplete_regularized`
+
+The principal incomplete beta function divided by the complete beta function.
+
+- Python: `special.beta_incomplete_regularized(…)`
+- Rust: `ctx.beta_incomplete_regularized(…)`
+- C: `verin_beta_incomplete_regularized(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | The upper integration endpoint. |
+| `alpha` | `expression` | Required | The first beta shape. |
+| `beta` | `expression` | Required | The second beta shape. |
+
 ## `error_function`
 
 The entire primitive of 2 exp(-z²)/√π with value zero at zero.

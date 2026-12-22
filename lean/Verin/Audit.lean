@@ -35,6 +35,7 @@ import all Verin.Replay.Series
 import all Verin.Rules.AlgebraicNumbers
 import all Verin.Rules.Arithmetic
 import all Verin.Rules.Assumptions
+import all Verin.Rules.Beta
 import all Verin.Rules.CompleteGamma
 import all Verin.Rules.ComplexParts
 import all Verin.Rules.ComponentDerivatives

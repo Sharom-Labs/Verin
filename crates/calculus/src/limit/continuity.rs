@@ -167,6 +167,9 @@ impl Walk<'_, '_> {
                     | Named::EllipticFirst
                     | Named::EllipticSecond
                     | Named::EllipticThird
+                    | Named::Beta
+                    | Named::BetaIncomplete
+                    | Named::BetaRegularized
                     | Named::GammaFunction
                     | Named::LogGamma
                     | Named::Polygamma

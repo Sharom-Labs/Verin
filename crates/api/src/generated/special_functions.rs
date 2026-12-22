@@ -7,13 +7,16 @@ use verin_kernel::{Ctx, Error, Expr, Value};
 use crate::{CallBudget, OperationCache, TypedCall, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["beta_function", "beta_incomplete", "beta_incomplete_regularized", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
+    crate::OperationSignature { name: "beta_function", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "beta_incomplete", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "beta_incomplete_regularized", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "error_function", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "complementary_error_function", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "imaginary_error_function", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -39,6 +42,12 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "polylog", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "zeta_function", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
+
+static BETA_FUNCTION: OperationCache = OperationCache::new("beta_function");
+
+static BETA_INCOMPLETE: OperationCache = OperationCache::new("beta_incomplete");
+
+static BETA_INCOMPLETE_REGULARIZED: OperationCache = OperationCache::new("beta_incomplete_regularized");
 
 static ERROR_FUNCTION: OperationCache = OperationCache::new("error_function");
 
@@ -87,6 +96,51 @@ static APPELL_F1: OperationCache = OperationCache::new("appell_f1");
 static POLYLOG: OperationCache = OperationCache::new("polylog");
 
 static ZETA_FUNCTION: OperationCache = OperationCache::new("zeta_function");
+
+/// Options for `beta_function`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BetaFunctionOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for BetaFunctionOptions {
+    fn default() -> BetaFunctionOptions {
+        BetaFunctionOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `beta_incomplete`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BetaIncompleteOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for BetaIncompleteOptions {
+    fn default() -> BetaIncompleteOptions {
+        BetaIncompleteOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `beta_incomplete_regularized`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BetaIncompleteRegularizedOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for BetaIncompleteRegularizedOptions {
+    fn default() -> BetaIncompleteRegularizedOptions {
+        BetaIncompleteRegularizedOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
 
 /// Options for `error_function`.
 #[derive(Clone, Debug, PartialEq)]
@@ -480,6 +534,35 @@ impl Default for ZetaFunctionOptions {
 
 /// Operations owned by `verin-elementary-functions`, as methods on [`Ctx`].
 pub trait SpecialFunctionsOperations {
+    /// The meromorphic complete beta function.
+    ///
+    /// - `a`: The first beta parameter.
+    /// - `b`: The second beta parameter.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn beta_function(&self, a: Expr, b: Expr, options: BetaFunctionOptions) -> Result<Expr, Error>;
+
+    /// The incomplete beta function on its principal branch.
+    ///
+    /// - `x`: The upper integration endpoint.
+    /// - `alpha`: The first beta shape.
+    /// - `beta`: The second beta shape.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn beta_incomplete(&self, x: Expr, alpha: Expr, beta: Expr, options: BetaIncompleteOptions) -> Result<Expr, Error>;
+
+    /// The principal incomplete beta function divided by the complete beta function.
+    ///
+    /// - `x`: The upper integration endpoint.
+    /// - `alpha`: The first beta shape.
+    /// - `beta`: The second beta shape.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn beta_incomplete_regularized(&self, x: Expr, alpha: Expr, beta: Expr, options: BetaIncompleteRegularizedOptions) -> Result<Expr, Error>;
+
     /// The entire primitive of 2 exp(-z²)/√π with value zero at zero.
     ///
     /// - `z`: A real or complex scalar.
@@ -681,6 +764,35 @@ pub trait SpecialFunctionsOperations {
 }
 
 macro_rules! methods { () => {
+    fn beta_function(&self, a: Expr, b: Expr, options: BetaFunctionOptions) -> Result<Expr, Error> {
+        let BetaFunctionOptions { budget } = options;
+        let result = self.typed_call(&BETA_FUNCTION, &[
+            Value::Expr(a),
+            Value::Expr(b),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("beta_function", result)
+    }
+
+    fn beta_incomplete(&self, x: Expr, alpha: Expr, beta: Expr, options: BetaIncompleteOptions) -> Result<Expr, Error> {
+        let BetaIncompleteOptions { budget } = options;
+        let result = self.typed_call(&BETA_INCOMPLETE, &[
+            Value::Expr(x),
+            Value::Expr(alpha),
+            Value::Expr(beta),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("beta_incomplete", result)
+    }
+
+    fn beta_incomplete_regularized(&self, x: Expr, alpha: Expr, beta: Expr, options: BetaIncompleteRegularizedOptions) -> Result<Expr, Error> {
+        let BetaIncompleteRegularizedOptions { budget } = options;
+        let result = self.typed_call(&BETA_INCOMPLETE_REGULARIZED, &[
+            Value::Expr(x),
+            Value::Expr(alpha),
+            Value::Expr(beta),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("beta_incomplete_regularized", result)
+    }
+
     fn error_function(&self, z: Expr, options: ErrorFunctionOptions) -> Result<Expr, Error> {
         let ErrorFunctionOptions { budget } = options;
         let result = self.typed_call(&ERROR_FUNCTION, &[Value::Expr(z)], budget, crate::CallResultKind::Expression)?;

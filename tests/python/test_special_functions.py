@@ -16,6 +16,7 @@ def test_special_functions_use_only_the_approved_full_word_names():
         "hyperbolic_sine_integral", "hyperbolic_cosine_integral",
         "fresnel_sine", "fresnel_cosine",
         "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "polygamma",
+        "beta_function", "beta_incomplete", "beta_incomplete_regularized",
         "polylog", "zeta_function",
         "hypergeometric", "appell_f1",
         "elliptic_integral_first_kind", "elliptic_integral_second_kind", "elliptic_integral_third_kind",

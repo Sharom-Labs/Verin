@@ -16,6 +16,41 @@ if TYPE_CHECKING:
     from verin import Expression
 
 
+def beta_function(a: _ExactOperand, b: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The meromorphic complete beta function.
+
+    Args:
+        a: The first beta parameter.
+        b: The second beta parameter.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("beta_function", a, b, budget=budget)
+
+
+def beta_incomplete(x: _ExactOperand, *, alpha: _ExactOperand, beta: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The incomplete beta function on its principal branch.
+
+    Args:
+        x: The upper integration endpoint.
+        alpha: The first beta shape.
+        beta: The second beta shape.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("beta_incomplete", x, alpha, beta, budget=budget)
+
+
+def beta_incomplete_regularized(x: _ExactOperand, *, alpha: _ExactOperand, beta: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The principal incomplete beta function divided by the complete beta function.
+
+    Args:
+        x: The upper integration endpoint.
+        alpha: The first beta shape.
+        beta: The second beta shape.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("beta_incomplete_regularized", x, alpha, beta, budget=budget)
+
+
 def error_function(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
     """The entire primitive of 2 exp(-z²)/√π with value zero at zero.
 
@@ -274,4 +309,4 @@ def zeta_function(s: _ExactOperand, *, a: _ExactOperand | None = None, budget: t
     """
     return _verin.call("zeta_function", s, a, budget=budget)
 
-__all__ = ["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"]
+__all__ = ["beta_function", "beta_incomplete", "beta_incomplete_regularized", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"]

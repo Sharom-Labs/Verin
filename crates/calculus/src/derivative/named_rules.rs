@@ -50,6 +50,9 @@ impl Differentiator<'_, '_> {
             Named::EllipticFirst | Named::EllipticSecond | Named::EllipticThird => {
                 return self.elliptic(function, arguments);
             }
+            Named::Beta | Named::BetaIncomplete | Named::BetaRegularized => {
+                return self.beta(function, arguments);
+            }
             Named::GammaFunction | Named::LogGamma | Named::Polygamma => {
                 return self.complete_gamma(function, arguments);
             }
@@ -179,6 +182,9 @@ impl Differentiator<'_, '_> {
             | Named::EllipticFirst
             | Named::EllipticSecond
             | Named::EllipticThird
+            | Named::Beta
+            | Named::BetaIncomplete
+            | Named::BetaRegularized
             | Named::GammaFunction
             | Named::LogGamma
             | Named::Polygamma

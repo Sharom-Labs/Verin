@@ -6,6 +6,47 @@ use crate::support::with_ctx;
 
 #[test]
 #[rustfmt::skip]
+fn beta_function_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.beta_function(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn beta_incomplete_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.beta_incomplete(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn beta_incomplete_regularized_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.beta_incomplete_regularized(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn error_function_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.error_function(ctx.parse("1/2", Default::default())?, Default::default())?;

@@ -5,6 +5,15 @@ from verin._verin import _ExactOperand
 from verin import Expression
 
 
+def beta_function(a: _ExactOperand, b: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+
+
+def beta_incomplete(x: _ExactOperand, *, alpha: _ExactOperand, beta: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+
+
+def beta_incomplete_regularized(x: _ExactOperand, *, alpha: _ExactOperand, beta: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+
+
 def error_function(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
 
 

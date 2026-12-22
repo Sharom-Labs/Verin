@@ -11,6 +11,53 @@ extern "C" {
 #endif
 
 /*
+ * beta_function: The meromorphic complete beta function.
+ *   a (expression): The first beta parameter.
+ *   b (expression): The second beta parameter.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_beta_function_options {
+    size_t size; /* sizeof(verin_beta_function_options), set by verin_beta_function_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_beta_function_options;
+void verin_beta_function_options_init(verin_beta_function_options* options);
+verin_status verin_beta_function(verin_context* ctx, verin_expression a, verin_expression b, const verin_beta_function_options* options, verin_expression* result);
+
+/*
+ * beta_incomplete: The incomplete beta function on its principal branch.
+ *   x (expression): The upper integration endpoint.
+ *   alpha (expression): The first beta shape.
+ *   beta (expression): The second beta shape.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_beta_incomplete_options {
+    size_t size; /* sizeof(verin_beta_incomplete_options), set by verin_beta_incomplete_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_beta_incomplete_options;
+void verin_beta_incomplete_options_init(verin_beta_incomplete_options* options);
+verin_status verin_beta_incomplete(verin_context* ctx, verin_expression x, verin_expression alpha, verin_expression beta, const verin_beta_incomplete_options* options, verin_expression* result);
+
+/*
+ * beta_incomplete_regularized: The principal incomplete beta function divided by the complete beta function.
+ *   x (expression): The upper integration endpoint.
+ *   alpha (expression): The first beta shape.
+ *   beta (expression): The second beta shape.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_beta_incomplete_regularized_options {
+    size_t size; /* sizeof(verin_beta_incomplete_regularized_options), set by verin_beta_incomplete_regularized_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_beta_incomplete_regularized_options;
+void verin_beta_incomplete_regularized_options_init(verin_beta_incomplete_regularized_options* options);
+verin_status verin_beta_incomplete_regularized(verin_context* ctx, verin_expression x, verin_expression alpha, verin_expression beta, const verin_beta_incomplete_regularized_options* options, verin_expression* result);
+
+/*
  * error_function: The entire primitive of 2 exp(-z²)/√π with value zero at zero.
  *   z (expression): A real or complex scalar.
  * Result (expression): an expression.

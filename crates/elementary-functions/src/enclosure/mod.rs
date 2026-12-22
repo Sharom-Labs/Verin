@@ -3,6 +3,7 @@
 //! complex box as integers out.
 
 mod balls;
+mod beta;
 mod chudnovsky;
 mod complete_gamma;
 mod complex;
@@ -58,6 +59,7 @@ use std::sync::Mutex;
 use verin_arithmetic::{Ball, Dyadic, Integer};
 use verin_kernel::{Ctx, Error, ErrorKind, Value};
 
+pub(crate) use beta::{beta_function, beta_incomplete, beta_incomplete_regularized};
 pub(crate) use complete_gamma::{gamma_function, log_gamma, polygamma};
 use complex::Complex;
 pub(crate) use elliptic::{
