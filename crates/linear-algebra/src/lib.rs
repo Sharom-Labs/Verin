@@ -92,6 +92,7 @@ pub const OPERATIONS: &[&str] = &[
     "affine_transform.to_homogeneous_matrix",
     "affine_transform.translation",
     "affine_transform_apply",
+    "transform_apply_collection",
     "reflection",
     "rigid_transform.linear",
     "rigid_transform.to_homogeneous_matrix",

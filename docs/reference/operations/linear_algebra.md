@@ -1763,6 +1763,20 @@ Scales one direction, leaving orthogonal directions unchanged.
 | `k` | `expression` | Required | The nonzero factor along the direction. |
 | `about` | `optional[expression]` | Absent | The fixed point; defaults to the origin. |
 
+## `transform_apply_collection`
+
+Applies a transform to every element, retaining each element's geometric kind.
+
+- Python: `Transform.__mul__`
+- Rust: `ctx.transform_apply_collection(…)`
+- C: `verin_transform_apply_collection(…)`
+- Result: `list[expression]`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `transform` | `expression` | Required | An affine transform. |
+| `values` | `list[expression]` | Required | Points, vectors and covectors, in iteration order. |
+
 ## `frame.tree`
 
 Collects an immutable tree of (frame, children) pairs rooted at Frame.world.

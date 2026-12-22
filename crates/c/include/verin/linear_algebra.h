@@ -1925,6 +1925,21 @@ void verin_scaling_along_options_init(verin_scaling_along_options* options);
 verin_status verin_scaling_along(verin_context* ctx, verin_expression direction, verin_expression k, const verin_scaling_along_options* options, verin_expression* result);
 
 /*
+ * transform_apply_collection: Applies a transform to every element, retaining each element's geometric kind.
+ *   transform (expression): An affine transform.
+ *   values (list[expression]): Points, vectors and covectors, in iteration order.
+ * Result (list[expression]): a verin_value, freed with verin_value_free.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_transform_apply_collection_options {
+    size_t size; /* sizeof(verin_transform_apply_collection_options), set by verin_transform_apply_collection_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_transform_apply_collection_options;
+void verin_transform_apply_collection_options_init(verin_transform_apply_collection_options* options);
+verin_status verin_transform_apply_collection(verin_context* ctx, verin_expression transform, const verin_value* values, const verin_transform_apply_collection_options* options, verin_value** result);
+
+/*
  * frame.tree: Collects an immutable tree of (frame, children) pairs rooted at Frame.world.
  *   things (list[expression]): Frames and expressions containing frames.
  * Result (expression): an expression.

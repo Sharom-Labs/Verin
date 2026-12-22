@@ -984,6 +984,14 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
     OperationInfo {
+        name: c"transform_apply_collection",
+        parameters: &[
+            ParameterInfo { name: c"transform", kind: c"expression", default: None },
+            ParameterInfo { name: c"values", kind: c"list[expression]", default: None },
+        ],
+        result: c"list[expression]",
+    },
+    OperationInfo {
         name: c"frame.tree",
         parameters: &[
             ParameterInfo { name: c"things", kind: c"list[expression]", default: None },
@@ -9573,6 +9581,71 @@ pub unsafe extern "C" fn verin_scaling_along(
             let k = Expr::from_bits(k);
             let options = scaling_along_options(ctx, options)?;
             ctx.scaling_along(direction, k, options)
+        })
+    }
+}
+
+/// Options for `transform_apply_collection`. Start from `verin_transform_apply_collection_options_init`.
+#[repr(C)]
+pub struct verin_transform_apply_collection_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_transform_apply_collection_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_transform_apply_collection_options_init(options: *mut verin_transform_apply_collection_options) {
+    let defaults = verin_transform_apply_collection_options {
+        size: size_of::<verin_transform_apply_collection_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_transform_apply_collection_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_transform_apply_collection_options` of at least its `size` bytes.
+unsafe fn transform_apply_collection_options(ctx: &Ctx<'_>, options: *const verin_transform_apply_collection_options) -> Result<TransformApplyCollectionOptions, Error> {
+    let mut chosen = TransformApplyCollectionOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_transform_apply_collection_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Applies a transform to every element, retaining each element's geometric kind.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_transform_apply_collection(
+    ctx: *const Context,
+    transform: u64,
+    values: *const Value,
+    options: *const verin_transform_apply_collection_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let transform = Expr::from_bits(transform);
+            let values = required_from::<Vec<Expr>>(ctx, raw::object(values), "values")?;
+            let options = transform_apply_collection_options(ctx, options)?;
+            Ok(ctx.transform_apply_collection(transform, &values, options)?.into_value())
         })
     }
 }

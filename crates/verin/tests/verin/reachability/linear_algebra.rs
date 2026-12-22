@@ -1532,6 +1532,19 @@ fn scaling_along_reaches_the_public_rust_api() {
 
 #[test]
 #[rustfmt::skip]
+fn transform_apply_collection_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.transform_apply_collection(
+            ctx.parse("affine_transform(matrix((2,0,0),(0,1,0),(0,0,1)), Vector(1,0,0))", Default::default())?,
+            &[ctx.parse("Point(1, 2, 3)", Default::default())?, ctx.parse("Vector(4, 5, 6)", Default::default())?],
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn frame_tree_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.frame_tree(

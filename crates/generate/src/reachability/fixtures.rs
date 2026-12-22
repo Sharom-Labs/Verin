@@ -87,6 +87,7 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
         }
         ("vector.slerp", "vector") => E("Vector(1,0,0)"),
         ("vector.slerp", "other") => E("Vector(0,1,0)"),
+        ("transform_apply_collection", "values") => L(&[E("Point(1, 2, 3)"), E("Vector(4, 5, 6)")]),
         ("frame.tree", "things") => L(&[E("frame_world")]),
         ("scaling", "factors") => E("2"),
         ("rotation.euler", "angles") => L(&[E("0"), E("0"), E("0")]),

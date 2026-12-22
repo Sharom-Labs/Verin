@@ -479,6 +479,7 @@ fn tree(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
                 }
                 NodeView::Lambda { body, .. } => pending.push(body),
                 NodeView::Operator { formula, .. } => pending.push(formula),
+                NodeView::Symbol(id) => pending.extend(ctx.symbol_definition(id)?.domain),
                 _ => (),
             }
         }

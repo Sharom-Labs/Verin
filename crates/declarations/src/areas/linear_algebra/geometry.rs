@@ -748,6 +748,22 @@ pub(crate) const COMPLETION: &[Operation] = &[
         "Scales one direction, leaving orthogonal directions unchanged.",
     ),
     operation(
+        "transform_apply_collection",
+        CallStyle::Protocol {
+            python: "Transform.__mul__",
+        },
+        &[
+            AFFINE,
+            Parameter::required(
+                "values",
+                Type::List(&Type::Expression),
+                "Points, vectors and covectors, in iteration order.",
+            ),
+        ],
+        Type::List(&Type::Expression),
+        "Applies a transform to every element, retaining each element's geometric kind.",
+    ),
+    operation(
         "frame.tree",
         CallStyle::Static { on: Type::Frame },
         &[Parameter::variadic(

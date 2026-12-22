@@ -269,8 +269,14 @@ impl Expression {
         self.arithmetic(py, other, verin::Arithmetic::Subtract, true)
     }
 
-    fn __mul__(&self, py: Python<'_>, other: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-        self.arithmetic(py, other, verin::Arithmetic::Multiply, false)
+    fn __mul__(slf: &Bound<'_, Self>, other: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+        if other.is_instance_of::<crate::classes::Transform>()
+            && !slf.as_any().is_instance_of::<crate::classes::Transform>()
+        {
+            return Ok(slf.py().NotImplemented());
+        }
+        slf.get()
+            .arithmetic(slf.py(), other, verin::Arithmetic::Multiply, false)
     }
 
     fn __rmul__(&self, py: Python<'_>, other: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
