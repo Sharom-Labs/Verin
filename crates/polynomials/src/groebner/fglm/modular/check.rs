@@ -62,13 +62,13 @@ pub(super) fn basis(
     for f in generators {
         run.check()?;
         let degree = (0..f.len())
-            .map(|i| f.row(i)[1..width - 1].iter().sum::<u32>())
+            .map(|i| total_degree(&f.row(i)[1..width - 1]))
             .max()
             .unwrap_or(0);
         let mut total = IntegerPolynomial::zero();
         for i in 0..f.len() {
             let row = f.row(i);
-            let partial: u32 = row[1..width - 1].iter().sum();
+            let partial = total_degree(&row[1..width - 1]);
             let product = products.of(&row[1..width - 1])?;
             let scale = f.coefficients[i].multiply(&power(&common, degree - partial, run)?, run)?;
             let term = product.scale(&scale, run)?.shift(row[width - 1] as usize);
@@ -93,6 +93,14 @@ fn univariate(g: &Sparse<Integer>, last: usize, skip: Option<usize>) -> IntegerP
         coefficients[g.row(i)[last] as usize] = g.coefficients[i].clone();
     }
     IntegerPolynomial::new(coefficients)
+}
+
+/// The total degree of `exponents`. A fold rather than `Iterator::sum`:
+/// development builds share generic instances across crates, and an
+/// exported `sum::<u32>` instance stops callers elsewhere from inlining
+/// their own.
+fn total_degree(exponents: &[u32]) -> u32 {
+    exponents.iter().fold(0, |total, &e| total + e)
 }
 
 fn power(base: &Integer, exponent: u32, run: &Run) -> Result<Integer, PolynomialError> {
