@@ -22,6 +22,7 @@ pub(crate) mod named;
 mod named_rules;
 mod piecewise;
 mod rules;
+mod trigonometric_integrals;
 
 use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, Integer, NodeView, Value};
 

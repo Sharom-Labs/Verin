@@ -180,7 +180,11 @@ impl Walk<'_> {
             return require_nonzero(ctx, cosine, found);
         }
         match self.named.of(ctx, function) {
-            Some(Named::ExponentialIntegral) => require_nonzero(ctx, arguments[0], found),
+            Some(
+                Named::ExponentialIntegral
+                | Named::CosineIntegral
+                | Named::HyperbolicCosineIntegral,
+            ) => require_nonzero(ctx, arguments[0], found),
             Some(Named::LogarithmicIntegral) => {
                 let u = arguments[0];
                 if !ctx.facts(u)?.bits.contains(FactBits::POSITIVE) {

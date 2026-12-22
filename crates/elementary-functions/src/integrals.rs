@@ -1,20 +1,43 @@
-//! Exponential and logarithmic integrals, with separate real-axis conventions.
-use verin_kernel::{PropertyValue, RegistrationError, RegistryBuilder};
+//! Registration of the exponential, logarithmic and trigonometric integrals.
+use verin_kernel::{
+    ConstructRule, Construction, Error, FactBits, Implementation, Integer, PropertyValue,
+    RegistrationError, RegistryBuilder, RuleOutcome,
+};
 
-use crate::{descriptor, enclosure};
+use crate::{descriptor, enclosure, facts};
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     let box_key = builder.property_key(crate::ENCLOSURE);
     let point = builder.property_key(crate::POINT_ENCLOSURE);
-    let entries: [(&str, verin_kernel::Implementation); 2] = [
-        ("exponential_integral", enclosure::exponential_integral),
-        ("logarithmic_integral", enclosure::logarithmic_integral),
+    let total = builder.property_key(crate::TOTAL);
+    let entries: &[(&str, Implementation, Option<ConstructRule>)] = &[
+        ("exponential_integral", enclosure::exponential_integral, None),
+        ("logarithmic_integral", enclosure::logarithmic_integral, None),
+        ("sine_integral", enclosure::sine_integral, Some(|c| zero(c, "Verin.Rules.sineIntegralZero"))),
+        ("cosine_integral", enclosure::cosine_integral, None),
+        ("hyperbolic_sine_integral", enclosure::hyperbolic_sine_integral, Some(|c| zero(c, "Verin.Rules.hyperbolicSineIntegralZero"))),
+        ("hyperbolic_cosine_integral", enclosure::hyperbolic_cosine_integral, None),
     ];
-    for (name, implementation) in entries {
-        let id = builder.function(descriptor(name, 1, None, None))?;
+    for &(name, implementation, at_zero) in entries {
+        let id = builder.function(descriptor(name, 1, at_zero, None))?;
         for key in [box_key, point] {
             builder.function_property(id, key, PropertyValue::Native(implementation))?;
         }
+        if at_zero.is_some() {
+            // These are normalized entire primitives.
+            builder.function_property(id, total, PropertyValue::Flag(true))?;
+        }
     }
     Ok(())
+}
+
+fn zero(c: &mut Construction<'_, '_>, theorem: &'static str) -> Result<RuleOutcome, Error> {
+    let ctx = c.ctx();
+    let f = ctx.facts(c.arguments()[0])?;
+    if !facts::eligible(&f) || !f.bits.contains(FactBits::ZERO) {
+        return Ok(RuleOutcome::Keep);
+    }
+    let value = ctx.integer(Integer::ZERO)?;
+    c.cite(theorem);
+    Ok(RuleOutcome::Replace(value))
 }

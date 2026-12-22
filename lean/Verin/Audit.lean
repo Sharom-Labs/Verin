@@ -62,6 +62,7 @@ import all Verin.Rules.SeriesBranches
 import all Verin.Rules.SeriesRemainders
 import all Verin.Rules.SeriesValuation
 import all Verin.Rules.Simplification
+import all Verin.Rules.TrigonometricIntegrals
 import all Verin.Rules.Winding
 import all Verin.Theory.ArgumentPrinciple
 import all Verin.Theory.Buchberger

@@ -50,6 +50,12 @@ impl Differentiator<'_, '_> {
             Named::ExponentialIntegral | Named::LogarithmicIntegral => {
                 return self.exponential_or_logarithmic_integral(e, function, u);
             }
+            Named::SineIntegral
+            | Named::CosineIntegral
+            | Named::HyperbolicSineIntegral
+            | Named::HyperbolicCosineIntegral => {
+                return self.trigonometric_integral(e, function, u);
+            }
             Named::ArctanXY => return self.arctan_xy(e, arguments[1], u),
             Named::Arcsin => vec![self.reciprocal_root(one_plus_square(ctx, u, -1)?)?],
             Named::Arccos => vec![
@@ -126,7 +132,13 @@ impl Differentiator<'_, '_> {
             Named::ErrorFunction => "Verin.Rules.derivativeErrorFunction",
             Named::ComplementaryErrorFunction => "Verin.Rules.derivativeComplementaryErrorFunction",
             Named::ImaginaryErrorFunction => "Verin.Rules.derivativeImaginaryErrorFunction",
-            Named::ArctanXY | Named::ExponentialIntegral | Named::LogarithmicIntegral => {
+            Named::ArctanXY
+            | Named::ExponentialIntegral
+            | Named::LogarithmicIntegral
+            | Named::SineIntegral
+            | Named::CosineIntegral
+            | Named::HyperbolicSineIntegral
+            | Named::HyperbolicCosineIntegral => {
                 unreachable!()
             }
         });

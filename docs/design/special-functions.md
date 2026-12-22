@@ -114,3 +114,21 @@ real-axis value by its real convention, not by projecting an enclosure
 that straddles a discontinuity. If branch membership or the requested
 accuracy cannot be certified, decline rather than return an unchecked
 approximation. Integrators must not return any of these functions.
+
+## Sine and cosine integrals: branch contract
+
+The sine integrals `sine_integral` and `hyperbolic_sine_integral` normalize
+entire primitives of $\sin z/z$ and $\sinh z/z$ to zero at the origin.
+Their integrands have the removable value one there. The derivatives use
+that value, not a branch guard or a quotient by zero.
+
+`cosine_integral` and `hyperbolic_cosine_integral` use Euler's constant,
+the principal logarithm, and the primitive of $(\cos z-1)/z$ or
+$(\cosh z-1)/z$ anchored at zero. The analytic domain is the slit plane.
+On the negative real axis the value is the upper boundary value (the
+corresponding positive-axis value plus $i\pi$), not the real principal
+value used by Ei. The derivative along a real path therefore holds on
+both nonzero rays; the complex derivative is off the cut only. Both
+functions have a logarithmic singularity at zero. The enclosures bound
+all omitted terms by the Taylor majorant, and decline boxes meeting the
+cut that are not confined to the real axis.

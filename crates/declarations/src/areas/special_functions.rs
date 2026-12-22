@@ -46,4 +46,20 @@ pub const OPERATIONS: &[Operation] = &[
         "logarithmic_integral",
         "The logarithmic integral li, with a real principal value for positive real arguments other than one.",
     ),
+    unary(
+        "sine_integral",
+        "The entire sine integral, normalized to zero at zero.",
+    ),
+    unary(
+        "cosine_integral",
+        "The cosine integral with the principal logarithm.",
+    ),
+    unary(
+        "hyperbolic_sine_integral",
+        "The entire hyperbolic sine integral, normalized to zero at zero.",
+    ),
+    unary(
+        "hyperbolic_cosine_integral",
+        "The hyperbolic cosine integral with the principal logarithm.",
+    ),
 ];

@@ -1,4 +1,4 @@
-//! Ball evaluation of the exponential and logarithmic integrals.
+//! Ball evaluation of the exponential, logarithmic and trigonometric integrals.
 
 use verin_arithmetic::{ArithmeticError, Ball, Dyadic, Integer};
 use verin_execution::Run;
@@ -44,9 +44,12 @@ fn divide(z: &Complex, n: i64, w: u64, run: &Run) -> Result<Complex, Error> {
     })
 }
 
-/// Sum z^k/(k k!). The stored term is z^k/k!, and once
-/// |z|/(k+1) <= 1/2, twice the first omitted term bounds the tail.
-fn ei_series(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
+/// Integrate the nonconstant Taylor terms of the selected function over z.
+/// The stored term is z^k/k!, and the selected series may skip or negate terms.
+/// Once |z|/(k+1) <= 1/2, twice the first omitted term bounds the tail.
+fn integrated_series(z: &Complex, bits: u64, run: &Run, series: Series) -> Result<Complex, Error> {
+    check(&z.real)?;
+    check(&z.imaginary)?;
     let size = norm(z)?;
     let Some(bound) = (0..=12).find(|&e| size <= Dyadic::power_of_two(e)) else {
         return Err(ArithmeticError::NotDetermined.into());
@@ -55,7 +58,8 @@ fn ei_series(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
     // The sum of magnitudes is at most exp(size_bound) < 4^size_bound.
     let w = bits + 2 * size_bound as u64 + 32;
     let epsilon = Dyadic::power_of_two(-(bits as i64));
-    let real = is_real(z);
+    let real = is_real(z) || (series.even() && is_zero(&z.real));
+    let imaginary = series.odd() && is_zero(&z.real);
     let mut term = z.clone();
     let mut sum = Complex::real(zero());
     for k in 1..=(4 * size_bound + 2 * bits as i64 + 32) {
@@ -65,7 +69,11 @@ fn ei_series(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
             let tail = norm(&piece)?.multiply_by_power_of_two(1)?;
             if tail <= epsilon {
                 return Ok(Complex {
-                    real: widen(sum.real, &tail)?,
+                    real: if imaginary {
+                        zero()
+                    } else {
+                        widen(sum.real, &tail)?
+                    },
                     imaginary: if real {
                         zero()
                     } else {
@@ -74,8 +82,17 @@ fn ei_series(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
                 });
             }
         }
-        sum.real = sum.real.add(&piece.real, w)?;
-        sum.imaginary = sum.imaginary.add(&piece.imaginary, w)?;
+        match series.sign(k) {
+            1 => {
+                sum.real = sum.real.add(&piece.real, w)?;
+                sum.imaginary = sum.imaginary.add(&piece.imaginary, w)?;
+            }
+            -1 => {
+                sum.real = sum.real.subtract(&piece.real, w)?;
+                sum.imaginary = sum.imaginary.subtract(&piece.imaginary, w)?;
+            }
+            _ => {}
+        }
         term = divide(&product(&term, z, w, run)?, k + 1, w, run)?;
     }
     Err(ArithmeticError::NotDetermined.into())
@@ -85,7 +102,7 @@ fn ei_series(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
 /// |gamma + log(T) + series(-T)| <= exp(-T)/T < 2^-T for T >= 1.
 fn euler_mascheroni(bits: u64, run: &Run) -> Result<Ball, Error> {
     let t = exact(integer(bits as i64));
-    let sum = ei_series(&Complex::real(t.negate()), bits, run)?.real;
+    let sum = integrated_series(&Complex::real(t.negate()), bits, run, Series::Ei)?.real;
     let log = logarithm(&t, bits, run)?;
     Ok(widen(
         (sum.add(&log, bits)?).negate(),
@@ -121,7 +138,7 @@ fn ei(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
     }
     let w = bits + 24;
     let log = pv_log(z, w, run)?;
-    let sum = ei_series(z, w, run)?;
+    let sum = integrated_series(z, w, run, Series::Ei)?;
     let gamma = euler_mascheroni(w, run)?;
     Ok(Complex {
         real: log.real.add(&sum.real, w)?.add(&gamma, w)?,
@@ -136,4 +153,81 @@ fn li(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
         return Err(undefined("the logarithmic integral is singular at one"));
     }
     ei(&slit_log(z, bits + 24, run)?, bits, run)
+}
+
+#[derive(Clone, Copy)]
+enum Series {
+    Ei,
+    Si,
+    Ci,
+    Shi,
+    Chi,
+}
+
+impl Series {
+    fn sign(self, k: i64) -> i64 {
+        match (self, k % 4) {
+            (Self::Ei, _)
+            | (Self::Si, 1)
+            | (Self::Ci, 0)
+            | (Self::Shi, 1 | 3)
+            | (Self::Chi, 0 | 2) => 1,
+            (Self::Si, 3) | (Self::Ci, 2) => -1,
+            _ => 0,
+        }
+    }
+
+    fn even(self) -> bool {
+        matches!(self, Self::Ci | Self::Chi)
+    }
+
+    fn odd(self) -> bool {
+        matches!(self, Self::Si | Self::Shi)
+    }
+}
+
+pub(crate) fn sine_integral(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    unary(ctx, args, |z, bits, run| {
+        integrated_series(z, bits, run, Series::Si)
+    })
+}
+
+pub(crate) fn hyperbolic_sine_integral(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    unary(ctx, args, |z, bits, run| {
+        integrated_series(z, bits, run, Series::Shi)
+    })
+}
+
+fn cosine_family(z: &Complex, bits: u64, run: &Run, series: Series) -> Result<Complex, Error> {
+    check(&z.real)?;
+    check(&z.imaginary)?;
+    if is_real(z) && is_zero(&z.real) {
+        return Err(undefined("the cosine integrals are singular at zero"));
+    }
+    let w = bits + 24;
+    // The negative axis takes the principal logarithm (+iπ), not the real
+    // principal value of the exponential integral.
+    let log = if is_real(z) && negative(&z.real)? {
+        complex::log(z, w, run)?
+    } else {
+        slit_log(z, w, run)?
+    };
+    let sum = integrated_series(z, w, run, series)?;
+    let gamma = euler_mascheroni(w, run)?;
+    Ok(Complex {
+        real: log.real.add(&sum.real, w)?.add(&gamma, w)?,
+        imaginary: log.imaginary.add(&sum.imaginary, w)?,
+    })
+}
+
+pub(crate) fn cosine_integral(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    unary(ctx, args, |z, bits, run| {
+        cosine_family(z, bits, run, Series::Ci)
+    })
+}
+
+pub(crate) fn hyperbolic_cosine_integral(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    unary(ctx, args, |z, bits, run| {
+        cosine_family(z, bits, run, Series::Chi)
+    })
 }
