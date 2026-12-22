@@ -66,11 +66,15 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
     }
     check_line("documentation", operation.documentation, report);
 
-    let mut parameter_names = BTreeSet::new();
     let mut seen_option = false;
     let mut seen_variadic = false;
-    for parameter in operation.parameters {
-        if !parameter_names.insert(parameter.name) {
+    // Signatures have few parameters. Check the existing slice instead of
+    // allocating a temporary set for each operation in the catalogue.
+    for (i, parameter) in operation.parameters.iter().enumerate() {
+        if operation.parameters[..i]
+            .iter()
+            .any(|seen| seen.name == parameter.name)
+        {
             report(format!("parameter `{}` is declared twice", parameter.name));
         }
         if parameter.default.is_some() {

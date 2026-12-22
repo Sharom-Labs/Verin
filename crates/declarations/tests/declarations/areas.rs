@@ -9,31 +9,39 @@ fn the_seed_is_valid() {
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
+const SEED_NAMES: [&str; 4] = ["to_text", "parse", "simplify", "equal_to"];
+
+fn check_seeds(mut check: impl FnMut(&str, Area, Area)) {
+    let mut seen = [false; SEED_NAMES.len()];
+    for operation in operations() {
+        let (index, area) = match operation.name {
+            "to_text" => (0, Area::Printing),
+            "parse" => (1, Area::Parsing),
+            "simplify" => (2, Area::Simplification),
+            "equal_to" => (3, Area::Conditions),
+            _ => continue,
+        };
+        check(operation.name, operation.area, area);
+        seen[index] = true;
+        if seen.iter().all(|&found| found) {
+            return;
+        }
+    }
+    for (name, found) in SEED_NAMES.into_iter().zip(seen) {
+        assert!(found, "{name} is missing");
+    }
+}
+
 #[test]
 fn the_seed_declares_the_first_slice() {
     let _test = verin_test_support::start();
-    let names: Vec<&str> = operations()
-        .iter()
-        .map(|operation| operation.name)
-        .collect();
-    for expected in ["to_text", "parse", "simplify", "equal_to"] {
-        assert!(names.contains(&expected), "{expected} is missing");
-    }
+    check_seeds(|_, _, _| {});
 }
 
 #[test]
 fn each_seed_operation_lives_in_its_area() {
     let _test = verin_test_support::start();
-    for operation in operations() {
-        let expected = match operation.name {
-            "to_text" => Area::Printing,
-            "parse" => Area::Parsing,
-            "simplify" => Area::Simplification,
-            "equal_to" => Area::Conditions,
-            _ => continue,
-        };
-        assert_eq!(operation.area, expected, "{}", operation.name);
-    }
+    check_seeds(|name, actual, expected| assert_eq!(actual, expected, "{name}"));
 }
 
 #[test]
