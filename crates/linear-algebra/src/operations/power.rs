@@ -11,7 +11,7 @@
 use verin_kernel::{Ctx, Error, Expr, Value};
 
 use super::determinant::determinant_of;
-use super::inverse::inverse_of;
+use super::inverse::{check_input_conditions, inverse_of};
 use super::{expression, invalid, matrix_argument, not_square};
 use crate::matrix::{Dense, build, read_dense, with_guards};
 use crate::symbolic::{dot, integer, nonzero_condition};
@@ -33,6 +33,9 @@ pub(crate) fn matrix_power_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
         .to_i64()
         .and_then(|value| u64::try_from(value).ok())
         .ok_or_else(|| invalid("exponent", "the exponent is too large"))?;
+    if exponent.is_negative() {
+        check_input_conditions(ctx, &dense, &guards)?;
+    }
     let result = if exponent.is_negative() && magnitude == 1 {
         let (inverse, added) = inverse_of(ctx, &dense)?;
         guards.extend(added);
