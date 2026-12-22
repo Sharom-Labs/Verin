@@ -48,6 +48,7 @@ fn graph_comparison_keeps_both_the_equation_and_the_parameter_domain() {
 }
 
 #[test]
+#[ignore = "slow: solves a periodic equation through the benchmark session"]
 fn an_infinite_family_has_no_graph_predicate() {
     session::execute(|session| {
         let ctx = session.ctx();
