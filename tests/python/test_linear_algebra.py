@@ -747,7 +747,8 @@ def test_schur_of_symmetric_matrix_gives_orthonormal_eigenspaces(a_rows, spectru
     assert q.transpose() * q == Matrix.identity(n)
     assert a * q == q * t
     assert all(t[i, j] == Integer(0) for i in range(n) for j in range(n) if i != j)
-    assert sorted(int(t[i, i]) for i in range(n)) == spectrum
+    diagonal = [t[i, i] for i in range(n)]
+    assert all(diagonal.count(Integer(value)) == spectrum.count(value) for value in set(spectrum))
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
