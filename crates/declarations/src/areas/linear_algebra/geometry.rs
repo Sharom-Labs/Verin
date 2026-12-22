@@ -255,3 +255,269 @@ pub(crate) const OPERATIONS: &[Operation] = &[
         "Applies the given scalar function to each component in the frame.",
     ),
 ];
+
+const FRAME: Parameter = Parameter::required("frame", Type::Frame, "A coordinate frame.");
+const ROTATION: Parameter = Parameter::required("rotation", Type::Rotation, "A rotation.");
+const RIGID: Parameter =
+    Parameter::required("transform", Type::RigidTransform, "A rigid transform.");
+const N: Parameter = Parameter::required("n", Type::Integer, "A positive dimension.");
+const VALUE: Parameter =
+    Parameter::required("value", Type::Expression, "A point, vector or covector.");
+const ANGLE: Parameter = Parameter::required("angle", Type::Expression, "A real angle in radians.");
+const ST_ROTATION: CallStyle = CallStyle::Static { on: Type::Rotation };
+const ST_RIGID: CallStyle = CallStyle::Static {
+    on: Type::RigidTransform,
+};
+
+pub(crate) const PLACEMENTS: &[Operation] = &[
+    operation(
+        "rotation.identity",
+        ST_ROTATION,
+        &[N],
+        Type::Rotation,
+        "Returns the identity rotation.",
+    ),
+    operation(
+        "rotation.planar",
+        ST_ROTATION,
+        &[Parameter::required(
+            "theta",
+            Type::Expression,
+            "A real angle in radians.",
+        )],
+        Type::Rotation,
+        "Returns a counterclockwise planar rotation.",
+    ),
+    operation(
+        "rotation.axis_angle",
+        ST_ROTATION,
+        &[
+            Parameter::required("axis", Type::Vector, "A nonzero real axis."),
+            ANGLE,
+        ],
+        Type::Rotation,
+        "Rotates about an axis by the right-hand rule.",
+    ),
+    operation(
+        "rotation.quaternion",
+        ST_ROTATION,
+        &[
+            Parameter::required_keyword("w", Type::Expression, "The real scalar component."),
+            Parameter::required_keyword("x", Type::Expression, "The x component."),
+            Parameter::required_keyword("y", Type::Expression, "The y component."),
+            Parameter::required_keyword("z", Type::Expression, "The z component."),
+        ],
+        Type::Rotation,
+        "Returns the rotation of a nonzero quaternion.",
+    ),
+    operation(
+        "rotation.euler",
+        ST_ROTATION,
+        &[
+            Parameter::required(
+                "sequence",
+                Type::Text,
+                "The ordered sequence of axis letters.",
+            ),
+            Parameter::required(
+                "angles",
+                Type::List(&Type::Expression),
+                "One angle per axis.",
+            ),
+            Parameter::required_keyword(
+                "axes",
+                Type::Choice(&["moving", "fixed"]),
+                "Whether axes move with earlier rotations.",
+            ),
+        ],
+        Type::Rotation,
+        "Returns a rotation from successive Euler angles.",
+    ),
+    operation(
+        "rotation.from_to",
+        ST_ROTATION,
+        &[
+            Parameter::required("u", Type::Vector, "The initial direction."),
+            Parameter::required(
+                "v",
+                Type::Vector,
+                "The final direction, not opposite to the initial one.",
+            ),
+        ],
+        Type::Rotation,
+        "Returns the shortest rotation between two directions.",
+    ),
+    operation(
+        "rotation.matrix",
+        ST_ROTATION,
+        &[Parameter::required(
+            "matrix",
+            Type::Matrix,
+            "An orthogonal real matrix of determinant one.",
+        )],
+        Type::Rotation,
+        "Validates and wraps a rotation matrix.",
+    ),
+    operation(
+        "rotation.inverse",
+        CallStyle::Method,
+        &[ROTATION],
+        Type::Rotation,
+        "Reverses the rotation.",
+    ),
+    operation(
+        "rotation.to_matrix",
+        CallStyle::Method,
+        &[ROTATION],
+        Type::Matrix,
+        "Returns the rotation matrix.",
+    ),
+    operation(
+        "rotation.linear",
+        CallStyle::Property,
+        &[ROTATION],
+        Type::Matrix,
+        "The linear part of the rotation.",
+    ),
+    operation(
+        "rotation_apply",
+        CallStyle::Callable,
+        &[ROTATION, VALUE],
+        Type::Expression,
+        "Applies the rotation.",
+    ),
+    operation(
+        "rigid_transform",
+        CallStyle::Constructor {
+            on: Type::RigidTransform,
+        },
+        &[
+            Parameter::required_keyword("rotation", Type::Rotation, "The orientation."),
+            Parameter::required_keyword(
+                "translation",
+                Type::Vector,
+                "The displacement after rotation.",
+            ),
+        ],
+        Type::RigidTransform,
+        "Constructs a rotation followed by a translation.",
+    ),
+    operation(
+        "rigid_transform.identity",
+        ST_RIGID,
+        &[N],
+        Type::RigidTransform,
+        "Returns the identity rigid transform.",
+    ),
+    operation(
+        "rigid_transform.inverse",
+        CallStyle::Method,
+        &[RIGID],
+        Type::RigidTransform,
+        "Reverses the rigid transform.",
+    ),
+    operation(
+        "rigid_transform_apply",
+        CallStyle::Callable,
+        &[RIGID, VALUE],
+        Type::Expression,
+        "Applies the transform; only points receive the translation.",
+    ),
+    operation(
+        "rigid_transform.rotation",
+        CallStyle::Property,
+        &[RIGID],
+        Type::Rotation,
+        "The rotation of the transform.",
+    ),
+    operation(
+        "rigid_transform.translation",
+        CallStyle::Property,
+        &[RIGID],
+        Type::Vector,
+        "The translation of the transform.",
+    ),
+    operation(
+        "frame",
+        CallStyle::Constructor { on: Type::Frame },
+        &[
+            Parameter::required("name", Type::Text, "The name of the child frame."),
+            Parameter::keyword(
+                "parent",
+                Type::Optional(&Type::Frame),
+                DefaultValue::Nothing,
+                "The parent frame; defaults to Frame.world.",
+            ),
+            Parameter::keyword(
+                "pose",
+                Type::Optional(&Type::Expression),
+                DefaultValue::Nothing,
+                "The rigid pose mapping child coordinates into the parent.",
+            ),
+        ],
+        Type::Frame,
+        "Constructs a named child frame.",
+    ),
+    operation(
+        "frame.parent",
+        CallStyle::Property,
+        &[FRAME],
+        Type::Optional(&Type::Frame),
+        "The parent, or none for the world frame.",
+    ),
+    operation(
+        "frame.ancestors",
+        CallStyle::Method,
+        &[FRAME],
+        Type::List(&Type::Frame),
+        "Returns the parent chain, nearest first.",
+    ),
+    operation(
+        "frame.pose_in",
+        CallStyle::Method,
+        &[
+            FRAME,
+            Parameter::required("other", Type::Frame, "The destination frame."),
+        ],
+        Type::RigidTransform,
+        "Maps coordinates in this frame to coordinates in the destination frame.",
+    ),
+    operation(
+        "frame.origin",
+        CallStyle::Property,
+        &[FRAME],
+        Type::Point,
+        "The origin of the frame.",
+    ),
+    operation(
+        "frame.axis",
+        CallStyle::Method,
+        &[
+            FRAME,
+            Parameter::required("i", Type::Integer, "The zero-based axis index."),
+        ],
+        Type::Vector,
+        "Returns the indicated unit axis.",
+    ),
+    operation(
+        "frame.x_axis",
+        CallStyle::Property,
+        &[FRAME],
+        Type::Vector,
+        "The frame's first unit axis.",
+    ),
+    operation(
+        "frame.y_axis",
+        CallStyle::Property,
+        &[FRAME],
+        Type::Vector,
+        "The frame's second unit axis.",
+    ),
+    operation(
+        "frame.z_axis",
+        CallStyle::Property,
+        &[FRAME],
+        Type::Vector,
+        "The frame's third unit axis.",
+    ),
+];
