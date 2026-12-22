@@ -9,6 +9,7 @@ use super::order::stable_sort;
 use crate::exact::{
     orthogonal,
     rational::{self, RationalMatrix as Matrix},
+    triangular,
 };
 use crate::matrix::build;
 use crate::operations::rational_expression;
@@ -81,8 +82,66 @@ pub(crate) fn columns(ctx: &Ctx<'_>, rows: usize, cols: &[Vec<Expr>]) -> Result<
     build(ctx, rows, cols.len(), &entries)
 }
 
+/// Distinct eigenspaces of a real symmetric matrix are orthogonal. Only
+/// axes in the same eigenspace need Gram–Schmidt, in their residue field.
+pub(super) fn symmetric_eigensystem(
+    ctx: &Ctx<'_>,
+    spectrum: &Spectrum,
+) -> Result<(Vec<Expr>, Vec<Vec<Expr>>), Error> {
+    let mut values = Vec::with_capacity(spectrum.matrix.rows);
+    let mut axes = Vec::with_capacity(spectrum.matrix.rows);
+    for factor in &spectrum.factors {
+        let directions = factor.orthogonal_axes(ctx, &spectrum.matrix)?;
+        for i in 0..factor.degree() {
+            let value = factor.eigenvalue(ctx, i)?;
+            for (vector, norm) in &directions {
+                let length = root(ctx, evaluate(ctx, norm, value)?)?;
+                axes.push(
+                    vector
+                        .iter()
+                        .map(|entry| divide(ctx, evaluate(ctx, entry, value)?, length))
+                        .collect::<Result<_, _>>()?,
+                );
+                values.push(value);
+            }
+        }
+    }
+    Ok((values, axes))
+}
+
+pub(crate) fn positive_definite(ctx: &Ctx<'_>, a: &Matrix) -> Result<bool, Error> {
+    if !a.is_symmetric() || (0..a.rows).any(|i| a.get(i, i).signum() <= 0) {
+        return Ok(false);
+    }
+    match triangular::ldl(a.clone(), false, ctx.run()) {
+        Ok(factors) => Ok((0..a.rows).all(|i| factors.d.get(i, i).signum() > 0)),
+        Err(error) if matches!(error.kind, verin_kernel::ErrorKind::Undefined { .. }) => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
 impl Singular {
     pub(crate) fn compute(ctx: &Ctx<'_>, a: &Matrix, full: bool) -> Result<Self, Error> {
+        // In the positive definite case the eigenvectors are both sets of
+        // singular vectors, and the eigenvalues are already singular values.
+        if positive_definite(ctx, a)? {
+            let (values, axes) = symmetric_eigensystem(ctx, &Spectrum::new(ctx, a.clone())?)?;
+            let mut indices: Vec<_> = (0..values.len()).collect();
+            stable_sort(&mut indices, &|i, j| {
+                verin_algebraic_numbers::compare_real(ctx, values[*j], values[*i])
+            })?;
+            let values = indices.iter().map(|&i| values[i]).collect();
+            let u: Vec<_> = indices.iter().map(|&i| axes[i].clone()).collect();
+            return Ok(Self {
+                values,
+                v: u.clone(),
+                u,
+            });
+        }
+        Self::from_gram(ctx, a, full)
+    }
+
+    pub(crate) fn from_gram(ctx: &Ctx<'_>, a: &Matrix, full: bool) -> Result<Self, Error> {
         // Work on the smaller Gram matrix; transposing a real matrix
         // interchanges its left and right singular vectors.
         let transposed = transpose(a);

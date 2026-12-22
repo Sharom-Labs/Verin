@@ -664,7 +664,16 @@ fn svd(ctx: &Ctx<'_>, a: &RationalMatrix, full: bool, guards: &[Expr]) -> Result
 }
 
 fn polar(ctx: &Ctx<'_>, a: &RationalMatrix, left: bool, guards: &[Expr]) -> Result<Value, Error> {
-    let Singular { values, u, v } = Singular::compute(ctx, a, false)?;
+    let head = if left { LEFT_POLAR } else { POLAR };
+    if singular::positive_definite(ctx, a)? {
+        return publish(
+            ctx,
+            head,
+            &[RationalMatrix::identity(a.rows), a.clone()],
+            guards,
+        );
+    }
+    let Singular { values, u, v } = Singular::from_gram(ctx, a, false)?;
     let zero = ctx.integer(Integer::ZERO)?;
     let rank = values.iter().take_while(|value| **value != zero).count();
     let axes = if left { &u } else { &v };
@@ -696,5 +705,5 @@ fn polar(ctx: &Ctx<'_>, a: &RationalMatrix, left: bool, guards: &[Expr]) -> Resu
         }
     }
     let p = build(ctx, size, size, &p)?;
-    publish_factors(ctx, if left { LEFT_POLAR } else { POLAR }, &[u, p], guards)
+    publish_factors(ctx, head, &[u, p], guards)
 }

@@ -6,7 +6,7 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Rational};
 
 use super::core::evaluate;
 use super::order::{component, conjugate_root, subtract};
-use super::singular::columns;
+use super::singular::{columns, symmetric_eigensystem};
 use super::with_spectrum;
 use crate::matrix::build;
 use crate::operations::rational_expression;
@@ -58,6 +58,14 @@ pub(crate) fn decompose(ctx: &Ctx<'_>, matrix: Expr, real: bool) -> Result<[Expr
     with_spectrum(ctx, matrix, "decomposition", |ctx, s| {
         let n = s.matrix.rows;
         let zero = ctx.integer(Integer::ZERO)?;
+        if s.matrix.is_symmetric() {
+            let (values, axes) = symmetric_eigensystem(ctx, s)?;
+            let mut diagonal = vec![zero; n * n];
+            for (i, value) in values.into_iter().enumerate() {
+                diagonal[i * n + i] = value;
+            }
+            return Ok([columns(ctx, n, &axes)?, build(ctx, n, n, &diagonal)?]);
+        }
         let mut q = Vec::with_capacity(n);
         let mut limit = Vec::with_capacity(n);
         let mut diagonal = Vec::with_capacity(n);

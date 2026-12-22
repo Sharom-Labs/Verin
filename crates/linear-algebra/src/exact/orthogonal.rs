@@ -151,6 +151,7 @@ pub(crate) fn hessenberg(a: &Matrix, run: &Run) -> Result<Qr, Error> {
             p: None,
         });
     }
+    let symmetric = a.is_symmetric();
     let mut basis = Vec::with_capacity(n);
     let mut squared = Vec::with_capacity(n);
     let mut coefficients = Matrix::zeros(n, n);
@@ -173,12 +174,27 @@ pub(crate) fn hessenberg(a: &Matrix, run: &Run) -> Result<Qr, Error> {
         }
         basis.push(residual);
         squared.push(length);
-        for (i, (column, norm)) in basis.iter().zip(&squared).enumerate() {
-            let c = projection(&next, column, norm, run)?;
-            remove(&mut next, column, &c, run)?;
+        // For symmetric A, <B_i,A B_j> = <A B_i,B_j> vanishes for
+        // i < j-1 by the earlier Hessenberg columns. The preceding
+        // coefficient is determined by the subdiagonal and the norms.
+        let start = if symmetric { j.saturating_sub(1) } else { 0 };
+        for (i, (column, norm)) in basis.iter().zip(&squared).enumerate().skip(start) {
+            let c = if symmetric && i < j {
+                coefficients
+                    .get(j, i)
+                    .multiply(&squared[j], run)?
+                    .divide(norm, run)?
+            } else {
+                projection(&next, column, norm, run)?
+            };
+            if j + 1 < n {
+                remove(&mut next, column, &c, run)?;
+            }
             coefficients.set(i, j, c);
         }
-        length = norm_squared(&next, run)?;
+        if j + 1 < n {
+            length = norm_squared(&next, run)?;
+        }
         residual = next;
     }
     let mut b = Matrix::zeros(n, n);

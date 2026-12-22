@@ -700,6 +700,8 @@ def test_integer_normal_forms_solve_the_original_system(kind):
 @pytest.mark.parametrize("rows", [
     [[1, 2, 3], [3, 0, 1], [4, 2, 0]],
     [[2, 1, 1, 1], [0, 3, 0, 0], [0, 3, 1, 0], [0, 4, 0, 2]],
+    [[4, 1, 1, 0], [1, 2, 0, 1], [1, 0, 2, -1], [0, 1, -1, 3]],
+    [[4, 1, 1, 0], [1, 2, 0, 1], [1, 0, 3, -1], [0, 1, -1, 3]],
 ])
 def test_hessenberg_exact_similarity_including_an_arnoldi_restart(rows):
     from verin import HessenbergDecomposition, Integer
@@ -732,6 +734,25 @@ def test_schur_unitary_similarity_for_nonreal_spectrum(real):
         assert t[1, 0] == Integer(0)
     else:
         assert t[0, 1] * t[1, 0] == Integer(-4)
+
+
+def test_schur_of_symmetric_matrix_diagonalizes_repeated_eigenspaces():
+    from verin import Integer
+
+    a = Matrix([[2, 1, 1], [1, 2, 1], [1, 1, 2]])
+    q, t = a.decomposition("schur")
+    assert q.transpose() * q == Matrix.identity(3)
+    assert a * q == q * t
+    assert [t[i, i] for i in range(3)].count(Integer(1)) == 2
+    assert all(t[i, j] == Integer(0) for i in range(3) for j in range(3) if i != j)
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_positive_definite_matrix_is_its_own_positive_polar_factor(side):
+    a = Matrix([[2, 1], [1, 2]])
+    u, p = a.decomposition("polar", side=side)
+    assert u == Matrix.identity(2)
+    assert p == a
 
 
 @pytest.mark.parametrize("full", [False, True])
