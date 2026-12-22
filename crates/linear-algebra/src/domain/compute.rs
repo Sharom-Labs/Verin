@@ -365,6 +365,20 @@ fn row_reduce_numbers(
     columns: usize,
     entries: Vec<Gaussian>,
 ) -> Result<SymbolicReduction, Error> {
+    if rows == 1 && columns == 1 {
+        // The Gaussian reader has already tested the scalar exactly;
+        // neither a pivot search nor fraction-free elimination is needed.
+        if !entries[0].is_zero() {
+            return identity_reduction(ctx, 1, Vec::new());
+        }
+        return Ok(SymbolicReduction {
+            rows,
+            columns,
+            reduced: vec![ctx.integer(Integer::ZERO)?],
+            pivots: Vec::new(),
+            guards: Vec::new(),
+        });
+    }
     let mut numbers = Numbers::new(ctx.run());
     if rows == columns && rows > 0 {
         let bareiss = eliminate(&mut numbers, rows, rows, entries.clone(), rows, false)?;
