@@ -1,7 +1,9 @@
 use crate::*;
 
 mod coordinates;
+mod oriented_integrals;
 pub(crate) use coordinates::OPERATIONS as COORDINATE_OPERATIONS;
+pub(crate) use oriented_integrals::OPERATIONS as ORIENTED_INTEGRAL_OPERATIONS;
 
 const NO_LIMIT_RECEIVER: &[Parameter] = &[Parameter::required(
     "answer",

@@ -31,6 +31,8 @@ mod rubi;
 use verin_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
 
 #[doc(hidden)]
+pub use definite::integrate_on_closed_path;
+#[doc(hidden)]
 pub use definite::{NumericLogRay, NumericPath, NumericWavePanel, numeric_path, pending_integral};
 pub use function::INTEGRAL;
 

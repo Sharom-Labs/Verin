@@ -33,6 +33,9 @@ import verin as v
     ("Coordinates", "cylindrical", "call"),
     ("Coordinates", "spherical", "call"),
     ("Vector", "in_coordinates", "call"),
+    ("Curve", "parametric", "call"),
+    ("Curve", "reversed", "call"),
+    ("Vector", "line_integral", "call"),
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
@@ -148,3 +151,15 @@ def test_call_coordinates_spherical():
 
 def test_call_vector_in_coordinates():
     v.Expression.parse("coordinate_vector(coordinates_cartesian(((120,), (121,)), frame_world), (1, 2))").in_coordinates(v.Expression.parse("coordinates_cartesian(((97,), (98,)), frame_world)"))
+
+
+def test_call_curve_parametric():
+    v.Curve.parametric(v.Expression.parse("x"), [v.Expression.parse("x"), v.Expression.parse("0"), v.Expression.parse("0")], over=[v.Expression.parse("0"), v.Expression.parse("1")])
+
+
+def test_call_curve_reversed():
+    v.Expression.parse("parametric_curve((t ↦ (t, 0, 0)), 0, 1, false)").reversed()
+
+
+def test_call_vector_line_integral():
+    v.Expression.parse("Vector(1, 2, 3)").line_integral(along=v.Expression.parse("parametric_curve((t ↦ (t, 0, 0)), 0, 1, false)"))

@@ -92,6 +92,9 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
         ("frame.tree", "things") => L(&[E("frame_world")]),
         ("scaling", "factors") => E("2"),
         ("rotation.euler", "angles") => L(&[E("0"), E("0"), E("0")]),
+        ("curve.parametric", "components") => L(&[X, E("0"), E("0")]),
+        ("curve.parametric", "over") => L(&[E("0"), E("1")]),
+        ("curve.parametric", "parameter") => X,
         ("coordinate_jacobian", "matrix") => E("matrix((x,), (x^2,))"),
         ("coordinate_jacobian", "variables") => L(&[E("x")]),
         ("coordinate_vector", "components") => L(&[E("1"), E("2")]),
@@ -155,6 +158,7 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
             Type::Matrix | Type::MatrixInput => MATRIX,
             Type::Vector => E("Vector(1, 2, 3)"),
             Type::Point => E("Point(1, 2, 3)"),
+            Type::Curve => E("parametric_curve((t ↦ (t, 0, 0)), 0, 1, false)"),
             Type::Coordinates => E("coordinates_cartesian(((120,), (121,)), frame_world)"),
             Type::Frame => E(
                 "frame_child(reachability_frame, frame_world, rigid_transform(rotation_identity(3), Vector(1, 0, 0)))",

@@ -49,6 +49,7 @@ const RECEIVERS: &[&str] = &[
     "Point",
     "Frame",
     "Coordinates",
+    "Curve",
     "Rotation",
     "RigidTransform",
     "AffineTransform",
@@ -354,6 +355,7 @@ fn class_name(kind: Type) -> &'static str {
         Type::Point => "Point",
         Type::Frame => "Frame",
         Type::Coordinates => "Coordinates",
+        Type::Curve => "Curve",
         Type::Rotation => "Rotation",
         Type::RigidTransform => "RigidTransform",
         Type::AffineTransform => "AffineTransform",
@@ -575,6 +577,7 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         | Type::Point
         | Type::Frame
         | Type::Coordinates
+        | Type::Curve
         | Type::Rotation
         | Type::RigidTransform
         | Type::AffineTransform
@@ -683,6 +686,10 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
                 Type::List(_) => "list[_ExactOperand]".to_owned(),
                 _ => "_ExactOperand".to_owned(),
             }
+        } else if operation.name == "curve.parametric" && parameter.name == "over" {
+            "tuple[Expression | int, Expression | int]".to_owned()
+        } else if operation.name == "curve.parametric" && parameter.name == "components" {
+            "tuple[Expression | int, ...]".to_owned()
         } else if operation.name == "vector.norm" && parameter.name == "p" {
             "Expression | int | None".to_owned()
         } else if matches!(operation.name, "jacobian" | "hessian") && parameter.name == "variables"
@@ -755,7 +762,7 @@ pub(crate) fn member(operation: &Operation) -> String {
         "__getitem__".to_owned()
     } else if matches!(
         on(operation),
-        Some("Vector" | "Point" | "Frame" | "Rotation" | "Scaling" | "Coordinates")
+        Some("Vector" | "Point" | "Frame" | "Rotation" | "Scaling" | "Coordinates" | "Curve")
     ) {
         identifier(operation).split_once('_').unwrap().1.to_owned()
     } else if on(operation) == Some("AffineTransform") {
@@ -1031,6 +1038,7 @@ fn hint(kind: Type) -> String {
         | Type::Point
         | Type::Frame
         | Type::Coordinates
+        | Type::Curve
         | Type::Rotation
         | Type::RigidTransform
         | Type::AffineTransform
