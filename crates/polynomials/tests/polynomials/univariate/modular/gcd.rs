@@ -40,11 +40,16 @@ fn cofactors_multiply_back_and_are_coprime() {
 }
 
 #[test]
-#[ignore = "slow: long Euclidean chains over two prime fields"]
+#[ignore = "slow: long Euclidean chains over several prime fields"]
 fn dense_gcd_recovers_a_planted_divisor_across_degree_drops() {
     let run = run();
     let mut random = Generator::new(34436);
-    for m in [modulus(SMALL_PRIME), modulus(LARGE_PRIME), modulus(23)] {
+    for m in [
+        modulus(SMALL_PRIME),
+        modulus(LARGE_PRIME),
+        modulus(23),
+        modulus(65_537),
+    ] {
         let (mut a, mut b) = (
             ModularPolynomial::constant(m, 1),
             ModularPolynomial::zero(m),
