@@ -621,3 +621,22 @@ majorants. Outside the certified series region or when the requested
 accuracy exceeds its limits, evaluation fails closed. The Lean series
 proofs justify the shifts and termwise derivatives under summable
 majorants. Neither function is produced by integration rules.
+
+For Gauss's ${}_2F_1$ the evaluator can also use Pfaff's map
+$z\mapsto z/(z-1)$ with the principal prefactor $(1-z)^{-a}$.
+Appell's Euler transformation applies the analogous map to both
+arguments, replacing $a$ by $c-a$ and multiplying by
+$(1-x)^{-b_1}(1-y)^{-b_2}$. Each source box must avoid the respective
+cuts and each image must fit the proven series domain. When just one
+Appell axis terminates, the evaluator can instead sum the finite
+polynomial in that variable with Gauss coefficients in the other.
+Neither transformation extends a nonterminating series to its cut.
+
+At the argument origin, fixed rational parameters admit exact Taylor
+coefficients, including terminating polynomials when no denominator
+vanishes before the last retained term of the polynomial. Appell's
+unweighted total-degree coefficients come from the generating function
+$(1-xt)^{-b_1}(1-yt)^{-b_2}$; the tail bound still uses the absolute
+binomial majorant, not the size of the computed shell. With finite
+upper parameters and positive lower parameter, an exact zero Appell
+argument reduces the function to Gauss in the other argument.

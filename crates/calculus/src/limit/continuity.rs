@@ -109,6 +109,7 @@ impl Walk<'_, '_> {
                 }
                 if is(BuiltinFunction::Add)
                     || is(BuiltinFunction::Multiply)
+                    || is(BuiltinFunction::Tuple)
                     || is(BuiltinFunction::Hold)
                     || is(BuiltinFunction::Exp)
                     || is(BuiltinFunction::Sin)
@@ -186,6 +187,9 @@ impl Walk<'_, '_> {
                     | Named::BesselI
                     | Named::BesselK => self.cylindrical_value(named, u, arguments[1]),
                     Named::BetaIncomplete | Named::BetaRegularized => self.beta_regular(&arguments),
+                    Named::Hypergeometric | Named::AppellF1 => {
+                        self.hypergeometric_regular(named, &arguments)
+                    }
                     Named::GeneralizedExponentialIntegral
                     | Named::GammaLower
                     | Named::GammaUpper
@@ -202,13 +206,69 @@ impl Walk<'_, '_> {
                     | Named::EllipticSecond
                     | Named::EllipticThird
                     | Named::Beta
-                    | Named::Hypergeometric
-                    | Named::AppellF1
                     | Named::ZetaFunction => Ok(false),
                 }
             }
             _ => Ok(false),
         }
+    }
+
+    /// Use the analytic interior of the principal charts, not a
+    /// substitution across a branch cut or at a lower-parameter pole.
+    fn hypergeometric_regular(&mut self, head: Named, args: &[Expr]) -> Result<bool, Error> {
+        let ctx = self.ctx;
+        let tuple = |arg| {
+            Ok::<_, Error>(match ctx.view(arg)? {
+                NodeView::Call {
+                    function,
+                    arguments,
+                } if function == BuiltinFunction::Tuple.id() => Some(arguments),
+                _ => None,
+            })
+        };
+        let point = |value| super::outcome::attempt(self.at_point(value));
+        match (head, args) {
+            (Named::Hypergeometric, [z, upper, lower]) => {
+                let (Some(upper), Some(lower)) = (tuple(*upper)?, tuple(*lower)?) else {
+                    return Ok(false);
+                };
+                for &parameter in lower {
+                    match point(parameter) {
+                        Ok(Some(value)) if ctx.facts(value)?.bits.contains(FactBits::POSITIVE) => {}
+                        Err(super::outcome::Stop::Error(error)) => return Err(error),
+                        _ => return Ok(false),
+                    }
+                }
+                if upper.len() <= lower.len() {
+                    return Ok(true);
+                }
+                if upper.len() > lower.len() + 1 {
+                    return Ok(false);
+                }
+                self.hypergeometric_off_cut(*z)
+            }
+            (Named::AppellF1, [x, y, _, _, c]) => {
+                match point(*c) {
+                    Ok(Some(value)) if ctx.facts(value)?.bits.contains(FactBits::POSITIVE) => {}
+                    Err(super::outcome::Stop::Error(error)) => return Err(error),
+                    _ => return Ok(false),
+                }
+                Ok(self.hypergeometric_off_cut(*x)? && self.hypergeometric_off_cut(*y)?)
+            }
+            _ => Ok(false),
+        }
+    }
+
+    fn hypergeometric_off_cut(&mut self, x: Expr) -> Result<bool, Error> {
+        let ctx = self.ctx;
+        let x = match super::outcome::attempt(self.at_point(x)) {
+            Ok(Some(x)) => x,
+            Err(super::outcome::Stop::Error(error)) => return Err(error),
+            _ => return Ok(false),
+        };
+        let one = ctx.integer(Integer::ONE)?;
+        let minus = ctx.integer(Integer::from_i64(-1))?;
+        self.require_off_cut(ctx.add(one, ctx.multiply(minus, x)?)?)
     }
 
     /// Incomplete beta is jointly analytic in this positive-shape,

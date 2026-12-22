@@ -80,3 +80,61 @@ def test_no_certified_series_value_is_returned_on_the_principal_cuts(call):
 
     with pytest.raises(PrecisionNotReached):
         call().numeric(bits=36)
+
+
+def test_gauss_continues_the_principal_value_to_a_complex_point_outside_the_disk():
+    from verin import I
+
+    z = Rational(-5, 4) + I / 8
+    a = Rational(7, 8) + I / 4
+    value = special.hypergeometric(z, upper=[a, Rational(3, 4)], lower=[Rational(5, 2)])
+    ball = value.numeric(bits=24).enclosure
+    # mpmath 1.4.1 at 80 decimal digits, evaluated directly at z.
+    assert exact("0.779932169764365925219782722704318932502854199791069883234976601").element_of(ball.real).always()
+    assert exact("-0.0356587234669406905399485303387522532370397438060655292559807067").element_of(ball.imaginary).always()
+
+
+@pytest.mark.parametrize(("x", "y", "beta_x", "beta_y", "reference"), [
+    (Rational(-3, 2), Rational(-1, 8), Rational(3, 4), Rational(5, 4),
+     "0.587631263557029110814438114604710753184412519398390307577493996"),
+    (2, Rational(1, 8), -2, Rational(1, 2),
+     "0.32917904826694358272328599872181614996731453845668424623475305"),
+], ids=["euler-map", "one-terminating-axis"])
+def test_appell_continues_off_the_bidisk_without_crossing_a_nonterminating_cut(
+    x, y, beta_x, beta_y, reference,
+):
+    # mpmath 1.4.1 at 80 decimal digits.
+    value = special.appell_f1(
+        x, y, upper=Rational(3, 2), upper_per_variable=(beta_x, beta_y), lower=Rational(5, 2),
+    )
+    assert exact(reference).element_of(value.numeric(bits=24).enclosure).always()
+
+
+@pytest.mark.parametrize("appell", [False, True], ids=["gauss", "appell"])
+def test_fixed_parameter_hypergeometric_jets_compose_the_argument_germs(appell):
+    x = Symbol("hypergeometric_origin_x")
+    if appell:
+        # F1(a;1,2;a;x,-x) = (1-x)⁻¹(1+x)⁻².
+        expr = special.appell_f1(x, -x, upper=2, upper_per_variable=(1, 2), lower=2)
+        coefficient = Integer(2)
+    else:
+        # 2F1(1,1;2;x) = -log(1-x)/x.
+        expr = special.hypergeometric(x, upper=[1, 1], lower=[2])
+        coefficient = Rational(1, 3)
+    germ = expr.series_expansion(x, up_to=2)
+    assert germ.coefficient_of(power=x**2) == coefficient
+
+
+def test_appell_with_a_zero_argument_reduces_exactly_to_gauss():
+    y = Symbol("appell_zero_axis_y")
+    value = special.appell_f1(0, y, upper=2, upper_per_variable=(3, 4), lower=5)
+    assert value == special.hypergeometric(y, upper=[2, 4], lower=[5])
+
+
+def test_gauss_is_continuous_at_an_off_cut_point_outside_the_disk():
+    from verin import Reals
+
+    x = Symbol("gauss_regular_limit_x", domain=Reals)
+    params = {"upper": [Rational(1, 2), Rational(3, 2)], "lower": [2]}
+    point = Rational(-5, 4)
+    assert special.hypergeometric(x, **params).limit(x, to=point) == special.hypergeometric(point, **params)
