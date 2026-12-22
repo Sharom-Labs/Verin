@@ -2,11 +2,10 @@
 
 When the partial-derivative checks show that a polynomial depends on a
 single integral linear coordinate `t = x0 + sum(wi*xi)`, factoring works
-on a univariate restriction. A translation of that restriction can
-otherwise turn a sparse polynomial in an affine coordinate into a dense
-polynomial with large coefficients. This raises the cost of modular
-factor recombination and Hensel lifting even when the multivariate
-factors are themselves cheap to produce.
+on a univariate restriction. A hidden offset in that coordinate can turn
+a sparse polynomial into a dense one with large coefficients. This
+raises the cost of modular factor recombination and Hensel lifting even
+when the multivariate factors are cheap to produce.
 
 For degree at least 16, derive the integral displacement that removes
 the coefficient below the leading term. Try a bounded Taylor shift and
@@ -52,3 +51,32 @@ exclude the conversion into a polynomial and back. At size 14 the
 median native factor call fell from 1.61 ms to 0.49 ms. Across all 45
 pairs the two builds returned identical exact factors and both product
 checks passed; no call reached five seconds.
+
+## Expression-level sweep
+
+The release `sweep` example measured the same requests as the stored
+`factor_multivariate` sweep. The historic control is `b4fff6c9`; the
+candidate is `9a7c743b`, based on `bf77a085`. The native pairs above
+isolate the centering change on the candidate's base, whereas the
+expression sweep compares against the revision used for the prior
+reference refresh. Each row is the median of three fresh processes per
+build in alternating order, with caching disabled and a five-second
+watchdog including setup. Separate exact-output calls used the same cap.
+
+| Size | Old → centered (M instructions) | Old → centered (ms) |
+|---|---:|---:|
+| 10 | 9.22 → 9.06 | 4.54 → 4.50 |
+| 12 | 14.03 → 14.00 | 6.77 → 5.16 |
+| 14 | 37.37 → 20.96 | 13.19 → 7.65 |
+| 21 | 66.60 → 63.02 | 22.99 → 18.65 |
+| 25 | 116.72 → 112.51 | 26.56 → 36.24 |
+| 29 | 191.43 → 188.11 | 47.05 → 43.48 |
+| 33 | 250.52 → 246.15 | 66.45 → 84.35 |
+
+The expression-level instruction fit on 10, 12 and 14 fell from 4.10 to
+2.49, against 2.75 for the stored Mathematica 15.0.0 points. The fit is
+local; instructions still grow steeply at larger sizes, where input and
+output conversion dominate. Wall medians at 25 and 33 rose despite
+lower instruction counts, so the gains are not uniform across metrics.
+All 54 timed calls completed within the cap. Full printed factors
+matched at all nine sizes, including the controls 6 and 8.
