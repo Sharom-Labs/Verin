@@ -1,10 +1,8 @@
 """Hypergeometric parameter groups and certified values in the series domains."""
 
-from fractions import Fraction
-
 import pytest
 
-from verin import InvalidArgument, Symbol, exact, special
+from verin import Integer, InvalidArgument, Rational, Symbol, exact, special
 
 
 def test_hypergeometric_parameter_lists_are_required_keywords():
@@ -36,15 +34,13 @@ def test_appell_with_equal_upper_and_lower_encloses_separable_value_and_derivati
     y = exact("0.5")
     f = special.appell_f1(x, y, upper=1, upper_per_variable=(1, 1), lower=1)
     point = {x: exact("0.25")}
-    for expr, ref in [(f, Fraction(8, 3)), (f.derivative(x), Fraction(32, 9))]:
-        assert exact(ref).element_of(expr.substitute(point).numeric(bits=32).enclosure).always()
+    for expr, ref in [(f, Rational(8, 3)), (f.derivative(x), Rational(32, 9))]:
+        assert ref.element_of(expr.substitute(point).numeric(bits=32).enclosure).always()
 
 
 def test_pfq_and_appell_repr_reconstruct_their_keyword_groups():
     p = special.hypergeometric(1, upper=[], lower=[2])
     f = special.appell_f1(1, 2, upper=3, upper_per_variable=(4, 5), lower=6)
-    from verin import Integer
-
     scope = {"special": special, "Integer": Integer}
     assert eval(repr(p), scope) == p
     assert eval(repr(f), scope) == f
@@ -55,7 +51,7 @@ def test_appell_both_argument_derivatives_contribute_to_the_chain_rule():
     t = Symbol("appell_t")
     f = special.appell_f1(t, 2*t, upper=1, upper_per_variable=(1, 1), lower=1)
     slope = f.derivative(t).substitute({t: 0}).numeric(bits=36).enclosure
-    assert exact(3).element_of(slope).always()
+    assert Integer(3).element_of(slope).always()
 
 
 def test_pfq_shifts_both_lists_when_differentiated():
