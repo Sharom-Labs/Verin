@@ -1,5 +1,5 @@
 //! Certified generalized exponential integral via upper incomplete gamma.
-use verin_arithmetic::{ArithmeticError, Ball, Dyadic, Integer};
+use verin_arithmetic::{ArithmeticError, Ball, Dyadic};
 use verin_execution::Run;
 use verin_kernel::{Ctx, Error, Value};
 
