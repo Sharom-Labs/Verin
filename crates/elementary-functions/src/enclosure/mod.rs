@@ -46,6 +46,7 @@ mod inverse_trigonometric;
 mod limbs;
 mod logarithm;
 mod near_zero;
+mod oscillatory_integrals;
 pub(crate) mod parts;
 mod point_angle;
 mod polylog;

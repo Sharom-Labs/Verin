@@ -31,6 +31,7 @@ mod functions;
 mod gamma;
 mod general;
 mod infinite;
+mod integrals;
 mod jacobi;
 mod lambert;
 pub(crate) mod leading;

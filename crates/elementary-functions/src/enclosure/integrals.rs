@@ -5,10 +5,13 @@ use verin_execution::Run;
 use verin_kernel::{Ctx, Error, ErrorKind, Value};
 
 use super::{
-    balls::{exact, widen, zero},
+    balls::{exact, scale, widen, zero},
     complex::{self, Complex},
-    intervals::{check, is_real, is_zero, magnitude, negative, positive},
+    exponential::exponential,
+    gamma::upper_gamma,
+    intervals::{check, is_real, is_zero, lower, magnitude, negative, positive, upper},
     logarithm::logarithm,
+    oscillatory_integrals::{Primitive, real_tail},
     unary,
 };
 
@@ -139,6 +142,85 @@ pub(super) fn undefined(message: &str) -> Error {
     Error::new(ErrorKind::Undefined { condition: None }, message)
 }
 
+/// Split e⁻ˣ Ei(x) at x/2 and expand 1/(x−u) on 0≤u≤x/2.
+/// After n terms the integrated geometric remainder is at most
+/// 2 n!/x^(n+1). Extending each moment to infinity costs at most
+/// 4 e^(−x/4)/x when n≤x/4: on the discarded interval use
+/// e^(−u)≤e^(−x/4)e^(−u/2) and sum the resulting geometric majorant.
+/// The part e⁻ˣ Ei(x/2) is positive and at most 2 e^(−x/2), since
+/// Ei(1)<3 and its derivative above one is at most exp(x). For x≥16
+/// this is at most 2 e^(−x/4)/x, using log(x)≤x/4.
+fn positive_ei_tail(x: &Ball, bits: u64, run: &Run) -> Result<Option<Ball>, Error> {
+    if bits > 512 || lower(x)? < integer(4 * (bits as i64 + 16)) {
+        return Ok(None);
+    }
+    let w = bits + 24;
+    let inverse = exact(Dyadic::ONE).divide(x, w, run)?;
+    let floor = lower(&inverse)?;
+    if floor.signum() <= 0 {
+        return Ok(None);
+    }
+    let local = floor.multiply_by_power_of_two(-(bits as i64 + 12))?;
+    let remote = magnitude(&inverse)?.multiply_by_power_of_two(-(bits as i64 + 13))?;
+    let mut sum = zero();
+    let mut term = inverse.clone();
+    for k in 0..bits as i64 + 16 {
+        run.check()?;
+        let radius = magnitude(&term)?.multiply_by_power_of_two(1)?;
+        if radius <= local {
+            let bounded = widen(sum, &radius.add(&remote)?)?;
+            return Ok(Some(bounded.multiply(&exponential(x, w, run)?, w, run)?));
+        }
+        sum = sum.add(&term, w)?;
+        term = term
+            .multiply(&inverse, w, run)?
+            .multiply(&exact(integer(k + 1)), w, run)?;
+    }
+    Ok(None)
+}
+
+fn negative_ei_tail(x: &Ball, bits: u64, run: &Run) -> Result<Ball, Error> {
+    // Ei(−x) on the real axis equals −Γ(0,x), not either lateral value.
+    let value = upper_gamma(&Complex::real(x.clone()), &Complex::real(zero()), bits, run)?;
+    Ok(value.real.negate())
+}
+
+fn hyperbolic_ei_tail(
+    z: &Complex,
+    bits: u64,
+    run: &Run,
+    odd: bool,
+) -> Result<Option<Complex>, Error> {
+    if !is_real(z) {
+        return Ok(None);
+    }
+    let reflected = negative(&z.real)?;
+    let x = if reflected {
+        z.real.negate()
+    } else {
+        z.real.clone()
+    };
+    let Some(positive) = positive_ei_tail(&x, bits, run)? else {
+        return Ok(None);
+    };
+    let negative = negative_ei_tail(&x, bits, run)?;
+    let w = bits + 24;
+    let value = if odd {
+        positive.subtract(&negative, w)?
+    } else {
+        positive.add(&negative, w)?
+    };
+    let value = scale(&value, -1)?;
+    Ok(Some(if reflected && !odd {
+        Complex {
+            real: value,
+            imaginary: super::constants::pi_ball(w, run)?,
+        }
+    } else {
+        Complex::real(if reflected { value.negate() } else { value })
+    }))
+}
+
 fn ei(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
     check(&z.real)?;
     check(&z.imaginary)?;
@@ -146,6 +228,18 @@ fn ei(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
         return Err(undefined("the exponential integral is singular at zero"));
     }
     let w = bits + 24;
+    if is_real(z) {
+        if upper(&z.real)? <= integer(-64) {
+            return Ok(Complex::real(negative_ei_tail(
+                &z.real.negate(),
+                bits,
+                run,
+            )?));
+        }
+        if let Some(value) = positive_ei_tail(&z.real, bits, run)? {
+            return Ok(Complex::real(value));
+        }
+    }
     let log = pv_log(z, w, run)?;
     let sum = integrated_series(z, w, run, Series::Ei)?;
     let gamma = euler_mascheroni(w, run)?;
@@ -206,12 +300,20 @@ impl Series {
 
 pub(crate) fn sine_integral(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     unary(ctx, args, |z, bits, run| {
+        if is_real(z)
+            && let Some(value) = real_tail(&z.real, bits, run, Primitive::Sine)?
+        {
+            return Ok(value);
+        }
         integrated_series(z, bits, run, Series::Si)
     })
 }
 
 pub(crate) fn hyperbolic_sine_integral(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     unary(ctx, args, |z, bits, run| {
+        if let Some(value) = hyperbolic_ei_tail(z, bits, run, true)? {
+            return Ok(value);
+        }
         integrated_series(z, bits, run, Series::Shi)
     })
 }
@@ -223,6 +325,17 @@ fn cosine_family(z: &Complex, bits: u64, run: &Run, series: Series) -> Result<Co
         return Err(undefined("the cosine integrals are singular at zero"));
     }
     let w = bits + 24;
+    if matches!(series, Series::Ci)
+        && is_real(z)
+        && let Some(value) = real_tail(&z.real, bits, run, Primitive::Cosine)?
+    {
+        return Ok(value);
+    }
+    if matches!(series, Series::Chi)
+        && let Some(value) = hyperbolic_ei_tail(z, bits, run, false)?
+    {
+        return Ok(value);
+    }
     // The negative axis takes the principal logarithm (+iπ), not the real
     // principal value of the exponential integral.
     let log = if is_real(z) && negative(&z.real)? {
@@ -254,6 +367,16 @@ fn fresnel(z: &Complex, bits: u64, run: &Run, series: Series) -> Result<Complex,
     check(&z.real)?;
     check(&z.imaginary)?;
     let w = bits + 24;
+    let primitive = if matches!(series, Series::FresnelSin) {
+        Primitive::FresnelSine
+    } else {
+        Primitive::FresnelCosine
+    };
+    if is_real(z)
+        && let Some(value) = real_tail(&z.real, bits, run, primitive)?
+    {
+        return Ok(value);
+    }
     // On t=u*z, sin/cos(πt²/2) is sin/cos(v*u²), v=πz²/2.
     // Integrating (v*u²)^k/k! over 0<=u<=1 divides the term by 2k+1.
     let half_pi = super::balls::scale(&super::constants::pi_ball(w, run)?, -1)?;
