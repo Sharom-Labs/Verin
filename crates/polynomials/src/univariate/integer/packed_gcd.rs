@@ -7,6 +7,7 @@ use verin_execution::Run;
 use verin_number_theory::{Modulus, remainder_u64};
 
 use super::IntegerPolynomial;
+use crate::univariate::GCD_TRANSFORM_PRIME;
 use crate::{ModularPolynomial, PolynomialError};
 
 pub(super) type Gcd = (IntegerPolynomial, IntegerPolynomial, IntegerPolynomial);
@@ -33,9 +34,43 @@ pub(super) fn try_gcd(
         return Ok(None);
     }
     run.check()?;
-    let modulus = Modulus::new(PRIME as u64).expect("nonzero prime");
     let leading_a = a.leading_coefficient();
     let leading_b = b.leading_coefficient();
+    let packed_limit = if long <= 50_000 { 1_000_000 } else { 260_000 };
+    let fits_packed = long.saturating_mul(bits) <= packed_limit;
+    // Keep vectorized Euclid for short images. At higher degrees, use
+    // half-GCD in a transform-friendly field. Its last row can also
+    // supply both cofactors; otherwise divide in the packed integers.
+    if long > 16_000
+        && fits_packed
+        && remainder_u64(&leading_a, GCD_TRANSFORM_PRIME) != 0
+        && remainder_u64(&leading_b, GCD_TRANSFORM_PRIME) != 0
+    {
+        let modulus = Modulus::new(GCD_TRANSFORM_PRIME).expect("nonzero prime");
+        let aa = ModularPolynomial::from_integer_polynomial(a, modulus);
+        let bb = ModularPolynomial::from_integer_polynomial(b, modulus);
+        let (image, relation) = aa.gcd_with_relation(&bb, run)?;
+        if image.degree() == Some(0) {
+            return Ok(Some((
+                IntegerPolynomial::constant(Integer::ONE),
+                a.clone(),
+                b.clone(),
+            )));
+        }
+        let gamma = leading_a.gcd(&leading_b, run)?;
+        let g = image
+            .scale(remainder_u64(&gamma, GCD_TRANSFORM_PRIME))
+            .to_symmetric_integer_polynomial();
+        if let Some(relation) = relation
+            && let Some(result) = relate(a, b, &g, relation, height as usize, run)?
+        {
+            return Ok(Some(result));
+        }
+        if let Some(result) = packed_quotients(a, b, g, bits, height as usize, run)? {
+            return Ok(Some(result));
+        }
+    }
+    let modulus = Modulus::new(PRIME as u64).expect("nonzero prime");
     if remainder_u64(&leading_a, PRIME as u64) == 0 || remainder_u64(&leading_b, PRIME as u64) == 0
     {
         return Ok(None);
@@ -43,8 +78,7 @@ pub(super) fn try_gcd(
     // Within the packed bound, the fused small-prime image and wide exact
     // divisions are cheaper. Outside it, use half-GCD and certify the
     // reconstructed cofactors directly, without growing the packed slots.
-    let packed_limit = if long <= 50_000 { 1_000_000 } else { 260_000 };
-    if long.saturating_mul(bits) > packed_limit {
+    if !fits_packed {
         return reconstruct_with_cofactors(a, b, modulus, run);
     }
     let make_image = |p: &IntegerPolynomial| {
@@ -79,14 +113,26 @@ pub(super) fn try_gcd(
                 })
             })
             .collect(),
-    )
-    .primitive_part(run)?;
+    );
+    packed_quotients(a, b, g, bits, height as usize, run)
+}
+
+fn packed_quotients(
+    a: &IntegerPolynomial,
+    b: &IntegerPolynomial,
+    g: IntegerPolynomial,
+    bits: usize,
+    height: usize,
+    run: &Run,
+) -> Result<Option<Gcd>, PolynomialError> {
+    let g = g.primitive_part(run)?;
     let g = if g.leading_coefficient().is_negative() {
         g.negate()
     } else {
         g
     };
     let g_bits = coefficient_bits(&g);
+    let long = a.coefficients().len().max(b.coefficients().len());
     let quotient_terms = long + 1 - g.coefficients().len();
     let count = g.coefficients().len().min(quotient_terms);
     let term_bits = usize::BITS as usize - count.leading_zeros() as usize;
@@ -98,7 +144,14 @@ pub(super) fn try_gcd(
     // of that degree that divides both must be the gcd by Gauss's lemma.
     let g_at_base = evaluate(&g, bits);
     let quotient = |input: &IntegerPolynomial, value: &Integer| -> Result<_, PolynomialError> {
-        let (q, rem) = value.divide_floor(&g_at_base, run)?;
+        // The packed divisor is positive. Dividing its magnitude keeps
+        // the wide divide-and-conquer path available for either sign.
+        let (q, rem) = if value.is_negative() {
+            let (q, rem) = value.negate().divide_floor_wide(&g_at_base, run)?;
+            (q.negate(), rem)
+        } else {
+            value.divide_floor_wide(&g_at_base, run)?
+        };
         if !rem.is_zero() {
             return Ok(None);
         }
@@ -109,14 +162,14 @@ pub(super) fn try_gcd(
         // with the constant term modulo the base.
         let count = g.coefficients().len().min(q.coefficients().len());
         let terms_bits = usize::BITS as usize - count.leading_zeros() as usize;
-        let width = (g_bits + coefficient_bits(&q) + terms_bits).max(height as usize) + 1;
+        let width = (g_bits + coefficient_bits(&q) + terms_bits).max(height) + 1;
         if width <= bits {
             return Ok(Some(q));
         }
         if width >= 64 {
             return Ok(None);
         }
-        if evaluate(&g, width).multiply(&evaluate(&q, width), run)? == evaluate(input, width) {
+        if evaluate(&g, width).multiply_wide(&evaluate(&q, width), run)? == evaluate(input, width) {
             Ok(Some(q))
         } else {
             Ok(None)
@@ -300,4 +353,57 @@ fn subtract_two_rows(a: &mut [u32], b: &[u32], low: u32, high: u32) {
         let x = (x & PRIME) + (x >> 13);
         *r = x.min(x.wrapping_sub(PRIME));
     }
+}
+/// Reconstruct and certify both cofactors directly from a modular
+/// syzygy: u*a + v*b = 0. Scaling v to the leading coefficient of a/g
+/// gives the left cofactor, and scaling -u gives the right cofactor.
+fn relate(
+    a: &IntegerPolynomial,
+    b: &IntegerPolynomial,
+    g: &IntegerPolynomial,
+    relation: [ModularPolynomial; 2],
+    height: usize,
+    run: &Run,
+) -> Result<Option<Gcd>, PolynomialError> {
+    let g = g.primitive_part(run)?;
+    let g = if g.leading_coefficient().is_negative() {
+        g.negate()
+    } else {
+        g
+    };
+    let [right, left] = relation;
+    let m = left.modulus();
+    let Some(inverse) = m.inverse(m.multiply(
+        remainder_u64(&g.leading_coefficient(), m.value()),
+        left.leading_coefficient(),
+    )) else {
+        return Ok(None);
+    };
+    let scale = m.multiply(inverse, remainder_u64(&a.leading_coefficient(), m.value()));
+    let left = left.scale(scale).to_symmetric_integer_polynomial();
+    let right = right
+        .scale(m.value() - scale)
+        .to_symmetric_integer_polynomial();
+    let terms = g
+        .coefficients()
+        .len()
+        .min(left.coefficients().len().max(right.coefficients().len()));
+    let terms_bits = usize::BITS as usize - terms.leading_zeros() as usize;
+    let width =
+        (coefficient_bits(&g) + coefficient_bits(&left).max(coefficient_bits(&right)) + terms_bits)
+            .max(height)
+            + 1;
+    if width >= 64 {
+        return Ok(None);
+    }
+    // The degree-preserving prime bounds the gcd degree. This width
+    // bounds each coefficient of the product minus the input strictly
+    // below the evaluation base, so these are exact divisibility checks.
+    let g_at = evaluate(&g, width);
+    if g_at.multiply_wide(&evaluate(&left, width), run)? != evaluate(a, width)
+        || g_at.multiply_wide(&evaluate(&right, width), run)? != evaluate(b, width)
+    {
+        return Ok(None);
+    }
+    Ok(Some((g, left, right)))
 }

@@ -398,6 +398,24 @@ fn weighted_linear_coordinate_preserves_content_and_multiplicities() {
 }
 
 #[test]
+#[ignore = "slow: factoring a dense product in a translated weighted coordinate"]
+fn translated_weighted_coordinates_keep_exact_factors_and_multiplicities() {
+    let order = MonomialOrder::Lexicographic;
+    let constant = |c| Polynomial::constant(3, order, integer(c));
+    // The shift by three is realizable using z but not using y alone.
+    let line = sparse(3, "3 + x - 2*y + 3*z");
+    let power = line.power(8, &run()).unwrap();
+    // In the translated coordinates these are cyclotomic and Eisenstein,
+    // respectively. Changing back preserves their irreducibility.
+    let left = power.add(&constant(1)).unwrap();
+    let right = power.add(&constant(2)).unwrap();
+    let input = product(&[&constant(-7), &left, &left, &right]);
+    let result = assert_factors(&input);
+    assert_eq!(result.content, integer(-7));
+    assert_eq!(result.factors, [(left, 2), (right, 1)]);
+}
+
+#[test]
 #[ignore = "slow: dense nonmonic multivariate factorization"]
 fn linear_leading_coefficient_that_is_a_unit_at_the_origin() {
     let a = sparse(4, "1 + y + z + w")

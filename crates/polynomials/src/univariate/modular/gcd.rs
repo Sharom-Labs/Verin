@@ -109,6 +109,20 @@ impl ModularPolynomial {
         Ok((gcd, left, right))
     }
 
+    /// Fast GCD and an optional relation from a degree-preserving prime image.
+    pub(crate) fn gcd_with_relation(
+        &self,
+        other: &Self,
+        run: &Run,
+    ) -> Result<(Self, Option<[Self; 2]>), PolynomialError> {
+        debug_assert_eq!(
+            self.modulus().value(),
+            crate::univariate::GCD_TRANSFORM_PRIME
+        );
+        self.check_modulus(other)?;
+        fast::gcd_with_relation(self, other, run)
+    }
+
     /// The monic gcd without cofactors.
     pub(crate) fn gcd_only(
         &self,

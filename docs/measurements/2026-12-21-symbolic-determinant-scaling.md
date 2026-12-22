@@ -44,3 +44,41 @@ compatible with a flat sum of products, but the depth increases to 13 by
 n=10. Its n=10 result has 23,713,186 leaves (`LeafCount`), versus
 41,731,201 for a flat sum of products with an explicit -1 on negative terms.
 This is not a like-for-like test of explicit expansion.
+## Emit ordered supports, not a sort of all matchings
+
+The baseline already streams perfect matchings for square-free unit products.
+Its traversal order does not always match the structural order of the factors:
+for example, the two-digit labels at n=10 sort before some single-digit ones.
+The new traversal detects disjoint structural rank ranges by row or by column.
+It visits the ranges most-significant first, then the entries in rank order;
+permutation parity accounts for reordering rows, and transposing preserves the
+determinant. A table of viable transitions precomputes the combined entry and
+permutation signs and counts the terms in each sign group. This also works for
+sparse signed matrices and entries with multiple factors when the existing
+square-free, distinct-support proof applies. Interleaved ranges still use a
+comparison sort, and other coefficient domains keep their existing paths.
+
+The candidate (`5a767f0b`) used the same timed operation and release profile.
+
+| n | Expanded products | Candidate ms | Candidate M instr. |
+| --: | --: | --: | --: |
+| 7 | 5,040 | 1.530 | 8.027 |
+| 8 | 40,320 | 18.184 | 57.575 |
+| 9 | 362,880 | 172.944 | 474.046 |
+| 10 | 3,628,800 | 1973.974 | 4746.682 |
+
+At n=10 the candidate finished in 1.881 s and 2.067 s; the third run was
+`> 5 s (capped)`. As above, wall time and instructions
+use only completed runs. The candidate retires 18.8% fewer instructions and
+its elapsed-time median drops by 29.9%; it still takes longer than plain
+Mathematica `Det`. The local candidate instruction slope is 16.20 over 7–9
+and 17.81 over 7–10. The factorial term count itself fits slopes 16.99 and
+18.39 over those respective windows. Avoiding the sort makes the expansion
+cheaper, but cannot remove that output-size cost. A structural (unexpanded)
+result would be a different contract, not an optimization of the same output.
+
+In a separate allocation-instrumented run, n=10 returned all 3,628,800
+terms and incurred 3,629,427 allocations and 1.20 GB of peak live heap.
+This is a diagnostic run, not a timing comparison. At n=8 and n=9 the
+expanded output also matched an independent rational determinant after
+exact substitution.
