@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 
 use verin::*;
 
@@ -19,17 +19,14 @@ fn every_declared_operation_resolves_to_its_own_implementation() {
     let _test = verin_test_support::start();
     let registry = verin::registry();
     let declared = verin::declared_operations();
-    let mut ids = Vec::new();
-    for name in &declared {
+    let mut ids = HashSet::with_capacity(declared.len());
+    for name in declared {
         let id = registry
             .operation(name)
             .unwrap_or_else(|| panic!("`{name}` is declared but not implemented"));
-        assert_eq!(registry.operation_name(id), *name);
-        ids.push(id);
+        assert_eq!(registry.operation_name(id), name);
+        assert!(ids.insert(id), "`{name}` resolves to an already tested ID");
     }
-    ids.sort();
-    ids.dedup();
-    assert_eq!(ids.len(), declared.len());
 }
 
 #[test]
@@ -70,13 +67,14 @@ fn every_declared_operation_has_a_signature_for_bindings() {
 fn exactly_the_declared_cacheable_operations_are_cacheable() {
     let _test = verin_test_support::start();
     let registry = verin::registry();
-    let cacheable = verin::cacheable_operations();
-    assert!(cacheable.contains(&"simplify"));
+    let mut cacheable = verin::cacheable_operations();
+    cacheable.sort_unstable();
+    assert!(cacheable.binary_search(&"simplify").is_ok());
     for name in verin::declared_operations() {
         let id = registry.operation(name).unwrap();
         assert_eq!(
             registry.is_cacheable(id),
-            cacheable.contains(&name),
+            cacheable.binary_search(&name).is_ok(),
             "{name}"
         );
     }

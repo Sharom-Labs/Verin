@@ -1,6 +1,6 @@
 //! Cancel directions along which the polynomial is constant. When all
 //! partial derivatives are constant multiples of the first, a unimodular
-//! triangular coordinate change reduces factoring to one variable.
+//! triangular coordinate change reduces polynomial operations to one variable.
 
 use verin_arithmetic::Integer;
 use verin_execution::Run;
@@ -335,6 +335,48 @@ impl Substitution {
 
 type Poly = MultivariateIntegerPolynomial;
 type Gcd = (Poly, Poly, Poly);
+
+/// Multiply the exact restrictions only after both inputs are proved to
+/// depend on the same coordinate. Lifting their product is exact because
+/// substitution is a ring homomorphism.
+pub(in crate::multivariate) fn try_multiply(
+    a: &Poly,
+    b: &Poly,
+    run: &Run,
+) -> Result<Option<Poly>, PolynomialError> {
+    const MIN_TERM_PRODUCTS: usize = 1 << 20;
+    if !(2..=16).contains(&a.variable_count())
+        || a.terms().len().saturating_mul(b.terms().len()) < MIN_TERM_PRODUCTS
+    {
+        return Ok(None);
+    }
+    let da = a.terms()[0].0.exponents()[0] as usize;
+    let db = b.terms()[0].0.exponents()[0] as usize;
+    if !(2..=256).contains(&da) || !(2..=256).contains(&db) {
+        return Ok(None);
+    }
+    let degree = da + db;
+    // Do not build a dense lift when the ambient box could be very wide.
+    let mut terms = 1;
+    for i in 1..=a.variable_count() {
+        terms = terms * (degree + i) / i;
+        if terms > 1 << 17 {
+            return Ok(None);
+        }
+    }
+    let Some((weights, left)) = project(a, run)? else {
+        return Ok(None);
+    };
+    let Some((other_weights, right)) = project(b, run)? else {
+        return Ok(None);
+    };
+    if weights != other_weights {
+        return Ok(None);
+    }
+    let product = left.multiply(&right, run)?;
+    let substitution = Substitution::new(&weights, degree, a.order(), run)?;
+    Ok(Some(substitution.expand(&product, run)?))
+}
 
 /// GCD and exact cofactors in a common integral linear coordinate. The
 /// triangular coordinate change is an automorphism over the integers;

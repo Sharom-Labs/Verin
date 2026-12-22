@@ -403,6 +403,39 @@ fn large_products_are_identical_on_any_number_of_threads() {
 }
 
 #[test]
+#[ignore = "slow: exact products of large signed multivariate polynomials"]
+fn dense_products_in_a_shared_coordinate_keep_all_coefficients() {
+    let run = run_on(1);
+    let order = LEX;
+    let linear = |n| linear_power([1, 1, -2, 3], n);
+    let constant = |c| MultivariateIntegerPolynomial::constant(3, order, integer(c));
+    let signed = |n, c| linear(n).multiply(&constant(c), &run).unwrap();
+    let a = linear(18)
+        .add(&signed(17, -2))
+        .unwrap()
+        .add(&constant(3))
+        .unwrap();
+    let b = linear(16)
+        .add(&signed(15, 2))
+        .unwrap()
+        .add(&constant(-4))
+        .unwrap();
+    // The two degree-33 terms cancel. Build the expected expansion by
+    // applying the linear term repeatedly, not by multiplying a and b.
+    let expected = [(34, 1), (32, -4), (18, -4), (17, 8), (16, 3), (15, 6)]
+        .into_iter()
+        .fold(constant(-12), |p, (n, c)| p.add(&signed(n, c)).unwrap());
+    assert_eq!(a.multiply(&b, &run).unwrap(), expected);
+    // A lower-degree term breaks the shared coordinate while leaving the
+    // leading terms and the candidate coordinate unchanged.
+    let y = MultivariateIntegerPolynomial::new(3, order, vec![term(&[0, 1, 0], 1)]).unwrap();
+    assert_eq!(
+        a.add(&y).unwrap().multiply(&b, &run).unwrap(),
+        expected.add(&y.multiply(&b, &run).unwrap()).unwrap(),
+    );
+}
+
+#[test]
 fn powers_match_multiplication_with_and_without_exponent_collisions() {
     let _test = verin_test_support::start();
     let run = run();

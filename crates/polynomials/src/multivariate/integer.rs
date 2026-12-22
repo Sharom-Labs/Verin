@@ -187,12 +187,17 @@ impl MultivariateIntegerPolynomial {
         if let [(monomial, coefficient)] = self.terms.as_slice() {
             return other.multiply_by_term(monomial, coefficient, run);
         }
-        if self.order == MonomialOrder::Lexicographic
-            && let Some(packing) =
+        if self.order == MonomialOrder::Lexicographic {
+            if let Some(product) = super::factor::linear_projection::try_multiply(self, other, run)?
+            {
+                return Ok(product);
+            }
+            if let Some(packing) =
                 Packing::for_product(&self.terms, &other.terms, self.variable_count)
-        {
-            let terms = multiply_packed(&self.terms, &other.terms, &packing, run)?;
-            return Ok(self.with_terms(terms));
+            {
+                let terms = multiply_packed(&self.terms, &other.terms, &packing, run)?;
+                return Ok(self.with_terms(terms));
+            }
         }
         let mut products = Vec::with_capacity(self.terms.len() * other.terms.len());
         let mut since_check = 0;
