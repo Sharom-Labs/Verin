@@ -78,6 +78,18 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
             logarithmic_integral,
             Some(|c| integrals::zero(c, "Verin.Rules.logarithmicIntegralZero"))
         ),
+        "elliptic_integral_first_kind" => entry!(
+            elliptic_integral_first_kind,
+            Some(crate::elliptic_notation::construct)
+        ),
+        "elliptic_integral_second_kind" => entry!(
+            elliptic_integral_second_kind,
+            Some(crate::elliptic_notation::construct)
+        ),
+        "elliptic_integral_third_kind" => entry!(
+            elliptic_integral_third_kind,
+            Some(crate::elliptic_notation::construct_third)
+        ),
         "polylog" => entry!(polylog, None),
         "zeta_function" => entry!(zeta_function, Some(crate::zeta_notation::construct)),
         "sine_integral" => entire!(

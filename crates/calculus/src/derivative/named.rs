@@ -32,6 +32,9 @@ pub(crate) enum Named {
     HyperbolicCosineIntegral,
     FresnelSine,
     FresnelCosine,
+    EllipticFirst,
+    EllipticSecond,
+    EllipticThird,
     Polylog,
     ZetaFunction,
 }
@@ -70,6 +73,9 @@ const NAMES: &[(&str, Named)] = &[
     ),
     ("fresnel_sine", Named::FresnelSine),
     ("fresnel_cosine", Named::FresnelCosine),
+    ("elliptic_integral_first_kind", Named::EllipticFirst),
+    ("elliptic_integral_second_kind", Named::EllipticSecond),
+    ("elliptic_integral_third_kind", Named::EllipticThird),
     ("polylog", Named::Polylog),
     ("zeta_function", Named::ZetaFunction),
 ];

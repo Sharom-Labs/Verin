@@ -31,6 +31,12 @@ CHECK_C_SYMBOL(verin_gamma_lower);
 CHECK_C_SYMBOL(verin_gamma_lower_options_init);
 CHECK_C_SYMBOL(verin_gamma_upper);
 CHECK_C_SYMBOL(verin_gamma_upper_options_init);
+CHECK_C_SYMBOL(verin_elliptic_integral_first_kind);
+CHECK_C_SYMBOL(verin_elliptic_integral_first_kind_options_init);
+CHECK_C_SYMBOL(verin_elliptic_integral_third_kind);
+CHECK_C_SYMBOL(verin_elliptic_integral_third_kind_options_init);
+CHECK_C_SYMBOL(verin_elliptic_integral_second_kind);
+CHECK_C_SYMBOL(verin_elliptic_integral_second_kind_options_init);
 CHECK_C_SYMBOL(verin_polylog);
 CHECK_C_SYMBOL(verin_polylog_options_init);
 CHECK_C_SYMBOL(verin_zeta_function);
@@ -98,6 +104,27 @@ CHECK_C_SYMBOL(verin_zeta_function_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_gamma_upper(ctx, parse(ctx, "1/2"), parse(ctx, "1/2"), NULL, &result), "verin_gamma_upper");
+}
+{
+    verin_elliptic_integral_first_kind_options options;
+    verin_elliptic_integral_first_kind_options_init(&options);
+    options.parameter = parse(ctx, "1/4");
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_elliptic_integral_first_kind(ctx, &options, &result), "verin_elliptic_integral_first_kind");
+}
+{
+    verin_elliptic_integral_third_kind_options options;
+    verin_elliptic_integral_third_kind_options_init(&options);
+    options.parameter = parse(ctx, "1/4");
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_elliptic_integral_third_kind(ctx, parse(ctx, "1/2"), &options, &result), "verin_elliptic_integral_third_kind");
+}
+{
+    verin_elliptic_integral_second_kind_options options;
+    verin_elliptic_integral_second_kind_options_init(&options);
+    options.parameter = parse(ctx, "1/4");
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_elliptic_integral_second_kind(ctx, &options, &result), "verin_elliptic_integral_second_kind");
 }
 {
     verin_expression result = VERIN_NO_EXPRESSION;

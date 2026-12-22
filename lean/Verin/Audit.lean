@@ -42,6 +42,8 @@ import all Verin.Rules.CutDerivatives
 import all Verin.Rules.Derivatives
 import all Verin.Rules.Domains
 import all Verin.Rules.Elementary
+import all Verin.Rules.EllipticCentral
+import all Verin.Rules.EllipticCompleteSeries
 import all Verin.Rules.ErrorFunctions
 import all Verin.Rules.ExponentialIntegrals
 import all Verin.Rules.Facts

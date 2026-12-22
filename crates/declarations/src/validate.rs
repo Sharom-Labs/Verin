@@ -75,7 +75,9 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
         }
         if parameter.default.is_some() {
             seen_option = true;
-        } else if seen_option {
+        } else if seen_option && !parameter.keyword_only {
+            // Python allows a required keyword after an optional parameter.
+            // It does not allow a later required positional parameter.
             report(format!(
                 "required parameter `{}` comes after an option",
                 parameter.name

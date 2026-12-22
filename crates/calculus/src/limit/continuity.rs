@@ -164,6 +164,9 @@ impl Walk<'_, '_> {
                     | Named::LogarithmicIntegral
                     | Named::CosineIntegral
                     | Named::HyperbolicCosineIntegral
+                    | Named::EllipticFirst
+                    | Named::EllipticSecond
+                    | Named::EllipticThird
                     | Named::Polylog
                     | Named::ZetaFunction => Ok(false),
                 }

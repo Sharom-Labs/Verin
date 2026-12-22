@@ -196,6 +196,9 @@ impl Walk<'_> {
                 arguments[1],
                 found,
             ),
+            Some(named @ (Named::EllipticFirst | Named::EllipticSecond | Named::EllipticThird)) => {
+                super::elliptic::value_conditions(ctx, named, arguments, found)
+            }
             Some(named @ (Named::Polylog | Named::ZetaFunction)) => {
                 super::zeta_polylog::conditions(ctx, named, arguments, found)
             }

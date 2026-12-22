@@ -42,6 +42,7 @@ mod names;
 #[rustfmt::skip]
 #[path = "generated/notation.rs"]
 mod notation;
+mod elliptic_notation;
 mod parity;
 mod reciprocal;
 mod special_metadata;

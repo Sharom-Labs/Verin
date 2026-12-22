@@ -240,3 +240,38 @@ ratio of absolute terms uniformly beyond a chosen index. The exact orders
 zero and one also have elementary enclosures off the cut; at the endpoint
 one use the zeta enclosure. Both evaluators decline when they cannot prove
 branch membership and enclose the requested precision within their limits.
+
+## Elliptic integrals: parameter, amplitude and principal branches
+
+A call takes exactly one of `parameter=m` or `modulus=k`; the latter
+constructs the parameter $m=k^2$. With no amplitude, the first/second
+kind uses the integral to $\pi/2$. With an amplitude it uses the incomplete
+integral, normalized to zero at zero. No bare argument is interpreted as
+a parameter. At the real endpoint $m=1$, the complete first kind diverges
+and the complete second kind is one.
+
+On the central strip $|\Re\phi|<\pi/2$, the principal incomplete functions
+are defined using the straight path to $w=\sin\phi$ with integrands
+$(1-mw^2)^{\mp 1/2}(1-w^2)^{-1/2}$ (first kind, then second). The base
+$1-m\sin^2\phi$ must be off the nonpositive-real slit. The complex roots
+are principal; canceling the second root against $\cos\phi$ is valid on
+this strip, not on all amplitudes. On the real no-cut domain these are the
+usual oriented integrals from zero to $\phi$ of
+$(1-m\sin^2\theta)^{\mp 1/2}$. Certified enclosures restrict the
+binomial-series paths to boxes strictly inside their convergence disks;
+an unsupported box is not assigned a value.
+For complete real values with $m\le -1$, reversing the sine moment factors
+out $1-m$ and evaluates at $m/(m-1)$. The complete parameter derivative
+rules use the disk $|m|<1$; the quotient formulas have removable values
+$\pi/8$ and $-\pi/8$ at zero. The incomplete rules differentiate the
+amplitude at fixed parameter on the central strip.
+
+For the third kind the required `characteristic=n` adds the factor
+$(1-nw^2)^{-1}$ to the first-kind integrand. The incomplete branch also
+requires $1-n\sin^2\phi$ off the nonpositive-real slit: otherwise the
+straight path meets a pole. For the complete branch the corresponding
+characteristic cut is $n\in[1,\infty)$, distinct from the parameter cut.
+The fixed-characteristic, fixed-parameter amplitude derivative is the
+reciprocal of $(1-n\sin^2\phi)\sqrt{1-m\sin^2\phi}$. The enclosure
+majorant includes the geometric series of this extra factor, and the
+complete evaluator rejects the singular endpoint $n=1$.

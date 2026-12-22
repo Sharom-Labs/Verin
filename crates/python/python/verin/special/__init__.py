@@ -179,6 +179,43 @@ def gamma_upper(x: _ExactOperand, *, s: _ExactOperand, budget: timedelta | dict[
     return _verin.call("gamma_upper", x, s, budget=budget)
 
 
+def elliptic_integral_first_kind(phi: _ExactOperand | None = None, *, parameter: _ExactOperand | None = None, modulus: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The complete or incomplete elliptic integral of the first kind.
+
+    Args:
+        phi: The amplitude, or omit it for the complete integral.
+        parameter: The parameter m. Supply exactly one of parameter and modulus.
+        modulus: The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("elliptic_integral_first_kind", phi, parameter, modulus, budget=budget)
+
+
+def elliptic_integral_third_kind(phi: _ExactOperand | None = None, *, characteristic: _ExactOperand, parameter: _ExactOperand | None = None, modulus: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The complete or incomplete Legendre elliptic integral of the third kind.
+
+    Args:
+        phi: The amplitude, or omit it for the complete integral.
+        characteristic: The characteristic n of the third-kind integral.
+        parameter: The parameter m. Supply exactly one of parameter and modulus.
+        modulus: The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("elliptic_integral_third_kind", phi, characteristic, parameter, modulus, budget=budget)
+
+
+def elliptic_integral_second_kind(phi: _ExactOperand | None = None, *, parameter: _ExactOperand | None = None, modulus: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The complete or incomplete elliptic integral of the second kind.
+
+    Args:
+        phi: The amplitude, or omit it for the complete integral.
+        parameter: The parameter m. Supply exactly one of parameter and modulus.
+        modulus: The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("elliptic_integral_second_kind", phi, parameter, modulus, budget=budget)
+
+
 def polylog(z: _ExactOperand, *, order: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
     """The polylogarithm of the required order, on the principal branch.
 
@@ -200,4 +237,4 @@ def zeta_function(s: _ExactOperand, *, a: _ExactOperand | None = None, budget: t
     """
     return _verin.call("zeta_function", s, a, budget=budget)
 
-__all__ = ["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "polylog", "zeta_function"]
+__all__ = ["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polylog", "zeta_function"]

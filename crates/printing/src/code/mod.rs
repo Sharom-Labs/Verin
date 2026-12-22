@@ -514,6 +514,41 @@ impl<'w> Printer<'_, 'w> {
                     self.out.push(')');
                     return Ok(());
                 }
+                if let [operands @ .., m] = arguments
+                    && descriptor.decorations.is_empty()
+                    && matches!(
+                        descriptor.name.as_str(),
+                        "elliptic_integral_first_kind"
+                            | "elliptic_integral_second_kind"
+                            | "elliptic_integral_third_kind"
+                    )
+                {
+                    self.out.push_str("special.");
+                    self.out.push_str(&descriptor.name);
+                    self.out.push('(');
+                    let (amplitude, characteristic) =
+                        if descriptor.name == "elliptic_integral_third_kind" {
+                            let [amplitude @ .., n] = operands else {
+                                unreachable!("third-kind integral takes a characteristic")
+                            };
+                            (amplitude, Some(n))
+                        } else {
+                            (operands, None)
+                        };
+                    if let [phi] = amplitude {
+                        self.expression(*phi, level::OR)?;
+                        self.out.push_str(", ");
+                    }
+                    if let Some(n) = characteristic {
+                        self.out.push_str("characteristic=");
+                        self.expression(*n, level::OR)?;
+                        self.out.push_str(", ");
+                    }
+                    self.out.push_str("parameter=");
+                    self.expression(*m, level::OR)?;
+                    self.out.push(')');
+                    return Ok(());
+                }
                 if descriptor.name == "ImageSet"
                     && descriptor.decorations.is_empty()
                     && let [element, parameters @ ..] = arguments

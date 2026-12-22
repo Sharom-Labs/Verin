@@ -9,6 +9,7 @@ mod complex;
 
 mod constants;
 mod dyadic_series;
+mod elliptic;
 mod error_functions;
 mod euler_maclaurin;
 
@@ -58,6 +59,9 @@ use verin_kernel::{Ctx, Error, ErrorKind, Value};
 
 pub(crate) use complete_gamma::{gamma_function, log_gamma};
 use complex::Complex;
+pub(crate) use elliptic::{
+    elliptic_integral_first_kind, elliptic_integral_second_kind, elliptic_integral_third_kind,
+};
 
 pub(crate) use error_functions::{
     complementary_error_function, error_function, imaginary_error_function,

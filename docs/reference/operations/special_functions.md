@@ -215,6 +215,52 @@ The upper incomplete gamma function on its principal branch.
 | `x` | `expression` | Required | A real or complex scalar argument. |
 | `s` | `expression` | Required | The shape s of the incomplete gamma function. |
 
+## `elliptic_integral_first_kind`
+
+The complete or incomplete elliptic integral of the first kind.
+
+- Python: `special.elliptic_integral_first_kind(…)`
+- Rust: `ctx.elliptic_integral_first_kind(…)`
+- C: `verin_elliptic_integral_first_kind(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `phi` | `optional[expression]` | Absent | The amplitude, or omit it for the complete integral. |
+| `parameter` | `optional[expression]` | Absent | The parameter m. Supply exactly one of parameter and modulus. |
+| `modulus` | `optional[expression]` | Absent | The modulus k, using parameter k². Supply exactly one of parameter and modulus. |
+
+## `elliptic_integral_third_kind`
+
+The complete or incomplete Legendre elliptic integral of the third kind.
+
+- Python: `special.elliptic_integral_third_kind(…)`
+- Rust: `ctx.elliptic_integral_third_kind(…)`
+- C: `verin_elliptic_integral_third_kind(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `phi` | `optional[expression]` | Absent | The amplitude, or omit it for the complete integral. |
+| `characteristic` | `expression` | Required | The characteristic n of the third-kind integral. |
+| `parameter` | `optional[expression]` | Absent | The parameter m. Supply exactly one of parameter and modulus. |
+| `modulus` | `optional[expression]` | Absent | The modulus k, using parameter k². Supply exactly one of parameter and modulus. |
+
+## `elliptic_integral_second_kind`
+
+The complete or incomplete elliptic integral of the second kind.
+
+- Python: `special.elliptic_integral_second_kind(…)`
+- Rust: `ctx.elliptic_integral_second_kind(…)`
+- C: `verin_elliptic_integral_second_kind(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `phi` | `optional[expression]` | Absent | The amplitude, or omit it for the complete integral. |
+| `parameter` | `optional[expression]` | Absent | The parameter m. Supply exactly one of parameter and modulus. |
+| `modulus` | `optional[expression]` | Absent | The modulus k, using parameter k². Supply exactly one of parameter and modulus. |
+
 ## `polylog`
 
 The polylogarithm of the required order, on the principal branch.

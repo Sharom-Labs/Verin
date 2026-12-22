@@ -110,6 +110,7 @@ pub(super) fn option(op: &Operation) -> Option<(&'static str, Input)> {
         "series_expansion" => Some(("up_to", E("3"))),
         "image_set" => Some(("where", E("x != 0"))),
         "limit" => Some(("to", E("0"))),
+        name if name.starts_with("elliptic_integral_") => Some(("parameter", E("1/4"))),
         _ => None,
     }
 }
