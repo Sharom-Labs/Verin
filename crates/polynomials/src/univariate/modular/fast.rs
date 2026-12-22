@@ -18,7 +18,9 @@ pub(super) const GCD_CUTOFF: usize = 2048;
 pub(super) const QUOTIENT_CUTOFF: usize = 96;
 
 fn product(a: &Poly, b: &Poly, run: &Run) -> Result<Poly> {
-    if a.coefficients().len().min(b.coefficients().len()) < 24 {
+    if a.modulus().value() != crate::univariate::GCD_TRANSFORM_PRIME
+        && a.coefficients().len().min(b.coefficients().len()) < 24
+    {
         return a.multiply(b, run);
     }
     if let Some(coefficients) =
@@ -179,4 +181,45 @@ pub(super) fn gcd(a: &Poly, b: &Poly, run: &Run) -> Result<Poly> {
         (a, b) = (b, r);
     }
     a.make_monic()
+}
+/// On a wide degree-preserving image, reuse the last row when one
+/// half-GCD block reaches zero. That row is a scalar multiple of the
+/// input cofactors in reverse order, with opposite signs. If the block
+/// stops sooner, keep reducing from its resulting pair as usual.
+pub(super) fn gcd_with_relation(
+    left: &Poly,
+    right: &Poly,
+    run: &Run,
+) -> Result<(Poly, Option<[Poly; 2]>)> {
+    let swapped = left.degree() < right.degree();
+    let (a, b) = if swapped {
+        (right, left)
+    } else {
+        (left, right)
+    };
+    let Some(high) = a.degree() else {
+        return Ok((a.clone(), None));
+    };
+    let (a, b, initial) = if a.degree() == b.degree() {
+        let (q, r) = divide(a, b, run)?;
+        (b.clone(), r, Some(q))
+    } else {
+        (a.clone(), b.clone(), None)
+    };
+    if b.degree().is_none_or(|n| n < high.div_ceil(2)) {
+        return Ok((gcd(&a, &b, run)?, None));
+    }
+    let transform = half(&a, &b, run)?;
+    let (c, d) = transform.apply(&a, &b, run)?;
+    if !d.is_zero() {
+        return Ok((gcd(&c, &d, run)?, None));
+    }
+    let [u, v] = transform.0.into_iter().nth(1).expect("two rows");
+    let [u, v] = if let Some(q) = initial {
+        let u = u.subtract(&product(&v, &q, run)?)?;
+        [v, u]
+    } else {
+        [u, v]
+    };
+    Ok((c.make_monic()?, Some(if swapped { [v, u] } else { [u, v] })))
 }

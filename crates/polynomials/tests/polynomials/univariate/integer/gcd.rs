@@ -167,3 +167,49 @@ fn large_dense_products_return_exact_cofactors() {
     let g = common.multiply(&right, &run).unwrap();
     assert_eq!(f.gcd(&g, &run).unwrap(), (common, left, right));
 }
+
+#[test]
+#[ignore = "slow: GCD of wide dense products"]
+fn wide_dense_gcd_recovers_the_divisor_and_both_cofactors() {
+    let _test = verin_test_support::start();
+    let run = run();
+    let n = 8100;
+    let mut generator = Generator::new(320);
+    let common = generator
+        .small_polynomial_of_degree(n, 8)
+        .primitive_part(&run)
+        .unwrap();
+    let common = if common.leading_coefficient().is_negative() {
+        common.negate()
+    } else {
+        common
+    };
+    // Unit leading coefficients keep both degrees modulo 2. The right
+    // cofactor reduces to x^n and the left has constant term 1 there.
+    // Negate the left cofactor to exercise signed quotient recovery.
+    let monic = |mut coefficients: Vec<Integer>| {
+        coefficients.push(Integer::ONE);
+        IntegerPolynomial::new(coefficients)
+    };
+    let a = monic(
+        std::iter::once(Integer::ONE)
+            .chain((1..n).map(|_| Integer::from_i64(generator.below(15) as i64 - 7)))
+            .collect(),
+    )
+    .negate();
+    let b = monic(
+        (0..n)
+            .map(|_| Integer::from_i64(2 * (generator.below(9) as i64 - 4)))
+            .collect(),
+    );
+    let left = common.multiply(&a, &run).unwrap();
+    // The second pair is coprime over Q but has identical images modulo
+    // 65537. A modular factor is not evidence of exact divisibility.
+    for b in [b, a.add(&polynomial(&[65_537]))] {
+        let right = common.multiply(&b, &run).unwrap();
+        assert_eq!(
+            left.gcd(&right, &run).unwrap(),
+            (common.clone(), a.clone(), b)
+        );
+    }
+}
