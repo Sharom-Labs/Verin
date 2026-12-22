@@ -172,8 +172,13 @@ fn large_dense_products_return_exact_cofactors() {
 #[ignore = "slow: GCD of wide dense products"]
 fn wide_dense_gcd_recovers_the_divisor_and_both_cofactors() {
     let _test = verin_test_support::start();
+    for n in [16_400, 24_400] {
+        assert_wide_dense_gcd(n);
+    }
+}
+
+fn assert_wide_dense_gcd(n: usize) {
     let run = run();
-    let n = 8100;
     let mut generator = Generator::new(320);
     let common = generator
         .small_polynomial_of_degree(n, 8)
@@ -202,10 +207,11 @@ fn wide_dense_gcd_recovers_the_divisor_and_both_cofactors() {
             .map(|_| Integer::from_i64(2 * (generator.below(9) as i64 - 4)))
             .collect(),
     );
+    let shorter = monic(b.coefficients()[..n - 257].to_vec());
     let left = common.multiply(&a, &run).unwrap();
-    // The second pair is coprime over Q but has identical images modulo
+    // The last pair is coprime over Q but has identical images modulo
     // 65537. A modular factor is not evidence of exact divisibility.
-    for b in [b, a.add(&polynomial(&[65_537]))] {
+    for b in [b, shorter, a.add(&polynomial(&[65_537]))] {
         let right = common.multiply(&b, &run).unwrap();
         assert_eq!(
             left.gcd(&right, &run).unwrap(),
