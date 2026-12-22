@@ -738,3 +738,138 @@ Returns the Jordan matrix J in A·P = P·J.
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `decomposition` | `expression` | Required | The Jordan decomposition. |
+
+## `frame.world`
+
+The standard coordinate frame.
+
+- Python: `Frame.world`
+- Rust: `ctx.frame_world(…)`
+- C: `verin_frame_world(…)`
+- Result: `expression`
+
+## `vector`
+
+Constructs a vector in the given frame.
+
+- Python: `Vector(…)`
+- Rust: `ctx.vector(…)`
+- C: `verin_vector(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `components` | `list[expression]` | Required | The ordered scalar components. |
+| `frame` | `optional[expression]` | Absent | The frame; defaults to Frame.world. |
+
+## `point`
+
+Constructs a point in the given frame.
+
+- Python: `Point(…)`
+- Rust: `ctx.point(…)`
+- C: `verin_point(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `components` | `list[expression]` | Required | The ordered scalar components. |
+| `frame` | `optional[expression]` | Absent | The frame; defaults to Frame.world. |
+
+## `vector.components`
+
+Returns the vector's components in the given frame.
+
+- Python: `value.components(…)`
+- Rust: `ctx.vector_components(…)`
+- C: `verin_vector_components(…)`
+- Result: `list[expression]`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `vector` | `expression` | Required | A vector. |
+| `frame` | `optional[expression]` | Absent | The frame; defaults to Frame.world. |
+
+## `point.coordinates`
+
+Returns the point's coordinates in the given frame.
+
+- Python: `value.coordinates(…)`
+- Rust: `ctx.point_coordinates(…)`
+- C: `verin_point_coordinates(…)`
+- Result: `list[expression]`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `point` | `expression` | Required | A point. |
+| `frame` | `optional[expression]` | Absent | The frame; defaults to Frame.world. |
+
+## `vector.dimension`
+
+The number of components of the vector, possibly symbolic.
+
+- Python: `value.dimension`
+- Rust: `ctx.vector_dimension(…)`
+- C: `verin_vector_dimension(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `vector` | `expression` | Required | A vector. |
+
+## `vector.component`
+
+Returns a single component in the standard frame.
+
+- Python: `value[index]`
+- Rust: `ctx.vector_component(…)`
+- C: `verin_vector_component(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `vector` | `expression` | Required | A vector. |
+| `index` | `integer` | Required | A zero-based index in Frame.world. |
+
+## `vector.dot`
+
+Returns the bilinear dot product, without conjugation.
+
+- Python: `value.dot(…)`
+- Rust: `ctx.vector_dot(…)`
+- C: `verin_vector_dot(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `vector` | `expression` | Required | A vector. |
+| `other` | `expression` | Required | The second vector. |
+
+## `vector.cross`
+
+Returns the right-handed cross product of two 3D vectors.
+
+- Python: `value.cross(…)`
+- Rust: `ctx.vector_cross(…)`
+- C: `verin_vector_cross(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `vector` | `expression` | Required | A vector. |
+| `other` | `expression` | Required | The second vector. |
+
+## `vector.norm`
+
+Returns the Euclidean norm, or the specified p-norm in the given frame.
+
+- Python: `value.norm(…)`
+- Rust: `ctx.vector_norm(…)`
+- C: `verin_vector_norm(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `vector` | `expression` | Required | A vector. |
+| `p` | `optional[expression]` | Absent | The exponent, at least one, or infinity. Defaults to two. |
+| `frame` | `optional[expression]` | Absent | The frame; defaults to Frame.world. |

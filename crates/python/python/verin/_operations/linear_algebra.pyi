@@ -4,7 +4,7 @@ from typing import Literal, Protocol, overload
 from datetime import timedelta
 
 from verin._verin import _ExactOperand
-from verin import CholeskyDecomposition, Condition, EigenDecomposition, Eigenspace, Expression, HermiteDecomposition, HessenbergDecomposition, JordanDecomposition, LDLDecomposition, LUDecomposition, LazyExpression, MathSequence, Matrix, MatrixDecomposition, PolarDecomposition, QRDecomposition, RankDecomposition, RowReduction, SVDDecomposition, SchurDecomposition, SetExpression, SmithDecomposition, Subspace
+from verin import CholeskyDecomposition, Condition, EigenDecomposition, Eigenspace, Expression, Frame, HermiteDecomposition, HessenbergDecomposition, JordanDecomposition, LDLDecomposition, LUDecomposition, LazyExpression, MathSequence, Matrix, MatrixDecomposition, Point, PolarDecomposition, QRDecomposition, RankDecomposition, RowReduction, SVDDecomposition, SchurDecomposition, SetExpression, SmithDecomposition, Subspace, Vector
 from verin._predicates import _Unknown, _decision
 
 
@@ -172,6 +172,35 @@ class LinearAlgebraEigenDecompositionMethods:
 
 
 EIGENDECOMPOSITION_METHODS: tuple[type, ...] = (LinearAlgebraEigenDecompositionMethods,)
+
+
+class LinearAlgebraVectorMethods:
+    def __new__(cls, *components: Expression | int, frame: Frame | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Vector | Expression: ...
+    def components(self, frame: Frame | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression: ...
+    @property
+    def dimension(self) -> Expression: ...
+    def __getitem__(self, index: int, /) -> Expression: ...
+    def dot(self, other: Vector, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+    def cross(self, other: Vector, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Vector | Expression: ...
+    def norm(self, *, p: Expression | int | None = None, frame: Frame | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+
+
+VECTOR_METHODS: tuple[type, ...] = (LinearAlgebraVectorMethods,)
+
+
+class LinearAlgebraPointMethods:
+    def __new__(cls, *components: Expression | int, frame: Frame | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Point | Expression: ...
+    def coordinates(self, frame: Frame | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression: ...
+
+
+POINT_METHODS: tuple[type, ...] = (LinearAlgebraPointMethods,)
+
+
+class LinearAlgebraFrameMethods:
+    world: Frame
+
+
+FRAME_METHODS: tuple[type, ...] = (LinearAlgebraFrameMethods,)
 
 
 exp: _ExpCall

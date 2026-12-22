@@ -817,6 +817,154 @@ typedef struct verin_jordan_j_options {
 void verin_jordan_j_options_init(verin_jordan_j_options* options);
 verin_status verin_jordan_j(verin_context* ctx, verin_expression decomposition, const verin_jordan_j_options* options, verin_expression* result);
 
+/*
+ * frame.world: The standard coordinate frame.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_frame_world_options {
+    size_t size; /* sizeof(verin_frame_world_options), set by verin_frame_world_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_frame_world_options;
+void verin_frame_world_options_init(verin_frame_world_options* options);
+verin_status verin_frame_world(verin_context* ctx, const verin_frame_world_options* options, verin_expression* result);
+
+/*
+ * vector: Constructs a vector in the given frame.
+ *   components (list[expression]): The ordered scalar components.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_vector_options {
+    size_t size; /* sizeof(verin_vector_options), set by verin_vector_options_init */
+    verin_expression frame; /* The frame; defaults to Frame.world. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_vector_options;
+void verin_vector_options_init(verin_vector_options* options);
+verin_status verin_vector(verin_context* ctx, const verin_value* components, const verin_vector_options* options, verin_expression* result);
+
+/*
+ * point: Constructs a point in the given frame.
+ *   components (list[expression]): The ordered scalar components.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_point_options {
+    size_t size; /* sizeof(verin_point_options), set by verin_point_options_init */
+    verin_expression frame; /* The frame; defaults to Frame.world. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_point_options;
+void verin_point_options_init(verin_point_options* options);
+verin_status verin_point(verin_context* ctx, const verin_value* components, const verin_point_options* options, verin_expression* result);
+
+/*
+ * vector.components: Returns the vector's components in the given frame.
+ *   vector (expression): A vector.
+ * Result (list[expression]): a verin_value, freed with verin_value_free.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_vector_components_options {
+    size_t size; /* sizeof(verin_vector_components_options), set by verin_vector_components_options_init */
+    verin_expression frame; /* The frame; defaults to Frame.world. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_vector_components_options;
+void verin_vector_components_options_init(verin_vector_components_options* options);
+verin_status verin_vector_components(verin_context* ctx, verin_expression vector, const verin_vector_components_options* options, verin_value** result);
+
+/*
+ * point.coordinates: Returns the point's coordinates in the given frame.
+ *   point (expression): A point.
+ * Result (list[expression]): a verin_value, freed with verin_value_free.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_point_coordinates_options {
+    size_t size; /* sizeof(verin_point_coordinates_options), set by verin_point_coordinates_options_init */
+    verin_expression frame; /* The frame; defaults to Frame.world. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_point_coordinates_options;
+void verin_point_coordinates_options_init(verin_point_coordinates_options* options);
+verin_status verin_point_coordinates(verin_context* ctx, verin_expression point, const verin_point_coordinates_options* options, verin_value** result);
+
+/*
+ * vector.dimension: The number of components of the vector, possibly symbolic.
+ *   vector (expression): A vector.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_vector_dimension_options {
+    size_t size; /* sizeof(verin_vector_dimension_options), set by verin_vector_dimension_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_vector_dimension_options;
+void verin_vector_dimension_options_init(verin_vector_dimension_options* options);
+verin_status verin_vector_dimension(verin_context* ctx, verin_expression vector, const verin_vector_dimension_options* options, verin_expression* result);
+
+/*
+ * vector.component: Returns a single component in the standard frame.
+ *   vector (expression): A vector.
+ *   index (integer): A zero-based index in Frame.world.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_vector_component_options {
+    size_t size; /* sizeof(verin_vector_component_options), set by verin_vector_component_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_vector_component_options;
+void verin_vector_component_options_init(verin_vector_component_options* options);
+verin_status verin_vector_component(verin_context* ctx, verin_expression vector, int64_t index, const verin_vector_component_options* options, verin_expression* result);
+
+/*
+ * vector.dot: Returns the bilinear dot product, without conjugation.
+ *   vector (expression): A vector.
+ *   other (expression): The second vector.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_vector_dot_options {
+    size_t size; /* sizeof(verin_vector_dot_options), set by verin_vector_dot_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_vector_dot_options;
+void verin_vector_dot_options_init(verin_vector_dot_options* options);
+verin_status verin_vector_dot(verin_context* ctx, verin_expression vector, verin_expression other, const verin_vector_dot_options* options, verin_expression* result);
+
+/*
+ * vector.cross: Returns the right-handed cross product of two 3D vectors.
+ *   vector (expression): A vector.
+ *   other (expression): The second vector.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_vector_cross_options {
+    size_t size; /* sizeof(verin_vector_cross_options), set by verin_vector_cross_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_vector_cross_options;
+void verin_vector_cross_options_init(verin_vector_cross_options* options);
+verin_status verin_vector_cross(verin_context* ctx, verin_expression vector, verin_expression other, const verin_vector_cross_options* options, verin_expression* result);
+
+/*
+ * vector.norm: Returns the Euclidean norm, or the specified p-norm in the given frame.
+ *   vector (expression): A vector.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_vector_norm_options {
+    size_t size; /* sizeof(verin_vector_norm_options), set by verin_vector_norm_options_init */
+    verin_expression p; /* The exponent, at least one, or infinity. Defaults to two. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    verin_expression frame; /* The frame; defaults to Frame.world. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_vector_norm_options;
+void verin_vector_norm_options_init(verin_vector_norm_options* options);
+verin_status verin_vector_norm(verin_context* ctx, verin_expression vector, const verin_vector_norm_options* options, verin_expression* result);
+
 #ifdef __cplusplus
 }
 #endif

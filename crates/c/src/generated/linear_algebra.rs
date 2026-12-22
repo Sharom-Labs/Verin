@@ -402,6 +402,84 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         ],
         result: c"expression",
     },
+    OperationInfo {
+        name: c"frame.world",
+        parameters: &[
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"vector",
+        parameters: &[
+            ParameterInfo { name: c"components", kind: c"list[expression]", default: None },
+            ParameterInfo { name: c"frame", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"point",
+        parameters: &[
+            ParameterInfo { name: c"components", kind: c"list[expression]", default: None },
+            ParameterInfo { name: c"frame", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"vector.components",
+        parameters: &[
+            ParameterInfo { name: c"vector", kind: c"expression", default: None },
+            ParameterInfo { name: c"frame", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"list[expression]",
+    },
+    OperationInfo {
+        name: c"point.coordinates",
+        parameters: &[
+            ParameterInfo { name: c"point", kind: c"expression", default: None },
+            ParameterInfo { name: c"frame", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"list[expression]",
+    },
+    OperationInfo {
+        name: c"vector.dimension",
+        parameters: &[
+            ParameterInfo { name: c"vector", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"vector.component",
+        parameters: &[
+            ParameterInfo { name: c"vector", kind: c"expression", default: None },
+            ParameterInfo { name: c"index", kind: c"integer", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"vector.dot",
+        parameters: &[
+            ParameterInfo { name: c"vector", kind: c"expression", default: None },
+            ParameterInfo { name: c"other", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"vector.cross",
+        parameters: &[
+            ParameterInfo { name: c"vector", kind: c"expression", default: None },
+            ParameterInfo { name: c"other", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"vector.norm",
+        parameters: &[
+            ParameterInfo { name: c"vector", kind: c"expression", default: None },
+            ParameterInfo { name: c"p", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"frame", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
 ];
 
 /// Options for `exp`. Start from `verin_exp_options_init`.
@@ -4078,6 +4156,664 @@ pub unsafe extern "C" fn verin_jordan_j(
             let decomposition = Expr::from_bits(decomposition);
             let options = jordan_j_options(ctx, options)?;
             ctx.jordan_j(decomposition, options)
+        })
+    }
+}
+
+/// Options for `frame.world`. Start from `verin_frame_world_options_init`.
+#[repr(C)]
+pub struct verin_frame_world_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_frame_world_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_frame_world_options_init(options: *mut verin_frame_world_options) {
+    let defaults = verin_frame_world_options {
+        size: size_of::<verin_frame_world_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_frame_world_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_frame_world_options` of at least its `size` bytes.
+unsafe fn frame_world_options(ctx: &Ctx<'_>, options: *const verin_frame_world_options) -> Result<FrameWorldOptions, Error> {
+    let mut chosen = FrameWorldOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_frame_world_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The standard coordinate frame.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_frame_world(
+    ctx: *const Context,
+    options: *const verin_frame_world_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let options = frame_world_options(ctx, options)?;
+            ctx.frame_world(options)
+        })
+    }
+}
+
+/// Options for `vector`. Start from `verin_vector_options_init`.
+#[repr(C)]
+pub struct verin_vector_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The frame; defaults to Frame.world.
+    pub frame: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_vector_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_vector_options_init(options: *mut verin_vector_options) {
+    let defaults = verin_vector_options {
+        size: size_of::<verin_vector_options>(),
+        frame: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_vector_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_vector_options` of at least its `size` bytes.
+unsafe fn vector_options(ctx: &Ctx<'_>, options: *const verin_vector_options) -> Result<VectorOptions, Error> {
+    let mut chosen = VectorOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_vector_options, frame)) { chosen.frame = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_vector_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Constructs a vector in the given frame.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_vector(
+    ctx: *const Context,
+    components: *const Value,
+    options: *const verin_vector_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let components = required_from::<Vec<Expr>>(ctx, raw::object(components), "components")?;
+            let options = vector_options(ctx, options)?;
+            ctx.vector(&components, options)
+        })
+    }
+}
+
+/// Options for `point`. Start from `verin_point_options_init`.
+#[repr(C)]
+pub struct verin_point_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The frame; defaults to Frame.world.
+    pub frame: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_point_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_point_options_init(options: *mut verin_point_options) {
+    let defaults = verin_point_options {
+        size: size_of::<verin_point_options>(),
+        frame: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_point_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_point_options` of at least its `size` bytes.
+unsafe fn point_options(ctx: &Ctx<'_>, options: *const verin_point_options) -> Result<PointOptions, Error> {
+    let mut chosen = PointOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_point_options, frame)) { chosen.frame = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_point_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Constructs a point in the given frame.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_point(
+    ctx: *const Context,
+    components: *const Value,
+    options: *const verin_point_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let components = required_from::<Vec<Expr>>(ctx, raw::object(components), "components")?;
+            let options = point_options(ctx, options)?;
+            ctx.point(&components, options)
+        })
+    }
+}
+
+/// Options for `vector.components`. Start from `verin_vector_components_options_init`.
+#[repr(C)]
+pub struct verin_vector_components_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The frame; defaults to Frame.world.
+    pub frame: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_vector_components_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_vector_components_options_init(options: *mut verin_vector_components_options) {
+    let defaults = verin_vector_components_options {
+        size: size_of::<verin_vector_components_options>(),
+        frame: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_vector_components_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_vector_components_options` of at least its `size` bytes.
+unsafe fn vector_components_options(ctx: &Ctx<'_>, options: *const verin_vector_components_options) -> Result<VectorComponentsOptions, Error> {
+    let mut chosen = VectorComponentsOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_vector_components_options, frame)) { chosen.frame = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_vector_components_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the vector's components in the given frame.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_vector_components(
+    ctx: *const Context,
+    vector: u64,
+    options: *const verin_vector_components_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let vector = Expr::from_bits(vector);
+            let options = vector_components_options(ctx, options)?;
+            Ok(ctx.vector_components(vector, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `point.coordinates`. Start from `verin_point_coordinates_options_init`.
+#[repr(C)]
+pub struct verin_point_coordinates_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The frame; defaults to Frame.world.
+    pub frame: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_point_coordinates_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_point_coordinates_options_init(options: *mut verin_point_coordinates_options) {
+    let defaults = verin_point_coordinates_options {
+        size: size_of::<verin_point_coordinates_options>(),
+        frame: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_point_coordinates_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_point_coordinates_options` of at least its `size` bytes.
+unsafe fn point_coordinates_options(ctx: &Ctx<'_>, options: *const verin_point_coordinates_options) -> Result<PointCoordinatesOptions, Error> {
+    let mut chosen = PointCoordinatesOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_point_coordinates_options, frame)) { chosen.frame = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_point_coordinates_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the point's coordinates in the given frame.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_point_coordinates(
+    ctx: *const Context,
+    point: u64,
+    options: *const verin_point_coordinates_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let point = Expr::from_bits(point);
+            let options = point_coordinates_options(ctx, options)?;
+            Ok(ctx.point_coordinates(point, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `vector.dimension`. Start from `verin_vector_dimension_options_init`.
+#[repr(C)]
+pub struct verin_vector_dimension_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_vector_dimension_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_vector_dimension_options_init(options: *mut verin_vector_dimension_options) {
+    let defaults = verin_vector_dimension_options {
+        size: size_of::<verin_vector_dimension_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_vector_dimension_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_vector_dimension_options` of at least its `size` bytes.
+unsafe fn vector_dimension_options(ctx: &Ctx<'_>, options: *const verin_vector_dimension_options) -> Result<VectorDimensionOptions, Error> {
+    let mut chosen = VectorDimensionOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_vector_dimension_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The number of components of the vector, possibly symbolic.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_vector_dimension(
+    ctx: *const Context,
+    vector: u64,
+    options: *const verin_vector_dimension_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let vector = Expr::from_bits(vector);
+            let options = vector_dimension_options(ctx, options)?;
+            ctx.vector_dimension(vector, options)
+        })
+    }
+}
+
+/// Options for `vector.component`. Start from `verin_vector_component_options_init`.
+#[repr(C)]
+pub struct verin_vector_component_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_vector_component_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_vector_component_options_init(options: *mut verin_vector_component_options) {
+    let defaults = verin_vector_component_options {
+        size: size_of::<verin_vector_component_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_vector_component_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_vector_component_options` of at least its `size` bytes.
+unsafe fn vector_component_options(ctx: &Ctx<'_>, options: *const verin_vector_component_options) -> Result<VectorComponentOptions, Error> {
+    let mut chosen = VectorComponentOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_vector_component_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns a single component in the standard frame.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_vector_component(
+    ctx: *const Context,
+    vector: u64,
+    index: i64,
+    options: *const verin_vector_component_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let vector = Expr::from_bits(vector);
+            let index = Integer::from_i64(index);
+            let options = vector_component_options(ctx, options)?;
+            ctx.vector_component(vector, &index, options)
+        })
+    }
+}
+
+/// Options for `vector.dot`. Start from `verin_vector_dot_options_init`.
+#[repr(C)]
+pub struct verin_vector_dot_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_vector_dot_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_vector_dot_options_init(options: *mut verin_vector_dot_options) {
+    let defaults = verin_vector_dot_options {
+        size: size_of::<verin_vector_dot_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_vector_dot_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_vector_dot_options` of at least its `size` bytes.
+unsafe fn vector_dot_options(ctx: &Ctx<'_>, options: *const verin_vector_dot_options) -> Result<VectorDotOptions, Error> {
+    let mut chosen = VectorDotOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_vector_dot_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the bilinear dot product, without conjugation.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_vector_dot(
+    ctx: *const Context,
+    vector: u64,
+    other: u64,
+    options: *const verin_vector_dot_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let vector = Expr::from_bits(vector);
+            let other = Expr::from_bits(other);
+            let options = vector_dot_options(ctx, options)?;
+            ctx.vector_dot(vector, other, options)
+        })
+    }
+}
+
+/// Options for `vector.cross`. Start from `verin_vector_cross_options_init`.
+#[repr(C)]
+pub struct verin_vector_cross_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_vector_cross_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_vector_cross_options_init(options: *mut verin_vector_cross_options) {
+    let defaults = verin_vector_cross_options {
+        size: size_of::<verin_vector_cross_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_vector_cross_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_vector_cross_options` of at least its `size` bytes.
+unsafe fn vector_cross_options(ctx: &Ctx<'_>, options: *const verin_vector_cross_options) -> Result<VectorCrossOptions, Error> {
+    let mut chosen = VectorCrossOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_vector_cross_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the right-handed cross product of two 3D vectors.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_vector_cross(
+    ctx: *const Context,
+    vector: u64,
+    other: u64,
+    options: *const verin_vector_cross_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let vector = Expr::from_bits(vector);
+            let other = Expr::from_bits(other);
+            let options = vector_cross_options(ctx, options)?;
+            ctx.vector_cross(vector, other, options)
+        })
+    }
+}
+
+/// Options for `vector.norm`. Start from `verin_vector_norm_options_init`.
+#[repr(C)]
+pub struct verin_vector_norm_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The exponent, at least one, or infinity. Defaults to two.
+    pub p: u64,
+    /// The frame; defaults to Frame.world.
+    pub frame: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_vector_norm_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_vector_norm_options_init(options: *mut verin_vector_norm_options) {
+    let defaults = verin_vector_norm_options {
+        size: size_of::<verin_vector_norm_options>(),
+        p: 0,
+        frame: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_vector_norm_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_vector_norm_options` of at least its `size` bytes.
+unsafe fn vector_norm_options(ctx: &Ctx<'_>, options: *const verin_vector_norm_options) -> Result<VectorNormOptions, Error> {
+    let mut chosen = VectorNormOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_vector_norm_options, p)) { chosen.p = optional_expression(bits); }
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_vector_norm_options, frame)) { chosen.frame = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_vector_norm_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the Euclidean norm, or the specified p-norm in the given frame.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_vector_norm(
+    ctx: *const Context,
+    vector: u64,
+    options: *const verin_vector_norm_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let vector = Expr::from_bits(vector);
+            let options = vector_norm_options(ctx, options)?;
+            ctx.vector_norm(vector, options)
         })
     }
 }

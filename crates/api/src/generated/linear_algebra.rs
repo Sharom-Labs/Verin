@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Truth, Value};
 use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_integer, into_list, into_truth, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "eigenvalues", "eigenvectors", "is_diagonalizable", "decomposition", "sequence.prefix", "sequence.len", "minimum", "maximum", "contains", "decomposition.factor", "decomposition.solve", "eigenvalue", "algebraic_multiplicity", "basis", "dimension", "eigenvector_matrix", "diagonal_matrix", "matrix_cases", "matrix_condition", "matrix_generic", "matrix_when", "row_reduction.matrix", "row_reduction.pivot_columns", "jordan.p", "jordan.j"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "eigenvalues", "eigenvectors", "is_diagonalizable", "decomposition", "sequence.prefix", "sequence.len", "minimum", "maximum", "contains", "decomposition.factor", "decomposition.solve", "eigenvalue", "algebraic_multiplicity", "basis", "dimension", "eigenvector_matrix", "diagonal_matrix", "matrix_cases", "matrix_condition", "matrix_generic", "matrix_when", "row_reduction.matrix", "row_reduction.pivot_columns", "jordan.p", "jordan.j", "frame.world", "vector", "point", "vector.components", "point.coordinates", "vector.dimension", "vector.component", "vector.dot", "vector.cross", "vector.norm"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent"];
@@ -65,6 +65,16 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "row_reduction.pivot_columns", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "jordan.p", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "jordan.j", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "frame.world", parameters: &[], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "vector", parameters: &[crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "point", parameters: &[crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "vector.components", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "point.coordinates", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "vector.dimension", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "vector.component", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "vector.dot", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "vector.cross", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "vector.norm", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
 
 static EXP: OperationCache = OperationCache::new("exp");
@@ -168,6 +178,26 @@ static ROW_REDUCTION_PIVOT_COLUMNS: OperationCache = OperationCache::new("row_re
 static JORDAN_P: OperationCache = OperationCache::new("jordan.p");
 
 static JORDAN_J: OperationCache = OperationCache::new("jordan.j");
+
+static FRAME_WORLD: OperationCache = OperationCache::new("frame.world");
+
+static VECTOR: OperationCache = OperationCache::new("vector");
+
+static POINT: OperationCache = OperationCache::new("point");
+
+static VECTOR_COMPONENTS: OperationCache = OperationCache::new("vector.components");
+
+static POINT_COORDINATES: OperationCache = OperationCache::new("point.coordinates");
+
+static VECTOR_DIMENSION: OperationCache = OperationCache::new("vector.dimension");
+
+static VECTOR_COMPONENT: OperationCache = OperationCache::new("vector.component");
+
+static VECTOR_DOT: OperationCache = OperationCache::new("vector.dot");
+
+static VECTOR_CROSS: OperationCache = OperationCache::new("vector.cross");
+
+static VECTOR_NORM: OperationCache = OperationCache::new("vector.norm");
 
 /// Options for `exp`.
 #[derive(Clone, Debug, PartialEq)]
@@ -1212,6 +1242,174 @@ impl Default for JordanJOptions {
     }
 }
 
+/// Options for `frame.world`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FrameWorldOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for FrameWorldOptions {
+    fn default() -> FrameWorldOptions {
+        FrameWorldOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `vector`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VectorOptions {
+    /// The frame; defaults to Frame.world.
+    pub frame: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for VectorOptions {
+    fn default() -> VectorOptions {
+        VectorOptions {
+            frame: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `point`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PointOptions {
+    /// The frame; defaults to Frame.world.
+    pub frame: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for PointOptions {
+    fn default() -> PointOptions {
+        PointOptions {
+            frame: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `vector.components`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VectorComponentsOptions {
+    /// The frame; defaults to Frame.world.
+    pub frame: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for VectorComponentsOptions {
+    fn default() -> VectorComponentsOptions {
+        VectorComponentsOptions {
+            frame: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `point.coordinates`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PointCoordinatesOptions {
+    /// The frame; defaults to Frame.world.
+    pub frame: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for PointCoordinatesOptions {
+    fn default() -> PointCoordinatesOptions {
+        PointCoordinatesOptions {
+            frame: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `vector.dimension`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VectorDimensionOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for VectorDimensionOptions {
+    fn default() -> VectorDimensionOptions {
+        VectorDimensionOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `vector.component`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VectorComponentOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for VectorComponentOptions {
+    fn default() -> VectorComponentOptions {
+        VectorComponentOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `vector.dot`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VectorDotOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for VectorDotOptions {
+    fn default() -> VectorDotOptions {
+        VectorDotOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `vector.cross`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VectorCrossOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for VectorCrossOptions {
+    fn default() -> VectorCrossOptions {
+        VectorCrossOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `vector.norm`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VectorNormOptions {
+    /// The exponent, at least one, or infinity. Defaults to two.
+    pub p: Option<Expr>,
+    /// The frame; defaults to Frame.world.
+    pub frame: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for VectorNormOptions {
+    fn default() -> VectorNormOptions {
+        VectorNormOptions {
+            p: None,
+            frame: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
 /// Operations owned by `verin-linear-algebra`, as methods on [`Ctx`].
 pub trait LinearAlgebraOperations {
     /// Returns the exponential of a scalar or a square matrix.
@@ -1649,6 +1847,87 @@ pub trait LinearAlgebraOperations {
     /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
     /// No certificate: Spectral claim checking is not yet registered.
     fn jordan_j(&self, decomposition: Expr, options: JordanJOptions) -> Result<Expr, Error>;
+
+    /// The standard coordinate frame.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn frame_world(&self, options: FrameWorldOptions) -> Result<Expr, Error>;
+
+    /// Constructs a vector in the given frame.
+    ///
+    /// - `components`: The ordered scalar components.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn vector(&self, components: &[Expr], options: VectorOptions) -> Result<Expr, Error>;
+
+    /// Constructs a point in the given frame.
+    ///
+    /// - `components`: The ordered scalar components.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn point(&self, components: &[Expr], options: PointOptions) -> Result<Expr, Error>;
+
+    /// Returns the vector's components in the given frame.
+    ///
+    /// - `vector`: A vector.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn vector_components(&self, vector: Expr, options: VectorComponentsOptions) -> Result<Vec<Expr>, Error>;
+
+    /// Returns the point's coordinates in the given frame.
+    ///
+    /// - `point`: A point.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn point_coordinates(&self, point: Expr, options: PointCoordinatesOptions) -> Result<Vec<Expr>, Error>;
+
+    /// The number of components of the vector, possibly symbolic.
+    ///
+    /// - `vector`: A vector.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn vector_dimension(&self, vector: Expr, options: VectorDimensionOptions) -> Result<Expr, Error>;
+
+    /// Returns a single component in the standard frame.
+    ///
+    /// - `vector`: A vector.
+    /// - `index`: A zero-based index in Frame.world.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn vector_component(&self, vector: Expr, index: &Integer, options: VectorComponentOptions) -> Result<Expr, Error>;
+
+    /// Returns the bilinear dot product, without conjugation.
+    ///
+    /// - `vector`: A vector.
+    /// - `other`: The second vector.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn vector_dot(&self, vector: Expr, other: Expr, options: VectorDotOptions) -> Result<Expr, Error>;
+
+    /// Returns the right-handed cross product of two 3D vectors.
+    ///
+    /// - `vector`: A vector.
+    /// - `other`: The second vector.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn vector_cross(&self, vector: Expr, other: Expr, options: VectorCrossOptions) -> Result<Expr, Error>;
+
+    /// Returns the Euclidean norm, or the specified p-norm in the given frame.
+    ///
+    /// - `vector`: A vector.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn vector_norm(&self, vector: Expr, options: VectorNormOptions) -> Result<Expr, Error>;
 }
 
 macro_rules! methods { () => {
@@ -2014,6 +2293,92 @@ macro_rules! methods { () => {
         let JordanJOptions { budget } = options;
         let result = self.typed_call(&JORDAN_J, &[Value::Expr(decomposition)], budget, crate::CallResultKind::Expression)?;
         into_expression("jordan.j", result)
+    }
+
+    fn frame_world(&self, options: FrameWorldOptions) -> Result<Expr, Error> {
+        let FrameWorldOptions { budget } = options;
+        let result = self.typed_call(&FRAME_WORLD, &[
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("frame.world", result)
+    }
+
+    fn vector(&self, components: &[Expr], options: VectorOptions) -> Result<Expr, Error> {
+        let VectorOptions { frame, budget } = options;
+        let result = self.typed_call(&VECTOR, &[
+            Value::List(components.iter().map(|item| Value::Expr(*item)).collect()),
+            match frame { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("vector", result)
+    }
+
+    fn point(&self, components: &[Expr], options: PointOptions) -> Result<Expr, Error> {
+        let PointOptions { frame, budget } = options;
+        let result = self.typed_call(&POINT, &[
+            Value::List(components.iter().map(|item| Value::Expr(*item)).collect()),
+            match frame { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("point", result)
+    }
+
+    fn vector_components(&self, vector: Expr, options: VectorComponentsOptions) -> Result<Vec<Expr>, Error> {
+        let VectorComponentsOptions { frame, budget } = options;
+        let result = self.typed_call(&VECTOR_COMPONENTS, &[
+            Value::Expr(vector),
+            match frame { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Other)?;
+        into_list("vector.components", result)?.into_iter().map(|item| into_expression("vector.components", item)).collect()
+    }
+
+    fn point_coordinates(&self, point: Expr, options: PointCoordinatesOptions) -> Result<Vec<Expr>, Error> {
+        let PointCoordinatesOptions { frame, budget } = options;
+        let result = self.typed_call(&POINT_COORDINATES, &[
+            Value::Expr(point),
+            match frame { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Other)?;
+        into_list("point.coordinates", result)?.into_iter().map(|item| into_expression("point.coordinates", item)).collect()
+    }
+
+    fn vector_dimension(&self, vector: Expr, options: VectorDimensionOptions) -> Result<Expr, Error> {
+        let VectorDimensionOptions { budget } = options;
+        let result = self.typed_call(&VECTOR_DIMENSION, &[Value::Expr(vector)], budget, crate::CallResultKind::Expression)?;
+        into_expression("vector.dimension", result)
+    }
+
+    fn vector_component(&self, vector: Expr, index: &Integer, options: VectorComponentOptions) -> Result<Expr, Error> {
+        let VectorComponentOptions { budget } = options;
+        let result = self.typed_call(&VECTOR_COMPONENT, &[
+            Value::Expr(vector),
+            Value::Integer(index.clone()),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("vector.component", result)
+    }
+
+    fn vector_dot(&self, vector: Expr, other: Expr, options: VectorDotOptions) -> Result<Expr, Error> {
+        let VectorDotOptions { budget } = options;
+        let result = self.typed_call(&VECTOR_DOT, &[
+            Value::Expr(vector),
+            Value::Expr(other),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("vector.dot", result)
+    }
+
+    fn vector_cross(&self, vector: Expr, other: Expr, options: VectorCrossOptions) -> Result<Expr, Error> {
+        let VectorCrossOptions { budget } = options;
+        let result = self.typed_call(&VECTOR_CROSS, &[
+            Value::Expr(vector),
+            Value::Expr(other),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("vector.cross", result)
+    }
+
+    fn vector_norm(&self, vector: Expr, options: VectorNormOptions) -> Result<Expr, Error> {
+        let VectorNormOptions { p, frame, budget } = options;
+        let result = self.typed_call(&VECTOR_NORM, &[
+            Value::Expr(vector),
+            match p { Some(value) => Value::Expr(value), None => Value::Nothing },
+            match frame { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("vector.norm", result)
     }
 } }
 
