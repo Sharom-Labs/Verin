@@ -11,6 +11,7 @@ pub use numerical::{InversePower, NumericSum, numeric_sum, pending_sum};
 mod polynomial;
 mod powers;
 mod rational_folds;
+mod rational_interval;
 
 use verin_kernel::{
     BuiltinFunction as B, Construction, Ctx, Decorations, Error, ErrorKind, Expr, FactBits,
@@ -166,6 +167,14 @@ fn operation(ctx: &Ctx<'_>, args: &[Value], product: bool) -> Result<Value, Erro
     } = input(ctx, args)?;
     let domain = Domain::read(ctx, over, variables.len())?;
     let body = binder::abstract_body(ctx, source, &variables)?;
+    if !product
+        && !ctx.recording()
+        && matches!(domains.as_slice(), [None])
+        && let Domain::Range(start, end) = domain
+        && let Some(value) = rational_interval::sum(ctx, body, start, end)?
+    {
+        return Ok(Value::Expr(value));
+    }
     if let Some(value) = finite(ctx, body, &domains, domain, product)? {
         return Ok(Value::Expr(value));
     }
