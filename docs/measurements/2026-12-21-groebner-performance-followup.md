@@ -47,3 +47,57 @@ Mathematica's 9.70 and 7.98. Both engines peak at degree 14 within this
 window. These slopes summarize the measured rungs, not a power law;
 the higher candidate instruction slope reflects retiring fewer
 instructions on every rung, but with unequal gains.
+
+## Wide, non-shape lexicographic quotients
+
+A shape-position attempt builds the exact multiplication table for the
+last variable and its power columns. Failure to span the quotient does
+not invalidate those columns. On the wide exact route, keep the power
+columns and, when sparse enough, keep the multiplication table with one
+common denominator. The lexicographic traversal sees a surviving
+monomial's parent before the child. For multiplication by the last
+variable, apply the table to the already available parent coordinates
+instead of recursively expanding the graded rules for the child. A
+missing parent or an expensive table product leaves the ordinary exact
+reduction in place. Cached normal forms also keep their support so
+adding a column without rescaling visits only nonzero coordinates.
+
+The independent images used by FGLM, and its exact zero checks for a
+new basis relation, are unchanged. The table comes from the same exact
+source quotient: multiplying a cached parent image by the variable
+therefore gives the same coordinates as an independent reduction.
+
+Four interleaved calls per build compared `854b550b` to `8b876c1b`
+with the same five-second cap. The full primitive integer bases matched
+on every rung, including the unchanged-path controls below.
+
+| Cyclic lex size | Wall seconds, main → candidate | Retired instructions (M), main → candidate |
+| ---: | ---: | ---: |
+| 4 | 0.000264 → 0.000273 | 1.14 → 1.19 |
+| 5 | 0.00683 → 0.00685 | 27.7 → 25.2 |
+| 6 | 0.93714 → 0.14649 | 2,564 → 456 |
+
+At size 6, the stored Mathematica reference took 1.704 s and 7,444 M
+instructions. On sizes 4–6, wall and instruction slopes fell from
+19.96 and 18.85 to **15.47 and 14.63**, below the reference's
+17.44 and 17.17. Reusing just the power columns and the supported
+coordinates, without the multiplication table, retired 2,234 M
+instructions at size 6 and still had an instruction slope of 18.39.
+
+| Control and fit sizes | Anchor | Wall seconds, main → candidate / Mathematica | Wall slopes, main → candidate / Mathematica | Instruction slopes, main → candidate / Mathematica |
+| --- | ---: | ---: | ---: | ---: |
+| Cyclic graded, 4–6 | 6 | 0.085 → 0.081 / 0.139 | 15.02 → 14.99 / 14.94 | 14.44 → 14.34 / 15.38 |
+| Katsura graded, 5–7 | 7 | 1.510 → 1.471 / 1.979 | 12.11 → 12.20 / 12.33 | 12.53 → 12.51 / 13.13 |
+| Katsura lex, 4–6 | 6 | 0.422 → 0.431 / 1.182 | 11.28 → 11.19 / 11.33 | 11.42 → 11.34 / 11.51 |
+
+The graded cyclic elapsed slopes are effectively tied at this
+measurement resolution; the smallest rung is about 0.2 ms. Its
+instruction slope and its measured anchor both favor the candidate.
+The Katsura lex reference is from the
+[checked capped comparison](2026-12-21-lexicographic-order-conversion.md).
+
+An inline-coefficient prototype for exact graded certificates retired
+4.6% more instructions at Katsura 7 and was reverted. The size-8
+background prototype was **> 5 s (capped)**; the older control and
+Mathematica were already known to be beyond the cap and were not rerun.
+That rung is not used for a slope or a current wall-time comparison.
