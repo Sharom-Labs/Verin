@@ -19,6 +19,7 @@ pub enum Type {
     Matrix,
     /// An explicit geometric value, represented by `Value::Expr`.
     Vector,
+    Covector,
     Point,
     Frame,
     /// A solution set with coverage and cases, represented by `Value::Expr`.
@@ -138,6 +139,7 @@ impl Type {
             Type::Expression
                 | Type::Matrix
                 | Type::Vector
+                | Type::Covector
                 | Type::Point
                 | Type::Frame
                 | Type::Solution

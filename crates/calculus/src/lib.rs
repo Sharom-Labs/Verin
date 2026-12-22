@@ -15,6 +15,7 @@ mod jacobian;
 mod limit;
 mod matrices;
 mod series;
+mod vector_calculus;
 
 use verin_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
 
@@ -25,6 +26,10 @@ pub const OPERATIONS: &[&str] = &[
     "sum",
     "product",
     "jacobian",
+    "gradient",
+    "divergence",
+    "curl",
+    "laplacian",
     "series_expansion",
     "series_add",
     "series_multiply",
@@ -51,6 +56,7 @@ pub use limit::heads::{LIMIT, NO_LIMIT, ONE_SIDED_LIMITS, OSCILLATION_BOUNDS};
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.operation_with_structural_query("derivative", derivative::derivative_operation)?;
     builder.operation("jacobian", jacobian::jacobian_operation)?;
+    vector_calculus::register(builder)?;
     verin_discrete::register(builder)?;
     series::node::register(builder)?;
     series::reading::register(builder)?;

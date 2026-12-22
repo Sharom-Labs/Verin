@@ -91,6 +91,7 @@ fn _verin(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<classes::InfiniteValue>()?;
     module.add_class::<classes::Matrix>()?;
     module.add_class::<classes::Vector>()?;
+    module.add_class::<classes::Covector>()?;
     module.add_class::<classes::Point>()?;
     module.add_class::<classes::Frame>()?;
     module.add_class::<classes::PolynomialRing>()?;

@@ -41,6 +41,7 @@ pub fn argument(kind: Type) -> Argument {
         | Type::PatternMatch
         | Type::Matrix
         | Type::Vector
+        | Type::Covector
         | Type::Point
         | Type::Frame
         | Type::Solution
@@ -82,6 +83,7 @@ pub fn argument(kind: Type) -> Argument {
             | Type::PatternMatch
             | Type::Matrix
             | Type::Vector
+            | Type::Covector
             | Type::Point
             | Type::Frame
             | Type::Solution
@@ -157,6 +159,7 @@ pub fn output(kind: Type) -> Output {
         | Type::PatternMatch
         | Type::Matrix
         | Type::Vector
+        | Type::Covector
         | Type::Point
         | Type::Frame
         | Type::Solution
@@ -197,6 +200,7 @@ pub fn output(kind: Type) -> Output {
             | Type::PatternMatch
             | Type::Matrix
             | Type::Vector
+            | Type::Covector
             | Type::Point
             | Type::Frame
             | Type::Solution
@@ -249,6 +253,7 @@ pub fn spelling(kind: Type) -> String {
         | Type::PatternMatch
         | Type::Matrix
         | Type::Vector
+        | Type::Covector
         | Type::Point
         | Type::Frame
         | Type::Solution

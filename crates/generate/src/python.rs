@@ -341,6 +341,7 @@ fn class_name(kind: Type) -> &'static str {
         Type::Condition => "Condition",
         Type::Matrix => "Matrix",
         Type::Vector => "Vector",
+        Type::Covector => "Covector",
         Type::Point => "Point",
         Type::Frame => "Frame",
         Type::Solution => "Solution",
@@ -556,6 +557,7 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         | Type::NamedConstant
         | Type::Matrix
         | Type::Vector
+        | Type::Covector
         | Type::Point
         | Type::Frame
         | Type::Solution
@@ -988,6 +990,7 @@ fn hint(kind: Type) -> String {
         | Type::NamedConstant
         | Type::Matrix
         | Type::Vector
+        | Type::Covector
         | Type::Point
         | Type::Frame
         | Type::Solution

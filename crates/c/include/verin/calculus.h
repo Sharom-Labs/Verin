@@ -11,6 +11,66 @@ extern "C" {
 #endif
 
 /*
+ * gradient: Returns the covector of Cartesian partial derivatives of a scalar field.
+ *   expression (expression): The field to differentiate.
+ * Result (expression): an expression.
+ * No claim: Combines scalar partial derivatives in the standard frame.
+ * No certificate: There is no separate checker for the combined result.
+ */
+typedef struct verin_gradient_options {
+    size_t size; /* sizeof(verin_gradient_options), set by verin_gradient_options_init */
+    const verin_value* variables; /* The ordered Cartesian variables; required when a coordinate system cannot be inferred. Default: absent. NULL when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_gradient_options;
+void verin_gradient_options_init(verin_gradient_options* options);
+verin_status verin_gradient(verin_context* ctx, verin_expression expression, const verin_gradient_options* options, verin_expression* result);
+
+/*
+ * divergence: Returns the sum of diagonal Cartesian partial derivatives of a vector field.
+ *   expression (expression): The field to differentiate.
+ * Result (expression): an expression.
+ * No claim: Combines scalar partial derivatives in the standard frame.
+ * No certificate: There is no separate checker for the combined result.
+ */
+typedef struct verin_divergence_options {
+    size_t size; /* sizeof(verin_divergence_options), set by verin_divergence_options_init */
+    const verin_value* variables; /* The ordered Cartesian variables; required when a coordinate system cannot be inferred. Default: absent. NULL when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_divergence_options;
+void verin_divergence_options_init(verin_divergence_options* options);
+verin_status verin_divergence(verin_context* ctx, verin_expression expression, const verin_divergence_options* options, verin_expression* result);
+
+/*
+ * curl: Returns the Cartesian curl: a scalar in 2D or a vector in 3D.
+ *   expression (expression): The field to differentiate.
+ * Result (expression): an expression.
+ * No claim: Combines scalar partial derivatives in the standard frame.
+ * No certificate: There is no separate checker for the combined result.
+ */
+typedef struct verin_curl_options {
+    size_t size; /* sizeof(verin_curl_options), set by verin_curl_options_init */
+    const verin_value* variables; /* The ordered Cartesian variables; required when a coordinate system cannot be inferred. Default: absent. NULL when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_curl_options;
+void verin_curl_options_init(verin_curl_options* options);
+verin_status verin_curl(verin_context* ctx, verin_expression expression, const verin_curl_options* options, verin_expression* result);
+
+/*
+ * laplacian: Returns the Cartesian Laplacian of a scalar or vector field.
+ *   expression (expression): The field to differentiate.
+ * Result (expression): an expression.
+ * No claim: Combines scalar partial derivatives in the standard frame.
+ * No certificate: There is no separate checker for the combined result.
+ */
+typedef struct verin_laplacian_options {
+    size_t size; /* sizeof(verin_laplacian_options), set by verin_laplacian_options_init */
+    const verin_value* variables; /* The ordered Cartesian variables; required when a coordinate system cannot be inferred. Default: absent. NULL when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_laplacian_options;
+void verin_laplacian_options_init(verin_laplacian_options* options);
+verin_status verin_laplacian(verin_context* ctx, verin_expression expression, const verin_laplacian_options* options, verin_expression* result);
+
+/*
  * sum: Sums this expression over a countable set or inclusive integer range.
  *   expression (expression): The summand or factor.
  *   variables (expression_or_tuple): A bound symbol or tuple of bound symbols.

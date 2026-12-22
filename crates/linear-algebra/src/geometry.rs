@@ -14,13 +14,17 @@ use crate::operations::{expression, invalid};
 
 mod operations;
 
+const COVECTOR: &str = "Covector";
 const VECTOR: &str = "Vector";
 const POINT: &str = "Point";
 const WORLD: &str = "frame_world";
 const COMPONENT: &str = "vector_component";
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    static ROWS: [N; 26] = [
+    static ROWS: [N; 27] = [
+        N::head(COVECTOR, 0)
+            .with_variable_arity()
+            .with_metadata(geometric_value),
         N::head(POINT, 0)
             .with_variable_arity()
             .with_metadata(geometric_value),
@@ -174,11 +178,15 @@ fn geometry_kind(ctx: &Ctx<'_>, value: Expr) -> Result<Option<&'static str>, Err
     if head(ctx, value, POINT)? || point_domain {
         return Ok(Some(POINT));
     }
+    if head(ctx, value, COVECTOR)? {
+        return Ok(Some(COVECTOR));
+    }
     Ok(Some(VECTOR))
 }
 
 fn dimension(ctx: &Ctx<'_>, value: Expr, name: &str) -> Result<Expr, Error> {
-    if geometry_kind(ctx, value)? == Some(name)
+    let kind = geometry_kind(ctx, value)?;
+    if (kind == Some(name) || (name == VECTOR && kind == Some(COVECTOR)))
         && let Some(shape) = &ctx.facts(value)?.domain.shape
         && let [n] = shape.0.as_slice()
     {
@@ -192,7 +200,7 @@ fn explicit_entries<'w>(ctx: &Ctx<'w>, value: Expr) -> Result<Option<&'w [Expr]>
         function,
         arguments,
     } = ctx.view(value)?
-        && [VECTOR, POINT]
+        && [VECTOR, POINT, COVECTOR]
             .iter()
             .any(|name| Some(function) == ctx.registry().function(name))
     {
@@ -496,6 +504,7 @@ pub fn geometry_binary(
                 (Add, VECTOR, VECTOR) | (Subtract, VECTOR, VECTOR) | (Subtract, POINT, POINT) => {
                     VECTOR
                 }
+                (Add | Subtract, COVECTOR, COVECTOR) => COVECTOR,
                 (Add, POINT, VECTOR) | (Add, VECTOR, POINT) | (Subtract, POINT, VECTOR) => POINT,
                 _ => {
                     return Err(invalid(
@@ -517,8 +526,8 @@ pub fn geometry_binary(
                 .collect::<Result<Vec<_>, _>>()?;
             (head, terms, guards)
         }
-        (Multiply | Divide, Some((VECTOR, v, guards)), None)
-        | (Multiply, None, Some((VECTOR, v, guards))) => {
+        (Multiply | Divide, Some((kind @ (VECTOR | COVECTOR), v, guards)), None)
+        | (Multiply, None, Some((kind @ (VECTOR | COVECTOR), v, guards))) => {
             let scalar = if ctx.facts(a)?.domain.shape.is_none() {
                 a
             } else {
@@ -536,7 +545,7 @@ pub fn geometry_binary(
                 .iter()
                 .map(|&x| ctx.multiply(x, scalar))
                 .collect::<Result<Vec<_>, _>>()?;
-            (VECTOR, terms, guards)
+            (kind, terms, guards)
         }
         (Add | Subtract | Multiply | Divide | Power, _, _) => {
             return Err(invalid(
