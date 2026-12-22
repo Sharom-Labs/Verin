@@ -36,6 +36,7 @@ import verin as v
     ("Matrix", "is_diagonalizable", "call"),
     ("Matrix", "diagonalize", "call"),
     ("Matrix", "jordan_form", "call"),
+    ("Matrix", "decomposition", "call"),
     ("MathSequence", "math_sequence_prefix", "call"),
     ("MathSequence", "math_sequence_length", "call"),
     ("MathSequence", "minimum", "call"),
@@ -177,6 +178,10 @@ def test_call_diagonalize():
 
 def test_call_jordan_form():
     v.Expression.parse("matrix((2,0),(0,3))").jordan_form()
+
+
+def test_call_decomposition():
+    v.Expression.parse("matrix((2,0),(0,3))").decomposition("eigen")
 
 
 def test_call_math_sequence_prefix():

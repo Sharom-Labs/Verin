@@ -467,6 +467,21 @@ Returns the exact change of basis and Jordan form of a rational matrix.
 | `matrix` | `expression` | Required | A square exact rational matrix. |
 | `over` | `optional[expression]` | Absent | Use Complexes for all eigenvalues or Reals for the real ones. |
 
+## `decomposition`
+
+Returns the requested exact decomposition of a rational matrix.
+
+- Python: `value.decomposition(…)`
+- Rust: `ctx.decomposition(…)`
+- C: `verin_decomposition(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `matrix` | `expression` | Required | A square exact rational matrix. |
+| `kind` | `choice[eigen, jordan]` | Required | The decomposition kind. |
+| `over` | `optional[expression]` | Absent | Use Complexes for all eigenvalues or Reals for the real ones. |
+
 ## `math_sequence_prefix`
 
 Observes at most the requested number of terms of a mathematical sequence.

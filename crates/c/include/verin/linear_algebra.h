@@ -489,6 +489,25 @@ void verin_jordan_form_options_init(verin_jordan_form_options* options);
 verin_status verin_jordan_form(verin_context* ctx, verin_expression matrix, const verin_jordan_form_options* options, verin_expression* result);
 
 /*
+ * decomposition: Returns the requested exact decomposition of a rational matrix.
+ *   matrix (expression): A square exact rational matrix.
+ *   kind (choice[eigen, jordan]): The decomposition kind.
+ * Result (expression): an expression.
+ * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+ * No certificate: Spectral claim checking is not yet registered.
+ */
+typedef int32_t verin_decomposition_kind;
+#define VERIN_DECOMPOSITION_KIND_EIGEN 1
+#define VERIN_DECOMPOSITION_KIND_JORDAN 2
+typedef struct verin_decomposition_options {
+    size_t size; /* sizeof(verin_decomposition_options), set by verin_decomposition_options_init */
+    verin_expression over; /* Use Complexes for all eigenvalues or Reals for the real ones. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_decomposition_options;
+void verin_decomposition_options_init(verin_decomposition_options* options);
+verin_status verin_decomposition(verin_context* ctx, verin_expression matrix, verin_decomposition_kind kind, const verin_decomposition_options* options, verin_expression* result);
+
+/*
  * math_sequence_prefix: Observes at most the requested number of terms of a mathematical sequence.
  *   sequence (expression): The mathematical sequence.
  *   count (integer): The largest number of terms requested.

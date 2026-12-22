@@ -385,6 +385,19 @@ fn jordan_form_reaches_the_public_rust_api() {
 
 #[test]
 #[rustfmt::skip]
+fn decomposition_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.decomposition(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            DecompositionKind::Eigen,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn math_sequence_prefix_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.math_sequence_prefix(

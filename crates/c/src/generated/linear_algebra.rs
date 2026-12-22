@@ -253,6 +253,15 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
     OperationInfo {
+        name: c"decomposition",
+        parameters: &[
+            ParameterInfo { name: c"matrix", kind: c"expression", default: None },
+            ParameterInfo { name: c"kind", kind: c"choice[eigen, jordan]", default: None },
+            ParameterInfo { name: c"over", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"math_sequence_prefix",
         parameters: &[
             ParameterInfo { name: c"sequence", kind: c"expression", default: None },
@@ -2627,6 +2636,85 @@ pub unsafe extern "C" fn verin_jordan_form(
             let matrix = Expr::from_bits(matrix);
             let options = jordan_form_options(ctx, options)?;
             ctx.jordan_form(matrix, options)
+        })
+    }
+}
+
+/// Options for `decomposition`. Start from `verin_decomposition_options_init`.
+#[repr(C)]
+pub struct verin_decomposition_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// Use Complexes for all eigenvalues or Reals for the real ones.
+    pub over: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_decomposition_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_decomposition_options_init(options: *mut verin_decomposition_options) {
+    let defaults = verin_decomposition_options {
+        size: size_of::<verin_decomposition_options>(),
+        over: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_decomposition_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_decomposition_options` of at least its `size` bytes.
+unsafe fn decomposition_options(ctx: &Ctx<'_>, options: *const verin_decomposition_options) -> Result<DecompositionOptions, Error> {
+    let mut chosen = DecompositionOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_decomposition_options, over)) { chosen.over = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_decomposition_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// `verin_decomposition_kind` as a choice of `decomposition`'s `kind` (0: absent).
+fn decomposition_kind(number: i32, parameter: &str) -> Result<Option<DecompositionKind>, Error> {
+    match number {
+        0 => Ok(None),
+        1 => Ok(Some(DecompositionKind::Eigen)),
+        2 => Ok(Some(DecompositionKind::Jordan)),
+        other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_DECOMPOSITION_KIND_* constants"))),
+    }
+}
+
+/// Returns the requested exact decomposition of a rational matrix.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_decomposition(
+    ctx: *const Context,
+    matrix: u64,
+    kind: i32,
+    options: *const verin_decomposition_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let matrix = Expr::from_bits(matrix);
+            let kind = required(decomposition_kind(kind, "kind")?, "kind")?;
+            let options = decomposition_options(ctx, options)?;
+            ctx.decomposition(matrix, kind, options)
         })
     }
 }

@@ -14,7 +14,8 @@ from verin import _verin
 from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
-    from verin import Condition, EigenDecomposition, Eigenspace, Expression, JordanDecomposition, LazyExpression, MathSequence, Matrix, MatrixDecomposition, SetExpression, Truth
+    from verin import Condition, EigenDecomposition, Eigenspace, Expression, JordanDecomposition, LazyExpression, MathSequence, Matrix, MatrixDecomposition, SetExpression
+from verin._predicates import _Unknown, _decision
 
 
 class LinearAlgebraMethods:
@@ -327,13 +328,13 @@ class LinearAlgebraMatrixMethods:
         """
         return _verin.call("eigenvectors", self, budget=budget)
 
-    def is_diagonalizable(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Truth | Expression:
+    def is_diagonalizable(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> bool | _Unknown | Expression:
         """Decides whether an exact rational matrix has an eigenvector basis over the complex numbers.
 
         Args:
             budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("is_diagonalizable", self, budget=budget)
+        return _decision(_verin.call("is_diagonalizable", self, budget=budget))
 
     def diagonalize(self, *, over: SetExpression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> EigenDecomposition | Expression:
         """Returns the exact eigenvector and diagonal matrices of a diagonalizable rational matrix.
@@ -352,6 +353,16 @@ class LinearAlgebraMatrixMethods:
             budget: Time and/or process memory caps for this call.
         """
         return _verin.call("jordan_form", self, over, budget=budget)
+
+    def decomposition(self, kind: Literal["eigen", "jordan"], *, over: SetExpression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> MatrixDecomposition | Expression:
+        """Returns the requested exact decomposition of a rational matrix.
+
+        Args:
+            kind: The decomposition kind.
+            over: Use Complexes for all eigenvalues or Reals for the real ones.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("decomposition", self, kind, over, budget=budget)
 
 
 MATRIX_METHODS = (LinearAlgebraMatrixMethods,)

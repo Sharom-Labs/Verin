@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Truth, Value};
 use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_integer, into_list, into_truth, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "eigenvalues", "eigenvectors", "is_diagonalizable", "diagonalize", "jordan_form", "math_sequence_prefix", "math_sequence_length", "minimum", "maximum", "contains", "decomposition.solve", "eigenvalue", "algebraic_multiplicity", "basis", "dimension", "eigenvector_matrix", "diagonal_matrix", "jordan_p", "jordan_j"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "eigenvalues", "eigenvectors", "is_diagonalizable", "diagonalize", "jordan_form", "decomposition", "math_sequence_prefix", "math_sequence_length", "minimum", "maximum", "contains", "decomposition.solve", "eigenvalue", "algebraic_multiplicity", "basis", "dimension", "eigenvector_matrix", "diagonal_matrix", "jordan_p", "jordan_j"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent"];
@@ -45,6 +45,7 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "is_diagonalizable", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Truth },
     crate::OperationSignature { name: "diagonalize", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "jordan_form", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "decomposition", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Choice(&["eigen", "jordan"]), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "math_sequence_prefix", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "math_sequence_length", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "minimum", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Choice(&["value", "magnitude", "real_part", "imaginary_part"]))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -122,6 +123,8 @@ static IS_DIAGONALIZABLE: OperationCache = OperationCache::new("is_diagonalizabl
 static DIAGONALIZE: OperationCache = OperationCache::new("diagonalize");
 
 static JORDAN_FORM: OperationCache = OperationCache::new("jordan_form");
+
+static DECOMPOSITION: OperationCache = OperationCache::new("decomposition");
 
 static MATH_SEQUENCE_PREFIX: OperationCache = OperationCache::new("math_sequence_prefix");
 
@@ -698,6 +701,50 @@ impl Default for JordanFormOptions {
     }
 }
 
+/// The choices for `decomposition`'s `kind`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DecompositionKind {
+    Eigen,
+    Jordan,
+}
+
+impl DecompositionKind {
+    /// The exact name the engine receives.
+    pub fn name(self) -> &'static str {
+        match self {
+            DecompositionKind::Eigen => "eigen",
+            DecompositionKind::Jordan => "jordan",
+        }
+    }
+
+    /// The choice with this exact name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "eigen" => Some(DecompositionKind::Eigen),
+            "jordan" => Some(DecompositionKind::Jordan),
+            _ => None,
+        }
+    }
+}
+
+/// Options for `decomposition`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DecompositionOptions {
+    /// Use Complexes for all eigenvalues or Reals for the real ones.
+    pub over: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for DecompositionOptions {
+    fn default() -> DecompositionOptions {
+        DecompositionOptions {
+            over: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
 /// Options for `math_sequence_prefix`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MathSequencePrefixOptions {
@@ -1250,6 +1297,15 @@ pub trait LinearAlgebraOperations {
     /// No certificate: Spectral claim checking is not yet registered.
     fn jordan_form(&self, matrix: Expr, options: JordanFormOptions) -> Result<Expr, Error>;
 
+    /// Returns the requested exact decomposition of a rational matrix.
+    ///
+    /// - `matrix`: A square exact rational matrix.
+    /// - `kind`: The decomposition kind.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn decomposition(&self, matrix: Expr, kind: DecompositionKind, options: DecompositionOptions) -> Result<Expr, Error>;
+
     /// Observes at most the requested number of terms of a mathematical sequence.
     ///
     /// - `sequence`: The mathematical sequence.
@@ -1587,6 +1643,16 @@ macro_rules! methods { () => {
             match over { Some(value) => Value::Expr(value), None => Value::Nothing },
         ], budget, crate::CallResultKind::Expression)?;
         into_expression("jordan_form", result)
+    }
+
+    fn decomposition(&self, matrix: Expr, kind: DecompositionKind, options: DecompositionOptions) -> Result<Expr, Error> {
+        let DecompositionOptions { over, budget } = options;
+        let result = self.typed_call(&DECOMPOSITION, &[
+            Value::Expr(matrix),
+            Value::Text(kind.name().to_owned()),
+            match over { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("decomposition", result)
     }
 
     fn math_sequence_prefix(&self, sequence: Expr, count: &Integer, options: MathSequencePrefixOptions) -> Result<Vec<Expr>, Error> {
