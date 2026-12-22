@@ -50,6 +50,7 @@ pub fn argument(kind: Type) -> Argument {
         | Type::Eigenspace
         | Type::EigenDecomposition
         | Type::JordanDecomposition
+        | Type::MatrixDecomposition
         | Type::Condition
         | Type::Operator
         | Type::Float
@@ -85,6 +86,7 @@ pub fn argument(kind: Type) -> Argument {
             | Type::Eigenspace
             | Type::EigenDecomposition
             | Type::JordanDecomposition
+            | Type::MatrixDecomposition
             | Type::Condition
             | Type::Operator
             | Type::Float
@@ -154,6 +156,7 @@ pub fn output(kind: Type) -> Output {
         | Type::Eigenspace
         | Type::EigenDecomposition
         | Type::JordanDecomposition
+        | Type::MatrixDecomposition
         | Type::Condition
         | Type::Operator
         | Type::Float
@@ -188,6 +191,7 @@ pub fn output(kind: Type) -> Output {
             | Type::Eigenspace
             | Type::EigenDecomposition
             | Type::JordanDecomposition
+            | Type::MatrixDecomposition
             | Type::Condition
             | Type::Operator
             | Type::Float
@@ -234,6 +238,7 @@ pub fn spelling(kind: Type) -> String {
         | Type::Eigenspace
         | Type::EigenDecomposition
         | Type::JordanDecomposition
+        | Type::MatrixDecomposition
         | Type::NamedConstant => "expression".to_owned(),
         Type::Condition => "condition".to_owned(),
         Type::Operator => "operator".to_owned(),

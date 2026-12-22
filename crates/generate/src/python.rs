@@ -32,6 +32,7 @@ const RECEIVERS: &[&str] = &[
     "Eigenspace",
     "EigenDecomposition",
     "JordanDecomposition",
+    "MatrixDecomposition",
     "Operator",
     "OffsetScale",
     "Float",
@@ -325,6 +326,7 @@ fn class_name(kind: Type) -> &'static str {
         Type::Eigenspace => "Eigenspace",
         Type::EigenDecomposition => "EigenDecomposition",
         Type::JordanDecomposition => "JordanDecomposition",
+        Type::MatrixDecomposition => "MatrixDecomposition",
         Type::Operator => "Operator",
         Type::OffsetScale => "OffsetScale",
         Type::Float => "Float",
@@ -490,6 +492,7 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         | Type::Eigenspace
         | Type::EigenDecomposition
         | Type::JordanDecomposition
+        | Type::MatrixDecomposition
         | Type::NoLimit
         | Type::SequencePatternVariable
         | Type::Function
@@ -849,6 +852,7 @@ fn hint(kind: Type) -> String {
         Type::Eigenspace => "Eigenspace".to_owned(),
         Type::EigenDecomposition => "EigenDecomposition".to_owned(),
         Type::JordanDecomposition => "JordanDecomposition".to_owned(),
+        Type::MatrixDecomposition => "MatrixDecomposition".to_owned(),
         Type::Float
         | Type::Approximation
         | Type::NamedConstant

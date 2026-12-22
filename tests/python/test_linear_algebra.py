@@ -292,7 +292,10 @@ def test_diagonalization_and_jordan_for_exact_rational_matrices():
     assert bool(space.contains(space.basis[0]).always())
     with pytest.raises(NotDiagonalizableError):
         a.diagonalize()
-    p, j = a.jordan_form()
+    form = a.jordan_form()
+    p, j = form
+    right = Matrix([[5], [4]])
+    assert a * form.solve(right) == right
     assert a * p == p * j
     assert p.rank() == 2
 

@@ -21,6 +21,7 @@ pub(super) fn result_helpers(kind: Type, names: &mut BTreeSet<&'static str>) {
         | Type::Eigenspace
         | Type::EigenDecomposition
         | Type::JordanDecomposition
+        | Type::MatrixDecomposition
         | Type::Condition
         | Type::Operator
         | Type::Float
@@ -145,6 +146,7 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
         | Type::Eigenspace
         | Type::EigenDecomposition
         | Type::JordanDecomposition
+        | Type::MatrixDecomposition
         | Type::Condition
         | Type::Operator
         | Type::Float
@@ -232,6 +234,7 @@ pub(super) fn from_value(operation: &Operation, kind: Type, expression: &str) ->
         | Type::Eigenspace
         | Type::EigenDecomposition
         | Type::JordanDecomposition
+        | Type::MatrixDecomposition
         | Type::Condition
         | Type::Operator
         | Type::Float

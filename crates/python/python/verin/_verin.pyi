@@ -136,6 +136,7 @@ from verin._operations.linear_algebra import (
     LinearAlgebraEigenspaceMethods,
     LinearAlgebraJordanDecompositionMethods,
     LinearAlgebraMathSequenceMethods,
+    LinearAlgebraMatrixDecompositionMethods,
     LinearAlgebraMatrixMethods,
 )
 
@@ -156,7 +157,7 @@ class Subspace(Expression):
 
 class Eigenspace(Subspace, LinearAlgebraEigenspaceMethods): ...
 
-class MatrixDecomposition(Expression):
+class MatrixDecomposition(Expression, LinearAlgebraMatrixDecompositionMethods):
     @property
     def generic(self) -> MatrixDecomposition: ...
     @property
@@ -166,6 +167,7 @@ class MatrixDecomposition(Expression):
     def kind(self) -> Literal["eigen", "jordan"]: ...
     @property
     def evidence(self) -> None: ...
+    def solve(self, right_side: Matrix, *, budget: Any = ...) -> Matrix: ...
 
 class EigenDecomposition(MatrixDecomposition, LinearAlgebraEigenDecompositionMethods):
     V: Matrix

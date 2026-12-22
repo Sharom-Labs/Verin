@@ -63,6 +63,7 @@ fn parameter_type(kind: Type) -> String {
         | Type::Eigenspace
         | Type::EigenDecomposition
         | Type::JordanDecomposition
+        | Type::MatrixDecomposition
         | Type::Operator
         | Type::Float
         | Type::Approximation

@@ -355,6 +355,7 @@ pub(crate) fn register(
     builder.operation_with_structural_query("minimum", |ctx, args| extreme(ctx, args, false))?;
     builder.operation_with_structural_query("maximum", |ctx, args| extreme(ctx, args, true))?;
     builder.operation("contains", contains_vector)?;
+    builder.operation("decomposition.solve", solve)?;
     builder.operation("eigenvalue", |ctx, args| {
         factor_value(ctx, args, "eigenspace", 0)
     })?;
@@ -511,4 +512,37 @@ fn contains_vector(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let condition = ctx.construct_builtin(BuiltinFunction::Equal, &[left, right])?;
     vector_guards.extend(guards);
     Ok(Value::Expr(with_guards(ctx, condition, &vector_guards)?))
+}
+
+fn solve(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    let (value, guards) = split_guards(ctx, receiver(args)?)?;
+    let NodeView::Call {
+        function,
+        arguments: [basis, normal],
+    } = ctx.view(value)?
+    else {
+        return Err(invalid(
+            "decomposition",
+            "expected an eigen or Jordan decomposition",
+        ));
+    };
+    if function != result_head(ctx, "eigen_decomposition")?
+        && function != result_head(ctx, "jordan_decomposition")?
+    {
+        return Err(invalid(
+            "decomposition",
+            "expected an eigen or Jordan decomposition",
+        ));
+    }
+    let Some(Value::Expr(right)) = args.get(1) else {
+        return Err(invalid("right_side", "expected a right-side matrix"));
+    };
+    let solve = operation(ctx, "linear_solve")?;
+    let transformed = ctx.call(solve, &[Value::Expr(*basis), Value::Expr(*right)])?;
+    let solution = ctx.call(solve, &[Value::Expr(*normal), transformed])?;
+    let multiply = operation(ctx, "matrix_multiply")?;
+    let Value::Expr(result) = ctx.call(multiply, &[Value::Expr(*basis), solution])? else {
+        return Err(internal("decomposition solve did not return a matrix"));
+    };
+    Ok(Value::Expr(with_guards(ctx, result, &guards)?))
 }

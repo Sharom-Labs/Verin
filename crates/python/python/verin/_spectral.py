@@ -67,6 +67,7 @@ def install(sequence, subspace, decomposition, eigen, jordan):
         result.generic = property(lambda self: self)
         result.when = _restrict_case
     decomposition.evidence = property(lambda self: None)
+    decomposition.solve = decomposition.decomposition_solve
     eigen.kind = property(lambda self: "eigen")
     jordan.kind = property(lambda self: "jordan")
     sequence.__len__ = _length

@@ -128,6 +128,7 @@ from verin._operations.linear_algebra import (
     EIGENSPACE_METHODS,
     JORDANDECOMPOSITION_METHODS,
     MATHSEQUENCE_METHODS,
+    MATRIXDECOMPOSITION_METHODS,
     MATRIX_METHODS,
 )
 from verin._spectral import install as _install_spectral
@@ -137,6 +138,7 @@ _mix_in(MathSequence, MATHSEQUENCE_METHODS)
 _mix_in(Eigenspace, EIGENSPACE_METHODS)
 _mix_in(EigenDecomposition, EIGENDECOMPOSITION_METHODS)
 _mix_in(JordanDecomposition, JORDANDECOMPOSITION_METHODS)
+_mix_in(MatrixDecomposition, MATRIXDECOMPOSITION_METHODS)
 _install_spectral(MathSequence, Subspace, MatrixDecomposition, EigenDecomposition, JordanDecomposition)
 _mix_in(Rule, RULE_METHODS)
 from verin._operations.rewriting import FUNCTION_METHODS, SEQUENCEPATTERNVARIABLE_METHODS

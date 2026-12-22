@@ -66,6 +66,7 @@ pub const OPERATIONS: &[&str] = &[
     "maximum",
     "eigenvalue",
     "contains",
+    "decomposition.solve",
     "algebraic_multiplicity",
     "basis",
     "dimension",

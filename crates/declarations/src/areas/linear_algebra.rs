@@ -593,6 +593,23 @@ pub const OPERATIONS: &[Operation] = &[
         Type::Condition,
         "Returns the condition that the vector belongs to this eigenspace.",
     ),
+    operation_spectrum(
+        "decomposition.solve",
+        &[
+            Parameter::required(
+                "decomposition",
+                Type::MatrixDecomposition,
+                "An eigen or Jordan decomposition.",
+            ),
+            Parameter::required(
+                "right_side",
+                Type::Matrix,
+                "The right side of the original linear system.",
+            ),
+        ],
+        Type::Matrix,
+        "Solves the original system using the existing change of basis and diagonal or Jordan factors.",
+    ),
     spectral_property(
         "eigenvalue",
         SPACE,

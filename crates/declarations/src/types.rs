@@ -29,6 +29,7 @@ pub enum Type {
     Eigenspace,
     EigenDecomposition,
     JordanDecomposition,
+    MatrixDecomposition,
     Float,
     Approximation,
     NamedConstant,
@@ -140,6 +141,7 @@ impl Type {
                 | Type::Eigenspace
                 | Type::EigenDecomposition
                 | Type::JordanDecomposition
+                | Type::MatrixDecomposition
                 | Type::Float
                 | Type::Approximation
                 | Type::NamedConstant
