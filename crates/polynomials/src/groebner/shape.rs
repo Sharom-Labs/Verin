@@ -15,6 +15,9 @@ use super::coefficients::{Coefficients, Integers};
 use super::fglm::{Basis, NormalForms};
 use super::sparse::Sparse;
 
+// Cap the size of the exact Krylov certificate used by the weighted lift.
+pub(super) const WIDE_LIMIT: usize = 128;
+
 struct Column {
     numerators: Vec<Integer>,
     denominator: Integer,
@@ -44,6 +47,7 @@ pub(super) fn basis(
     staircase: &[Vec<u32>],
     source: &[super::reduction::Element<Integer>],
     width: usize,
+    allow_exact: bool,
     run: &Run,
 ) -> Result<Option<Basis>, PolynomialError> {
     let n = staircase.len();
@@ -121,7 +125,9 @@ pub(super) fn basis(
     // Krylov matrices: the exact solver skips zero elimination entries.
     // Leave matrices averaging at most two entries per column on that
     // path rather than paying for modular images and certification.
-    let solutions = if width >= 5
+    let solutions = if width >= 5 && (65..=WIDE_LIMIT).contains(&n) && !allow_exact {
+        modular::wide::solve(&powers, &denominator, staircase, source, run)?
+    } else if width >= 5
         && (32..=64).contains(&n)
         && powers[..n]
             .iter()
@@ -136,7 +142,7 @@ pub(super) fn basis(
     };
     let solutions = if let Some(rows) = solutions {
         rows
-    } else {
+    } else if allow_exact {
         let Some(Solution {
             denominator,
             numerators,
@@ -171,6 +177,8 @@ pub(super) fn basis(
                 })
             })
             .collect::<Result<Vec<_>, PolynomialError>>()?
+    } else {
+        return Ok(None);
     };
     let ring = Integers { run };
     let mut result = Vec::with_capacity(width - 1);

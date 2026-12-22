@@ -252,9 +252,9 @@ fn katsura_4_lexicographic() {
 }
 
 #[test]
-#[ignore = "slow: exact lexicographic basis of 32- and 64-dimensional quotients"]
+#[ignore = "slow: exact lexicographic basis of 32- to 128-dimensional quotients"]
 fn katsura_wide_lexicographic_basis_agrees_with_independent_field_reductions() {
-    for degree in [5, 6] {
+    for degree in [5, 6, 7] {
         check_katsura_lex_against_field_reductions(degree);
     }
 }
@@ -283,7 +283,11 @@ fn check_katsura_lex_against_field_reductions(degree: usize) {
         .map(|terms| MultivariateIntegerPolynomial::new(degree + 1, LEX, terms).unwrap())
         .collect();
     let run = run();
-    let exact = MultivariateIntegerPolynomial::groebner_basis(&inputs, &run).unwrap();
+    let exact = MultivariateIntegerPolynomial::groebner_basis(
+        &inputs,
+        &run.within(std::time::Duration::from_secs(30)),
+    )
+    .unwrap();
     if degree == 6 {
         use verin_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
         let serial = Run::new(

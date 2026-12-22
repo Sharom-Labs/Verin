@@ -11,6 +11,7 @@ use super::{Column, quotient};
 mod certify;
 mod crt;
 mod derivative;
+pub(super) mod wide;
 use crate::PolynomialError;
 use crate::groebner::lifting::{accumulate, reconstruct, word};
 
@@ -35,15 +36,15 @@ pub(super) fn solve(
         }
         let field = Modulus::new(p).expect("prime");
         p -= 2;
-        let Some(image) = image(columns, n, field, run)? else {
+        let reduced = word::Field::from_modulus(field);
+        let Some(image) = image(columns, n, &reduced, run)? else {
             if images == 0 && trial >= 8 {
                 break;
             }
             continue;
         };
         if let Some(rows) = candidate.take() {
-            let observed = word::Field::new(field.value());
-            if matches_image(&rows, &image, &observed) {
+            if matches_image(&rows, &image, &reduced) {
                 if rows.len() == 1 {
                     return Ok(Some(rows));
                 }
@@ -94,15 +95,52 @@ pub(super) fn solve(
     Ok(None)
 }
 
-fn matches_image(rows: &[Column], image: &[u64], field: &word::Field) -> bool {
+trait ImageField {
+    fn modulus(&self) -> Modulus;
+    fn residue(&self, value: &Integer) -> u64;
+    fn inverse(&self, value: u64) -> Option<u64>;
+    fn multiply_add(&self, a: u64, b: u64, c: u64) -> u64;
+}
+
+impl ImageField for word::Field {
+    fn modulus(&self) -> Modulus {
+        self.modulus
+    }
+    fn residue(&self, value: &Integer) -> u64 {
+        self.residue(value)
+    }
+    fn inverse(&self, value: u64) -> Option<u64> {
+        self.modulus.inverse(value)
+    }
+    fn multiply_add(&self, a: u64, b: u64, c: u64) -> u64 {
+        self.reduce(a * b + c)
+    }
+}
+
+impl ImageField for word::WideField {
+    fn modulus(&self) -> Modulus {
+        self.modulus
+    }
+    fn residue(&self, value: &Integer) -> u64 {
+        self.residue(value)
+    }
+    fn inverse(&self, value: u64) -> Option<u64> {
+        self.inverse(value)
+    }
+    fn multiply_add(&self, a: u64, b: u64, c: u64) -> u64 {
+        self.multiply_add(a, b, c)
+    }
+}
+
+fn matches_image(rows: &[Column], image: &[u64], field: &impl ImageField) -> bool {
     let mut image = image.iter().copied();
     rows.iter().all(|row| {
-        let Some(inverse) = field.modulus.inverse(field.residue(&row.denominator)) else {
+        let Some(inverse) = field.inverse(field.residue(&row.denominator)) else {
             return false;
         };
         row.numerators
             .iter()
-            .all(|x| image.next() == Some(field.reduce(field.residue(x) * inverse)))
+            .all(|x| image.next() == Some(field.multiply_add(field.residue(x), inverse, 0)))
     })
 }
 
@@ -111,18 +149,18 @@ fn matches_image(rows: &[Column], image: &[u64], field: &word::Field) -> bool {
 fn image(
     columns: &[Column],
     n: usize,
-    field: Modulus,
+    reduced: &impl ImageField,
     run: &Run,
 ) -> Result<Option<Vec<u64>>, PolynomialError> {
-    let reduced = word::Field::new(field.value());
+    let field = reduced.modulus();
     let width = columns.len();
     let mut rows = vec![vec![0; width]; n];
     for (j, column) in columns.iter().enumerate() {
-        let Some(scale) = field.inverse(reduced.residue(&column.denominator)) else {
+        let Some(scale) = reduced.inverse(reduced.residue(&column.denominator)) else {
             return Ok(None);
         };
         for (row, value) in rows.iter_mut().zip(&column.numerators) {
-            row[j] = reduced.reduce(reduced.residue(value) * scale);
+            row[j] = reduced.multiply_add(reduced.residue(value), scale, 0);
         }
     }
     for k in 0..n {
@@ -133,15 +171,15 @@ fn image(
         rows.swap(k, i);
         let (above, below) = rows.split_at_mut(k + 1);
         let pivot = &mut above[k];
-        let inverse = field.inverse(pivot[k]).expect("nonzero field element");
+        let inverse = reduced.inverse(pivot[k]).expect("nonzero field element");
         for x in &mut pivot[k + 1..] {
-            *x = reduced.reduce(*x * inverse);
+            *x = reduced.multiply_add(*x, inverse, 0);
         }
         for row in below {
             let coefficient = row[k];
             if coefficient != 0 {
                 for (left, &right) in row[k + 1..].iter_mut().zip(&pivot[k + 1..]) {
-                    *left = field.subtract(*left, reduced.reduce(coefficient * right));
+                    *left = field.subtract(*left, reduced.multiply_add(coefficient, right, 0));
                 }
             }
         }
@@ -152,7 +190,7 @@ fn image(
             let row = &rows[i];
             rhs[i] = row[n + j];
             for k in i + 1..n {
-                rhs[i] = field.subtract(rhs[i], reduced.reduce(row[k] * rhs[k]));
+                rhs[i] = field.subtract(rhs[i], reduced.multiply_add(row[k], rhs[k], 0));
             }
         }
     }
@@ -160,19 +198,19 @@ fn image(
     let mut derivative = vec![0; n];
     derivative[n - 1] = n as u64;
     for i in 1..n {
-        derivative[i - 1] = field.negate(reduced.reduce(power[i] * i as u64));
+        derivative[i - 1] = field.negate(reduced.multiply_add(power[i], i as u64, 0));
     }
     for row in rest.chunks_exact_mut(n) {
         let mut product = vec![0; 2 * n - 1];
         for (i, &c) in row.iter().enumerate().filter(|(_, c)| **c != 0) {
             for (entry, &d) in product[i..].iter_mut().zip(&derivative) {
-                *entry = reduced.reduce(*entry + c * d);
+                *entry = reduced.multiply_add(c, d, *entry);
             }
         }
         for i in (n..product.len()).rev() {
             let c = product[i];
             for (entry, &d) in product[i - n..].iter_mut().zip(power.iter()) {
-                *entry = reduced.reduce(*entry + c * d);
+                *entry = reduced.multiply_add(c, d, *entry);
             }
         }
         row.copy_from_slice(&product[..n]);

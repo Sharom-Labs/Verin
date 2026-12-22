@@ -251,12 +251,12 @@ fn append_images(
     Ok(())
 }
 
-struct Primes(u64);
+pub(super) struct Primes(u64);
 impl Primes {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self(Field::BASE - 1)
     }
-    fn next(&mut self) -> Option<Field> {
+    pub(super) fn next(&mut self) -> Option<Field> {
         while self.0 > Field::BASE - Field::MAX_GAP {
             let p = self.0;
             self.0 -= 2;

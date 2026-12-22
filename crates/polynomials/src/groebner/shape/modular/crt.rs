@@ -13,7 +13,7 @@ use crate::groebner::lifting::word::WideField as Field;
 
 pub(super) struct Lift {
     pub(super) modulus: Integer,
-    values: Vec<Integer>,
+    pub(super) values: Vec<Integer>,
 }
 
 impl Lift {
