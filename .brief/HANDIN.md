@@ -1,4 +1,19 @@
-## Next hand-in — error-function family
+## Next hand-in — zeta family
+
+- Branch: `lane-b-zeta-coverage`
+- Code commit: `f2e36b98` (includes `main` at `cb8a86f4`)
+- Scope: Riemann continuation, exact values, finite and ray limits, and
+  local Taylor and Laurent series; Hurwitz order-zero and shift-identity
+  coverage. No new public names or catalogue rows.
+- Verification: the full Python suite passed (2,102 passed, one skipped).
+  All 19 cases in the zeta/polylog file were below 1 ms on the repeat
+  timing run (slowest 0.717 ms; 5 s cap); two old cases took more than
+  1 ms in the first run. Scoped Rust and C tests passed after merging
+  main; the tracked zeta Lean checks passed with warnings denied.
+- Remaining: numerical evaluation of the order derivative, higher Laurent
+  coefficients, and general Hurwitz expansions. See the zeta rows below.
+
+## Previous hand-in — error-function family
 
 - Branch: `lane-b-erf-coverage`
 - Code commit: `d8e906a7` (includes `main` at `cb8a86f4`)
