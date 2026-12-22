@@ -99,6 +99,32 @@ const ELLIPTIC_THIRD: &[Parameter] = &[
     ELLIPTIC[2],
 ];
 
+const PFQ: &[Parameter] = &[
+    SCALAR[0],
+    Parameter::required_keyword(
+        "upper",
+        Type::List(&Type::Expression),
+        "The upper parameters of pFq.",
+    ),
+    Parameter::required_keyword(
+        "lower",
+        Type::List(&Type::Expression),
+        "The lower parameters of pFq.",
+    ),
+];
+
+const APPELL: &[Parameter] = &[
+    Parameter::required("x", Type::Expression, "The first scalar argument."),
+    Parameter::required("y", Type::Expression, "The second scalar argument."),
+    Parameter::required_keyword("upper", Type::Expression, "The common upper parameter a."),
+    Parameter::required_keyword(
+        "upper_per_variable",
+        Type::List(&Type::Expression),
+        "The pair (b₁, b₂) of upper parameters.",
+    ),
+    Parameter::required_keyword("lower", Type::Expression, "The common lower parameter c."),
+];
+
 const fn parameterized(
     name: &'static str,
     parameters: &'static [Parameter],
@@ -197,6 +223,16 @@ pub const OPERATIONS: &[Operation] = &[
         "polygamma",
         POLYGAMMA,
         "The order-n derivative of digamma, defined off the nonpositive integers.",
+    ),
+    parameterized(
+        "hypergeometric",
+        PFQ,
+        "The generalized hypergeometric function with the supplied upper and lower lists.",
+    ),
+    parameterized(
+        "appell_f1",
+        APPELL,
+        "The first Appell hypergeometric function of two variables.",
     ),
     parameterized(
         "polylog",

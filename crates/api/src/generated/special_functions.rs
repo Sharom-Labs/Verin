@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Value};
 use crate::{CallBudget, OperationCache, TypedCall, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "polylog", "zeta_function"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
@@ -34,6 +34,8 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "elliptic_integral_third_kind", parameters: &[crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "elliptic_integral_second_kind", parameters: &[crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "polygamma", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "hypergeometric", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::List(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "appell_f1", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "polylog", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "zeta_function", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
@@ -77,6 +79,10 @@ static ELLIPTIC_INTEGRAL_THIRD_KIND: OperationCache = OperationCache::new("ellip
 static ELLIPTIC_INTEGRAL_SECOND_KIND: OperationCache = OperationCache::new("elliptic_integral_second_kind");
 
 static POLYGAMMA: OperationCache = OperationCache::new("polygamma");
+
+static HYPERGEOMETRIC: OperationCache = OperationCache::new("hypergeometric");
+
+static APPELL_F1: OperationCache = OperationCache::new("appell_f1");
 
 static POLYLOG: OperationCache = OperationCache::new("polylog");
 
@@ -409,6 +415,36 @@ impl Default for PolygammaOptions {
     }
 }
 
+/// Options for `hypergeometric`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HypergeometricOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for HypergeometricOptions {
+    fn default() -> HypergeometricOptions {
+        HypergeometricOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `appell_f1`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AppellF1Options {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for AppellF1Options {
+    fn default() -> AppellF1Options {
+        AppellF1Options {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
 /// Options for `polylog`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PolylogOptions {
@@ -604,6 +640,28 @@ pub trait SpecialFunctionsOperations {
     /// No certificate: Construction is not a verification claim.
     fn polygamma(&self, x: Expr, order: Expr, options: PolygammaOptions) -> Result<Expr, Error>;
 
+    /// The generalized hypergeometric function with the supplied upper and lower lists.
+    ///
+    /// - `z`: A real or complex scalar.
+    /// - `upper`: The upper parameters of pFq.
+    /// - `lower`: The lower parameters of pFq.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn hypergeometric(&self, z: Expr, upper: &[Expr], lower: &[Expr], options: HypergeometricOptions) -> Result<Expr, Error>;
+
+    /// The first Appell hypergeometric function of two variables.
+    ///
+    /// - `x`: The first scalar argument.
+    /// - `y`: The second scalar argument.
+    /// - `upper`: The common upper parameter a.
+    /// - `upper_per_variable`: The pair (b₁, b₂) of upper parameters.
+    /// - `lower`: The common lower parameter c.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn appell_f1(&self, x: Expr, y: Expr, upper: Expr, upper_per_variable: &[Expr], lower: Expr, options: AppellF1Options) -> Result<Expr, Error>;
+
     /// The polylogarithm of the required order, on the principal branch.
     ///
     /// - `z`: A real or complex scalar.
@@ -766,6 +824,28 @@ macro_rules! methods { () => {
             Value::Expr(order),
         ], budget, crate::CallResultKind::Expression)?;
         into_expression("polygamma", result)
+    }
+
+    fn hypergeometric(&self, z: Expr, upper: &[Expr], lower: &[Expr], options: HypergeometricOptions) -> Result<Expr, Error> {
+        let HypergeometricOptions { budget } = options;
+        let result = self.typed_call(&HYPERGEOMETRIC, &[
+            Value::Expr(z),
+            Value::List(upper.iter().map(|item| Value::Expr(*item)).collect()),
+            Value::List(lower.iter().map(|item| Value::Expr(*item)).collect()),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("hypergeometric", result)
+    }
+
+    fn appell_f1(&self, x: Expr, y: Expr, upper: Expr, upper_per_variable: &[Expr], lower: Expr, options: AppellF1Options) -> Result<Expr, Error> {
+        let AppellF1Options { budget } = options;
+        let result = self.typed_call(&APPELL_F1, &[
+            Value::Expr(x),
+            Value::Expr(y),
+            Value::Expr(upper),
+            Value::List(upper_per_variable.iter().map(|item| Value::Expr(*item)).collect()),
+            Value::Expr(lower),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("appell_f1", result)
     }
 
     fn polylog(&self, z: Expr, order: Expr, options: PolylogOptions) -> Result<Expr, Error> {

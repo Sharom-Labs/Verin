@@ -58,6 +58,14 @@ pub fn output(operations: &[&Operation]) -> OutputFile {
             ).unwrap();
             continue;
         }
+        if matches!(operation.name, "hypergeometric" | "appell_f1") {
+            writeln!(
+                contents,
+                "    StaticNotation::new({0:?}, {1}, |ctx, args| super::hypergeometric_notation::operation(ctx, {0:?}, args), super::special_metadata::metadata),",
+                operation.name, operation.parameters.len()
+            ).unwrap();
+            continue;
+        }
         if operation.name == "zeta_function" {
             contents.push_str(
                 "    StaticNotation::new(\"zeta_function\", 2, super::zeta_notation::operation, super::special_metadata::metadata).with_variable_arity(),\n",

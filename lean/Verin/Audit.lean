@@ -52,6 +52,7 @@ import all Verin.Rules.FunctionDerivatives
 import all Verin.Rules.GeneralizedExponentialIntegral
 import all Verin.Rules.Groebner
 import all Verin.Rules.Hyperbolic
+import all Verin.Rules.HypergeometricSeries
 import all Verin.Rules.IncompleteGamma
 import all Verin.Rules.InfiniteFunctions
 import all Verin.Rules.Infinities

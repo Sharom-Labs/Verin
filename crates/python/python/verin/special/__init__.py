@@ -227,6 +227,32 @@ def polygamma(x: _ExactOperand, *, order: _ExactOperand, budget: timedelta | dic
     return _verin.call("polygamma", x, order, budget=budget)
 
 
+def hypergeometric(z: _ExactOperand, *, upper: list[_ExactOperand], lower: list[_ExactOperand], budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The generalized hypergeometric function with the supplied upper and lower lists.
+
+    Args:
+        z: A real or complex scalar.
+        upper: The upper parameters of pFq.
+        lower: The lower parameters of pFq.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("hypergeometric", z, upper, lower, budget=budget)
+
+
+def appell_f1(x: _ExactOperand, y: _ExactOperand, *, upper: _ExactOperand, upper_per_variable: tuple[_ExactOperand, _ExactOperand], lower: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The first Appell hypergeometric function of two variables.
+
+    Args:
+        x: The first scalar argument.
+        y: The second scalar argument.
+        upper: The common upper parameter a.
+        upper_per_variable: The pair (b₁, b₂) of upper parameters.
+        lower: The common lower parameter c.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("appell_f1", x, y, upper, upper_per_variable, lower, budget=budget)
+
+
 def polylog(z: _ExactOperand, *, order: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
     """The polylogarithm of the required order, on the principal branch.
 
@@ -248,4 +274,4 @@ def zeta_function(s: _ExactOperand, *, a: _ExactOperand | None = None, budget: t
     """
     return _verin.call("zeta_function", s, a, budget=budget)
 
-__all__ = ["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "polylog", "zeta_function"]
+__all__ = ["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"]

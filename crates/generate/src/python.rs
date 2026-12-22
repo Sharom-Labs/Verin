@@ -625,6 +625,10 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
         let kind = if operation.style == CallStyle::MathFunction {
             match parameter.kind {
                 Type::Optional(_) => "_ExactOperand | None".to_owned(),
+                Type::List(_) if parameter.name == "upper_per_variable" => {
+                    "tuple[_ExactOperand, _ExactOperand]".to_owned()
+                }
+                Type::List(_) => "list[_ExactOperand]".to_owned(),
                 _ => "_ExactOperand".to_owned(),
             }
         } else if operation.name == "function.from_table" {

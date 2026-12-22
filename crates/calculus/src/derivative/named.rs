@@ -38,6 +38,8 @@ pub(crate) enum Named {
     EllipticFirst,
     EllipticSecond,
     EllipticThird,
+    Hypergeometric,
+    AppellF1,
     Polylog,
     ZetaFunction,
 }
@@ -82,6 +84,8 @@ const NAMES: &[(&str, Named)] = &[
     ("elliptic_integral_first_kind", Named::EllipticFirst),
     ("elliptic_integral_second_kind", Named::EllipticSecond),
     ("elliptic_integral_third_kind", Named::EllipticThird),
+    ("hypergeometric", Named::Hypergeometric),
+    ("appell_f1", Named::AppellF1),
     ("polylog", Named::Polylog),
     ("zeta_function", Named::ZetaFunction),
 ];

@@ -77,6 +77,8 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
         ("quantity_kind", _) => T("length"),
         (name, _) if name.starts_with("solution_") => SOLUTION,
         (_, "matrix") => MATRIX,
+        ("hypergeometric", "upper" | "lower") => L(&[E("1")]),
+        ("appell_f1", "upper_per_variable") => L(&[E("1"), E("2")]),
         (_, "polynomial") => E("x^2 - 2"),
         (_, "polynomials") => L(&[E("x - 1")]),
         (_, "variable") => X,

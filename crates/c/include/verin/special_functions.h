@@ -302,6 +302,40 @@ void verin_polygamma_options_init(verin_polygamma_options* options);
 verin_status verin_polygamma(verin_context* ctx, verin_expression x, verin_expression order, const verin_polygamma_options* options, verin_expression* result);
 
 /*
+ * hypergeometric: The generalized hypergeometric function with the supplied upper and lower lists.
+ *   z (expression): A real or complex scalar.
+ *   upper (list[expression]): The upper parameters of pFq.
+ *   lower (list[expression]): The lower parameters of pFq.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_hypergeometric_options {
+    size_t size; /* sizeof(verin_hypergeometric_options), set by verin_hypergeometric_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_hypergeometric_options;
+void verin_hypergeometric_options_init(verin_hypergeometric_options* options);
+verin_status verin_hypergeometric(verin_context* ctx, verin_expression z, const verin_value* upper, const verin_value* lower, const verin_hypergeometric_options* options, verin_expression* result);
+
+/*
+ * appell_f1: The first Appell hypergeometric function of two variables.
+ *   x (expression): The first scalar argument.
+ *   y (expression): The second scalar argument.
+ *   upper (expression): The common upper parameter a.
+ *   upper_per_variable (list[expression]): The pair (b₁, b₂) of upper parameters.
+ *   lower (expression): The common lower parameter c.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_appell_f1_options {
+    size_t size; /* sizeof(verin_appell_f1_options), set by verin_appell_f1_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_appell_f1_options;
+void verin_appell_f1_options_init(verin_appell_f1_options* options);
+verin_status verin_appell_f1(verin_context* ctx, verin_expression x, verin_expression y, verin_expression upper, const verin_value* upper_per_variable, verin_expression lower, const verin_appell_f1_options* options, verin_expression* result);
+
+/*
  * polylog: The polylogarithm of the required order, on the principal branch.
  *   z (expression): A real or complex scalar.
  *   order (expression): The order of the polylogarithm.

@@ -170,6 +170,8 @@ impl Walk<'_, '_> {
                     | Named::GammaFunction
                     | Named::LogGamma
                     | Named::Polygamma
+                    | Named::Hypergeometric
+                    | Named::AppellF1
                     | Named::Polylog
                     | Named::ZetaFunction => Ok(false),
                 }
