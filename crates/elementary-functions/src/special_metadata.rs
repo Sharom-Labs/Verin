@@ -96,9 +96,12 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
         "bessel_second_kind" => entry!(bessel_second_kind, None),
         "modified_bessel_first_kind" => entry!(modified_bessel_first_kind, None),
         "modified_bessel_second_kind" => entry!(modified_bessel_second_kind, None),
-        "beta_function" => entry!(beta_function, None),
-        "beta_incomplete" => entry!(beta_incomplete, None),
-        "beta_incomplete_regularized" => entry!(beta_incomplete_regularized, None),
+        "beta_function" => entry!(beta_function, Some(crate::beta_notation::complete)),
+        "beta_incomplete" => entry!(beta_incomplete, Some(crate::beta_notation::incomplete)),
+        "beta_incomplete_regularized" => entry!(
+            beta_incomplete_regularized,
+            Some(crate::beta_notation::regularized)
+        ),
         "hypergeometric" => grouped!(hypergeometric, construct_hypergeometric),
         "appell_f1" => grouped!(appell_f1, construct_appell),
         "complementary_error_function" => erf!(
