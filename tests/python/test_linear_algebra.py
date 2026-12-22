@@ -807,3 +807,30 @@ def test_svd_orders_singular_values_of_a_nondiagonal_gram_matrix(a_rows):
     assert s == Matrix([[4, 0], [0, 2]])
     assert u.transpose() * u == v.transpose() * v == Matrix.identity(2)
     assert u * s * v.transpose() == a
+
+
+@pytest.mark.parametrize("kind, options", [
+    ("svd", {}), ("svd", {"full": True}),
+    ("polar", {"side": "left"}), ("polar", {"side": "right"}),
+])
+@pytest.mark.parametrize("wide", [False, True])
+def test_spectral_factor_solve_preserves_free_variables_and_rejects_inconsistency(kind, options, wide):
+    from verin import Undefined
+
+    a = Matrix([[0, 1], [0, 1], [0, 0]])
+    if wide:
+        a = a.transpose()
+    d = a.decomposition(kind, **options)
+    b = Matrix([[0], [2]]) if wide else Matrix([[2], [2], [0]])
+    solution = d.solve(b)
+    assert a * solution == b
+    # Check that the free direction is not set to zero. Each shape has
+    # an unconstrained first coordinate or difference of coordinates.
+    free = solution[0, 0]
+    symbols = free.free_symbols()
+    assert symbols
+    samples = [free.substitute(dict.fromkeys(symbols, k)) for k in (0, 1)]
+    assert samples[0] != samples[1]
+    inconsistent = Matrix([[1], [2]]) if wide else Matrix([[2], [3], [0]])
+    with pytest.raises(Undefined):
+        d.solve(inconsistent)
