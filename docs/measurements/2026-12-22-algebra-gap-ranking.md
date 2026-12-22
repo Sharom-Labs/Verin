@@ -112,3 +112,88 @@ wall median from 3.51 s to 1.36 s, with exact full outputs. The fresh
 Mathematica retries after the change checked both lower degrees (64 and
 128) but were censored at 256, so they do not provide a new matched
 upper slope or ratio for that family.
+
+## After narrow, wide, and fused-transform GCD
+
+The final univariate GCD panel uses the [narrow crossover](2026-12-22-narrow-gcd-crossover.md),
+[wide transform reconstruction](2026-12-22-wide-transform-gcd.md), and
+[fused four-point base](2026-12-22-four-point-transform-base.md) together.
+Each successful pair passed an independent full coefficient comparison;
+no timeouts or suspensions are used as timings. The largest-rung ranks
+below use ratios of engine medians. The slopes fit log wall and log
+instruction counts against log size, using only the listed shared rungs.
+
+| Rank | Family | Largest matched size (pairs) | Verin / Mathematica (s) | Ratio | Fit sizes | Wall slopes, V / M | Instruction slopes, V / M |
+|---:|---|---:|---:|---:|---|---:|---:|
+| 1 | Univariate GCD | 40,000 (10) | 1.221 / 1.201 | 1.017 | 30,000, 32,700, 40,000 | 1.67 / 1.08 | 1.73 / 1.09 |
+| 2 | Dense univariate factor | 900 (3) | 0.316 / 2.729 | 0.116 | 480, 720, 900 | 1.25 / 1.55 | 2.05 / 2.33 |
+| 3 | Swinnerton–Dyer factor | 7 (3) | 0.0397 / 0.480 | 0.083 | 5, 6, 7 (pre-change) | 1.80 / 3.35 | 1.71 / 3.10 |
+| 4 | Multivariate factor | 33 (2) | 0.0863 / 1.305 | 0.066 | 25, 29, 33 | 3.11 / 2.97 | 2.91 / 4.70 |
+| 5 | Multivariate GCD | 36 (1) | 0.264 / 4.280 | 0.062 | 30, 33, 36 | 3.79 / 5.04 | 3.45 / 4.33 |
+| 6 | Partial fractions | 1,296 (1) | 0.0689 / 3.628 | 0.019 | 972, 1,152, 1,296 | 1.78 / 0.66 | 1.75 / 2.00 |
+| 7 | Integration by partial fractions | 32 (1) | 0.00402 / 3.351 | 0.0012 | 8, 16, 32 | 0.78 / 2.03 | 1.12 / 3.32 |
+| 8 | Surd-square simplification | 6 (2) | 0.000473 / 3.059 | 0.00015 | 4, 5, 6 | 2.27 / 4.67 | 2.25 / 4.93 |
+
+By excess wall slope the order is partial fractions (+1.12), univariate
+GCD (+0.60), and multivariate factor (+0.14).
+The partial-fraction and multivariate-factor slopes are not supported by
+an instruction-slope loss, and the partial-fraction fit includes one
+upper sample and visibly noisy middle timings. Both families still have
+large wall leads. The crowded-factor fit uses degree `2^k` and keeps the
+pre-change points separate from the post-change ratio; the post-change
+reference at degree 256 did not complete and cannot extend that fit.
+
+No new comparable loss emerged in the simplification panel. The fixed
+panel still has no meaningful size slope, and source-domain changes
+still cannot be counted as performance wins.
+
+### Univariate GCD within the matched range
+
+| Size | Exact pairs | Verin / Mathematica (s) | Median paired wall ratio | Verin / Mathematica (M instructions) |
+|---:|---:|---:|---:|---:|
+| 9,600 | 4 | 0.177 / 0.211 | 0.839 | 406 / 790 |
+| 12,800 | 4 | 0.269 / 0.322 | 0.859 | 622 / 1,083 |
+| 15,200 | 12 | 0.331 / 0.316 | 1.042 | 870 / 1,301 |
+| 17,600 | 2 | 0.384 / 0.821 | 0.538 | 1,071 / 1,526 |
+| 19,200 | 5 | 0.550 / 0.552 | 1.022 | 1,411 / 1,677 |
+| 24,900 | 5 | 0.577 / 0.718 | 0.803 | 1,438 / 2,258 |
+| 30,000 | 5 | 0.792 / 0.904 | 0.890 | 1,929 / 2,777 |
+| 32,700 | 5 | 0.744 / 0.889 | 0.872 | 2,088 / 3,060 |
+| 40,000 | 10 | 1.221 / 1.201 | 1.030 | 3,121 / 3,798 |
+
+The initial 15,200 panel gave a median paired ratio of 1.43; seven new
+pairs gave 1.02, with individual ratios from 0.64 to 1.16 and essentially
+unchanged instructions. Neither lazier narrow row reduction nor recovery
+of both cofactors in the larger transform field paid for itself in
+exact paired trials. At 40,000 the per-engine instructions and the local
+slopes suggest a transform-size cost even though the measured elapsed
+loss is small. The comparison does not establish a speed ratio beyond the
+largest checked common size.
+
+### Multivariate GCD after input expansion was fixed
+
+At 33 and 36, separate Mathematica input setup was the repeated
+failure. Expanding the two powers of `1+x+y+z` once, then taking the
+same linear combinations, constructs exactly the same expanded inputs
+as multiplying the original expressions. This setup is outside the
+operation timer. The new method produced two complete coefficient-exact
+pairs at 33 and one at 36, where both complete output polynomials
+matched the same planted divisor. The size-40 reference did not give a
+checked pair; the Verin operation did complete.
+
+The earlier 20–30 multivariate wall-slope loss did not persist in the
+30–36 fit. One reference pair at 36 is enough to establish successful
+comparison and a large elapsed lead on that call, not a precise slope.
+
+### Upper-size result after sharing split-transform spectra
+
+[Sharing the short spectrum](2026-12-22-shared-split-transform-prefix.md)
+cut the public instruction count by a further 1–3% at 30,000 and 40,000
+without a repeatable Verin-versus-Verin wall effect. Four fresh checked
+Mathematica pairs at 40,000 nevertheless measured 1.275 s versus
+1.027 s (1.24× by engine medians; 1.21× by paired median), and 3.075B
+versus 3.807B instructions. One other pair was suspended. The matching
+30,000 and 32,700 reference retries failed at kernel startup; this
+panel does not supply a post-change slope. The widest univariate GCD
+remains the first target; the separate 15,200 repeat did not show a
+comparable stable gap.
