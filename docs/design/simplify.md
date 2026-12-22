@@ -471,6 +471,30 @@ is nonzero. The two source summands are therefore opposite reciprocals,
 and the four guards on Verin's zero are exactly the source's definedness
 conditions. These follow-up checks are separate from the initial counts.
 
+The four initially sampled-only Verin values also have exact checks:
+
+- `verin-haversine-double-angle`: the definition is `sin(z/2)²`, so taking
+  `z = 2x` gives `sin(x)²` on all finite complex inputs.
+- `8baa9dd6`: the two closed radical expressions have the same numerator
+  and square-root denominator by distribution and
+  `√(2(17 + √17)) = √2 · √(17 + √17)`. The inverse half power in the source
+  and the reciprocal of the principal root in the answer have the same
+  nonzero-denominator requirement.
+- `92f3bcc4`: the answer groups the original terms by the unchanged
+  inverse fourth powers. For each source pair, with `A = caseVar1 + caseVar2`
+  or `caseVar1 + caseVar3` and `b = log(z)`,
+  `(A + b)² - (A - b)² = 4Ab` and `exp(-4b) = z⁻⁴`. The cancellation holds
+  for nonzero `A` and `z`; the answer still requires precisely the same
+  argument and denominator exclusions as the source.
+- `08f01f2c`: put `h = caseVar1 - caseVar2`, `v = caseVar0 · √h`, and
+  `L = log(caseVar3 · exp(caseVar5 · h) / caseVar4)`. Both spellings retain
+  the same exclusions: `h`, `caseVar0`, `caseVar3`, and `caseVar4` nonzero.
+  The answer combines the two exponentials in the second term and puts
+  both terms over a common denominator. In addition,
+  `(v/2 + L/v)² - (v/2 - L/v)² = 2L` and
+  `exp(-L) = caseVar4 · exp(-caseVar5 · h) / caseVar3`, so their
+  difference vanishes on that domain without changing a logarithm branch.
+
 | Family | Inputs | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify |
 |---|---:|---:|---:|
 | All (distinct inputs) | 183 | 42 / 97 / 40 | 52 / 103 / 18 |
