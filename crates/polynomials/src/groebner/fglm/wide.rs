@@ -36,6 +36,16 @@ impl Column {
         }
     }
 
+    fn with_support(mut self) -> Self {
+        self.support = self
+            .numerators
+            .iter()
+            .enumerate()
+            .filter_map(|(i, value)| (!value.is_zero()).then_some(i))
+            .collect();
+        self
+    }
+
     fn add_scaled(
         &mut self,
         other: &Self,
@@ -93,6 +103,7 @@ pub(super) struct Forms<'a> {
     source: &'a [Element<Integer>],
     positions: HashMap<Vec<u32>, usize>,
     cache: HashMap<Vec<u32>, Rc<Column>>,
+    last_powers: Vec<Rc<Column>>,
     run: &'a Run,
 }
 
@@ -106,8 +117,27 @@ impl<'a> Forms<'a> {
             source,
             positions,
             cache: HashMap::new(),
+            last_powers: Vec::new(),
             run,
         }
+    }
+
+    pub(super) fn remember_last_powers(
+        &mut self,
+        powers: impl Iterator<Item = (Vec<Integer>, Integer)>,
+    ) {
+        self.last_powers = powers
+            .map(|(numerators, denominator)| {
+                Rc::new(
+                    Column {
+                        numerators,
+                        denominator,
+                        support: Vec::new(),
+                    }
+                    .with_support(),
+                )
+            })
+            .collect();
     }
 
     pub(super) fn integral(
@@ -123,6 +153,12 @@ impl<'a> Forms<'a> {
         let dimension = self.positions.len();
         if let Some(&index) = self.positions.get(key) {
             return Ok(Some(Rc::new(Column::unit(dimension, Some(index)))));
+        }
+        if !self.last_powers.is_empty()
+            && key.last() == key.first()
+            && let Some(column) = self.last_powers.get(key[0] as usize)
+        {
+            return Ok(Some(Rc::clone(column)));
         }
         if let Some(column) = self.cache.get(key) {
             return Ok(Some(Rc::clone(column)));
@@ -162,13 +198,7 @@ impl<'a> Forms<'a> {
         out.denominator
             .multiply_assign(&g.coefficients[0], self.run)?;
         out.make_primitive(&ring)?;
-        out.support.extend(
-            out.numerators
-                .iter()
-                .enumerate()
-                .filter_map(|(i, value)| (!value.is_zero()).then_some(i)),
-        );
-        let out = Rc::new(out);
+        let out = Rc::new(out.with_support());
         self.cache.insert(key.to_vec(), Rc::clone(&out));
         Ok(Some(out))
     }

@@ -274,6 +274,15 @@ impl<'a> NormalForms<'a> {
         })))
     }
 
+    pub(super) fn remember_last_powers(
+        &mut self,
+        powers: impl Iterator<Item = (Vec<Integer>, Integer)>,
+    ) {
+        if let FormKind::Wide(forms) = &mut self.0 {
+            forms.remember_last_powers(powers);
+        }
+    }
+
     pub(super) fn integral(
         &mut self,
         key: &[u32],

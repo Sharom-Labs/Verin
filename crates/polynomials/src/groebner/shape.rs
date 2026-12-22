@@ -142,6 +142,15 @@ pub(super) fn basis(
             numerators,
         }) = solve(&powers, n, run)?
         else {
+            // Failure to span does not invalidate the exact images of the
+            // powers. The general traversal can reuse them when reducing
+            // pure powers or mixed monomials with pure powers in their tails.
+            forms.remember_last_powers(
+                powers
+                    .into_iter()
+                    .take(n + 1)
+                    .map(|column| (column.numerators, column.denominator)),
+            );
             return Ok(None);
         };
         numerators
