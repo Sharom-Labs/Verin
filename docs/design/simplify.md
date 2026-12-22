@@ -459,6 +459,18 @@ One `FullSimplify` call timed out and five were interrupted. For instance,
 `piecewise-zip-ordered`, and both fill the `x + y = 0` hole in
 `rational-square`.
 
+A targeted audit of the four unresolved rows kept the original answers and
+clock samples. It resolved the flagged probes for `e0f000dd` and `c68b7dce`
+(no Verin domain difference at those probes) and checked the empty domain
+of the closed input `6721b148`. The evaluator still left a guard undecided
+at a transcendental root on `44ba894f`. An exact half-angle check resolves
+that case: writing `t = tan(x/2)`, `c = (2 - √3)/3`, `d = (8 + 4√3)/9`,
+the source denominator `2 + cos(x + π/3) + sin(x)` is
+`(3/2) · (d + (t + c)²) / (1 + t²)`. Wherever `cos(x/2) ≠ 0`, `1 + t²`
+is nonzero. The two source summands are therefore opposite reciprocals,
+and the four guards on Verin's zero are exactly the source's definedness
+conditions. These follow-up checks are separate from the initial counts.
+
 | Family | Inputs | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify |
 |---|---:|---:|---:|
 | All (distinct inputs) | 183 | 42 / 97 / 40 | 52 / 103 / 18 |
