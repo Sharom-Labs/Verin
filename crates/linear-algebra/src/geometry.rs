@@ -128,6 +128,21 @@ fn make(ctx: &Ctx<'_>, name: &str, entries: &[Expr]) -> Result<Expr, Error> {
     ctx.construct(id, entries)
 }
 
+/// Construct a standard-frame vector from ordered scalar components.
+pub(crate) fn vector(ctx: &Ctx<'_>, components: &[Expr]) -> Result<Expr, Error> {
+    make(ctx, VECTOR, components)
+}
+
+/// View a vector as a column for the internal matrix algorithms.
+pub(crate) fn vector_column(ctx: &Ctx<'_>, value: Expr) -> Result<Option<Expr>, Error> {
+    if geometry_kind(ctx, value)? != Some(VECTOR) {
+        return Ok(None);
+    }
+    let (components, guards) = entries(ctx, value, VECTOR)?;
+    let column = crate::matrix::build(ctx, components.len(), 1, &components)?;
+    Ok(Some(ctx.guarded(column, &guards)?))
+}
+
 fn frame_guards(ctx: &Ctx<'_>, arg: Option<&Value>) -> Result<Vec<Expr>, Error> {
     match arg {
         None | Some(Value::Nothing) => return Ok(Vec::new()),

@@ -50,6 +50,8 @@ pub const OPERATIONS: &[&str] = &[
     "zero_matrix",
     "shape",
     "entry",
+    "row",
+    "column",
     "transpose",
     "matrix_add",
     "matrix_multiply",
@@ -124,6 +126,7 @@ pub const OPERATIONS: &[&str] = &[
 #[doc(hidden)]
 pub const STATIC_NOTATIONS: &[verin_kernel::StaticNotations] = &[
     geometry::NOTATIONS,
+    operations::construction::NOTATIONS,
     operations::inverse::NOTATIONS,
     operations::norm::NOTATIONS,
     operations::spectral::NOTATIONS,

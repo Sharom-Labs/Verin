@@ -64,7 +64,16 @@ pub(crate) fn matrix_multiply_operation(
     guards.extend(right_guards);
     let result = match (is_matrix(ctx, left_value)?, is_matrix(ctx, right_value)?) {
         (true, true) => product(ctx, left_value, right_value)?,
-        (true, false) => scale(ctx, left_value, right_value, false)?,
+        (true, false) => match crate::geometry::vector_column(ctx, right_value)? {
+            Some(column) => {
+                let (column, component_guards) = split_guards(ctx, column)?;
+                guards.extend(component_guards);
+                let result = product(ctx, left_value, column)?;
+                let entries = read_dense(ctx, "matrix_multiply", result)?.entries;
+                crate::geometry::vector(ctx, &entries)?
+            }
+            None => scale(ctx, left_value, right_value, false)?,
+        },
         (false, true) => scale(ctx, right_value, left_value, true)?,
         (false, false) => ctx.multiply(left_value, right_value)?,
     };

@@ -475,7 +475,14 @@ static ROWS: [N; 20] = [
             let (vectors, _, _, guards, _) = space_fields(ctx, receiver(args)?)?;
             let basis = tuple(ctx, vectors)?
                 .iter()
-                .map(|&e| with_guards(ctx, e, &guards).map(Value::Expr))
+                .map(|&e| {
+                    let (value, mut conditions) = split_guards(ctx, e)?;
+                    let (_, body) = matrix::strict::explicit(ctx, value)?;
+                    let entries = matrix::read_dense(ctx, "basis", body)?.entries;
+                    let vector = crate::geometry::vector(ctx, &entries)?;
+                    conditions.extend_from_slice(&guards);
+                    with_guards(ctx, vector, &conditions).map(Value::Expr)
+                })
                 .collect::<Result<Vec<_>, _>>()?;
             Ok(Value::List(basis))
         },
@@ -689,8 +696,13 @@ fn contains_vector(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let Some(Value::Expr(vector)) = args.get(1) else {
         return Err(invalid("vector", "expected a column vector"));
     };
-    let (column, mut vector_guards) = split_guards(ctx, ctx.force(*vector)?)?;
+    let (vector, mut vector_guards) = split_guards(ctx, ctx.force(*vector)?)?;
+    let column = crate::geometry::vector_column(ctx, vector)?.unwrap_or(vector);
+    let (column, component_guards) = split_guards(ctx, column)?;
+    vector_guards.extend(component_guards);
     let dense = matrix::read_dense(ctx, "contains", column)?;
+    let (source, source_guards) = split_guards(ctx, ctx.force(source)?)?;
+    vector_guards.extend(source_guards);
     let matrix = matrix::read_dense(ctx, "contains", source)?;
     if let Some(head @ (super::spaces::ROW | super::spaces::COLUMN)) = head {
         vector_guards.extend(guards);

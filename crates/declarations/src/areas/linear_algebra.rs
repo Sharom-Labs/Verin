@@ -140,6 +140,8 @@ pub const OPERATIONS: &[Operation] = &[
         },
         documentation: "Returns the entry in this row and column, counted from 0.",
     },
+    axis("row", "Returns the indexed row as a Vector."),
+    axis("column", "Returns the indexed column as a Vector."),
     Operation {
         name: "transpose",
         area: Area::LinearAlgebra,
@@ -459,7 +461,7 @@ pub const OPERATIONS: &[Operation] = &[
         cacheable: true,
         claim: Claim::Kind {
             kind: "row_space",
-            statement: "The result is a basis of the row space of `matrix`, as `1 × n` matrices, wherever its vectors are defined.",
+            statement: "The result is a basis of the row space of `matrix`, wherever its vectors are defined.",
         },
         certificate: Certification::Kind {
             kind: "row_space",
@@ -477,7 +479,7 @@ pub const OPERATIONS: &[Operation] = &[
         cacheable: true,
         claim: Claim::Kind {
             kind: "column_space",
-            statement: "The result is a basis of the column space of `matrix`, as `m × 1` matrices (its columns at the pivot columns), wherever its vectors are defined.",
+            statement: "The result is a basis of the column space of `matrix`, formed by its columns at the pivot columns, wherever its vectors are defined.",
         },
         certificate: Certification::Kind {
             kind: "column_space",
@@ -649,12 +651,12 @@ pub const OPERATIONS: &[Operation] = &[
             SPACE,
             Parameter::required(
                 "vector",
-                Type::Matrix,
-                "A column vector with the ambient dimension.",
+                Type::Expression,
+                "A Vector with the ambient dimension (a legacy column matrix also works).",
             ),
         ],
         Type::Condition,
-        "Returns the condition that the vector belongs to this eigenspace.",
+        "Returns the condition that the vector belongs to this subspace or eigenspace.",
     ),
     spectral_protocol(
         "decomposition.factor",
@@ -699,14 +701,14 @@ pub const OPERATIONS: &[Operation] = &[
     spectral_property(
         "basis",
         SPACE,
-        Type::List(&Type::Matrix),
-        "Returns the basis vectors as exact column matrices.",
+        Type::List(&Type::Vector),
+        "Returns the exact basis vectors.",
     ),
     spectral_property(
         "dimension",
         SPACE,
         Type::Expression,
-        "Returns the geometric multiplicity of the eigenvalue.",
+        "Returns the dimension of the subspace (the geometric multiplicity for an eigenvalue).",
     ),
     spectral_property(
         "eigenvector_matrix",
@@ -913,5 +915,23 @@ const fn spectral_protocol(
     Operation {
         style: CallStyle::Protocol { python },
         ..operation_spectrum(name, parameters, result, documentation)
+    }
+}
+
+const fn axis(name: &'static str, documentation: &'static str) -> Operation {
+    Operation {
+        name,
+        area: Area::LinearAlgebra,
+        style: CallStyle::Method,
+        parameters: &[
+            MATRIX,
+            Parameter::required("index", Type::Integer, "The index, counted from 0."),
+        ],
+        result: Type::Vector,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None { reason: STRUCTURAL },
+        certificate: Certification::None { reason: STRUCTURAL },
+        documentation,
     }
 }
