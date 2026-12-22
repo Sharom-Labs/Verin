@@ -176,11 +176,11 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
         ),
         "elliptic_integral_first_kind" => entry!(
             elliptic_integral_first_kind,
-            Some(crate::elliptic_notation::construct)
+            Some(|c| crate::elliptic_notation::construct(c, false))
         ),
         "elliptic_integral_second_kind" => entry!(
             elliptic_integral_second_kind,
-            Some(crate::elliptic_notation::construct)
+            Some(|c| crate::elliptic_notation::construct(c, true))
         ),
         "elliptic_integral_third_kind" => entry!(
             elliptic_integral_third_kind,

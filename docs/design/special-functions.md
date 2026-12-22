@@ -422,8 +422,10 @@ A call takes exactly one of `parameter=m` or `modulus=k`; the latter
 constructs the parameter $m=k^2$. With no amplitude, the first/second
 kind uses the integral to $\pi/2$. With an amplitude it uses the incomplete
 integral, normalized to zero at zero. No bare argument is interpreted as
-a parameter. At the real endpoint $m=1$, the complete first kind diverges
-and the complete second kind is one.
+a parameter. At $m=0$ both complete values are exactly $\pi/2$ and
+both incomplete values are the amplitude on the real no-cut domain.
+At the real endpoint $m=1$, the complete first kind diverges and the
+complete second kind is exactly one.
 
 On the central strip $|\Re\phi|<\pi/2$, the principal incomplete functions
 are defined using the straight path to $w=\sin\phi$ with integrands
@@ -434,15 +436,34 @@ this strip, not on all amplitudes. On the real no-cut domain these are the
 usual oriented integrals from zero to $\phi$ of
 $(1-m\sin^2\theta)^{\mp 1/2}$. Certified enclosures restrict the
 binomial-series paths to boxes strictly inside their convergence disks;
-an unsupported box is not assigned a value.
+an unsupported box is not assigned a value. For the two real moment
+factors in the first and second kinds, the logarithmic derivative of
+the product yields a two-term coefficient recurrence, avoiding repeated
+convolution. When both base magnitudes are at most $q\le1/2$, the
+majorant $(j+1)q^j$ decreases by a ratio at most $3/4$ after degree one;
+this bounds the entire omitted tail, not just the last term.
 For complete real values with $m\le -1$, reversing the sine moment factors
-out $1-m$ and evaluates at $m/(m-1)$. The complete parameter derivative
+out $1-m$ and evaluates at $m/(m-1)$. For complete complex $K$ and $E$
+off $[1,\infty)$, the arithmetic–geometric iteration starts with
+$1,\sqrt{1-m}$ in the right half-plane and keeps both iterates there.
+Once their half-difference is small relative to a positive lower bound
+on their real parts, its quadratic recurrence bounds the remaining
+changes to the mean and the remaining weighted squares in $E$. Neither
+bound crosses the parameter slit. The complete parameter derivative
 rules use the disk $|m|<1$; the quotient formulas have removable values
 $\pi/8$ and $-\pi/8$ at zero. The incomplete rules differentiate the
-amplitude at fixed parameter on the central strip.
+amplitude on the central strip. On the regular moment chart the first
+and second kinds also differentiate the parameter, retaining both
+contributions when amplitude and parameter vary together. For $m\ne0,1$
+the partials are
+$[E-(1-m)F-m\sin\phi\cos\phi/\sqrt{1-m\sin^2\phi}]/[2m(1-m)]$
+and $(E-F)/(2m)$, respectively. At zero they are
+$\pm(\phi-\sin\phi\cos\phi)/4$. The first-kind partial at one is
+$[\sin\phi/(1-\sin^2\phi)-F(\phi\mid1)]/4$ on this same chart.
 
 For the third kind the required `characteristic=n` adds the factor
-$(1-nw^2)^{-1}$ to the first-kind integrand. The incomplete branch also
+$(1-nw^2)^{-1}$ to the first-kind integrand, so a zero characteristic
+reduces exactly to the first kind. The incomplete branch also
 requires $1-n\sin^2\phi$ off the nonpositive-real slit: otherwise the
 straight path meets a pole. For the complete branch the corresponding
 characteristic cut is $n\in[1,\infty)$, distinct from the parameter cut.
