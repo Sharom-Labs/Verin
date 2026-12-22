@@ -6,7 +6,9 @@ use verin_kernel::{
 };
 
 use super::coordinates::{self, Kind};
-use crate::derivative::derivative;
+use crate::derivative::{Definedness, derivative, strip};
+
+mod general;
 
 enum ResultKind {
     Found(Expr),
@@ -50,13 +52,22 @@ fn difference(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Expr, Error> {
 }
 
 fn coordinate_potential(ctx: &Ctx<'_>, value: Expr) -> Result<ResultKind, Error> {
-    let value = ctx.force_tree(value)?;
+    let mut domain = Definedness::default();
+    let value = strip(ctx, &mut domain, ctx.force_tree(value)?)?;
     let Some((chart, values, false)) = coordinates::field_parts(ctx, value)? else {
         return Ok(ResultKind::Unknown);
     };
     let chart = coordinates::require(ctx, chart)?;
-    if chart.kind != Kind::Cartesian || !chart.guards.is_empty() || !polynomial(ctx, values)? {
+    if chart.kind != Kind::Cartesian {
         return Ok(ResultKind::Unknown);
+    }
+    domain.add_conditions(chart.guards);
+    let guards = domain.guards_for(ctx, &[])?;
+    if !guards.is_empty() || !polynomial(ctx, values)? {
+        let mut domain = Definedness::default();
+        domain.add_conditions(&guards);
+        return Ok(general::primitive(ctx, &chart.axes, values, domain)?
+            .map_or(ResultKind::Unknown, ResultKind::Found));
     }
     let zero = ctx.integer(Integer::ZERO)?;
     // A constant nonzero antisymmetric derivative proves failure on a full Cartesian chart.
