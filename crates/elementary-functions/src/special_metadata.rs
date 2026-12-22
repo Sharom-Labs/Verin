@@ -60,6 +60,7 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
             }
         }};
     }
+    use crate::bessel::{HalfFamily, cylindrical_half};
     use crate::orthogonal_polynomials::{self, Family};
     macro_rules! polynomial {
         ($kind:ident) => {
@@ -93,9 +94,22 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
         "spherical_bessel_first_kind" => entry!(spherical_bessel_first_kind, None),
         "spherical_bessel_second_kind" => entry!(spherical_bessel_second_kind, None),
         "bessel_first_kind" => entry!(bessel_first_kind, Some(crate::bessel::cylindrical_j)),
-        "bessel_second_kind" => entry!(bessel_second_kind, None),
-        "modified_bessel_first_kind" => entry!(modified_bessel_first_kind, None),
-        "modified_bessel_second_kind" => entry!(modified_bessel_second_kind, None),
+        "bessel_second_kind" => entry!(
+            bessel_second_kind,
+            Some(|c| cylindrical_half(c, HalfFamily::Y))
+        ),
+        "modified_bessel_first_kind" => {
+            entry!(
+                modified_bessel_first_kind,
+                Some(|c| cylindrical_half(c, HalfFamily::I))
+            )
+        }
+        "modified_bessel_second_kind" => {
+            entry!(
+                modified_bessel_second_kind,
+                Some(|c| cylindrical_half(c, HalfFamily::K))
+            )
+        }
         "beta_function" => entry!(beta_function, Some(crate::beta_notation::complete)),
         "beta_incomplete" => entry!(beta_incomplete, Some(crate::beta_notation::incomplete)),
         "beta_incomplete_regularized" => entry!(

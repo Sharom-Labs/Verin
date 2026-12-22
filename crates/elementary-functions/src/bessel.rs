@@ -1,7 +1,8 @@
-//! Bessel J with the standard integer-order extension at zero.
+//! Exact cylindrical Bessel connections and Airy origin values.
 
 use verin_kernel::{
-    Construction, Error, Integer, NodeView, RegistrationError, RegistryBuilder, RuleOutcome,
+    BuiltinFunction as B, Construction, Error, FactBits, Integer, NodeView, RegistrationError,
+    RegistryBuilder, RuleOutcome,
 };
 
 pub(super) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
@@ -66,7 +67,7 @@ pub(super) fn cylindrical_j(c: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         return Ok(RuleOutcome::Keep);
     };
     let NodeView::Integer(n) = ctx.view(order)? else {
-        return Ok(RuleOutcome::Keep);
+        return cylindrical_half(c, HalfFamily::J);
     };
     if matches!(ctx.view(x)?, NodeView::Integer(x) if x.is_zero()) {
         let value = ctx.integer(if n.is_zero() {
@@ -91,4 +92,61 @@ pub(super) fn cylindrical_j(c: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         return Ok(RuleOutcome::Replace(value));
     }
     Ok(RuleOutcome::Keep)
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum HalfFamily {
+    J,
+    Y,
+    I,
+    K,
+}
+
+/// Exact elementary bases on the certified positive real axis. For an
+/// undecided argument keep the principal head, rather than transferring
+/// its slit or origin exclusions to a totalized elementary expression.
+pub(super) fn cylindrical_half(
+    c: &mut Construction<'_, '_>,
+    family: HalfFamily,
+) -> Result<RuleOutcome, Error> {
+    let ctx = c.ctx();
+    let &[x, order] = c.arguments() else {
+        return Ok(RuleOutcome::Keep);
+    };
+    let NodeView::Rational(order) = ctx.view(order)? else {
+        return Ok(RuleOutcome::Keep);
+    };
+    let Some(sign @ (-1 | 1)) = order.numerator().to_i64() else {
+        return Ok(RuleOutcome::Keep);
+    };
+    if order.denominator().to_i64() != Some(2) || !ctx.facts(x)?.bits.contains(FactBits::POSITIVE) {
+        return Ok(RuleOutcome::Keep);
+    }
+    let int = |n| ctx.integer(Integer::from_i64(n));
+    let unary = |name: &str| {
+        let id = ctx
+            .registry()
+            .function(name)
+            .expect("registered elementary function");
+        ctx.construct(id, &[x])
+    };
+    let minus = int(-1)?;
+    let two = int(2)?;
+    let pi = ctx.construct(ctx.registry().function("pi").expect("registered pi"), &[])?;
+    let value = match (family, sign) {
+        (HalfFamily::J, -1) => ctx.construct_builtin(B::Cos, &[x])?,
+        (HalfFamily::J, _) | (HalfFamily::Y, -1) => ctx.construct_builtin(B::Sin, &[x])?,
+        (HalfFamily::Y, _) => ctx.multiply(minus, ctx.construct_builtin(B::Cos, &[x])?)?,
+        (HalfFamily::I, -1) => unary("cosh")?,
+        (HalfFamily::I, _) => unary("sinh")?,
+        (HalfFamily::K, _) => ctx.construct_builtin(B::Exp, &[ctx.multiply(minus, x)?])?,
+    };
+    let (numerator, denominator) = if matches!(family, HalfFamily::K) {
+        (pi, two)
+    } else {
+        (two, pi)
+    };
+    let reciprocal = ctx.power(ctx.multiply(denominator, x)?, minus)?;
+    let factor = ctx.construct_builtin(B::Sqrt, &[ctx.multiply(numerator, reciprocal)?])?;
+    Ok(RuleOutcome::Replace(ctx.multiply(factor, value)?))
 }

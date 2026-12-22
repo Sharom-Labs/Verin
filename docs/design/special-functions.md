@@ -566,6 +566,13 @@ with the order fixed and on the same analytic domain. The $x$ derivatives
 of $J_\nu,Y_\nu$ are $(F_{\nu-1}-F_{\nu+1})/2$, that of $I_\nu$
 is $(I_{\nu-1}+I_{\nu+1})/2$, and that of $K_\nu$ is
 $-(K_{\nu-1}+K_{\nu+1})/2$. A varying order is not silently dropped.
+When $x$ is known positive, orders $\pm 1/2$ reduce exactly to their
+starting functions: with scale $\sqrt{2/(\pi x)}$, these are cosine
+and sine for $J_{-1/2}$ and $J_{1/2}$, sine and negative cosine for
+$Y_{-1/2}$ and $Y_{1/2}$, and hyperbolic cosine and sine for
+$I_{-1/2}$ and $I_{1/2}$. Both $K_{\pm1/2}$ reduce to
+$\sqrt{\pi/(2x)}e^{-x}$. This reduction leaves an argument not certified
+positive as a named Bessel value, subject to its principal domain.
 
 `airy_ai(x)` and `airy_bi(x)` are entire solutions of $f''=xf$.
 Their values and slopes at zero are $(3^{-2/3}/\Gamma(2/3),-3^{-1/3}/\Gamma(1/3))$

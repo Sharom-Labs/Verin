@@ -130,3 +130,16 @@ def test_k_zero_has_the_normalized_logarithmic_germ():
     value = germ.without_big_o().substitute({x: Rational(1, 2)})
     reference = exact("0.80907869621835775822795215283395")
     assert reference.element_of(value.numeric(bits=20).enclosure).always()
+
+
+@pytest.mark.parametrize("fn,order,elementary", [
+    (special.bessel_first_kind, Rational(1, 2), "sqrt(2/pi)*sin(1)"),
+    (special.bessel_second_kind, Rational(-1, 2), "sqrt(2/pi)*sin(1)"),
+    (special.modified_bessel_first_kind, Rational(-1, 2), "sqrt(2/pi)*cosh(1)"),
+    (special.modified_bessel_second_kind, Rational(1, 2), "sqrt(pi/2)*exp(-1)"),
+])
+def test_cylindrical_half_order_has_an_exact_elementary_value(fn, order, elementary):
+    from verin import Expression
+
+    equal = fn(1, order=order) == Expression.parse(elementary)
+    assert equal
