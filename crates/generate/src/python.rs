@@ -44,6 +44,9 @@ const RECEIVERS: &[&str] = &[
     "Rule",
     "SequencePatternVariable",
     "Function",
+    "Vector",
+    "Point",
+    "Frame",
 ];
 
 // Preserve the existing wire representation for legacy predicates while
@@ -193,6 +196,14 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
             if !stub {
                 out.push('\n');
             }
+            if let CallStyle::ClassConstant { python, .. } = operation.style {
+                write!(out, "    {python}: {}", hint(operation.result)).unwrap();
+                if !stub {
+                    write!(out, " = _verin.call({:?})", operation.name).unwrap();
+                }
+                writeln!(out).unwrap();
+                continue;
+            }
             let constructor = matches!(operation.style, CallStyle::Constructor { .. });
             let static_method = matches!(operation.style, CallStyle::Static { .. });
             if static_method {
@@ -234,7 +245,7 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
     for operation in operations.iter().filter(|operation| {
         matches!(
             operation.style,
-            CallStyle::Function | CallStyle::MathFunction
+            CallStyle::Function | CallStyle::NamedFunction { .. } | CallStyle::MathFunction
         )
     }) {
         if operation.name == "arctan_xy" {
@@ -256,7 +267,7 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
             stub,
         );
         if !matches!(operation.name, "polynomial_ring" | "finite_field") {
-            exported.push(identifier(operation));
+            exported.push(member(operation));
         }
     }
 
@@ -311,11 +322,14 @@ pub(crate) fn on(operation: &Operation) -> Option<&'static str> {
         _ => {}
     }
     match operation.style {
-        CallStyle::Method | CallStyle::Property | CallStyle::Callable => {
+        CallStyle::Method | CallStyle::Property | CallStyle::Callable | CallStyle::Index => {
             Some(class_name(operation.parameters[0].kind))
         }
-        CallStyle::Static { on } | CallStyle::Constructor { on } => Some(class_name(on)),
+        CallStyle::Static { on }
+        | CallStyle::Constructor { on }
+        | CallStyle::ClassConstant { on, .. } => Some(class_name(on)),
         CallStyle::Function
+        | CallStyle::NamedFunction { .. }
         | CallStyle::MathFunction
         | CallStyle::Constant { .. }
         | CallStyle::Protocol { .. } => None,
@@ -326,6 +340,9 @@ fn class_name(kind: Type) -> &'static str {
     match kind {
         Type::Condition => "Condition",
         Type::Matrix => "Matrix",
+        Type::Vector => "Vector",
+        Type::Point => "Point",
+        Type::Frame => "Frame",
         Type::Solution => "Solution",
         Type::SetExpression => "SetExpression",
         Type::Interval => "Interval",
@@ -356,7 +373,9 @@ fn class_name(kind: Type) -> &'static str {
 // A Python property has no argument slot. Its operation still uses the
 // shared dispatch and inherits the scope limits.
 fn budget_keyword(operation: &Operation) -> bool {
-    operation.style != CallStyle::Property && operation.has_call_budget()
+    !matches!(operation.style, CallStyle::Property | CallStyle::Index)
+        && !matches!(operation.style, CallStyle::ClassConstant { .. })
+        && operation.has_call_budget()
 }
 
 // The kind selection determines the concrete Python result even though
@@ -536,6 +555,9 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         | Type::Approximation
         | Type::NamedConstant
         | Type::Matrix
+        | Type::Vector
+        | Type::Point
+        | Type::Frame
         | Type::Solution
         | Type::SetExpression
         | Type::Interval
@@ -613,7 +635,15 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
         if parameter.python_variadic
             && let Type::List(item) = parameter.kind
         {
-            parameters.push(format!("*{}: {}", parameter.name, hint(*item)));
+            let kind = if constructor
+                && operation.area == Area::LinearAlgebra
+                && *item == Type::Expression
+            {
+                "Expression | int".to_owned()
+            } else {
+                hint(*item)
+            };
+            parameters.push(format!("*{}: {kind}", parameter.name));
             arguments.push(format!("list({})", parameter.name));
             keyword_marker = true;
             continue;
@@ -632,6 +662,8 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
                 Type::List(_) => "list[_ExactOperand]".to_owned(),
                 _ => "_ExactOperand".to_owned(),
             }
+        } else if operation.name == "vector.norm" && parameter.name == "p" {
+            "Expression | int | None".to_owned()
         } else if operation.name == "function.from_table" {
             "dict[tuple[_ExactOperand, ...], _ExactOperand]".to_owned()
         } else if operation.name == "solve" && parameter.name == "domain" {
@@ -670,6 +702,9 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
             parameter.name.to_owned()
         });
     }
+    if operation.style == CallStyle::Index {
+        parameters.push("/".to_owned());
+    }
     if budget_keyword(operation) {
         if !keyword_marker {
             parameters.push("*".to_owned());
@@ -683,10 +718,16 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
 /// The actual Python member in the standard binding (before any adapters
 /// for a public overload or for display of the constructor as a class).
 pub(crate) fn member(operation: &Operation) -> String {
-    if matches!(operation.style, CallStyle::Constructor { .. }) {
+    if let CallStyle::NamedFunction { python } = operation.style {
+        python.to_owned()
+    } else if matches!(operation.style, CallStyle::Constructor { .. }) {
         "__new__".to_owned()
     } else if operation.style == CallStyle::Callable {
         "__call__".to_owned()
+    } else if operation.style == CallStyle::Index {
+        "__getitem__".to_owned()
+    } else if matches!(on(operation), Some("Vector" | "Point")) {
+        identifier(operation).split_once('_').unwrap().1.to_owned()
     } else if operation.name == "function.from_table" {
         "from_table".to_owned()
     } else if on(operation) == Some("Float") {
@@ -947,6 +988,9 @@ fn hint(kind: Type) -> String {
         | Type::Approximation
         | Type::NamedConstant
         | Type::Matrix
+        | Type::Vector
+        | Type::Point
+        | Type::Frame
         | Type::Solution
         | Type::SetExpression
         | Type::Interval

@@ -84,6 +84,9 @@ pub(crate) enum Kind {
     LUDecomposition,
     SeriesExpansion,
     Matrix,
+    Vector,
+    Point,
+    Frame,
     Solution,
     OffsetScale,
 }
@@ -271,6 +274,18 @@ pub(crate) struct ImageSet {}
 /// Shapes are checked immediately; `evaluate()` forces a result now.
 #[pyclass(module = "verin", name = "Matrix", extends = Expression, subclass, frozen)]
 pub(crate) struct Matrix {}
+
+/// A displacement, not a row or column matrix.
+#[pyclass(module = "verin", extends = Expression, frozen)]
+pub(crate) struct Vector {}
+
+/// A position in a frame.
+#[pyclass(module = "verin", extends = Expression, frozen)]
+pub(crate) struct Point {}
+
+/// A coordinate frame.
+#[pyclass(module = "verin", extends = Expression, frozen)]
+pub(crate) struct Frame {}
 
 /// Everything `solve` returns: cases covering every parameter value, each
 /// a set of solutions (its accessors are set from Python).
@@ -503,6 +518,9 @@ fn wrap_class(py: Python<'_>, expression: Expression, kind: Kind) -> PyResult<Py
             base.add_subclass(SetExpression { kind })
                 .add_subclass(ImageSet {}),
         )),
+        Kind::Vector => any(Py::new(py, base.add_subclass(Vector {}))),
+        Kind::Point => any(Py::new(py, base.add_subclass(Point {}))),
+        Kind::Frame => any(Py::new(py, base.add_subclass(Frame {}))),
         Kind::MathSequence => any(Py::new(py, base.add_subclass(MathSequence {}))),
         Kind::RowReduction => any(Py::new(py, base.add_subclass(RowReduction {}))),
         Kind::Subspace => any(Py::new(py, base.add_subclass(Subspace {}))),
@@ -642,6 +660,9 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
                 "matrix_in_ring" | "matrix_add" | "matrix_multiply" | "matrix_exp" | "matrix_power"
                 | "inverse" | "transpose" | "linear_solve",
             ) => Kind::Matrix,
+            Some("Vector") => Kind::Vector,
+            Some("Point") => Kind::Point,
+            Some("frame_world") => Kind::Frame,
             Some("math_sequence" | "eigenspace_cases") => Kind::MathSequence,
             Some("row_reduction" | "row_reduction_cases") => Kind::RowReduction,
             Some("subspace" | "subspace_cases") => Kind::Subspace,
@@ -857,6 +878,8 @@ const CONDITIONS: [BuiltinFunction; 15] = [
 /// The functions whose calls are sets, by registered name.
 const SETS: &[(&str, Kind)] = &[
     ("Functions", Kind::SetExpression),
+    ("EuclideanSpace", Kind::SetExpression),
+    ("UnitVectors", Kind::SetExpression),
     ("Naturals", Kind::SetExpression),
     ("Integers", Kind::SetExpression),
     ("Rationals", Kind::SetExpression),

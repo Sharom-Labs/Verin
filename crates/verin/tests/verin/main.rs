@@ -12,3 +12,4 @@ mod reachability;
 mod registry;
 mod slice;
 mod support;
+mod vectors;

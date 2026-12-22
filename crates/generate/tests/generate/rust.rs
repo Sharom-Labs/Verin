@@ -147,5 +147,5 @@ fn each_area_lists_its_parameter_types_for_bindings() {
         "crates/api/src/generated/mod.rs",
     )
     .to_owned();
-    assert!(module.contains("    algebra::OPERATION_SIGNATURES,"));
+    assert!(module.contains("    (&algebra::OPERATION_SIGNATURES[0], 0),"));
 }
