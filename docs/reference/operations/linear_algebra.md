@@ -873,3 +873,183 @@ Returns the Euclidean norm, or the specified p-norm in the given frame.
 | `vector` | `expression` | Required | A vector. |
 | `p` | `optional[expression]` | Absent | The exponent, at least one, or infinity. Defaults to two. |
 | `frame` | `optional[expression]` | Absent | The frame; defaults to Frame.world. |
+
+## `vector.inner`
+
+Returns the inner product, conjugating the first vector.
+
+- Python: `value.inner(…)`
+- Rust: `ctx.vector_inner(…)`
+- C: `verin_vector_inner(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `vector` | `expression` | Required | A vector. |
+| `other` | `expression` | Required | The second vector. |
+
+## `vector.outer`
+
+Returns the bilinear outer product in the standard frame.
+
+- Python: `value.outer(…)`
+- Rust: `ctx.vector_outer(…)`
+- C: `verin_vector_outer(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `vector` | `expression` | Required | A vector. |
+| `other` | `expression` | Required | The second vector. |
+
+## `vector.normalize`
+
+Returns the unit vector in this direction.
+
+- Python: `value.normalize(…)`
+- Rust: `ctx.vector_normalize(…)`
+- C: `verin_vector_normalize(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `vector` | `expression` | Required | A vector. |
+
+## `vector.filled`
+
+Returns a vector with every component set to the given value.
+
+- Python: `Vector.filled(…)`
+- Rust: `ctx.vector_filled(…)`
+- C: `verin_vector_filled(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `value` | `expression` | Required | The repeated component. |
+| `dimension` | `integer` | Required | The number of copies. |
+| `frame` | `optional[expression]` | Absent | The frame; defaults to Frame.world. |
+
+## `vector.angle_to`
+
+Returns the angle from this nonzero real vector to another.
+
+- Python: `value.angle_to(…)`
+- Rust: `ctx.vector_angle_to(…)`
+- C: `verin_vector_angle_to(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `vector` | `expression` | Required | A vector. |
+| `other` | `expression` | Required | The second vector. |
+| `at` | `optional[expression]` | Absent | The vertex for an angle between two points. |
+| `signed` | `bool` | `false` | Whether to return an oriented angle. |
+| `axis` | `optional[expression]` | Absent | The orientation axis for a signed angle in three dimensions. |
+
+## `point.angle_to`
+
+Returns the angle from this point to another about the given vertex.
+
+- Python: `value.angle_to(…)`
+- Rust: `ctx.point_angle_to(…)`
+- C: `verin_point_angle_to(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `point` | `expression` | Required | A point. |
+| `other` | `expression` | Required | The second point. |
+| `at` | `optional[expression]` | Absent | The vertex for an angle between two points. |
+| `signed` | `bool` | `false` | Whether to return an oriented angle. |
+| `axis` | `optional[expression]` | Absent | The orientation axis for a signed angle in three dimensions. |
+
+## `point.distance`
+
+Returns the Euclidean distance between two points.
+
+- Python: `value.distance(…)`
+- Rust: `ctx.point_distance(…)`
+- C: `verin_point_distance(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `point` | `expression` | Required | A point. |
+| `other` | `expression` | Required | The second point. |
+
+## `point.midpoint`
+
+Returns the point halfway between two points.
+
+- Python: `value.midpoint(…)`
+- Rust: `ctx.point_midpoint(…)`
+- C: `verin_point_midpoint(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `point` | `expression` | Required | A point. |
+| `other` | `expression` | Required | The second point. |
+
+## `point.lerp`
+
+Returns the affine interpolation between two points.
+
+- Python: `value.lerp(…)`
+- Rust: `ctx.point_lerp(…)`
+- C: `verin_point_lerp(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `point` | `expression` | Required | A point. |
+| `other` | `expression` | Required | The second point. |
+| `t` | `expression` | Required | The interpolation parameter; may extrapolate outside zero to one. |
+
+## `vector.lerp`
+
+Returns the linear interpolation between two vectors.
+
+- Python: `value.lerp(…)`
+- Rust: `ctx.vector_lerp(…)`
+- C: `verin_vector_lerp(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `vector` | `expression` | Required | A vector. |
+| `other` | `expression` | Required | The second vector. |
+| `t` | `expression` | Required | The interpolation parameter; may extrapolate outside zero to one. |
+
+## `point.apply_each`
+
+Applies the given scalar function to each coordinate in the frame.
+
+- Python: `value.apply_each(…)`
+- Rust: `ctx.point_apply_each(…)`
+- C: `verin_point_apply_each(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `point` | `expression` | Required | A point. |
+| `f` | `function` | Required | The scalar function applied to each component. |
+| `frame` | `optional[expression]` | Absent | The frame; defaults to Frame.world. |
+| `with_index` | `bool` | `false` | Whether to pass the zero-based index as the second function argument. |
+
+## `vector.apply_each`
+
+Applies the given scalar function to each component in the frame.
+
+- Python: `value.apply_each(…)`
+- Rust: `ctx.vector_apply_each(…)`
+- C: `verin_vector_apply_each(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `vector` | `expression` | Required | A vector. |
+| `f` | `function` | Required | The scalar function applied to each component. |
+| `frame` | `optional[expression]` | Absent | The frame; defaults to Frame.world. |
+| `with_index` | `bool` | `false` | Whether to pass the zero-based index as the second function argument. |

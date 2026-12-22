@@ -133,6 +133,30 @@ CHECK_C_SYMBOL(verin_vector_cross);
 CHECK_C_SYMBOL(verin_vector_cross_options_init);
 CHECK_C_SYMBOL(verin_vector_norm);
 CHECK_C_SYMBOL(verin_vector_norm_options_init);
+CHECK_C_SYMBOL(verin_vector_inner);
+CHECK_C_SYMBOL(verin_vector_inner_options_init);
+CHECK_C_SYMBOL(verin_vector_outer);
+CHECK_C_SYMBOL(verin_vector_outer_options_init);
+CHECK_C_SYMBOL(verin_vector_normalize);
+CHECK_C_SYMBOL(verin_vector_normalize_options_init);
+CHECK_C_SYMBOL(verin_vector_filled);
+CHECK_C_SYMBOL(verin_vector_filled_options_init);
+CHECK_C_SYMBOL(verin_vector_angle_to);
+CHECK_C_SYMBOL(verin_vector_angle_to_options_init);
+CHECK_C_SYMBOL(verin_point_angle_to);
+CHECK_C_SYMBOL(verin_point_angle_to_options_init);
+CHECK_C_SYMBOL(verin_point_distance);
+CHECK_C_SYMBOL(verin_point_distance_options_init);
+CHECK_C_SYMBOL(verin_point_midpoint);
+CHECK_C_SYMBOL(verin_point_midpoint_options_init);
+CHECK_C_SYMBOL(verin_point_lerp);
+CHECK_C_SYMBOL(verin_point_lerp_options_init);
+CHECK_C_SYMBOL(verin_vector_lerp);
+CHECK_C_SYMBOL(verin_vector_lerp_options_init);
+CHECK_C_SYMBOL(verin_point_apply_each);
+CHECK_C_SYMBOL(verin_point_apply_each_options_init);
+CHECK_C_SYMBOL(verin_vector_apply_each);
+CHECK_C_SYMBOL(verin_vector_apply_each_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_exp(ctx, parse(ctx, "1/2"), NULL, &result), "verin_exp");
@@ -426,4 +450,55 @@ CHECK_C_SYMBOL(verin_vector_norm_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_vector_norm(ctx, parse(ctx, "Vector(1, 2, 3)"), NULL, &result), "verin_vector_norm");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_vector_inner(ctx, parse(ctx, "Vector(1, 2, 3)"), parse(ctx, "Vector(1, 2, 3)"), NULL, &result), "verin_vector_inner");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_vector_outer(ctx, parse(ctx, "Vector(1, 2, 3)"), parse(ctx, "Vector(1, 2, 3)"), NULL, &result), "verin_vector_outer");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_vector_normalize(ctx, parse(ctx, "Vector(1, 2, 3)"), NULL, &result), "verin_vector_normalize");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_vector_filled(ctx, parse(ctx, "1/2"), 1, NULL, &result), "verin_vector_filled");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_vector_angle_to(ctx, parse(ctx, "Vector(1, 2, 3)"), parse(ctx, "Vector(1, 2, 3)"), NULL, &result), "verin_vector_angle_to");
+}
+{
+    verin_point_angle_to_options options;
+    verin_point_angle_to_options_init(&options);
+    options.at = parse(ctx, "Point(0, 0, 0)");
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_point_angle_to(ctx, parse(ctx, "Point(1, 2, 3)"), parse(ctx, "Point(1, 2, 3)"), &options, &result), "verin_point_angle_to");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_point_distance(ctx, parse(ctx, "Point(1, 2, 3)"), parse(ctx, "Point(1, 2, 3)"), NULL, &result), "verin_point_distance");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_point_midpoint(ctx, parse(ctx, "Point(1, 2, 3)"), parse(ctx, "Point(1, 2, 3)"), NULL, &result), "verin_point_midpoint");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_point_lerp(ctx, parse(ctx, "Point(1, 2, 3)"), parse(ctx, "Point(1, 2, 3)"), parse(ctx, "1/2"), NULL, &result), "verin_point_lerp");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_vector_lerp(ctx, parse(ctx, "Vector(1, 2, 3)"), parse(ctx, "Vector(1, 2, 3)"), parse(ctx, "1/2"), NULL, &result), "verin_vector_lerp");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_point_apply_each(ctx, parse(ctx, "Point(1, 2, 3)"), parse(ctx, "(#1 ↦ #1)"), NULL, &result), "verin_point_apply_each");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_vector_apply_each(ctx, parse(ctx, "Vector(1, 2, 3)"), parse(ctx, "(#1 ↦ #1)"), NULL, &result), "verin_vector_apply_each");
 }

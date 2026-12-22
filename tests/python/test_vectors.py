@@ -111,3 +111,46 @@ def test_point_symbol_keeps_the_affine_distinction():
     assert p.coordinates()[0].substitute({p: Point(7, 8)}) == Integer(7)
     with pytest.raises(InvalidArgument):
         p + p
+
+
+def test_inner_and_outer_are_distinct_products():
+    from verin import Matrix
+
+    a = Vector(I, 2)
+    b = Vector(3, 4 * I)
+    assert a.inner(b) == 5 * I
+    assert a.outer(b) == Matrix([[3 * I, -4], [6, 8 * I]])
+
+
+def test_distance_midpoint_and_extrapolation_keep_affine_types():
+    p, q = Point(1, 2), Point(4, 6)
+    assert p.distance(q) == Integer(5)
+    assert p.midpoint(q).coordinates() == [Integer(5) / 2, Integer(4)]
+    assert p.lerp(q, 2) == Point(7, 10)
+    assert Vector.filled(1, 2).lerp(q - p, 2) == Vector(5, 7)
+
+
+def test_apply_each_can_use_zero_based_indices():
+    from verin import Expression
+
+    f = Expression.parse("((#1, #2) ↦ #1 + #2)")
+    assert Vector(3, 4, 5).apply_each(f, with_index=True) == Vector(3, 5, 7)
+    assert Point(3, 4).apply_each(f, with_index=True) == Point(3, 5)
+
+
+def test_angle_has_the_requested_orientation_and_vertex():
+    from verin import pi
+
+    u, v = Vector(1, 0), Vector(0, -1)
+    assert u.angle_to(v) == pi / 2
+    assert u.angle_to(v, signed=True) == -pi / 2
+    assert Point(2, 1).angle_to(Point(1, 0), at=Point(1, 1), signed=True) == -pi / 2
+    assert Vector(1, 0, 0).angle_to(Vector(0, -1, 0), signed=True, axis=Vector(0, 0, 2)) == -pi / 2
+    with pytest.raises(InvalidArgument):
+        u.angle_to(Vector(0, 0))
+    with pytest.raises(InvalidArgument):
+        Point(0, 0).angle_to(Point(1, 1))
+
+
+def test_normalizing_preserves_direction():
+    assert Vector(3, 4).normalize() == Vector(Integer(3)/5, Integer(4)/5)

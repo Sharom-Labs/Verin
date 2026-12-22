@@ -52,6 +52,24 @@ while pretty and LaTeX output use a subscript. The `dimension` property returns 
 a projection carries its index bound when the bound cannot be proved;
 enumerating a component list requires a known size.
 
+## Products, angles and interpolation in the standard frame
+
+- `u.inner(v)` conjugates the first vector; `u.dot(v)` does not.
+  `u.outer(v)` returns the matrix with rows given by the components of
+  `u` times `v`. `u.normalize()` divides by the Euclidean norm and has a
+  hole at the zero vector. `Vector.filled(value, dimension, frame=...)`
+  repeats a component in the given frame, defaulting to `Frame.world`.
+- `u.angle_to(v)` is the unsigned angle between nonzero real vectors.
+  A signed angle uses the counterclockwise orientation in 2D; in 3D
+  it requires `axis=` to determine the orientation. For points, use
+  `a.angle_to(b, at=o)` to give the vertex.
+- `p.distance(q)` measures Euclidean distance and `p.midpoint(q)` returns
+  a point. `a.lerp(b, t)` also works for vectors and permits extrapolation.
+- `a.apply_each(f, with_index=True)` passes the component and its zero-based
+  index to an expression function. The default passes the component alone.
+  The output keeps the input kind, and components are taken in the given
+  `frame=` (default `Frame.world`).
+
 ## Scope and representation
 
 The initial cross product computes the three oriented minors directly.

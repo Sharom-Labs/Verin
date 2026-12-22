@@ -115,6 +115,7 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
             Type::Float => E("Float(1/8,bits=53)"),
             Type::Approximation => E("numeric(1/3,bits=53)"),
             Type::Operator => E("Operator((f ↦ f))"),
+            Type::Function => E("(#1 ↦ #1)"),
             Type::OffsetScale => E("[celsius]"),
             Type::UnitTarget => E("[cm]"),
             Type::QuantityKind => E("Quantities(0, Reals)"),
@@ -126,9 +127,10 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
     }
 }
 
-// The two operations that require a non-default option for a bounded test.
+// Operations that need a non-default option for a valid, bounded example.
 pub(super) fn option(op: &Operation) -> Option<(&'static str, Input)> {
     match op.name {
+        "point.angle_to" => Some(("at", E("Point(0, 0, 0)"))),
         "series_expansion" => Some(("up_to", E("3"))),
         "image_set" => Some(("where", E("x != 0"))),
         "limit" => Some(("to", E("0"))),

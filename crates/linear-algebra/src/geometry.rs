@@ -12,13 +12,15 @@ use verin_kernel::{
 use crate::matrix::split_guards;
 use crate::operations::{expression, invalid};
 
+mod operations;
+
 const VECTOR: &str = "Vector";
 const POINT: &str = "Point";
 const WORLD: &str = "frame_world";
 const COMPONENT: &str = "vector_component";
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    static ROWS: [N; 14] = [
+    static ROWS: [N; 26] = [
         N::head(POINT, 0)
             .with_variable_arity()
             .with_metadata(geometric_value),
@@ -32,12 +34,19 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         ),
         N::head(WORLD, 0),
         N::operation("point", |ctx, args| construct(ctx, args, POINT), 0),
+        N::operation("point.angle_to", operations::angle, 0),
+        N::operation("point.apply_each", operations::apply_each, 0),
         N::operation(
             "point.coordinates",
             |ctx, args| components(ctx, args, POINT),
             0,
         ),
+        N::operation("point.distance", operations::distance, 0),
+        N::operation("point.lerp", operations::lerp, 0),
+        N::operation("point.midpoint", operations::midpoint, 0),
         N::operation("vector", |ctx, args| construct(ctx, args, VECTOR), 0),
+        N::operation("vector.angle_to", operations::angle, 0),
+        N::operation("vector.apply_each", operations::apply_each, 0),
         N::operation("vector.component", component, 0),
         N::operation(
             "vector.components",
@@ -57,7 +66,12 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
             0,
         ),
         N::operation("vector.dot", |ctx, args| products(ctx, args, false), 0),
+        N::operation("vector.filled", operations::filled, 0),
+        N::operation("vector.inner", operations::inner, 0),
+        N::operation("vector.lerp", operations::lerp, 0),
         N::operation("vector.norm", norm, 0),
+        N::operation("vector.normalize", operations::normalize, 0),
+        N::operation("vector.outer", operations::outer, 0),
         N::head(COMPONENT, 2).with_metadata(projection),
     ];
     builder.static_notations(StaticNotations::new(&ROWS))
