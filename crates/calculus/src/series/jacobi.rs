@@ -1,0 +1,110 @@
+//! At their common origin the real Jacobi functions have the initial
+//! values (0,1,1,0) and the polynomial differential system in the design.
+
+use verin_kernel::{Error, Expr, Rational};
+
+use super::{
+    coefficient::Coefficient,
+    expand::Expander,
+    truncated::{Bound, Series},
+};
+use crate::derivative::named::Named;
+
+impl Expander<'_, '_> {
+    pub(super) fn jacobi_series(
+        &mut self,
+        e: Expr,
+        head: Named,
+        x: Expr,
+        m: Expr,
+        bound: Bound,
+    ) -> Result<Series, Error> {
+        let Coefficient::Rational(m) = self.arithmetic.read(m)? else {
+            return Err(self.no_rule(e));
+        };
+        if m.signum() < 0 || m > Rational::ONE {
+            return Err(self.no_rule(e));
+        }
+        let x = self.expand(
+            x,
+            if bound.numerator < 0 {
+                Bound::new(0, 1)
+            } else {
+                bound
+            },
+        )?;
+        if x.logs != 0 || x.coefficient_logs != 0 || !self.constant_part(&x, head.name())?.is_zero()
+        {
+            return Err(self.no_rule(e));
+        }
+        let v = x.valuation().unwrap_or(x.order);
+        let count = if x.is_zero_exactly() {
+            0
+        } else {
+            (bound.units(x.denominator) - 1).div_euclid(v).max(0)
+        };
+        if count > 64 {
+            return Err(self.no_rule(e));
+        }
+        let a = &self.arithmetic;
+        let m = Coefficient::Rational(m.negate());
+        let (mut sn, mut cn, mut dn, mut am) = (
+            vec![Coefficient::zero()],
+            vec![Coefficient::one()],
+            vec![Coefficient::one()],
+            vec![Coefficient::zero()],
+        );
+        let product = |u: &[Coefficient], v: &[Coefficient]| -> Result<Coefficient, Error> {
+            let mut acc = Coefficient::zero();
+            for (u, v) in u.iter().zip(v.iter().rev()) {
+                self.ctx.check()?;
+                acc = a.add(&acc, &a.multiply(u, v)?)?;
+            }
+            Ok(acc)
+        };
+        for k in 1..=count {
+            let s = a.divide_integer(&product(&cn, &dn)?, k)?;
+            let c = a.divide_integer(&a.negate(&product(&sn, &dn)?)?, k)?;
+            let d = a.divide_integer(&a.multiply(&m, &product(&sn, &cn)?)?, k)?;
+            am.push(a.divide_integer(dn.last().expect("constant coefficient"), k)?);
+            sn.push(s);
+            cn.push(c);
+            dn.push(d);
+        }
+        let coefficients = match head {
+            Named::JacobiSn => sn,
+            Named::JacobiCn => cn,
+            Named::JacobiDn => dn,
+            Named::JacobiAmplitude => am,
+            _ => unreachable!(),
+        };
+        let mut result = Series::constant(Coefficient::zero());
+        for k in coefficients.into_iter().rev() {
+            let p = Series::multiply(a, &x, &result)?.truncated_to(bound);
+            result = Series::add(a, &p, &Series::constant(k))?;
+        }
+        if !x.is_zero_exactly() {
+            let order = (count + 1) * v;
+            result = Series::add(
+                a,
+                &result,
+                &Series {
+                    denominator: x.denominator,
+                    start: order,
+                    order,
+                    coefficients: Vec::new(),
+                    logs: 0,
+                    coefficient_logs: 0,
+                },
+            )?;
+        }
+        self.cite(match head {
+            Named::JacobiSn => "Verin.Rules.derivativeJacobiSn",
+            Named::JacobiCn => "Verin.Rules.derivativeJacobiCn",
+            Named::JacobiDn => "Verin.Rules.derivativeJacobiDn",
+            Named::JacobiAmplitude => "Verin.Rules.derivativeJacobiAmplitude",
+            _ => unreachable!(),
+        });
+        Ok(result.truncated_to(bound))
+    }
+}

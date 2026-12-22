@@ -60,6 +60,16 @@ def test_third_kind_at_zero_parameter_uses_the_characteristic():
     assert namespace["result"] == value
 
 
+def test_complete_third_kind_uses_the_principal_complex_root_at_zero_parameter():
+    from verin import I
+
+    # 1 − n = (2 + i)^2, so the principal formula gives π(2 − i)/10.
+    value = special.elliptic_integral_third_kind(characteristic=-2-4*I, parameter=0)
+    rect = value.numeric(bits=24).enclosure
+    assert exact("0.62831853071795864769252867665590").element_of(rect.real).always()
+    assert exact("-0.31415926535897932384626433832795").element_of(rect.imaginary).always()
+
+
 def test_incomplete_third_kind_preserves_both_denominators_in_the_amplitude_derivative():
     phi = Symbol("phi")
     expr = special.elliptic_integral_third_kind(phi, characteristic=exact("0.5"), modulus=exact("0.5"))
@@ -74,3 +84,88 @@ def test_elliptic_text_does_not_guess_a_bare_parameter():
     assert Expression.parse("elliptic_integral_first_kind(modulus=1/2)") == special.elliptic_integral_first_kind(parameter=exact("0.25"))
     with pytest.raises(InvalidArgument, match="supply parameter=m or modulus=k"):
         Expression.parse("elliptic_integral_first_kind(1/2)")
+
+
+
+@pytest.mark.parametrize("fn,expected", [
+    (special.elliptic_integral_first_kind, "4.85297119557090500888141288976722138563195578168279445273425583974361727466"),
+    (special.elliptic_integral_second_kind, "1.00212568907169025787732745194166508791628859358365740893204423908956903088"),
+])
+def test_complete_elliptic_encloses_values_near_parameter_one(fn, expected):
+    # Independent mpmath 90-digit references; direct binomial tails are slow here.
+    ball = fn(parameter=exact("0.9990234375")).numeric(bits=28).enclosure
+    assert exact(expected).element_of(ball).always()
+
+
+@pytest.mark.parametrize("fn,expected", [
+    (special.elliptic_integral_first_kind, "-3.47996108547193975930178556126545221515169851412967681244576681140454954957"),
+    (special.elliptic_integral_second_kind, "-3.04327878227788087495332006010931861064877089212982596348564058426651362127"),
+])
+def test_incomplete_elliptic_integrals_keep_the_oriented_real_amplitude(fn, expected):
+    ball = fn(exact("-3.25"), parameter=exact("0.25")).numeric(bits=28).enclosure
+    assert exact(expected).element_of(ball).always()
+
+
+def test_complete_elliptic_enclosures_satisfy_legendre_relation():
+    k, e = special.elliptic_integral_first_kind, special.elliptic_integral_second_kind
+    m, complementary = exact("0.25"), exact("0.75")
+    k_m, k_c = k(parameter=m), k(parameter=complementary)
+    e_m, e_c = e(parameter=m), e(parameter=complementary)
+    relation = k_m * e_c + e_m * k_c - k_m * k_c
+    half_pi = exact("1.57079632679489661923132169163975")
+    assert half_pi.element_of(relation.numeric(bits=24).enclosure).always()
+
+
+def test_third_kind_real_amplitude_continues_across_its_first_quadrant():
+    value = special.elliptic_integral_third_kind(exact("1.75"), parameter=exact("0.25"), characteristic=exact("0.125"))
+    reference = exact("2.04218431135476913500877906175088297480832281402087591792002008077396304911")
+    assert reference.element_of(value.numeric(bits=24).enclosure).always()
+
+
+@pytest.mark.parametrize("fn,expected", [
+    (special.elliptic_integral_first_kind, "9*pi/128"),
+    (special.elliptic_integral_second_kind, "-3*pi/128"),
+])
+def test_complete_elliptic_integrals_have_their_parameter_origin_jets(fn, expected):
+    x = Symbol("elliptic_parameter_origin_x")
+    germ = fn(parameter=x).series_expansion(x, up_to=2)
+    assert germ.coefficient_of(power=x**2) == Expression.parse(expected)
+
+
+@pytest.mark.parametrize("fn,expected", [
+    (special.elliptic_integral_first_kind, "1/24"),
+    (special.elliptic_integral_second_kind, "-1/24"),
+])
+def test_incomplete_elliptic_integrals_have_their_amplitude_origin_jets(fn, expected):
+    x = Symbol("elliptic_amplitude_origin_x")
+    germ = fn(x, parameter=exact("0.25")).series_expansion(x, up_to=3)
+    assert germ.coefficient_of(power=x**3) == Expression.parse(expected)
+
+
+def test_complete_elliptic_first_kind_has_a_logarithmic_germ_at_parameter_one():
+    m = Symbol("elliptic_first_kind_endpoint_m")
+    germ = special.elliptic_integral_first_kind(parameter=m).series_expansion(m, at=1, up_to=0, side="left")
+    # The order-zero jet at m=1/2 is log(4) + log(2)/2.
+    value = germ.without_big_o().substitute({m: exact("0.5")})
+    assert exact("1.73286795139986327354308030364544").element_of(value.numeric(bits=22).enclosure).always()
+
+
+def test_complete_elliptic_second_kind_has_finite_constant_at_parameter_one():
+    m = Symbol("elliptic_second_kind_endpoint_m")
+    germ = special.elliptic_integral_second_kind(parameter=m).series_expansion(m, at=1, up_to=0, side="left")
+    assert germ.without_big_o() == exact("1")
+
+
+def test_a_noncentral_zero_of_sine_is_not_a_zero_amplitude_jet():
+    from verin import pi
+
+    x = Symbol("elliptic_noncentral_amplitude_x")
+    value = special.elliptic_integral_first_kind(pi + x, parameter=exact("0.25"))
+    try:
+        germ = value.series_expansion(x, up_to=1)
+    except InvalidArgument:
+        return
+    # F(π | 1/4) = 2K(1/4), not zero. Accept a certified jet if available.
+    constant = germ.coefficient_of(power=x**0)
+    reference = exact("3.37150070962519208574240731559815")
+    assert reference.element_of(constant.numeric(bits=22).enclosure).always()

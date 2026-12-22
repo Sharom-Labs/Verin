@@ -1,4 +1,32 @@
-## Next hand-in — zeta family
+## Next hand-in — elliptic and Jacobi family
+
+- Branch: `lane-b-elliptic-coverage`
+- Code commit: `ddcfb20e` (includes `main` at `1003ce5f`)
+- Scope: certified complete AGM and real amplitude periods, principal
+  complete third-kind value at zero parameter, Jacobi and elliptic
+  origin jets, and left-hand complete jets at parameter one. No new
+  public names or catalogue rows.
+- Verification: the full Python suite passed (2,135 passed, one skipped).
+  All 38 elliptic/Jacobi cases were below 1 ms on the family repeat
+  (slowest 0.444 ms; 5 s cap); the broader first run had one elliptic
+  case above 1 ms. Scoped Rust and C, all-target warnings-denied Clippy
+  for the changed crates, and `cargo fmt --all --check` passed.
+- Remaining: see the elliptic/Jacobi coverage follow-up below.
+
+## Previous hand-in — Bessel and Airy family
+
+- Branch: `lane-b-bessel-airy-coverage`
+- Code commit: `391e92f9` (includes `main` at `cb8a86f4`)
+- Scope: certified half-integer cylindrical bases and large-argument
+  tails, Airy equation jets and exact initial values, cylindrical Taylor,
+  Puiseux and positive-side integer Laurent/log jets, finite limits, and
+  exact integer reflection for J. No new public names or catalogue rows.
+- Verification: the full Python suite passed (2,117 passed, one skipped).
+  The 32 Bessel/Airy cases timed below 1 ms in the final 5 s capped run
+  (slowest 0.809 ms). Scoped Rust and C suites passed; BesselSeries and
+  Airy passed Lean with warnings denied.
+
+## Previous hand-in — zeta family
 
 - Branch: `lane-b-zeta-coverage`
 - Code commit: `f2e36b98` (includes `main` at `cb8a86f4`)
@@ -162,3 +190,34 @@ Far-left enclosures multiply the analytic functional-equation factors,
 without dividing by a trigonometric factor at its zeros. The right-tail
 shortcut uses an integral test for the omitted Dirichlet series, not a
 comparison to an unproved approximation.
+
+### Bessel and Airy follow-up
+
+| Heads | Added after baseline | Still uncovered |
+|---|---|---|
+| `bessel_first_kind`, `modified_bessel_first_kind` | Certified elementary half-integer enclosures, large positive-axis J, rational-order origin germs, regular finite limits. J additionally has exact integer reflection and origin values. | Varying order, general complex tails, larger work limits; symbolic half-integer forms are not exposed as simplifications. |
+| `bessel_second_kind`, `modified_bessel_second_kind` | Certified half-integer bases, large positive-axis Y, certified K across supported right-half-plane and near-imaginary sectors, regular finite limits, and positive-side integer Laurent/logarithmic jets. | Varying order, noninteger origin jets and unsupported sectors/order boxes. The principal origin remains excluded even when a one-sided limit is finite. |
+| `hankel_first_kind`, `hankel_second_kind` | Certified outgoing rotation from K near the positive axis (incoming by conjugation for real arguments); regular finite limits. | General incoming and outgoing sectors, order derivatives, origin jets. |
+| `spherical_bessel_first_kind`, `spherical_bessel_second_kind` | Regular finite limits, including across the negative axis for the integer extensions. | General origin jets, order derivatives, broader enclosures and symbolic elementary reductions. |
+| `airy_ai`, `airy_bi` | Exact values at zero, Taylor jets from the Airy equation, regular finite limits, and a certified decaying Ai tail in the right sector. | Ai outside covered sectors, Bi large-argument tails, and directional asymptotic limits. Neither function has a finite singularity. |
+
+The K tail uses the integrated Taylor remainder with a certified
+sector-dependent bound, not a convergent-asymptotic-series assumption.
+The Y/K logarithmic jets use the integer-order expansions (DLMF 10.8.1
+and 10.31.1), retaining the logarithm in the remainder when needed.
+
+### Elliptic and Jacobi follow-up
+
+| Heads | Added after baseline | Still uncovered |
+|---|---|---|
+| `elliptic_integral_first_kind`, `elliptic_integral_second_kind` | Certified AGM on real m<1 with bounded tail; oriented, noncentral real amplitudes on the no-cut domain; local origin moments; left-hand Frobenius and logarithmic germs at m=1 | Complex boxes outside the central convergence disks, incomplete parameter partials, regular nonzero finite-point series and explicit finite limits |
+| `elliptic_integral_third_kind` | Real periods on the no-cut domain; exact-parameter m=0 principal-root enclosure (including complex n off the characteristic cut); origin amplitude series | Other off-cut complex boxes outside the central disks, characteristic and parameter partials, and singularity series or limits |
+| `jacobi_sn`, `jacobi_cn`, `jacobi_dn`, `jacobi_amplitude` | Common origin series from the coupled differential equations at supported rational parameters | Numeric complex continuation and real parameters outside 0≤m≤1 are excluded by the current design; varying parameter, nonzero centers, finite and asymptotic limits remain uncovered |
+
+The AGM tail is bounded using contraction of the arithmetic/geometric mean
+interval; real amplitude continuation uses the integral period and a local
+kernel away from the turning-point singularity. The stored references include
+noncentral first-, second-, and third-kind values and the complex
+zero-parameter third-kind root. Legendre's relation cross-checks the complete
+real enclosures. A noncentral zero of sin is not treated as zero amplitude
+in a local series. No new public names.

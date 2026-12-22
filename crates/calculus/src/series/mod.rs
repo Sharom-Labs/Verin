@@ -17,15 +17,20 @@
 //! - [`reading`]: the value back from its printed parts;
 //! - [`operations`]: the declared operations.
 
+mod airy;
 pub(crate) mod arithmetic;
+mod bessel;
+mod bessel_log;
 mod branches;
 mod coefficient;
+mod elliptic;
 mod expand;
 mod exponential_basis;
 mod functions;
 mod gamma;
 mod general;
 mod infinite;
+mod jacobi;
 pub(crate) mod leading;
 pub(crate) mod node;
 pub(crate) mod operations;

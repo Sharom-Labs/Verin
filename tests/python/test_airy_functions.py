@@ -23,3 +23,22 @@ def test_airy_initial_slope(fun, ref):
     x = Symbol("airy_x", domain=Reals)
     value = fun(x).derivative(x).substitute({x: 0}).numeric(bits=16).enclosure
     assert exact(ref).element_of(value).always()
+
+
+@pytest.mark.parametrize("fn", [special.airy_ai, special.airy_bi])
+def test_airy_maclaurin_germ_satisfies_the_differential_equation(fn):
+    x = Symbol("airy_maclaurin_x")
+    polynomial = fn(x).series_expansion(x, up_to=6).without_big_o()
+    discrepancy = polynomial.derivative(x).derivative(x) - x * polynomial
+    assert discrepancy.series_expansion(x, up_to=4).without_big_o() == exact("0")
+
+
+def test_airy_ai_encloses_tiny_positive_tail_without_cancellation():
+    # mpmath at 90 decimal digits.
+    reference = exact("2.6344821520881844895505525695264981561357699671812769776961258611488912362e-291")
+    assert reference.element_of(special.airy_ai(100).numeric(bits=24).enclosure).always()
+
+
+def test_airy_is_continuous_at_nonzero_finite_arguments():
+    x = Symbol("airy_finite_limit_x")
+    assert special.airy_ai(x).limit(x, to=-4) == special.airy_ai(-4)
