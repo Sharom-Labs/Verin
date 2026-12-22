@@ -214,3 +214,123 @@ The upper incomplete gamma function on its principal branch.
 | --- | --- | --- | --- |
 | `x` | `expression` | Required | A real or complex scalar argument. |
 | `s` | `expression` | Required | The shape s of the incomplete gamma function. |
+
+## `elliptic_integral_first_kind`
+
+The complete or incomplete elliptic integral of the first kind.
+
+- Python: `special.elliptic_integral_first_kind(…)`
+- Rust: `ctx.elliptic_integral_first_kind(…)`
+- C: `verin_elliptic_integral_first_kind(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `phi` | `optional[expression]` | Absent | The amplitude, or omit it for the complete integral. |
+| `parameter` | `optional[expression]` | Absent | The parameter m. Supply exactly one of parameter and modulus. |
+| `modulus` | `optional[expression]` | Absent | The modulus k, using parameter k². Supply exactly one of parameter and modulus. |
+
+## `elliptic_integral_third_kind`
+
+The complete or incomplete Legendre elliptic integral of the third kind.
+
+- Python: `special.elliptic_integral_third_kind(…)`
+- Rust: `ctx.elliptic_integral_third_kind(…)`
+- C: `verin_elliptic_integral_third_kind(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `phi` | `optional[expression]` | Absent | The amplitude, or omit it for the complete integral. |
+| `characteristic` | `expression` | Required | The characteristic n of the third-kind integral. |
+| `parameter` | `optional[expression]` | Absent | The parameter m. Supply exactly one of parameter and modulus. |
+| `modulus` | `optional[expression]` | Absent | The modulus k, using parameter k². Supply exactly one of parameter and modulus. |
+
+## `elliptic_integral_second_kind`
+
+The complete or incomplete elliptic integral of the second kind.
+
+- Python: `special.elliptic_integral_second_kind(…)`
+- Rust: `ctx.elliptic_integral_second_kind(…)`
+- C: `verin_elliptic_integral_second_kind(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `phi` | `optional[expression]` | Absent | The amplitude, or omit it for the complete integral. |
+| `parameter` | `optional[expression]` | Absent | The parameter m. Supply exactly one of parameter and modulus. |
+| `modulus` | `optional[expression]` | Absent | The modulus k, using parameter k². Supply exactly one of parameter and modulus. |
+
+## `polygamma`
+
+The order-n derivative of digamma, defined off the nonpositive integers.
+
+- Python: `special.polygamma(…)`
+- Rust: `ctx.polygamma(…)`
+- C: `verin_polygamma(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `order` | `expression` | Required | A nonnegative integer; zero is digamma. |
+
+## `hypergeometric`
+
+The generalized hypergeometric function with the supplied upper and lower lists.
+
+- Python: `special.hypergeometric(…)`
+- Rust: `ctx.hypergeometric(…)`
+- C: `verin_hypergeometric(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+| `upper` | `list[expression]` | Required | The upper parameters of pFq. |
+| `lower` | `list[expression]` | Required | The lower parameters of pFq. |
+
+## `appell_f1`
+
+The first Appell hypergeometric function of two variables.
+
+- Python: `special.appell_f1(…)`
+- Rust: `ctx.appell_f1(…)`
+- C: `verin_appell_f1(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | The first scalar argument. |
+| `y` | `expression` | Required | The second scalar argument. |
+| `upper` | `expression` | Required | The common upper parameter a. |
+| `upper_per_variable` | `list[expression]` | Required | The pair (b₁, b₂) of upper parameters. |
+| `lower` | `expression` | Required | The common lower parameter c. |
+
+## `polylog`
+
+The polylogarithm of the required order, on the principal branch.
+
+- Python: `special.polylog(…)`
+- Rust: `ctx.polylog(…)`
+- C: `verin_polylog(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+| `order` | `expression` | Required | The order of the polylogarithm. |
+
+## `zeta_function`
+
+Riemann zeta, or Hurwitz zeta with the supplied shift, continued away from the pole at one.
+
+- Python: `special.zeta_function(…)`
+- Rust: `ctx.zeta_function(…)`
+- C: `verin_zeta_function(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `s` | `expression` | Required | The complex argument of zeta. |
+| `a` | `optional[expression]` | Absent | The Hurwitz shift, with positive real part. Omit it for Riemann zeta. |

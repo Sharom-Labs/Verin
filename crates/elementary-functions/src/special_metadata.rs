@@ -42,7 +42,22 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
             }
         }};
     }
+    macro_rules! grouped {
+        ($enclosure:ident, $construct:ident) => {{
+            static PROPERTIES: &[(&str, PropertyValue)] = &[(
+                crate::GROUPED_ENCLOSURE,
+                PropertyValue::Native(enclosure::$enclosure),
+            )];
+            NotationMetadata {
+                construct: Some(crate::hypergeometric_notation::$construct),
+                facts: None,
+                properties: PROPERTIES,
+            }
+        }};
+    }
     match name {
+        "hypergeometric" => grouped!(hypergeometric, construct_hypergeometric),
+        "appell_f1" => grouped!(appell_f1, construct_appell),
         "complementary_error_function" => erf!(
             complementary_error_function,
             true,
@@ -66,6 +81,7 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
         ),
         "gamma_function" => unary!(gamma_function, None),
         "log_gamma" => unary!(log_gamma, None),
+        "polygamma" => entry!(polygamma, None),
         "gamma_lower" => entry!(gamma_lower, None),
         "gamma_upper" => entry!(gamma_upper, None),
         "generalized_exponential_integral" => entry!(generalized_exponential_integral, None),
@@ -78,6 +94,20 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
             logarithmic_integral,
             Some(|c| integrals::zero(c, "Verin.Rules.logarithmicIntegralZero"))
         ),
+        "elliptic_integral_first_kind" => entry!(
+            elliptic_integral_first_kind,
+            Some(crate::elliptic_notation::construct)
+        ),
+        "elliptic_integral_second_kind" => entry!(
+            elliptic_integral_second_kind,
+            Some(crate::elliptic_notation::construct)
+        ),
+        "elliptic_integral_third_kind" => entry!(
+            elliptic_integral_third_kind,
+            Some(crate::elliptic_notation::construct_third)
+        ),
+        "polylog" => entry!(polylog, None),
+        "zeta_function" => entry!(zeta_function, Some(crate::zeta_notation::construct)),
         "sine_integral" => entire!(
             sine_integral,
             Some(|c| integrals::zero(c, "Verin.Rules.sineIntegralZero"))

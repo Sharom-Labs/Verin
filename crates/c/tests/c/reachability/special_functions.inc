@@ -31,6 +31,22 @@ CHECK_C_SYMBOL(verin_gamma_lower);
 CHECK_C_SYMBOL(verin_gamma_lower_options_init);
 CHECK_C_SYMBOL(verin_gamma_upper);
 CHECK_C_SYMBOL(verin_gamma_upper_options_init);
+CHECK_C_SYMBOL(verin_elliptic_integral_first_kind);
+CHECK_C_SYMBOL(verin_elliptic_integral_first_kind_options_init);
+CHECK_C_SYMBOL(verin_elliptic_integral_third_kind);
+CHECK_C_SYMBOL(verin_elliptic_integral_third_kind_options_init);
+CHECK_C_SYMBOL(verin_elliptic_integral_second_kind);
+CHECK_C_SYMBOL(verin_elliptic_integral_second_kind_options_init);
+CHECK_C_SYMBOL(verin_polygamma);
+CHECK_C_SYMBOL(verin_polygamma_options_init);
+CHECK_C_SYMBOL(verin_hypergeometric);
+CHECK_C_SYMBOL(verin_hypergeometric_options_init);
+CHECK_C_SYMBOL(verin_appell_f1);
+CHECK_C_SYMBOL(verin_appell_f1_options_init);
+CHECK_C_SYMBOL(verin_polylog);
+CHECK_C_SYMBOL(verin_polylog_options_init);
+CHECK_C_SYMBOL(verin_zeta_function);
+CHECK_C_SYMBOL(verin_zeta_function_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_error_function(ctx, parse(ctx, "1/2"), NULL, &result), "verin_error_function");
@@ -94,4 +110,69 @@ CHECK_C_SYMBOL(verin_gamma_upper_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_gamma_upper(ctx, parse(ctx, "1/2"), parse(ctx, "1/2"), NULL, &result), "verin_gamma_upper");
+}
+{
+    verin_elliptic_integral_first_kind_options options;
+    verin_elliptic_integral_first_kind_options_init(&options);
+    options.parameter = parse(ctx, "1/4");
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_elliptic_integral_first_kind(ctx, &options, &result), "verin_elliptic_integral_first_kind");
+}
+{
+    verin_elliptic_integral_third_kind_options options;
+    verin_elliptic_integral_third_kind_options_init(&options);
+    options.parameter = parse(ctx, "1/4");
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_elliptic_integral_third_kind(ctx, parse(ctx, "1/2"), &options, &result), "verin_elliptic_integral_third_kind");
+}
+{
+    verin_elliptic_integral_second_kind_options options;
+    verin_elliptic_integral_second_kind_options_init(&options);
+    options.parameter = parse(ctx, "1/4");
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_elliptic_integral_second_kind(ctx, &options, &result), "verin_elliptic_integral_second_kind");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_polygamma(ctx, parse(ctx, "1/2"), parse(ctx, "1/2"), NULL, &result), "verin_polygamma");
+}
+{
+    verin_value* a1_0 = verin_value_new_expression(parse(ctx, "1"));
+    CHECK(a1_0 != NULL);
+    const verin_value* a1_items[] = { a1_0 };
+    verin_value* a1 = NULL;
+    CHECK(verin_value_new_list(a1_items, 1, &a1) == VERIN_OK);
+    verin_value* a2_0 = verin_value_new_expression(parse(ctx, "1"));
+    CHECK(a2_0 != NULL);
+    const verin_value* a2_items[] = { a2_0 };
+    verin_value* a2 = NULL;
+    CHECK(verin_value_new_list(a2_items, 1, &a2) == VERIN_OK);
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_hypergeometric(ctx, parse(ctx, "1/2"), a1, a2, NULL, &result), "verin_hypergeometric");
+    verin_value_free(a2);
+    verin_value_free(a2_0);
+    verin_value_free(a1);
+    verin_value_free(a1_0);
+}
+{
+    verin_value* a3_0 = verin_value_new_expression(parse(ctx, "1"));
+    CHECK(a3_0 != NULL);
+    verin_value* a3_1 = verin_value_new_expression(parse(ctx, "2"));
+    CHECK(a3_1 != NULL);
+    const verin_value* a3_items[] = { a3_0, a3_1 };
+    verin_value* a3 = NULL;
+    CHECK(verin_value_new_list(a3_items, 2, &a3) == VERIN_OK);
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_appell_f1(ctx, parse(ctx, "1/2"), parse(ctx, "1/2"), parse(ctx, "1/2"), a3, parse(ctx, "1/2"), NULL, &result), "verin_appell_f1");
+    verin_value_free(a3);
+    verin_value_free(a3_1);
+    verin_value_free(a3_0);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_polylog(ctx, parse(ctx, "1/2"), parse(ctx, "1/2"), NULL, &result), "verin_polylog");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_zeta_function(ctx, parse(ctx, "1/2"), NULL, &result), "verin_zeta_function");
 }
