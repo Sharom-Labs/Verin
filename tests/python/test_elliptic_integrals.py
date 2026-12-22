@@ -74,3 +74,49 @@ def test_elliptic_text_does_not_guess_a_bare_parameter():
     assert Expression.parse("elliptic_integral_first_kind(modulus=1/2)") == special.elliptic_integral_first_kind(parameter=exact("0.25"))
     with pytest.raises(InvalidArgument, match="supply parameter=m or modulus=k"):
         Expression.parse("elliptic_integral_first_kind(1/2)")
+
+
+
+@pytest.mark.parametrize("fn,expected", [
+    (special.elliptic_integral_first_kind, "4.85297119557090500888141288976722138563195578168279445273425583974361727466"),
+    (special.elliptic_integral_second_kind, "1.00212568907169025787732745194166508791628859358365740893204423908956903088"),
+])
+def test_complete_elliptic_encloses_values_near_parameter_one(fn, expected):
+    # Independent mpmath 90-digit references; direct binomial tails are slow here.
+    ball = fn(parameter=exact("0.9990234375")).numeric(bits=28).enclosure
+    assert exact(expected).element_of(ball).always()
+
+
+@pytest.mark.parametrize("fn,expected", [
+    (special.elliptic_integral_first_kind, "-3.47996108547193975930178556126545221515169851412967681244576681140454954957"),
+    (special.elliptic_integral_second_kind, "-3.04327878227788087495332006010931861064877089212982596348564058426651362127"),
+])
+def test_incomplete_elliptic_integrals_keep_the_oriented_real_amplitude(fn, expected):
+    ball = fn(exact("-3.25"), parameter=exact("0.25")).numeric(bits=28).enclosure
+    assert exact(expected).element_of(ball).always()
+
+
+def test_third_kind_real_amplitude_continues_across_its_first_quadrant():
+    value = special.elliptic_integral_third_kind(exact("1.75"), parameter=exact("0.25"), characteristic=exact("0.125"))
+    reference = exact("2.04218431135476913500877906175088297480832281402087591792002008077396304911")
+    assert reference.element_of(value.numeric(bits=24).enclosure).always()
+
+
+@pytest.mark.parametrize("fn,expected", [
+    (special.elliptic_integral_first_kind, "9*pi/128"),
+    (special.elliptic_integral_second_kind, "-3*pi/128"),
+])
+def test_complete_elliptic_integrals_have_their_parameter_origin_jets(fn, expected):
+    x = Symbol("elliptic_parameter_origin_x")
+    germ = fn(parameter=x).series_expansion(x, up_to=2)
+    assert germ.coefficient_of(power=x**2) == Expression.parse(expected)
+
+
+@pytest.mark.parametrize("fn,expected", [
+    (special.elliptic_integral_first_kind, "1/24"),
+    (special.elliptic_integral_second_kind, "-1/24"),
+])
+def test_incomplete_elliptic_integrals_have_their_amplitude_origin_jets(fn, expected):
+    x = Symbol("elliptic_amplitude_origin_x")
+    germ = fn(x, parameter=exact("0.25")).series_expansion(x, up_to=3)
+    assert germ.coefficient_of(power=x**3) == Expression.parse(expected)
