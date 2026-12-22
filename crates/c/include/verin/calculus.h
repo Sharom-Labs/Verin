@@ -165,6 +165,21 @@ verin_status verin_derivative(verin_context* ctx, verin_expression expression, v
 verin_status verin_derivative_lazy(verin_context* ctx, verin_expression expression, verin_expression variable, const verin_derivative_options* options, verin_expression* result);
 
 /*
+ * hessian: Returns the symmetric Hessian matrix. If the engine cannot establish agreement of the two orders of mixed differentiation, it declines rather than assuming symmetry.
+ *   expression (expression): The finite scalar expression to differentiate.
+ *   variables (expression_or_tuple): A fixed-size vector symbol or ordered sequence of scalar symbols, one row and column per coordinate.
+ * Result (expression): an expression.
+ * No claim: Returns exact second derivatives on the domain where the derivative rules hold, retaining their guards.
+ * No certificate: There is no independent Hessian checker yet.
+ */
+typedef struct verin_hessian_options {
+    size_t size; /* sizeof(verin_hessian_options), set by verin_hessian_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_hessian_options;
+void verin_hessian_options_init(verin_hessian_options* options);
+verin_status verin_hessian(verin_context* ctx, verin_expression expression, const verin_value* variables, const verin_hessian_options* options, verin_expression* result);
+
+/*
  * jacobian: Returns the Jacobian matrix of this vector of expressions with respect to `variables`.
  *   matrix (expression): A Vector, or an explicit matrix with one column or one row.
  *   variables (expression_or_tuple): An ordered sequence of scalar variables (including independent calls such as `q(t)`) or a vector symbol of known dimension. Each variable gives one column.

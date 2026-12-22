@@ -181,6 +181,33 @@ pub const OPERATIONS: &[Operation] = &[
         documentation: "Returns the derivative of this expression with respect to `variable`, `order` times.",
     },
     Operation {
+        name: "hessian",
+        area: Area::Calculus,
+        style: CallStyle::Method,
+        parameters: &[
+            Parameter::required(
+                "expression",
+                Type::Expression,
+                "The finite scalar expression to differentiate.",
+            ),
+            Parameter::required(
+                "variables",
+                Type::ExpressionOrTuple,
+                "A fixed-size vector symbol or ordered sequence of scalar symbols, one row and column per coordinate.",
+            ),
+        ],
+        result: Type::Matrix,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "Returns exact second derivatives on the domain where the derivative rules hold, retaining their guards.",
+        },
+        certificate: Certification::None {
+            reason: "There is no independent Hessian checker yet.",
+        },
+        documentation: "Returns the symmetric Hessian matrix. If the engine cannot establish agreement of the two orders of mixed differentiation, it declines rather than assuming symmetry.",
+    },
+    Operation {
         name: "jacobian",
         area: Area::Calculus,
         style: CallStyle::Method,

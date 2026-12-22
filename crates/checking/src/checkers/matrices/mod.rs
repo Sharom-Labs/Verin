@@ -136,18 +136,40 @@ pub(crate) fn rows<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<Option<Vec<&'w [Expr]>>
     else {
         return Ok(None);
     };
-    if head != function {
+    if head != function && Some(head) != ctx.registry().function("symmetric_matrix") {
         return Ok(None);
     }
+    let packed = head != function;
     let mut rows = Vec::with_capacity(arguments.len());
     for &row in arguments {
         match ctx.view(row)? {
             NodeView::Call {
                 function,
                 arguments,
-            } if function == BuiltinFunction::Tuple.id() => rows.push(arguments),
+            } if function == BuiltinFunction::Tuple.id() => {
+                rows.push(arguments);
+            }
             _ => return Ok(None),
         }
+    }
+    if packed {
+        if rows.iter().enumerate().any(|(i, row)| row.len() != i + 1) {
+            return Ok(None);
+        }
+        let n = rows.len();
+        let mut dense = Vec::with_capacity(n);
+        let mut entries = Vec::with_capacity(n);
+        for i in 0..n {
+            ctx.check()?;
+            entries.extend((0..n).map(|j| rows[i.max(j)][i.min(j)]));
+            let row = ctx.construct_builtin(BuiltinFunction::Tuple, &entries)?;
+            let NodeView::Call { arguments, .. } = ctx.view(row)? else {
+                return Ok(None);
+            };
+            dense.push(arguments);
+            entries.clear();
+        }
+        return Ok(Some(dense));
     }
     Ok(Some(rows))
 }

@@ -15,6 +15,7 @@ import verin as v
     ("NoLimit", "right", "property"),
     ("NoLimit", "bounds", "property"),
     ("Expression", "derivative", "lazy"),
+    ("Expression", "hessian", "call"),
     ("Expression", "jacobian", "lazy"),
     ("Expression", "series_expansion", "lazy"),
     ("SeriesExpansion", "without_big_o", "call"),
@@ -68,6 +69,10 @@ def test_call_no_limit_bounds():
 
 def test_call_derivative():
     assert v.Expression.parse("x^3").derivative(v.Expression.parse("x")) == v.Expression.parse("3*x^2")
+
+
+def test_call_hessian():
+    v.Expression.parse("x^2").hessian([v.Expression.parse("x")])
 
 
 def test_call_jacobian():

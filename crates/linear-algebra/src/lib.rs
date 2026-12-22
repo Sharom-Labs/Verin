@@ -152,6 +152,7 @@ pub const OPERATIONS: &[&str] = &[
 #[doc(hidden)]
 pub const STATIC_NOTATIONS: &[verin_kernel::StaticNotations] = &[
     geometry::NOTATIONS,
+    matrix::NOTATIONS,
     geometry::FRAME_NOTATIONS,
     geometry::ROTATION_NOTATIONS,
     operations::construction::NOTATIONS,

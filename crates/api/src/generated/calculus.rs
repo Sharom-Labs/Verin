@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_list, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["gradient", "divergence", "curl", "laplacian", "sum", "product", "no_limit.left", "no_limit.right", "no_limit.bounds", "derivative", "jacobian", "series_expansion", "without_big_o", "big_o", "up_to", "general_term", "series_add", "series_multiply", "coefficient_of", "limit"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["gradient", "divergence", "curl", "laplacian", "sum", "product", "no_limit.left", "no_limit.right", "no_limit.bounds", "derivative", "hessian", "jacobian", "series_expansion", "without_big_o", "big_o", "up_to", "general_term", "series_add", "series_multiply", "coefficient_of", "limit"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["derivative", "jacobian", "series_expansion", "limit"];
@@ -24,6 +24,7 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "no_limit.right", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "no_limit.bounds", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "derivative", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "hessian", parameters: &[crate::ParameterType::Expression, crate::ParameterType::ExpressionOrTuple], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "jacobian", parameters: &[crate::ParameterType::Expression, crate::ParameterType::ExpressionOrTuple], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "series_expansion", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["both", "left", "right"])], pending_class: crate::PendingClass::SeriesExpansion, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "without_big_o", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -55,6 +56,8 @@ static NO_LIMIT_RIGHT: OperationCache = OperationCache::new("no_limit.right");
 static NO_LIMIT_BOUNDS: OperationCache = OperationCache::new("no_limit.bounds");
 
 static DERIVATIVE: OperationCache = OperationCache::new("derivative");
+
+static HESSIAN: OperationCache = OperationCache::new("hessian");
 
 static JACOBIAN: OperationCache = OperationCache::new("jacobian");
 
@@ -236,6 +239,21 @@ impl Default for DerivativeOptions {
     fn default() -> DerivativeOptions {
         DerivativeOptions {
             order: Integer::from_i64(1),
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `hessian`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HessianOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for HessianOptions {
+    fn default() -> HessianOptions {
+        HessianOptions {
             budget: CallBudget::default(),
         }
     }
@@ -553,6 +571,15 @@ pub trait CalculusOperations {
     /// Certificate: `derivative`, checked by `taylor_at_points`.
     fn derivative(&self, expression: Expr, variable: Expr, options: DerivativeOptions) -> Result<Expr, Error>;
 
+    /// Returns the symmetric Hessian matrix. If the engine cannot establish agreement of the two orders of mixed differentiation, it declines rather than assuming symmetry.
+    ///
+    /// - `expression`: The finite scalar expression to differentiate.
+    /// - `variables`: A fixed-size vector symbol or ordered sequence of scalar symbols, one row and column per coordinate.
+    ///
+    /// No claim: Returns exact second derivatives on the domain where the derivative rules hold, retaining their guards.
+    /// No certificate: There is no independent Hessian checker yet.
+    fn hessian(&self, expression: Expr, variables: impl crate::ExpressionOrTuple, options: HessianOptions) -> Result<Expr, Error>;
+
     /// Returns the Jacobian matrix of this vector of expressions with respect to `variables`.
     ///
     /// - `matrix`: A Vector, or an explicit matrix with one column or one row.
@@ -722,6 +749,15 @@ macro_rules! methods { () => {
             Value::Integer(order),
         ], budget, crate::CallResultKind::Expression)?;
         into_expression("derivative", result)
+    }
+
+    fn hessian(&self, expression: Expr, variables: impl crate::ExpressionOrTuple, options: HessianOptions) -> Result<Expr, Error> {
+        let HessianOptions { budget } = options;
+        let result = self.typed_call(&HESSIAN, &[
+            Value::Expr(expression),
+            variables.into_value(),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("hessian", result)
     }
 
     fn jacobian(&self, matrix: Expr, variables: impl crate::ExpressionOrTuple, options: JacobianOptions) -> Result<Expr, Error> {

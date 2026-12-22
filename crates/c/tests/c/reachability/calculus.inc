@@ -22,6 +22,8 @@ CHECK_C_SYMBOL(verin_no_limit_bounds_options_init);
 CHECK_C_SYMBOL(verin_derivative);
 CHECK_C_SYMBOL(verin_derivative_options_init);
 CHECK_C_SYMBOL(verin_derivative_lazy);
+CHECK_C_SYMBOL(verin_hessian);
+CHECK_C_SYMBOL(verin_hessian_options_init);
 CHECK_C_SYMBOL(verin_jacobian);
 CHECK_C_SYMBOL(verin_jacobian_options_init);
 CHECK_C_SYMBOL(verin_jacobian_lazy);
@@ -170,6 +172,17 @@ CHECK_C_SYMBOL(verin_limit_lazy);
     check_c_result(ctx, "derivative", args, 2, result, "3*x^2");
     verin_value_free(g1);
     verin_value_free(g0);
+}
+{
+    verin_value* a1_0 = verin_value_new_expression(parse(ctx, "x"));
+    CHECK(a1_0 != NULL);
+    const verin_value* a1_items[] = { a1_0 };
+    verin_value* a1 = NULL;
+    CHECK(verin_value_new_list(a1_items, 1, &a1) == VERIN_OK);
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_hessian(ctx, parse(ctx, "x^2"), a1, NULL, &result), "verin_hessian");
+    verin_value_free(a1);
+    verin_value_free(a1_0);
 }
 {
     verin_value* a1_0 = verin_value_new_expression(parse(ctx, "x"));

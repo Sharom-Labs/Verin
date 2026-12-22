@@ -113,6 +113,15 @@ class CalculusMethods:
         """
         return _verin._defer("derivative", self, variable, order, budget=budget)
 
+    def hessian(self, variables: Expression | list[Expression] | tuple[Expression, ...], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix | Expression:
+        """Returns the symmetric Hessian matrix. If the engine cannot establish agreement of the two orders of mixed differentiation, it declines rather than assuming symmetry.
+
+        Args:
+            variables: A fixed-size vector symbol or ordered sequence of scalar symbols, one row and column per coordinate.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("hessian", self, variables, budget=budget)
+
     @_WithLazy
     def jacobian(self, variables: Expression | list[Expression] | tuple[Expression, ...], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix | Expression:
         """Returns the Jacobian matrix of this vector of expressions with respect to `variables`.

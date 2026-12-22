@@ -44,6 +44,7 @@ class CalculusMethods:
     sum: _SumCall
     product: _ProductCall
     derivative: _DerivativeCall
+    def hessian(self, variables: Expression | list[Expression] | tuple[Expression, ...], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix | Expression: ...
     jacobian: _JacobianCall
     series_expansion: _SeriesExpansionCall
     def coefficient_of(self, power: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...

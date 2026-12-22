@@ -11,6 +11,7 @@ mod certificates;
 mod derivative;
 #[doc(hidden)]
 pub use verin_discrete::{InversePower, NumericSum, numeric_sum, pending_sum};
+mod hessian;
 mod jacobian;
 mod limit;
 mod matrices;
@@ -30,6 +31,7 @@ pub const OPERATIONS: &[&str] = &[
     "divergence",
     "curl",
     "laplacian",
+    "hessian",
     "series_expansion",
     "series_add",
     "series_multiply",
@@ -53,7 +55,8 @@ pub use limit::heads::{LIMIT, NO_LIMIT, ONE_SIDED_LIMITS, OSCILLATION_BOUNDS};
 
 /// Immutable calculus rows in registration order.
 #[doc(hidden)]
-pub const STATIC_NOTATIONS: &[verin_kernel::StaticNotations] = &[vector_calculus::NOTATIONS];
+pub const STATIC_NOTATIONS: &[verin_kernel::StaticNotations] =
+    &[vector_calculus::NOTATIONS, hessian::NOTATIONS];
 
 /// Registers this area's operations (`derivative_of`, the head of a
 /// derivative of an undefined function, is registered by `verin-sets`).

@@ -5,7 +5,7 @@ use verin_kernel::{Ctx, Error, ErrorKind, Expr, Value};
 use verin_kernel::{StaticNotation as N, StaticNotations};
 
 use super::{expression, invalid, matrix_argument, size};
-use crate::matrix::{build, explicit_rows, row_entries, split_guards, with_guards};
+use crate::matrix::{build, explicit_rows, split_guards, with_guards};
 use crate::symbolic::integer;
 
 pub(crate) fn matrix_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
@@ -117,7 +117,8 @@ pub(crate) fn entry_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
 
     let matrix = expression("entry", arguments, 0)?;
     let (value, guards) = split_guards(ctx, ctx.force(matrix)?)?;
-    let (rows, columns) = explicit_rows(ctx, "entry", value)?;
+    let rows = explicit_rows(ctx, "entry", value)?;
+    let columns = rows.columns;
     let row = size(arguments, 1, "row")?;
     let column = size(arguments, 2, "column")?;
     if row >= rows.len() || column >= columns {
@@ -130,8 +131,11 @@ pub(crate) fn entry_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
             ),
         ));
     }
-    let entries = row_entries(ctx, rows[row])?.unwrap_or(&[]);
-    Ok(Value::Expr(with_guards(ctx, entries[column], &guards)?))
+    Ok(Value::Expr(with_guards(
+        ctx,
+        rows.entry(ctx, row, column)?,
+        &guards,
+    )?))
 }
 
 static VECTOR_PROJECTIONS: [N; 2] = [
@@ -146,8 +150,8 @@ fn axis_vector(ctx: &Ctx<'_>, args: &[Value], row: bool) -> Result<Value, Error>
     let matrix = expression(axis, args, 0)?;
     let (value, guards) = split_guards(ctx, ctx.force(matrix)?)?;
     let (_, value) = crate::matrix::strict::explicit(ctx, value)?;
-    let (rows, columns) = explicit_rows(ctx, axis, value)?;
-    let length = if row { rows.len() } else { columns };
+    let rows = explicit_rows(ctx, axis, value)?;
+    let length = if row { rows.len() } else { rows.columns };
     if index >= length {
         return Err(invalid(
             "index",
@@ -157,13 +161,12 @@ fn axis_vector(ctx: &Ctx<'_>, args: &[Value], row: bool) -> Result<Value, Error>
         ));
     }
     let vector = if row {
-        crate::geometry::vector(ctx, row_entries(ctx, rows[index])?.unwrap_or(&[]))?
+        crate::geometry::vector(ctx, &rows.row(ctx, index)?)?
     } else {
-        let entries = rows
-            .iter()
-            .map(|&row| {
+        let entries = (0..rows.len())
+            .map(|i| {
                 ctx.check()?;
-                Ok(row_entries(ctx, row)?.unwrap_or(&[])[index])
+                rows.entry(ctx, i, index)
             })
             .collect::<Result<Vec<_>, Error>>()?;
         crate::geometry::vector(ctx, &entries)?

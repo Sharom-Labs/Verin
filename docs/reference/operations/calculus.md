@@ -149,6 +149,20 @@ Returns the derivative of this expression with respect to `variable`, `order` ti
 
 **Claim:** Wherever `expression` is differentiable `order` times in `variable` (complex-differentiable; for a real `variable`, along the reals; a call variable such as `q(t)` is replaced by a fresh symbol, differentiated with respect to, and put back), the result equals that derivative, with undefined functions differentiated by the chain rule through `derivative_of(f, i)` heads (mixed partials taken to commute); it keeps the guards of `expression`, adds a guard for every requirement of a dropped term, and adds a guard for every rule that holds only off a branch cut (`¬(w ∈ NonpositiveReals)` for `log`, non-integer and varying powers, `phase`, and the inverse functions; `x > 0 ∨ y ≠ 0` for `arctan_xy(y, x)`), omitted where the facts prove it or the path stays on the real line (a real argument along a real variable); where a guard fails nothing is claimed, and where the derivative does not exist (a zero of a root's argument) nothing is claimed either. A piecewise value is differentiated branch by branch, each branch keeping its own requirements and cut guards; nothing is claimed on the boundary of a condition that mentions `variable`, where the chosen branch's derivative may differ from the value's.
 
+## `hessian`
+
+Returns the symmetric Hessian matrix. If the engine cannot establish agreement of the two orders of mixed differentiation, it declines rather than assuming symmetry.
+
+- Python: `value.hessian(…)`
+- Rust: `ctx.hessian(…)`
+- C: `verin_hessian(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `expression` | `expression` | Required | The finite scalar expression to differentiate. |
+| `variables` | `expression_or_tuple` | Required | A fixed-size vector symbol or ordered sequence of scalar symbols, one row and column per coordinate. |
+
 ## `jacobian`
 
 Returns the Jacobian matrix of this vector of expressions with respect to `variables`.

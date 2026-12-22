@@ -133,6 +133,19 @@ fn derivative_reaches_the_public_rust_api() {
 
 #[test]
 #[rustfmt::skip]
+fn hessian_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.hessian(
+            ctx.parse("x^2", Default::default())?,
+            &[ctx.parse("x", Default::default())?],
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn jacobian_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.jacobian(

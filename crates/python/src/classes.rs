@@ -948,6 +948,11 @@ fn matrix_function() -> Option<FunctionId> {
     *ID.get_or_init(|| verin::registry().function("matrix"))
 }
 
+fn symmetric_matrix_function() -> Option<FunctionId> {
+    static ID: OnceLock<Option<FunctionId>> = OnceLock::new();
+    *ID.get_or_init(|| verin::registry().function("symmetric_matrix"))
+}
+
 fn complex_interval_function() -> Option<FunctionId> {
     static ID: OnceLock<Option<FunctionId>> = OnceLock::new();
     *ID.get_or_init(|| verin::registry().function(verin::COMPLEX_INTERVAL))
@@ -971,7 +976,7 @@ fn call_kind(function: FunctionId) -> Kind {
         *kind
     } else if Some(function) == complex_interval_function() {
         Kind::ComplexInterval
-    } else if Some(function) == matrix_function() {
+    } else if Some(function) == matrix_function() || Some(function) == symmetric_matrix_function() {
         Kind::Matrix
     } else if Some(function) == solution_function() {
         Kind::Solution
