@@ -201,6 +201,8 @@ CHECK_C_SYMBOL(verin_rigid_transform_rotation);
 CHECK_C_SYMBOL(verin_rigid_transform_rotation_options_init);
 CHECK_C_SYMBOL(verin_rigid_transform_translation);
 CHECK_C_SYMBOL(verin_rigid_transform_translation_options_init);
+CHECK_C_SYMBOL(verin_rigid_transform_translation_only);
+CHECK_C_SYMBOL(verin_rigid_transform_translation_only_options_init);
 CHECK_C_SYMBOL(verin_frame);
 CHECK_C_SYMBOL(verin_frame_options_init);
 CHECK_C_SYMBOL(verin_frame_parent);
@@ -706,6 +708,10 @@ CHECK_C_SYMBOL(verin_frame_tree_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_rigid_transform_translation(ctx, parse(ctx, "rigid_transform(rotation_identity(3), Vector(1, 0, 0))"), NULL, &result), "verin_rigid_transform_translation");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_rigid_transform_translation_only(ctx, parse(ctx, "Vector(1, 2, 3)"), NULL, &result), "verin_rigid_transform_translation_only");
 }
 {
     verin_expression result = VERIN_NO_EXPRESSION;

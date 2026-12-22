@@ -1154,6 +1154,18 @@ fn rigid_transform_translation_reaches_the_public_rust_api() {
 
 #[test]
 #[rustfmt::skip]
+fn rigid_transform_translation_only_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.rigid_transform_translation_only(
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn frame_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.frame("reachability_argument", Default::default())?;

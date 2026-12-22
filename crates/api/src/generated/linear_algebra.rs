@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Truth, Value};
 use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_integer, into_list, into_truth, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "row", "column", "transpose", "matrix_add", "matrix_multiply", "trace", "norm", "determinant", "is_invertible", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "eigenvalues", "eigenvectors", "is_diagonalizable", "decomposition", "sequence.prefix", "sequence.len", "minimum", "maximum", "contains", "decomposition.factor", "decomposition.solve", "eigenvalue", "algebraic_multiplicity", "basis", "dimension", "eigenvector_matrix", "diagonal_matrix", "matrix_cases", "matrix_condition", "matrix_generic", "matrix_when", "row_reduction.matrix", "row_reduction.pivot_columns", "jordan.p", "jordan.j", "frame.world", "vector", "point", "vector.components", "point.coordinates", "vector.dimension", "vector.component", "vector.dot", "vector.cross", "vector.norm", "vector.inner", "vector.outer", "vector.normalize", "vector.filled", "vector.angle_to", "point.angle_to", "point.distance", "point.midpoint", "point.lerp", "vector.lerp", "point.apply_each", "vector.apply_each", "rotation.identity", "rotation.planar", "rotation.axis_angle", "rotation.quaternion", "rotation.euler", "rotation.from_to", "rotation.matrix", "rotation.inverse", "rotation.to_matrix", "rotation.linear", "rotation_apply", "rigid_transform", "rigid_transform.identity", "rigid_transform.inverse", "rigid_transform_apply", "rigid_transform.rotation", "rigid_transform.translation", "frame", "frame.parent", "frame.ancestors", "frame.pose_in", "frame.origin", "frame.axis", "frame.x_axis", "frame.y_axis", "frame.z_axis", "rotation.from_reflections", "rotation.to_reflections", "rotation.angle", "rotation.axis", "rotation.to_quaternion", "rotation.to_axis_angle", "rotation.to_euler", "rotation.slerp", "vector.slerp", "rotation.translation", "rotation.to_homogeneous_matrix", "rigid_transform.linear", "rigid_transform.to_homogeneous_matrix", "affine_transform", "affine_transform.linear", "affine_transform.translation", "affine_transform.to_homogeneous_matrix", "affine_transform.inverse", "affine_transform_apply", "reflection", "scaling", "scaling.along", "transform_apply_collection", "frame.tree"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "row", "column", "transpose", "matrix_add", "matrix_multiply", "trace", "norm", "determinant", "is_invertible", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "eigenvalues", "eigenvectors", "is_diagonalizable", "decomposition", "sequence.prefix", "sequence.len", "minimum", "maximum", "contains", "decomposition.factor", "decomposition.solve", "eigenvalue", "algebraic_multiplicity", "basis", "dimension", "eigenvector_matrix", "diagonal_matrix", "matrix_cases", "matrix_condition", "matrix_generic", "matrix_when", "row_reduction.matrix", "row_reduction.pivot_columns", "jordan.p", "jordan.j", "frame.world", "vector", "point", "vector.components", "point.coordinates", "vector.dimension", "vector.component", "vector.dot", "vector.cross", "vector.norm", "vector.inner", "vector.outer", "vector.normalize", "vector.filled", "vector.angle_to", "point.angle_to", "point.distance", "point.midpoint", "point.lerp", "vector.lerp", "point.apply_each", "vector.apply_each", "rotation.identity", "rotation.planar", "rotation.axis_angle", "rotation.quaternion", "rotation.euler", "rotation.from_to", "rotation.matrix", "rotation.inverse", "rotation.to_matrix", "rotation.linear", "rotation_apply", "rigid_transform", "rigid_transform.identity", "rigid_transform.inverse", "rigid_transform_apply", "rigid_transform.rotation", "rigid_transform.translation", "rigid_transform_translation_only", "frame", "frame.parent", "frame.ancestors", "frame.pose_in", "frame.origin", "frame.axis", "frame.x_axis", "frame.y_axis", "frame.z_axis", "rotation.from_reflections", "rotation.to_reflections", "rotation.angle", "rotation.axis", "rotation.to_quaternion", "rotation.to_axis_angle", "rotation.to_euler", "rotation.slerp", "vector.slerp", "rotation.translation", "rotation.to_homogeneous_matrix", "rigid_transform.linear", "rigid_transform.to_homogeneous_matrix", "affine_transform", "affine_transform.linear", "affine_transform.translation", "affine_transform.to_homogeneous_matrix", "affine_transform.inverse", "affine_transform_apply", "reflection", "scaling", "scaling.along", "transform_apply_collection", "frame.tree"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent"];
@@ -108,6 +108,7 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "rigid_transform_apply", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "rigid_transform.rotation", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "rigid_transform.translation", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rigid_transform_translation_only", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "frame", parameters: &[crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "frame.parent", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "frame.ancestors", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
@@ -330,6 +331,8 @@ static RIGID_TRANSFORM_APPLY: OperationCache = OperationCache::new("rigid_transf
 static RIGID_TRANSFORM_ROTATION: OperationCache = OperationCache::new("rigid_transform.rotation");
 
 static RIGID_TRANSFORM_TRANSLATION: OperationCache = OperationCache::new("rigid_transform.translation");
+
+static RIGID_TRANSFORM_TRANSLATION_ONLY: OperationCache = OperationCache::new("rigid_transform_translation_only");
 
 static FRAME: OperationCache = OperationCache::new("frame");
 
@@ -2165,6 +2168,21 @@ impl Default for RigidTransformTranslationOptions {
     }
 }
 
+/// Options for `rigid_transform_translation_only`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RigidTransformTranslationOnlyOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RigidTransformTranslationOnlyOptions {
+    fn default() -> RigidTransformTranslationOnlyOptions {
+        RigidTransformTranslationOnlyOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
 /// Options for `frame`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FrameOptions {
@@ -3512,6 +3530,14 @@ pub trait LinearAlgebraOperations {
     /// No certificate: The result is built directly from the input components.
     fn rigid_transform_translation(&self, transform: Expr, options: RigidTransformTranslationOptions) -> Result<Expr, Error>;
 
+    /// On the class, constructs a pure translation. On a transform instance, translation is the displacement.
+    ///
+    /// - `displacement`: The translation displacement.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rigid_transform_translation_only(&self, displacement: Expr, options: RigidTransformTranslationOnlyOptions) -> Result<Expr, Error>;
+
     /// Constructs a named child frame.
     ///
     /// - `name`: The name of the child frame.
@@ -4516,6 +4542,12 @@ macro_rules! methods { () => {
         let RigidTransformTranslationOptions { budget } = options;
         let result = self.typed_call(&RIGID_TRANSFORM_TRANSLATION, &[Value::Expr(transform)], budget, crate::CallResultKind::Expression)?;
         into_expression("rigid_transform.translation", result)
+    }
+
+    fn rigid_transform_translation_only(&self, displacement: Expr, options: RigidTransformTranslationOnlyOptions) -> Result<Expr, Error> {
+        let RigidTransformTranslationOnlyOptions { budget } = options;
+        let result = self.typed_call(&RIGID_TRANSFORM_TRANSLATION_ONLY, &[Value::Expr(displacement)], budget, crate::CallResultKind::Expression)?;
+        into_expression("rigid_transform_translation_only", result)
     }
 
     fn frame(&self, name: &str, options: FrameOptions) -> Result<Expr, Error> {

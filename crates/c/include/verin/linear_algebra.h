@@ -1470,6 +1470,20 @@ void verin_rigid_transform_translation_options_init(verin_rigid_transform_transl
 verin_status verin_rigid_transform_translation(verin_context* ctx, verin_expression transform, const verin_rigid_transform_translation_options* options, verin_expression* result);
 
 /*
+ * rigid_transform_translation_only: On the class, constructs a pure translation. On a transform instance, translation is the displacement.
+ *   displacement (expression): The translation displacement.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_rigid_transform_translation_only_options {
+    size_t size; /* sizeof(verin_rigid_transform_translation_only_options), set by verin_rigid_transform_translation_only_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_rigid_transform_translation_only_options;
+void verin_rigid_transform_translation_only_options_init(verin_rigid_transform_translation_only_options* options);
+verin_status verin_rigid_transform_translation_only(verin_context* ctx, verin_expression displacement, const verin_rigid_transform_translation_only_options* options, verin_expression* result);
+
+/*
  * frame: Constructs a named child frame.
  *   name (text): The name of the child frame.
  * Result (expression): an expression.

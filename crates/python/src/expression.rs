@@ -273,7 +273,9 @@ impl Expression {
         if other.is_instance_of::<crate::classes::Transform>()
             && !slf.as_any().is_instance_of::<crate::classes::Transform>()
         {
-            return Ok(slf.py().NotImplemented());
+            return Err(pyo3::exceptions::PyTypeError::new_err(
+                "Verin applies transforms on the left: write R * v. A row-vector chain v * A * B becomes B * A * v",
+            ));
         }
         slf.get()
             .arithmetic(slf.py(), other, verin::Arithmetic::Multiply, false)

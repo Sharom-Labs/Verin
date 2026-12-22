@@ -749,6 +749,13 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
     OperationInfo {
+        name: c"rigid_transform_translation_only",
+        parameters: &[
+            ParameterInfo { name: c"displacement", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"frame",
         parameters: &[
             ParameterInfo { name: c"name", kind: c"text", default: None },
@@ -7568,6 +7575,69 @@ pub unsafe extern "C" fn verin_rigid_transform_translation(
             let transform = Expr::from_bits(transform);
             let options = rigid_transform_translation_options(ctx, options)?;
             ctx.rigid_transform_translation(transform, options)
+        })
+    }
+}
+
+/// Options for `rigid_transform_translation_only`. Start from `verin_rigid_transform_translation_only_options_init`.
+#[repr(C)]
+pub struct verin_rigid_transform_translation_only_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rigid_transform_translation_only_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rigid_transform_translation_only_options_init(options: *mut verin_rigid_transform_translation_only_options) {
+    let defaults = verin_rigid_transform_translation_only_options {
+        size: size_of::<verin_rigid_transform_translation_only_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rigid_transform_translation_only_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rigid_transform_translation_only_options` of at least its `size` bytes.
+unsafe fn rigid_transform_translation_only_options(ctx: &Ctx<'_>, options: *const verin_rigid_transform_translation_only_options) -> Result<RigidTransformTranslationOnlyOptions, Error> {
+    let mut chosen = RigidTransformTranslationOnlyOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rigid_transform_translation_only_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// On the class, constructs a pure translation. On a transform instance, translation is the displacement.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rigid_transform_translation_only(
+    ctx: *const Context,
+    displacement: u64,
+    options: *const verin_rigid_transform_translation_only_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let displacement = Expr::from_bits(displacement);
+            let options = rigid_transform_translation_only_options(ctx, options)?;
+            ctx.rigid_transform_translation_only(displacement, options)
         })
     }
 }

@@ -1342,6 +1342,19 @@ The translation of the transform.
 | --- | --- | --- | --- |
 | `transform` | `expression` | Required | A rigid transform. |
 
+## `rigid_transform_translation_only`
+
+On the class, constructs a pure translation. On a transform instance, translation is the displacement.
+
+- Python: `RigidTransform.translation`
+- Rust: `ctx.rigid_transform_translation_only(…)`
+- C: `verin_rigid_transform_translation_only(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `displacement` | `expression` | Required | The translation displacement. |
+
 ## `frame`
 
 Constructs a named child frame.

@@ -115,6 +115,7 @@ pub const OPERATIONS: &[&str] = &[
     "rigid_transform.rotation",
     "rigid_transform.translation",
     "rigid_transform_apply",
+    "rigid_transform_translation_only",
     "rotation.axis_angle",
     "rotation.euler",
     "rotation.from_reflections",

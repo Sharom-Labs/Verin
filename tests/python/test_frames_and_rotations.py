@@ -180,7 +180,10 @@ def test_vectors_cannot_apply_transforms_on_the_right():
 
 def test_frame_tree_rejects_two_placements_with_the_same_name():
     a = Frame("duplicate_tree_frame")
-    b = Frame("duplicate_tree_frame", pose=RigidTransform.translation(Vector(1, 0, 0)))
+    displacement = Vector(1, 0, 0)
+    translation = RigidTransform.translation(displacement)
+    assert translation.translation == displacement
+    b = Frame("duplicate_tree_frame", pose=translation)
     with pytest.raises(InvalidArgument, match="one frame per name"):
         Frame.tree(a, b)
 
@@ -191,3 +194,13 @@ def test_scaling_per_axis_uses_the_requested_frame_basis():
     frame = Frame("scaling_basis", pose=Rotation.axis_angle(Vector(0, 0, 1), pi / 2))
     t = Scaling((2, 3, 5), frame=frame)
     assert t * Vector(7, 11, 13) == Vector(21, 22, 65)
+
+
+def test_symbolic_scaling_does_not_fill_the_zero_factor_hole():
+    from verin import Reals, Scaling, Symbol, Undefined
+
+    k = Symbol("scale_symbolic_factor", domain=Reals)
+    linear = Scaling(k).linear
+    assert linear.substitute({k: Integer(-2)}) == Matrix([[-2, 0, 0], [0, -2, 0], [0, 0, -2]])
+    with pytest.raises(Undefined):
+        linear.substitute({k: Integer(0)})

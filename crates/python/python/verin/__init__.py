@@ -157,7 +157,7 @@ _mix_in(AffineTransform, AFFINETRANSFORM_METHODS, override_inherited=True)
 _mix_in(Rotation, ROTATION_METHODS, override_inherited=True)
 _mix_in(RigidTransform, RIGIDTRANSFORM_METHODS, override_inherited=True)
 from verin._transform_protocol import install as _install_transform_protocol
-_install_transform_protocol(Transform)
+_install_transform_protocol(Transform, RigidTransform)
 _mix_in(Point, POINT_METHODS)
 _mix_in(Vector, VECTOR_METHODS)
 Covector.dot = Vector.dot

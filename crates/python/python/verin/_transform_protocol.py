@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from verin import _verin
 
 
-def install(transform):
+def install(transform, rigid):
     multiply = transform.__mul__
 
     def apply(self, other):
@@ -13,6 +13,8 @@ def install(transform):
         if kind in (list, tuple, set):
             values = _verin.call("transform_apply_collection", self, list(other))
             return kind(values)
+        if isinstance(other, transform):
+            return multiply(self, other)
         if hasattr(other, "__array_ufunc__"):
             raise TypeError("numeric arrays require T.numeric_function, which is not implemented yet")
         if isinstance(other, Iterable):
@@ -28,3 +30,16 @@ def install(transform):
     transform.__mul__ = apply
     transform.__rmul__ = reflected
     transform.__array_ufunc__ = None
+
+    translation = rigid.__dict__["translation"]
+
+    def construct_translation(displacement, *, budget=None):
+        return _verin.call("rigid_transform_translation_only", displacement, budget=budget)
+
+    class Translation:
+        def __get__(self, instance, owner=None):
+            if instance is None:
+                return construct_translation
+            return translation.__get__(instance, owner)
+
+    rigid.translation = Translation()
