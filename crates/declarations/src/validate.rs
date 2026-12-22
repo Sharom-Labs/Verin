@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::HashSet;
 use std::fmt;
 
 use crate::{CallStyle, Certification, Claim, DefaultValue, LazyForm, Operation, Parameter, Type};
@@ -20,24 +20,24 @@ impl fmt::Display for Problem {
 /// Words that cannot be identifiers in Rust or Python, plus the names the
 /// generated code itself uses for parameters.
 const RESERVED: &[&str] = &[
-    // Rust keywords (strict and reserved).
-    "abstract", "as", "async", "await", "become", "box", "break", "const", "continue", "crate",
-    "do", "dyn", "else", "enum", "extern", "false", "final", "fn", "for", "gen", "if", "impl",
-    "in", "let", "loop", "macro", "match", "mod", "move", "mut", "override", "priv", "pub", "ref",
+    "abstract", "and", "as", "assert", "async", "await", "become", "box", "break", "class",
+    "const", "continue", "crate", "def", "del", "do", "dyn", "elif", "else", "enum", "except",
+    "extern", "false", "final", "finally", "fn", "for", "from", "gen", "global", "if", "impl",
+    "import", "in", "is", "lambda", "let", "loop", "macro", "match", "mod", "move", "mut",
+    "nonlocal", "not", "options", "or", "override", "pass", "priv", "pub", "raise", "ref",
     "return", "self", "static", "struct", "super", "trait", "true", "try", "type", "typeof",
-    "unsafe", "unsized", "use", "virtual", "where", "while", "yield",
-    // Python keywords and soft keywords not already listed.
-    "and", "assert", "class", "def", "del", "elif", "except", "finally", "from", "global", "import",
-    "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "with",
-    // Used by the generated code.
-    "options",
+    "unsafe", "unsized", "use", "virtual", "where", "while", "with", "yield",
 ];
+
+fn reserved(name: &str) -> bool {
+    RESERVED.binary_search(&name).is_ok()
+}
 
 /// Checks every declaration against the format's rules. An empty result
 /// means the declarations are valid.
 pub fn validate(operations: &[&Operation]) -> Vec<Problem> {
     let mut problems = Vec::new();
-    let mut names = BTreeSet::new();
+    let mut names = HashSet::with_capacity(operations.len());
     for operation in operations {
         let mut report = |message: String| {
             problems.push(Problem {
@@ -57,20 +57,18 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
     if !operation.name.split('.').all(is_snake_case) {
         report("the name must be snake-case words, optionally with dotted prefixes".to_owned());
     }
-    if operation
-        .name
-        .split('.')
-        .any(|segment| RESERVED.contains(&segment))
-    {
+    if operation.name.split('.').any(reserved) {
         report("the name is a reserved word in Rust or Python".to_owned());
     }
     check_line("documentation", operation.documentation, report);
 
-    let mut parameter_names = BTreeSet::new();
     let mut seen_option = false;
     let mut seen_variadic = false;
-    for parameter in operation.parameters {
-        if !parameter_names.insert(parameter.name) {
+    for (i, parameter) in operation.parameters.iter().enumerate() {
+        if operation.parameters[..i]
+            .iter()
+            .any(|previous| previous.name == parameter.name)
+        {
             report(format!("parameter `{}` is declared twice", parameter.name));
         }
         if parameter.default.is_some() {
@@ -105,7 +103,7 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
     }
 
     match operation.style {
-        CallStyle::Method | CallStyle::Property | CallStyle::Callable | CallStyle::Index => {
+        CallStyle::Method | CallStyle::Property | CallStyle::Callable | CallStyle::Index | CallStyle::Protocol { .. } => {
             if operation.style == CallStyle::Index
                 && (!matches!(operation.parameters, [_, index] if index.kind == Type::Integer && index.default.is_none() && !index.keyword_only)
                     || operation.lazy != LazyForm::No)
@@ -163,7 +161,7 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
             }
             if !python.is_ascii()
                 || !is_snake_case(&python.to_ascii_lowercase())
-                || RESERVED.contains(&python)
+                || reserved(python)
             {
                 report("the Python constant name must be a Python identifier".to_owned());
             }
@@ -218,16 +216,14 @@ fn check_parameter(parameter: &Parameter, report: &mut impl FnMut(String)) {
         report(format!("parameter `{name}` must be snake-case words"));
     }
     // `where` is an approved keyword in Python and C; Rust uses `r#where`.
-    if RESERVED.contains(&name) && name != "where" {
+    if reserved(name) && name != "where" {
         report(format!(
             "parameter `{name}` is a reserved word in Rust or Python"
         ));
     }
-    check_line(
-        &format!("parameter `{name}`'s documentation"),
-        parameter.documentation,
-        report,
-    );
+    if let Some(problem) = line_problem(parameter.documentation) {
+        report(format!("parameter `{name}`'s documentation {problem}"));
+    }
     check_type(parameter.kind, false, &mut |message| {
         report(format!("parameter `{name}`: {message}"))
     });
@@ -295,12 +291,11 @@ fn check_type(kind: Type, is_result: bool, report: &mut impl FnMut(String)) {
             if choices.is_empty() {
                 report("a choice needs at least one name".to_owned());
             }
-            let mut seen = BTreeSet::new();
-            for choice in choices {
+            for (i, choice) in choices.iter().enumerate() {
                 if !is_snake_case(choice) {
                     report(format!("choice `{choice}` must be snake-case words"));
                 }
-                if !seen.insert(choice) {
+                if choices[..i].contains(choice) {
                     report(format!("choice `{choice}` is listed twice"));
                 }
             }
@@ -317,16 +312,23 @@ fn check_name(what: &str, name: &str, report: &mut impl FnMut(String)) {
 
 /// Documentation and reasons: one non-empty line ending with a period.
 fn check_line(what: &str, text: &str, report: &mut impl FnMut(String)) {
-    if text.trim().is_empty() {
-        report(format!("{what} is empty"));
-    } else if text.contains('\n') {
-        report(format!("{what} must be one line"));
-    } else if !text.ends_with('.') {
-        report(format!("{what} must end with a period"));
+    if let Some(problem) = line_problem(text) {
+        report(format!("{what} {problem}"));
     }
 }
 
-/// Lowercase ASCII words joined by single underscores: `equal_to`, `x2`.
+fn line_problem(text: &str) -> Option<&'static str> {
+    if text.trim().is_empty() {
+        Some("is empty")
+    } else if text.contains('\n') {
+        Some("must be one line")
+    } else if !text.ends_with('.') {
+        Some("must end with a period")
+    } else {
+        None
+    }
+}
+
 fn is_snake_case(name: &str) -> bool {
     !name.is_empty()
         && name.split('_').all(|word| {

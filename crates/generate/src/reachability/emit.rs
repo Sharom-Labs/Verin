@@ -113,7 +113,12 @@ impl Call<'_> {
             .arguments
             .iter()
             .zip(op.required())
-            .map(|(input, p)| rust_input(input, p.kind, false))
+            .map(|(input, p)| match (input, p.kind) {
+                (Input::Text(choice), Type::Choice(_)) => {
+                    format!("{}::{}", names::choice_enum(op, p), names::camel(choice))
+                }
+                _ => rust_input(input, p.kind, false),
+            })
             .collect::<Vec<_>>();
         let options = if let Some((field, input)) = fixtures::option(op) {
             format!(
@@ -187,6 +192,12 @@ impl Call<'_> {
                     } else {
                         unreachable!()
                     }
+                }
+                Argument::Choice { .. } => {
+                    let Input::Text(choice) = input else {
+                        unreachable!()
+                    };
+                    arguments.push(c_names::choice_constant(op, parameter, choice));
                 }
                 Argument::Value { .. } => {
                     values.value(&var, input);

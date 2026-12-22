@@ -309,3 +309,121 @@ fn notation_catalogue_does_not_change_surface_fingerprints() {
     };
     assert_eq!(build(true).fingerprint(), build(false).fingerprint());
 }
+
+#[test]
+fn independent_catalogues_preserve_the_head_and_operation_namespaces() {
+    static HEADS: [StaticNotation; 1] = [StaticNotation::head("form", 1)];
+    static OPERATIONS: [StaticNotation; 2] = [
+        StaticNotation::operation("form", nothing, 0),
+        StaticNotation::operation("query", nothing, 1),
+    ];
+    let build = |head_first| {
+        let mut builder = RegistryBuilder::new();
+        let (first, second) = if head_first {
+            (&HEADS[..], &OPERATIONS[..])
+        } else {
+            (&OPERATIONS[..], &HEADS[..])
+        };
+        builder
+            .static_notations(StaticNotations::new(first))
+            .unwrap();
+        builder
+            .static_notations(StaticNotations::new(second))
+            .unwrap();
+        builder.finish(&["query", "form"]).unwrap()
+    };
+    let registry = build(true);
+    let form = registry.function("form").unwrap();
+    assert_eq!(registry.function_descriptor(form).unwrap().arity, Some(1));
+    assert!(registry.function("query").is_none());
+    for name in ["form", "query"] {
+        assert_eq!(
+            registry.operation_name(registry.operation(name).unwrap()),
+            name
+        );
+    }
+    assert_eq!(registry.fingerprint(), build(false).fingerprint());
+}
+
+#[test]
+fn registrations_across_several_catalogues_reject_duplicate_names_in_their_namespace() {
+    static BOTH: [StaticNotation; 1] =
+        [
+            StaticNotation::new("form", 1, nothing, |_| NotationMetadata {
+                construct: None,
+                facts: None,
+                properties: &[],
+            })
+            .with_variable_arity(),
+        ];
+    static HEAD: [StaticNotation; 1] = [StaticNotation::head("form", 1)];
+    static OPERATION: [StaticNotation; 1] = [StaticNotation::operation("form", nothing, 0)];
+    static OTHER: [[StaticNotation; 1]; 5] = [
+        [StaticNotation::head("z", 1)],
+        [StaticNotation::head("a", 1)],
+        [StaticNotation::head("x", 1)],
+        [StaticNotation::head("b", 1)],
+        [StaticNotation::head("y", 1)],
+    ];
+    let build = |duplicate| {
+        let mut builder = RegistryBuilder::new();
+        builder
+            .static_notations(StaticNotations::new(&BOTH))
+            .unwrap();
+        for catalogue in &OTHER {
+            builder
+                .static_notations(StaticNotations::new(catalogue))
+                .unwrap();
+        }
+        if let Some(duplicate) = duplicate {
+            builder
+                .static_notations(StaticNotations::new(duplicate))
+                .unwrap();
+        }
+        builder.finish(&["form"])
+    };
+    let registry = build(None).unwrap();
+    let head = registry.function("form").unwrap();
+    assert_eq!(registry.function_descriptor(head).unwrap().arity, None);
+    assert_eq!(
+        registry.operation_name(registry.operation("form").unwrap()),
+        "form"
+    );
+    for name in ["a", "b", "x", "y", "z"] {
+        assert!(registry.function(name).is_some());
+        assert!(registry.operation(name).is_none());
+    }
+    assert!(
+        matches!(build(Some(&HEAD)), Err(RegistrationError::DuplicateFunction(name)) if name == "form")
+    );
+    assert!(
+        matches!(build(Some(&OPERATION)), Err(RegistrationError::DuplicateOperation(name)) if name == "form")
+    );
+}
+
+#[test]
+fn a_shared_index_never_supplies_an_operation_from_another_registry() {
+    static STORAGE: StaticCatalogueStorage = StaticCatalogueStorage::new();
+    static HEAD: [StaticNotation; 1] = [StaticNotation::head("form", 1)];
+    static FIRST: [StaticNotation; 1] = [StaticNotation::operation("first", nothing, 0)];
+    static SECOND: [StaticNotation; 1] = [StaticNotation::operation("second", nothing, 0)];
+    let build = |catalogue, name| {
+        let mut b = RegistryBuilder::new();
+        b.static_notations(StaticNotations::new(&HEAD)).unwrap();
+        b.static_notations(StaticNotations::new(catalogue)).unwrap();
+        b.finish_with_static_catalogues(&[name], Some(&STORAGE))
+            .unwrap()
+    };
+    for (registry, name, absent) in [
+        (build(&FIRST, "first"), "first", "second"),
+        (build(&SECOND, "second"), "second", "first"),
+        (build(&FIRST, "first"), "first", "second"),
+    ] {
+        assert_eq!(
+            registry.operation_name(registry.operation(name).unwrap()),
+            name
+        );
+        assert_eq!(registry.operation(absent), None);
+        assert!(registry.function("form").is_some());
+    }
+}

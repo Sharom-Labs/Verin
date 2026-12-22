@@ -121,7 +121,8 @@ pub fn build_registry() -> Result<Registry, RegistrationError> {
         verin_integration::ENDPOINT_DERIVATIVE,
         verin_integration::INTEGRAL_ATTEMPTS,
     ]);
-    builder.finish(&operations)
+    static NOTATIONS: StaticCatalogueStorage = StaticCatalogueStorage::new();
+    builder.finish_with_static_catalogues(&operations, Some(&NOTATIONS))
 }
 
 type Registration = fn(&mut RegistryBuilder) -> Result<(), RegistrationError>;

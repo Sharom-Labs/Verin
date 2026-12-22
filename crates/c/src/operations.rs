@@ -50,15 +50,35 @@ impl DefaultValue {
     }
 }
 
-/// Every declared operation, in declaration order.
+/// Every declared operation, in declaration order. Flatten the generated
+/// area slices at compile time so even the first name query only reads data.
 pub fn all() -> &'static [&'static OperationInfo] {
-    static ALL: OnceLock<Vec<&'static OperationInfo>> = OnceLock::new();
-    ALL.get_or_init(|| {
-        crate::generated::OPERATIONS
-            .iter()
-            .flat_map(|area| area.iter())
-            .collect()
-    })
+    const AREAS: &[&[OperationInfo]] = crate::generated::OPERATIONS;
+    const COUNT: usize = {
+        let mut count = 0;
+        let mut area = 0;
+        while area < AREAS.len() {
+            count += AREAS[area].len();
+            area += 1;
+        }
+        count
+    };
+    static ALL: [&OperationInfo; COUNT] = {
+        let mut items = [&AREAS[0][0]; COUNT];
+        let mut area = 0;
+        let mut i = 0;
+        while area < AREAS.len() {
+            let mut j = 0;
+            while j < AREAS[area].len() {
+                items[i] = &AREAS[area][j];
+                i += 1;
+                j += 1;
+            }
+            area += 1;
+        }
+        items
+    };
+    &ALL
 }
 
 pub(crate) fn by_name(name: &str) -> Option<&'static OperationInfo> {

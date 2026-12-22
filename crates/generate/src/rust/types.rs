@@ -21,6 +21,13 @@ pub(super) fn kernel_names(kind: Type, names: &mut BTreeSet<&'static str>) {
         | Type::FiniteSet
         | Type::ImageSet
         | Type::SeriesExpansion
+        | Type::MathSequence
+        | Type::Subspace
+        | Type::RowReduction
+        | Type::Eigenspace
+        | Type::EigenDecomposition
+        | Type::JordanDecomposition
+        | Type::MatrixDecomposition
         | Type::Condition
         | Type::Operator
         | Type::Float
@@ -142,6 +149,13 @@ pub(super) fn plain_type(kind: Type) -> &'static str {
         | Type::FiniteSet
         | Type::ImageSet
         | Type::SeriesExpansion
+        | Type::MathSequence
+        | Type::Subspace
+        | Type::RowReduction
+        | Type::Eigenspace
+        | Type::EigenDecomposition
+        | Type::JordanDecomposition
+        | Type::MatrixDecomposition
         | Type::Condition
         | Type::Operator
         | Type::Float

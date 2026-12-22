@@ -115,25 +115,20 @@ pub(crate) fn entry_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
 
     let matrix = expression("entry", arguments, 0)?;
     let (value, guards) = split_guards(ctx, ctx.force(matrix)?)?;
-    let rows = explicit_rows(ctx, "entry", value)?;
+    let (rows, columns) = explicit_rows(ctx, "entry", value)?;
     let row = size(arguments, 1, "row")?;
     let column = size(arguments, 2, "column")?;
-    // Construction establishes that all rows have equal length. Read
-    // just the selected tuple; on a bad row, get the width for the error.
-    let entries = match rows.get(row).or_else(|| rows.first()) {
-        Some(&tuple) => row_entries(ctx, tuple)?.unwrap_or(&[]),
-        None => &[],
-    };
-    if row >= rows.len() || column >= entries.len() {
+    if row >= rows.len() || column >= columns {
         return Err(invalid(
             if row >= rows.len() { "row" } else { "column" },
             format!(
                 "entry ({row}, {column}) is outside this {} × {} matrix; rows and columns count from 0",
                 rows.len(),
-                entries.len()
+                columns
             ),
         ));
     }
+    let entries = row_entries(ctx, rows[row])?.unwrap_or(&[]);
     Ok(Value::Expr(with_guards(ctx, entries[column], &guards)?))
 }
 

@@ -89,14 +89,16 @@ def run_size(name: str, n, sizes: list, plan: dict, options, session) -> dict:
     build, _, _ = SWEEPS[name]
     item = build(n)
     warm = build(sizes[0]) if sizes and n == sizes[0] else None
-    return {"n": n, **run_pair(item, warm, plan, options, session)}
+    return {"n": n, **run_pair(item, warm, plan, options, session,
+                               executable=options.executable)}
 
 
 def run_pair(item, warm, plan, options, session, *, executable=None) -> dict:
     verin_samples, wolfram_samples, checks, row = [], [], [], {}
     for _ in range(plan["rounds"]):
         with kernel.measurement(None if options.no_wait else options.load):
-            request = dict(item["verin"], repeats=plan["reps"], warm_up=plan["warm"])
+            request = dict(item["verin"], repeats=plan["reps"], warm_up=plan["warm"],
+                           call_timeout=options.limit)
             timeout = options.verin_timeout or options.limit * (plan["reps"] + 1) + 30
             result = (verin.run(request, timeout=timeout) if executable is None
                       else verin.run(request, timeout=timeout, executable=executable))
@@ -113,7 +115,8 @@ def run_pair(item, warm, plan, options, session, *, executable=None) -> dict:
             script = wolfram_script(item, warm, result, plan["reps"], options.limit, options.stop)
             output = (session.run(script, timeout=options.limit * (plan["reps"] + 2) + 600) or [{"error": "no output"}])[-1]
             if "error" in output:
-                row["mathematica_error"] = output.get("error") + " " + output.get("stdout", "")[-300:]
+                detail = output.get("diagnostic") or output.get("stdout", "")
+                row["mathematica_error"] = output["error"] + " " + detail[-300:]
                 break
             wolfram_samples += [s for s in output["samples"] if not s["aborted"]]
             checks.append(output["ok"])
@@ -213,7 +216,8 @@ def store_point(name, title, row, run_key, record):
 
 def retry_points(options, run_key, record):
     """Retry selected outliers without running or replacing their neighbors."""
-    with kernel.Session() as session:
+    session_type = kernel.ScriptSession if options.script_kernel else kernel.Session
+    with session_type() as session:
         for name, n in dict.fromkeys(options.point):
             _, _, title = SWEEPS[name]
             print(f"{name}[{n}]: {title}", flush=True)
@@ -222,25 +226,28 @@ def retry_points(options, run_key, record):
             print("  ", json.dumps(row), flush=True)
 
 
-def comparison_setup(command):
+def comparison_setup(command, revision=None):
     # Do not let a new comparison build or start a kernel during a sample.
     with kernel.measurement():
-        verin.build()
+        if revision is None:
+            verin.build()
+            revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
         version = kernel.kernel_version()
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H%M%S.%fZ")
-    return f"{command}-{stamp}", run_record(version)
+    return f"{command}-{stamp}", {**run_record(version), "verin_commit": revision}
 
 
 def sweeps(options) -> None:
-    run_key, record = comparison_setup("retry" if options.point else "sweeps")
+    run_key, record = comparison_setup("retry" if options.point else "sweeps", options.revision)
     if options.point:
         retry_points(options, run_key, record)
         return
     names = [n for n in SWEEPS if not options.only or any(o in n for o in options.only)]
+    session_type = kernel.ScriptSession if options.script_kernel else kernel.Session
     for name in names:
         _, sizes, title = SWEEPS[name]
         previous = None
-        with kernel.Session() as session:
+        with session_type() as session:
             print(f"{name}: {title}", flush=True)
             for n in sizes[: options.sizes]:
                 row = run_size(name, n, sizes, plan_after(previous), options, session)
@@ -328,6 +335,9 @@ def main() -> None:
                        help="retry a single NAME:SIZE, preserving other stored sizes (repeatable)")
     sweep.add_argument("--verin-timeout", type=float, help="override the Verin process timeout in seconds")
     sweep.add_argument("--sizes", type=int, default=None, help="only the first N sizes of each sweep")
+    sweep.add_argument("--script-kernel", action="store_true", help="use a fresh script-mode kernel each round")
+    sweep.add_argument("--executable", type=Path, help="use this prebuilt release sweep binary")
+    sweep.add_argument("--revision", help="revision of the prebuilt sweep binary")
     sweep.add_argument("--store", type=Path, default=None, help="write here instead (trial runs)")
     sweep.add_argument("--no-wait", action="store_true", help="ignore load (still wait for gates)")
     table = commands.add_parser("workloads", help="the benchmark workloads that translate")
@@ -390,6 +400,10 @@ def main() -> None:
         command.add_argument("--store", type=Path, help="use this results file instead of the default")
     options = parser.parse_args()
     if options.command == "sweeps":
+        if bool(options.executable) != bool(options.revision):
+            parser.error("--executable and --revision are required together")
+        if options.executable:
+            options.executable = options.executable.resolve(strict=True)
         if options.point and (options.only or options.sizes is not None):
             parser.error("--point cannot be combined with --only or --sizes")
         if options.verin_timeout is not None and not 0 < options.verin_timeout < float("inf"):

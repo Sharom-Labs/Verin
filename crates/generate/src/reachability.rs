@@ -46,7 +46,9 @@ pub(crate) fn python_path(operation: &Operation) -> PythonPath {
         "temperature_at" => (owner, member, "scale.at(…)".into()),
         "temperature_difference" => (owner, member, "scale.difference(…)".into()),
         _ => match operation.style {
-            CallStyle::Constant { python } => (owner, python.into(), python.into()),
+            CallStyle::Constant { python } | CallStyle::Protocol { python } => {
+                (owner, python.into(), python.into())
+            }
             CallStyle::ClassConstant { python, .. } => {
                 (owner, python.into(), format!("{owner}.{python}"))
             }
@@ -143,7 +145,10 @@ fn python_cases(operations: &[&Operation], probes: &[Call<'_>]) -> String {
         "{}\nimport pytest\nimport verin as v\n\n\n@pytest.mark.parametrize(\"owner, member, mode\", [\n",
         python::HEADER
     );
-    for op in operations {
+    for op in operations
+        .iter()
+        .filter(|op| !matches!(op.style, CallStyle::Protocol { .. }))
+    {
         let path = python_path(op);
         let (member, mode) = if let Some((base, "report")) = op.name.rsplit_once('.') {
             (base, "report")
@@ -162,7 +167,10 @@ fn python_cases(operations: &[&Operation], probes: &[Call<'_>]) -> String {
         writeln!(out, "    ({:?}, {member:?}, {mode:?}),", path.owner).unwrap();
     }
     out.push_str("])\ndef test_public_operation(public_operation, owner, member, mode):\n    public_operation(owner, member, mode)\n");
-    for case in probes {
+    for case in probes
+        .iter()
+        .filter(|case| !matches!(case.operation.style, CallStyle::Protocol { .. }))
+    {
         case.python(&mut out);
     }
     out

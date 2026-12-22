@@ -192,7 +192,7 @@ Returns every solution of `matrix * x = right_side`, with fresh parameters for a
 
 ## `row_reduce`
 
-Returns the reduced row echelon form of a matrix.
+Returns the reduced row echelon form and pivot columns, including parameter cases.
 
 - Python: `value.row_reduce(…)`
 - Rust: `ctx.row_reduce(…)`
@@ -223,27 +223,29 @@ Returns the pivot columns of the reduced row echelon form, counted from 0.
 
 ## `rank`
 
-Returns the rank of a matrix.
+Returns the rank, as an integer or a piecewise expression when it depends on parameters.
 
 - Python: `value.rank(…)`
 - Rust: `ctx.rank(…)`
 - C: `verin_rank(…)`
-- Result: `integer`
+- Result: `expression`
+- Lazy entry points: Python `.lazy(…)`, Rust `ctx.lazy().rank(…)`, C `verin_rank_lazy(…)`.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `matrix` | `expression` | Required | An explicit matrix. |
 
-**Claim:** The result is the rank of `matrix` over the field of its entries (for symbolic entries, the rank for all values outside a proper algebraic subset).
+**Claim:** At every parameter value where `matrix` is defined, the result is its rank.
 
 ## `null_space`
 
-Returns a basis of the null space as column vectors.
+Returns the null subspace, including its basis and any parameter cases.
 
 - Python: `value.null_space(…)`
 - Rust: `ctx.null_space(…)`
 - C: `verin_null_space(…)`
-- Result: `list[expression]`
+- Result: `expression`
+- Lazy entry points: Python `.lazy(…)`, Rust `ctx.lazy().null_space(…)`, C `verin_null_space_lazy(…)`.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -395,137 +397,344 @@ Returns the condition that a square matrix is nilpotent: `True` or `False` for n
 
 **Claim:** The result holds exactly where some power of `matrix` is zero (where its characteristic polynomial is `x^n`).
 
-## `frame.world`
+## `eigenvalues`
 
-The standard coordinate frame.
+Returns the lazy exact eigenvalue sequence, counted with multiplicity.
 
-- Python: `Frame.world`
-- Rust: `ctx.frame_world(…)`
-- C: `verin_frame_world(…)`
-- Result: `expression`
-
-## `vector`
-
-Constructs a vector in the given frame.
-
-- Python: `Vector(…)`
-- Rust: `ctx.vector(…)`
-- C: `verin_vector(…)`
+- Python: `value.eigenvalues(…)`
+- Rust: `ctx.eigenvalues(…)`
+- C: `verin_eigenvalues(…)`
 - Result: `expression`
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `components` | `list[expression]` | Required | The ordered scalar components. |
-| `frame` | `optional[expression]` | Absent | The frame; defaults to Frame.world. |
+| `matrix` | `expression` | Required | A square exact rational matrix. |
+| `over` | `optional[expression]` | Absent | Use Complexes for all eigenvalues or Reals for the real ones. |
+| `by` | `optional[choice[value, magnitude, real_part, imaginary_part]]` | Absent | Order by value (only for real values), magnitude, real part, or imaginary part. |
+| `ordered` | `optional[choice[ascending, descending]]` | Absent | Ascending by default; use descending to reverse the order. |
+| `nearest` | `optional[expression]` | Absent | Order by distance to this point, without by or ordered. |
+| `within` | `optional[expression]` | Absent | Retain only eigenvalues in this region, such as a real interval or a ComplexInterval rectangle. |
 
-## `point`
+## `eigenvectors`
 
-Constructs a point in the given frame.
+Returns one eigenspace per distinct eigenvalue, with cases when multiplicities or bases depend on parameters.
 
-- Python: `Point(…)`
-- Rust: `ctx.point(…)`
-- C: `verin_point(…)`
+- Python: `value.eigenvectors(…)`
+- Rust: `ctx.eigenvectors(…)`
+- C: `verin_eigenvectors(…)`
 - Result: `expression`
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `components` | `list[expression]` | Required | The ordered scalar components. |
-| `frame` | `optional[expression]` | Absent | The frame; defaults to Frame.world. |
+| `matrix` | `expression` | Required | A square exact rational matrix. |
 
-## `vector.components`
+## `is_diagonalizable`
 
-Returns the vector's components in the given frame.
+Decides whether an exact rational matrix has an eigenvector basis over the complex numbers.
 
-- Python: `value.components(…)`
-- Rust: `ctx.vector_components(…)`
-- C: `verin_vector_components(…)`
+- Python: `value.is_diagonalizable(…)`
+- Rust: `ctx.is_diagonalizable(…)`
+- C: `verin_is_diagonalizable(…)`
+- Result: `truth`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `matrix` | `expression` | Required | A square exact rational matrix. |
+
+## `decomposition`
+
+Returns the requested exact decomposition of a rational matrix (integer entries for Smith and Hermite).
+
+- Python: `value.decomposition(…)`
+- Rust: `ctx.decomposition(…)`
+- C: `verin_decomposition(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `matrix` | `expression` | Required | A square exact rational matrix. |
+| `kind` | `choice[eigen, jordan, lu, ldl, rank, qr, cholesky, smith, hermite, hessenberg, schur, polar, svd]` | Required | The decomposition kind. |
+| `over` | `optional[expression]` | Absent | Use Complexes for all eigenvalues or Reals for the real ones. |
+| `pivoting` | `optional[choice[none, partial, full, rook, column]]` | Absent | Selects the pivot strategy for the requested kind. |
+| `full` | `optional[bool]` | Absent | Use full orthogonal bases for QR or SVD; the default is reduced. |
+| `side` | `optional[choice[right, left]]` | Absent | For polar decomposition, use A = U·P (right, default) or A = P·U (left). |
+
+## `sequence.prefix`
+
+Observes at most the requested number of terms of a mathematical sequence.
+
+- Python: `sequence[:count]`
+- Rust: `ctx.sequence_prefix(…)`
+- C: `verin_sequence_prefix(…)`
 - Result: `list[expression]`
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `vector` | `expression` | Required | A vector. |
-| `frame` | `optional[expression]` | Absent | The frame; defaults to Frame.world. |
+| `sequence` | `expression` | Required | The mathematical sequence. |
+| `count` | `integer` | Required | The largest number of terms requested. |
 
-## `point.coordinates`
+## `sequence.len`
 
-Returns the point's coordinates in the given frame.
+Returns the exact length of this finite mathematical sequence.
 
-- Python: `value.coordinates(…)`
-- Rust: `ctx.point_coordinates(…)`
-- C: `verin_point_coordinates(…)`
+- Python: `len(sequence)`
+- Rust: `ctx.sequence_len(…)`
+- C: `verin_sequence_len(…)`
+- Result: `integer`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `sequence` | `expression` | Required | The mathematical sequence. |
+
+## `minimum`
+
+Returns the mathematical minimum of a sequence, independently of its current ordering.
+
+- Python: `value.minimum(…)`
+- Rust: `ctx.minimum(…)`
+- C: `verin_minimum(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `sequence` | `expression` | Required | The mathematical sequence. |
+| `by` | `optional[choice[value, magnitude, real_part, imaginary_part]]` | Absent | Order by value (only for real values), magnitude, real part, or imaginary part. |
+
+## `maximum`
+
+Returns the mathematical maximum of a sequence, independently of its current ordering.
+
+- Python: `value.maximum(…)`
+- Rust: `ctx.maximum(…)`
+- C: `verin_maximum(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `sequence` | `expression` | Required | The mathematical sequence. |
+| `by` | `optional[choice[value, magnitude, real_part, imaginary_part]]` | Absent | Order by value (only for real values), magnitude, real part, or imaginary part. |
+
+## `contains`
+
+Returns the condition that the vector belongs to this eigenspace.
+
+- Python: `value.contains(…)`
+- Rust: `ctx.contains(…)`
+- C: `verin_contains(…)`
+- Result: `condition`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `space` | `expression` | Required | The eigenspace. |
+| `vector` | `expression` | Required | A column vector with the ambient dimension. |
+
+## `decomposition.factor`
+
+Returns the named factor of the decomposition.
+
+- Python: `decomposition.<factor>`
+- Rust: `ctx.decomposition_factor(…)`
+- C: `verin_decomposition_factor(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `decomposition` | `expression` | Required | A matrix decomposition. |
+| `factor` | `text` | Required | The case-sensitive textbook factor letter. |
+
+## `decomposition.solve`
+
+Solves the original system using the existing factors.
+
+- Python: `decomposition.solve(b)`
+- Rust: `ctx.decomposition_solve(…)`
+- C: `verin_decomposition_solve(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `decomposition` | `expression` | Required | A matrix decomposition. |
+| `right_side` | `expression` | Required | The right side of the original linear system. |
+
+## `eigenvalue`
+
+Returns the eigenvalue of this eigenspace.
+
+- Python: `value.eigenvalue`
+- Rust: `ctx.eigenvalue(…)`
+- C: `verin_eigenvalue(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `space` | `expression` | Required | The eigenspace. |
+
+## `algebraic_multiplicity`
+
+Returns the multiplicity of the eigenvalue in the characteristic polynomial.
+
+- Python: `value.algebraic_multiplicity`
+- Rust: `ctx.algebraic_multiplicity(…)`
+- C: `verin_algebraic_multiplicity(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `space` | `expression` | Required | The eigenspace. |
+
+## `basis`
+
+Returns the basis vectors as exact column matrices.
+
+- Python: `value.basis`
+- Rust: `ctx.basis(…)`
+- C: `verin_basis(…)`
 - Result: `list[expression]`
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `point` | `expression` | Required | A point. |
-| `frame` | `optional[expression]` | Absent | The frame; defaults to Frame.world. |
+| `space` | `expression` | Required | The eigenspace. |
 
-## `vector.dimension`
+## `dimension`
 
-The number of components of the vector, possibly symbolic.
+Returns the geometric multiplicity of the eigenvalue.
 
 - Python: `value.dimension`
-- Rust: `ctx.vector_dimension(…)`
-- C: `verin_vector_dimension(…)`
+- Rust: `ctx.dimension(…)`
+- C: `verin_dimension(…)`
 - Result: `expression`
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `vector` | `expression` | Required | A vector. |
+| `space` | `expression` | Required | The eigenspace. |
 
-## `vector.component`
+## `eigenvector_matrix`
 
-Returns a single component in the standard frame.
+Returns the invertible eigenvector matrix V.
 
-- Python: `value[index]`
-- Rust: `ctx.vector_component(…)`
-- C: `verin_vector_component(…)`
+- Python: `value.eigenvector_matrix`
+- Rust: `ctx.eigenvector_matrix(…)`
+- C: `verin_eigenvector_matrix(…)`
 - Result: `expression`
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `vector` | `expression` | Required | A vector. |
-| `index` | `integer` | Required | A zero-based index in Frame.world. |
+| `decomposition` | `expression` | Required | The eigen decomposition. |
 
-## `vector.dot`
+## `diagonal_matrix`
 
-Returns the bilinear dot product, without conjugation.
+Returns the diagonal matrix D in A·V = V·D.
 
-- Python: `value.dot(…)`
-- Rust: `ctx.vector_dot(…)`
-- C: `verin_vector_dot(…)`
+- Python: `value.diagonal_matrix`
+- Rust: `ctx.diagonal_matrix(…)`
+- C: `verin_diagonal_matrix(…)`
 - Result: `expression`
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `vector` | `expression` | Required | A vector. |
-| `other` | `expression` | Required | The second vector. |
+| `decomposition` | `expression` | Required | The eigen decomposition. |
 
-## `vector.cross`
+## `matrix_cases`
 
-Returns the right-handed cross product of two 3D vectors.
+Returns the disjoint cases of a structured matrix answer.
 
-- Python: `value.cross(…)`
-- Rust: `ctx.vector_cross(…)`
-- C: `verin_vector_cross(…)`
+- Python: `result.cases`
+- Rust: `ctx.matrix_cases(…)`
+- C: `verin_matrix_cases(…)`
+- Result: `list[expression]`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `answer` | `expression` | Required | A structured matrix answer. |
+
+## `matrix_condition`
+
+Returns the condition carried by a selected matrix answer.
+
+- Python: `result.condition`
+- Rust: `ctx.matrix_condition(…)`
+- C: `verin_matrix_condition(…)`
+- Result: `condition`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `answer` | `expression` | Required | A structured matrix answer. |
+
+## `matrix_generic`
+
+Returns the generic case with its conditions.
+
+- Python: `result.generic`
+- Rust: `ctx.matrix_generic(…)`
+- C: `verin_matrix_generic(…)`
 - Result: `expression`
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `vector` | `expression` | Required | A vector. |
-| `other` | `expression` | Required | The second vector. |
+| `answer` | `expression` | Required | A structured matrix answer. |
 
-## `vector.norm`
+## `matrix_when`
 
-Returns the Euclidean norm, or the specified p-norm in the given frame.
+Restricts a structured matrix answer to a condition.
 
-- Python: `value.norm(…)`
-- Rust: `ctx.vector_norm(…)`
-- C: `verin_vector_norm(…)`
+- Python: `result.when(condition)`
+- Rust: `ctx.matrix_when(…)`
+- C: `verin_matrix_when(…)`
 - Result: `expression`
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `vector` | `expression` | Required | A vector. |
-| `p` | `optional[expression]` | Absent | The exponent, at least one, or infinity. Defaults to two. |
-| `frame` | `optional[expression]` | Absent | The frame; defaults to Frame.world. |
+| `answer` | `expression` | Required | A structured matrix answer. |
+| `condition` | `condition` | Required | The selecting condition. |
+
+## `row_reduction.matrix`
+
+Returns the reduced matrix after selecting a case.
+
+- Python: `result.matrix`
+- Rust: `ctx.row_reduction_matrix(…)`
+- C: `verin_row_reduction_matrix(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `answer` | `expression` | Required | A row reduction. |
+
+## `row_reduction.pivot_columns`
+
+Returns the zero-based pivot columns after selecting a case.
+
+- Python: `result.pivot_columns`
+- Rust: `ctx.row_reduction_pivot_columns(…)`
+- C: `verin_row_reduction_pivot_columns(…)`
+- Result: `list[integer]`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `answer` | `expression` | Required | A row reduction. |
+
+## `jordan.p`
+
+Returns the change of basis P.
+
+- Python: `decomposition.P`
+- Rust: `ctx.jordan_p(…)`
+- C: `verin_jordan_p(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `decomposition` | `expression` | Required | The Jordan decomposition. |
+
+## `jordan.j`
+
+Returns the Jordan matrix J in A·P = P·J.
+
+- Python: `decomposition.J`
+- Rust: `ctx.jordan_j(…)`
+- C: `verin_jordan_j(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `decomposition` | `expression` | Required | The Jordan decomposition. |

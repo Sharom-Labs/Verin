@@ -145,7 +145,8 @@ fn rational_rows(ctx: &Ctx<'_>, rows: &[Row]) -> Result<Vec<numeric::Sparse>, Er
 }
 
 /// The reduced rows through the linear-algebra area's `row_reduce`, and
-/// the guards `p ≠ 0` of the symbolic pivots it divided by.
+/// the guards `p ≠ 0` of the symbolic pivots it divided by. The solver
+/// handles their exceptional cases itself, so ask for just the generic branch.
 fn reduce_symbolic(ctx: &Ctx<'_>, rows: &[Row], n: usize) -> Result<Option<Reduced>, Error> {
     let zero = build::integer(ctx, 0)?;
     let mut tuples = Vec::with_capacity(rows.len());
@@ -157,7 +158,9 @@ fn reduce_symbolic(ctx: &Ctx<'_>, rows: &[Row], n: usize) -> Result<Option<Reduc
         tuples.push(build::tuple(ctx, &dense)?);
     }
     let matrix = build::call(ctx, "matrix", &tuples)?;
-    let reduced = build::operation(ctx, "row_reduce", &[Value::Expr(matrix)])?;
+    let result = ctx.call_named("row_reduce", &[Value::Expr(matrix)])?;
+    let generic = build::operation(ctx, "matrix_generic", &[result])?;
+    let reduced = build::operation(ctx, "row_reduction.matrix", &[Value::Expr(generic)])?;
     let (reduced, guards) = match ctx.view(reduced)? {
         NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
         _ => (reduced, Vec::new()),

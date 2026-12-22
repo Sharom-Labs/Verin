@@ -2,12 +2,12 @@
 
 //! Operations owned by `verin-linear-algebra`.
 
-use verin_kernel::{Ctx, Error, Expr, Integer, Value};
+use verin_kernel::{Ctx, Error, Expr, Integer, Truth, Value};
 
-use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_integer, into_list, lazy_call};
+use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_integer, into_list, into_truth, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "frame.world", "vector", "point", "vector.components", "point.coordinates", "vector.dimension", "vector.component", "vector.dot", "vector.cross", "vector.norm"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "eigenvalues", "eigenvectors", "is_diagonalizable", "decomposition", "sequence.prefix", "sequence.len", "minimum", "maximum", "contains", "decomposition.factor", "decomposition.solve", "eigenvalue", "algebraic_multiplicity", "basis", "dimension", "eigenvector_matrix", "diagonal_matrix", "matrix_cases", "matrix_condition", "matrix_generic", "matrix_when", "row_reduction.matrix", "row_reduction.pivot_columns", "jordan.p", "jordan.j"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent"];
@@ -27,10 +27,10 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "determinant", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "inverse", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "linear_solve", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "row_reduce", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "row_reduce", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::RowReduction, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "pivot_columns", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
-    crate::OperationSignature { name: "rank", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
-    crate::OperationSignature { name: "null_space", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "rank", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "null_space", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Subspace, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "characteristic_polynomial", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "matrix_power", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "echelon_form", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
@@ -40,16 +40,31 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "cofactor_matrix", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "adjugate", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "is_nilpotent", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "frame.world", parameters: &[], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "vector", parameters: &[crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "point", parameters: &[crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "vector.components", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
-    crate::OperationSignature { name: "point.coordinates", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
-    crate::OperationSignature { name: "vector.dimension", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "vector.component", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "vector.dot", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "vector.cross", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "vector.norm", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "eigenvalues", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["value", "magnitude", "real_part", "imaginary_part"])), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["ascending", "descending"])), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::MathSequence, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "eigenvectors", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::MathSequence, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "is_diagonalizable", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Truth },
+    crate::OperationSignature { name: "decomposition", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Choice(&["eigen", "jordan", "lu", "ldl", "rank", "qr", "cholesky", "smith", "hermite", "hessenberg", "schur", "polar", "svd"]), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["none", "partial", "full", "rook", "column"])), crate::ParameterType::Optional(&crate::ParameterType::Bool), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["right", "left"]))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "sequence.prefix", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "sequence.len", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "minimum", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Choice(&["value", "magnitude", "real_part", "imaginary_part"]))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "maximum", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Choice(&["value", "magnitude", "real_part", "imaginary_part"]))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "contains", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "decomposition.factor", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Text], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "decomposition.solve", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "eigenvalue", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "algebraic_multiplicity", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "basis", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "dimension", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "eigenvector_matrix", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "diagonal_matrix", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "matrix_cases", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "matrix_condition", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "matrix_generic", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "matrix_when", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "row_reduction.matrix", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "row_reduction.pivot_columns", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "jordan.p", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "jordan.j", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
 ];
 
 static EXP: OperationCache = OperationCache::new("exp");
@@ -104,25 +119,55 @@ static ADJUGATE: OperationCache = OperationCache::new("adjugate");
 
 static IS_NILPOTENT: OperationCache = OperationCache::new("is_nilpotent");
 
-static FRAME_WORLD: OperationCache = OperationCache::new("frame.world");
+static EIGENVALUES: OperationCache = OperationCache::new("eigenvalues");
 
-static VECTOR: OperationCache = OperationCache::new("vector");
+static EIGENVECTORS: OperationCache = OperationCache::new("eigenvectors");
 
-static POINT: OperationCache = OperationCache::new("point");
+static IS_DIAGONALIZABLE: OperationCache = OperationCache::new("is_diagonalizable");
 
-static VECTOR_COMPONENTS: OperationCache = OperationCache::new("vector.components");
+static DECOMPOSITION: OperationCache = OperationCache::new("decomposition");
 
-static POINT_COORDINATES: OperationCache = OperationCache::new("point.coordinates");
+static SEQUENCE_PREFIX: OperationCache = OperationCache::new("sequence.prefix");
 
-static VECTOR_DIMENSION: OperationCache = OperationCache::new("vector.dimension");
+static SEQUENCE_LEN: OperationCache = OperationCache::new("sequence.len");
 
-static VECTOR_COMPONENT: OperationCache = OperationCache::new("vector.component");
+static MINIMUM: OperationCache = OperationCache::new("minimum");
 
-static VECTOR_DOT: OperationCache = OperationCache::new("vector.dot");
+static MAXIMUM: OperationCache = OperationCache::new("maximum");
 
-static VECTOR_CROSS: OperationCache = OperationCache::new("vector.cross");
+static CONTAINS: OperationCache = OperationCache::new("contains");
 
-static VECTOR_NORM: OperationCache = OperationCache::new("vector.norm");
+static DECOMPOSITION_FACTOR: OperationCache = OperationCache::new("decomposition.factor");
+
+static DECOMPOSITION_SOLVE: OperationCache = OperationCache::new("decomposition.solve");
+
+static EIGENVALUE: OperationCache = OperationCache::new("eigenvalue");
+
+static ALGEBRAIC_MULTIPLICITY: OperationCache = OperationCache::new("algebraic_multiplicity");
+
+static BASIS: OperationCache = OperationCache::new("basis");
+
+static DIMENSION: OperationCache = OperationCache::new("dimension");
+
+static EIGENVECTOR_MATRIX: OperationCache = OperationCache::new("eigenvector_matrix");
+
+static DIAGONAL_MATRIX: OperationCache = OperationCache::new("diagonal_matrix");
+
+static MATRIX_CASES: OperationCache = OperationCache::new("matrix_cases");
+
+static MATRIX_CONDITION: OperationCache = OperationCache::new("matrix_condition");
+
+static MATRIX_GENERIC: OperationCache = OperationCache::new("matrix_generic");
+
+static MATRIX_WHEN: OperationCache = OperationCache::new("matrix_when");
+
+static ROW_REDUCTION_MATRIX: OperationCache = OperationCache::new("row_reduction.matrix");
+
+static ROW_REDUCTION_PIVOT_COLUMNS: OperationCache = OperationCache::new("row_reduction.pivot_columns");
+
+static JORDAN_P: OperationCache = OperationCache::new("jordan.p");
+
+static JORDAN_J: OperationCache = OperationCache::new("jordan.j");
 
 /// Options for `exp`.
 #[derive(Clone, Debug, PartialEq)]
@@ -517,169 +562,651 @@ impl Default for IsNilpotentOptions {
     }
 }
 
-/// Options for `frame.world`.
+/// The choices for `eigenvalues`'s `by`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum EigenvaluesBy {
+    Value,
+    Magnitude,
+    RealPart,
+    ImaginaryPart,
+}
+
+impl EigenvaluesBy {
+    /// The exact name the engine receives.
+    pub fn name(self) -> &'static str {
+        match self {
+            EigenvaluesBy::Value => "value",
+            EigenvaluesBy::Magnitude => "magnitude",
+            EigenvaluesBy::RealPart => "real_part",
+            EigenvaluesBy::ImaginaryPart => "imaginary_part",
+        }
+    }
+
+    /// The choice with this exact name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "value" => Some(EigenvaluesBy::Value),
+            "magnitude" => Some(EigenvaluesBy::Magnitude),
+            "real_part" => Some(EigenvaluesBy::RealPart),
+            "imaginary_part" => Some(EigenvaluesBy::ImaginaryPart),
+            _ => None,
+        }
+    }
+}
+
+/// The choices for `eigenvalues`'s `ordered`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum EigenvaluesOrdered {
+    Ascending,
+    Descending,
+}
+
+impl EigenvaluesOrdered {
+    /// The exact name the engine receives.
+    pub fn name(self) -> &'static str {
+        match self {
+            EigenvaluesOrdered::Ascending => "ascending",
+            EigenvaluesOrdered::Descending => "descending",
+        }
+    }
+
+    /// The choice with this exact name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "ascending" => Some(EigenvaluesOrdered::Ascending),
+            "descending" => Some(EigenvaluesOrdered::Descending),
+            _ => None,
+        }
+    }
+}
+
+/// Options for `eigenvalues`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct FrameWorldOptions {
+pub struct EigenvaluesOptions {
+    /// Use Complexes for all eigenvalues or Reals for the real ones.
+    pub over: Option<Expr>,
+    /// Order by value (only for real values), magnitude, real part, or imaginary part.
+    pub by: Option<EigenvaluesBy>,
+    /// Ascending by default; use descending to reverse the order.
+    pub ordered: Option<EigenvaluesOrdered>,
+    /// Order by distance to this point, without by or ordered.
+    pub nearest: Option<Expr>,
+    /// Retain only eigenvalues in this region, such as a real interval or a ComplexInterval rectangle.
+    pub within: Option<Expr>,
     /// Time and memory caps for this call.
     pub budget: CallBudget,
 }
 
-impl Default for FrameWorldOptions {
-    fn default() -> FrameWorldOptions {
-        FrameWorldOptions {
+impl Default for EigenvaluesOptions {
+    fn default() -> EigenvaluesOptions {
+        EigenvaluesOptions {
+            over: None,
+            by: None,
+            ordered: None,
+            nearest: None,
+            within: None,
             budget: CallBudget::default(),
         }
     }
 }
 
-/// Options for `vector`.
+/// Options for `eigenvectors`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct VectorOptions {
-    /// The frame; defaults to Frame.world.
-    pub frame: Option<Expr>,
+pub struct EigenvectorsOptions {
     /// Time and memory caps for this call.
     pub budget: CallBudget,
 }
 
-impl Default for VectorOptions {
-    fn default() -> VectorOptions {
-        VectorOptions {
-            frame: None,
+impl Default for EigenvectorsOptions {
+    fn default() -> EigenvectorsOptions {
+        EigenvectorsOptions {
             budget: CallBudget::default(),
         }
     }
 }
 
-/// Options for `point`.
+/// Options for `is_diagonalizable`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct PointOptions {
-    /// The frame; defaults to Frame.world.
-    pub frame: Option<Expr>,
+pub struct IsDiagonalizableOptions {
     /// Time and memory caps for this call.
     pub budget: CallBudget,
 }
 
-impl Default for PointOptions {
-    fn default() -> PointOptions {
-        PointOptions {
-            frame: None,
+impl Default for IsDiagonalizableOptions {
+    fn default() -> IsDiagonalizableOptions {
+        IsDiagonalizableOptions {
             budget: CallBudget::default(),
         }
     }
 }
 
-/// Options for `vector.components`.
+/// The choices for `decomposition`'s `kind`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DecompositionKind {
+    Eigen,
+    Jordan,
+    Lu,
+    Ldl,
+    Rank,
+    Qr,
+    Cholesky,
+    Smith,
+    Hermite,
+    Hessenberg,
+    Schur,
+    Polar,
+    Svd,
+}
+
+impl DecompositionKind {
+    /// The exact name the engine receives.
+    pub fn name(self) -> &'static str {
+        match self {
+            DecompositionKind::Eigen => "eigen",
+            DecompositionKind::Jordan => "jordan",
+            DecompositionKind::Lu => "lu",
+            DecompositionKind::Ldl => "ldl",
+            DecompositionKind::Rank => "rank",
+            DecompositionKind::Qr => "qr",
+            DecompositionKind::Cholesky => "cholesky",
+            DecompositionKind::Smith => "smith",
+            DecompositionKind::Hermite => "hermite",
+            DecompositionKind::Hessenberg => "hessenberg",
+            DecompositionKind::Schur => "schur",
+            DecompositionKind::Polar => "polar",
+            DecompositionKind::Svd => "svd",
+        }
+    }
+
+    /// The choice with this exact name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "eigen" => Some(DecompositionKind::Eigen),
+            "jordan" => Some(DecompositionKind::Jordan),
+            "lu" => Some(DecompositionKind::Lu),
+            "ldl" => Some(DecompositionKind::Ldl),
+            "rank" => Some(DecompositionKind::Rank),
+            "qr" => Some(DecompositionKind::Qr),
+            "cholesky" => Some(DecompositionKind::Cholesky),
+            "smith" => Some(DecompositionKind::Smith),
+            "hermite" => Some(DecompositionKind::Hermite),
+            "hessenberg" => Some(DecompositionKind::Hessenberg),
+            "schur" => Some(DecompositionKind::Schur),
+            "polar" => Some(DecompositionKind::Polar),
+            "svd" => Some(DecompositionKind::Svd),
+            _ => None,
+        }
+    }
+}
+
+/// The choices for `decomposition`'s `pivoting`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DecompositionPivoting {
+    None,
+    Partial,
+    Full,
+    Rook,
+    Column,
+}
+
+impl DecompositionPivoting {
+    /// The exact name the engine receives.
+    pub fn name(self) -> &'static str {
+        match self {
+            DecompositionPivoting::None => "none",
+            DecompositionPivoting::Partial => "partial",
+            DecompositionPivoting::Full => "full",
+            DecompositionPivoting::Rook => "rook",
+            DecompositionPivoting::Column => "column",
+        }
+    }
+
+    /// The choice with this exact name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "none" => Some(DecompositionPivoting::None),
+            "partial" => Some(DecompositionPivoting::Partial),
+            "full" => Some(DecompositionPivoting::Full),
+            "rook" => Some(DecompositionPivoting::Rook),
+            "column" => Some(DecompositionPivoting::Column),
+            _ => None,
+        }
+    }
+}
+
+/// The choices for `decomposition`'s `side`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DecompositionSide {
+    Right,
+    Left,
+}
+
+impl DecompositionSide {
+    /// The exact name the engine receives.
+    pub fn name(self) -> &'static str {
+        match self {
+            DecompositionSide::Right => "right",
+            DecompositionSide::Left => "left",
+        }
+    }
+
+    /// The choice with this exact name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "right" => Some(DecompositionSide::Right),
+            "left" => Some(DecompositionSide::Left),
+            _ => None,
+        }
+    }
+}
+
+/// Options for `decomposition`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct VectorComponentsOptions {
-    /// The frame; defaults to Frame.world.
-    pub frame: Option<Expr>,
+pub struct DecompositionOptions {
+    /// Use Complexes for all eigenvalues or Reals for the real ones.
+    pub over: Option<Expr>,
+    /// Selects the pivot strategy for the requested kind.
+    pub pivoting: Option<DecompositionPivoting>,
+    /// Use full orthogonal bases for QR or SVD; the default is reduced.
+    pub full: Option<bool>,
+    /// For polar decomposition, use A = U·P (right, default) or A = P·U (left).
+    pub side: Option<DecompositionSide>,
     /// Time and memory caps for this call.
     pub budget: CallBudget,
 }
 
-impl Default for VectorComponentsOptions {
-    fn default() -> VectorComponentsOptions {
-        VectorComponentsOptions {
-            frame: None,
+impl Default for DecompositionOptions {
+    fn default() -> DecompositionOptions {
+        DecompositionOptions {
+            over: None,
+            pivoting: None,
+            full: None,
+            side: None,
             budget: CallBudget::default(),
         }
     }
 }
 
-/// Options for `point.coordinates`.
+/// Options for `sequence.prefix`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct PointCoordinatesOptions {
-    /// The frame; defaults to Frame.world.
-    pub frame: Option<Expr>,
+pub struct SequencePrefixOptions {
     /// Time and memory caps for this call.
     pub budget: CallBudget,
 }
 
-impl Default for PointCoordinatesOptions {
-    fn default() -> PointCoordinatesOptions {
-        PointCoordinatesOptions {
-            frame: None,
+impl Default for SequencePrefixOptions {
+    fn default() -> SequencePrefixOptions {
+        SequencePrefixOptions {
             budget: CallBudget::default(),
         }
     }
 }
 
-/// Options for `vector.dimension`.
+/// Options for `sequence.len`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct VectorDimensionOptions {
+pub struct SequenceLenOptions {
     /// Time and memory caps for this call.
     pub budget: CallBudget,
 }
 
-impl Default for VectorDimensionOptions {
-    fn default() -> VectorDimensionOptions {
-        VectorDimensionOptions {
+impl Default for SequenceLenOptions {
+    fn default() -> SequenceLenOptions {
+        SequenceLenOptions {
             budget: CallBudget::default(),
         }
     }
 }
 
-/// Options for `vector.component`.
+/// The choices for `minimum`'s `by`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum MinimumBy {
+    Value,
+    Magnitude,
+    RealPart,
+    ImaginaryPart,
+}
+
+impl MinimumBy {
+    /// The exact name the engine receives.
+    pub fn name(self) -> &'static str {
+        match self {
+            MinimumBy::Value => "value",
+            MinimumBy::Magnitude => "magnitude",
+            MinimumBy::RealPart => "real_part",
+            MinimumBy::ImaginaryPart => "imaginary_part",
+        }
+    }
+
+    /// The choice with this exact name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "value" => Some(MinimumBy::Value),
+            "magnitude" => Some(MinimumBy::Magnitude),
+            "real_part" => Some(MinimumBy::RealPart),
+            "imaginary_part" => Some(MinimumBy::ImaginaryPart),
+            _ => None,
+        }
+    }
+}
+
+/// Options for `minimum`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct VectorComponentOptions {
+pub struct MinimumOptions {
+    /// Order by value (only for real values), magnitude, real part, or imaginary part.
+    pub by: Option<MinimumBy>,
     /// Time and memory caps for this call.
     pub budget: CallBudget,
 }
 
-impl Default for VectorComponentOptions {
-    fn default() -> VectorComponentOptions {
-        VectorComponentOptions {
+impl Default for MinimumOptions {
+    fn default() -> MinimumOptions {
+        MinimumOptions {
+            by: None,
             budget: CallBudget::default(),
         }
     }
 }
 
-/// Options for `vector.dot`.
+/// The choices for `maximum`'s `by`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum MaximumBy {
+    Value,
+    Magnitude,
+    RealPart,
+    ImaginaryPart,
+}
+
+impl MaximumBy {
+    /// The exact name the engine receives.
+    pub fn name(self) -> &'static str {
+        match self {
+            MaximumBy::Value => "value",
+            MaximumBy::Magnitude => "magnitude",
+            MaximumBy::RealPart => "real_part",
+            MaximumBy::ImaginaryPart => "imaginary_part",
+        }
+    }
+
+    /// The choice with this exact name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "value" => Some(MaximumBy::Value),
+            "magnitude" => Some(MaximumBy::Magnitude),
+            "real_part" => Some(MaximumBy::RealPart),
+            "imaginary_part" => Some(MaximumBy::ImaginaryPart),
+            _ => None,
+        }
+    }
+}
+
+/// Options for `maximum`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct VectorDotOptions {
+pub struct MaximumOptions {
+    /// Order by value (only for real values), magnitude, real part, or imaginary part.
+    pub by: Option<MaximumBy>,
     /// Time and memory caps for this call.
     pub budget: CallBudget,
 }
 
-impl Default for VectorDotOptions {
-    fn default() -> VectorDotOptions {
-        VectorDotOptions {
+impl Default for MaximumOptions {
+    fn default() -> MaximumOptions {
+        MaximumOptions {
+            by: None,
             budget: CallBudget::default(),
         }
     }
 }
 
-/// Options for `vector.cross`.
+/// Options for `contains`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct VectorCrossOptions {
+pub struct ContainsOptions {
     /// Time and memory caps for this call.
     pub budget: CallBudget,
 }
 
-impl Default for VectorCrossOptions {
-    fn default() -> VectorCrossOptions {
-        VectorCrossOptions {
+impl Default for ContainsOptions {
+    fn default() -> ContainsOptions {
+        ContainsOptions {
             budget: CallBudget::default(),
         }
     }
 }
 
-/// Options for `vector.norm`.
+/// Options for `decomposition.factor`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct VectorNormOptions {
-    /// The exponent, at least one, or infinity. Defaults to two.
-    pub p: Option<Expr>,
-    /// The frame; defaults to Frame.world.
-    pub frame: Option<Expr>,
+pub struct DecompositionFactorOptions {
     /// Time and memory caps for this call.
     pub budget: CallBudget,
 }
 
-impl Default for VectorNormOptions {
-    fn default() -> VectorNormOptions {
-        VectorNormOptions {
-            p: None,
-            frame: None,
+impl Default for DecompositionFactorOptions {
+    fn default() -> DecompositionFactorOptions {
+        DecompositionFactorOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `decomposition.solve`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DecompositionSolveOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for DecompositionSolveOptions {
+    fn default() -> DecompositionSolveOptions {
+        DecompositionSolveOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `eigenvalue`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EigenvalueOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for EigenvalueOptions {
+    fn default() -> EigenvalueOptions {
+        EigenvalueOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `algebraic_multiplicity`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AlgebraicMultiplicityOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for AlgebraicMultiplicityOptions {
+    fn default() -> AlgebraicMultiplicityOptions {
+        AlgebraicMultiplicityOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `basis`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BasisOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for BasisOptions {
+    fn default() -> BasisOptions {
+        BasisOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `dimension`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DimensionOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for DimensionOptions {
+    fn default() -> DimensionOptions {
+        DimensionOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `eigenvector_matrix`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EigenvectorMatrixOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for EigenvectorMatrixOptions {
+    fn default() -> EigenvectorMatrixOptions {
+        EigenvectorMatrixOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `diagonal_matrix`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DiagonalMatrixOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for DiagonalMatrixOptions {
+    fn default() -> DiagonalMatrixOptions {
+        DiagonalMatrixOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `matrix_cases`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MatrixCasesOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for MatrixCasesOptions {
+    fn default() -> MatrixCasesOptions {
+        MatrixCasesOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `matrix_condition`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MatrixConditionOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for MatrixConditionOptions {
+    fn default() -> MatrixConditionOptions {
+        MatrixConditionOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `matrix_generic`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MatrixGenericOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for MatrixGenericOptions {
+    fn default() -> MatrixGenericOptions {
+        MatrixGenericOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `matrix_when`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MatrixWhenOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for MatrixWhenOptions {
+    fn default() -> MatrixWhenOptions {
+        MatrixWhenOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `row_reduction.matrix`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RowReductionMatrixOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RowReductionMatrixOptions {
+    fn default() -> RowReductionMatrixOptions {
+        RowReductionMatrixOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `row_reduction.pivot_columns`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RowReductionPivotColumnsOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RowReductionPivotColumnsOptions {
+    fn default() -> RowReductionPivotColumnsOptions {
+        RowReductionPivotColumnsOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `jordan.p`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct JordanPOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for JordanPOptions {
+    fn default() -> JordanPOptions {
+        JordanPOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `jordan.j`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct JordanJOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for JordanJOptions {
+    fn default() -> JordanJOptions {
+        JordanJOptions {
             budget: CallBudget::default(),
         }
     }
@@ -803,7 +1330,7 @@ pub trait LinearAlgebraOperations {
     /// Certificate: `linear_solution`, checked by `matrix_at_points`.
     fn linear_solve(&self, matrix: Expr, right_side: Expr, options: LinearSolveOptions) -> Result<Expr, Error>;
 
-    /// Returns the reduced row echelon form of a matrix.
+    /// Returns the reduced row echelon form and pivot columns, including parameter cases.
     ///
     /// - `matrix`: An explicit matrix.
     ///
@@ -819,21 +1346,21 @@ pub trait LinearAlgebraOperations {
     /// Certificate: `row_reduction`, checked by `matrix_at_points`.
     fn pivot_columns(&self, matrix: Expr, options: PivotColumnsOptions) -> Result<Vec<Integer>, Error>;
 
-    /// Returns the rank of a matrix.
+    /// Returns the rank, as an integer or a piecewise expression when it depends on parameters.
     ///
     /// - `matrix`: An explicit matrix.
     ///
-    /// Claim (`rank`): The result is the rank of `matrix` over the field of its entries (for symbolic entries, the rank for all values outside a proper algebraic subset).
+    /// Claim (`rank`): At every parameter value where `matrix` is defined, the result is its rank.
     /// Certificate: `row_reduction`, checked by `matrix_at_points`.
-    fn rank(&self, matrix: Expr, options: RankOptions) -> Result<Integer, Error>;
+    fn rank(&self, matrix: Expr, options: RankOptions) -> Result<Expr, Error>;
 
-    /// Returns a basis of the null space as column vectors.
+    /// Returns the null subspace, including its basis and any parameter cases.
     ///
     /// - `matrix`: An explicit matrix.
     ///
     /// Claim (`kernel_vectors`): The result is a basis of the column vectors `v` with `matrix * v = 0`, wherever its vectors are defined.
     /// Certificate: `kernel_vectors`, checked by `matrix_at_points`.
-    fn null_space(&self, matrix: Expr, options: NullSpaceOptions) -> Result<Vec<Expr>, Error>;
+    fn null_space(&self, matrix: Expr, options: NullSpaceOptions) -> Result<Expr, Error>;
 
     /// Returns the characteristic polynomial `det(variable * I - matrix)` of a square matrix.
     ///
@@ -917,86 +1444,211 @@ pub trait LinearAlgebraOperations {
     /// Certificate: `is_nilpotent`, checked by `matrix_at_points`.
     fn is_nilpotent(&self, matrix: Expr, options: IsNilpotentOptions) -> Result<Expr, Error>;
 
-    /// The standard coordinate frame.
+    /// Returns the lazy exact eigenvalue sequence, counted with multiplicity.
     ///
-    /// No claim: The result is built directly from the input components.
-    /// No certificate: The result is built directly from the input components.
-    fn frame_world(&self, options: FrameWorldOptions) -> Result<Expr, Error>;
+    /// - `matrix`: A square exact rational matrix.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn eigenvalues(&self, matrix: Expr, options: EigenvaluesOptions) -> Result<Expr, Error>;
 
-    /// Constructs a vector in the given frame.
+    /// Returns one eigenspace per distinct eigenvalue, with cases when multiplicities or bases depend on parameters.
     ///
-    /// - `components`: The ordered scalar components.
+    /// - `matrix`: A square exact rational matrix.
     ///
-    /// No claim: The result is built directly from the input components.
-    /// No certificate: The result is built directly from the input components.
-    fn vector(&self, components: &[Expr], options: VectorOptions) -> Result<Expr, Error>;
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn eigenvectors(&self, matrix: Expr, options: EigenvectorsOptions) -> Result<Expr, Error>;
 
-    /// Constructs a point in the given frame.
+    /// Decides whether an exact rational matrix has an eigenvector basis over the complex numbers.
     ///
-    /// - `components`: The ordered scalar components.
+    /// - `matrix`: A square exact rational matrix.
     ///
-    /// No claim: The result is built directly from the input components.
-    /// No certificate: The result is built directly from the input components.
-    fn point(&self, components: &[Expr], options: PointOptions) -> Result<Expr, Error>;
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn is_diagonalizable(&self, matrix: Expr, options: IsDiagonalizableOptions) -> Result<Truth, Error>;
 
-    /// Returns the vector's components in the given frame.
+    /// Returns the requested exact decomposition of a rational matrix (integer entries for Smith and Hermite).
     ///
-    /// - `vector`: A vector.
+    /// - `matrix`: A square exact rational matrix.
+    /// - `kind`: The decomposition kind.
     ///
-    /// No claim: The result is built directly from the input components.
-    /// No certificate: The result is built directly from the input components.
-    fn vector_components(&self, vector: Expr, options: VectorComponentsOptions) -> Result<Vec<Expr>, Error>;
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn decomposition(&self, matrix: Expr, kind: DecompositionKind, options: DecompositionOptions) -> Result<Expr, Error>;
 
-    /// Returns the point's coordinates in the given frame.
+    /// Observes at most the requested number of terms of a mathematical sequence.
     ///
-    /// - `point`: A point.
+    /// - `sequence`: The mathematical sequence.
+    /// - `count`: The largest number of terms requested.
     ///
-    /// No claim: The result is built directly from the input components.
-    /// No certificate: The result is built directly from the input components.
-    fn point_coordinates(&self, point: Expr, options: PointCoordinatesOptions) -> Result<Vec<Expr>, Error>;
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn sequence_prefix(&self, sequence: Expr, count: &Integer, options: SequencePrefixOptions) -> Result<Vec<Expr>, Error>;
 
-    /// The number of components of the vector, possibly symbolic.
+    /// Returns the exact length of this finite mathematical sequence.
     ///
-    /// - `vector`: A vector.
+    /// - `sequence`: The mathematical sequence.
     ///
-    /// No claim: The result is built directly from the input components.
-    /// No certificate: The result is built directly from the input components.
-    fn vector_dimension(&self, vector: Expr, options: VectorDimensionOptions) -> Result<Expr, Error>;
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn sequence_len(&self, sequence: Expr, options: SequenceLenOptions) -> Result<Integer, Error>;
 
-    /// Returns a single component in the standard frame.
+    /// Returns the mathematical minimum of a sequence, independently of its current ordering.
     ///
-    /// - `vector`: A vector.
-    /// - `index`: A zero-based index in Frame.world.
+    /// - `sequence`: The mathematical sequence.
     ///
-    /// No claim: The result is built directly from the input components.
-    /// No certificate: The result is built directly from the input components.
-    fn vector_component(&self, vector: Expr, index: &Integer, options: VectorComponentOptions) -> Result<Expr, Error>;
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn minimum(&self, sequence: Expr, options: MinimumOptions) -> Result<Expr, Error>;
 
-    /// Returns the bilinear dot product, without conjugation.
+    /// Returns the mathematical maximum of a sequence, independently of its current ordering.
     ///
-    /// - `vector`: A vector.
-    /// - `other`: The second vector.
+    /// - `sequence`: The mathematical sequence.
     ///
-    /// No claim: The result is built directly from the input components.
-    /// No certificate: The result is built directly from the input components.
-    fn vector_dot(&self, vector: Expr, other: Expr, options: VectorDotOptions) -> Result<Expr, Error>;
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn maximum(&self, sequence: Expr, options: MaximumOptions) -> Result<Expr, Error>;
 
-    /// Returns the right-handed cross product of two 3D vectors.
+    /// Returns the condition that the vector belongs to this eigenspace.
     ///
-    /// - `vector`: A vector.
-    /// - `other`: The second vector.
+    /// - `space`: The eigenspace.
+    /// - `vector`: A column vector with the ambient dimension.
     ///
-    /// No claim: The result is built directly from the input components.
-    /// No certificate: The result is built directly from the input components.
-    fn vector_cross(&self, vector: Expr, other: Expr, options: VectorCrossOptions) -> Result<Expr, Error>;
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn contains(&self, space: Expr, vector: Expr, options: ContainsOptions) -> Result<Expr, Error>;
 
-    /// Returns the Euclidean norm, or the specified p-norm in the given frame.
+    /// Returns the named factor of the decomposition.
     ///
-    /// - `vector`: A vector.
+    /// - `decomposition`: A matrix decomposition.
+    /// - `factor`: The case-sensitive textbook factor letter.
     ///
-    /// No claim: The result is built directly from the input components.
-    /// No certificate: The result is built directly from the input components.
-    fn vector_norm(&self, vector: Expr, options: VectorNormOptions) -> Result<Expr, Error>;
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn decomposition_factor(&self, decomposition: Expr, factor: &str, options: DecompositionFactorOptions) -> Result<Expr, Error>;
+
+    /// Solves the original system using the existing factors.
+    ///
+    /// - `decomposition`: A matrix decomposition.
+    /// - `right_side`: The right side of the original linear system.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn decomposition_solve(&self, decomposition: Expr, right_side: Expr, options: DecompositionSolveOptions) -> Result<Expr, Error>;
+
+    /// Returns the eigenvalue of this eigenspace.
+    ///
+    /// - `space`: The eigenspace.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn eigenvalue(&self, space: Expr, options: EigenvalueOptions) -> Result<Expr, Error>;
+
+    /// Returns the multiplicity of the eigenvalue in the characteristic polynomial.
+    ///
+    /// - `space`: The eigenspace.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn algebraic_multiplicity(&self, space: Expr, options: AlgebraicMultiplicityOptions) -> Result<Expr, Error>;
+
+    /// Returns the basis vectors as exact column matrices.
+    ///
+    /// - `space`: The eigenspace.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn basis(&self, space: Expr, options: BasisOptions) -> Result<Vec<Expr>, Error>;
+
+    /// Returns the geometric multiplicity of the eigenvalue.
+    ///
+    /// - `space`: The eigenspace.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn dimension(&self, space: Expr, options: DimensionOptions) -> Result<Expr, Error>;
+
+    /// Returns the invertible eigenvector matrix V.
+    ///
+    /// - `decomposition`: The eigen decomposition.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn eigenvector_matrix(&self, decomposition: Expr, options: EigenvectorMatrixOptions) -> Result<Expr, Error>;
+
+    /// Returns the diagonal matrix D in A·V = V·D.
+    ///
+    /// - `decomposition`: The eigen decomposition.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn diagonal_matrix(&self, decomposition: Expr, options: DiagonalMatrixOptions) -> Result<Expr, Error>;
+
+    /// Returns the disjoint cases of a structured matrix answer.
+    ///
+    /// - `answer`: A structured matrix answer.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn matrix_cases(&self, answer: Expr, options: MatrixCasesOptions) -> Result<Vec<Expr>, Error>;
+
+    /// Returns the condition carried by a selected matrix answer.
+    ///
+    /// - `answer`: A structured matrix answer.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn matrix_condition(&self, answer: Expr, options: MatrixConditionOptions) -> Result<Expr, Error>;
+
+    /// Returns the generic case with its conditions.
+    ///
+    /// - `answer`: A structured matrix answer.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn matrix_generic(&self, answer: Expr, options: MatrixGenericOptions) -> Result<Expr, Error>;
+
+    /// Restricts a structured matrix answer to a condition.
+    ///
+    /// - `answer`: A structured matrix answer.
+    /// - `condition`: The selecting condition.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn matrix_when(&self, answer: Expr, condition: Expr, options: MatrixWhenOptions) -> Result<Expr, Error>;
+
+    /// Returns the reduced matrix after selecting a case.
+    ///
+    /// - `answer`: A row reduction.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn row_reduction_matrix(&self, answer: Expr, options: RowReductionMatrixOptions) -> Result<Expr, Error>;
+
+    /// Returns the zero-based pivot columns after selecting a case.
+    ///
+    /// - `answer`: A row reduction.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn row_reduction_pivot_columns(&self, answer: Expr, options: RowReductionPivotColumnsOptions) -> Result<Vec<Integer>, Error>;
+
+    /// Returns the change of basis P.
+    ///
+    /// - `decomposition`: The Jordan decomposition.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn jordan_p(&self, decomposition: Expr, options: JordanPOptions) -> Result<Expr, Error>;
+
+    /// Returns the Jordan matrix J in A·P = P·J.
+    ///
+    /// - `decomposition`: The Jordan decomposition.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn jordan_j(&self, decomposition: Expr, options: JordanJOptions) -> Result<Expr, Error>;
 }
 
 macro_rules! methods { () => {
@@ -1106,16 +1758,16 @@ macro_rules! methods { () => {
         into_list("pivot_columns", result)?.into_iter().map(|item| into_integer("pivot_columns", item)).collect()
     }
 
-    fn rank(&self, matrix: Expr, options: RankOptions) -> Result<Integer, Error> {
+    fn rank(&self, matrix: Expr, options: RankOptions) -> Result<Expr, Error> {
         let RankOptions { budget } = options;
-        let result = self.typed_call(&RANK, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
-        into_integer("rank", result)
+        let result = self.typed_call(&RANK, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
+        into_expression("rank", result)
     }
 
-    fn null_space(&self, matrix: Expr, options: NullSpaceOptions) -> Result<Vec<Expr>, Error> {
+    fn null_space(&self, matrix: Expr, options: NullSpaceOptions) -> Result<Expr, Error> {
         let NullSpaceOptions { budget } = options;
-        let result = self.typed_call(&NULL_SPACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
-        into_list("null_space", result)?.into_iter().map(|item| into_expression("null_space", item)).collect()
+        let result = self.typed_call(&NULL_SPACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
+        into_expression("null_space", result)
     }
 
     fn characteristic_polynomial(&self, matrix: Expr, variable: Expr, options: CharacteristicPolynomialOptions) -> Result<Expr, Error> {
@@ -1179,90 +1831,189 @@ macro_rules! methods { () => {
         into_expression("is_nilpotent", result)
     }
 
-    fn frame_world(&self, options: FrameWorldOptions) -> Result<Expr, Error> {
-        let FrameWorldOptions { budget } = options;
-        let result = self.typed_call(&FRAME_WORLD, &[
+    fn eigenvalues(&self, matrix: Expr, options: EigenvaluesOptions) -> Result<Expr, Error> {
+        let EigenvaluesOptions { over, by, ordered, nearest, within, budget } = options;
+        let result = self.typed_call(&EIGENVALUES, &[
+            Value::Expr(matrix),
+            match over { Some(value) => Value::Expr(value), None => Value::Nothing },
+            match by { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
+            match ordered { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
+            match nearest { Some(value) => Value::Expr(value), None => Value::Nothing },
+            match within { Some(value) => Value::Expr(value), None => Value::Nothing },
         ], budget, crate::CallResultKind::Expression)?;
-        into_expression("frame.world", result)
+        into_expression("eigenvalues", result)
     }
 
-    fn vector(&self, components: &[Expr], options: VectorOptions) -> Result<Expr, Error> {
-        let VectorOptions { frame, budget } = options;
-        let result = self.typed_call(&VECTOR, &[
-            Value::List(components.iter().map(|item| Value::Expr(*item)).collect()),
-            match frame { Some(value) => Value::Expr(value), None => Value::Nothing },
-        ], budget, crate::CallResultKind::Expression)?;
-        into_expression("vector", result)
+    fn eigenvectors(&self, matrix: Expr, options: EigenvectorsOptions) -> Result<Expr, Error> {
+        let EigenvectorsOptions { budget } = options;
+        let result = self.typed_call(&EIGENVECTORS, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
+        into_expression("eigenvectors", result)
     }
 
-    fn point(&self, components: &[Expr], options: PointOptions) -> Result<Expr, Error> {
-        let PointOptions { frame, budget } = options;
-        let result = self.typed_call(&POINT, &[
-            Value::List(components.iter().map(|item| Value::Expr(*item)).collect()),
-            match frame { Some(value) => Value::Expr(value), None => Value::Nothing },
-        ], budget, crate::CallResultKind::Expression)?;
-        into_expression("point", result)
+    fn is_diagonalizable(&self, matrix: Expr, options: IsDiagonalizableOptions) -> Result<Truth, Error> {
+        let IsDiagonalizableOptions { budget } = options;
+        let result = self.typed_call(&IS_DIAGONALIZABLE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Truth)?;
+        into_truth("is_diagonalizable", result)
     }
 
-    fn vector_components(&self, vector: Expr, options: VectorComponentsOptions) -> Result<Vec<Expr>, Error> {
-        let VectorComponentsOptions { frame, budget } = options;
-        let result = self.typed_call(&VECTOR_COMPONENTS, &[
-            Value::Expr(vector),
-            match frame { Some(value) => Value::Expr(value), None => Value::Nothing },
+    fn decomposition(&self, matrix: Expr, kind: DecompositionKind, options: DecompositionOptions) -> Result<Expr, Error> {
+        let DecompositionOptions { over, pivoting, full, side, budget } = options;
+        let result = self.typed_call(&DECOMPOSITION, &[
+            Value::Expr(matrix),
+            Value::Text(kind.name().to_owned()),
+            match over { Some(value) => Value::Expr(value), None => Value::Nothing },
+            match pivoting { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
+            match full { Some(value) => Value::Bool(value), None => Value::Nothing },
+            match side { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("decomposition", result)
+    }
+
+    fn sequence_prefix(&self, sequence: Expr, count: &Integer, options: SequencePrefixOptions) -> Result<Vec<Expr>, Error> {
+        let SequencePrefixOptions { budget } = options;
+        let result = self.typed_call(&SEQUENCE_PREFIX, &[
+            Value::Expr(sequence),
+            Value::Integer(count.clone()),
         ], budget, crate::CallResultKind::Other)?;
-        into_list("vector.components", result)?.into_iter().map(|item| into_expression("vector.components", item)).collect()
+        into_list("sequence.prefix", result)?.into_iter().map(|item| into_expression("sequence.prefix", item)).collect()
     }
 
-    fn point_coordinates(&self, point: Expr, options: PointCoordinatesOptions) -> Result<Vec<Expr>, Error> {
-        let PointCoordinatesOptions { frame, budget } = options;
-        let result = self.typed_call(&POINT_COORDINATES, &[
-            Value::Expr(point),
-            match frame { Some(value) => Value::Expr(value), None => Value::Nothing },
-        ], budget, crate::CallResultKind::Other)?;
-        into_list("point.coordinates", result)?.into_iter().map(|item| into_expression("point.coordinates", item)).collect()
+    fn sequence_len(&self, sequence: Expr, options: SequenceLenOptions) -> Result<Integer, Error> {
+        let SequenceLenOptions { budget } = options;
+        let result = self.typed_call(&SEQUENCE_LEN, &[Value::Expr(sequence)], budget, crate::CallResultKind::Other)?;
+        into_integer("sequence.len", result)
     }
 
-    fn vector_dimension(&self, vector: Expr, options: VectorDimensionOptions) -> Result<Expr, Error> {
-        let VectorDimensionOptions { budget } = options;
-        let result = self.typed_call(&VECTOR_DIMENSION, &[Value::Expr(vector)], budget, crate::CallResultKind::Expression)?;
-        into_expression("vector.dimension", result)
-    }
-
-    fn vector_component(&self, vector: Expr, index: &Integer, options: VectorComponentOptions) -> Result<Expr, Error> {
-        let VectorComponentOptions { budget } = options;
-        let result = self.typed_call(&VECTOR_COMPONENT, &[
-            Value::Expr(vector),
-            Value::Integer(index.clone()),
+    fn minimum(&self, sequence: Expr, options: MinimumOptions) -> Result<Expr, Error> {
+        let MinimumOptions { by, budget } = options;
+        let result = self.typed_call(&MINIMUM, &[
+            Value::Expr(sequence),
+            match by { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
         ], budget, crate::CallResultKind::Expression)?;
-        into_expression("vector.component", result)
+        into_expression("minimum", result)
     }
 
-    fn vector_dot(&self, vector: Expr, other: Expr, options: VectorDotOptions) -> Result<Expr, Error> {
-        let VectorDotOptions { budget } = options;
-        let result = self.typed_call(&VECTOR_DOT, &[
-            Value::Expr(vector),
-            Value::Expr(other),
+    fn maximum(&self, sequence: Expr, options: MaximumOptions) -> Result<Expr, Error> {
+        let MaximumOptions { by, budget } = options;
+        let result = self.typed_call(&MAXIMUM, &[
+            Value::Expr(sequence),
+            match by { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
         ], budget, crate::CallResultKind::Expression)?;
-        into_expression("vector.dot", result)
+        into_expression("maximum", result)
     }
 
-    fn vector_cross(&self, vector: Expr, other: Expr, options: VectorCrossOptions) -> Result<Expr, Error> {
-        let VectorCrossOptions { budget } = options;
-        let result = self.typed_call(&VECTOR_CROSS, &[
+    fn contains(&self, space: Expr, vector: Expr, options: ContainsOptions) -> Result<Expr, Error> {
+        let ContainsOptions { budget } = options;
+        let result = self.typed_call(&CONTAINS, &[
+            Value::Expr(space),
             Value::Expr(vector),
-            Value::Expr(other),
         ], budget, crate::CallResultKind::Expression)?;
-        into_expression("vector.cross", result)
+        into_expression("contains", result)
     }
 
-    fn vector_norm(&self, vector: Expr, options: VectorNormOptions) -> Result<Expr, Error> {
-        let VectorNormOptions { p, frame, budget } = options;
-        let result = self.typed_call(&VECTOR_NORM, &[
-            Value::Expr(vector),
-            match p { Some(value) => Value::Expr(value), None => Value::Nothing },
-            match frame { Some(value) => Value::Expr(value), None => Value::Nothing },
+    fn decomposition_factor(&self, decomposition: Expr, factor: &str, options: DecompositionFactorOptions) -> Result<Expr, Error> {
+        let DecompositionFactorOptions { budget } = options;
+        let result = self.typed_call(&DECOMPOSITION_FACTOR, &[
+            Value::Expr(decomposition),
+            Value::Text(factor.to_owned()),
         ], budget, crate::CallResultKind::Expression)?;
-        into_expression("vector.norm", result)
+        into_expression("decomposition.factor", result)
+    }
+
+    fn decomposition_solve(&self, decomposition: Expr, right_side: Expr, options: DecompositionSolveOptions) -> Result<Expr, Error> {
+        let DecompositionSolveOptions { budget } = options;
+        let result = self.typed_call(&DECOMPOSITION_SOLVE, &[
+            Value::Expr(decomposition),
+            Value::Expr(right_side),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("decomposition.solve", result)
+    }
+
+    fn eigenvalue(&self, space: Expr, options: EigenvalueOptions) -> Result<Expr, Error> {
+        let EigenvalueOptions { budget } = options;
+        let result = self.typed_call(&EIGENVALUE, &[Value::Expr(space)], budget, crate::CallResultKind::Expression)?;
+        into_expression("eigenvalue", result)
+    }
+
+    fn algebraic_multiplicity(&self, space: Expr, options: AlgebraicMultiplicityOptions) -> Result<Expr, Error> {
+        let AlgebraicMultiplicityOptions { budget } = options;
+        let result = self.typed_call(&ALGEBRAIC_MULTIPLICITY, &[Value::Expr(space)], budget, crate::CallResultKind::Expression)?;
+        into_expression("algebraic_multiplicity", result)
+    }
+
+    fn basis(&self, space: Expr, options: BasisOptions) -> Result<Vec<Expr>, Error> {
+        let BasisOptions { budget } = options;
+        let result = self.typed_call(&BASIS, &[Value::Expr(space)], budget, crate::CallResultKind::Other)?;
+        into_list("basis", result)?.into_iter().map(|item| into_expression("basis", item)).collect()
+    }
+
+    fn dimension(&self, space: Expr, options: DimensionOptions) -> Result<Expr, Error> {
+        let DimensionOptions { budget } = options;
+        let result = self.typed_call(&DIMENSION, &[Value::Expr(space)], budget, crate::CallResultKind::Expression)?;
+        into_expression("dimension", result)
+    }
+
+    fn eigenvector_matrix(&self, decomposition: Expr, options: EigenvectorMatrixOptions) -> Result<Expr, Error> {
+        let EigenvectorMatrixOptions { budget } = options;
+        let result = self.typed_call(&EIGENVECTOR_MATRIX, &[Value::Expr(decomposition)], budget, crate::CallResultKind::Expression)?;
+        into_expression("eigenvector_matrix", result)
+    }
+
+    fn diagonal_matrix(&self, decomposition: Expr, options: DiagonalMatrixOptions) -> Result<Expr, Error> {
+        let DiagonalMatrixOptions { budget } = options;
+        let result = self.typed_call(&DIAGONAL_MATRIX, &[Value::Expr(decomposition)], budget, crate::CallResultKind::Expression)?;
+        into_expression("diagonal_matrix", result)
+    }
+
+    fn matrix_cases(&self, answer: Expr, options: MatrixCasesOptions) -> Result<Vec<Expr>, Error> {
+        let MatrixCasesOptions { budget } = options;
+        let result = self.typed_call(&MATRIX_CASES, &[Value::Expr(answer)], budget, crate::CallResultKind::Other)?;
+        into_list("matrix_cases", result)?.into_iter().map(|item| into_expression("matrix_cases", item)).collect()
+    }
+
+    fn matrix_condition(&self, answer: Expr, options: MatrixConditionOptions) -> Result<Expr, Error> {
+        let MatrixConditionOptions { budget } = options;
+        let result = self.typed_call(&MATRIX_CONDITION, &[Value::Expr(answer)], budget, crate::CallResultKind::Expression)?;
+        into_expression("matrix_condition", result)
+    }
+
+    fn matrix_generic(&self, answer: Expr, options: MatrixGenericOptions) -> Result<Expr, Error> {
+        let MatrixGenericOptions { budget } = options;
+        let result = self.typed_call(&MATRIX_GENERIC, &[Value::Expr(answer)], budget, crate::CallResultKind::Expression)?;
+        into_expression("matrix_generic", result)
+    }
+
+    fn matrix_when(&self, answer: Expr, condition: Expr, options: MatrixWhenOptions) -> Result<Expr, Error> {
+        let MatrixWhenOptions { budget } = options;
+        let result = self.typed_call(&MATRIX_WHEN, &[
+            Value::Expr(answer),
+            Value::Expr(condition),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("matrix_when", result)
+    }
+
+    fn row_reduction_matrix(&self, answer: Expr, options: RowReductionMatrixOptions) -> Result<Expr, Error> {
+        let RowReductionMatrixOptions { budget } = options;
+        let result = self.typed_call(&ROW_REDUCTION_MATRIX, &[Value::Expr(answer)], budget, crate::CallResultKind::Expression)?;
+        into_expression("row_reduction.matrix", result)
+    }
+
+    fn row_reduction_pivot_columns(&self, answer: Expr, options: RowReductionPivotColumnsOptions) -> Result<Vec<Integer>, Error> {
+        let RowReductionPivotColumnsOptions { budget } = options;
+        let result = self.typed_call(&ROW_REDUCTION_PIVOT_COLUMNS, &[Value::Expr(answer)], budget, crate::CallResultKind::Other)?;
+        into_list("row_reduction.pivot_columns", result)?.into_iter().map(|item| into_integer("row_reduction.pivot_columns", item)).collect()
+    }
+
+    fn jordan_p(&self, decomposition: Expr, options: JordanPOptions) -> Result<Expr, Error> {
+        let JordanPOptions { budget } = options;
+        let result = self.typed_call(&JORDAN_P, &[Value::Expr(decomposition)], budget, crate::CallResultKind::Expression)?;
+        into_expression("jordan.p", result)
+    }
+
+    fn jordan_j(&self, decomposition: Expr, options: JordanJOptions) -> Result<Expr, Error> {
+        let JordanJOptions { budget } = options;
+        let result = self.typed_call(&JORDAN_J, &[Value::Expr(decomposition)], budget, crate::CallResultKind::Expression)?;
+        into_expression("jordan.j", result)
     }
 } }
 
@@ -1311,6 +2062,22 @@ impl Lazy<'_, '_> {
     pub fn row_reduce(&self, matrix: Expr, options: RowReduceOptions) -> Result<Expr, Error> {
         let RowReduceOptions { budget } = options;
         lazy_call(self.ctx, &ROW_REDUCE, &[Value::Expr(matrix)], budget)
+    }
+
+    /// Like [`LinearAlgebraOperations::rank`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn rank(&self, matrix: Expr, options: RankOptions) -> Result<Expr, Error> {
+        let RankOptions { budget } = options;
+        lazy_call(self.ctx, &RANK, &[Value::Expr(matrix)], budget)
+    }
+
+    /// Like [`LinearAlgebraOperations::null_space`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn null_space(&self, matrix: Expr, options: NullSpaceOptions) -> Result<Expr, Error> {
+        let NullSpaceOptions { budget } = options;
+        lazy_call(self.ctx, &NULL_SPACE, &[Value::Expr(matrix)], budget)
     }
 
     /// Like [`LinearAlgebraOperations::characteristic_polynomial`], but returns a pending value that is computed when observed.

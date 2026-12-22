@@ -2,7 +2,7 @@
 
 use verin_kernel::{Ctx, Error, ErrorKind, Expr, NodeView};
 
-use super::{matrix_function, row_entries};
+use super::{empty_width, matrix_function, row_entries};
 
 /// An explicit matrix's entries, row-major.
 #[derive(Clone, Debug)]
@@ -44,14 +44,25 @@ pub(crate) fn explicit_rows<'w>(
     ctx: &Ctx<'w>,
     operation: &str,
     e: Expr,
-) -> Result<&'w [Expr], Error> {
+) -> Result<(&'w [Expr], usize), Error> {
     let e = ctx.force(e)?;
     let function = matrix_function(ctx)?;
     match ctx.view(e)? {
         NodeView::Call {
             function: head,
             arguments,
-        } if head == function => Ok(arguments),
+        } if head == function => {
+            if let Some(width) = empty_width(ctx, arguments)? {
+                return Ok((&[], width));
+            }
+            let width = arguments
+                .first()
+                .map(|&row| row_entries(ctx, row))
+                .transpose()?
+                .flatten()
+                .map_or(0, <[_]>::len);
+            Ok((arguments, width))
+        }
         _ => {
             let symbolic = ctx.facts(e)?.domain.shape.is_some();
             let message = if symbolic {
@@ -73,12 +84,10 @@ pub(crate) fn explicit_rows<'w>(
 
 /// The explicit matrix `e` (guards already split off), copied row-major.
 pub(crate) fn read_dense(ctx: &Ctx<'_>, operation: &str, e: Expr) -> Result<Dense, Error> {
-    let rows = explicit_rows(ctx, operation, e)?;
+    let (rows, columns) = explicit_rows(ctx, operation, e)?;
     let mut entries = Vec::new();
-    let mut columns = 0;
     for &row in rows {
         let row = row_entries(ctx, row)?.unwrap_or(&[]);
-        columns = row.len();
         entries.extend_from_slice(row);
     }
     Ok(Dense {

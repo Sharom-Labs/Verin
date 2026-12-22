@@ -16,8 +16,10 @@ impl Registry {
     /// its name changing), so a cache also keys on the engine's source.
     pub fn fingerprint(&self) -> u128 {
         let mut hasher = ContentHasher::new(tag::REGISTRY);
-        hasher.length(self.operations.len() + self.static_notations.rows().len());
-        let mut statics = self.static_notations.names().peekable();
+        let mut static_operations: Vec<_> = self.static_notations.operation_names().collect();
+        static_operations.sort_unstable();
+        hasher.length(self.operations.len() + static_operations.len());
+        let mut statics = static_operations.into_iter().peekable();
         for (number, entry) in self.operation_numbers.iter().zip(&self.operations) {
             let name = self.operation_names.get(*number);
             while let Some(earlier) = statics.next_if(|other| *other < name) {
@@ -36,7 +38,7 @@ impl Registry {
             .functions
             .entries()
             .map(|entry| entry.hash)
-            .chain(self.static_notations.names().map(static_hash))
+            .chain(self.static_notations.head_names().map(static_hash))
             .collect();
         functions.sort_unstable();
         hasher.length(functions.len());
@@ -75,7 +77,7 @@ impl Registry {
                 let function = self.function_entry(function)?.hash;
                 Some((function, self.property_keys.get(key.0)))
             })
-            .chain(self.static_notations.rows().iter().flat_map(|row| {
+            .chain(self.static_notations.rows().flat_map(|row| {
                 row.properties()
                     .iter()
                     .map(move |(name, _)| (static_hash(row.name), *name))

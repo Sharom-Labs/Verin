@@ -153,6 +153,7 @@ def run_script(body: str, timeout: float, *, reserved: bool = False) -> list[dic
     with tempfile.NamedTemporaryFile("w", suffix=".wl", delete=False, encoding="utf-8") as handle:
         handle.write(script)
         path = Path(handle.name)
+    diagnostic = ""
     try:
         completed = subprocess.run(
             kernel_command("-noprompt", "-script", str(path)),
@@ -163,6 +164,7 @@ def run_script(body: str, timeout: float, *, reserved: bool = False) -> list[dic
             check=False,
         )
         output = completed.stdout
+        diagnostic = f"exit {completed.returncode}: {completed.stderr[-1500:]}"
     except subprocess.TimeoutExpired as expired:
         output = expired.stdout.decode() if isinstance(expired.stdout, bytes) else (expired.stdout or "")
         output += '\n@@{"error": "kernel timeout"}'
@@ -173,7 +175,7 @@ def run_script(body: str, timeout: float, *, reserved: bool = False) -> list[dic
         if line.startswith("@@"):
             rows.append(json.loads(line[2:]))
     if not rows:
-        rows.append({"error": "no output", "stdout": output[-2000:]})
+        rows.append({"error": "no output", "stdout": output[-2000:], "diagnostic": diagnostic})
     return rows
 
 

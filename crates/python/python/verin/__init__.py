@@ -29,6 +29,24 @@ from verin._verin import (
     FiniteSet,
     ImageSet,
     Integer,
+    MathSequence,
+    Eigenspace,
+    Subspace,
+    RowReduction,
+    MatrixDecomposition,
+    EigenDecomposition,
+    JordanDecomposition,
+    HessenbergDecomposition,
+    SchurDecomposition,
+    PolarDecomposition,
+    SVDDecomposition,
+    SmithDecomposition,
+    HermiteDecomposition,
+    RankDecomposition,
+    QRDecomposition,
+    CholeskyDecomposition,
+    LUDecomposition,
+    LDLDecomposition,
     Matrix,
     Vector,
     Point,
@@ -128,6 +146,32 @@ _mix_in(Symbol, VECTOR_METHODS + POINT_METHODS, constructors=False)
 _mix_in(SeriesExpansion, SERIESEXPANSION_METHODS)
 SeriesExpansion.__add__ = SeriesExpansion.__radd__ = SeriesExpansion.series_add
 SeriesExpansion.__mul__ = SeriesExpansion.__rmul__ = SeriesExpansion.series_multiply
+from verin._operations.linear_algebra import (
+    EIGENDECOMPOSITION_METHODS,
+    EIGENSPACE_METHODS,
+    MATHSEQUENCE_METHODS,
+    MATRIX_METHODS,
+)
+from verin._spectral import install as _install_spectral, _install_decomposition
+
+_mix_in(Matrix, MATRIX_METHODS)
+_mix_in(MathSequence, MATHSEQUENCE_METHODS)
+_mix_in(Eigenspace, EIGENSPACE_METHODS)
+_mix_in(EigenDecomposition, EIGENDECOMPOSITION_METHODS)
+_install_spectral(MathSequence, Subspace, RowReduction, MatrixDecomposition, EigenDecomposition, JordanDecomposition)
+_install_decomposition(LUDecomposition, "lu", "PLUQ", optional="Q", aliases={
+    "permutation": "P", "lower": "L", "upper": "U",
+})
+_install_decomposition(LDLDecomposition, "ldl", "PLD", optional="P")
+_install_decomposition(RankDecomposition, 'rank', 'CF')
+_install_decomposition(QRDecomposition, 'qr', 'QRP', optional='P', aliases={'orthogonal': 'Q', 'upper': 'R'})
+_install_decomposition(CholeskyDecomposition, 'cholesky', 'PL', optional='P')
+_install_decomposition(SmithDecomposition, 'smith', 'USV')
+_install_decomposition(HermiteDecomposition, 'hermite', 'UH')
+_install_decomposition(HessenbergDecomposition, 'hessenberg', 'QH')
+_install_decomposition(SchurDecomposition, 'schur', 'QT')
+_install_decomposition(PolarDecomposition, 'polar', 'UP')
+_install_decomposition(SVDDecomposition, 'svd', 'USV')
 _mix_in(Rule, RULE_METHODS)
 from verin._operations.rewriting import FUNCTION_METHODS, SEQUENCEPATTERNVARIABLE_METHODS
 
@@ -284,6 +328,24 @@ __all__ = [
     "Integer",
     "LazyExpression",
     "Unknown",
+    "MathSequence",
+    "Eigenspace",
+    "Subspace",
+    "RowReduction",
+    "MatrixDecomposition",
+    "EigenDecomposition",
+    "JordanDecomposition",
+    "HessenbergDecomposition",
+    "SchurDecomposition",
+    "PolarDecomposition",
+    "SVDDecomposition",
+    "SmithDecomposition",
+    "HermiteDecomposition",
+    "RankDecomposition",
+    "QRDecomposition",
+    "CholeskyDecomposition",
+    "LUDecomposition",
+    "LDLDecomposition",
     "Matrix",
     "Vector",
     "Point",
