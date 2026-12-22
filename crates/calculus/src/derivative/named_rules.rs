@@ -50,6 +50,17 @@ impl Differentiator<'_, '_> {
             Named::EllipticFirst | Named::EllipticSecond | Named::EllipticThird => {
                 return self.elliptic(function, arguments);
             }
+            Named::AiryAi | Named::AiryBi => return self.airy(function, arguments[0]),
+            Named::BesselJ
+            | Named::BesselY
+            | Named::BesselI
+            | Named::BesselK
+            | Named::HankelFirst
+            | Named::HankelSecond
+            | Named::SphericalJ
+            | Named::SphericalY => {
+                return self.cylindrical(function, arguments);
+            }
             Named::Beta | Named::BetaIncomplete | Named::BetaRegularized => {
                 return self.beta(function, arguments);
             }
@@ -182,6 +193,16 @@ impl Differentiator<'_, '_> {
             | Named::EllipticFirst
             | Named::EllipticSecond
             | Named::EllipticThird
+            | Named::AiryAi
+            | Named::AiryBi
+            | Named::HankelFirst
+            | Named::HankelSecond
+            | Named::SphericalJ
+            | Named::SphericalY
+            | Named::BesselJ
+            | Named::BesselY
+            | Named::BesselI
+            | Named::BesselK
             | Named::Beta
             | Named::BetaIncomplete
             | Named::BetaRegularized

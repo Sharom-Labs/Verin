@@ -11,6 +11,154 @@ extern "C" {
 #endif
 
 /*
+ * hankel_first_kind: The principal Hankel function of the first kind.
+ *   x (expression): A real or complex scalar argument.
+ *   order (expression): The order of the Bessel function.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_hankel_first_kind_options {
+    size_t size; /* sizeof(verin_hankel_first_kind_options), set by verin_hankel_first_kind_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_hankel_first_kind_options;
+void verin_hankel_first_kind_options_init(verin_hankel_first_kind_options* options);
+verin_status verin_hankel_first_kind(verin_context* ctx, verin_expression x, verin_expression order, const verin_hankel_first_kind_options* options, verin_expression* result);
+
+/*
+ * hankel_second_kind: The principal Hankel function of the second kind.
+ *   x (expression): A real or complex scalar argument.
+ *   order (expression): The order of the Bessel function.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_hankel_second_kind_options {
+    size_t size; /* sizeof(verin_hankel_second_kind_options), set by verin_hankel_second_kind_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_hankel_second_kind_options;
+void verin_hankel_second_kind_options_init(verin_hankel_second_kind_options* options);
+verin_status verin_hankel_second_kind(verin_context* ctx, verin_expression x, verin_expression order, const verin_hankel_second_kind_options* options, verin_expression* result);
+
+/*
+ * spherical_bessel_first_kind: The principal spherical Bessel function of the first kind.
+ *   x (expression): A real or complex scalar argument.
+ *   order (expression): The order of the Bessel function.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_spherical_bessel_first_kind_options {
+    size_t size; /* sizeof(verin_spherical_bessel_first_kind_options), set by verin_spherical_bessel_first_kind_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_spherical_bessel_first_kind_options;
+void verin_spherical_bessel_first_kind_options_init(verin_spherical_bessel_first_kind_options* options);
+verin_status verin_spherical_bessel_first_kind(verin_context* ctx, verin_expression x, verin_expression order, const verin_spherical_bessel_first_kind_options* options, verin_expression* result);
+
+/*
+ * spherical_bessel_second_kind: The principal spherical Bessel function of the second kind.
+ *   x (expression): A real or complex scalar argument.
+ *   order (expression): The order of the Bessel function.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_spherical_bessel_second_kind_options {
+    size_t size; /* sizeof(verin_spherical_bessel_second_kind_options), set by verin_spherical_bessel_second_kind_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_spherical_bessel_second_kind_options;
+void verin_spherical_bessel_second_kind_options_init(verin_spherical_bessel_second_kind_options* options);
+verin_status verin_spherical_bessel_second_kind(verin_context* ctx, verin_expression x, verin_expression order, const verin_spherical_bessel_second_kind_options* options, verin_expression* result);
+
+/*
+ * airy_ai: The entire Airy function Ai.
+ *   x (expression): A real or complex scalar argument.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_airy_ai_options {
+    size_t size; /* sizeof(verin_airy_ai_options), set by verin_airy_ai_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_airy_ai_options;
+void verin_airy_ai_options_init(verin_airy_ai_options* options);
+verin_status verin_airy_ai(verin_context* ctx, verin_expression x, const verin_airy_ai_options* options, verin_expression* result);
+
+/*
+ * airy_bi: The entire Airy function Bi.
+ *   x (expression): A real or complex scalar argument.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_airy_bi_options {
+    size_t size; /* sizeof(verin_airy_bi_options), set by verin_airy_bi_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_airy_bi_options;
+void verin_airy_bi_options_init(verin_airy_bi_options* options);
+verin_status verin_airy_bi(verin_context* ctx, verin_expression x, const verin_airy_bi_options* options, verin_expression* result);
+
+/*
+ * bessel_first_kind: The principal Bessel function J of the required order.
+ *   x (expression): A real or complex scalar argument.
+ *   order (expression): The order of the Bessel function.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_bessel_first_kind_options {
+    size_t size; /* sizeof(verin_bessel_first_kind_options), set by verin_bessel_first_kind_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_bessel_first_kind_options;
+void verin_bessel_first_kind_options_init(verin_bessel_first_kind_options* options);
+verin_status verin_bessel_first_kind(verin_context* ctx, verin_expression x, verin_expression order, const verin_bessel_first_kind_options* options, verin_expression* result);
+
+/*
+ * bessel_second_kind: The principal Bessel function Y of the required order.
+ *   x (expression): A real or complex scalar argument.
+ *   order (expression): The order of the Bessel function.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_bessel_second_kind_options {
+    size_t size; /* sizeof(verin_bessel_second_kind_options), set by verin_bessel_second_kind_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_bessel_second_kind_options;
+void verin_bessel_second_kind_options_init(verin_bessel_second_kind_options* options);
+verin_status verin_bessel_second_kind(verin_context* ctx, verin_expression x, verin_expression order, const verin_bessel_second_kind_options* options, verin_expression* result);
+
+/*
+ * modified_bessel_first_kind: The principal modified Bessel function I of the required order.
+ *   x (expression): A real or complex scalar argument.
+ *   order (expression): The order of the Bessel function.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_modified_bessel_first_kind_options {
+    size_t size; /* sizeof(verin_modified_bessel_first_kind_options), set by verin_modified_bessel_first_kind_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_modified_bessel_first_kind_options;
+void verin_modified_bessel_first_kind_options_init(verin_modified_bessel_first_kind_options* options);
+verin_status verin_modified_bessel_first_kind(verin_context* ctx, verin_expression x, verin_expression order, const verin_modified_bessel_first_kind_options* options, verin_expression* result);
+
+/*
+ * modified_bessel_second_kind: The principal modified Bessel function K of the required order.
+ *   x (expression): A real or complex scalar argument.
+ *   order (expression): The order of the Bessel function.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_modified_bessel_second_kind_options {
+    size_t size; /* sizeof(verin_modified_bessel_second_kind_options), set by verin_modified_bessel_second_kind_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_modified_bessel_second_kind_options;
+void verin_modified_bessel_second_kind_options_init(verin_modified_bessel_second_kind_options* options);
+verin_status verin_modified_bessel_second_kind(verin_context* ctx, verin_expression x, verin_expression order, const verin_modified_bessel_second_kind_options* options, verin_expression* result);
+
+/*
  * beta_function: The meromorphic complete beta function.
  *   a (expression): The first beta parameter.
  *   b (expression): The second beta parameter.

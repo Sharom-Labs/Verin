@@ -167,6 +167,16 @@ impl Walk<'_, '_> {
                     | Named::EllipticFirst
                     | Named::EllipticSecond
                     | Named::EllipticThird
+                    | Named::AiryAi
+                    | Named::AiryBi
+                    | Named::HankelFirst
+                    | Named::HankelSecond
+                    | Named::SphericalJ
+                    | Named::SphericalY
+                    | Named::BesselJ
+                    | Named::BesselY
+                    | Named::BesselI
+                    | Named::BesselK
                     | Named::Beta
                     | Named::BetaIncomplete
                     | Named::BetaRegularized

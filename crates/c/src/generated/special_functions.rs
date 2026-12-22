@@ -18,6 +18,84 @@ use crate::{calls, raw};
 /// The operations' descriptions, for `verin_operation_call` and `verin_declared_operation_*`.
 pub(crate) const OPERATIONS: &[OperationInfo] = &[
     OperationInfo {
+        name: c"hankel_first_kind",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"order", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"hankel_second_kind",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"order", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"spherical_bessel_first_kind",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"order", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"spherical_bessel_second_kind",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"order", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"airy_ai",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"airy_bi",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"bessel_first_kind",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"order", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"bessel_second_kind",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"order", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"modified_bessel_first_kind",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"order", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"modified_bessel_second_kind",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"order", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"beta_function",
         parameters: &[
             ParameterInfo { name: c"a", kind: c"expression", default: None },
@@ -231,6 +309,652 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
 ];
+
+/// Options for `hankel_first_kind`. Start from `verin_hankel_first_kind_options_init`.
+#[repr(C)]
+pub struct verin_hankel_first_kind_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_hankel_first_kind_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_hankel_first_kind_options_init(options: *mut verin_hankel_first_kind_options) {
+    let defaults = verin_hankel_first_kind_options {
+        size: size_of::<verin_hankel_first_kind_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_hankel_first_kind_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_hankel_first_kind_options` of at least its `size` bytes.
+unsafe fn hankel_first_kind_options(ctx: &Ctx<'_>, options: *const verin_hankel_first_kind_options) -> Result<HankelFirstKindOptions, Error> {
+    let mut chosen = HankelFirstKindOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_hankel_first_kind_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The principal Hankel function of the first kind.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_hankel_first_kind(
+    ctx: *const Context,
+    x: u64,
+    order: u64,
+    options: *const verin_hankel_first_kind_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let order = Expr::from_bits(order);
+            let options = hankel_first_kind_options(ctx, options)?;
+            ctx.hankel_first_kind(x, order, options)
+        })
+    }
+}
+
+/// Options for `hankel_second_kind`. Start from `verin_hankel_second_kind_options_init`.
+#[repr(C)]
+pub struct verin_hankel_second_kind_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_hankel_second_kind_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_hankel_second_kind_options_init(options: *mut verin_hankel_second_kind_options) {
+    let defaults = verin_hankel_second_kind_options {
+        size: size_of::<verin_hankel_second_kind_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_hankel_second_kind_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_hankel_second_kind_options` of at least its `size` bytes.
+unsafe fn hankel_second_kind_options(ctx: &Ctx<'_>, options: *const verin_hankel_second_kind_options) -> Result<HankelSecondKindOptions, Error> {
+    let mut chosen = HankelSecondKindOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_hankel_second_kind_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The principal Hankel function of the second kind.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_hankel_second_kind(
+    ctx: *const Context,
+    x: u64,
+    order: u64,
+    options: *const verin_hankel_second_kind_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let order = Expr::from_bits(order);
+            let options = hankel_second_kind_options(ctx, options)?;
+            ctx.hankel_second_kind(x, order, options)
+        })
+    }
+}
+
+/// Options for `spherical_bessel_first_kind`. Start from `verin_spherical_bessel_first_kind_options_init`.
+#[repr(C)]
+pub struct verin_spherical_bessel_first_kind_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_spherical_bessel_first_kind_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_spherical_bessel_first_kind_options_init(options: *mut verin_spherical_bessel_first_kind_options) {
+    let defaults = verin_spherical_bessel_first_kind_options {
+        size: size_of::<verin_spherical_bessel_first_kind_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_spherical_bessel_first_kind_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_spherical_bessel_first_kind_options` of at least its `size` bytes.
+unsafe fn spherical_bessel_first_kind_options(ctx: &Ctx<'_>, options: *const verin_spherical_bessel_first_kind_options) -> Result<SphericalBesselFirstKindOptions, Error> {
+    let mut chosen = SphericalBesselFirstKindOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_spherical_bessel_first_kind_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The principal spherical Bessel function of the first kind.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_spherical_bessel_first_kind(
+    ctx: *const Context,
+    x: u64,
+    order: u64,
+    options: *const verin_spherical_bessel_first_kind_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let order = Expr::from_bits(order);
+            let options = spherical_bessel_first_kind_options(ctx, options)?;
+            ctx.spherical_bessel_first_kind(x, order, options)
+        })
+    }
+}
+
+/// Options for `spherical_bessel_second_kind`. Start from `verin_spherical_bessel_second_kind_options_init`.
+#[repr(C)]
+pub struct verin_spherical_bessel_second_kind_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_spherical_bessel_second_kind_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_spherical_bessel_second_kind_options_init(options: *mut verin_spherical_bessel_second_kind_options) {
+    let defaults = verin_spherical_bessel_second_kind_options {
+        size: size_of::<verin_spherical_bessel_second_kind_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_spherical_bessel_second_kind_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_spherical_bessel_second_kind_options` of at least its `size` bytes.
+unsafe fn spherical_bessel_second_kind_options(ctx: &Ctx<'_>, options: *const verin_spherical_bessel_second_kind_options) -> Result<SphericalBesselSecondKindOptions, Error> {
+    let mut chosen = SphericalBesselSecondKindOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_spherical_bessel_second_kind_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The principal spherical Bessel function of the second kind.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_spherical_bessel_second_kind(
+    ctx: *const Context,
+    x: u64,
+    order: u64,
+    options: *const verin_spherical_bessel_second_kind_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let order = Expr::from_bits(order);
+            let options = spherical_bessel_second_kind_options(ctx, options)?;
+            ctx.spherical_bessel_second_kind(x, order, options)
+        })
+    }
+}
+
+/// Options for `airy_ai`. Start from `verin_airy_ai_options_init`.
+#[repr(C)]
+pub struct verin_airy_ai_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_airy_ai_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_airy_ai_options_init(options: *mut verin_airy_ai_options) {
+    let defaults = verin_airy_ai_options {
+        size: size_of::<verin_airy_ai_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_airy_ai_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_airy_ai_options` of at least its `size` bytes.
+unsafe fn airy_ai_options(ctx: &Ctx<'_>, options: *const verin_airy_ai_options) -> Result<AiryAiOptions, Error> {
+    let mut chosen = AiryAiOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_airy_ai_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The entire Airy function Ai.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_airy_ai(
+    ctx: *const Context,
+    x: u64,
+    options: *const verin_airy_ai_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let options = airy_ai_options(ctx, options)?;
+            ctx.airy_ai(x, options)
+        })
+    }
+}
+
+/// Options for `airy_bi`. Start from `verin_airy_bi_options_init`.
+#[repr(C)]
+pub struct verin_airy_bi_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_airy_bi_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_airy_bi_options_init(options: *mut verin_airy_bi_options) {
+    let defaults = verin_airy_bi_options {
+        size: size_of::<verin_airy_bi_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_airy_bi_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_airy_bi_options` of at least its `size` bytes.
+unsafe fn airy_bi_options(ctx: &Ctx<'_>, options: *const verin_airy_bi_options) -> Result<AiryBiOptions, Error> {
+    let mut chosen = AiryBiOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_airy_bi_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The entire Airy function Bi.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_airy_bi(
+    ctx: *const Context,
+    x: u64,
+    options: *const verin_airy_bi_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let options = airy_bi_options(ctx, options)?;
+            ctx.airy_bi(x, options)
+        })
+    }
+}
+
+/// Options for `bessel_first_kind`. Start from `verin_bessel_first_kind_options_init`.
+#[repr(C)]
+pub struct verin_bessel_first_kind_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_bessel_first_kind_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_bessel_first_kind_options_init(options: *mut verin_bessel_first_kind_options) {
+    let defaults = verin_bessel_first_kind_options {
+        size: size_of::<verin_bessel_first_kind_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_bessel_first_kind_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_bessel_first_kind_options` of at least its `size` bytes.
+unsafe fn bessel_first_kind_options(ctx: &Ctx<'_>, options: *const verin_bessel_first_kind_options) -> Result<BesselFirstKindOptions, Error> {
+    let mut chosen = BesselFirstKindOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_bessel_first_kind_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The principal Bessel function J of the required order.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_bessel_first_kind(
+    ctx: *const Context,
+    x: u64,
+    order: u64,
+    options: *const verin_bessel_first_kind_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let order = Expr::from_bits(order);
+            let options = bessel_first_kind_options(ctx, options)?;
+            ctx.bessel_first_kind(x, order, options)
+        })
+    }
+}
+
+/// Options for `bessel_second_kind`. Start from `verin_bessel_second_kind_options_init`.
+#[repr(C)]
+pub struct verin_bessel_second_kind_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_bessel_second_kind_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_bessel_second_kind_options_init(options: *mut verin_bessel_second_kind_options) {
+    let defaults = verin_bessel_second_kind_options {
+        size: size_of::<verin_bessel_second_kind_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_bessel_second_kind_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_bessel_second_kind_options` of at least its `size` bytes.
+unsafe fn bessel_second_kind_options(ctx: &Ctx<'_>, options: *const verin_bessel_second_kind_options) -> Result<BesselSecondKindOptions, Error> {
+    let mut chosen = BesselSecondKindOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_bessel_second_kind_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The principal Bessel function Y of the required order.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_bessel_second_kind(
+    ctx: *const Context,
+    x: u64,
+    order: u64,
+    options: *const verin_bessel_second_kind_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let order = Expr::from_bits(order);
+            let options = bessel_second_kind_options(ctx, options)?;
+            ctx.bessel_second_kind(x, order, options)
+        })
+    }
+}
+
+/// Options for `modified_bessel_first_kind`. Start from `verin_modified_bessel_first_kind_options_init`.
+#[repr(C)]
+pub struct verin_modified_bessel_first_kind_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_modified_bessel_first_kind_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_modified_bessel_first_kind_options_init(options: *mut verin_modified_bessel_first_kind_options) {
+    let defaults = verin_modified_bessel_first_kind_options {
+        size: size_of::<verin_modified_bessel_first_kind_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_modified_bessel_first_kind_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_modified_bessel_first_kind_options` of at least its `size` bytes.
+unsafe fn modified_bessel_first_kind_options(ctx: &Ctx<'_>, options: *const verin_modified_bessel_first_kind_options) -> Result<ModifiedBesselFirstKindOptions, Error> {
+    let mut chosen = ModifiedBesselFirstKindOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_modified_bessel_first_kind_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The principal modified Bessel function I of the required order.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_modified_bessel_first_kind(
+    ctx: *const Context,
+    x: u64,
+    order: u64,
+    options: *const verin_modified_bessel_first_kind_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let order = Expr::from_bits(order);
+            let options = modified_bessel_first_kind_options(ctx, options)?;
+            ctx.modified_bessel_first_kind(x, order, options)
+        })
+    }
+}
+
+/// Options for `modified_bessel_second_kind`. Start from `verin_modified_bessel_second_kind_options_init`.
+#[repr(C)]
+pub struct verin_modified_bessel_second_kind_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_modified_bessel_second_kind_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_modified_bessel_second_kind_options_init(options: *mut verin_modified_bessel_second_kind_options) {
+    let defaults = verin_modified_bessel_second_kind_options {
+        size: size_of::<verin_modified_bessel_second_kind_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_modified_bessel_second_kind_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_modified_bessel_second_kind_options` of at least its `size` bytes.
+unsafe fn modified_bessel_second_kind_options(ctx: &Ctx<'_>, options: *const verin_modified_bessel_second_kind_options) -> Result<ModifiedBesselSecondKindOptions, Error> {
+    let mut chosen = ModifiedBesselSecondKindOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_modified_bessel_second_kind_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The principal modified Bessel function K of the required order.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_modified_bessel_second_kind(
+    ctx: *const Context,
+    x: u64,
+    order: u64,
+    options: *const verin_modified_bessel_second_kind_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let order = Expr::from_bits(order);
+            let options = modified_bessel_second_kind_options(ctx, options)?;
+            ctx.modified_bessel_second_kind(x, order, options)
+        })
+    }
+}
 
 /// Options for `beta_function`. Start from `verin_beta_function_options_init`.
 #[repr(C)]

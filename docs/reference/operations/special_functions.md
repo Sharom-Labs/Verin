@@ -4,6 +4,144 @@
 
 [All areas](index.md) · Implemented by `verin-elementary-functions`.
 
+## `hankel_first_kind`
+
+The principal Hankel function of the first kind.
+
+- Python: `special.hankel_first_kind(…)`
+- Rust: `ctx.hankel_first_kind(…)`
+- C: `verin_hankel_first_kind(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `order` | `expression` | Required | The order of the Bessel function. |
+
+## `hankel_second_kind`
+
+The principal Hankel function of the second kind.
+
+- Python: `special.hankel_second_kind(…)`
+- Rust: `ctx.hankel_second_kind(…)`
+- C: `verin_hankel_second_kind(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `order` | `expression` | Required | The order of the Bessel function. |
+
+## `spherical_bessel_first_kind`
+
+The principal spherical Bessel function of the first kind.
+
+- Python: `special.spherical_bessel_first_kind(…)`
+- Rust: `ctx.spherical_bessel_first_kind(…)`
+- C: `verin_spherical_bessel_first_kind(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `order` | `expression` | Required | The order of the Bessel function. |
+
+## `spherical_bessel_second_kind`
+
+The principal spherical Bessel function of the second kind.
+
+- Python: `special.spherical_bessel_second_kind(…)`
+- Rust: `ctx.spherical_bessel_second_kind(…)`
+- C: `verin_spherical_bessel_second_kind(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `order` | `expression` | Required | The order of the Bessel function. |
+
+## `airy_ai`
+
+The entire Airy function Ai.
+
+- Python: `special.airy_ai(…)`
+- Rust: `ctx.airy_ai(…)`
+- C: `verin_airy_ai(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+
+## `airy_bi`
+
+The entire Airy function Bi.
+
+- Python: `special.airy_bi(…)`
+- Rust: `ctx.airy_bi(…)`
+- C: `verin_airy_bi(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+
+## `bessel_first_kind`
+
+The principal Bessel function J of the required order.
+
+- Python: `special.bessel_first_kind(…)`
+- Rust: `ctx.bessel_first_kind(…)`
+- C: `verin_bessel_first_kind(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `order` | `expression` | Required | The order of the Bessel function. |
+
+## `bessel_second_kind`
+
+The principal Bessel function Y of the required order.
+
+- Python: `special.bessel_second_kind(…)`
+- Rust: `ctx.bessel_second_kind(…)`
+- C: `verin_bessel_second_kind(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `order` | `expression` | Required | The order of the Bessel function. |
+
+## `modified_bessel_first_kind`
+
+The principal modified Bessel function I of the required order.
+
+- Python: `special.modified_bessel_first_kind(…)`
+- Rust: `ctx.modified_bessel_first_kind(…)`
+- C: `verin_modified_bessel_first_kind(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `order` | `expression` | Required | The order of the Bessel function. |
+
+## `modified_bessel_second_kind`
+
+The principal modified Bessel function K of the required order.
+
+- Python: `special.modified_bessel_second_kind(…)`
+- Rust: `ctx.modified_bessel_second_kind(…)`
+- C: `verin_modified_bessel_second_kind(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `order` | `expression` | Required | The order of the Bessel function. |
+
 ## `beta_function`
 
 The meromorphic complete beta function.

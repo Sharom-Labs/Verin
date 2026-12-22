@@ -199,6 +199,16 @@ impl Walk<'_> {
             Some(named @ (Named::EllipticFirst | Named::EllipticSecond | Named::EllipticThird)) => {
                 super::elliptic::value_conditions(ctx, named, arguments, found)
             }
+            Some(
+                named @ (Named::BesselJ
+                | Named::BesselY
+                | Named::BesselI
+                | Named::BesselK
+                | Named::HankelFirst
+                | Named::HankelSecond
+                | Named::SphericalJ
+                | Named::SphericalY),
+            ) => super::bessel::conditions(ctx, named, arguments, found),
             Some(named @ (Named::Beta | Named::BetaIncomplete | Named::BetaRegularized)) => {
                 super::beta::value_conditions(ctx, named, arguments, found)
             }

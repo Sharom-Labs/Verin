@@ -25,6 +25,17 @@ const fn unary(name: &'static str, documentation: &'static str) -> Operation {
     }
 }
 
+const BESSEL: &[Parameter] = &[
+    Parameter::required("x", Type::Expression, "A real or complex scalar argument."),
+    Parameter::required_keyword(
+        "order",
+        Type::Expression,
+        "The order of the Bessel function.",
+    ),
+];
+
+const AIRY: &[Parameter] = &[BESSEL[0]];
+
 const BETA: &[Parameter] = &[
     Parameter::required("a", Type::Expression, "The first beta parameter."),
     Parameter::required("b", Type::Expression, "The second beta parameter."),
@@ -148,6 +159,48 @@ const fn parameterized(
 }
 
 pub const OPERATIONS: &[Operation] = &[
+    parameterized(
+        "hankel_first_kind",
+        BESSEL,
+        "The principal Hankel function of the first kind.",
+    ),
+    parameterized(
+        "hankel_second_kind",
+        BESSEL,
+        "The principal Hankel function of the second kind.",
+    ),
+    parameterized(
+        "spherical_bessel_first_kind",
+        BESSEL,
+        "The principal spherical Bessel function of the first kind.",
+    ),
+    parameterized(
+        "spherical_bessel_second_kind",
+        BESSEL,
+        "The principal spherical Bessel function of the second kind.",
+    ),
+    parameterized("airy_ai", AIRY, "The entire Airy function Ai."),
+    parameterized("airy_bi", AIRY, "The entire Airy function Bi."),
+    parameterized(
+        "bessel_first_kind",
+        BESSEL,
+        "The principal Bessel function J of the required order.",
+    ),
+    parameterized(
+        "bessel_second_kind",
+        BESSEL,
+        "The principal Bessel function Y of the required order.",
+    ),
+    parameterized(
+        "modified_bessel_first_kind",
+        BESSEL,
+        "The principal modified Bessel function I of the required order.",
+    ),
+    parameterized(
+        "modified_bessel_second_kind",
+        BESSEL,
+        "The principal modified Bessel function K of the required order.",
+    ),
     parameterized(
         "beta_function",
         BETA,

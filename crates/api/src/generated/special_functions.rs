@@ -7,13 +7,23 @@ use verin_kernel::{Ctx, Error, Expr, Value};
 use crate::{CallBudget, OperationCache, TypedCall, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["beta_function", "beta_incomplete", "beta_incomplete_regularized", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["hankel_first_kind", "hankel_second_kind", "spherical_bessel_first_kind", "spherical_bessel_second_kind", "airy_ai", "airy_bi", "bessel_first_kind", "bessel_second_kind", "modified_bessel_first_kind", "modified_bessel_second_kind", "beta_function", "beta_incomplete", "beta_incomplete_regularized", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
+    crate::OperationSignature { name: "hankel_first_kind", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "hankel_second_kind", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "spherical_bessel_first_kind", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "spherical_bessel_second_kind", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "airy_ai", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "airy_bi", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "bessel_first_kind", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "bessel_second_kind", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "modified_bessel_first_kind", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "modified_bessel_second_kind", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "beta_function", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "beta_incomplete", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "beta_incomplete_regularized", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -42,6 +52,26 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "polylog", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "zeta_function", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
+
+static HANKEL_FIRST_KIND: OperationCache = OperationCache::new("hankel_first_kind");
+
+static HANKEL_SECOND_KIND: OperationCache = OperationCache::new("hankel_second_kind");
+
+static SPHERICAL_BESSEL_FIRST_KIND: OperationCache = OperationCache::new("spherical_bessel_first_kind");
+
+static SPHERICAL_BESSEL_SECOND_KIND: OperationCache = OperationCache::new("spherical_bessel_second_kind");
+
+static AIRY_AI: OperationCache = OperationCache::new("airy_ai");
+
+static AIRY_BI: OperationCache = OperationCache::new("airy_bi");
+
+static BESSEL_FIRST_KIND: OperationCache = OperationCache::new("bessel_first_kind");
+
+static BESSEL_SECOND_KIND: OperationCache = OperationCache::new("bessel_second_kind");
+
+static MODIFIED_BESSEL_FIRST_KIND: OperationCache = OperationCache::new("modified_bessel_first_kind");
+
+static MODIFIED_BESSEL_SECOND_KIND: OperationCache = OperationCache::new("modified_bessel_second_kind");
 
 static BETA_FUNCTION: OperationCache = OperationCache::new("beta_function");
 
@@ -96,6 +126,156 @@ static APPELL_F1: OperationCache = OperationCache::new("appell_f1");
 static POLYLOG: OperationCache = OperationCache::new("polylog");
 
 static ZETA_FUNCTION: OperationCache = OperationCache::new("zeta_function");
+
+/// Options for `hankel_first_kind`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HankelFirstKindOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for HankelFirstKindOptions {
+    fn default() -> HankelFirstKindOptions {
+        HankelFirstKindOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `hankel_second_kind`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HankelSecondKindOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for HankelSecondKindOptions {
+    fn default() -> HankelSecondKindOptions {
+        HankelSecondKindOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `spherical_bessel_first_kind`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SphericalBesselFirstKindOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for SphericalBesselFirstKindOptions {
+    fn default() -> SphericalBesselFirstKindOptions {
+        SphericalBesselFirstKindOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `spherical_bessel_second_kind`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SphericalBesselSecondKindOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for SphericalBesselSecondKindOptions {
+    fn default() -> SphericalBesselSecondKindOptions {
+        SphericalBesselSecondKindOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `airy_ai`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AiryAiOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for AiryAiOptions {
+    fn default() -> AiryAiOptions {
+        AiryAiOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `airy_bi`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AiryBiOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for AiryBiOptions {
+    fn default() -> AiryBiOptions {
+        AiryBiOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `bessel_first_kind`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BesselFirstKindOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for BesselFirstKindOptions {
+    fn default() -> BesselFirstKindOptions {
+        BesselFirstKindOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `bessel_second_kind`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BesselSecondKindOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for BesselSecondKindOptions {
+    fn default() -> BesselSecondKindOptions {
+        BesselSecondKindOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `modified_bessel_first_kind`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModifiedBesselFirstKindOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for ModifiedBesselFirstKindOptions {
+    fn default() -> ModifiedBesselFirstKindOptions {
+        ModifiedBesselFirstKindOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `modified_bessel_second_kind`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModifiedBesselSecondKindOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for ModifiedBesselSecondKindOptions {
+    fn default() -> ModifiedBesselSecondKindOptions {
+        ModifiedBesselSecondKindOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
 
 /// Options for `beta_function`.
 #[derive(Clone, Debug, PartialEq)]
@@ -534,6 +714,94 @@ impl Default for ZetaFunctionOptions {
 
 /// Operations owned by `verin-elementary-functions`, as methods on [`Ctx`].
 pub trait SpecialFunctionsOperations {
+    /// The principal Hankel function of the first kind.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    /// - `order`: The order of the Bessel function.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn hankel_first_kind(&self, x: Expr, order: Expr, options: HankelFirstKindOptions) -> Result<Expr, Error>;
+
+    /// The principal Hankel function of the second kind.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    /// - `order`: The order of the Bessel function.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn hankel_second_kind(&self, x: Expr, order: Expr, options: HankelSecondKindOptions) -> Result<Expr, Error>;
+
+    /// The principal spherical Bessel function of the first kind.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    /// - `order`: The order of the Bessel function.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn spherical_bessel_first_kind(&self, x: Expr, order: Expr, options: SphericalBesselFirstKindOptions) -> Result<Expr, Error>;
+
+    /// The principal spherical Bessel function of the second kind.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    /// - `order`: The order of the Bessel function.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn spherical_bessel_second_kind(&self, x: Expr, order: Expr, options: SphericalBesselSecondKindOptions) -> Result<Expr, Error>;
+
+    /// The entire Airy function Ai.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn airy_ai(&self, x: Expr, options: AiryAiOptions) -> Result<Expr, Error>;
+
+    /// The entire Airy function Bi.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn airy_bi(&self, x: Expr, options: AiryBiOptions) -> Result<Expr, Error>;
+
+    /// The principal Bessel function J of the required order.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    /// - `order`: The order of the Bessel function.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn bessel_first_kind(&self, x: Expr, order: Expr, options: BesselFirstKindOptions) -> Result<Expr, Error>;
+
+    /// The principal Bessel function Y of the required order.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    /// - `order`: The order of the Bessel function.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn bessel_second_kind(&self, x: Expr, order: Expr, options: BesselSecondKindOptions) -> Result<Expr, Error>;
+
+    /// The principal modified Bessel function I of the required order.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    /// - `order`: The order of the Bessel function.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn modified_bessel_first_kind(&self, x: Expr, order: Expr, options: ModifiedBesselFirstKindOptions) -> Result<Expr, Error>;
+
+    /// The principal modified Bessel function K of the required order.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    /// - `order`: The order of the Bessel function.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn modified_bessel_second_kind(&self, x: Expr, order: Expr, options: ModifiedBesselSecondKindOptions) -> Result<Expr, Error>;
+
     /// The meromorphic complete beta function.
     ///
     /// - `a`: The first beta parameter.
@@ -764,6 +1032,90 @@ pub trait SpecialFunctionsOperations {
 }
 
 macro_rules! methods { () => {
+    fn hankel_first_kind(&self, x: Expr, order: Expr, options: HankelFirstKindOptions) -> Result<Expr, Error> {
+        let HankelFirstKindOptions { budget } = options;
+        let result = self.typed_call(&HANKEL_FIRST_KIND, &[
+            Value::Expr(x),
+            Value::Expr(order),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("hankel_first_kind", result)
+    }
+
+    fn hankel_second_kind(&self, x: Expr, order: Expr, options: HankelSecondKindOptions) -> Result<Expr, Error> {
+        let HankelSecondKindOptions { budget } = options;
+        let result = self.typed_call(&HANKEL_SECOND_KIND, &[
+            Value::Expr(x),
+            Value::Expr(order),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("hankel_second_kind", result)
+    }
+
+    fn spherical_bessel_first_kind(&self, x: Expr, order: Expr, options: SphericalBesselFirstKindOptions) -> Result<Expr, Error> {
+        let SphericalBesselFirstKindOptions { budget } = options;
+        let result = self.typed_call(&SPHERICAL_BESSEL_FIRST_KIND, &[
+            Value::Expr(x),
+            Value::Expr(order),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("spherical_bessel_first_kind", result)
+    }
+
+    fn spherical_bessel_second_kind(&self, x: Expr, order: Expr, options: SphericalBesselSecondKindOptions) -> Result<Expr, Error> {
+        let SphericalBesselSecondKindOptions { budget } = options;
+        let result = self.typed_call(&SPHERICAL_BESSEL_SECOND_KIND, &[
+            Value::Expr(x),
+            Value::Expr(order),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("spherical_bessel_second_kind", result)
+    }
+
+    fn airy_ai(&self, x: Expr, options: AiryAiOptions) -> Result<Expr, Error> {
+        let AiryAiOptions { budget } = options;
+        let result = self.typed_call(&AIRY_AI, &[Value::Expr(x)], budget, crate::CallResultKind::Expression)?;
+        into_expression("airy_ai", result)
+    }
+
+    fn airy_bi(&self, x: Expr, options: AiryBiOptions) -> Result<Expr, Error> {
+        let AiryBiOptions { budget } = options;
+        let result = self.typed_call(&AIRY_BI, &[Value::Expr(x)], budget, crate::CallResultKind::Expression)?;
+        into_expression("airy_bi", result)
+    }
+
+    fn bessel_first_kind(&self, x: Expr, order: Expr, options: BesselFirstKindOptions) -> Result<Expr, Error> {
+        let BesselFirstKindOptions { budget } = options;
+        let result = self.typed_call(&BESSEL_FIRST_KIND, &[
+            Value::Expr(x),
+            Value::Expr(order),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("bessel_first_kind", result)
+    }
+
+    fn bessel_second_kind(&self, x: Expr, order: Expr, options: BesselSecondKindOptions) -> Result<Expr, Error> {
+        let BesselSecondKindOptions { budget } = options;
+        let result = self.typed_call(&BESSEL_SECOND_KIND, &[
+            Value::Expr(x),
+            Value::Expr(order),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("bessel_second_kind", result)
+    }
+
+    fn modified_bessel_first_kind(&self, x: Expr, order: Expr, options: ModifiedBesselFirstKindOptions) -> Result<Expr, Error> {
+        let ModifiedBesselFirstKindOptions { budget } = options;
+        let result = self.typed_call(&MODIFIED_BESSEL_FIRST_KIND, &[
+            Value::Expr(x),
+            Value::Expr(order),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("modified_bessel_first_kind", result)
+    }
+
+    fn modified_bessel_second_kind(&self, x: Expr, order: Expr, options: ModifiedBesselSecondKindOptions) -> Result<Expr, Error> {
+        let ModifiedBesselSecondKindOptions { budget } = options;
+        let result = self.typed_call(&MODIFIED_BESSEL_SECOND_KIND, &[
+            Value::Expr(x),
+            Value::Expr(order),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("modified_bessel_second_kind", result)
+    }
+
     fn beta_function(&self, a: Expr, b: Expr, options: BetaFunctionOptions) -> Result<Expr, Error> {
         let BetaFunctionOptions { budget } = options;
         let result = self.typed_call(&BETA_FUNCTION, &[
