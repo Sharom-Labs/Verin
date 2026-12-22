@@ -141,6 +141,20 @@ Returns the sum of the diagonal entries of a square matrix.
 | --- | --- | --- | --- |
 | `matrix` | `expression` | Required | An explicit matrix. |
 
+## `norm`
+
+Returns the Frobenius norm by default or the indicated induced norm. The spectral norm currently supports exact rational or diagonal matrices.
+
+- Python: `value.norm(…)`
+- Rust: `ctx.norm(…)`
+- C: `verin_norm(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `matrix` | `expression` | Required | An explicit matrix. |
+| `p` | `optional[expression]` | Absent | Use 1 for the maximum column sum, 2 for the spectral norm, or infinity for the maximum row sum. Omit p for the Frobenius norm. |
+
 ## `determinant`
 
 Returns the determinant of a square matrix.
@@ -156,6 +170,19 @@ Returns the determinant of a square matrix.
 | `matrix` | `expression` | Required | An explicit matrix. |
 
 **Claim:** The result is the determinant of `matrix`, expanded, for every value of its symbols.
+
+## `is_invertible`
+
+Returns True if the matrix is always invertible on its domain, False if it is never invertible, and Unknown otherwise.
+
+- Python: `value.is_invertible(…)`
+- Rust: `ctx.is_invertible(…)`
+- C: `verin_is_invertible(…)`
+- Result: `truth`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `matrix` | `expression` | Required | A matrix. |
 
 ## `inverse`
 
@@ -430,7 +457,7 @@ Returns one eigenspace per distinct eigenvalue, with cases when multiplicities o
 
 ## `is_diagonalizable`
 
-Decides whether an exact rational matrix has an eigenvector basis over the complex numbers.
+Decides whether a square matrix has an eigenvector basis over the complex numbers. Returns unknown if the available facts and exact algorithms do not decide it.
 
 - Python: `value.is_diagonalizable(…)`
 - Rust: `ctx.is_diagonalizable(…)`

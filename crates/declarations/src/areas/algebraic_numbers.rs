@@ -85,19 +85,26 @@ pub const OPERATIONS: &[Operation] = &[
         name: "minimal_polynomial",
         area: Area::AlgebraicNumbers,
         style: CallStyle::Method,
-        parameters: &[ALGEBRAIC, VARIABLE],
+        parameters: &[
+            Parameter::required(
+                "expression",
+                Type::Expression,
+                "An algebraic constant or a square matrix with exact rational entries.",
+            ),
+            VARIABLE,
+        ],
         result: Type::Expression,
         lazy: LazyForm::No,
         cacheable: false,
         claim: Claim::Kind {
             kind: "algebraic_value",
-            statement: "The primitive integer polynomial with positive leading coefficient irreducible over Q and vanishing at the expression.",
+            statement: "For an algebraic scalar, the primitive irreducible integer polynomial with positive leading coefficient vanishing at the expression.",
         },
         certificate: Certification::Kind {
             kind: "algebraic_value",
             checker: "algebraic_value",
         },
-        documentation: "Returns the minimal polynomial over the rationals in primitive integer form (proposed name).",
+        documentation: "Returns the minimal polynomial: primitive integer form for an algebraic scalar, or the monic polynomial of least degree annihilating a square exact rational matrix. The algebraic-value checker covers scalar inputs only.",
     },
     Operation {
         name: "to_root",

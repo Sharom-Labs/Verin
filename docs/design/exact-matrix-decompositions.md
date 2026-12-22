@@ -149,6 +149,13 @@ The same singular directions produce both sides, and no arbitrary basis of
 zero singular vectors enters either factor. For certified positive definite
 input the result on either side is `U = I, P = A`.
 
+SVD solves in the coordinates of the two singular bases. A reduced tall
+SVD checks that the right side lies in the range of `U`; a reduced wide SVD
+retains the free directions omitted from `V`. The two polar solves use
+`U` and `P` separately, projecting with the adjoint of the partial isometry
+where needed. None of these solves rebuilds `A` or substitutes a
+least-squares answer for an inconsistent system.
+
 ## Maintainer decisions (2026-12-22; revisable)
 
 The maintainer accepted these factor layouts: rook LU unpacks `P, L, U, Q`;
