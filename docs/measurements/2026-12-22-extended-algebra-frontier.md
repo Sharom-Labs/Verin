@@ -134,8 +134,26 @@ The distinct controls have no size axis and replace the repeated-call
 ratio in the rank. The degree-64 repeated input remained unevaluated
 in Verin, so it is a coverage point, not a speed point.
 
-The rational-sum results did not show that caching pattern. At each
-checked endpoint the reference instruction counts were stable across
-repeats; at 512 the counts were 23.30M and 6.59M. Both engines returned
-identical complete rationals. The 2,048-term input lacked a checked
-pair under the cap.
+The rational-sum results did not show that caching pattern. Both
+engines returned identical complete rationals; at the original frontier
+of 512 terms the instruction counts were 23.30M and 6.59M. The original
+2,048-term input lacked a checked pair.
+
+Direct exact evaluation of the bound rational expression now avoids
+constructing a new expression at each index. Small groups of fractions
+accumulate in checked machine arithmetic, then reduced partial sums
+combine in a balanced tree. Reducing only at the root instead inflated
+the largest denominator: at 4,096 terms it took 234M instructions,
+versus 126M after reducing partial sums. An undefined term or a value
+outside the fast evaluator's range falls back to the ordinary fold.
+
+| Terms | Exact pairs | Verin median | Mathematica median | Wall ratio, V/M | Instructions, V / M |
+|---:|---:|---:|---:|---:|---:|
+| 512 | 3 | 0.886 ms | 2.863 ms | 0.310 | 5.13M / 6.52M |
+| 1,024 | 3 | 2.925 ms | 3.611 ms | 0.810 | 14.4M / 14.7M |
+| 2,048 | 3 | 12.13 ms | 9.53 ms | 1.27 | 41.1M / 35.5M |
+| 4,096 | 3 | 36.34 ms | 35.05 ms | 1.04 | 125.5M / 97.4M |
+
+These short wall measurements vary with load; the larger sums still
+retire more instructions. The small deficit at the new checked frontier
+is not recorded as a win.

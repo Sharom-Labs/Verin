@@ -1,6 +1,6 @@
 //! `matrix`, `identity_matrix`, `zero_matrix`, `shape`, `entry`, `transpose`.
 
-use verin_kernel::{Ctx, Error, ErrorKind, Expr, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, Integer, NodeView, Value};
 
 use verin_kernel::{StaticNotation as N, StaticNotations};
 
@@ -146,16 +146,39 @@ fn axis_vector(ctx: &Ctx<'_>, args: &[Value], row: bool) -> Result<Value, Error>
     let matrix = expression(axis, args, 0)?;
     let (value, guards) = split_guards(ctx, ctx.force(matrix)?)?;
     let (_, value) = crate::matrix::strict::explicit(ctx, value)?;
+    if !crate::deferred::explicit(ctx, value)?
+        && let Some(shape) = &ctx.facts(value)?.domain.shape
+        && let [rows, columns] = shape.0.as_slice()
+    {
+        let extent = |dim| match ctx.view(dim)? {
+            NodeView::Integer(n) => Ok(n.to_i64().and_then(|n| u32::try_from(n).ok())),
+            _ => Ok::<_, Error>(None),
+        };
+        let (len, width) = if row {
+            (*rows, *columns)
+        } else {
+            (*columns, *rows)
+        };
+        let len = extent(len)?
+            .ok_or_else(|| invalid("matrix", "the indexed matrix axis needs a known length"))?;
+        check_index(axis, index, len as usize)?;
+        let width = extent(width)?
+            .ok_or_else(|| invalid("matrix", "the projected vector needs a known length"))?;
+        let index = ctx.integer(Integer::from_u64(index as u64))?;
+        let entries = (0..width)
+            .map(|i| {
+                ctx.check()?;
+                let i = ctx.integer(Integer::from_u64(u64::from(i)))?;
+                let (r, c) = if row { (index, i) } else { (i, index) };
+                crate::deferred::raw(ctx, "entry", &[value, r, c])
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let vector = crate::geometry::vector(ctx, &entries)?;
+        return Ok(Value::Expr(with_guards(ctx, vector, &guards)?));
+    }
     let (rows, columns) = explicit_rows(ctx, axis, value)?;
     let length = if row { rows.len() } else { columns };
-    if index >= length {
-        return Err(invalid(
-            "index",
-            format!(
-                "{axis} index {index} is outside this axis of length {length}; indices count from 0"
-            ),
-        ));
-    }
+    check_index(axis, index, length)?;
     let vector = if row {
         crate::geometry::vector(ctx, row_entries(ctx, rows[index])?.unwrap_or(&[]))?
     } else {
@@ -169,6 +192,18 @@ fn axis_vector(ctx: &Ctx<'_>, args: &[Value], row: bool) -> Result<Value, Error>
         crate::geometry::vector(ctx, &entries)?
     };
     Ok(Value::Expr(with_guards(ctx, vector, &guards)?))
+}
+
+fn check_index(axis: &str, index: usize, length: usize) -> Result<(), Error> {
+    if index >= length {
+        return Err(invalid(
+            "index",
+            format!(
+                "{axis} index {index} is outside this axis of length {length}; indices count from 0"
+            ),
+        ));
+    }
+    Ok(())
 }
 
 pub(crate) fn transpose_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
