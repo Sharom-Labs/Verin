@@ -7,13 +7,13 @@
 //! when cancelling each entry. Nonsingularity does not exclude input poles.
 
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, StaticNotation, StaticNotations, Truth,
-    Value,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, NodeView, StaticNotation,
+    StaticNotations, Truth, Value,
 };
 
 use super::{from_rational, matrix_argument, not_square, rational_matrix};
 use crate::exact;
-use crate::matrix::{Dense, build, split_guards, with_guards};
+use crate::matrix::{Dense, build, read_dense, split_guards, with_guards};
 use crate::symbolic::berkowitz::{
     cayley_hamilton_cofactor, characteristic_coefficients, determinant_from,
 };
@@ -26,7 +26,24 @@ static ROWS: [StaticNotation; 1] = [StaticNotation::operation(IS_INVERTIBLE, is_
 pub(crate) const NOTATIONS: StaticNotations = StaticNotations::new(&ROWS);
 
 fn is_invertible(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    let (dense, guards) = matrix_argument(ctx, IS_INVERTIBLE, arguments, 0)?;
+    if let Some(result) = crate::matrix::strict::dispatch(ctx, IS_INVERTIBLE, arguments)? {
+        return Ok(result);
+    }
+    let input = super::expression(IS_INVERTIBLE, arguments, 0)?;
+    let (matrix, guards) = split_guards(ctx, ctx.force(input)?)?;
+    if let NodeView::Symbol(_) = ctx.view(matrix)?
+        && let Some(shape) = &ctx.facts(matrix)?.domain.shape
+        && let [rows, columns] = shape.0.as_slice()
+    {
+        let square = ctx.construct_builtin(BuiltinFunction::Equal, &[*rows, *columns])?;
+        let truth = match verin_core_functions::decide(ctx, square)? {
+            Truth::False => Truth::False,
+            Truth::True if is_zero(ctx, *rows)? => Truth::True,
+            _ => Truth::Unknown,
+        };
+        return Ok(Value::Truth(truth));
+    }
+    let dense = read_dense(ctx, IS_INVERTIBLE, matrix)?;
     if !dense.is_square() {
         return Ok(Value::Truth(Truth::False));
     }
@@ -35,17 +52,56 @@ fn is_invertible(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
             return Ok(Value::Truth(Truth::Unknown));
         }
     }
+    if let Some(truth) = triangular_invertibility(ctx, &dense)? {
+        return Ok(Value::Truth(truth));
+    }
     let determinant = super::determinant::determinant_of(ctx, &dense)?;
+    determinant_nonzero(ctx, determinant, &guards).map(Value::Truth)
+}
+
+/// No determinant arithmetic is needed for a triangular matrix whose
+/// diagonal is provably nonzero, or contains a proved zero.
+fn triangular_invertibility(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Truth>, Error> {
+    let (mut upper, mut lower, mut unknown, mut zero) = (true, true, false, false);
+    for i in 0..dense.rows {
+        ctx.check()?;
+        for j in 0..i {
+            upper = upper && ctx.facts(dense.entry(i, j))?.bits.contains(FactBits::ZERO);
+            lower = lower && ctx.facts(dense.entry(j, i))?.bits.contains(FactBits::ZERO);
+            if !upper && !lower {
+                return Ok(None);
+            }
+        }
+        let bits = ctx.facts(dense.entry(i, i))?.bits;
+        zero |= bits.contains(FactBits::ZERO);
+        unknown |= !bits.contains(FactBits::NONZERO);
+    }
+    if zero {
+        Ok(Some(Truth::False))
+    } else if unknown {
+        Ok(None)
+    } else {
+        Ok(Some(Truth::True))
+    }
+}
+
+/// Decide nonzeroness on the input domain, not on any extra domain used
+/// to compute the determinant.
+pub(crate) fn determinant_nonzero(
+    ctx: &Ctx<'_>,
+    determinant: Expr,
+    guards: &[Expr],
+) -> Result<Truth, Error> {
     let (determinant, required) = split_guards(ctx, determinant)?;
     if required.iter().any(|condition| !guards.contains(condition)) {
-        return Ok(Value::Truth(Truth::Unknown));
+        return Ok(Truth::Unknown);
     }
     let bits = ctx.facts(determinant)?.bits;
     if bits.contains(FactBits::ZERO) {
-        return Ok(Value::Truth(Truth::False));
+        return Ok(Truth::False);
     }
     if bits.contains(FactBits::NONZERO) {
-        return Ok(Value::Truth(Truth::True));
+        return Ok(Truth::True);
     }
     let zero = integer(ctx, 0)?;
     let relation = ctx.construct_builtin(BuiltinFunction::NotEqual, &[determinant, zero])?;
@@ -60,7 +116,7 @@ fn is_invertible(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
         if guards.contains(&equality) {
             Some(false)
         } else if ctx.operation("assume").is_some() {
-            let premise = conjunction(ctx, &guards)?;
+            let premise = conjunction(ctx, guards)?;
             match under(ctx, relation, premise)? {
                 Some(relation) => boolean(ctx, relation)?,
                 None => None,
@@ -69,11 +125,11 @@ fn is_invertible(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
             None
         }
     };
-    Ok(Value::Truth(match decided {
+    Ok(match decided {
         Some(true) => Truth::True,
         Some(false) => Truth::False,
         None => Truth::Unknown,
-    }))
+    })
 }
 
 pub(crate) fn singular() -> Error {
