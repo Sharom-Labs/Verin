@@ -541,22 +541,35 @@ fn permutation_determinant(rows: &[Vec<i64>]) -> i64 {
 fn many_variable_determinants_commute_with_specialization() {
     with_plain_ctx(|ctx| {
         let n = 7;
-        let symbols: Vec<Vec<_>> = (0..n)
-            .map(|i| {
-                (0..n)
-                    .map(|j| parse(ctx, &format!("d{j}_{}", n - i)))
-                    .collect()
-            })
-            .collect();
         let i = parse(ctx, "I");
         let half = parse(ctx, "1/2");
-        for (private_variables, square_free_real, unit, row_factor) in [
-            (false, false, false, false),
-            (true, false, false, false),
-            (true, true, false, false),
-            (true, true, true, false),
-            (true, true, true, true),
+        for (private_variables, square_free_real, unit, row_factor, separated_rows) in [
+            (false, false, false, false, false),
+            (true, false, false, false, false),
+            (true, true, false, false, false),
+            (true, true, true, false, false),
+            (true, true, true, true, false),
+            (true, true, true, false, true),
         ] {
+            let symbols: Vec<Vec<_>> = (0..n)
+                .map(|i| {
+                    (0..n)
+                        .map(|j| {
+                            // Rank by reversed rows and a permutation of columns,
+                            // neither of which defines the determinant sign.
+                            let name = if separated_rows {
+                                format!("d{}_{}", n - i, (3 * j) % n)
+                            } else if row_factor {
+                                // These ranks interleave both rows and columns.
+                                format!("d{:02}", (13 * (i * n + j)) % (n * n))
+                            } else {
+                                format!("d{j}_{}", n - i)
+                            };
+                            parse(ctx, &name)
+                        })
+                        .collect()
+                })
+                .collect();
             let mut rows = symbols.clone();
             // The real square-free case still emits both signs and exact
             // rational coefficients. Also exercise powers and complex entries.

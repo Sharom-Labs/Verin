@@ -177,31 +177,117 @@ fn unit_determinant(
         return Ok(None);
     };
     let all = work.len() - 1;
-    let choices = suffix_choices(n, entries, work.len());
-    let mut supports = [
-        Vec::with_capacity(work[all] / 2),
-        Vec::with_capacity(work[all] / 2),
-    ];
+    let mut row_order = separated_rows(&factors, n);
+    if row_order.is_none() {
+        // A column-separated matrix has the same determinant as its
+        // transpose and admits the same ordered traversal there.
+        let transposed: Vec<_> = (0..n * n).map(|i| factors[(i % n) * n + i / n]).collect();
+        row_order = separated_rows(&transposed, n);
+        if row_order.is_some() {
+            factors = transposed;
+        }
+    }
+    let mut negative = false;
+    if let Some(order) = &row_order {
+        negative = order.iter().enumerate().fold(false, |sign, (i, row)| {
+            sign ^ (order[..i].iter().filter(|other| *other > row).count() % 2 != 0)
+        });
+        factors = order
+            .iter()
+            .flat_map(|&row| factors[row * n..][..n].iter().copied())
+            .collect();
+    }
+    let (choices, mut counts) = signed_choices(n, &factors, work.len(), row_order.is_some());
+    debug_assert_eq!(counts.iter().sum::<usize>(), work[all]);
+    if negative {
+        counts.swap(0, 1);
+    }
+    let mut supports = counts.map(Vec::with_capacity);
+    let masks: Vec<_> = factors.into_iter().map(|(bits, _)| bits).collect();
     let mut visited = 0;
     signed_matchings(
         ctx,
         n,
-        (&factors, &choices),
+        (&masks, &choices),
         all,
-        (0, false),
+        (0, negative),
         &mut visited,
         &mut supports,
     )?;
-    for keys in &mut supports {
-        keys.sort_unstable();
+    if row_order.is_none() {
+        for keys in &mut supports {
+            keys.sort_unstable();
+        }
     }
     Ok(Some(products.sum(&supports[1], &supports[0])?))
+}
+
+/// If each row occupies a separate interval of structural factor ranks,
+/// the first differing row decides the order of two complete supports.
+/// Visit those rows from most to least significant to emit sorted supports
+/// straight from the matching traversal, even when columns are permuted.
+fn separated_rows(factors: &[(u128, bool)], n: usize) -> Option<Vec<usize>> {
+    let mut rows: Vec<_> = factors
+        .chunks_exact(n)
+        .enumerate()
+        .map(|(row, entries)| (row, entries.iter().fold(0u128, |bits, e| bits | e.0)))
+        .collect();
+    rows.sort_unstable_by_key(|&(_, bits)| bits.leading_zeros());
+    if rows.last()?.1 == 0
+        || !rows
+            .windows(2)
+            .all(|pair| pair[0].1.trailing_zeros() > pair[1].1.ilog2())
+    {
+        return None;
+    }
+    Some(rows.into_iter().map(|(row, _)| row).collect())
+}
+
+/// Pack viable columns in traversal order for each suffix. Five bits
+/// hold the column plus one (zero terminates) and the combined entry and
+/// permutation sign. Count both signs to reserve the exact output space.
+fn signed_choices(
+    n: usize,
+    factors: &[(u128, bool)],
+    subsets: usize,
+    ordered: bool,
+) -> (Vec<u64>, [usize; 2]) {
+    let mut choices = vec![0; subsets];
+    let mut counts = vec![[0; 2]; subsets];
+    counts[0][0] = 1;
+    let orders: Vec<_> = factors
+        .chunks_exact(n)
+        .map(|row| {
+            let mut order: Vec<_> = (0..n).filter(|&column| row[column].0 != 0).collect();
+            if ordered {
+                order.sort_unstable_by_key(|&column| row[column].0);
+            }
+            order
+        })
+        .collect();
+    for available in 1..subsets {
+        let row = n - available.count_ones() as usize;
+        for &column in orders[row].iter().rev() {
+            let bit = 1 << column;
+            let tail = available ^ bit;
+            if available & bit != 0 && (tail == 0 || choices[tail] != 0) {
+                let odd = (available & (bit - 1)).count_ones() & 1 != 0;
+                let negative = odd ^ factors[row * n + column].1;
+                choices[available] =
+                    (choices[available] << 5) | (u64::from(negative) << 4) | (column as u64 + 1);
+                let [positive, negative_tail] = counts[tail];
+                counts[available][usize::from(negative)] += positive;
+                counts[available][usize::from(!negative)] += negative_tail;
+            }
+        }
+    }
+    (choices, counts[subsets - 1])
 }
 
 fn signed_matchings(
     ctx: &Ctx<'_>,
     n: usize,
-    (factors, choices): (&[(u128, bool)], &[usize]),
+    (factors, choices): (&[u128], &[u64]),
     available: usize,
     (support, negative): (u128, bool),
     visited: &mut usize,
@@ -216,15 +302,17 @@ fn signed_matchings(
         return Ok(());
     }
     let row = (n - available.count_ones() as usize) * n;
-    for (column, bit) in columns(choices[available]) {
-        let (factor, sign) = factors[row + column];
-        let odd = (available & (bit - 1)).count_ones() & 1 != 0;
+    let mut next = choices[available];
+    while next != 0 {
+        let column = (next as usize & 15) - 1;
+        let sign = next & 16 != 0;
+        next >>= 5;
         signed_matchings(
             ctx,
             n,
             (factors, choices),
-            available ^ bit,
-            (support | factor, negative ^ sign ^ odd),
+            available ^ (1 << column),
+            (support | factors[row + column], negative ^ sign),
             visited,
             output,
         )?;
