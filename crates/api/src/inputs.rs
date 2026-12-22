@@ -93,6 +93,11 @@ impl ExpressionOrTuple for &[Expr] {
         Value::List(self.iter().copied().map(Value::Expr).collect())
     }
 }
+impl ExpressionOrTuple for &Vec<Expr> {
+    fn into_value(self) -> Value {
+        self.as_slice().into_value()
+    }
+}
 impl<const N: usize> ExpressionOrTuple for &[Expr; N] {
     fn into_value(self) -> Value {
         self.as_slice().into_value()

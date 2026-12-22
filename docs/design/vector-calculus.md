@@ -108,6 +108,28 @@ different frame descriptions of the same point or vector compare equal.
 frame without changing the value. Symbolic placements use the scalar engine's
 conditions rather than assuming an unproved rotation.
 
+### Inspecting and composing transforms
+
+A rotation exposes its principal angle in two and three dimensions. In three
+dimensions it also gives a unit axis, a scalar-first unit quaternion with
+nonnegative scalar part, or Euler angles for a declared axis sequence and
+axes convention. At gimbal lock the last fixed-axis angle (first moving-axis
+angle) is zero; the other angles still reproduce the rotation. The identity
+has no unique axis. Spherical interpolation uses the shorter path and does
+not choose a path at exactly opposite orientations or unit directions.
+
+An affine map with linear part $M$ maps points by $Mp+t$, vectors by $Mv$,
+and covectors by $M^{-T}n$. `to_homogeneous_matrix()` returns the block matrix
+with rows `[M | t]` and a final row `[0 | 1]`. `Reflection(n)` is the mirror
+through the origin normal to `n`. Two such mirrors in 3D compose to a rotation.
+`Scaling` uses real nonzero factors, optionally about a fixed point. A
+symbolic factor retains its nonzero condition. An all-unit scaling is an
+identity rotation.
+
+`Frame.tree(camera, lidar)` walks the frames present in its arguments and
+returns nested `(frame, children)` expressions. It does not enumerate frames
+that merely exist in the workspace.
+
 ## Later slices
 
 1. Add `Coordinates` and chart-owned coordinates. A Cartesian fast path

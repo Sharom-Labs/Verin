@@ -24,7 +24,7 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "no_limit.right", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "no_limit.bounds", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "derivative", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "jacobian", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "jacobian", parameters: &[crate::ParameterType::Expression, crate::ParameterType::ExpressionOrTuple], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "series_expansion", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["both", "left", "right"])], pending_class: crate::PendingClass::SeriesExpansion, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "without_big_o", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "big_o", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::SeriesExpansion, result: crate::CallResultKind::Expression },
@@ -555,12 +555,12 @@ pub trait CalculusOperations {
 
     /// Returns the Jacobian matrix of this vector of expressions with respect to `variables`.
     ///
-    /// - `matrix`: A column or row vector: an explicit matrix with one column or one row.
-    /// - `variables`: The symbols (or calls of undefined functions such as `q(t)`, taken as independent variables) to differentiate with respect to, one column each.
+    /// - `matrix`: A Vector, or an explicit matrix with one column or one row.
+    /// - `variables`: An ordered sequence of scalar variables (including independent calls such as `q(t)`) or a vector symbol of known dimension. Each variable gives one column.
     ///
     /// Claim (`jacobian`): The result is the matrix whose entry in row `i` and column `j` is the derivative of entry `i` of `matrix` with respect to `variables[j]`, each as `derivative` claims; guards of all entries are on the matrix.
     /// Certificate: `jacobian`, checked by `taylor_at_points`.
-    fn jacobian(&self, matrix: Expr, variables: &[Expr], options: JacobianOptions) -> Result<Expr, Error>;
+    fn jacobian(&self, matrix: Expr, variables: impl crate::ExpressionOrTuple, options: JacobianOptions) -> Result<Expr, Error>;
 
     /// Returns the series expansion of this expression in `variable` around `at`, with its big-O remainder: Taylor, Laurent, and Puiseux terms through the power `up_to`.
     ///
@@ -724,11 +724,11 @@ macro_rules! methods { () => {
         into_expression("derivative", result)
     }
 
-    fn jacobian(&self, matrix: Expr, variables: &[Expr], options: JacobianOptions) -> Result<Expr, Error> {
+    fn jacobian(&self, matrix: Expr, variables: impl crate::ExpressionOrTuple, options: JacobianOptions) -> Result<Expr, Error> {
         let JacobianOptions { budget } = options;
         let result = self.typed_call(&JACOBIAN, &[
             Value::Expr(matrix),
-            Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
+            variables.into_value(),
         ], budget, crate::CallResultKind::Expression)?;
         into_expression("jacobian", result)
     }
@@ -851,11 +851,11 @@ impl Lazy<'_, '_> {
     /// Like [`CalculusOperations::jacobian`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
-    pub fn jacobian(&self, matrix: Expr, variables: &[Expr], options: JacobianOptions) -> Result<Expr, Error> {
+    pub fn jacobian(&self, matrix: Expr, variables: impl crate::ExpressionOrTuple, options: JacobianOptions) -> Result<Expr, Error> {
         let JacobianOptions { budget } = options;
         lazy_call(self.ctx, &JACOBIAN, &[
             Value::Expr(matrix),
-            Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
+            variables.into_value(),
         ], budget)
     }
 

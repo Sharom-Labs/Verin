@@ -21,8 +21,12 @@ def test_matrices_have_their_own_class():
 def test_determinant():
     a = Matrix([[1, 2], [3, 4]])
     assert str(a.det()) == "-2"
-    with pytest.raises(AttributeError, match="did you mean 'det'"):
+    from traceback import format_exception_only
+
+    with pytest.raises(AttributeError, match="did you mean 'det'") as caught:
         a.determinant()
+    rendered = "".join(format_exception_only(caught.value))
+    assert rendered.casefold().count("did you mean") == 1
 
 
 def test_inverse_round_trip():

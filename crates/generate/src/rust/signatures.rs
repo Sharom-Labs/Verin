@@ -88,6 +88,8 @@ fn parameter_type(kind: Type) -> String {
         | Type::Frame
         | Type::Rotation
         | Type::RigidTransform
+        | Type::AffineTransform
+        | Type::Scaling
         | Type::Solution
         | Type::SetExpression
         | Type::Interval

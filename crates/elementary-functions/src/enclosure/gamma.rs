@@ -346,7 +346,12 @@ fn upper_complement(
     Ok(Some(result))
 }
 
-fn upper_gamma(z: &Complex, a: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
+pub(super) fn upper_gamma(
+    z: &Complex,
+    a: &Complex,
+    bits: u64,
+    run: &Run,
+) -> Result<Complex, Error> {
     let w = bits + 24;
     if let Some(n @ 1..=128) = small_integer(a) {
         return upper_integer(z, n, w, run);
