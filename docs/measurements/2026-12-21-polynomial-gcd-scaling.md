@@ -69,3 +69,38 @@ for coefficient, against the old path and against the planted answers.
 All five dense sizes (3200 through 24300) and all five multivariate
 sizes (12 through 30) matched. The preceding wide-only prototype also
 matched the old triples at 3200, 6400, 9600 and 12800.
+
+## Retuning the dense GCD crossover
+
+The half-GCD transform was paying its setup and padding costs before it
+could beat fused small-prime elimination with packed integer division.
+Compare the two eligible paths directly by forcing each dispatch in an
+otherwise identical release polynomial driver. Ten sizes from 8,000
+through 24,300 matched the planted divisor and both cofactors,
+coefficient for coefficient. At size 9,600 the native counts were 1.104B
+for the transform path and 0.489B for the packed path. The packed path
+also used fewer instructions through size 16,000 in this panel. The
+dispatch therefore uses the packed path through 32,768 input
+coefficients, keeping the transform at the widest tested input. The
+same degree-preservation and exact cofactor checks still apply.
+
+Five alternating pairs used the public `gcd_univariate` sweep with fresh
+processes, no cache or warmup, and a five-second watchdog. At size 24,300
+one new invocation hit the process watchdog; comparison there uses
+only the four completed pairs. Times below cover the operation, not
+parsing or output.
+
+| Size | Previous → retuned (M instructions) | Previous → retuned (s) |
+|---:|---:|---:|
+| 6,400 | 324 → 321 | 0.145 → 0.124 |
+| 9,600 | 1,228 → 613 | 0.484 → 0.282 |
+| 12,800 | 1,417 → 993 | 0.554 → 0.451 |
+| 16,000 | 2,024 → 1,455 | 0.757 → 0.619 |
+| 24,300 | 3,535 → 3,528 | 1.552 → 1.374 |
+
+The original pre-transform baseline at size 9,600 was separately
+paired five times with the retuned build: 1,045M versus 613M
+instructions, and 0.265 versus 0.190 s. Thus the reported 18% increase
+is now a 41% reduction versus that baseline. Complete printed answers
+agreed on all five public sizes, and the slow test still verifies both
+cofactors above the transform crossover, including a bad modular image.
