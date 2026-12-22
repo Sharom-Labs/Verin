@@ -182,12 +182,12 @@ pub(crate) fn annotate(
     }
     Ok(())
 }
-fn explicit(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+pub(crate) fn explicit(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
     Ok(
         matches!(ctx.view(e)?,NodeView::Call{function,..} if Some(function)==ctx.registry().function(matrix::MATRIX)),
     )
 }
-fn raw(ctx: &Ctx<'_>, op: &str, args: &[Expr]) -> Result<Expr, Error> {
+pub(crate) fn raw(ctx: &Ctx<'_>, op: &str, args: &[Expr]) -> Result<Expr, Error> {
     ctx.construct(
         ctx.registry()
             .function(op)
