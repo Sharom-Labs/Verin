@@ -117,3 +117,13 @@ def test_lerch_is_continuous_in_the_disk_at_a_positive_shift():
     q = Rational(1, 4)
     value = special.lerch_transcendent(x, s=2, a=2)
     assert value.limit(x, to=q) == special.lerch_transcendent(q, s=2, a=2)
+
+
+def test_lerch_encloses_the_order_derivative_for_a_complex_shift():
+    # mpmath at 90 decimal digits, at s=3/4 and a=(10+i)/8.
+    s = Symbol("lerch_complex_shift_order_s")
+    function = special.lerch_transcendent((1 + I) / 8, s=s, a=(10 + I) / 8)
+    value = function.derivative(s).substitute({s: Rational(3, 4)}).numeric(bits=16).enclosure
+    enclosed_real = exact("-0.249353081085704658872294614696204687448117").element_of(value.real).always()
+    enclosed_imaginary = exact("-0.143270346678310200816304663173416122535307").element_of(value.imaginary).always()
+    assert enclosed_real and enclosed_imaginary

@@ -557,8 +557,13 @@ strictly below one makes a certified geometric tail possible; otherwise
 return no enclosure.
 
 With $s,a$ fixed within the series domain, the argument derivative is
-$\Phi(z,s-1,a+1)-a\Phi(z,s,a+1)$, including at zero. Varying $s$ or $a$
-is not this derivative rule.
+$\Phi(z,s-1,a+1)-a\Phi(z,s,a+1)$, including at zero. The shift partial
+is $-s\Phi(z,s+1,a)$. For the order partial, multiply the summand by
+$-\log(a+n)$. From a fixed tail index $N$ the norm of this logarithm
+is bounded by $|\log(a+N)|+(n-N)/(\operatorname{Re}a+N)$, by integrating
+$1/(a+t)$ along the horizontal segment. The geometric majorant and
+its first moment then enclose the differentiated tail on the same disk
+and right half-plane. The chain rule uses each varying argument.
 
 ## Jacobi elliptic functions and amplitude
 
