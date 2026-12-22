@@ -314,3 +314,39 @@ def test_solve_method_list_is_a_selection_not_an_order():
         quadratic.solve(x, method=["auto", "guass"])
     with pytest.raises(InvalidArgument, match="no methods left"):
         quadratic.solve(x, method=["polynomial", "polynomial"], method_exclude=["polynomial"])
+
+
+@pytest.mark.parametrize("method", ["gauss", "lu"])
+def test_solve_linear_vector_equation_returns_a_vector(method):
+    from verin import Matrix, Vector
+
+    q = Symbol("linear_vector_q", domain=Reals**2)
+    matrix = Matrix([[2, 1], [1, 1]])
+    result = (matrix * q).equal_to(Vector(5, 3)).solve(q, method=method)
+    assert result.is_complete
+    assert result.solution == Vector(2, 1)
+
+
+@pytest.mark.parametrize("rhs", [0, 1])
+def test_solve_singular_vector_equation_returns_a_family_or_none(rhs):
+    from verin import Matrix, Vector
+
+    q = Symbol("singular_vector_q", domain=Reals**2)
+    result = (Matrix([[1, 0], [0, 0]]) * q).equal_to(Vector(2, rhs)).solve(q)
+    assert result.is_complete
+    if rhs == 0:
+        [parameter] = result.introduced_symbols
+        assert result.general_solution == Vector(2, parameter)
+    else:
+        assert list(result) == []
+
+
+def test_solve_vector_equation_keeps_the_zero_parameter_case():
+    from verin import Matrix, Vector
+
+    q = Symbol("parameter_vector_q", domain=Reals**1)
+    p = Symbol("parameter_vector_p", domain=Reals)
+    result = (Matrix([[p]]) * q).equal_to(Vector(1)).solve(q)
+    assert result.is_complete
+    assert list(result.when(p.equal_to(0))) == []
+    assert result.when(p.not_equal_to(0)).solution == Vector(1 / p)

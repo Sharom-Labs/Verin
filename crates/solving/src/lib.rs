@@ -42,6 +42,7 @@ mod resultant;
 mod separable;
 mod univariate;
 mod value;
+mod vector;
 mod when;
 
 use verin_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
