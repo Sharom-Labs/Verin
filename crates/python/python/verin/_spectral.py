@@ -53,7 +53,21 @@ def _jordan_factors(self):
     return iter((self.P, self.J))
 
 
-def install(sequence, eigen, jordan):
+def _only_case(self):
+    return (self,)
+
+
+def _restrict_case(self, condition):
+    return self.assume(condition)
+
+
+def install(sequence, subspace, decomposition, eigen, jordan):
+    for result in (subspace, decomposition):
+        result.cases = property(_only_case)
+        result.generic = property(lambda self: self)
+        result.when = _restrict_case
+    eigen.kind = property(lambda self: "eigen")
+    jordan.kind = property(lambda self: "jordan")
     sequence.__len__ = _length
     sequence.__getitem__ = _getitem
     sequence.__iter__ = _iterate

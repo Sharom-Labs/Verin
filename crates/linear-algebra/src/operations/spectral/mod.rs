@@ -161,7 +161,7 @@ pub(crate) fn eigenvectors(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error
                 let basis = ctx.construct_builtin(BuiltinFunction::Tuple, &basis)?;
                 let space = ctx.construct(
                     result_head(ctx, "eigenspace")?,
-                    &[lambda, multiplicity, basis],
+                    &[lambda, multiplicity, basis, matrix],
                 )?;
                 results.push(Value::Expr(with_guards(ctx, space, &guards)?));
             }
@@ -262,7 +262,7 @@ pub(crate) fn register(
     use verin_kernel::{Decorations, FunctionDescriptor, FunctionProperties};
     for (name, arity) in [
         ("math_sequence", 1),
-        ("eigenspace", 3),
+        ("eigenspace", 4),
         ("eigen_decomposition", 2),
         ("jordan_decomposition", 2),
     ] {
@@ -291,6 +291,7 @@ pub(crate) fn register(
     })?;
     builder.operation_with_structural_query("minimum", |ctx, args| extreme(ctx, args, false))?;
     builder.operation_with_structural_query("maximum", |ctx, args| extreme(ctx, args, true))?;
+    builder.operation("contains", contains_vector)?;
     builder.operation("eigenvalue", |ctx, args| {
         factor_value(ctx, args, "eigenspace", 0)
     })?;
@@ -415,4 +416,36 @@ fn extreme(ctx: &Ctx<'_>, args: &[Value], descending: bool) -> Result<Value, Err
             "an empty sequence has no extremum",
         )
     })
+}
+
+fn contains_vector(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    let (space, guards) = fields(ctx, receiver(args)?, "eigenspace")?;
+    let Some(Value::Expr(vector)) = args.get(1) else {
+        return Err(invalid("vector", "expected a column vector"));
+    };
+    let (column, mut vector_guards) = split_guards(ctx, ctx.force(*vector)?)?;
+    let dense = matrix::read_dense(ctx, "contains", column)?;
+    let matrix = matrix::read_dense(ctx, "contains", space[3])?;
+    if dense.columns != 1 || dense.rows != matrix.rows {
+        return Err(invalid(
+            "vector",
+            "expected a column vector with the eigenspace's ambient dimension",
+        ));
+    }
+    let multiply = operation(ctx, "matrix_multiply")?;
+    let Value::Expr(left) = ctx.call(multiply, &[Value::Expr(space[3]), Value::Expr(column)])?
+    else {
+        return Err(internal(
+            "matrix-vector product did not return an expression",
+        ));
+    };
+    let Value::Expr(right) = ctx.call(multiply, &[Value::Expr(space[0]), Value::Expr(column)])?
+    else {
+        return Err(internal(
+            "scalar-vector product did not return an expression",
+        ));
+    };
+    let condition = ctx.construct_builtin(BuiltinFunction::Equal, &[left, right])?;
+    vector_guards.extend(guards);
+    Ok(Value::Expr(with_guards(ctx, condition, &vector_guards)?))
 }

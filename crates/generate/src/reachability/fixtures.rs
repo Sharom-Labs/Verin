@@ -51,6 +51,7 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
         ("element_of", "set") => E("Reals"),
         ("arcosh", _) => E("2"),
         ("phase", _) => E("I"),
+        ("contains", "vector") => E("matrix((1,),(0,))"),
         ("matrix_add" | "matrix_multiply", "other") => MATRIX,
         ("linear_solve", "right_side") => E("matrix((4,), (9,))"),
         ("complex_interval", _) => INTERVAL,
@@ -90,7 +91,7 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
             Type::SetExpression => E("FiniteSet(1, 2)"),
             Type::SeriesExpansion => SERIES,
             Type::MathSequence => E("math_sequence((1, 2))"),
-            Type::Eigenspace => E("eigenspace(2, 1, (matrix((1,), (0,)),))"),
+            Type::Eigenspace => E("eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))"),
             Type::EigenDecomposition => {
                 E("eigen_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))")
             }

@@ -580,6 +580,19 @@ pub const OPERATIONS: &[Operation] = &[
         Type::Expression,
         "Returns the mathematical maximum of a sequence, independently of its current ordering.",
     ),
+    operation_spectrum(
+        "contains",
+        &[
+            SPACE,
+            Parameter::required(
+                "vector",
+                Type::Matrix,
+                "A column vector with the ambient dimension.",
+            ),
+        ],
+        Type::Condition,
+        "Returns the condition that the vector belongs to this eigenspace.",
+    ),
     spectral_property(
         "eigenvalue",
         SPACE,

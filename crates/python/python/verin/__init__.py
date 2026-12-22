@@ -31,6 +31,8 @@ from verin._verin import (
     Integer,
     MathSequence,
     Eigenspace,
+    Subspace,
+    MatrixDecomposition,
     EigenDecomposition,
     JordanDecomposition,
     Matrix,
@@ -135,7 +137,7 @@ _mix_in(MathSequence, MATHSEQUENCE_METHODS)
 _mix_in(Eigenspace, EIGENSPACE_METHODS)
 _mix_in(EigenDecomposition, EIGENDECOMPOSITION_METHODS)
 _mix_in(JordanDecomposition, JORDANDECOMPOSITION_METHODS)
-_install_spectral(MathSequence, EigenDecomposition, JordanDecomposition)
+_install_spectral(MathSequence, Subspace, MatrixDecomposition, EigenDecomposition, JordanDecomposition)
 _mix_in(Rule, RULE_METHODS)
 from verin._operations.rewriting import FUNCTION_METHODS, SEQUENCEPATTERNVARIABLE_METHODS
 
@@ -294,6 +296,8 @@ __all__ = [
     "Unknown",
     "MathSequence",
     "Eigenspace",
+    "Subspace",
+    "MatrixDecomposition",
     "EigenDecomposition",
     "JordanDecomposition",
     "Matrix",

@@ -65,6 +65,7 @@ pub const OPERATIONS: &[&str] = &[
     "minimum",
     "maximum",
     "eigenvalue",
+    "contains",
     "algebraic_multiplicity",
     "basis",
     "dimension",

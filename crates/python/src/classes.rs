@@ -268,12 +268,18 @@ pub(crate) struct OffsetScale {}
 pub(crate) struct MathSequence {}
 
 #[pyclass(module = "verin", extends = Expression, subclass, frozen)]
+pub(crate) struct Subspace {}
+
+#[pyclass(module = "verin", extends = Subspace, subclass, frozen)]
 pub(crate) struct Eigenspace {}
 
 #[pyclass(module = "verin", extends = Expression, subclass, frozen)]
+pub(crate) struct MatrixDecomposition {}
+
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
 pub(crate) struct EigenDecomposition {}
 
-#[pyclass(module = "verin", extends = Expression, subclass, frozen)]
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
 pub(crate) struct JordanDecomposition {}
 
 /// A result handle with its class, decided inside the engine call.
@@ -435,9 +441,20 @@ fn wrap_class(py: Python<'_>, expression: Expression, kind: Kind) -> PyResult<Py
                 .add_subclass(ImageSet {}),
         )),
         Kind::MathSequence => any(Py::new(py, base.add_subclass(MathSequence {}))),
-        Kind::Eigenspace => any(Py::new(py, base.add_subclass(Eigenspace {}))),
-        Kind::EigenDecomposition => any(Py::new(py, base.add_subclass(EigenDecomposition {}))),
-        Kind::JordanDecomposition => any(Py::new(py, base.add_subclass(JordanDecomposition {}))),
+        Kind::Eigenspace => any(Py::new(
+            py,
+            base.add_subclass(Subspace {}).add_subclass(Eigenspace {}),
+        )),
+        Kind::EigenDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(EigenDecomposition {}),
+        )),
+        Kind::JordanDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(JordanDecomposition {}),
+        )),
         Kind::Matrix => any(Py::new(py, base.add_subclass(Matrix {}))),
         Kind::Solution => any(Py::new(py, base.add_subclass(Solution {}))),
         Kind::OffsetScale => any(Py::new(py, base.add_subclass(OffsetScale {}))),

@@ -31,6 +31,9 @@ class NotDiagonalizable(MathematicalError):
     pass
 
 
+NotDiagonalizableError = NotDiagonalizable
+
+
 class NotFound(VerinError, NotImplementedError):
     """The engine could not find it; it may exist."""
 

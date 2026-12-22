@@ -79,3 +79,39 @@ fn jordan_chains_for_repeated_nonreal_roots() {
         Ok(())
     });
 }
+
+#[test]
+fn irreducible_cubic_eigenspaces_satisfy_the_eigenvalue_equation() {
+    with_ctx(|ctx| {
+        // x^3 - x - 1 has one real root, two non-real roots, no rational root.
+        let a = integers(ctx, &[&[0, 0, 1], &[1, 0, 1], &[0, 1, 0]]);
+        assert_eq!(
+            ctx.is_diagonalizable(a, IsDiagonalizableOptions::default())?,
+            Truth::True
+        );
+        let spaces = ctx.eigenvectors(a, EigenvectorsOptions::default())?;
+        assert_eq!(spaces.len(), 3);
+        let zero = ctx.integer(Integer::ZERO)?;
+        for space in spaces {
+            let lambda = ctx.eigenvalue(space, EigenvalueOptions::default())?;
+            let basis = ctx.basis(space, BasisOptions::default())?;
+            assert_eq!(basis.len(), 1);
+            let vector = basis[0];
+            let lhs = product(ctx, a, vector)?;
+            for row in 0..3 {
+                let row = Integer::from_i64(row);
+                let left = ctx.entry(lhs, &row, &Integer::ZERO, EntryOptions::default())?;
+                let right = ctx.entry(vector, &row, &Integer::ZERO, EntryOptions::default())?;
+                let residue = ctx.add(
+                    left,
+                    ctx.multiply(
+                        ctx.integer(Integer::from_i64(-1))?,
+                        ctx.multiply(lambda, right)?,
+                    )?,
+                )?;
+                assert_eq!(ctx.to_root(residue, ToRootOptions::default())?, zero);
+            }
+        }
+        Ok(())
+    });
+}

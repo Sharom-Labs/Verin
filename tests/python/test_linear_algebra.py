@@ -294,3 +294,27 @@ def test_diagonalization_and_jordan_for_exact_rational_matrices():
     p, j = a.jordan_form()
     assert a * p == p * j
     assert p.rank() == 2
+
+
+def test_spectral_orders_do_not_guess_for_nonreal_eigenvalues():
+    from verin import Reals
+
+    a = Matrix([[0, -1, 0], [1, 0, 0], [0, 0, 2]])
+    with pytest.raises(ValueError, match="not real"):
+        a.eigenvalues()[0]
+    assert a.eigenvalues(over=Reals)[:] == [2]
+    low, high, last = a.eigenvalues(by="real_part")[:3]
+    assert low == high.conjugate()
+    assert last == 2
+    negative, real, positive = a.eigenvalues(by="imaginary_part")[:3]
+    assert negative == positive.conjugate()
+    assert negative.imaginary_part() == -1
+    assert positive.imaginary_part() == 1
+    assert real == 2
+
+
+def test_exact_spectrum_can_be_filtered_by_an_open_interval():
+    from verin import Interval
+
+    a = Matrix([[1, 0, 0], [0, 2, 0], [0, 0, 3]])
+    assert a.eigenvalues(within=Interval(1, 3, left_open=True))[:] == [2, 3]
