@@ -11,6 +11,34 @@ use crate::exact::{modular::ModularMatrix, multimodular, residual::Columns};
 const PROFILE_PRIME: u64 = (1 << 61) - 1;
 pub(crate) const MINIMUM_SIZE: usize = 12;
 
+/// Recover the single kernel direction of a matrix already known to have
+/// nullity one. A modular pivot minor proves independence; `coordinates`
+/// verifies the reconstructed vector against every original integer row.
+pub(crate) fn try_simple_kernel(
+    matrix: &RationalMatrix,
+    run: &Run,
+) -> Result<Option<Vec<Rational>>, Error> {
+    let n = matrix.columns;
+    let integers = integer_rows(matrix, None, run)?;
+    let Some(image) = small_solution::Image::new(&integers, matrix.rows, n, n, run)? else {
+        return Ok(None);
+    };
+    if image.pivots.len() + 1 != n {
+        return Ok(None);
+    }
+    let free = (0..n).find(|&j| image.pivots.binary_search(&j).is_err())
+        .expect("a rank n-1 image has one free column");
+    let Some(columns) = image.coordinates(&[free], run)? else {
+        return Ok(None);
+    };
+    let mut vector = vec![Rational::ZERO; n];
+    vector[free] = Rational::ONE;
+    for (&pivot, &ratio) in image.pivots.iter().zip(&columns[0]) {
+        vector[pivot] = ratio.rational(run)?.negate();
+    }
+    Ok(Some(vector))
+}
+
 /// `None` means the modular pivot profile could not be certified; the
 /// caller then eliminates over the rationals.
 pub(crate) fn try_reduce(matrix: &RationalMatrix, run: &Run) -> Result<Option<Reduction>, Error> {

@@ -736,15 +736,18 @@ def test_schur_unitary_similarity_for_nonreal_spectrum(real):
         assert t[0, 1] * t[1, 0] == Integer(-4)
 
 
-def test_schur_of_symmetric_matrix_diagonalizes_repeated_eigenspaces():
-    from verin import Integer
-
-    a = Matrix([[2, 1, 1], [1, 2, 1], [1, 1, 2]])
+@pytest.mark.parametrize("a_rows, spectrum", [
+    ([[2, 1, 1], [1, 2, 1], [1, 1, 2]], [1, 1, 4]),
+    ([[10, -2, -4, 0], [-2, 10, 0, -4], [-4, 0, 10, -2], [0, -4, -2, 10]], [4, 8, 12, 16]),
+])
+def test_schur_of_symmetric_matrix_gives_orthonormal_eigenspaces(a_rows, spectrum):
+    a = Matrix(a_rows)
+    n = len(a_rows)
     q, t = a.decomposition("schur")
-    assert q.transpose() * q == Matrix.identity(3)
+    assert q.transpose() * q == Matrix.identity(n)
     assert a * q == q * t
-    assert [t[i, i] for i in range(3)].count(Integer(1)) == 2
-    assert all(t[i, j] == Integer(0) for i in range(3) for j in range(3) if i != j)
+    assert all(t[i, j] == Integer(0) for i in range(n) for j in range(n) if i != j)
+    assert sorted(int(t[i, i]) for i in range(n)) == spectrum
 
 
 @pytest.mark.parametrize("side", ["left", "right"])

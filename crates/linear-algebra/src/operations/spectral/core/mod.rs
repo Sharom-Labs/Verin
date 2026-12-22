@@ -12,7 +12,7 @@ use verin_polynomials::{IntegerPolynomial, RationalPolynomial};
 
 use self::chains::{Chain, jordan_chains, shifted};
 use self::field::{Field, Scalar};
-use crate::exact::rational::{RationalMatrix, characteristic};
+use crate::exact::rational::{RationalMatrix, characteristic, modular_reduction};
 
 pub(super) struct Factor {
     pub(super) polynomial: IntegerPolynomial,
@@ -44,6 +44,25 @@ impl Factor {
         matrix: &RationalMatrix,
     ) -> Result<Vec<(Vec<Scalar>, Scalar)>, Error> {
         let modulus = RationalPolynomial::from_integer_polynomial(&self.polynomial);
+        // A simple rational eigenvalue has a one-dimensional eigenspace.
+        // Try to reconstruct its axis from a word-size image before the
+        // general residue-field elimination. The exact residual must vanish.
+        if self.degree() == 1 && self.multiplicity == 1 && matrix.rows >= 4 {
+            let run = ctx.run();
+            let root = modulus.coefficient(0).negate().divide(&modulus.coefficient(1), run)?;
+            let mut shift = matrix.clone();
+            for i in 0..matrix.rows {
+                shift.set(i, i, matrix.get(i, i).subtract(&root, run)?);
+            }
+            if let Some(direction) = modular_reduction::try_simple_kernel(&shift, run)? {
+                let mut norm = Rational::ZERO;
+                for entry in &direction {
+                    norm = norm.add(&entry.multiply(entry, run)?, run)?;
+                }
+                let axis = direction.into_iter().map(Scalar::constant).collect();
+                return Ok(vec![(axis, Scalar::constant(norm))]);
+            }
+        }
         let field = Field::new(&modulus, ctx.run());
         let vectors = field.kernel(&shifted(matrix, &field)?, matrix.rows)?;
         if vectors.len() != self.multiplicity {
