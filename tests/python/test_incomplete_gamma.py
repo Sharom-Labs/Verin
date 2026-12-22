@@ -101,6 +101,19 @@ def test_incomplete_gamma_half_shape_has_a_right_puiseux_series(function, expect
     assert germ.without_big_o() == Expression.parse(expected)
 
 
+@pytest.mark.parametrize("shape", [0, -1])
+def test_upper_gamma_nonpositive_integer_shape_keeps_the_origin_logarithm(shape):
+    from verin import Reals, log
+
+    x = Symbol("upper_gamma_singular_x", domain=Reals)
+    germ = special.gamma_upper(x, s=shape).series_expansion(x, up_to=0, side="right")
+    zero_shape = special.polygamma(1, order=0) - log(x)
+    expected = zero_shape if shape == 0 else -1 - zero_shape
+    log_matches = germ.coefficient_of(power=x**0) == expected
+    pole_matches = shape == 0 or germ.coefficient_of(power=x**-1) == 1
+    assert log_matches and pole_matches
+
+
 @pytest.mark.parametrize("function, shape, expected", [
     (special.gamma_upper, "0", "0"),
     (special.gamma_lower, "1/2", "sqrt(pi)"),
