@@ -81,7 +81,7 @@ def test_affine_application_moves_points_and_preserves_normal_pairing():
     assert t.to_homogeneous_matrix() == Matrix([[2, 1, 5], [0, 3, 7], [0, 0, 1]])
     assert t(Point(1, 2)) == Point(9, 13)
     assert t.inverse() * t(Point(1, 2)) == Point(1, 2)
-    x, y = Symbol("affine_normal_x", "affine_normal_y")
+    x, y = Symbol("affine_normal_x"), Symbol("affine_normal_y")
     covector = (2 * x - y).gradient((x, y))
     v = Vector(4, 9)
     assert (t * covector).dot(t * v) == covector.dot(v)
