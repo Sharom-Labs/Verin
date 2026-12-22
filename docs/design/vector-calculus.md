@@ -159,7 +159,8 @@ seam as exclusions. Hessians are in the orthonormal basis; they include the
 change of basis, not just second partials. When the mixed coordinate
 partials agree, only one triangle is stored, with both triangles available
 through the matrix interface. If that agreement is not established, no
-entry is replaced by its transpose. `F.jacobian()` instead differentiates
+entry is replaced by its transpose. A fixed-size vector symbol may supply
+Cartesian differentiation variables. `F.jacobian()` instead differentiates
 the listed components with respect to the chart axes.
 
 A child frame supports three-dimensional charts. Planar charts use the world

@@ -160,7 +160,26 @@ fn hessian(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let [Value::Expr(expression), ..] = args else {
         return Err(crate::invalid("expression", "give a scalar field"));
     };
-    let chart = selected_chart(ctx, *expression, args.get(1))?;
+    let argument = args.get(1);
+    let vector_axes = match argument {
+        Some(value @ Value::Expr(vector))
+            if matches!(ctx.view(*vector)?, NodeView::Symbol(_))
+                && ctx
+                    .facts(*vector)?
+                    .domain
+                    .shape
+                    .as_ref()
+                    .is_some_and(|s| s.0.len() == 1) =>
+        {
+            Some(crate::jacobian::variables_of(ctx, "hessian", value)?)
+        }
+        _ => None,
+    };
+    let chart = if vector_axes.is_some() {
+        None
+    } else {
+        selected_chart(ctx, *expression, argument)?
+    };
     let mut domain = Definedness::default();
     let mut field = strip(ctx, &mut domain, ctx.force_tree(*expression)?)?;
     if let Some(chart) = &chart {
@@ -175,9 +194,10 @@ fn hessian(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let chart_guards = chart
         .as_ref()
         .map_or_else(|| Ok(Vec::new()), |chart| chart.regularity(ctx))?;
-    let axes = match &chart {
-        Some(chart) => chart.axes.clone(),
-        None => variables(ctx, args.get(1))?,
+    let axes = match (&chart, vector_axes) {
+        (Some(chart), _) => chart.axes.clone(),
+        (None, Some(axes)) => axes,
+        (None, None) => variables(ctx, argument)?,
     };
     domain.add_term(ctx, field)?;
     let first = axes
