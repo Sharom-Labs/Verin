@@ -17,6 +17,8 @@ pub(super) type Gcd = (IntegerPolynomial, IntegerPolynomial, IntegerPolynomial);
 const TRANSFORM_CROSSOVER: usize = 27 * 1024;
 // The narrow rows stay competitive past the original packed crossover.
 const NARROW_CROSSOVER: usize = 33 * 1024;
+// Bound the extra transform attempt on inputs outside the packing limit.
+const WIDE_TRANSFORM_LIMIT: usize = 1 << 17;
 
 pub(super) fn try_gcd(
     a: &IntegerPolynomial,
@@ -55,10 +57,10 @@ pub(super) fn try_gcd(
     {
         return Ok(Some(gcd));
     }
-    // With no certified narrow lift, keep the original crossover. Above
-    // it, the last half-GCD row can supply both cofactors directly.
+    // Above the crossover, try the native transform field. Its image and
+    // cofactor checks do not require the large packed division to fit.
     if long > TRANSFORM_CROSSOVER
-        && fits_packed
+        && (fits_packed || (long <= WIDE_TRANSFORM_LIMIT && height <= 16))
         && remainder_u64(&leading_a, GCD_TRANSFORM_PRIME) != 0
         && remainder_u64(&leading_b, GCD_TRANSFORM_PRIME) != 0
     {
@@ -82,8 +84,18 @@ pub(super) fn try_gcd(
         {
             return Ok(Some(result));
         }
-        if let Some(result) = packed_quotients(a, b, g, bits, height as usize, run)? {
-            return Ok(Some(result));
+        if fits_packed {
+            if let Some(result) = packed_quotients(a, b, g, bits, height as usize, run)? {
+                return Ok(Some(result));
+            }
+        } else {
+            // If a half-GCD block did not give the cofactors, divide in
+            // this same field before resorting to another prime image.
+            let left = aa.divide_exact_fast(&image, run)?;
+            let right = bb.divide_exact_fast(&image, run)?;
+            if let Some(result) = lift_cofactors(a, b, g, left, right, run)? {
+                return Ok(Some(result));
+            }
         }
     }
     if !fits_packed {
@@ -258,8 +270,20 @@ fn reconstruct_with_cofactors(
     let gamma = a.leading_coefficient().gcd(&b.leading_coefficient(), run)?;
     let candidate = g
         .scale(remainder_u64(&gamma, modulus.value()))
-        .to_symmetric_integer_polynomial()
-        .primitive_part(run)?;
+        .to_symmetric_integer_polynomial();
+    lift_cofactors(a, b, candidate, left, right, run)
+}
+
+fn lift_cofactors(
+    a: &IntegerPolynomial,
+    b: &IntegerPolynomial,
+    candidate: IntegerPolynomial,
+    left: ModularPolynomial,
+    right: ModularPolynomial,
+    run: &Run,
+) -> Result<Option<Gcd>, PolynomialError> {
+    let modulus = left.modulus();
+    let candidate = candidate.primitive_part(run)?;
     let candidate = if candidate.leading_coefficient().is_negative() {
         candidate.negate()
     } else {
