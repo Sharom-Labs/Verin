@@ -42,6 +42,11 @@ pub use function::ROOT;
 /// integer form of the `"enclosure"` property.
 pub const CONSTANT_ENCLOSURE: &str = "constant_enclosure";
 
+/// A native minimal-polynomial implementation for a non-scalar function
+/// head. It receives the original value (with guards) and the variable.
+#[doc(hidden)]
+pub const MINIMAL_POLYNOMIAL_HOOK: &str = "minimal_polynomial.hook";
+
 /// The operations [`register`] adds, for registries built from a subset of
 /// crates (tests): pass them to `RegistryBuilder::finish`.
 pub const OPERATIONS: &[&str] = &[

@@ -20,8 +20,8 @@ pub(crate) use read::{Dense, explicit_rows, read_dense, split_guards, with_guard
 
 use verin_kernel::{
     BuiltinFunction, Construction, Ctx, Decorations, Error, ErrorKind, Expr, FactBits, Facts,
-    FunctionDescriptor, FunctionId, FunctionProperties, Integer, NodeView, RegistrationError,
-    RegistryBuilder, RuleOutcome, Shape, StandardDomain,
+    FunctionDescriptor, FunctionId, FunctionProperties, Integer, NodeView, PropertyValue,
+    RegistrationError, RegistryBuilder, RuleOutcome, Shape, StandardDomain,
 };
 
 /// The function's exact name.
@@ -36,6 +36,12 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         construct: Some(construct),
         facts: Some(facts),
     })?;
+    let key = builder.property_key(verin_algebraic_numbers::MINIMAL_POLYNOMIAL_HOOK);
+    builder.function_property(
+        id,
+        key,
+        PropertyValue::Native(crate::operations::spectral::minimal_polynomial),
+    )?;
     strict::register(builder)?;
     crate::deferred::register(builder, id)
 }
