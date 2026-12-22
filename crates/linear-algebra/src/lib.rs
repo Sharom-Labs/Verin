@@ -50,6 +50,8 @@ pub const OPERATIONS: &[&str] = &[
     "zero_matrix",
     "shape",
     "entry",
+    "row",
+    "column",
     "transpose",
     "matrix_add",
     "matrix_multiply",
@@ -176,6 +178,7 @@ pub const STATIC_NOTATIONS: &[verin_kernel::StaticNotations] = &[
     geometry::AFFINE_NOTATIONS,
     geometry::FRAME_NOTATIONS,
     geometry::ROTATION_NOTATIONS,
+    operations::construction::NOTATIONS,
     operations::inverse::NOTATIONS,
     operations::norm::NOTATIONS,
     operations::spectral::NOTATIONS,
@@ -240,6 +243,9 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         operations::pending::facts,
     )?;
     builder.operation("row_reduce", reduction::row_reduce_operation)?;
+    // Existing declared cache and checker policies require registry-local entries.
+    builder.operation("row_space", operations::spaces::row_space)?;
+    builder.operation("column_space", operations::spaces::column_space)?;
     builder.operation(
         "pivot_columns",
         strict!("pivot_columns", reduction::pivot_columns_operation),
@@ -263,14 +269,6 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         "echelon_form",
         strict!("echelon_form", echelon::echelon_form_operation),
         operations::pending::facts,
-    )?;
-    builder.operation(
-        "row_space",
-        strict!("row_space", echelon::row_space_operation),
-    )?;
-    builder.operation(
-        "column_space",
-        strict!("column_space", echelon::column_space_operation),
     )?;
     builder.operation(
         "cofactor",

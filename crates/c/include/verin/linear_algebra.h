@@ -101,6 +101,36 @@ void verin_entry_options_init(verin_entry_options* options);
 verin_status verin_entry(verin_context* ctx, verin_expression matrix, int64_t row, int64_t column, const verin_entry_options* options, verin_expression* result);
 
 /*
+ * row: Returns the indexed row as a Vector.
+ *   matrix (expression): An explicit matrix.
+ *   index (integer): The index, counted from 0.
+ * Result (expression): an expression.
+ * No claim: The result rearranges the input's entries; there is nothing to prove.
+ * No certificate: The result rearranges the input's entries; there is nothing to prove.
+ */
+typedef struct verin_row_options {
+    size_t size; /* sizeof(verin_row_options), set by verin_row_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_row_options;
+void verin_row_options_init(verin_row_options* options);
+verin_status verin_row(verin_context* ctx, verin_expression matrix, int64_t index, const verin_row_options* options, verin_expression* result);
+
+/*
+ * column: Returns the indexed column as a Vector.
+ *   matrix (expression): An explicit matrix.
+ *   index (integer): The index, counted from 0.
+ * Result (expression): an expression.
+ * No claim: The result rearranges the input's entries; there is nothing to prove.
+ * No certificate: The result rearranges the input's entries; there is nothing to prove.
+ */
+typedef struct verin_column_options {
+    size_t size; /* sizeof(verin_column_options), set by verin_column_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_column_options;
+void verin_column_options_init(verin_column_options* options);
+verin_status verin_column(verin_context* ctx, verin_expression matrix, int64_t index, const verin_column_options* options, verin_expression* result);
+
+/*
  * transpose: Returns the matrix with rows and columns exchanged.
  *   matrix (expression): An explicit matrix.
  * Result (expression): an expression.
@@ -343,10 +373,10 @@ verin_status verin_echelon_form(verin_context* ctx, verin_expression matrix, con
 verin_status verin_echelon_form_lazy(verin_context* ctx, verin_expression matrix, const verin_echelon_form_options* options, verin_expression* result);
 
 /*
- * row_space: Returns a basis of the row space as row vectors: the nonzero rows of echelon_form.
+ * row_space: Returns the row subspace, including its basis and any parameter cases.
  *   matrix (expression): An explicit matrix.
- * Result (list[expression]): a verin_value, freed with verin_value_free.
- * Claim (row_space): The result is a basis of the row space of `matrix`, as `1 × n` matrices, wherever its vectors are defined.
+ * Result (expression): an expression.
+ * Claim (row_space): The result is a basis of the row space of `matrix`, wherever its vectors are defined.
  * Certificate: row_space, checked by matrix_at_points.
  */
 typedef struct verin_row_space_options {
@@ -354,13 +384,14 @@ typedef struct verin_row_space_options {
     const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_row_space_options;
 void verin_row_space_options_init(verin_row_space_options* options);
-verin_status verin_row_space(verin_context* ctx, verin_expression matrix, const verin_row_space_options* options, verin_value** result);
+verin_status verin_row_space(verin_context* ctx, verin_expression matrix, const verin_row_space_options* options, verin_expression* result);
+verin_status verin_row_space_lazy(verin_context* ctx, verin_expression matrix, const verin_row_space_options* options, verin_expression* result);
 
 /*
- * column_space: Returns a basis of the column space as column vectors: the matrix's columns at its pivot columns.
+ * column_space: Returns the column subspace, including its basis and any parameter cases.
  *   matrix (expression): An explicit matrix.
- * Result (list[expression]): a verin_value, freed with verin_value_free.
- * Claim (column_space): The result is a basis of the column space of `matrix`, as `m × 1` matrices (its columns at the pivot columns), wherever its vectors are defined.
+ * Result (expression): an expression.
+ * Claim (column_space): The result is a basis of the column space of `matrix`, formed by its columns at the pivot columns, wherever its vectors are defined.
  * Certificate: column_space, checked by matrix_at_points.
  */
 typedef struct verin_column_space_options {
@@ -368,7 +399,8 @@ typedef struct verin_column_space_options {
     const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_column_space_options;
 void verin_column_space_options_init(verin_column_space_options* options);
-verin_status verin_column_space(verin_context* ctx, verin_expression matrix, const verin_column_space_options* options, verin_value** result);
+verin_status verin_column_space(verin_context* ctx, verin_expression matrix, const verin_column_space_options* options, verin_expression* result);
+verin_status verin_column_space_lazy(verin_context* ctx, verin_expression matrix, const verin_column_space_options* options, verin_expression* result);
 
 /*
  * cofactor: Returns the cofactor of an entry of a square matrix (rows and columns count from 0).
@@ -605,9 +637,9 @@ void verin_maximum_options_init(verin_maximum_options* options);
 verin_status verin_maximum(verin_context* ctx, verin_expression sequence, const verin_maximum_options* options, verin_expression* result);
 
 /*
- * contains: Returns the condition that the vector belongs to this eigenspace.
- *   space (expression): The eigenspace.
- *   vector (expression): A column vector with the ambient dimension.
+ * contains: Returns the condition that the vector belongs to this subspace or eigenspace.
+ *   space (expression): The subspace.
+ *   vector (expression): A Vector with the ambient dimension (a legacy column matrix also works).
  * Result (condition): an expression.
  * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
  * No certificate: Spectral claim checking is not yet registered.
@@ -678,8 +710,8 @@ void verin_algebraic_multiplicity_options_init(verin_algebraic_multiplicity_opti
 verin_status verin_algebraic_multiplicity(verin_context* ctx, verin_expression space, const verin_algebraic_multiplicity_options* options, verin_expression* result);
 
 /*
- * basis: Returns the basis vectors as exact column matrices.
- *   space (expression): The eigenspace.
+ * basis: Returns the exact basis vectors.
+ *   space (expression): The subspace.
  * Result (list[expression]): a verin_value, freed with verin_value_free.
  * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
  * No certificate: Spectral claim checking is not yet registered.
@@ -692,8 +724,8 @@ void verin_basis_options_init(verin_basis_options* options);
 verin_status verin_basis(verin_context* ctx, verin_expression space, const verin_basis_options* options, verin_value** result);
 
 /*
- * dimension: Returns the geometric multiplicity of the eigenvalue.
- *   space (expression): The eigenspace.
+ * dimension: Returns the dimension of the subspace (the geometric multiplicity for an eigenvalue).
+ *   space (expression): The subspace.
  * Result (expression): an expression.
  * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
  * No certificate: Spectral claim checking is not yet registered.

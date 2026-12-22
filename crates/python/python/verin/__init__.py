@@ -170,11 +170,13 @@ from verin._operations.linear_algebra import (
     EIGENSPACE_METHODS,
     MATHSEQUENCE_METHODS,
     MATRIX_METHODS,
+    SUBSPACE_METHODS,
 )
 from verin._spectral import install as _install_spectral, _install_decomposition
 
 _mix_in(Matrix, MATRIX_METHODS)
 _mix_in(MathSequence, MATHSEQUENCE_METHODS)
+_mix_in(Subspace, SUBSPACE_METHODS)
 _mix_in(Eigenspace, EIGENSPACE_METHODS)
 _mix_in(EigenDecomposition, EIGENDECOMPOSITION_METHODS)
 _install_spectral(MathSequence, Subspace, RowReduction, MatrixDecomposition, EigenDecomposition, JordanDecomposition)

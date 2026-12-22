@@ -87,6 +87,34 @@ Returns the entry in this row and column, counted from 0.
 | `row` | `integer` | Required | The row, counted from 0. |
 | `column` | `integer` | Required | The column, counted from 0. |
 
+## `row`
+
+Returns the indexed row as a Vector.
+
+- Python: `value.row(…)`
+- Rust: `ctx.row(…)`
+- C: `verin_row(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `matrix` | `expression` | Required | An explicit matrix. |
+| `index` | `integer` | Required | The index, counted from 0. |
+
+## `column`
+
+Returns the indexed column as a Vector.
+
+- Python: `value.column(…)`
+- Rust: `ctx.column(…)`
+- C: `verin_column(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `matrix` | `expression` | Required | An explicit matrix. |
+| `index` | `integer` | Required | The index, counted from 0. |
+
 ## `transpose`
 
 Returns the matrix with rows and columns exchanged.
@@ -159,7 +187,7 @@ Returns the Frobenius norm by default or the indicated induced norm. The spectra
 
 Returns the determinant of a square matrix.
 
-- Python: `value.determinant(…)`
+- Python: `value.det(…)`
 - Rust: `ctx.determinant(…)`
 - C: `verin_determinant(…)`
 - Result: `expression`
@@ -332,33 +360,35 @@ Returns a row echelon form of a matrix, fraction-free where the entries allow; n
 
 ## `row_space`
 
-Returns a basis of the row space as row vectors: the nonzero rows of echelon_form.
+Returns the row subspace, including its basis and any parameter cases.
 
 - Python: `value.row_space(…)`
 - Rust: `ctx.row_space(…)`
 - C: `verin_row_space(…)`
-- Result: `list[expression]`
+- Result: `expression`
+- Lazy entry points: Python `.lazy(…)`, Rust `ctx.lazy().row_space(…)`, C `verin_row_space_lazy(…)`.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `matrix` | `expression` | Required | An explicit matrix. |
 
-**Claim:** The result is a basis of the row space of `matrix`, as `1 × n` matrices, wherever its vectors are defined.
+**Claim:** The result is a basis of the row space of `matrix`, wherever its vectors are defined.
 
 ## `column_space`
 
-Returns a basis of the column space as column vectors: the matrix's columns at its pivot columns.
+Returns the column subspace, including its basis and any parameter cases.
 
 - Python: `value.column_space(…)`
 - Rust: `ctx.column_space(…)`
 - C: `verin_column_space(…)`
-- Result: `list[expression]`
+- Result: `expression`
+- Lazy entry points: Python `.lazy(…)`, Rust `ctx.lazy().column_space(…)`, C `verin_column_space_lazy(…)`.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `matrix` | `expression` | Required | An explicit matrix. |
 
-**Claim:** The result is a basis of the column space of `matrix`, as `m × 1` matrices (its columns at the pivot columns), wherever its vectors are defined.
+**Claim:** The result is a basis of the column space of `matrix`, formed by its columns at the pivot columns, wherever its vectors are defined.
 
 ## `cofactor`
 
@@ -543,7 +573,7 @@ Returns the mathematical maximum of a sequence, independently of its current ord
 
 ## `contains`
 
-Returns the condition that the vector belongs to this eigenspace.
+Returns the condition that the vector belongs to this subspace or eigenspace.
 
 - Python: `value.contains(…)`
 - Rust: `ctx.contains(…)`
@@ -552,8 +582,8 @@ Returns the condition that the vector belongs to this eigenspace.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `space` | `expression` | Required | The eigenspace. |
-| `vector` | `expression` | Required | A column vector with the ambient dimension. |
+| `space` | `expression` | Required | The subspace. |
+| `vector` | `expression` | Required | A Vector with the ambient dimension (a legacy column matrix also works). |
 
 ## `decomposition.factor`
 
@@ -611,7 +641,7 @@ Returns the multiplicity of the eigenvalue in the characteristic polynomial.
 
 ## `basis`
 
-Returns the basis vectors as exact column matrices.
+Returns the exact basis vectors.
 
 - Python: `value.basis`
 - Rust: `ctx.basis(…)`
@@ -620,11 +650,11 @@ Returns the basis vectors as exact column matrices.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `space` | `expression` | Required | The eigenspace. |
+| `space` | `expression` | Required | The subspace. |
 
 ## `dimension`
 
-Returns the geometric multiplicity of the eigenvalue.
+Returns the dimension of the subspace (the geometric multiplicity for an eigenvalue).
 
 - Python: `value.dimension`
 - Rust: `ctx.dimension(…)`
@@ -633,7 +663,7 @@ Returns the geometric multiplicity of the eigenvalue.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `space` | `expression` | Required | The eigenspace. |
+| `space` | `expression` | Required | The subspace. |
 
 ## `eigenvector_matrix`
 

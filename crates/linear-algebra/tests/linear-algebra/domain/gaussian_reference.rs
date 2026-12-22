@@ -125,18 +125,23 @@ fn check_reduction(ctx: &Ctx<'_>, i: Expr, cols: usize, rows: &[Vec<Number>]) ->
     assert_eq!(rank(ctx, a)? as usize, pivots.len());
     let null = null_space(ctx, a)?;
     assert_eq!(null.len(), cols - pivots.len());
-    // The null vectors need not be expanded. Check each exact residual
-    // instead of requiring a particular spelling of a complex coefficient.
+    // Check the residuals against the original rows, independently of the
+    // matrix-vector multiply path and of the spelling of complex coefficients.
+    let zero = ctx.integer(Integer::ZERO)?;
     for v in null {
-        let av = ctx.force(product(ctx, a, v)?)?;
-        for row in 0..rows.len() {
-            let entry = ctx.entry(
-                av,
-                &Integer::from_u64(row as u64),
-                &Integer::ZERO,
-                EntryOptions::default(),
-            )?;
-            assert_eq!(super::expand(ctx, entry)?, ctx.integer(Integer::ZERO)?);
+        let components = ctx.vector_components(v, Default::default())?;
+        assert_eq!(components.len(), cols);
+        for row in rows {
+            let mut residual = zero;
+            for (entry, &component) in row.iter().zip(&components) {
+                if !entry.is_zero() {
+                    residual =
+                        ctx.add(residual, ctx.multiply(entry.expression(ctx, i), component)?)?;
+                }
+            }
+            if residual != zero {
+                assert_eq!(super::expand(ctx, residual)?, zero);
+            }
         }
     }
     if rows.len() == cols {

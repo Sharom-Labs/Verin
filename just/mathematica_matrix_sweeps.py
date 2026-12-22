@@ -161,7 +161,7 @@ EXACT_MATRIX_CHECKS = {
     'matrix_rank_exact': 'r === expected && c === expected',
     'matrix_null_space_exact': (
         'Length[c] === nullity && Length[r] === nullity && '
-        'AllTrue[c, Dimensions[#] === {Length[First[m]],1} &] && '
+        'AllTrue[c, MemberQ[{{Length[First[m]]}, {Length[First[m]],1}}, Dimensions[#]] &] && '
         'With[{v = Flatten /@ c}, MatrixRank[v] === nullity && MatrixRank[r] === nullity && '
         'm . Transpose[v] === ConstantArray[0,{Length[m],nullity}] && '
         'm . Transpose[r] === ConstantArray[0,{Length[m],nullity}]]'),
@@ -205,7 +205,7 @@ INDEPENDENT_CHECKS = {
     'matrix_rank_exact': 'c === expected',
     'matrix_null_space_exact': (
         'Length[c] === nullity && '
-        'AllTrue[c, Dimensions[#] === {Length[First[m]],1} &] && '
+        'AllTrue[c, MemberQ[{{Length[First[m]]}, {Length[First[m]],1}}, Dimensions[#]] &] && '
         'With[{v = Flatten /@ c}, '
         'm . Transpose[v] === ConstantArray[0,{Length[m],nullity}] && ' + CHECK_BASIS + ']'),
     'matrix_spectrum_exact': 'Sort[c] === expected',

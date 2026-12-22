@@ -34,22 +34,8 @@ pub(super) fn construct(c: &mut Construction<'_, '_>, f: Family) -> Result<RuleO
     if degree.is_negative() {
         return Ok(RuleOutcome::Keep);
     }
-    // At the endpoints neither recurrence needs a loop or a machine-sized degree.
-    if matches!(f, Family::T | Family::U)
-        && let Some(endpoint @ (-1 | 1)) = literal(ctx, x)?
-    {
-        let value = match f {
-            Family::T => Integer::ONE,
-            Family::U => degree.add(&Integer::ONE),
-            _ => unreachable!(),
-        };
-        let two = Integer::from_i64(2);
-        let value = if endpoint == -1 && !degree.divide_floor(&two, ctx.run())?.1.is_zero() {
-            value.negate()
-        } else {
-            value
-        };
-        return Ok(RuleOutcome::Replace(ctx.integer(value)?));
+    if let Some(value) = exact_point(ctx, f, args, x, degree)? {
+        return Ok(RuleOutcome::Replace(value));
     }
     // The coefficient formulas index up to twice the degree. For all
     // representable indices use the ordinary run budget, not a degree cutoff.
@@ -66,24 +52,7 @@ pub(super) fn construct(c: &mut Construction<'_, '_>, f: Family) -> Result<RuleO
             let Some(m) = literal(ctx, args[2])?.filter(|m| m.unsigned_abs() <= n as u64) else {
                 return Ok(RuleOutcome::Keep);
             };
-            let phase = match ctx.view(args[3])? {
-                NodeView::Call {
-                    function,
-                    arguments: [],
-                } if function == B::True.id() => true,
-                NodeView::Call {
-                    function,
-                    arguments: [],
-                } if function == B::False.id() => false,
-                _ => {
-                    return Err(Error::new(
-                        ErrorKind::InvalidArgument {
-                            parameter: "condon_shortley_phase".into(),
-                        },
-                        "expected true or false",
-                    ));
-                }
-            };
+            let phase = phase_option(ctx, args[3])?;
             let p = associated_factor(ctx, x, n, m, phase)?;
             if m == 0 {
                 p
@@ -105,6 +74,92 @@ pub(super) fn construct(c: &mut Construction<'_, '_>, f: Family) -> Result<RuleO
         Family::Bernoulli => bernoulli(ctx, x, n)?,
     };
     Ok(RuleOutcome::Replace(value))
+}
+
+/// Exact point values whose formulas do not require degree-sized work.
+/// These checks precede the native-index conversion, just like the
+/// Chebyshev endpoints. Unsupported orders remain named calls.
+fn exact_point(
+    ctx: &Ctx<'_>,
+    f: Family,
+    args: &[Expr],
+    x: Expr,
+    degree: &Integer,
+) -> Result<Option<Expr>, Error> {
+    let Some(point @ -1..=1) = literal(ctx, x)? else {
+        return Ok(None);
+    };
+    let odd = || -> Result<bool, Error> {
+        Ok(!degree
+            .divide_floor(&Integer::from_i64(2), ctx.run())?
+            .1
+            .is_zero())
+    };
+    let parity = || -> Result<Integer, Error> {
+        Ok(Integer::from_i64(if point < 0 && odd()? { -1 } else { 1 }))
+    };
+    let value = match (f, point) {
+        (Family::T | Family::Legendre, -1 | 1) => parity()?,
+        (Family::U, -1 | 1) => {
+            let n = degree.add(&Integer::ONE);
+            if point < 0 && odd()? { n.negate() } else { n }
+        }
+        (Family::Legendre | Family::T | Family::U | Family::H | Family::He, 0) if odd()? => {
+            Integer::ZERO
+        }
+        (Family::Gegenbauer, 0) if ctx.facts(args[2])?.is_finite_scalar() && odd()? => {
+            Integer::ZERO
+        }
+        (Family::Laguerre, 0) if literal(ctx, args[2])? == Some(0) => Integer::ONE,
+        (Family::Jacobi, 1)
+            if literal(ctx, args[2])? == Some(0) && ctx.facts(args[3])?.is_finite_scalar() =>
+        {
+            Integer::ONE
+        }
+        (Family::Jacobi, -1)
+            if literal(ctx, args[3])? == Some(0) && ctx.facts(args[2])?.is_finite_scalar() =>
+        {
+            parity()?
+        }
+        (Family::Associated, -1 | 1) => {
+            let NodeView::Integer(order) = ctx.view(args[2])? else {
+                return Ok(None);
+            };
+            if &order.abs() > degree {
+                return Ok(None);
+            }
+            // The phase is required even at an endpoint where it does not
+            // affect the result.
+            let _ = phase_option(ctx, args[3])?;
+            if order.is_zero() {
+                parity()?
+            } else {
+                Integer::ZERO
+            }
+        }
+        (Family::Bernoulli, 0 | 1) if degree > &Integer::ONE && odd()? => Integer::ZERO,
+        _ => return Ok(None),
+    };
+    Ok(Some(ctx.integer(value)?))
+}
+
+fn phase_option(ctx: &Ctx<'_>, arg: Expr) -> Result<bool, Error> {
+    match ctx.view(arg)? {
+        NodeView::Call {
+            function,
+            arguments: [],
+        } if function == B::True.id() => Ok(true),
+        NodeView::Call {
+            function,
+            arguments: [],
+        } if function == B::False.id() => Ok(false),
+        _ => Err(Error::new(
+            ErrorKind::InvalidArgument {
+                parameter: "condon_shortley_phase".into(),
+            },
+            "expected true or false",
+        )),
+    }
 }
 
 fn literal(ctx: &Ctx<'_>, x: Expr) -> Result<Option<i64>, Error> {

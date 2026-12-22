@@ -4,6 +4,8 @@
 mod elimination;
 mod square;
 
+pub(crate) use elimination::span_condition;
+
 use verin_algebra::CoefficientDomain;
 use verin_kernel::{
     BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, FactBits, FactSlotDescriptor, FactValue,
@@ -456,7 +458,27 @@ pub(crate) fn dispatch(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Option
         "matrix_multiply" => {
             let result = match (left, right, b) {
                 (Some(a), Some(b), _) if da == db => ring.product(&a, &b)?,
-                (Some(a), None, Some(b)) if ctx.facts(b)?.domain.shape.is_none() => {
+                (Some(a), None, Some(b)) => {
+                    if let Some((components, component_guards)) =
+                        crate::geometry::vector_entries(ctx, b)?
+                    {
+                        guards.extend(component_guards);
+                        let entries = components
+                            .iter()
+                            .map(|&entry| ring.coefficient(entry))
+                            .collect::<Result<Vec<_>, _>>()?;
+                        let column = Dense {
+                            rows: entries.len(),
+                            columns: 1,
+                            entries,
+                        };
+                        let result = ring.product(&a, &column)?;
+                        let vector = crate::geometry::vector(ctx, &result.entries)?;
+                        return Ok(Some(Value::Expr(with_guards(ctx, vector, &guards)?)));
+                    }
+                    if ctx.facts(b)?.domain.shape.is_some() {
+                        return Err(domain_error());
+                    }
                     ring.scale(a, b)?
                 }
                 (None, Some(b), _) if ctx.facts(a)?.domain.shape.is_none() => ring.scale(b, a)?,

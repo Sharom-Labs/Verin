@@ -30,14 +30,20 @@ fn echelon_form(session: &Session<'_, '_>, letter: char) -> Result<String, Error
 fn row_space(session: &Session<'_, '_>, letter: char) -> Result<String, Error> {
     let ctx = session.ctx();
     let m = six(ctx, letter)?;
-    let result = session.measure(|| ctx.row_space(m, RowSpaceOptions::default()))?;
+    let result = session.measure(|| {
+        let space = ctx.row_space(m, RowSpaceOptions::default())?;
+        ctx.basis(space, BasisOptions::default())
+    })?;
     texts(ctx, &result)
 }
 
 fn column_space(session: &Session<'_, '_>, letter: char) -> Result<String, Error> {
     let ctx = session.ctx();
     let m = six(ctx, letter)?;
-    let result = session.measure(|| ctx.column_space(m, ColumnSpaceOptions::default()))?;
+    let result = session.measure(|| {
+        let space = ctx.column_space(m, ColumnSpaceOptions::default())?;
+        ctx.basis(space, BasisOptions::default())
+    })?;
     texts(ctx, &result)
 }
 

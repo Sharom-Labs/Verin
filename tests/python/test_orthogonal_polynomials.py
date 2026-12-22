@@ -86,3 +86,31 @@ def test_unsupported_associated_legendre_order_does_not_get_an_enclosure():
     value = special.associated_legendre(0, degree=2, order=3, condon_shortley_phase=True)
     with pytest.raises(PrecisionNotReached):
         value.numeric(bits=16)
+
+
+@pytest.mark.parametrize("x,expected", [(1, 1), (-1, -1), (0, 0)])
+def test_legendre_at_exact_special_points_does_not_expand_a_huge_degree(x, expected):
+    assert special.legendre(x, degree=(1 << 80) + 1) == Integer(expected)
+
+
+@pytest.mark.parametrize("order", [-3, 3])
+def test_associated_legendre_has_finite_endpoint_for_large_degree(order):
+    assert special.associated_legendre(
+        1, degree=(1 << 80) + 1, order=order, condon_shortley_phase=True,
+    ) == Integer(0)
+
+
+def test_odd_bernoulli_number_is_zero_at_a_large_degree():
+    assert special.bernoulli_polynomial(0, degree=(1 << 80) + 1) == Integer(0)
+
+
+@pytest.mark.parametrize("degree", [3, 6])
+def test_legendre_reflection_has_the_parity_of_the_degree(degree):
+    x = Rational(7, 9)
+    assert special.legendre(-x, degree=degree) == (-1)**degree * special.legendre(x, degree=degree)
+
+
+@pytest.mark.parametrize("x,alpha,beta,expected", [(1, 0, 2, 1), (-1, 2, 0, -1)])
+def test_jacobi_endpoints_depend_on_the_corresponding_shape(x, alpha, beta, expected):
+    value = special.jacobi_polynomial(x, degree=(1 << 80) + 1, alpha=alpha, beta=beta)
+    assert value == Integer(expected)

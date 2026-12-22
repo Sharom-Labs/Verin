@@ -1,6 +1,6 @@
 //! Gaussian elimination with pivots invertible in the chosen entry ring.
 use super::{Dense, Ring, integer_value, invalid, shapes};
-use verin_kernel::{Error, ErrorKind, Value};
+use verin_kernel::{BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, Value};
 
 impl Ring<'_, '_> {
     fn reduce(&self, mut a: Dense, limit: usize) -> Result<(Dense, Vec<usize>), Error> {
@@ -207,4 +207,24 @@ impl Ring<'_, '_> {
             entries,
         })
     }
+}
+
+/// Decide membership in a previously computed unit-pivot span. Eliminate
+/// only the basis columns so a nonunit residue in the candidate does not
+/// require division (for example, an integer 2 outside the span).
+pub(crate) fn span_condition(
+    ctx: &Ctx<'_>,
+    domain: Expr,
+    mut augmented: Dense,
+) -> Result<Expr, Error> {
+    let ring = Ring::new(ctx, domain)?;
+    for entry in &mut augmented.entries {
+        *entry = ring.coefficient(*entry)?;
+    }
+    let candidate = augmented.columns - 1;
+    let (reduced, pivots) = ring.reduce(augmented, candidate)?;
+    let conditions = (pivots.len()..reduced.rows)
+        .map(|row| ctx.construct_builtin(F::Equal, &[reduced.entry(row, candidate), ring.zero]))
+        .collect::<Result<Vec<_>, _>>()?;
+    ctx.construct_builtin(F::And, &conditions)
 }

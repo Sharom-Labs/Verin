@@ -203,7 +203,7 @@ Entries, sums, products, transpose, trace, determinant, inverse, square
 solves, exponential and powers may remain symbolic. Inverting twice retains
 the nonzero determinant guard. No new result is treated as a proof.
 
-`A.inverse()`, `A.determinant()`, `exp(A)` and `A**n` defer computation
+`A.inverse()`, `A.det()`, `exp(A)` and `A**n` defer computation
 and check squareness immediately. See [implemented shortcuts](evaluation-and-laziness.md#implemented-shortcuts).
 Inferred entry domains are not a request for strict ring arithmetic. The
 explicit constructor is implemented through the shared Rust, Python, and C

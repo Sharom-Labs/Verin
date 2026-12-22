@@ -227,11 +227,21 @@ pub(super) fn shortcut(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Option
     let a = expression(op, args, 0)?;
     // Explicit operands cannot carry pending shortcuts or symbolic heads.
     // Let the dense path force and split guards once, not twice.
-    if explicit(ctx, a)?
-        && (!matches!(op, "matrix_multiply" | "matrix_add" | "linear_solve")
-            || explicit(ctx, expression(op, args, 1)?)?)
-    {
-        return Ok(None);
+    if explicit(ctx, a)? {
+        let right = match op {
+            "matrix_multiply" | "matrix_add" | "linear_solve" => Some(expression(op, args, 1)?),
+            _ => None,
+        };
+        if match right {
+            None => true,
+            Some(b) => {
+                explicit(ctx, b)?
+                    || (op == "matrix_multiply"
+                        && crate::geometry::explicit_vector(ctx, b)?.is_some())
+            }
+        } {
+            return Ok(None);
+        }
     }
     if matches!(op, "inverse" | "determinant") {
         if let Some(base) = get(ctx, a, INVERSE)?
@@ -301,7 +311,9 @@ pub(super) fn shortcut(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Option
     }
     if op == "matrix_multiply" {
         let b = expression(op, args, 1)?;
-        if shape(ctx, b)?.is_some() {
+        // These shortcuts take a matrix right operand. A Vector uses the
+        // dense matrix-vector path after observing the left operand.
+        if shape(ctx, b)?.is_some_and(|s| s.0.len() == 2) {
             if let Some(base) = get(ctx, a, INVERSE)?
                 && finite_entries(ctx, base)?
             {
@@ -340,6 +352,12 @@ pub(super) fn shortcut(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Option
         let y = ctx.force(expression(op, args, 1)?)?;
         let (right, _) = split_guards(ctx, y)?;
         let (s, t) = (shape(ctx, x)?, shape(ctx, y)?);
+        if op == "matrix_multiply"
+            && s.as_ref().is_some_and(|s| s.0.len() == 2)
+            && t.as_ref().is_some_and(|t| t.0.len() == 1)
+        {
+            return Ok(None);
+        }
         if (s.is_some() && !explicit(ctx, value)?) || (t.is_some() && !explicit(ctx, right)?) {
             if op == "linear_solve" {
                 let left = square(ctx, x)?;
