@@ -90,10 +90,12 @@ instructions at size 6 and still had an instruction slope of 18.39.
 | Katsura graded, 5–7 | 7 | 1.510 → 1.471 / 1.979 | 12.11 → 12.20 / 12.33 | 12.53 → 12.51 / 13.13 |
 | Katsura lex, 4–6 | 6 | 0.422 → 0.431 / 1.182 | 11.28 → 11.19 / 11.33 | 11.42 → 11.34 / 11.51 |
 
-The graded cyclic elapsed slopes are effectively tied at this
-measurement resolution; the smallest rung is about 0.2 ms. Its
-instruction slope and its measured anchor both favor the candidate.
-The Katsura lex reference is from the
+The graded cyclic elapsed slopes are effectively tied: selecting one
+observed sample per rung gives candidate slopes of 14.35–15.17, which
+bracket the reference's 14.94. Its instruction slope and measured anchor
+both favor the candidate. The same sample sensitivity check on cyclic
+lex gives 13.92–16.05, entirely below the reference's 17.44. These ranges
+are not confidence intervals. The Katsura lex reference is from the
 [checked capped comparison](2026-12-21-lexicographic-order-conversion.md).
 
 An inline-coefficient prototype for exact graded certificates retired
