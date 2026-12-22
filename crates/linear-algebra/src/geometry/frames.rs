@@ -153,7 +153,10 @@ fn frame(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     Ok(Value::Expr(make(ctx, FRAME, &[name, parent, pose])?))
 }
 
-fn world_chain(ctx: &Ctx<'_>, frame: Expr) -> Result<(Vec<(Expr, Expr)>, Vec<Expr>), Error> {
+// Each pair is a child frame and its placement in its parent.
+type FrameChain = Vec<(Expr, Expr)>;
+
+fn world_chain(ctx: &Ctx<'_>, frame: Expr) -> Result<(FrameChain, Vec<Expr>), Error> {
     let (mut frame, guards) = split_guards(ctx, ctx.force(frame)?)?;
     let mut chain = Vec::new();
     while let Some(&[_, parent, pose]) = node_args(ctx, frame, FRAME)? {
