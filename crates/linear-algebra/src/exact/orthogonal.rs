@@ -137,3 +137,55 @@ pub(crate) fn qr(a: &Matrix, full: bool, pivot: bool, run: &Run) -> Result<Qr, E
         p: pivot.then(|| permutation(&order)),
     })
 }
+
+/// Rational Arnoldi with a deterministic restart on invariant subspaces.
+/// A·B = B·K, with orthogonal columns B; Q = B·D⁻¹ and H = D·K·D⁻¹,
+/// where D contains the lengths of B. No radicals enter elimination.
+pub(crate) fn hessenberg(a: &Matrix, run: &Run) -> Result<Qr, Error> {
+    let n = a.rows;
+    if (0..n).all(|i| (0..i.saturating_sub(1)).all(|j| a.get(i, j).is_zero())) {
+        return Ok(Qr {
+            basis: Matrix::identity(n),
+            norms_squared: vec![Rational::ONE; n],
+            coefficients: a.clone(),
+            p: None,
+        });
+    }
+    let mut basis = Vec::with_capacity(n);
+    let mut squared = Vec::with_capacity(n);
+    let mut coefficients = Matrix::zeros(n, n);
+    let mut residual = vec![Rational::ZERO; n];
+    let mut length = Rational::ZERO;
+    for j in 0..n {
+        run.check()?;
+        if length.is_zero() {
+            (residual, length) = complement(n, &basis, &squared, run)?;
+        } else {
+            coefficients.set(j, j - 1, Rational::ONE);
+        }
+        let mut next = vec![Rational::ZERO; n];
+        for (i, sum) in next.iter_mut().enumerate() {
+            for (k, value) in residual.iter().enumerate() {
+                if !value.is_zero() && !a.get(i, k).is_zero() {
+                    *sum = sum.add(&a.get(i, k).multiply(value, run)?, run)?;
+                }
+            }
+        }
+        basis.push(residual);
+        squared.push(length);
+        for (i, (column, norm)) in basis.iter().zip(&squared).enumerate() {
+            let c = projection(&next, column, norm, run)?;
+            remove(&mut next, column, &c, run)?;
+            coefficients.set(i, j, c);
+        }
+        length = norm_squared(&next, run)?;
+        residual = next;
+    }
+    let mut b = Matrix::zeros(n, n);
+    for (j, column) in basis.into_iter().enumerate() {
+        for (i, value) in column.into_iter().enumerate() {
+            b.set(i, j, value);
+        }
+    }
+    Ok(Qr { basis: b, norms_squared: squared, coefficients, p: None })
+}
