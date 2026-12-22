@@ -26,8 +26,8 @@ pub(super) fn construct(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Err
     let ctx = c.ctx();
     let args = c.arguments();
     let int = |n| ctx.integer(Integer::from_i64(n));
-    match args {
-        &[s] => {
+    match *args {
+        [s] => {
             let NodeView::Integer(n) = ctx.view(s)? else {
                 return Ok(RuleOutcome::Keep);
             };
@@ -78,7 +78,7 @@ pub(super) fn construct(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Err
             }
             Ok(RuleOutcome::Keep)
         }
-        &[s, a] => {
+        [s, a] => {
             if matches!(ctx.view(a)?, NodeView::Integer(n) if *n == Integer::ONE) {
                 return Ok(RuleOutcome::Replace(ctx.construct(c.function(), &[s])?));
             }
