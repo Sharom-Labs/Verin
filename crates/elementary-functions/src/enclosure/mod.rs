@@ -21,6 +21,7 @@ mod jacobi;
 mod lambert;
 mod lerch;
 
+mod dilogarithm;
 mod exponential;
 mod fast_atan;
 mod fast_constants;
