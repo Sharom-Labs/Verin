@@ -159,6 +159,10 @@ impl Walk<'_, '_> {
                     Named::GammaFunction | Named::Polygamma | Named::LogGamma => {
                         self.complete_gamma(named, &arguments)
                     }
+                    Named::ZetaFunction if arguments.len() == 1 => {
+                        let offset = self.ctx.integer(Integer::from_i64(-1))?;
+                        self.nonzero(self.ctx.add(u, offset)?)
+                    }
                     Named::GeneralizedExponentialIntegral
                     | Named::GammaLower
                     | Named::GammaUpper

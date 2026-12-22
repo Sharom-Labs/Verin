@@ -125,3 +125,10 @@ def test_zeta_tends_to_one_along_the_positive_real_ray():
 
     x = Symbol("riemann_zeta_limit_x")
     assert special.zeta_function(2 * x + 1).limit(x, to=infinity) == exact("1")
+
+
+def test_zeta_regular_finite_limit_is_its_value():
+    from verin import pi
+
+    x = Symbol("riemann_zeta_regular_limit")
+    assert special.zeta_function(x).limit(x, to=pi) == special.zeta_function(pi)
