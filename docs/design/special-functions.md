@@ -212,6 +212,15 @@ logarithms for `log_gamma`; for `gamma_function`, exponentiate first and
 shift back by dividing by the product of the intervening arguments, so
 negative real nonintegers are handled without crossing a logarithmic cut.
 
+`polygamma(x, order=n)` requires a nonnegative integer order (zero is
+digamma). It is meromorphic, with poles at the nonpositive integers and
+no logarithmic cut. The argument derivative raises the order by one;
+a varying order is not differentiated. Its enclosure differentiates the
+Euler–Maclaurin expansion and its integral remainder in the shifted
+right half-plane, then uses the differentiated recurrence to shift back.
+The numeric evaluator currently caps the order at 64 and fails closed
+when it cannot enclose the requested result.
+
 ## Zeta and polylogarithm: principal branches
 
 `zeta_function(s)` is the meromorphic continuation of the Riemann zeta

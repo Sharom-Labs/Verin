@@ -43,6 +43,15 @@ const INCOMPLETE_GAMMA: &[Parameter] = &[
     ),
 ];
 
+const POLYGAMMA: &[Parameter] = &[
+    Parameter::required("x", Type::Expression, "A real or complex scalar argument."),
+    Parameter::required_keyword(
+        "order",
+        Type::Expression,
+        "A nonnegative integer; zero is digamma.",
+    ),
+];
+
 const POLYLOG: &[Parameter] = &[
     SCALAR[0],
     Parameter::required_keyword("order", Type::Expression, "The order of the polylogarithm."),
@@ -183,6 +192,11 @@ pub const OPERATIONS: &[Operation] = &[
         "elliptic_integral_second_kind",
         ELLIPTIC,
         "The complete or incomplete elliptic integral of the second kind.",
+    ),
+    parameterized(
+        "polygamma",
+        POLYGAMMA,
+        "The order-n derivative of digamma, defined off the nonpositive integers.",
     ),
     parameterized(
         "polylog",

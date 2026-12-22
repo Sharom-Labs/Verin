@@ -57,7 +57,7 @@ use std::sync::Mutex;
 use verin_arithmetic::{Ball, Dyadic, Integer};
 use verin_kernel::{Ctx, Error, ErrorKind, Value};
 
-pub(crate) use complete_gamma::{gamma_function, log_gamma};
+pub(crate) use complete_gamma::{gamma_function, log_gamma, polygamma};
 use complex::Complex;
 pub(crate) use elliptic::{
     elliptic_integral_first_kind, elliptic_integral_second_kind, elliptic_integral_third_kind,

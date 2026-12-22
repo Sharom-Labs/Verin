@@ -214,6 +214,19 @@ fn elliptic_integral_second_kind_reaches_the_public_rust_api() {
 
 #[test]
 #[rustfmt::skip]
+fn polygamma_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.polygamma(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn polylog_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.polylog(

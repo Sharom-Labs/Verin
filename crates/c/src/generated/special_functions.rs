@@ -161,6 +161,14 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
     OperationInfo {
+        name: c"polygamma",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"order", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"polylog",
         parameters: &[
             ParameterInfo { name: c"z", kind: c"expression", default: None },
@@ -1409,6 +1417,71 @@ pub unsafe extern "C" fn verin_elliptic_integral_second_kind(
         calls::expression(ctx, result, |ctx| {
             let options = elliptic_integral_second_kind_options(ctx, options)?;
             ctx.elliptic_integral_second_kind(options)
+        })
+    }
+}
+
+/// Options for `polygamma`. Start from `verin_polygamma_options_init`.
+#[repr(C)]
+pub struct verin_polygamma_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_polygamma_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_polygamma_options_init(options: *mut verin_polygamma_options) {
+    let defaults = verin_polygamma_options {
+        size: size_of::<verin_polygamma_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_polygamma_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_polygamma_options` of at least its `size` bytes.
+unsafe fn polygamma_options(ctx: &Ctx<'_>, options: *const verin_polygamma_options) -> Result<PolygammaOptions, Error> {
+    let mut chosen = PolygammaOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_polygamma_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The order-n derivative of digamma, defined off the nonpositive integers.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_polygamma(
+    ctx: *const Context,
+    x: u64,
+    order: u64,
+    options: *const verin_polygamma_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let order = Expr::from_bits(order);
+            let options = polygamma_options(ctx, options)?;
+            ctx.polygamma(x, order, options)
         })
     }
 }

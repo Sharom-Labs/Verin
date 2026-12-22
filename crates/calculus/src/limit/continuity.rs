@@ -167,6 +167,9 @@ impl Walk<'_, '_> {
                     | Named::EllipticFirst
                     | Named::EllipticSecond
                     | Named::EllipticThird
+                    | Named::GammaFunction
+                    | Named::LogGamma
+                    | Named::Polygamma
                     | Named::Polylog
                     | Named::ZetaFunction => Ok(false),
                 }

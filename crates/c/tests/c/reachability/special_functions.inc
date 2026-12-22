@@ -37,6 +37,8 @@ CHECK_C_SYMBOL(verin_elliptic_integral_third_kind);
 CHECK_C_SYMBOL(verin_elliptic_integral_third_kind_options_init);
 CHECK_C_SYMBOL(verin_elliptic_integral_second_kind);
 CHECK_C_SYMBOL(verin_elliptic_integral_second_kind_options_init);
+CHECK_C_SYMBOL(verin_polygamma);
+CHECK_C_SYMBOL(verin_polygamma_options_init);
 CHECK_C_SYMBOL(verin_polylog);
 CHECK_C_SYMBOL(verin_polylog_options_init);
 CHECK_C_SYMBOL(verin_zeta_function);
@@ -125,6 +127,10 @@ CHECK_C_SYMBOL(verin_zeta_function_options_init);
     options.parameter = parse(ctx, "1/4");
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_elliptic_integral_second_kind(ctx, &options, &result), "verin_elliptic_integral_second_kind");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_polygamma(ctx, parse(ctx, "1/2"), parse(ctx, "1/2"), NULL, &result), "verin_polygamma");
 }
 {
     verin_expression result = VERIN_NO_EXPRESSION;

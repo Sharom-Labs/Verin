@@ -13,6 +13,7 @@
 //! [`definedness`]).
 
 mod applied;
+mod complete_gamma;
 mod complex_parts;
 mod cuts;
 mod definedness;

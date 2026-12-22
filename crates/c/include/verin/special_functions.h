@@ -287,6 +287,21 @@ void verin_elliptic_integral_second_kind_options_init(verin_elliptic_integral_se
 verin_status verin_elliptic_integral_second_kind(verin_context* ctx, const verin_elliptic_integral_second_kind_options* options, verin_expression* result);
 
 /*
+ * polygamma: The order-n derivative of digamma, defined off the nonpositive integers.
+ *   x (expression): A real or complex scalar argument.
+ *   order (expression): A nonnegative integer; zero is digamma.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_polygamma_options {
+    size_t size; /* sizeof(verin_polygamma_options), set by verin_polygamma_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_polygamma_options;
+void verin_polygamma_options_init(verin_polygamma_options* options);
+verin_status verin_polygamma(verin_context* ctx, verin_expression x, verin_expression order, const verin_polygamma_options* options, verin_expression* result);
+
+/*
  * polylog: The polylogarithm of the required order, on the principal branch.
  *   z (expression): A real or complex scalar.
  *   order (expression): The order of the polylogarithm.

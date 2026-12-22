@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Value};
 use crate::{CallBudget, OperationCache, TypedCall, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polylog", "zeta_function"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "polylog", "zeta_function"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
@@ -33,6 +33,7 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "elliptic_integral_first_kind", parameters: &[crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "elliptic_integral_third_kind", parameters: &[crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "elliptic_integral_second_kind", parameters: &[crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "polygamma", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "polylog", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "zeta_function", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
@@ -74,6 +75,8 @@ static ELLIPTIC_INTEGRAL_FIRST_KIND: OperationCache = OperationCache::new("ellip
 static ELLIPTIC_INTEGRAL_THIRD_KIND: OperationCache = OperationCache::new("elliptic_integral_third_kind");
 
 static ELLIPTIC_INTEGRAL_SECOND_KIND: OperationCache = OperationCache::new("elliptic_integral_second_kind");
+
+static POLYGAMMA: OperationCache = OperationCache::new("polygamma");
 
 static POLYLOG: OperationCache = OperationCache::new("polylog");
 
@@ -391,6 +394,21 @@ impl Default for EllipticIntegralSecondKindOptions {
     }
 }
 
+/// Options for `polygamma`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PolygammaOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for PolygammaOptions {
+    fn default() -> PolygammaOptions {
+        PolygammaOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
 /// Options for `polylog`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PolylogOptions {
@@ -577,6 +595,15 @@ pub trait SpecialFunctionsOperations {
     /// No certificate: Construction is not a verification claim.
     fn elliptic_integral_second_kind(&self, options: EllipticIntegralSecondKindOptions) -> Result<Expr, Error>;
 
+    /// The order-n derivative of digamma, defined off the nonpositive integers.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    /// - `order`: A nonnegative integer; zero is digamma.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn polygamma(&self, x: Expr, order: Expr, options: PolygammaOptions) -> Result<Expr, Error>;
+
     /// The polylogarithm of the required order, on the principal branch.
     ///
     /// - `z`: A real or complex scalar.
@@ -730,6 +757,15 @@ macro_rules! methods { () => {
             match modulus { Some(value) => Value::Expr(value), None => Value::Nothing },
         ], budget, crate::CallResultKind::Expression)?;
         into_expression("elliptic_integral_second_kind", result)
+    }
+
+    fn polygamma(&self, x: Expr, order: Expr, options: PolygammaOptions) -> Result<Expr, Error> {
+        let PolygammaOptions { budget } = options;
+        let result = self.typed_call(&POLYGAMMA, &[
+            Value::Expr(x),
+            Value::Expr(order),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("polygamma", result)
     }
 
     fn polylog(&self, z: Expr, order: Expr, options: PolylogOptions) -> Result<Expr, Error> {

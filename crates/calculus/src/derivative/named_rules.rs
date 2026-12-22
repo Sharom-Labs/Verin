@@ -50,6 +50,9 @@ impl Differentiator<'_, '_> {
             Named::EllipticFirst | Named::EllipticSecond | Named::EllipticThird => {
                 return self.elliptic(function, arguments);
             }
+            Named::GammaFunction | Named::LogGamma | Named::Polygamma => {
+                return self.complete_gamma(function, arguments);
+            }
             Named::Polylog | Named::ZetaFunction => {
                 return self.zeta_or_polylog(function, arguments);
             }
@@ -173,6 +176,9 @@ impl Differentiator<'_, '_> {
             | Named::EllipticFirst
             | Named::EllipticSecond
             | Named::EllipticThird
+            | Named::GammaFunction
+            | Named::LogGamma
+            | Named::Polygamma
             | Named::Polylog
             | Named::ZetaFunction
             | Named::HyperbolicCosineIntegral => {

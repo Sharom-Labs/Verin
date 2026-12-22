@@ -261,6 +261,20 @@ The complete or incomplete elliptic integral of the second kind.
 | `parameter` | `optional[expression]` | Absent | The parameter m. Supply exactly one of parameter and modulus. |
 | `modulus` | `optional[expression]` | Absent | The modulus k, using parameter k². Supply exactly one of parameter and modulus. |
 
+## `polygamma`
+
+The order-n derivative of digamma, defined off the nonpositive integers.
+
+- Python: `special.polygamma(…)`
+- Rust: `ctx.polygamma(…)`
+- C: `verin_polygamma(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `order` | `expression` | Required | A nonnegative integer; zero is digamma. |
+
 ## `polylog`
 
 The polylogarithm of the required order, on the principal branch.

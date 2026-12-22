@@ -62,6 +62,9 @@ def elliptic_integral_third_kind(phi: _ExactOperand | None = None, *, characteri
 def elliptic_integral_second_kind(phi: _ExactOperand | None = None, *, parameter: _ExactOperand | None = None, modulus: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
 
 
+def polygamma(x: _ExactOperand, *, order: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+
+
 def polylog(z: _ExactOperand, *, order: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
 
 

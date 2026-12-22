@@ -199,6 +199,9 @@ impl Walk<'_> {
             Some(named @ (Named::EllipticFirst | Named::EllipticSecond | Named::EllipticThird)) => {
                 super::elliptic::value_conditions(ctx, named, arguments, found)
             }
+            Some(named @ (Named::GammaFunction | Named::LogGamma | Named::Polygamma)) => {
+                super::complete_gamma::conditions(ctx, named, arguments, found)
+            }
             Some(named @ (Named::Polylog | Named::ZetaFunction)) => {
                 super::zeta_polylog::conditions(ctx, named, arguments, found)
             }

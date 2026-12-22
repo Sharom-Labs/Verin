@@ -24,6 +24,7 @@ import verin as v
     ("verin.special", "elliptic_integral_first_kind", "call"),
     ("verin.special", "elliptic_integral_third_kind", "call"),
     ("verin.special", "elliptic_integral_second_kind", "call"),
+    ("verin.special", "polygamma", "call"),
     ("verin.special", "polylog", "call"),
     ("verin.special", "zeta_function", "call"),
 ])
@@ -105,6 +106,10 @@ def test_call_elliptic_integral_third_kind():
 
 def test_call_elliptic_integral_second_kind():
     v.special.elliptic_integral_second_kind(parameter=v.Expression.parse("1/4"))
+
+
+def test_call_polygamma():
+    v.special.polygamma(v.Expression.parse("1/2"), order=v.Expression.parse("1/2"))
 
 
 def test_call_polylog():

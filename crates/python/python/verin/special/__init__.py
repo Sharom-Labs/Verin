@@ -216,6 +216,17 @@ def elliptic_integral_second_kind(phi: _ExactOperand | None = None, *, parameter
     return _verin.call("elliptic_integral_second_kind", phi, parameter, modulus, budget=budget)
 
 
+def polygamma(x: _ExactOperand, *, order: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The order-n derivative of digamma, defined off the nonpositive integers.
+
+    Args:
+        x: A real or complex scalar argument.
+        order: A nonnegative integer; zero is digamma.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("polygamma", x, order, budget=budget)
+
+
 def polylog(z: _ExactOperand, *, order: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
     """The polylogarithm of the required order, on the principal branch.
 
@@ -237,4 +248,4 @@ def zeta_function(s: _ExactOperand, *, a: _ExactOperand | None = None, budget: t
     """
     return _verin.call("zeta_function", s, a, budget=budget)
 
-__all__ = ["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polylog", "zeta_function"]
+__all__ = ["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "polylog", "zeta_function"]
