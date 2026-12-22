@@ -43,29 +43,29 @@ pub(super) fn solve(
             }
             continue;
         };
-        if let Some(rows) = candidate.take() {
-            if matches_image(&rows, &image, &reduced) {
-                if rows.len() == 1 {
-                    return Ok(Some(rows));
-                }
-                if certify::weighted(&rows, columns, staircase, source, run)? {
-                    let certificate = certificate.as_ref().expect("initialized");
-                    let bound = certificate
-                        .iter()
-                        .flatten()
-                        .map(Integer::bit_length)
-                        .max()
-                        .unwrap_or(0);
-                    // Clear denominators in the last-variable multiplication
-                    // matrix and the other variables' normal forms. Only primes
-                    // where these rational maps specialize can certify lifts.
-                    let denominators = columns[n + 1..]
-                        .iter()
-                        .try_fold(operator_denominator.clone(), |d, col| {
-                            lcm(&d, &col.denominator, run)
-                        })?;
-                    return derivative::undo_weighting(&rows, &denominators, bound, n, run);
-                }
+        if let Some(rows) = candidate.take()
+            && matches_image(&rows, &image, &reduced)
+        {
+            if rows.len() == 1 {
+                return Ok(Some(rows));
+            }
+            if certify::weighted(&rows, columns, staircase, source, run)? {
+                let certificate = certificate.as_ref().expect("initialized");
+                let bound = certificate
+                    .iter()
+                    .flatten()
+                    .map(Integer::bit_length)
+                    .max()
+                    .unwrap_or(0);
+                // Clear denominators in the last-variable multiplication
+                // matrix and the other variables' normal forms. Only primes
+                // where these rational maps specialize can certify lifts.
+                let denominators = columns[n + 1..]
+                    .iter()
+                    .try_fold(operator_denominator.clone(), |d, col| {
+                        lcm(&d, &col.denominator, run)
+                    })?;
+                return derivative::undo_weighting(&rows, &denominators, bound, n, run);
             }
         }
         accumulate(lifted.iter_mut().zip(image), &mut combined, field, run)?;
