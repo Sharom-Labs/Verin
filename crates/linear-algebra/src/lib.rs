@@ -64,6 +64,7 @@ pub const OPERATIONS: &[&str] = &[
     "vector.components",
     "point.coordinates",
     "vector.dimension",
+    "vector.component",
     "vector.dot",
     "vector.cross",
     "vector.norm",

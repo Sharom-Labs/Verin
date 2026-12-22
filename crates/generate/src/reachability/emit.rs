@@ -57,7 +57,7 @@ impl Call<'_> {
         let mut parameters = op.required();
         if matches!(
             path.style,
-            CallStyle::Method | CallStyle::Callable | CallStyle::Property
+            CallStyle::Method | CallStyle::Callable | CallStyle::Property | CallStyle::Index
         ) {
             receiver = Some(args.remove(0));
             parameters.next();
@@ -82,6 +82,7 @@ impl Call<'_> {
             (CallStyle::ClassConstant { .. }, _) => format!("v.{}.{member}", path.owner),
             (CallStyle::Property, Some(r)) => format!("{r}.{member}"),
             (CallStyle::Callable, Some(r)) => format!("{r}({args})"),
+            (CallStyle::Index, Some(r)) => format!("{r}[{args}]"),
             (CallStyle::Method, Some(r)) if op.name.ends_with(".report") => {
                 let base = op.name.split('.').next().unwrap();
                 format!("{r}.{base}.report({args})")

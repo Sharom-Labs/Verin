@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_integer, into_list, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "frame.world", "vector", "point", "vector.components", "point.coordinates", "vector.dimension", "vector.dot", "vector.cross", "vector.norm"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "frame.world", "vector", "point", "vector.components", "point.coordinates", "vector.dimension", "vector.component", "vector.dot", "vector.cross", "vector.norm"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent"];
@@ -46,6 +46,7 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "vector.components", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "point.coordinates", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "vector.dimension", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "vector.component", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "vector.dot", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "vector.cross", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "vector.norm", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -114,6 +115,8 @@ static VECTOR_COMPONENTS: OperationCache = OperationCache::new("vector.component
 static POINT_COORDINATES: OperationCache = OperationCache::new("point.coordinates");
 
 static VECTOR_DIMENSION: OperationCache = OperationCache::new("vector.dimension");
+
+static VECTOR_COMPONENT: OperationCache = OperationCache::new("vector.component");
 
 static VECTOR_DOT: OperationCache = OperationCache::new("vector.dot");
 
@@ -616,6 +619,21 @@ impl Default for VectorDimensionOptions {
     }
 }
 
+/// Options for `vector.component`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VectorComponentOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for VectorComponentOptions {
+    fn default() -> VectorComponentOptions {
+        VectorComponentOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
 /// Options for `vector.dot`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct VectorDotOptions {
@@ -945,6 +963,15 @@ pub trait LinearAlgebraOperations {
     /// No certificate: The result is built directly from the input components.
     fn vector_dimension(&self, vector: Expr, options: VectorDimensionOptions) -> Result<Integer, Error>;
 
+    /// Returns a single component in the standard frame.
+    ///
+    /// - `vector`: A vector.
+    /// - `index`: A zero-based index in Frame.world.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn vector_component(&self, vector: Expr, index: &Integer, options: VectorComponentOptions) -> Result<Expr, Error>;
+
     /// Returns the bilinear dot product, without conjugation.
     ///
     /// - `vector`: A vector.
@@ -1199,6 +1226,15 @@ macro_rules! methods { () => {
         let VectorDimensionOptions { budget } = options;
         let result = self.typed_call(&VECTOR_DIMENSION, &[Value::Expr(vector)], budget, crate::CallResultKind::Other)?;
         into_integer("vector.dimension", result)
+    }
+
+    fn vector_component(&self, vector: Expr, index: &Integer, options: VectorComponentOptions) -> Result<Expr, Error> {
+        let VectorComponentOptions { budget } = options;
+        let result = self.typed_call(&VECTOR_COMPONENT, &[
+            Value::Expr(vector),
+            Value::Integer(index.clone()),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("vector.component", result)
     }
 
     fn vector_dot(&self, vector: Expr, other: Expr, options: VectorDotOptions) -> Result<Expr, Error> {

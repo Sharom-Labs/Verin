@@ -8,7 +8,7 @@ use verin_kernel::{
 };
 
 use crate::matrix::split_guards;
-use crate::operations::{expression, invalid};
+use crate::operations::{expression, invalid, size};
 
 const VECTOR: &str = "Vector";
 const POINT: &str = "Point";
@@ -41,6 +41,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         let (entries, _) = entries(ctx, value, VECTOR)?;
         Ok(Value::Integer(Integer::from_u64(entries.len() as u64)))
     })?;
+    builder.operation("vector.component", component)?;
     builder.operation("vector.dot", |ctx, args| products(ctx, args, false))?;
     builder.operation("vector.cross", |ctx, args| products(ctx, args, true))?;
     builder.operation("vector.norm", norm)?;
@@ -137,6 +138,18 @@ fn components(ctx: &Ctx<'_>, args: &[Value], name: &str) -> Result<Value, Error>
             .map(|&e| ctx.guarded(e, &guards).map(Value::Expr))
             .collect::<Result<_, _>>()?,
     ))
+}
+
+fn component(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    let (values, guards) = entries(ctx, expression("component", args, 0)?, VECTOR)?;
+    let index = size(args, 1, "index")?;
+    let value = *values.get(index).ok_or_else(|| {
+        invalid(
+            "index",
+            "use a zero-based index below the vector's dimension",
+        )
+    })?;
+    Ok(Value::Expr(ctx.guarded(value, &guards)?))
 }
 
 fn matching(a: &[Expr], b: &[Expr]) -> Result<(), Error> {

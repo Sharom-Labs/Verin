@@ -330,6 +330,14 @@ class LinearAlgebraVectorMethods:
         """The number of components of the vector."""
         return _verin.call("vector.dimension", self)
 
+    def __getitem__(self, index: int, /) -> Expression:
+        """Returns a single component in the standard frame.
+
+        Args:
+            index: A zero-based index in Frame.world.
+        """
+        return _verin.call("vector.component", self, index)
+
     def dot(self, other: Vector, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Returns the bilinear dot product, without conjugation.
 

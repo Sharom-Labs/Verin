@@ -98,7 +98,7 @@ def _mix_in(target: type, mixins: tuple[type, ...]) -> None:
             if name == "__new__":
                 setattr(target, name, staticmethod(value))
                 continue
-            if name.startswith("__") or hasattr(target, name):
+            if (name.startswith("__") and name != "__getitem__") or hasattr(target, name):
                 continue
             setattr(target, name, value)
 

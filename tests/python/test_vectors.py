@@ -11,6 +11,12 @@ def test_standard_frame_components_survive_substitution():
     assert isinstance(Frame.world, Frame)
     assert u.dimension == 3
     assert u.components(Frame.world) == [x, Integer(2), Integer(3)]
+    assert u[0] == x
+    assert u[2] == Integer(3)
+    with pytest.raises(InvalidArgument):
+        u[-1]
+    with pytest.raises(InvalidArgument):
+        u[3]
     assert u.substitute({x: 7}) == Vector(7, 2, 3)
     assert Point(x, 2, frame=Frame.world).coordinates() == [x, Integer(2)]
 
@@ -48,6 +54,7 @@ def test_extracting_a_component_or_a_product_keeps_definedness():
     u = Vector(x / x, 0)
     guard = x.not_equal_to(0)
     assert u.components() == [Integer(1).assume(guard), Integer(0).assume(guard)]
+    assert u[1] == Integer(0).assume(guard)
     assert u.dot(Vector(0, 1)) == Integer(0).assume(guard)
     assert u.norm() == Integer(1).assume(guard)
     assert Vector(1, 2).norm(p=infinity.assume(guard)) == Integer(2).assume(guard)

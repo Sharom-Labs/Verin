@@ -309,7 +309,7 @@ pub(crate) fn on(operation: &Operation) -> Option<&'static str> {
         _ => {}
     }
     match operation.style {
-        CallStyle::Method | CallStyle::Property | CallStyle::Callable => {
+        CallStyle::Method | CallStyle::Property | CallStyle::Callable | CallStyle::Index => {
             Some(class_name(operation.parameters[0].kind))
         }
         CallStyle::Static { on }
@@ -349,7 +349,7 @@ fn class_name(kind: Type) -> &'static str {
 // A Python property has no argument slot. Its operation still uses the
 // shared dispatch and inherits the scope limits.
 fn budget_keyword(operation: &Operation) -> bool {
-    operation.style != CallStyle::Property
+    !matches!(operation.style, CallStyle::Property | CallStyle::Index)
         && !matches!(operation.style, CallStyle::ClassConstant { .. })
         && operation.has_call_budget()
 }
@@ -621,6 +621,9 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
             parameter.name.to_owned()
         });
     }
+    if operation.style == CallStyle::Index {
+        parameters.push("/".to_owned());
+    }
     if budget_keyword(operation) {
         if !keyword_marker {
             parameters.push("*".to_owned());
@@ -638,6 +641,8 @@ pub(crate) fn member(operation: &Operation) -> String {
         "__new__".to_owned()
     } else if operation.style == CallStyle::Callable {
         "__call__".to_owned()
+    } else if operation.style == CallStyle::Index {
+        "__getitem__".to_owned()
     } else if matches!(on(operation), Some("Vector" | "Point")) {
         identifier(operation).split_once('_').unwrap().1.to_owned()
     } else if operation.name == "function.from_table" {

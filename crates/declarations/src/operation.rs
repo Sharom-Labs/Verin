@@ -169,6 +169,8 @@ pub enum CallStyle {
     Property,
     /// Applications of the receiver with `receiver(argument)`.
     Callable,
+    /// A zero-based subscript on an expression: `value[index]`.
+    Index,
     /// A static method on a class, for operations with no Verin value to
     /// call a method on: `Expression.parse(text)`.
     Static { on: Type },

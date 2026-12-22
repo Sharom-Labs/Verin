@@ -394,6 +394,19 @@ fn vector_dimension_reaches_the_public_rust_api() {
 
 #[test]
 #[rustfmt::skip]
+fn vector_component_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.vector_component(
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            &Integer::from_i64(1),
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn vector_dot_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.vector_dot(

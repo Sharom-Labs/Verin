@@ -52,6 +52,7 @@ pub(crate) fn python_path(operation: &Operation) -> PythonPath {
             }
             CallStyle::Constructor { .. } => (owner, member, format!("{owner}(…)")),
             CallStyle::Callable => (owner, member, "value(…)".into()),
+            CallStyle::Index => (owner, member, "value[index]".into()),
             CallStyle::Property => {
                 let prefix = if owner == "Expression" {
                     "expression"

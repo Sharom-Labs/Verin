@@ -37,6 +37,7 @@ import verin as v
     ("Vector", "components", "call"),
     ("Point", "coordinates", "call"),
     ("Vector", "dimension", "property"),
+    ("Vector", "__getitem__", "call"),
     ("Vector", "dot", "call"),
     ("Vector", "cross", "call"),
     ("Vector", "norm", "call"),
@@ -171,6 +172,10 @@ def test_call_point_coordinates():
 
 def test_call_vector_dimension():
     v.Expression.parse("Vector(1, 2, 3)").dimension
+
+
+def test_call_vector_component():
+    v.Expression.parse("Vector(1, 2, 3)")[1]
 
 
 def test_call_vector_dot():

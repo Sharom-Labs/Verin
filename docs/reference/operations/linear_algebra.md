@@ -473,6 +473,20 @@ The number of components of the vector.
 | --- | --- | --- | --- |
 | `vector` | `expression` | Required | A vector. |
 
+## `vector.component`
+
+Returns a single component in the standard frame.
+
+- Python: `value[index]`
+- Rust: `ctx.vector_component(…)`
+- C: `verin_vector_component(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `vector` | `expression` | Required | A vector. |
+| `index` | `integer` | Required | A zero-based index in Frame.world. |
+
 ## `vector.dot`
 
 Returns the bilinear dot product, without conjugation.

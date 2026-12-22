@@ -91,6 +91,16 @@ pub(crate) const OPERATIONS: &[Operation] = &[
         "The number of components of the vector.",
     ),
     operation(
+        "vector.component",
+        CallStyle::Index,
+        &[
+            VECTOR,
+            Parameter::required("index", Type::Integer, "A zero-based index in Frame.world."),
+        ],
+        Type::Expression,
+        "Returns a single component in the standard frame.",
+    ),
+    operation(
         "vector.dot",
         CallStyle::Method,
         &[VECTOR, OTHER],

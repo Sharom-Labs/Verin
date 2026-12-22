@@ -73,6 +73,8 @@ CHECK_C_SYMBOL(verin_point_coordinates);
 CHECK_C_SYMBOL(verin_point_coordinates_options_init);
 CHECK_C_SYMBOL(verin_vector_dimension);
 CHECK_C_SYMBOL(verin_vector_dimension_options_init);
+CHECK_C_SYMBOL(verin_vector_component);
+CHECK_C_SYMBOL(verin_vector_component_options_init);
 CHECK_C_SYMBOL(verin_vector_dot);
 CHECK_C_SYMBOL(verin_vector_dot_options_init);
 CHECK_C_SYMBOL(verin_vector_cross);
@@ -253,6 +255,10 @@ CHECK_C_SYMBOL(verin_vector_norm_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_vector_dimension(ctx, parse(ctx, "Vector(1, 2, 3)"), NULL, &result), "verin_vector_dimension");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_vector_component(ctx, parse(ctx, "Vector(1, 2, 3)"), 1, NULL, &result), "verin_vector_component");
 }
 {
     verin_expression result = VERIN_NO_EXPRESSION;

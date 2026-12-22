@@ -10,8 +10,8 @@ vector or a point. Operations that need no choice of basis are methods.
   it, and accept the explicit `frame=Frame.world` spelling.
 - `u.components()` and `p.coordinates()` read the standard-frame
   components; the optional explicit frame is the same root in this slice.
-  `u.dimension` gives the dimension. The component-indexing extension
-  uses the approved zero-based `u[i]` spelling.
+  `u.dimension` gives the dimension; `u[i]` reads a single component
+  using a zero-based index in the standard frame.
 - `u.dot(v)` is bilinear, without conjugation. `u.cross(v)` is the
   right-handed 3D cross product and raises in other dimensions.
   `u.norm()` is Euclidean, using absolute values squared for complex

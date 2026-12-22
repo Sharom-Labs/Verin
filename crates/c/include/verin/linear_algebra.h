@@ -489,6 +489,21 @@ void verin_vector_dimension_options_init(verin_vector_dimension_options* options
 verin_status verin_vector_dimension(verin_context* ctx, verin_expression vector, const verin_vector_dimension_options* options, verin_expression* result);
 
 /*
+ * vector.component: Returns a single component in the standard frame.
+ *   vector (expression): A vector.
+ *   index (integer): A zero-based index in Frame.world.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_vector_component_options {
+    size_t size; /* sizeof(verin_vector_component_options), set by verin_vector_component_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_vector_component_options;
+void verin_vector_component_options_init(verin_vector_component_options* options);
+verin_status verin_vector_component(verin_context* ctx, verin_expression vector, int64_t index, const verin_vector_component_options* options, verin_expression* result);
+
+/*
  * vector.dot: Returns the bilinear dot product, without conjugation.
  *   vector (expression): A vector.
  *   other (expression): The second vector.
