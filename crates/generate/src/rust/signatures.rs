@@ -5,7 +5,34 @@
 
 use std::fmt::Write as _;
 
-use verin_declarations::{Operation, Type};
+use verin_declarations::{Area, Operation, Type};
+
+pub(super) fn index(areas: &[(Area, Vec<&Operation>)]) -> String {
+    let mut rows: Vec<_> = areas
+        .iter()
+        .flat_map(|(area, operations)| {
+            operations
+                .iter()
+                .enumerate()
+                .map(|(local, operation)| (operation.name, area.module_name(), local))
+        })
+        .enumerate()
+        .collect();
+    rows.sort_unstable_by_key(|(_, (name, _, _))| *name);
+    let mut out = String::from(
+        "\n/// Signature and declaration ordinal, sorted by exact operation name.\n\
+         pub(crate) static SIGNATURES_BY_NAME: &[(&crate::OperationSignature, usize)] = &[\n",
+    );
+    for (ordinal, (_, area, local)) in rows {
+        writeln!(
+            out,
+            "    (&{area}::OPERATION_SIGNATURES[{local}], {ordinal}),"
+        )
+        .unwrap();
+    }
+    out.push_str("];\n");
+    out
+}
 
 pub(super) fn table(operations: &[&Operation]) -> String {
     let mut out = String::from(
@@ -55,6 +82,9 @@ fn parameter_type(kind: Type) -> String {
     match kind {
         Type::Expression
         | Type::Matrix
+        | Type::Vector
+        | Type::Point
+        | Type::Frame
         | Type::Solution
         | Type::SetExpression
         | Type::Interval

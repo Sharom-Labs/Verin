@@ -619,3 +619,280 @@ fn jordan_j_reaches_the_public_rust_api() {
         Ok(())
     });
 }
+
+#[test]
+#[rustfmt::skip]
+fn frame_world_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.frame_world(Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn vector_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.vector(
+            &[ctx.parse("1", Default::default())?, ctx.parse("2", Default::default())?, ctx.parse("3", Default::default())?],
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn point_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.point(
+            &[ctx.parse("1", Default::default())?, ctx.parse("2", Default::default())?, ctx.parse("3", Default::default())?],
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn vector_components_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.vector_components(
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn point_coordinates_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.point_coordinates(
+            ctx.parse("Point(1, 2, 3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn vector_dimension_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.vector_dimension(
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn vector_component_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.vector_component(
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            &Integer::from_i64(1),
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn vector_dot_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.vector_dot(
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn vector_cross_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.vector_cross(
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn vector_norm_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.vector_norm(
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn vector_inner_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.vector_inner(
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn vector_outer_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.vector_outer(
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn vector_normalize_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.vector_normalize(
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn vector_filled_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.vector_filled(
+            ctx.parse("1/2", Default::default())?,
+            &Integer::from_i64(1),
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn vector_angle_to_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.vector_angle_to(
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn point_angle_to_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.point_angle_to(
+            ctx.parse("Point(1, 2, 3)", Default::default())?,
+            ctx.parse("Point(1, 2, 3)", Default::default())?,
+            PointAngleToOptions { at: Some(ctx.parse("Point(0, 0, 0)", Default::default())?), ..Default::default() },
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn point_distance_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.point_distance(
+            ctx.parse("Point(1, 2, 3)", Default::default())?,
+            ctx.parse("Point(1, 2, 3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn point_midpoint_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.point_midpoint(
+            ctx.parse("Point(1, 2, 3)", Default::default())?,
+            ctx.parse("Point(1, 2, 3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn point_lerp_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.point_lerp(
+            ctx.parse("Point(1, 2, 3)", Default::default())?,
+            ctx.parse("Point(1, 2, 3)", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn vector_lerp_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.vector_lerp(
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn point_apply_each_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.point_apply_each(
+            ctx.parse("Point(1, 2, 3)", Default::default())?,
+            ctx.parse("(#1 ↦ #1)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn vector_apply_each_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.vector_apply_each(
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            ctx.parse("(#1 ↦ #1)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}

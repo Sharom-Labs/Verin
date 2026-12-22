@@ -93,7 +93,7 @@ fn files_are_split_by_area() {
 }
 
 #[test]
-fn adding_an_operation_rewrites_only_its_own_area() {
+fn adding_an_operation_preserves_unrelated_area_files() {
     let _test = verin_test_support::start();
     // One edited and one untouched area suffice to exercise isolation.
     let [simplify, printing] = declared(["simplify", "to_text"]);
@@ -112,6 +112,7 @@ fn adding_an_operation_rewrites_only_its_own_area() {
     assert_eq!(
         changed,
         BTreeSet::from([
+            "crates/api/src/generated/mod.rs", // Shared signature index.
             "crates/api/src/generated/simplification.rs",
             "crates/c/include/verin/simplification.h",
             "crates/c/src/generated/simplification.rs",

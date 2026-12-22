@@ -4,6 +4,32 @@
 
 [All areas](index.md) · Implemented by `verin-sets`.
 
+## `euclidean_space`
+
+Constructs the domain of real points in the given dimension.
+
+- Python: `EuclideanSpace(…)`
+- Rust: `ctx.euclidean_space(…)`
+- C: `verin_euclidean_space(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `dimension` | `expression` | Required | The nonnegative integer dimension. |
+
+## `unit_vectors`
+
+Constructs the domain of real vectors with Euclidean length one.
+
+- Python: `UnitVectors(…)`
+- Rust: `ctx.unit_vectors(…)`
+- C: `verin_unit_vectors(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `dimension` | `expression` | Required | The nonnegative integer dimension. |
+
 ## `interval`
 
 Constructs a real interval, closed by default.

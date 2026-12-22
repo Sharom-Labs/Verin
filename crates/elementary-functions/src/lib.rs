@@ -102,6 +102,9 @@ pub const EXPONENTIAL_BASE: &str = "exponential_base";
 pub use constants::is_imaginary_unit;
 pub use notation::OPERATIONS;
 
+#[doc(hidden)]
+pub const STATIC_NOTATIONS: &[verin_kernel::StaticNotations] = &[notation::SPECIAL];
+
 fn construct_notation(
     ctx: &Ctx<'_>,
     name: &str,

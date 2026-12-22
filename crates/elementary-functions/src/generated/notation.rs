@@ -88,4 +88,4 @@ static SPECIAL_ROWS: [StaticNotation; 53] = [
     StaticNotation::new("spherical_harmonic", 4, |ctx, args| super::construct_notation(ctx, "spherical_harmonic", 4, args), super::special_metadata::metadata),
     StaticNotation::new("zeta_function", 2, super::zeta_notation::operation, super::special_metadata::metadata).with_variable_arity(),
 ];
-const SPECIAL: StaticNotations = StaticNotations::new(&SPECIAL_ROWS);
+pub(crate) const SPECIAL: StaticNotations = StaticNotations::new(&SPECIAL_ROWS);

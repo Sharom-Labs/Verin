@@ -322,6 +322,24 @@ impl<'w> Printer<'_, 'w> {
         let descriptor = crate::latex::name::descriptor(self.ctx, function)?;
         if descriptor.decorations.is_empty() {
             match (descriptor.name.as_str(), args) {
+                ("vector_component", [value, index]) => {
+                    if let NodeView::Integer(n) = self.ctx.view(*index)?
+                        && !n.is_negative()
+                    {
+                        let text: String = n
+                            .to_decimal()
+                            .bytes()
+                            .map(|digit| crate::names::subscript_digit(digit - b'0'))
+                            .collect();
+                        if matches!(self.alphabet, Alphabet::Unicode) {
+                            return Ok(L::line([
+                                self.expression(*value, level::ATOM)?,
+                                self.alphabet.text(&text),
+                            ]));
+                        }
+                    }
+                    return self.one_line(e);
+                }
                 ("arctan_xy", [x, y]) => {
                     return Ok(L::line([
                         self.alphabet.text("arctan"),
