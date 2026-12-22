@@ -48,6 +48,14 @@ def test_singular_matrices_raise():
         Matrix([[1, 2], [2, 4]]).inverse()
 
 
+@pytest.mark.parametrize("exponent", [None, -1, -2])
+def test_inverse_rejects_singularity_proved_by_the_matrix_condition(exponent):
+    x = Symbol("inverse_x")
+    matrix = Matrix([[x, 0], [0, 1]]).assume(x.equal_to(0))
+    with pytest.raises(SingularMatrixError):
+        (matrix.inverse() if exponent is None else matrix ** exponent).evaluate()
+
+
 def test_invertibility_respects_conditions_on_the_matrix():
     x = Symbol("invertibility_x")
     a = Matrix([[x, 0], [0, 1]])
