@@ -41,7 +41,7 @@ pub(super) fn try_gcd(
     // Below the measured crossover, the fused small-prime image and
     // packed exact division avoid the half-GCD transform setup. Above
     // it, the last half-GCD row can supply both cofactors directly.
-    if long > 24 * 1024
+    if long > 27 * 1024
         && fits_packed
         && remainder_u64(&leading_a, GCD_TRANSFORM_PRIME) != 0
         && remainder_u64(&leading_b, GCD_TRANSFORM_PRIME) != 0
