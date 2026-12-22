@@ -1,4 +1,18 @@
-## Next hand-in — polylogarithm family
+## Next hand-in — Lambert W and Lerch family
+
+- Branch: `lane-b-lambert-lerch-coverage`
+- Code commit: `e58a288c` (includes `main` at `dbd05c3c`)
+- Scope: principal and two-branch inverse germs, guarded real and disk
+  continuity and ray limits, Lerch origin jets and both parameter partials.
+  No new public names or catalogue rows.
+- Verification: full Python suite passed (2,212 passed, one skipped).
+  All 21 Lambert/Lerch cases were below 1 ms on the 5 s capped repeat
+  (slowest 0.283 ms); four cases exceeded the target on the first run.
+  Scoped Rust and C, all-target warnings-denied Clippy, and
+  `cargo fmt --all --check` passed.
+- Remaining: see the Lambert/Lerch coverage follow-up below.
+
+## Previous hand-in — polylogarithm family
 
 - Branch: `lane-b-polylog-coverage`
 - Code commit: `e2be4f4b` (includes `main` at `1003ce5f`)
@@ -248,3 +262,15 @@ The dilogarithm log-coordinate series widens both components by a
 geometric Bernoulli majorant before reflection or inversion. Stored
 complex references and a duplication identity independently check the
 principal enclosures.
+
+### Lambert W and Lerch follow-up
+
+| Head | Added after baseline | Still uncovered |
+|---|---|---|
+| `lambert_w` | Exact principal Taylor jet at zero via Lagrange inversion; signed local square-root jets at the real meeting point; interior real continuity, positive principal infinity and lower-branch negative divergence at zero from the left | The lower-branch logarithmic/iterated-log germ at zero, regular nonzero Taylor jets and inverse-composition simplifications. Other branch enclosures are outside the currently approved real-branch implementation. |
+| `lerch_transcendent` | Origin jets with a certified positive shift center; disk-chart finite continuity; exact shift partial and formal order partial, both with chain rule | The numerical order partial, other argument centers and singular jets, and exact reductions at special orders or shifts; the numeric contract remains the open disk and positive real part of the shift. |
+
+Stored references and the forward-map identity continue to check the two
+real Lambert enclosures. The branch-point tests check opposite inverse
+slopes; the lower-branch limit additionally verifies the sign of approach
+before assigning a divergent value. No new public names.
