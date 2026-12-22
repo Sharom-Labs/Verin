@@ -434,6 +434,10 @@ source held until after substitution, checks ordered piecewise branches in
 order, and reports witnessed domain changes before any size gaps. A sampled
 agreement or lack of witnesses does not certify equality on the entire
 domain. Timeouts, missing translations and unresolved checks are not wins.
+For a quality rerun, `--reuse-references` can retain the identical panel's
+Wolfram measurements and the audit of an unchanged Verin value and its
+conditions. New Verin values and conditions are audited again. A reused
+reference timing is not a fresh paired wall-clock sample.
 
 ## OpenSymbolicRules search moves
 

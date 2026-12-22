@@ -182,13 +182,19 @@ def audit(session, case, result, *, is_native):
     ''')
 
 
-def measure_case(case, executable, index, load):
+def measure_case(case, executable, index, load, previous=None):
     row = {k: case[k] for k in ('id', 'origin', 'source', 'expression', 'domains', 'families')}
+    previous = previous or {}
+    if 'version' in previous:
+        row['version'] = previous['version']
+    for mode in MODES:
+        if mode in previous and status(previous[mode]) not in RETRY:
+            row[mode] = previous[mode].copy()
     # Start inside the shared reservation and close before releasing it, so
     # no idle kernel holds a license during the next admission wait.
     with kernel.measurement(load), kernel.Session() as session:
         treatments = [('verin', lambda: native(case, executable)),
-                      *((mode, lambda m=mode: reference(session, case, m)) for mode in MODES)]
+                      *((mode, lambda m=mode: reference(session, case, m)) for mode in MODES if mode not in row)]
         for name, measure in treatments[::(-1 if index % 2 else 1)]:
             try:
                 if name != 'verin':
@@ -199,12 +205,17 @@ def measure_case(case, executable, index, load):
         for name, _ in treatments:
             if row[name].get('error'):
                 row[name]['audit'] = {'status': 'measurement-error', 'reason': row[name]['error']}
-            else:
-                try:
-                    row['version'] = boot(session)
-                    row[name]['audit'] = audit(session, case, row[name], is_native=name == 'verin')
-                except KernelUnavailable as exc:
-                    row[name]['audit'] = {'status': 'audit-error', 'reason': str(exc)}
+                continue
+            old = previous.get(name, {})
+            if (name == 'verin' and old.get('simplify') == row[name].get('simplify') and
+                    'audit' in old and status(old) not in RETRY):
+                row[name]['audit'] = old['audit']
+                continue
+            try:
+                row['version'] = boot(session)
+                row[name]['audit'] = audit(session, case, row[name], is_native=name == 'verin')
+            except KernelUnavailable as exc:
+                row[name]['audit'] = {'status': 'audit-error', 'reason': str(exc)}
     return row
 
 
@@ -280,6 +291,8 @@ def main():
     parser.add_argument('--revision', required=True, help='revision of the sweep executable')
     parser.add_argument('--only', action='append', default=[], help='select input IDs by substring')
     parser.add_argument('--retry-errors', action='store_true')
+    parser.add_argument('--reuse-references', type=Path,
+                        help='reuse a prior panel’s Wolfram results and audits of identical Verin values and conditions')
     parser.add_argument('--load', type=float, default=8)
     args = parser.parse_args()
     cases = list(panel())
@@ -292,6 +305,13 @@ def main():
                     executable=executable_hash,
                     fixture=hashlib.sha256(json.dumps(cases, sort_keys=True).encode()).hexdigest(),
                     auditor=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(), cap=CAP)
+    previous = {}
+    if args.reuse_references:
+        saved = json.loads(args.reuse_references.read_text())
+        if any(saved['metadata'].get(key) != metadata[key] for key in ('fixture', 'auditor', 'cap')):
+            parser.error('reference reuse requires the same workload, auditor and cap')
+        previous = saved['rows']
+        metadata['reference_panel'] = saved['metadata']['executable']
     data = json.loads(args.output.read_text()) if args.output.exists() else dict(metadata=metadata, rows={})
     if data['metadata'] != metadata:
         parser.error('the executable, workload, or auditor changed; use another output')
@@ -304,7 +324,7 @@ def main():
         names = ('verin', *MODES)
         if prior and not (args.retry_errors and any(status(prior[n]) in RETRY for n in names)):
             continue
-        row = measure_case(case, executable, i, args.load)
+        row = measure_case(case, executable, i, args.load, prior or previous.get(case_id))
         if prior:
             # Preserve completed measurements while retrying a failed comparison.
             row = {**prior, **row}
