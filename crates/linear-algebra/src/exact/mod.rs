@@ -18,4 +18,5 @@ pub mod rational;
 
 mod residual;
 
+pub(crate) mod orthogonal;
 pub(crate) mod triangular;

@@ -336,16 +336,17 @@ class LinearAlgebraMatrixMethods:
         """
         return _decision(_verin.call("is_diagonalizable", self, budget=budget))
 
-    def decomposition(self, kind: Literal["eigen", "jordan", "lu", "ldl"], *, over: SetExpression | None = None, pivoting: Literal["none", "partial", "full", "rook"] | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> MatrixDecomposition | Expression:
+    def decomposition(self, kind: Literal["eigen", "jordan", "lu", "ldl", "rank", "qr", "cholesky"], *, over: SetExpression | None = None, pivoting: Literal["none", "partial", "full", "rook", "column"] | None = None, full: bool | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> MatrixDecomposition | Expression:
         """Returns the requested exact decomposition of a rational matrix.
 
         Args:
             kind: The decomposition kind.
             over: Use Complexes for all eigenvalues or Reals for the real ones.
             pivoting: Selects the pivot strategy for the requested kind.
+            full: Use a full orthogonal basis for QR; the default is reduced.
             budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("decomposition", self, kind, over, pivoting, budget=budget)
+        return _verin.call("decomposition", self, kind, over, pivoting, full, budget=budget)
 
 
 MATRIX_METHODS = (LinearAlgebraMatrixMethods,)

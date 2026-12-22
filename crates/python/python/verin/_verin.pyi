@@ -162,7 +162,7 @@ class MatrixDecomposition(Expression):
     def cases(self) -> tuple[MatrixDecomposition, ...]: ...
     def when(self, condition: Condition) -> MatrixDecomposition: ...
     @property
-    def kind(self) -> Literal["eigen", "jordan", "lu", "ldl"]: ...
+    def kind(self) -> Literal["eigen", "jordan", "lu", "ldl", "rank", "qr", "cholesky"]: ...
     def solve(self, right_side: Matrix, *, budget: Any = ...) -> Matrix: ...
 
 class EigenDecomposition(MatrixDecomposition, LinearAlgebraEigenDecompositionMethods):
@@ -189,6 +189,24 @@ class LDLDecomposition(MatrixDecomposition):
     P: Matrix
     L: Matrix
     D: Matrix
+    def __iter__(self) -> Iterator[Matrix]: ...
+
+class RankDecomposition(MatrixDecomposition):
+    C: Matrix
+    F: Matrix
+    def __iter__(self) -> Iterator[Matrix]: ...
+
+class QRDecomposition(MatrixDecomposition):
+    Q: Matrix
+    R: Matrix
+    P: Matrix
+    orthogonal: Matrix
+    upper: Matrix
+    def __iter__(self) -> Iterator[Matrix]: ...
+
+class CholeskyDecomposition(MatrixDecomposition):
+    P: Matrix
+    L: Matrix
     def __iter__(self) -> Iterator[Matrix]: ...
 
 class Matrix(Expression, LinearAlgebraMatrixMethods):

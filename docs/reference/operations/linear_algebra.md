@@ -451,9 +451,10 @@ Returns the requested exact decomposition of a rational matrix.
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `matrix` | `expression` | Required | A square exact rational matrix. |
-| `kind` | `choice[eigen, jordan, lu, ldl]` | Required | The decomposition kind. |
+| `kind` | `choice[eigen, jordan, lu, ldl, rank, qr, cholesky]` | Required | The decomposition kind. |
 | `over` | `optional[expression]` | Absent | Use Complexes for all eigenvalues or Reals for the real ones. |
-| `pivoting` | `optional[choice[none, partial, full, rook]]` | Absent | Selects the pivot strategy for the requested kind. |
+| `pivoting` | `optional[choice[none, partial, full, rook, column]]` | Absent | Selects the pivot strategy for the requested kind. |
+| `full` | `optional[bool]` | Absent | Use a full orthogonal basis for QR; the default is reduced. |
 
 ## `sequence.prefix`
 

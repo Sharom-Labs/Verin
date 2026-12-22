@@ -67,6 +67,9 @@ pub(crate) enum Kind {
     Eigenspace,
     EigenDecomposition,
     JordanDecomposition,
+    CholeskyDecomposition,
+    QRDecomposition,
+    RankDecomposition,
     LDLDecomposition,
     LUDecomposition,
     SeriesExpansion,
@@ -290,6 +293,15 @@ pub(crate) struct LUDecomposition {}
 #[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
 pub(crate) struct LDLDecomposition {}
 
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct RankDecomposition {}
+
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct QRDecomposition {}
+
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct CholeskyDecomposition {}
+
 /// A result handle with its class, decided inside the engine call.
 pub(crate) struct Described {
     handle: Expr,
@@ -473,6 +485,21 @@ fn wrap_class(py: Python<'_>, expression: Expression, kind: Kind) -> PyResult<Py
             base.add_subclass(MatrixDecomposition {})
                 .add_subclass(LDLDecomposition {}),
         )),
+        Kind::RankDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(RankDecomposition {}),
+        )),
+        Kind::QRDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(QRDecomposition {}),
+        )),
+        Kind::CholeskyDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(CholeskyDecomposition {}),
+        )),
         Kind::Matrix => any(Py::new(py, base.add_subclass(Matrix {}))),
         Kind::Solution => any(Py::new(py, base.add_subclass(Solution {}))),
         Kind::OffsetScale => any(Py::new(py, base.add_subclass(OffsetScale {}))),
@@ -546,6 +573,11 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
             Some("jordan_decomposition") => Kind::JordanDecomposition,
             Some("lu_decomposition" | "pluq_decomposition") => Kind::LUDecomposition,
             Some("ldl_decomposition" | "pldl_decomposition") => Kind::LDLDecomposition,
+            Some("rank_decomposition") => Kind::RankDecomposition,
+            Some("qr_decomposition" | "qrp_decomposition") => Kind::QRDecomposition,
+            Some("cholesky_decomposition" | "p_cholesky_decomposition") => {
+                Kind::CholeskyDecomposition
+            }
             Some("truncated_series") => Kind::SeriesExpansion,
             Some("PolynomialRing") => Kind::PolynomialRing,
             Some("Indeterminate") => Kind::Indeterminate,

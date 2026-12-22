@@ -403,3 +403,83 @@ def test_ldl_symmetric_pivoting_retains_permutation_and_indefinite_blocks():
     assert p * l * d * l.transpose() * p.transpose() == a
     b = Matrix([[3], [1], [4], [-2]])
     assert a * result.solve(b) == b
+
+
+def test_rank_decomposition_keeps_rank_size_including_zero_rank():
+    from verin import Integer, RankDecomposition
+
+    for a, rank in ((Matrix([[1, 2, 3], [2, 4, 6]]), 1), (Matrix.zeros(2, 3), 0)):
+        result = a.decomposition("rank")
+        assert isinstance(result, RankDecomposition)
+        c, f = result
+        assert (c, f) == (result.C, result.F)
+        assert c.shape() == [Integer(2), Integer(rank)]
+        assert f.shape() == [Integer(rank), Integer(3)]
+        assert f.transpose().transpose() == f
+        assert c * f == a
+    b = Matrix([[2], [4]])
+    a = Matrix([[1, 2, 3], [2, 4, 6]])
+    reconstructed = a * a.decomposition("rank").solve(b)
+    assert all(reconstructed[i, 0].expand() == b[i, 0] for i in range(2))
+
+
+@pytest.mark.parametrize("full", [False, True])
+@pytest.mark.parametrize("pivoting", ["none", "column"])
+def test_qr_exact_orthogonality_and_reconstruction(full, pivoting):
+    from verin import QRDecomposition, Integer
+
+    a = Matrix([[1, 3], [1, 0], [0, 1]])
+    result = a.decomposition("qr", full=full, pivoting=pivoting)
+    assert isinstance(result, QRDecomposition)
+    q, r, *p = result
+    assert (q, r) == (result.orthogonal, result.upper)
+    assert q.transpose() * q == Matrix.identity(3 if full else 2)
+    assert all(r[i, i].greater_than(0).always() is True for i in range(2))
+    assert r[1, 0] == Integer(0)
+    if pivoting == "column":
+        assert p == [Matrix([[0, 1], [1, 0]])]
+        assert a * p[0] == q * r
+    else:
+        assert not p
+        assert q * r == a
+    b = Matrix([[7], [1], [2]])
+    assert a * result.solve(b) == b
+
+
+def test_qr_completes_an_orthogonal_basis_for_dependent_columns():
+    a = Matrix([[0, 1], [0, 2], [0, 3]])
+    q, r = a.decomposition("qr")
+    assert q.transpose() * q == Matrix.identity(2)
+    assert q * r == a
+
+
+@pytest.mark.parametrize("pivoting", ["none", "full"])
+def test_cholesky_reconstructs_and_solves_with_exact_roots(pivoting):
+    from verin import CholeskyDecomposition, Integer, sqrt
+
+    a = Matrix([[2, 2], [2, 5]])
+    result = a.decomposition("cholesky", pivoting=pivoting)
+    assert isinstance(result, CholeskyDecomposition)
+    l = result.L
+    assert l[0, 1] == Integer(0)
+    if pivoting == "full":
+        p, lower = result
+        assert lower == l
+        assert p == Matrix([[0, 1], [1, 0]])
+        assert p * l * l.transpose() * p.transpose() == a
+    else:
+        assert tuple(result) == (l,)
+        assert l[0, 0] == sqrt(2)
+        assert l * l.transpose() == a
+    b = Matrix([[9], [6]])
+    assert a * result.solve(b) == b
+
+
+def test_cholesky_rejects_non_positive_definiteness_and_unused_options():
+    from verin import Undefined
+
+    a = Matrix([[2, 2], [2, 1]])
+    with pytest.raises(Undefined, match="positive definite"):
+        a.decomposition("cholesky")
+    with pytest.raises(ValueError, match="full"):
+        a.decomposition("rank", full=False)

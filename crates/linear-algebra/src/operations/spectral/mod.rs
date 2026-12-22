@@ -31,13 +31,7 @@ fn source(ctx: &Ctx<'_>, name: &str, args: &[Value]) -> Result<(Expr, Vec<Expr>)
         return Err(invalid("matrix", "expected a matrix"));
     };
     let (value, guards) = split_guards(ctx, ctx.force(*matrix)?)?;
-    let rows = matrix::explicit_rows(ctx, name, value)?;
-    let width = rows
-        .first()
-        .map(|&row| matrix::row_entries(ctx, row))
-        .transpose()?
-        .flatten()
-        .map_or(0, <[_]>::len);
+    let (rows, width) = matrix::explicit_rows(ctx, name, value)?;
     if rows.len() != width {
         return Err(not_square(
             name,

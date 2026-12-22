@@ -461,7 +461,7 @@ verin_status verin_is_diagonalizable(verin_context* ctx, verin_expression matrix
 /*
  * decomposition: Returns the requested exact decomposition of a rational matrix.
  *   matrix (expression): A square exact rational matrix.
- *   kind (choice[eigen, jordan, lu, ldl]): The decomposition kind.
+ *   kind (choice[eigen, jordan, lu, ldl, rank, qr, cholesky]): The decomposition kind.
  * Result (expression): an expression.
  * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
  * No certificate: Spectral claim checking is not yet registered.
@@ -471,16 +471,21 @@ typedef int32_t verin_decomposition_kind;
 #define VERIN_DECOMPOSITION_KIND_JORDAN 2
 #define VERIN_DECOMPOSITION_KIND_LU 3
 #define VERIN_DECOMPOSITION_KIND_LDL 4
+#define VERIN_DECOMPOSITION_KIND_RANK 5
+#define VERIN_DECOMPOSITION_KIND_QR 6
+#define VERIN_DECOMPOSITION_KIND_CHOLESKY 7
 typedef int32_t verin_decomposition_pivoting;
 #define VERIN_DECOMPOSITION_PIVOTING_ABSENT 0
 #define VERIN_DECOMPOSITION_PIVOTING_NONE 1
 #define VERIN_DECOMPOSITION_PIVOTING_PARTIAL 2
 #define VERIN_DECOMPOSITION_PIVOTING_FULL 3
 #define VERIN_DECOMPOSITION_PIVOTING_ROOK 4
+#define VERIN_DECOMPOSITION_PIVOTING_COLUMN 5
 typedef struct verin_decomposition_options {
     size_t size; /* sizeof(verin_decomposition_options), set by verin_decomposition_options_init */
     verin_expression over; /* Use Complexes for all eigenvalues or Reals for the real ones. Default: absent. VERIN_NO_EXPRESSION when absent. */
     verin_decomposition_pivoting pivoting; /* Selects the pivot strategy for the requested kind. Default: absent. */
+    const verin_value* full; /* Use a full orthogonal basis for QR; the default is reduced. Default: absent. NULL when absent. */
     const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_decomposition_options;
 void verin_decomposition_options_init(verin_decomposition_options* options);

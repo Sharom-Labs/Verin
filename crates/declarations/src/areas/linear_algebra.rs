@@ -543,11 +543,12 @@ pub const OPERATIONS: &[Operation] = &[
             SPECTRAL_MATRIX,
             Parameter::required(
                 "kind",
-                Type::Choice(&["eigen", "jordan", "lu", "ldl"]),
+                Type::Choice(&["eigen", "jordan", "lu", "ldl", "rank", "qr", "cholesky"]),
                 "The decomposition kind.",
             ),
             OVER,
             PIVOTING,
+            FULL,
         ],
         Type::MatrixDecomposition,
         "Returns the requested exact decomposition of a rational matrix.",
@@ -700,9 +701,17 @@ const DECOMPOSITION: Parameter = Parameter::required(
 );
 const PIVOTING: Parameter = Parameter::keyword(
     "pivoting",
-    Type::Optional(&Type::Choice(&["none", "partial", "full", "rook"])),
+    Type::Optional(&Type::Choice(&[
+        "none", "partial", "full", "rook", "column",
+    ])),
     DefaultValue::Nothing,
     "Selects the pivot strategy for the requested kind.",
+);
+const FULL: Parameter = Parameter::keyword(
+    "full",
+    Type::Optional(&Type::Bool),
+    DefaultValue::Nothing,
+    "Use a full orthogonal basis for QR; the default is reduced.",
 );
 const OVER: Parameter = Parameter::keyword(
     "over",

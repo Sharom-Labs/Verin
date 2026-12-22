@@ -240,9 +240,10 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         name: c"decomposition",
         parameters: &[
             ParameterInfo { name: c"matrix", kind: c"expression", default: None },
-            ParameterInfo { name: c"kind", kind: c"choice[eigen, jordan, lu, ldl]", default: None },
+            ParameterInfo { name: c"kind", kind: c"choice[eigen, jordan, lu, ldl, rank, qr, cholesky]", default: None },
             ParameterInfo { name: c"over", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
-            ParameterInfo { name: c"pivoting", kind: c"optional[choice[none, partial, full, rook]]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"pivoting", kind: c"optional[choice[none, partial, full, rook, column]]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"full", kind: c"optional[bool]", default: Some(DefaultValue::Nothing) },
         ],
         result: c"expression",
     },
@@ -2508,6 +2509,8 @@ pub struct verin_decomposition_options {
     pub over: u64,
     /// Selects the pivot strategy for the requested kind.
     pub pivoting: i32,
+    /// Use a full orthogonal basis for QR; the default is reduced.
+    pub full: *const Value,
     pub budget: *const crate::CallBudget,
 }
 
@@ -2522,6 +2525,7 @@ pub unsafe extern "C" fn verin_decomposition_options_init(options: *mut verin_de
         size: size_of::<verin_decomposition_options>(),
         over: 0,
         pivoting: 0,
+        full: std::ptr::null(),
         budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
@@ -2535,12 +2539,12 @@ pub unsafe extern "C" fn verin_decomposition_options_init(options: *mut verin_de
 /// `options` is null or an initialized `verin_decomposition_options` of at least its `size` bytes.
 unsafe fn decomposition_options(ctx: &Ctx<'_>, options: *const verin_decomposition_options) -> Result<DecompositionOptions, Error> {
     let mut chosen = DecompositionOptions::default();
-    let _ = ctx;
     // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
     unsafe {
         let size = raw::options_size(options);
         if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_decomposition_options, over)) { chosen.over = optional_expression(bits); }
         if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_decomposition_options, pivoting)) { chosen.pivoting = decomposition_pivoting(number, "pivoting")?; }
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_decomposition_options, full)) { chosen.full = optional_from::<bool>(ctx, raw::object(pointer), "full")?; }
         if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_decomposition_options, budget)) {
             chosen.budget = crate::CallBudget::read(budget)?;
         }
@@ -2556,6 +2560,9 @@ fn decomposition_kind(number: i32, parameter: &str) -> Result<Option<Decompositi
         2 => Ok(Some(DecompositionKind::Jordan)),
         3 => Ok(Some(DecompositionKind::Lu)),
         4 => Ok(Some(DecompositionKind::Ldl)),
+        5 => Ok(Some(DecompositionKind::Rank)),
+        6 => Ok(Some(DecompositionKind::Qr)),
+        7 => Ok(Some(DecompositionKind::Cholesky)),
         other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_DECOMPOSITION_KIND_* constants"))),
     }
 }
@@ -2568,6 +2575,7 @@ fn decomposition_pivoting(number: i32, parameter: &str) -> Result<Option<Decompo
         2 => Ok(Some(DecompositionPivoting::Partial)),
         3 => Ok(Some(DecompositionPivoting::Full)),
         4 => Ok(Some(DecompositionPivoting::Rook)),
+        5 => Ok(Some(DecompositionPivoting::Column)),
         other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_DECOMPOSITION_PIVOTING_* constants"))),
     }
 }

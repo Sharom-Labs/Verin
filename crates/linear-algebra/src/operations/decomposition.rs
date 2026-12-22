@@ -1,24 +1,44 @@
 //! Dispatch, factor observation, and solves shared by matrix decompositions.
 
 use verin_kernel::{
-    Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor, FunctionProperties, NodeView,
-    RegistrationError, RegistryBuilder, Value,
+    Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor, FunctionProperties, Integer,
+    NodeView, Rational, RegistrationError, RegistryBuilder, Value,
 };
 
-use super::{from_rational, invalid, matrix_argument, not_square, rational_matrix, spectral};
+use super::{
+    from_rational, invalid, matrix_argument, not_square, rational_expression, rational_matrix,
+    spectral,
+};
 use crate::exact::{
-    rational::RationalMatrix,
+    orthogonal,
+    rational::{self, RationalMatrix},
     triangular::{self, LuPivot},
 };
-use crate::matrix::{split_guards, with_guards};
+use crate::matrix::{build, split_guards, with_guards};
 
 const LU: &str = "lu_decomposition";
 const PLUQ: &str = "pluq_decomposition";
 const LDL: &str = "ldl_decomposition";
 const PLDL: &str = "pldl_decomposition";
 
+const RANK: &str = "rank_decomposition";
+const QR: &str = "qr_decomposition";
+const QRP: &str = "qrp_decomposition";
+const CHOLESKY: &str = "cholesky_decomposition";
+const PCHOLESKY: &str = "p_cholesky_decomposition";
+
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    for (name, arity) in [(LU, 3), (PLUQ, 4), (LDL, 2), (PLDL, 3)] {
+    for (name, arity) in [
+        (LU, 3),
+        (PLUQ, 4),
+        (LDL, 2),
+        (PLDL, 3),
+        (RANK, 2),
+        (QR, 2),
+        (QRP, 3),
+        (CHOLESKY, 1),
+        (PCHOLESKY, 2),
+    ] {
         builder.function(FunctionDescriptor {
             name: name.into(),
             decorations: Decorations::default(),
@@ -34,8 +54,13 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
 }
 
 fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
-    let [matrix, Value::Text(kind), over, pivoting] = args else {
+    let [matrix, Value::Text(kind), over, pivoting, full] = args else {
         return Err(invalid("kind", "choose a matrix decomposition kind"));
+    };
+    let full = match full {
+        Value::Nothing => false,
+        Value::Bool(full) if kind == "qr" => *full,
+        _ => return Err(invalid("full", "this decomposition does not use full")),
     };
     if matches!(kind.as_str(), "eigen" | "jordan") {
         if !matches!(pivoting, Value::Nothing) {
@@ -94,7 +119,61 @@ fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
                 publish(ctx, LDL, &[ldl.l, ldl.d], &guards)
             }
         }
-        _ => Err(invalid("kind", "use eigen, jordan, lu, or ldl")),
+        "rank" => {
+            if pivoting.is_some() {
+                return Err(invalid(
+                    "pivoting",
+                    "rank decomposition does not use pivoting",
+                ));
+            }
+            let reduction = rational::row_reduce(&a, false, ctx.run())?;
+            let k = reduction.pivots.len();
+            let mut c = RationalMatrix::zeros(a.rows, k);
+            for (j, &source) in reduction.pivots.iter().enumerate() {
+                for i in 0..a.rows {
+                    c.set(i, j, a.get(i, source).clone());
+                }
+            }
+            let f = RationalMatrix {
+                rows: k,
+                columns: a.columns,
+                entries: reduction
+                    .reduced
+                    .entries
+                    .into_iter()
+                    .take(k * a.columns)
+                    .collect(),
+            };
+            publish(ctx, RANK, &[c, f], &guards)
+        }
+        "qr" => {
+            let pivot = match pivoting {
+                None | Some("none") => false,
+                Some("column") => true,
+                _ => return Err(invalid("pivoting", "QR uses none or column pivoting")),
+            };
+            qr(ctx, &a, full, pivot, &guards)
+        }
+        "cholesky" => {
+            if !dense.is_square() {
+                return Err(not_square("Cholesky", &dense));
+            }
+            let pivot = match pivoting {
+                None | Some("none") => false,
+                Some("full") => true,
+                _ => {
+                    return Err(invalid(
+                        "pivoting",
+                        "Cholesky uses none or full symmetric pivoting",
+                    ));
+                }
+            };
+            cholesky(ctx, a, pivot, &guards)
+        }
+        _ => Err(invalid(
+            "kind",
+            "use eigen, jordan, lu, ldl, rank, qr, or cholesky",
+        )),
     }
 }
 
@@ -112,13 +191,22 @@ fn publish(
         .iter()
         .map(|m| from_rational(ctx, m))
         .collect::<Result<Vec<_>, _>>()?;
+    publish_factors(ctx, head, &factors, guards)
+}
+
+fn publish_factors(
+    ctx: &Ctx<'_>,
+    head: &str,
+    factors: &[Expr],
+    guards: &[Expr],
+) -> Result<Value, Error> {
     let function = ctx
         .registry()
         .function(head)
         .ok_or_else(|| internal("missing decomposition result constructor"))?;
     Ok(Value::Expr(with_guards(
         ctx,
-        ctx.construct(function, &factors)?,
+        ctx.construct(function, factors)?,
         guards,
     )?))
 }
@@ -155,6 +243,11 @@ fn factor(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         PLUQ => &["P", "L", "U", "Q"],
         LDL => &["L", "D"],
         PLDL => &["P", "L", "D"],
+        RANK => &["C", "F"],
+        QR => &["Q", "R"],
+        QRP => &["Q", "R", "P"],
+        CHOLESKY => &["L"],
+        PCHOLESKY => &["P", "L"],
         _ => return Err(invalid("decomposition", "expected a matrix decomposition")),
     };
     let index = letters
@@ -196,6 +289,13 @@ fn solve(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
             let y = multiply(transpose(p)?, *b)?;
             multiply(p, solve(transpose(l)?, solve(d, solve(l, y)?)?)?)?
         }
+        (RANK | QR, &[q, r]) => solve(r, solve(q, *b)?)?,
+        (QRP, &[q, r, p]) => multiply(p, solve(r, solve(q, *b)?)?)?,
+        (CHOLESKY, &[l]) => solve(transpose(l)?, solve(l, *b)?)?,
+        (PCHOLESKY, &[p, l]) => {
+            let y = multiply(transpose(p)?, *b)?;
+            multiply(p, solve(transpose(l)?, solve(l, y)?)?)?
+        }
         _ => return Err(invalid("decomposition", "expected a matrix decomposition")),
     };
     Ok(Value::Expr(with_guards(ctx, x, &guards)?))
@@ -211,5 +311,85 @@ fn call_matrix(ctx: &Ctx<'_>, name: &str, args: &[Expr]) -> Result<Expr, Error> 
     )? {
         Value::Expr(e) => Ok(e),
         _ => Err(internal("expected a matrix result")),
+    }
+}
+
+fn roots(ctx: &Ctx<'_>, squared: &[Rational]) -> Result<Vec<Expr>, Error> {
+    let half = ctx.rational(Rational::new(
+        Integer::ONE,
+        Integer::from_i64(2),
+        ctx.run(),
+    )?)?;
+    squared
+        .iter()
+        .map(|s| ctx.power(rational_expression(ctx, s)?, half))
+        .collect()
+}
+
+fn scaled(ctx: &Ctx<'_>, a: &RationalMatrix, scale: &[Expr], columns: bool) -> Result<Expr, Error> {
+    let mut entries = Vec::with_capacity(a.entries.len());
+    for (i, value) in a.entries.iter().enumerate() {
+        ctx.check()?;
+        let k = if columns {
+            i % a.columns
+        } else {
+            i / a.columns
+        };
+        entries.push(ctx.multiply(rational_expression(ctx, value)?, scale[k])?);
+    }
+    build(ctx, a.rows, a.columns, &entries)
+}
+
+fn qr(
+    ctx: &Ctx<'_>,
+    a: &RationalMatrix,
+    full: bool,
+    pivot: bool,
+    guards: &[Expr],
+) -> Result<Value, Error> {
+    let qr = orthogonal::qr(a, full, pivot, ctx.run())?;
+    let roots = roots(ctx, &qr.norms_squared)?;
+    let inverse = roots
+        .iter()
+        .zip(&qr.norms_squared)
+        .map(|(&root, s)| ctx.multiply(root, rational_expression(ctx, &s.reciprocal()?)?))
+        .collect::<Result<Vec<_>, _>>()?;
+    let q = scaled(ctx, &qr.basis, &inverse, true)?;
+    let r = scaled(ctx, &qr.coefficients, &roots, false)?;
+    if let Some(p) = qr.p {
+        publish_factors(ctx, QRP, &[q, r, from_rational(ctx, &p)?], guards)
+    } else {
+        publish_factors(ctx, QR, &[q, r], guards)
+    }
+}
+
+fn cholesky(
+    ctx: &Ctx<'_>,
+    a: RationalMatrix,
+    pivot: bool,
+    guards: &[Expr],
+) -> Result<Value, Error> {
+    let not_positive = || {
+        Error::new(
+            ErrorKind::Undefined { condition: None },
+            "Cholesky requires a symmetric positive definite matrix",
+        )
+    };
+    let ldl = triangular::ldl(a, pivot, ctx.run()).map_err(|e| {
+        if matches!(e.kind, ErrorKind::Undefined { .. }) {
+            not_positive()
+        } else {
+            e
+        }
+    })?;
+    let squared: Vec<_> = (0..ldl.d.rows).map(|i| ldl.d.get(i, i).clone()).collect();
+    if squared.iter().any(|d| d.signum() <= 0) {
+        return Err(not_positive());
+    }
+    let l = scaled(ctx, &ldl.l, &roots(ctx, &squared)?, true)?;
+    if let Some(p) = ldl.p {
+        publish_factors(ctx, PCHOLESKY, &[from_rational(ctx, &p)?, l], guards)
+    } else {
+        publish_factors(ctx, CHOLESKY, &[l], guards)
     }
 }

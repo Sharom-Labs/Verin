@@ -29,3 +29,32 @@ diagonal pivot has nonzero couplings below it. `pivoting="full"` returns
 pivot if one exists; if the remaining diagonal is zero but there is a
 nonzero off-diagonal entry, it uses that pair as an invertible 2×2 block
 in `D`. All arithmetic, including pivot comparisons, is exact.
+
+## Rank
+
+`C, F = A.decomposition("rank")` has `A = C·F`. `C` consists of the
+original pivot columns in order, so its width is the exact rank. The rows
+of `F` are the corresponding nonzero rows of reduced row echelon form;
+its pivot columns form an identity. The zero matrix has zero inner
+factor dimension, not a dummy zero column.
+
+## QR
+
+`Q, R = A.decomposition("qr")` has `A = Q·R`, with orthonormal columns
+of `Q` and upper trapezoidal `R`. For an m×n matrix, the reduced default
+uses `min(m,n)` columns of `Q`, while `full=True` uses m. The diagonal of
+`R` is positive wherever nonzero. A missing basis direction is supplied
+by the first standard coordinate vector whose orthogonal residual is
+nonzero. `pivoting="column"` takes a largest squared residual at each step
+and returns `Q, R, P`, with `A·P = Q·R`. The default `pivoting="none"`
+keeps the original column order. `Q` and `R` are also `orthogonal` and
+`upper`. Orthogonalization itself uses rationals only; the final column
+and row scalings retain exact square roots.
+
+## Cholesky
+
+`(L,) = A.decomposition("cholesky")` has `A = L·Lᵀ`, with `L` lower
+triangular and its diagonal positive. The input must be symmetric positive
+definite. Positive rational LDL scales are square-rooted exactly.
+`pivoting="none"` is the default; the full symmetric pivot variant returns
+`P, L` with `A = P·L·Lᵀ·Pᵀ`.
