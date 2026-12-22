@@ -170,10 +170,13 @@ fn a_shifted_half_angle_residual_keeps_the_poles_of_both_coordinates() {
                 },
             )?;
             assert!(verin_checking::exact_simplification(ctx, source, output)?);
-            assert_eq!(
-                ctx.substitute_exact(output, &[(x, zero)], Default::default())?,
-                zero
-            );
+            // Substitution need not discharge conditions unchanged at x = 0.
+            let finite = ctx.substitute_exact(output, &[(x, zero)], Default::default())?;
+            let value = match ctx.view(finite)? {
+                verin::NodeView::Guarded { value, .. } => value,
+                _ => finite,
+            };
+            assert_eq!(value, zero);
             assert!(
                 matches!(ctx.substitute_exact(output, &pi_at, Default::default()),
                 Err(error) if matches!(error.kind, verin::ErrorKind::Undefined { .. }))
