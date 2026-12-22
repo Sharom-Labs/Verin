@@ -16,6 +16,7 @@ use super::gaussian::{Gaussian, PowerResult};
 use super::undefined::{Term, sample};
 
 mod grouped;
+mod partials;
 
 /// A product of one enclosure and any number of exact signed binary
 /// powers on the real and imaginary axes is a scaling and a quarter-turn.
@@ -715,9 +716,12 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         })
     }
 
-    /// A call of an undefined function: its sampled polynomial at the
-    /// arguments' values.
+    /// Evaluate a registered first partial when available, or sample an
+    /// undefined function at the arguments' values.
     fn application(&mut self, head: Expr, arguments: &[Expr]) -> Result<Evaluation, Error> {
+        if let Some(value) = self.known_partial(head, arguments)? {
+            return Ok(value);
+        }
         if !self.sample_functions {
             return Ok(Evaluation::Unknown);
         }

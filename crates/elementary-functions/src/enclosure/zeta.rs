@@ -97,12 +97,24 @@ pub(super) fn enclose(s: &Complex, a: &Complex, bits: u64, run: &Run) -> Result<
         }
     }
 
-    // R = -(s)_(2p) ∫₀^∞ B̃_(2p)(t) (a+n+t)^(-s-2p) dt / (2p)!.
-    // The normalized periodic Bernoulli function is bounded by 4/6^(2p).
-    // Use |arg(a+n+t)| < 2 and |a+n+t| >= A+t, where A > 1 is a
-    // lower bound on Re(a+n), to bound the remaining integral by
-    // exp(2 sup |Im s|) A^-q / q, where q = inf Re s + 2p - 1 > 0.
-    let q = exact(sr.add(&integer(2 * p - 1))?);
+    let bound = remainder_bound(s, &terminal, &factor, p, w, run)?;
+    widened(sum, &bound, real_inputs)
+}
+
+/// R = -(s)_(2p) ∫₀^∞ B̃_(2p)(t) (a+n+t)^(-s-2p) dt / (2p)!.
+/// The normalized periodic Bernoulli function is bounded by 4/6^(2p).
+/// Use |arg(a+n+t)| < 2 and |a+n+t| >= A+t, where A > 1 is a
+/// lower bound on Re(a+n), to bound the remaining integral by
+/// exp(2 sup |Im s|) A^-q / q, where q = inf Re s + 2p - 1 > 0.
+fn remainder_bound(
+    s: &Complex,
+    terminal: &Complex,
+    factor: &Complex,
+    p: i64,
+    w: u64,
+    run: &Run,
+) -> Result<Dyadic, Error> {
+    let q = exact(lower(&s.real)?.add(&integer(2 * p - 1))?);
     let base = Complex::real(exact(lower(&terminal.real)?));
     let decay = power(&base, &Complex::real(q.negate()), w, run)?.real;
     let phase = super::exponential::exponential(
@@ -110,12 +122,11 @@ pub(super) fn enclose(s: &Complex, a: &Complex, bits: u64, run: &Run) -> Result<
         w,
         run,
     )?;
-    let bound = exact(norm(&factor)?)
+    let bound = exact(norm(factor)?)
         .multiply(&decay, w, run)?
         .multiply(&phase, w, run)?
         .divide(&q, w, run)?;
-    let bound = upper(&scale(&bound, 2 - 5 * p)?)?;
-    widened(sum, &bound, real_inputs)
+    Ok(upper(&scale(&bound, 2 - 5 * p)?)?)
 }
 
 /// For Re(s)<-32, evaluate the functional equation entirely on the
@@ -135,5 +146,123 @@ fn reflect_riemann(s: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> 
         &exact(integer(2)),
         w,
         run,
+    )
+}
+
+/// The `first_partial_enclosure` hook accepts a one-based coordinate.
+pub(crate) fn order_partial(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    let [bits, Value::Integer(index), boxes @ ..] = args else {
+        return Err(super::invalid(
+            "expected a precision, coordinate and scalar boxes",
+        ));
+    };
+    if index.to_i64() != Some(1) {
+        return Err(super::invalid("only the order partial uses this enclosure"));
+    }
+    let bits = super::precision(Some(bits))?;
+    let [s, a @ ..] = boxes else {
+        return Err(super::invalid("expected an order"));
+    };
+    let shift = match a {
+        [] => real(1),
+        [a] => super::decode(a)?,
+        _ => return Err(super::invalid("expected an order and optional shift")),
+    };
+    Ok(super::encode(&enclose_order_partial(
+        &super::decode(s)?,
+        &shift,
+        bits,
+        ctx.run(),
+    )?))
+}
+
+/// First order partial of Riemann/Hurwitz zeta. The value series and its
+/// derivative use the same Euler–Maclaurin truncation. Cauchy's bound on
+/// the differentiated remainder is applied on a radius-1/4 disk in s
+/// about *each* point of the input box.
+fn enclose_order_partial(s: &Complex, a: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
+    for component in [&s.real, &s.imaginary, &a.real, &a.imaginary] {
+        check(component)?;
+    }
+    if is_real(s) && is_exactly(&s.real, 1) {
+        return Err(undefined("zeta has a simple pole at one"));
+    }
+    let circle = Dyadic::power_of_two(-2);
+    let larger = widened(s.clone(), &circle, false)?;
+    let sr = lower(&larger.real)?;
+    if lower(&a.real)?.signum() <= 0 || sr < integer(-64) || bits > 512 {
+        return Err(ArithmeticError::NotDetermined.into());
+    }
+    let w = bits + 44;
+    let p = (bits.div_ceil(5) + 4) as i64 + (0..=64).find(|k| sr >= integer(-k)).unwrap() / 2;
+    let n = 2 * p + 8;
+    let terminal = add(a, &real(n), w)?;
+    let minus_s = negate(s);
+    let mut sum = real(0);
+    for k in 0..n {
+        run.check()?;
+        let base = add(a, &real(k), w)?;
+        let log = super::hooks::log(&base, w, run)?;
+        let term = super::hooks::exp(&product(&minus_s, &log, w, run)?, w, run)?;
+        sum = add(&sum, &negate(&product(&log, &term, w, run)?), w)?;
+    }
+    let terminal_log = super::hooks::log(&terminal, w, run)?;
+    let terminal_power = super::hooks::exp(&product(&minus_s, &terminal_log, w, run)?, w, run)?;
+    let reciprocal_pole = quotient(&real(1), &add(s, &real(-1), w)?, w, run)?;
+    let integral = product(
+        &product(&terminal, &terminal_power, w, run)?,
+        &reciprocal_pole,
+        w,
+        run,
+    )?;
+    let slope = negate(&add(&terminal_log, &reciprocal_pole, w)?);
+    sum = add(&sum, &product(&integral, &slope, w, run)?, w)?;
+    let half = scale(&exact(Dyadic::ONE), -1)?;
+    let half_power = scaled(&terminal_power, &half, w, run)?;
+    sum = add(
+        &sum,
+        &negate(&product(&terminal_log, &half_power, w, run)?),
+        w,
+    )?;
+
+    let inverse = quotient(&real(1), &terminal, w, run)?;
+    let inverse_square = product(&inverse, &inverse, w, run)?;
+    let mut tail = product(&terminal_power, &inverse, w, run)?;
+    let mut rising = s.clone();
+    let mut slope = real(1);
+    let mut larger_rising = larger.clone();
+    for (k, coefficient) in even_coefficients(p as usize, w, run)?
+        .iter()
+        .enumerate()
+        .skip(1)
+    {
+        run.check()?;
+        let factor = add(
+            &slope,
+            &negate(&product(&rising, &terminal_log, w, run)?),
+            w,
+        )?;
+        sum = add(
+            &sum,
+            &scaled(&product(&factor, &tail, w, run)?, coefficient, w, run)?,
+            w,
+        )?;
+        // Product rule works even at a zero of the rising factorial.
+        let j = 2 * k as i64;
+        for offset in (j - 1)..=j.min(2 * p - 1) {
+            let factor = real(offset);
+            let s_factor = add(s, &factor, w)?;
+            slope = add(&product(&slope, &s_factor, w, run)?, &rising, w)?;
+            rising = product(&rising, &s_factor, w, run)?;
+            larger_rising = product(&larger_rising, &add(&larger, &factor, w)?, w, run)?;
+        }
+        tail = product(&tail, &inverse_square, w, run)?;
+    }
+    let bound = remainder_bound(&larger, &terminal, &larger_rising, p, w, run)?;
+    // The first Cauchy derivative bound divides by the circle radius.
+    widened(
+        sum,
+        &bound.multiply_by_power_of_two(2)?,
+        is_real(s) && is_real(a),
     )
 }

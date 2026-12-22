@@ -374,7 +374,9 @@ trigonometric factor is multiplied, not inverted. Exact negative even
 zeros and bounded integer Bernoulli values normalize before enclosure.
 The order series at zero has constant $-1/2$ and linear coefficient
 $-\log(2\pi)/2$. The first two Laurent terms at one are
-$(s-1)^{-1}-\psi(1)$. The limit along the positive real ray is one.
+$(s-1)^{-1}-\psi(1)$. The limit along the positive real ray is one. At fixed positive real Hurwitz shift $a$, the linear coefficient at
+order zero is $\log\Gamma(a)-\log(2\pi)/2$, and the Laurent constant at
+one is $-\psi(a)$, with residue one as in the Riemann specialization.
 
 `polylog(z, order=s)` continues $\sum_{n\ge1}z^n n^{-s}$ from the unit disk
 on the complex plane slit along $[1,\infty)$, with value zero at zero.
@@ -385,7 +387,13 @@ value one at zero. The fixed-order rule never drops a varying order.
 
 Hurwitz evaluation uses a finite sum followed by an Euler–Maclaurin
 correction with a periodic Bernoulli remainder bound, uniform on a
-certified box. Polylogarithm's defining series is enclosed by bounding the
+certified box. On the Euler–Maclaurin chart the first order partial
+can differentiate the finite terms and bound the differentiated remainder
+by Cauchy's estimate on a radius-$1/4$ order disk about each input point.
+This estimate is applied to the analytic remainder, not to the zeta pole.
+The differentiated integral term retains the pole and rejects boxes on
+which its denominator cannot be separated from zero.
+Polylogarithm's defining series is enclosed by bounding the
 ratio of absolute terms uniformly beyond a chosen index. The exact orders
 zero and one also have elementary enclosures off the cut; at the endpoint
 one use the zeta enclosure. Both evaluators decline when they cannot prove

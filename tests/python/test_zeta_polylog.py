@@ -205,3 +205,21 @@ def test_hurwitz_laurent_constant_retains_the_shift():
     # ζ(s,2) = ζ(s) - 1, giving the Laurent constant γ - 1.
     c = germ.coefficient_of(power=x**0)
     assert exact("-0.42278433509846713939348790991759").element_of(c.numeric(bits=20).enclosure).always()
+
+
+@pytest.mark.parametrize("point,shift,real,imaginary", [
+    (exact("1.5"), exact("1.25"),
+     "-4.03030406990943222877334983242584597607584092766832314141791613", None),
+    (exact("-0.75") + I / 4, exact("0.875") + I / 8,
+     "-0.154147596788797525484664173380682943661531429030028008170480378",
+     "-0.152905530932603043177842554166853053059498044850330275613165315"),
+    (-2, None, "-0.0304484570583932707802515304711547766470004835449739362529718899", None),
+], ids=["real-hurwitz", "complex-hurwitz", "riemann-trivial-zero"])
+def test_zeta_order_derivative_encloses_the_continued_value(point, shift, real, imaginary):
+    s = Symbol("zeta_partial_s")
+    zeta = special.zeta_function(s) if shift is None else special.zeta_function(s, a=shift)
+    value = zeta.derivative(s).substitute({s: point}).numeric(bits=18).enclosure
+    # mpmath 1.4.1 at 80 decimal digits, differentiating in order.
+    assert exact(real).element_of(value if imaginary is None else value.real).always()
+    if imaginary is not None:
+        assert exact(imaginary).element_of(value.imaginary).always()
