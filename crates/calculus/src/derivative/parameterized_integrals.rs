@@ -1,4 +1,4 @@
-//! Fixed-parameter derivatives and domain requirements for the gamma family.
+//! Argument and shape derivatives and domain requirements for incomplete gamma.
 use verin_kernel::{
     BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, FactBits, Integer, StandardDomain,
 };
@@ -89,17 +89,25 @@ impl Differentiator<'_, '_> {
         z: Expr,
         shape: Expr,
     ) -> Result<Expr, Error> {
-        if self.mentions(shape)? {
-            return Err(Error::new(
-                ErrorKind::InvalidArgument {
-                    parameter: "expression".into(),
-                },
-                "this derivative requires a fixed shape or order",
-            ));
-        }
+        let shape_term = if self.mentions(shape)? {
+            if function == Named::GeneralizedExponentialIntegral {
+                return Err(Error::new(
+                    ErrorKind::InvalidArgument {
+                        parameter: "expression".into(),
+                    },
+                    "this derivative requires a fixed shape or order",
+                ));
+            }
+            Some(self.gamma_shape_partial(function, z, shape)?)
+        } else {
+            None
+        };
         let ctx = self.ctx;
-        let dz = self.node(z)?;
+        let dz = self.argument(z)?;
         if dz == self.zero {
+            if let Some(term) = shape_term {
+                return Ok(term);
+            }
             self.definedness.add_term(ctx, e)?;
             return Ok(self.zero);
         }
@@ -114,12 +122,57 @@ impl Differentiator<'_, '_> {
         }
         let power = ctx.power(z, shape_down)?;
         let exp = ctx.construct_builtin(B::Exp, &[ctx.multiply(minus_one, z)?])?;
-        if function == Named::GammaUpper {
+        let argument_term = if function == Named::GammaUpper {
             self.cite("Verin.Rules.derivativeGammaUpper");
-            self.multiply(&[minus_one, power, exp, dz])
+            self.multiply(&[minus_one, power, exp, dz])?
         } else {
             self.cite("Verin.Rules.derivativeGammaLower");
-            self.multiply(&[power, exp, dz])
+            self.multiply(&[power, exp, dz])?
+        };
+        match shape_term {
+            Some(term) => ctx.add(argument_term, term),
+            None => Ok(argument_term),
         }
+    }
+
+    /// On the slit plane and away from the lower shape poles, differentiate
+    /// the locally uniformly convergent series
+    /// `z^a sum_k (-z)^k/(k! (a+k))`. The square in the denominator of
+    /// its shape derivative gives the two equal upper and lower parameters.
+    fn gamma_shape_partial(&mut self, function: Named, z: Expr, a: Expr) -> Result<Expr, Error> {
+        let ctx = self.ctx;
+        let da = self.node(a)?;
+        let mut guards = Vec::new();
+        // A discrete integer shape can remove the cut in z, but that
+        // continuation does not include a neighborhood in the shape.
+        if !ctx.facts(z)?.bits.contains(FactBits::POSITIVE) {
+            guards.push(ctx.construct_builtin(B::Not, &[member(ctx, z, "NonpositiveReals")?])?);
+        }
+        super::complete_gamma::conditions(ctx, Named::GammaFunction, &[a], &mut guards)?;
+        self.definedness.add_conditions(&guards);
+        if da == self.zero {
+            return Ok(self.zero);
+        }
+        let minus = ctx.integer(Integer::from_i64(-1))?;
+        let a_up = ctx.add(a, self.one)?;
+        let upper = ctx.construct_builtin(B::Tuple, &[a, a])?;
+        let lower = ctx.construct_builtin(B::Tuple, &[a_up, a_up])?;
+        let series = Named::Hypergeometric.call(ctx, &[ctx.multiply(minus, z)?, upper, lower])?;
+        let inverse_square = ctx.power(a, ctx.integer(Integer::from_i64(-2))?)?;
+        let correction = self.multiply(&[minus, ctx.power(z, a)?, inverse_square, series])?;
+        let logarithm = ctx.construct_builtin(B::Log, &[z])?;
+        let lower_gamma = Named::GammaLower.call(ctx, &[z, a])?;
+        let lower_partial = ctx.add(ctx.multiply(logarithm, lower_gamma)?, correction)?;
+        let result = if function == Named::GammaLower {
+            lower_partial
+        } else {
+            let gamma = Named::GammaFunction.call(ctx, &[a])?;
+            let digamma = Named::Polygamma.call(ctx, &[a, self.zero])?;
+            ctx.add(
+                ctx.multiply(gamma, digamma)?,
+                ctx.multiply(minus, lower_partial)?,
+            )?
+        };
+        self.multiply(&[result, da])
     }
 }

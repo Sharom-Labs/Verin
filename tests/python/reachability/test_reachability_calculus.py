@@ -5,6 +5,10 @@ import verin as v
 
 
 @pytest.mark.parametrize("owner, member, mode", [
+    ("Expression", "gradient", "call"),
+    ("Expression", "divergence", "call"),
+    ("Expression", "curl", "call"),
+    ("Expression", "laplacian", "call"),
     ("Expression", "sum", "lazy"),
     ("Expression", "product", "lazy"),
     ("NoLimit", "left", "property"),
@@ -24,6 +28,22 @@ import verin as v
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
+
+
+def test_call_gradient():
+    v.Expression.parse("x^2 + y^2").gradient(variables=[v.Expression.parse("x"), v.Expression.parse("y"), v.Expression.parse("z")])
+
+
+def test_call_divergence():
+    v.Expression.parse("Vector(y, 0, x)").divergence(variables=[v.Expression.parse("x"), v.Expression.parse("y"), v.Expression.parse("z")])
+
+
+def test_call_curl():
+    v.Expression.parse("Vector(y, 0, x)").curl(variables=[v.Expression.parse("x"), v.Expression.parse("y"), v.Expression.parse("z")])
+
+
+def test_call_laplacian():
+    v.Expression.parse("x^2 + y^2").laplacian(variables=[v.Expression.parse("x"), v.Expression.parse("y"), v.Expression.parse("z")])
 
 
 def test_call_sum():

@@ -156,6 +156,9 @@ impl Walk<'_, '_> {
                         let w = ctx.add(u, minus_one)?;
                         self.function_cut(w, u)
                     }
+                    Named::GammaFunction | Named::Polygamma | Named::LogGamma => {
+                        self.complete_gamma(named, &arguments)
+                    }
                     Named::GeneralizedExponentialIntegral
                     | Named::GammaLower
                     | Named::GammaUpper
@@ -186,9 +189,6 @@ impl Walk<'_, '_> {
                     | Named::Beta
                     | Named::BetaIncomplete
                     | Named::BetaRegularized
-                    | Named::GammaFunction
-                    | Named::LogGamma
-                    | Named::Polygamma
                     | Named::Hypergeometric
                     | Named::AppellF1
                     | Named::Polylog
@@ -197,6 +197,37 @@ impl Walk<'_, '_> {
             }
             _ => Ok(false),
         }
+    }
+
+    /// Gamma and its logarithmic derivatives are continuous off their
+    /// poles. The analytic log gamma has a slit even along real paths.
+    fn complete_gamma(&mut self, named: Named, arguments: &[Expr]) -> Result<bool, Error> {
+        let z = match super::outcome::attempt(self.at_point(arguments[0])) {
+            Ok(Some(z)) => z,
+            Err(super::outcome::Stop::Error(error)) => return Err(error),
+            _ => return Ok(false),
+        };
+        if named == Named::LogGamma {
+            return self.require_off_cut(z);
+        }
+        if named == Named::Polygamma
+            && !matches!(self.ctx.view(arguments[1])?, NodeView::Integer(n) if !n.is_negative())
+        {
+            return Ok(false);
+        }
+        match self.ctx.view(z)? {
+            NodeView::Integer(n) => return Ok(n.signum() > 0),
+            NodeView::Rational(q) => return Ok(!q.is_integer() || q.signum() > 0),
+            _ => {}
+        }
+        let mut guards = Vec::new();
+        crate::derivative::complete_gamma::conditions(self.ctx, named, &[z], &mut guards)?;
+        for guard in guards {
+            if !self.require(guard)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// `b^w`.

@@ -159,7 +159,7 @@ fn short_axis_series(
     )?))
 }
 
-fn series(
+pub(super) fn series(
     z: &Complex,
     bits: u64,
     run: &Run,

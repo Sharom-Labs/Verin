@@ -85,6 +85,7 @@ pub(crate) enum Kind {
     SeriesExpansion,
     Matrix,
     Vector,
+    Covector,
     Point,
     Frame,
     Solution,
@@ -278,6 +279,10 @@ pub(crate) struct Matrix {}
 /// A displacement, not a row or column matrix.
 #[pyclass(module = "verin", extends = Expression, frozen)]
 pub(crate) struct Vector {}
+
+/// A covector, such as the differential of a scalar field.
+#[pyclass(module = "verin", extends = Expression, frozen)]
+pub(crate) struct Covector {}
 
 /// A position in a frame.
 #[pyclass(module = "verin", extends = Expression, frozen)]
@@ -519,6 +524,7 @@ fn wrap_class(py: Python<'_>, expression: Expression, kind: Kind) -> PyResult<Py
                 .add_subclass(ImageSet {}),
         )),
         Kind::Vector => any(Py::new(py, base.add_subclass(Vector {}))),
+        Kind::Covector => any(Py::new(py, base.add_subclass(Covector {}))),
         Kind::Point => any(Py::new(py, base.add_subclass(Point {}))),
         Kind::Frame => any(Py::new(py, base.add_subclass(Frame {}))),
         Kind::MathSequence => any(Py::new(py, base.add_subclass(MathSequence {}))),
@@ -661,6 +667,7 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
                 | "inverse" | "transpose" | "linear_solve",
             ) => Kind::Matrix,
             Some("Vector") => Kind::Vector,
+            Some("Covector") => Kind::Covector,
             Some("Point") => Kind::Point,
             Some("frame_world") => Kind::Frame,
             Some("math_sequence" | "eigenspace_cases") => Kind::MathSequence,
