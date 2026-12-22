@@ -289,20 +289,20 @@ const _: () = assert!(GCD_TRANSFORM_PRIME == (1 << 16) + 1);
 const NATIVE: i32 = GCD_TRANSFORM_PRIME as i32;
 
 #[inline]
-fn center(x: i32) -> i32 {
+pub(super) fn center(x: i32) -> i32 {
     x - (i32::from(x > 32_768) - i32::from(x < -32_768)) * NATIVE
 }
 
 #[inline]
-fn fold_native(value: i32) -> i32 {
-    // 2^16 = -1 in this field. For |value| <= 2^30 the folded
-    // result lies between -2^14 and 2^16 + 2^14 - 1.
+pub(super) fn fold_native(value: i32) -> i32 {
+    // 2^16 = -1 in this field. For |value| <= 2^30 + 2^15 the folded
+    // result lies between -2^14 and 2^16 + 2^14.
     let folded = (value & 0xffff) - (value >> 16);
     folded - i32::from(folded > 32_768) * NATIVE
 }
 
 #[inline]
-fn native_mul(x: i32, y: i32) -> i32 {
+pub(super) fn native_mul(x: i32, y: i32) -> i32 {
     fold_native(x * y)
 }
 
