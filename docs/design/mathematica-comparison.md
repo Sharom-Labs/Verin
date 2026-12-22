@@ -195,7 +195,37 @@ shared sizes.
 | Integration by partial fractions | 32 | 0.0012 | 8, 16, 32 | 0.78 / 2.03 | 1.12 / 3.32 |
 | Surd-square simplification | 6 | 0.00015 | 4, 5, 6 | 2.27 / 4.67 | 2.25 / 4.93 |
 
-The remaining positive wall-slope differences are partial fractions
+### Wider checked algebra frontier
+
+The [extended panel](../measurements/2026-12-22-extended-algebra-frontier.md)
+starts from the following exact pairs. It compares the largest size
+with at least two checked pairs per family; a timeout or unfinished
+check does not count as a loss.
+
+| Family | Checked size | Pairs | Verin median | Mathematica median | Wall ratio, V/M |
+|---|---:|---:|---:|---:|---:|
+| Integer discriminant | 256 | 3 | 1.255 s | 0.111 s | 11.34 |
+| Polynomial-entry linear solve | 24 | 3 | 1.595 s | 0.187 s | 8.51 |
+| Integer resultant | 256 | 3 | 0.434 s | 0.076 s | 5.71 |
+| Rational definite sum | 512 | 3 | 6.11 ms | 2.83 ms | 2.16 |
+| Five-variable GCD (consecutive cofactors) | 7 | 2 | 1.815 s | 1.094 s | 1.66 |
+| Five-variable GCD (independent cofactors) | 7 | 3 | 1.764 s | 1.164 s | 1.51 |
+| Polynomial-coefficient resultant | 32 | 3 | 1.056 s | 0.752 s | 1.40 |
+| Polynomial-coefficient discriminant | 24 | 2 | 0.317 s | 0.264 s | 1.20 |
+| Four-variable GCD | 10 | 2 | 1.393 s | 2.119 s | 0.66 |
+| Laurent quotient series | 384 | 3 | 2.194 s | 3.582 s | 0.61 |
+| Katsura Gröbner basis (graded reverse lexicographic) | 5 | 3 | 25.1 ms | 89.7 ms | 0.28 |
+| Katsura Gröbner basis (lexicographic) | 5 | 3 | 24.1 ms | 195.4 ms | 0.12 |
+| Cyclic Gröbner basis | 6 | 3 | 79.2 ms | 701.6 ms | 0.11 |
+| Taylor quotient series | 1,920 | 3 | 328.8 ms | 4.221 s | 0.078 |
+
+The separate degree-32 polynomial sum controls, with seven distinct
+sums rather than repeated evaluations, have a ratio of 0.126 (2.18 ms
+versus 17.28 ms). Algebraic-extension factoring is unranked: Verin has
+no coefficient-field argument, so its rational factorization is not an
+answer over the requested extension.
+
+The remaining positive wall-slope differences in the earlier panel are partial fractions
 (+1.12) and multivariate factor (+0.14). Neither has a higher
 instruction slope or a measured wall loss at its checked frontier.
 The largest partial-fraction retry checked a large elapsed lead but
