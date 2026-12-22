@@ -561,6 +561,41 @@ fn closed_quadratic_radicals_preserve_the_principal_branch_and_decline_unknown_s
 }
 
 #[test]
+fn rational_square_root_residual_keeps_both_denominators() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes"), ("y", "Complexes")]);
+        let input = parse(
+            ctx,
+            "1/(x+sqrt(1/(1-y)))-1/(x-sqrt(1/(1-y)))+2*sqrt(1/(1-y))/(x^2-1/(1-y))",
+        );
+        let output = ctx.simplify(
+            input,
+            SimplifyOptions {
+                method: methods(&["rational"]),
+                checked: true,
+                ..Default::default()
+            },
+        )?;
+        let (x, y) = (parse(ctx, "x"), parse(ctx, "y"));
+        let (zero, one) = (parse(ctx, "0"), parse(ctx, "1"));
+        assert!(
+            matches!(ctx.view(output)?, verin::NodeView::Guarded { value, .. } if value == zero)
+        );
+        assert_eq!(
+            ctx.substitute_exact(output, &[(x, zero), (y, zero)], Default::default())?,
+            zero
+        );
+        for poles in [[(x, one), (y, zero)], [(x, zero), (y, one)]] {
+            assert!(matches!(
+                ctx.substitute_exact(output, &poles, Default::default()),
+                Err(error) if matches!(error.kind, verin::ErrorKind::Undefined { .. })
+            ));
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn rational_three_radical_square_denests_only_when_the_coefficients_match() {
     with_ctx(|ctx| {
         let options = SimplifyOptions {

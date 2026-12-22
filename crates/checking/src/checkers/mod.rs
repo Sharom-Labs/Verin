@@ -250,6 +250,7 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
     Ok(direct_elementary_definition(ctx, expression, result)?
         || polynomial::square_instance(ctx, expression, result)?
         || radicals::inverse_identity(ctx, expression, result)?
+        || polynomial::radical_zero::identity(ctx, expression, result)?
         || polynomial::exact_identity(ctx, expression, result)?
         || quadratic_circle::identity(ctx, expression, result)?
         || polynomial::euler::zero_identity(ctx, expression, result)?

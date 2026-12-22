@@ -5,8 +5,8 @@
 
 mod angle_quotient;
 mod homogeneous;
+mod residual_zero;
 mod trig_quotient;
-mod wave_zero;
 
 use verin_kernel::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, NodeView, Value};
 
@@ -69,7 +69,7 @@ pub(crate) fn rational(
     let division = divides(ctx, node, &mut 0)?;
     if is_sum
         && !tools.exploring
-        && let Some(rewrite) = wave_zero::prove(ctx, node)?
+        && let Some(rewrite) = residual_zero::prove(tools, node)?
     {
         return Ok(Some(rewrite));
     }
@@ -94,7 +94,7 @@ pub(crate) fn rational(
     tools.best(node, candidates)
 }
 
-/// Try normalizing a wide wave expression before traversing all its
+/// Try normalizing a wide residual before traversing all its
 /// children. A shared reciprocal can likewise make a whole sum
 /// small even when none of its numerators simplifies individually.
 pub(crate) fn root_preflight(
@@ -104,7 +104,7 @@ pub(crate) fn root_preflight(
     let ctx = tools.ctx;
     let size = tools.size(node)?;
     if arguments_of(ctx, node, B::Add.id())?.is_some()
-        && let Some(rewrite) = wave_zero::prove(ctx, node)?
+        && let Some(rewrite) = residual_zero::prove(tools, node)?
     {
         return Ok(Some(rewrite));
     }
