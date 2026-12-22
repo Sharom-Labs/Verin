@@ -1,10 +1,9 @@
 //! Representation, conversions, sign, and ordering.
 
 mod arithmetic;
+mod backend;
 mod decimal;
 mod gcd;
-#[cfg(verin_gmp)]
-mod gmp;
 mod power;
 
 use std::cmp::Ordering;

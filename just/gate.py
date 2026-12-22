@@ -189,6 +189,7 @@ def steps(
             ],
             ROOT,
         ),
+        ("test-integer-backends", [*uv, "just/test_integer_backends.py"], ROOT),
         # Run both C programs against the installed ABI outside the fast tier.
         ("test-c", ["cargo", "test", "-q", "-p", "verin-c", "--test", "c",
                     "--", "program::", "header::", "--ignored", "--test-threads", "1"], ROOT),
