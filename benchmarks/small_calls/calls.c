@@ -40,7 +40,9 @@ static verin_expression parse(const char *source) {
     ok(verin_parse(ctx, source, strlen(source), NULL, &result));
     return result;
 }
-static void expand_varying(void) {
+enum expand_stage { CONSTRUCT, PUBLISH, OBSERVE };
+
+static void expand_varying(enum expand_stage stage) {
     const int count = 10000;
     verin_expression last;
     uint64_t before = instructions();
@@ -50,10 +52,20 @@ static void expand_varying(void) {
         ok(verin_add(ctx, x, value, &a));
         ok(verin_add(ctx, y, value, &b));
         ok(verin_multiply(ctx, a, b, &product));
-        ok(verin_expand(ctx, product, NULL, &pending));
-        ok(verin_evaluate(ctx, pending, &last));
+        if (stage == CONSTRUCT) {
+            last = product;
+        } else {
+            ok(verin_expand(ctx, product, NULL, &pending));
+            if (stage == PUBLISH) {
+                last = pending;
+            } else {
+                ok(verin_evaluate(ctx, pending, &last));
+            }
+        }
     }
     uint64_t after = instructions();
+    if (stage == CONSTRUCT) ok(verin_expand(ctx, last, NULL, &last));
+    if (stage != OBSERVE) ok(verin_evaluate(ctx, last, &last));
     assert(last == parse("x*y + 10000*x + 10000*y + 100000000"));
     printf("%.3f\n", (double)(after - before) / count);
 }
@@ -125,7 +137,11 @@ int main(int argc, char **argv) {
     interval = parse("Interval(101904826760412361/72057594037927936, "
                      "407619307041649445/288230376151711744, false, false)");
     if (!strcmp(argv[1], "expand_varying")) {
-        expand_varying();
+        expand_varying(OBSERVE);
+    } else if (!strcmp(argv[1], "expand_varying_construct")) {
+        expand_varying(CONSTRUCT);
+    } else if (!strcmp(argv[1], "expand_varying_publish")) {
+        expand_varying(PUBLISH);
     } else {
         one(argv[1], 1, 1);
         unsigned loops =
