@@ -89,7 +89,7 @@ impl Functions {
     }
 }
 
-fn entry(descriptor: FunctionDescriptor) -> FunctionEntry {
+pub(super) fn entry(descriptor: FunctionDescriptor) -> FunctionEntry {
     let hash = function_hash(&descriptor.name, &descriptor.decorations);
     FunctionEntry {
         hash,

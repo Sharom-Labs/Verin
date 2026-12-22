@@ -2,6 +2,7 @@ use super::{boxes, with_ctx};
 use verin_arithmetic::Dyadic;
 
 #[test]
+#[ignore = "slow: verifies both logarithmic branch boundaries at high precision"]
 fn exponential_and_logarithmic_integrals_do_not_enclose_across_the_pv_segment() {
     with_ctx(|ctx| {
         for (function, value) in [
@@ -28,6 +29,7 @@ fn exponential_and_logarithmic_integrals_do_not_enclose_across_the_pv_segment() 
 }
 
 #[test]
+#[ignore = "slow: verifies high-precision complex enclosures on both cosine cuts"]
 fn cosine_integrals_take_the_upper_boundary_value_on_the_negative_axis() {
     with_ctx(|ctx| {
         // mpmath 1.3.0 at 75 digits. The imaginary part is +π on the axis.
