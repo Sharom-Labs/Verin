@@ -205,7 +205,9 @@ fn sparse_columns<'a>(
             .map(|(i, c)| c.to_i64().map(|c| (i, i128::from(c))))
             .collect::<Option<Terms>>()
     });
-    let [Some(a), Some(b)] = terms else { return Ok(None) };
+    let [Some(a), Some(b)] = terms else {
+        return Ok(None);
+    };
     if a.len() > SPARSE_PRODUCT_TERMS || b.len() > SPARSE_PRODUCT_TERMS {
         return Ok(None);
     }
@@ -213,7 +215,10 @@ fn sparse_columns<'a>(
         let norm: u128 = terms.iter().map(|(_, c)| c.unsigned_abs()).sum();
         128 - (norm - 1).leading_zeros()
     });
-    if !columns.clone().all(|m| m[2] * log_bound[0] + m[3] * log_bound[1] < 127) {
+    if !columns
+        .clone()
+        .all(|m| m[2] * log_bound[0] + m[3] * log_bound[1] < 127)
+    {
         return Ok(None);
     }
     let mut cache = BTreeMap::from([((0, 0), vec![1])]);
@@ -221,9 +226,14 @@ fn sparse_columns<'a>(
     for m in columns {
         let key = (m[2], m[3]);
         product(key, [&a, &b], &mut cache, ring)?;
-        exact.push(cache[&key].iter().enumerate().filter(|(_, c)| **c != 0).map(|(i, &c)| {
-            (c.unsigned_abs() < 1u128 << bits).then_some((i + m[1] as usize, c))
-        }).collect());
+        exact.push(
+            cache[&key]
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| **c != 0)
+                .map(|(i, &c)| (c.unsigned_abs() < 1u128 << bits).then_some((i + m[1] as usize, c)))
+                .collect(),
+        );
     }
     Ok(Some(exact))
 }
@@ -238,7 +248,11 @@ fn product(
     if cache.contains_key(&key) {
         return Ok(());
     }
-    let (prev, axis) = if key.1 > 0 { ((key.0, key.1 - 1), 1) } else { ((key.0 - 1, 0), 0) };
+    let (prev, axis) = if key.1 > 0 {
+        ((key.0, key.1 - 1), 1)
+    } else {
+        ((key.0 - 1, 0), 0)
+    };
     product(prev, terms, cache, ring)?;
     let before = &cache[&prev];
     let terms = terms[axis];
