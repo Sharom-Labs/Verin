@@ -1,4 +1,20 @@
-## Next hand-in — elliptic and Jacobi family
+## Next hand-in — polylogarithm family
+
+- Branch: `lane-b-polylog-coverage`
+- Code commit: `e2be4f4b` (includes `main` at `1003ce5f`)
+- Scope: certified off-disk principal dilogarithm via log coordinates,
+  reflection, and inversion; origin jets and integer-order left-hand
+  logarithmic jets at one; guarded order partial and finite continuity;
+  elementary nonpositive orders on the real no-cut domain and exact
+  convergent endpoint specialization. No new public names.
+- Verification: full Python suite passed (2,143 passed, one skipped).
+  The nine polylog/dilog cases were below 1 ms in the 5 s capped repeat
+  (slowest 0.468 ms); four unchanged zeta cases in the shared file exceeded
+  that target on the repeat. Scoped Rust and C, all-target warnings-denied
+  Clippy for both changed crates, and `cargo fmt --all --check` passed.
+- Remaining: see the polylogarithm coverage follow-up below.
+
+## Previous hand-in — elliptic and Jacobi family
 
 - Branch: `lane-b-elliptic-coverage`
 - Code commit: `ddcfb20e` (includes `main` at `1003ce5f`)
@@ -221,3 +237,14 @@ noncentral first-, second-, and third-kind values and the complex
 zero-parameter third-kind root. Legendre's relation cross-checks the complete
 real enclosures. A noncentral zero of sin is not treated as zero amplitude
 in a local series. No new public names.
+
+### Polylogarithm follow-up
+
+| Head | Added after baseline | Still uncovered |
+|---|---|---|
+| `polylog` | Off-disk numerical continuation at order two; origin series with bounded (possibly varying) order; left logarithmic jets at one for small positive integer orders; finite limits by off-cut continuity; formal order partial with both chain-rule terms; guarded exact orders −16…1 and convergent endpoint zeta connection | Noninteger-order continuation outside the defining disk, numeric order derivatives, general complex or noninteger-order singular germs, and nonfinite limits; any uncertain cut or unresolved precision still declines |
+
+The dilogarithm log-coordinate series widens both components by a
+geometric Bernoulli majorant before reflection or inversion. Stored
+complex references and a duplication identity independently check the
+principal enclosures.
