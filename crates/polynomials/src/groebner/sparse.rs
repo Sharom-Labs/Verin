@@ -174,6 +174,7 @@ impl<V: Clone> Sparse<V> {
         self.row(0)
     }
 
+    #[inline]
     pub fn push(&mut self, row: &[u32], coefficient: V) {
         self.exponents.extend_from_slice(row);
         self.coefficients.push(coefficient);

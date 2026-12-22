@@ -66,6 +66,17 @@ operations, calls outside the checked operand-size range and calls with
 an engine, memory, or time limit stay on Rust. Cancellation is checked
 before and after a bounded GMP call; the library does not offer a
 checkpoint within it. This does not change the separate GCD algorithm.
+
+## Backend parity in the gate
+
+`just test-integer-backends` checks the same exact large integer and rational
+products, floor quotients, and remainders with and without the Cargo feature.
+It also checks against a run that forces the portable kernels and confirms
+that the requested backend is active. This step builds just the arithmetic
+test binary; the workspace, C, and Python suites still run once on Rust.
+Supported native macOS/Linux gate hosts need shared GMP, headers, and
+`pkg-config`; other hosts run the portable side only.
+
 The [paired measurements](../measurements/2026-12-20-gmp-numerics.md)
 compare the default and GMP builds on the same numeric workloads.
 

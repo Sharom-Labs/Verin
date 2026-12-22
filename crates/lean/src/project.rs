@@ -160,6 +160,21 @@ impl LeanProject {
     }
 }
 
+impl LeanProject {
+    /// A project taken as given, without Lake or any check that it is built:
+    /// for tests of the checking machinery with a stand-in checker.
+    #[doc(hidden)]
+    pub fn unchecked(root: &Path, lean_path: OsString, identity: &str) -> LeanProject {
+        LeanProject {
+            root: root.to_path_buf(),
+            lean: PathBuf::from("lean"),
+            lean_path,
+            identity: identity.to_string(),
+            osr_replay: false,
+        }
+    }
+}
+
 /// The opt-in project pins the checked OSR source. Without this check the
 /// manifest would identify only its path, so a changed local OSR theorem
 /// could inherit verdicts from a different checkout at that path.

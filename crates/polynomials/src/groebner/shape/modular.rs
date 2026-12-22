@@ -4,16 +4,15 @@
 
 use verin_arithmetic::Integer;
 use verin_execution::Run;
-use verin_number_theory::{Modulus, is_prime_u64, remainder_u64};
+use verin_number_theory::{Modulus, is_prime_u64};
 
 use super::{Column, quotient};
 
 mod certify;
 mod crt;
 mod derivative;
-mod reconstruct;
-mod word;
 use crate::PolynomialError;
+use crate::groebner::lifting::{accumulate, reconstruct, word};
 
 pub(super) fn solve(
     columns: &[Column],
@@ -68,18 +67,7 @@ pub(super) fn solve(
                 }
             }
         }
-        let p = field.value();
-        let inverse = field
-            .inverse(remainder_u64(&combined, p))
-            .expect("distinct primes");
-        for (r, a) in lifted.iter_mut().zip(image) {
-            let delta = field.subtract(a, remainder_u64(r, p));
-            let digit = delta * inverse % p;
-            if digit != 0 {
-                *r = r.add(&combined.multiply(&Integer::from_u64(digit), run)?);
-            }
-        }
-        combined.multiply_assign(&Integer::from_u64(p), run)?;
+        accumulate(&mut lifted, &mut combined, &image, field, run)?;
         images += 1;
         if !images.is_multiple_of(4) {
             continue;
