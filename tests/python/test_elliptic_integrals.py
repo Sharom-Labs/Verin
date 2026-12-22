@@ -134,12 +134,14 @@ def test_complete_elliptic_enclosures_satisfy_legendre_relation(complex_paramete
     e_m, e_c = e(parameter=m), e(parameter=complementary)
     relation = k_m * e_c + e_m * k_c - k_m * k_c
     half_pi = exact("1.57079632679489661923132169163975")
-    enclosure = relation.numeric(bits=24).enclosure
     if complex_parameter:
-        assert half_pi.element_of(enclosure.real).always()
-        assert exact("0").element_of(enclosure.imaginary).always()
+        # Give the zero imaginary residual a nonzero scale for refinement.
+        enclosure = (relation + I).numeric(bits=24).enclosure
+        enclosed_real = half_pi.element_of(enclosure.real).always()
+        enclosed_imaginary = exact("1").element_of(enclosure.imaginary).always()
+        assert enclosed_real and enclosed_imaginary
     else:
-        assert half_pi.element_of(enclosure).always()
+        assert half_pi.element_of(relation.numeric(bits=24).enclosure).always()
 
 
 def test_third_kind_real_amplitude_continues_across_its_first_quadrant():
