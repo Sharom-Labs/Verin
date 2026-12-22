@@ -441,14 +441,15 @@ Wolfram measurements and the audit of an unchanged Verin value and its
 conditions. New Verin values and conditions are audited again. A reused
 reference timing is not a fresh paired wall-clock sample.
 
-**Initial panel, Verin `7aacebee` against Wolfram 15.0.0.** The first pass
-found no witnessed Verin wrong values or domain changes. This is not a
-clean correctness result: two rows had unresolved guards
-(`e0f000dd96130409c696d00b`, `44ba894fc31f34011cbf23c7`), two had
-unresolved point values (`6721b1480105e474a513ee5f`,
-`c68b7dce7fc886044b2df5ed`), and nine had audit errors. There were 166
-symbolic value equalities and four sampled-only agreements; separately,
-88 Verin domains were checked and 82 were only sampled. Mathematica
+**Initial panel, Verin `7aacebee` against Wolfram 15.0.0.** After one
+retry of incomplete measurements, there were no witnessed Verin wrong
+values or domain changes. This is not a clean correctness result: two
+rows had unresolved guards (`e0f000dd96130409c696d00b`,
+`44ba894fc31f34011cbf23c7`), two had unresolved point values
+(`6721b1480105e474a513ee5f`, `c68b7dce7fc886044b2df5ed`), six had audit
+errors, and one had a measurement error. There were 168 symbolic value
+equalities and four sampled-only agreements; separately, 89 Verin domains
+were checked and 83 were only sampled. Mathematica
 `Simplify` extended the domain in 38 rows and lost it in one;
 `FullSimplify` extended it in 39 and lost it in one. For instance,
 `FullSimplify` fills an undefined test at `x = 0` in
@@ -457,10 +458,10 @@ symbolic value equalities and four sampled-only agreements; separately,
 
 | Family | Inputs | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify |
 |---|---:|---:|---:|
-| All (distinct inputs) | 183 | 39 / 92 / 38 | 49 / 97 / 17 |
-| Rational | 58 | 25 / 21 / 4 | 25 / 21 / 0 |
-| Radical | 67 | 16 / 19 / 25 | 25 / 19 / 12 |
-| Assumptions | 32 | 15 / 9 / 3 | 16 / 10 / 0 |
+| All (distinct inputs) | 183 | 40 / 94 / 38 | 50 / 99 / 17 |
+| Rational | 58 | 26 / 22 / 4 | 25 / 22 / 0 |
+| Radical | 67 | 16 / 20 / 25 | 26 / 20 / 12 |
+| Assumptions | 32 | 15 / 10 / 3 | 16 / 11 / 0 |
 | Exponential and logarithmic | 45 | 15 / 21 / 6 | 16 / 21 / 1 |
 | Trigonometric | 65 | 14 / 41 / 8 | 17 / 44 / 2 |
 | Hyperbolic | 11 | 3 / 6 / 2 | 5 / 6 / 0 |
@@ -472,7 +473,7 @@ Family tags overlap. Counts omit inconclusive comparisons and include
 known reference domain extensions only as size comparisons on the shared
 domain. Even restricting to symbolic value agreement for both engines and
 no witnessed domain difference, rational is the leading gap against
-`Simplify` (15 larger, 7 same, 4 smaller). Within that family, start with
+`Simplify` (16 larger, 7 same, 4 smaller). Within that family, start with
 rational expressions in algebraically related atoms: treating a square
 root as unrelated to its radicand can prevent exact cancellation. Preserve
 all source poles when making that cancellation.
