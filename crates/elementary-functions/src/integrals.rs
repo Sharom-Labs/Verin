@@ -11,12 +11,32 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     let point = builder.property_key(crate::POINT_ENCLOSURE);
     let total = builder.property_key(crate::TOTAL);
     let entries: &[(&str, Implementation, Option<ConstructRule>)] = &[
-        ("exponential_integral", enclosure::exponential_integral, None),
-        ("logarithmic_integral", enclosure::logarithmic_integral, None),
-        ("sine_integral", enclosure::sine_integral, Some(|c| zero(c, "Verin.Rules.sineIntegralZero"))),
+        (
+            "exponential_integral",
+            enclosure::exponential_integral,
+            None,
+        ),
+        (
+            "logarithmic_integral",
+            enclosure::logarithmic_integral,
+            None,
+        ),
+        (
+            "sine_integral",
+            enclosure::sine_integral,
+            Some(|c| zero(c, "Verin.Rules.sineIntegralZero")),
+        ),
         ("cosine_integral", enclosure::cosine_integral, None),
-        ("hyperbolic_sine_integral", enclosure::hyperbolic_sine_integral, Some(|c| zero(c, "Verin.Rules.hyperbolicSineIntegralZero"))),
-        ("hyperbolic_cosine_integral", enclosure::hyperbolic_cosine_integral, None),
+        (
+            "hyperbolic_sine_integral",
+            enclosure::hyperbolic_sine_integral,
+            Some(|c| zero(c, "Verin.Rules.hyperbolicSineIntegralZero")),
+        ),
+        (
+            "hyperbolic_cosine_integral",
+            enclosure::hyperbolic_cosine_integral,
+            None,
+        ),
     ];
     for &(name, implementation, at_zero) in entries {
         let id = builder.function(descriptor(name, 1, at_zero, None))?;

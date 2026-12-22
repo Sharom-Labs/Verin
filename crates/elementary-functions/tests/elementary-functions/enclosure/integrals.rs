@@ -33,8 +33,14 @@ fn cosine_integrals_take_the_upper_boundary_value_on_the_negative_axis() {
         // mpmath 1.3.0 at 75 digits. The imaginary part is +π on the axis.
         let pi = "3.141592653589793238462643383279502884197169399375105820975";
         for (name, real) in [
-            ("cosine_integral", "0.337403922900968134662646203889150769997578032585731894802"),
-            ("hyperbolic_cosine_integral", "0.837866940980208240894678579435756309993006644162899692034"),
+            (
+                "cosine_integral",
+                "0.337403922900968134662646203889150769997578032585731894802",
+            ),
+            (
+                "hyperbolic_cosine_integral",
+                "0.837866940980208240894678579435756309993006644162899692034",
+            ),
         ] {
             boxes::check(ctx, &(name, "-1", "0", real, pi), 48);
         }
