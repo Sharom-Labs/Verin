@@ -247,3 +247,24 @@ fn minimal_polynomial_uses_the_largest_block_at_each_irreducible_factor() {
         Ok(())
     });
 }
+
+#[test]
+fn spectral_factor_solves_work_for_multiple_right_sides() {
+    with_ctx(|ctx| {
+        let a = integers(ctx, &[&[4, 2], &[2, 1]]);
+        let b = integers(ctx, &[&[6, 2], &[3, 1]]);
+        for kind in [DecompositionKind::Svd, DecompositionKind::Polar] {
+            let d = ctx.decomposition(a, kind, Default::default())?;
+            let x = ctx.decomposition_solve(d, b, Default::default())?;
+            let actual = ctx.force(product(ctx, a, x)?)?;
+            for i in [Integer::ZERO, Integer::ONE] {
+                for j in [Integer::ZERO, Integer::ONE] {
+                    let entry = ctx.entry(actual, &i, &j, Default::default())?;
+                    let expanded = ctx.force(ctx.expand(entry, Default::default())?)?;
+                    assert_eq!(expanded, ctx.entry(b, &i, &j, Default::default())?);
+                }
+            }
+        }
+        Ok(())
+    });
+}

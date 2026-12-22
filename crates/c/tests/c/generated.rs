@@ -977,3 +977,32 @@ fn the_minimal_polynomial_call_accepts_a_matrix_as_well_as_a_scalar() {
         assert_eq!(result, session.parse(expected));
     }
 }
+
+#[test]
+fn spectral_factor_solves_use_the_original_system_coordinates() {
+    let session = Session::new();
+    let a = session.parse("matrix((1,3),(3,1))");
+    let b = session.parse("matrix((7,),(5,))");
+    let expected = session.parse("matrix((1,),(2,))");
+    for kind in [13, 12] {
+        // VERIN_DECOMPOSITION_KIND_SVD, VERIN_DECOMPOSITION_KIND_POLAR
+        let mut d = 0;
+        let mut x = 0;
+        // SAFETY: handles and output slots belong to this live context.
+        unsafe {
+            assert_eq!(
+                verin_decomposition(session.ctx, a, kind, std::ptr::null(), &mut d),
+                OK,
+                "{}",
+                session.message()
+            );
+            assert_eq!(
+                verin_decomposition_solve(session.ctx, d, b, std::ptr::null(), &mut x),
+                OK,
+                "{}",
+                session.message()
+            );
+        }
+        assert_eq!(x, expected);
+    }
+}
