@@ -9,6 +9,8 @@ use super::super::integer::sort_terms;
 use super::{MultivariateIntegerFactorization, MultivariateIrreducibilityEvidence, compare};
 use crate::{IntegerPolynomial, Monomial, MultivariateIntegerPolynomial, PolynomialError};
 
+mod center;
+
 pub(super) fn try_split(
     input: &MultivariateIntegerPolynomial,
     order: crate::MonomialOrder,
@@ -67,11 +69,19 @@ pub(super) fn try_split(
         }
     }
     let restricted = IntegerPolynomial::new(coeffs);
-    let factored = restricted.factor(run)?;
-    if !factored.check(&restricted, run)? {
+    let centered = center::center(&restricted, &weights, run)?;
+    let (polynomial, point, undo_shift) = match &centered {
+        Some(centered) => (
+            &centered.polynomial,
+            centered.point.clone(),
+            Some(centered.offset.negate()),
+        ),
+        None => (&restricted, vec![Integer::ZERO; count], None),
+    };
+    let factored = polynomial.factor(run)?;
+    if !factored.check(polynomial, run)? {
         return Ok(None);
     }
-    let point = vec![Integer::ZERO; count];
     let evaluation = |evidence| MultivariateIrreducibilityEvidence::Evaluation {
         variable: 0,
         point: point.clone(),
@@ -107,7 +117,12 @@ pub(super) fn try_split(
     )?;
     let mut factors = Vec::new();
     for ((factor, multiplicity), evidence) in factored.factors.into_iter().zip(factored.evidence) {
-        // Substitute back in the exact checked factorization of F(t,0).
+        // Undo the translation before lifting. Specializing to `point`
+        // then recovers the exact univariate factor just used as evidence.
+        let factor = match &undo_shift {
+            Some(offset) => center::translate(&factor, offset, run)?,
+            None => factor,
+        };
         let mapped =
             if let Some(expansion) = &expansion {
                 expansion.expand(&factor, run)?
