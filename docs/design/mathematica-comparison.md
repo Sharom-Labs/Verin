@@ -174,9 +174,10 @@ An item number (such as the Gruntz suite index) is not a size.
 The [five-second algebra and simplification ranking](../measurements/2026-12-22-algebra-gap-ranking.md)
 reports elapsed ratios and local slopes on matched, checked sizes for
 factoring, GCD, partial fractions, and simplification. It keeps domain
-changes and censored observations out of the ranking. Its [follow-up](../measurements/2026-12-22-algebra-gap-ranking.md#after-the-first-round-of-improvements)
-records the new checked sizes and the remaining wall-time gap on shorter
-univariate GCDs.
+changes and censored observations out of the ranking. The [latest
+checked panel](../measurements/2026-12-22-algebra-gap-ranking.md#after-narrow-wide-and-fused-transform-gcd)
+includes univariate GCD through 40,000 and multivariate GCD through 36,
+with within-pair controls for the remaining univariate wall differences.
 
 For an extended pass, copy the existing results to a working store and
 run the following. `--only NAME` can restrict the families; `--prebuilt`
