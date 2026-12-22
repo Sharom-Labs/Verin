@@ -24,7 +24,22 @@ def test_complete_elliptic_parameter_is_square_of_modulus(fn, reference):
 def test_complete_elliptic_parameter_one_distinguishes_the_two_kinds():
     with pytest.raises(Undefined):
         special.elliptic_integral_first_kind(parameter=1).numeric(bits=32)
-    assert exact("1").element_of(special.elliptic_integral_second_kind(parameter=1).numeric(bits=32).enclosure).always()
+    endpoint = special.elliptic_integral_second_kind(parameter=1)
+    assert endpoint == exact("1")
+    assert exact("1").element_of(endpoint.numeric(bits=32).enclosure).always()
+
+
+@pytest.mark.parametrize("fn", [special.elliptic_integral_first_kind, special.elliptic_integral_second_kind])
+def test_zero_parameter_is_exact_at_complete_and_noncentral_real_amplitudes(fn):
+    from verin import pi
+
+    assert fn(parameter=0) == pi / 2
+    assert fn(4, parameter=0) == exact("4")
+
+
+def test_elliptic_third_kind_at_zero_characteristic_reduces_to_first_kind():
+    m = exact("0.25")
+    assert special.elliptic_integral_third_kind(characteristic=0, parameter=m) == special.elliptic_integral_first_kind(parameter=m)
 
 
 @pytest.mark.parametrize("fn", [special.elliptic_integral_first_kind, special.elliptic_integral_second_kind])
@@ -33,6 +48,23 @@ def test_incomplete_elliptic_derivative_at_zero_amplitude_is_one(fn):
     expr = fn(phi, parameter=exact("0.25"))
     slope = expr.derivative(phi).substitute({phi: 0}).numeric(bits=32).enclosure
     assert exact("1").element_of(slope).always()
+
+
+@pytest.mark.parametrize("fn,real,imaginary", [
+    (special.elliptic_integral_first_kind,
+     "1.33623743099393810128584716371340844843165874303640282084231998",
+     "1.08023691166775407906610903918885370221612848375025868882177934"),
+    (special.elliptic_integral_second_kind,
+     "0.81578769155080135919667924847531023756661283414865101739046842",
+     "-0.70302019310627958547097644160571323751894375363806104224196289"),
+])
+def test_complete_elliptic_encloses_the_principal_complex_branch_outside_the_disk(fn, real, imaginary):
+    from verin import I
+
+    # mpmath at 90 decimal digits; m=2+i/2 lies outside the moment disk.
+    value = fn(parameter=2 + I / 2).numeric(bits=24).enclosure
+    assert exact(real).element_of(value.real).always()
+    assert exact(imaginary).element_of(value.imaginary).always()
 
 
 def test_complete_first_kind_continues_to_real_negative_parameters():
@@ -97,23 +129,37 @@ def test_complete_elliptic_encloses_values_near_parameter_one(fn, expected):
     assert exact(expected).element_of(ball).always()
 
 
-@pytest.mark.parametrize("fn,expected", [
-    (special.elliptic_integral_first_kind, "-3.47996108547193975930178556126545221515169851412967681244576681140454954957"),
-    (special.elliptic_integral_second_kind, "-3.04327878227788087495332006010931861064877089212982596348564058426651362127"),
+@pytest.mark.parametrize("fn,amplitude,parameter,expected", [
+    (special.elliptic_integral_first_kind, "-3.25", "0.25", "-3.47996108547193975930178556126545221515169851412967681244576681140454954957"),
+    (special.elliptic_integral_second_kind, "-3.25", "0.25", "-3.04327878227788087495332006010931861064877089212982596348564058426651362127"),
+    (special.elliptic_integral_first_kind, "-0.5", "-0.75", "-0.4861997240170594144490964209508348542752825521598160534435756968"),
+    (special.elliptic_integral_second_kind, "-0.5", "-0.75", "-0.5144943769945738781077299770238438310018110011476043454945161901"),
 ])
-def test_incomplete_elliptic_integrals_keep_the_oriented_real_amplitude(fn, expected):
-    ball = fn(exact("-3.25"), parameter=exact("0.25")).numeric(bits=28).enclosure
+def test_incomplete_elliptic_integrals_keep_the_oriented_real_amplitude(fn, amplitude, parameter, expected):
+    # Stored mpmath references include a central negative-parameter chart.
+    ball = fn(exact(amplitude), parameter=exact(parameter)).numeric(bits=28).enclosure
     assert exact(expected).element_of(ball).always()
 
 
-def test_complete_elliptic_enclosures_satisfy_legendre_relation():
+@pytest.mark.parametrize("complex_parameter", [False, True], ids=["real", "complex"])
+def test_complete_elliptic_enclosures_satisfy_legendre_relation(complex_parameter):
+    from verin import I
+
     k, e = special.elliptic_integral_first_kind, special.elliptic_integral_second_kind
-    m, complementary = exact("0.25"), exact("0.75")
+    m = (1 + I) / 4 if complex_parameter else exact("0.25")
+    complementary = 1 - m
     k_m, k_c = k(parameter=m), k(parameter=complementary)
     e_m, e_c = e(parameter=m), e(parameter=complementary)
     relation = k_m * e_c + e_m * k_c - k_m * k_c
     half_pi = exact("1.57079632679489661923132169163975")
-    assert half_pi.element_of(relation.numeric(bits=24).enclosure).always()
+    if complex_parameter:
+        # Give the zero imaginary residual a nonzero scale for refinement.
+        enclosure = (relation + I).numeric(bits=24).enclosure
+        enclosed_real = half_pi.element_of(enclosure.real).always()
+        enclosed_imaginary = exact("1").element_of(enclosure.imaginary).always()
+        assert enclosed_real and enclosed_imaginary
+    else:
+        assert half_pi.element_of(relation.numeric(bits=24).enclosure).always()
 
 
 def test_third_kind_real_amplitude_continues_across_its_first_quadrant():
@@ -169,3 +215,26 @@ def test_a_noncentral_zero_of_sine_is_not_a_zero_amplitude_jet():
     constant = germ.coefficient_of(power=x**0)
     reference = exact("3.37150070962519208574240731559815")
     assert reference.element_of(constant.numeric(bits=22).enclosure).always()
+
+
+@pytest.mark.parametrize("fn,parameter,reference", [
+    (special.elliptic_integral_first_kind, 0, "0.0198161268990129366684372097962126250471796174"),
+    (special.elliptic_integral_second_kind, 0, "-0.0198161268990129366684372097962126250471796174"),
+    (special.elliptic_integral_first_kind, 1, "0.0250675665952100329802476814379378247838914273"),
+    (special.elliptic_integral_first_kind, exact("0.5"), "0.0221370965997646217394730544273410949283351454"),
+], ids=["first-at-zero", "second-at-zero", "first-at-one", "first-interior"])
+def test_incomplete_parameter_derivative_agrees_with_the_regular_continuation(fn, parameter, reference):
+    # mpmath at 90 decimal digits, differentiating in m with amplitude 1/2.
+    m = Symbol("incomplete_elliptic_m")
+    value = fn(exact("0.5"), parameter=m).derivative(m).substitute({m: parameter})
+    enclosed = exact(reference).element_of(value.numeric(bits=22).enclosure).always()
+    assert enclosed
+
+
+def test_incomplete_second_kind_differentiates_both_amplitude_and_parameter():
+    # mpmath at 90 decimal digits, differentiating t -> E(t | t) at t=1/2.
+    t = Symbol("incomplete_elliptic_t")
+    value = special.elliptic_integral_second_kind(t, parameter=t).derivative(t)
+    point = value.substitute({t: exact("0.5")}).numeric(bits=22).enclosure
+    enclosed = exact("0.9202283778573517507291061158936303521268925059").element_of(point).always()
+    assert enclosed

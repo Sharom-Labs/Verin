@@ -15,6 +15,9 @@ use super::{
     },
 };
 
+mod complex_agm;
+mod real_pair;
+
 #[derive(Clone, Copy)]
 pub(super) enum Kind {
     First,
@@ -127,6 +130,12 @@ pub(super) fn enclose(
             Err(error) if matches!(error.kind, ErrorKind::PrecisionNotReached) => {}
             Err(error) => return Err(error),
         }
+    } else if characteristic.is_none() && !is_real(m) {
+        match complex_agm::enclose(kind, m, bits, run) {
+            Ok(value) => return Ok(value),
+            Err(error) if matches!(error.kind, ErrorKind::PrecisionNotReached) => {}
+            Err(error) => return Err(error),
+        }
     }
     central(kind, phi, m, characteristic, bits, run)
 }
@@ -174,6 +183,14 @@ fn central(
         .unwrap_or(Dyadic::ZERO);
     if q >= Dyadic::ONE {
         return Err(ArithmeticError::NotDetermined.into());
+    }
+    if real_inputs
+        && phi.is_some()
+        && characteristic.is_none()
+        && q <= Dyadic::power_of_two(-1)
+        && bits <= 256
+    {
+        return real_pair::enclose(&factors, &prefactor.real, q, bits, w, run);
     }
     let q = exact(q);
     let prefactor_bound = exact(norm(&prefactor)?);
