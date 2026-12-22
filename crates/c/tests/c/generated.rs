@@ -846,3 +846,68 @@ fn the_c_spectrum_preserves_repeated_eigenvalues_and_detects_defectiveness() {
         );
     }
 }
+
+#[test]
+fn left_polar_uses_the_gram_matrix_on_the_row_side() {
+    let session = Session::new();
+    let matrix = session.parse("matrix((0,2,0),(3,0,0))");
+    let mut options = MaybeUninit::<verin_decomposition_options>::uninit();
+    let mut d = 0;
+    let mut p = 0;
+    unsafe {
+        verin_decomposition_options_init(options.as_mut_ptr());
+        let mut options = options.assume_init();
+        options.side = 2; // VERIN_DECOMPOSITION_SIDE_LEFT
+        assert_eq!(
+            verin_decomposition(session.ctx, matrix, 12, &options, &mut d), // POLAR
+            OK,
+            "{}",
+            session.message()
+        );
+        assert_eq!(
+            verin_decomposition_factor(session.ctx, d, c"P".as_ptr(), 1, std::ptr::null(), &mut p),
+            OK
+        );
+    }
+    assert_eq!(p, session.parse("matrix((2,0),(0,3))"));
+
+    #[repr(C)]
+    struct PreviousOptions {
+        size: usize,
+        over: u64,
+        pivoting: i32,
+        full: *const verin::Value,
+        budget: *const CallBudget,
+    }
+    let budget = CallBudget {
+        flags: 0,
+        time_nanoseconds: 0,
+        memory_bytes: 0,
+    };
+    let previous = PreviousOptions {
+        size: std::mem::size_of::<PreviousOptions>(),
+        over: 0,
+        pivoting: 0,
+        full: std::ptr::null(),
+        budget: &budget,
+    };
+    unsafe {
+        assert_eq!(
+            verin_decomposition(
+                session.ctx,
+                matrix,
+                12, // POLAR; the absent side defaults to right
+                std::ptr::from_ref(&previous).cast(),
+                &mut d,
+            ),
+            OK,
+            "{}",
+            session.message()
+        );
+        assert_eq!(
+            verin_decomposition_factor(session.ctx, d, c"P".as_ptr(), 1, std::ptr::null(), &mut p,),
+            OK
+        );
+    }
+    assert_eq!(p, session.parse("matrix((3,0,0),(0,2,0),(0,0,0))"));
+}

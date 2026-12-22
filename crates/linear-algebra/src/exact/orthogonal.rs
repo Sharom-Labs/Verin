@@ -187,5 +187,10 @@ pub(crate) fn hessenberg(a: &Matrix, run: &Run) -> Result<Qr, Error> {
             b.set(i, j, value);
         }
     }
-    Ok(Qr { basis: b, norms_squared: squared, coefficients, p: None })
+    Ok(Qr {
+        basis: b,
+        norms_squared: squared,
+        coefficients,
+        p: None,
+    })
 }

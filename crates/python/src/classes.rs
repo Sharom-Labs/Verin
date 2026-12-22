@@ -67,6 +67,10 @@ pub(crate) enum Kind {
     Eigenspace,
     EigenDecomposition,
     JordanDecomposition,
+    SVDDecomposition,
+    PolarDecomposition,
+    SchurDecomposition,
+    HessenbergDecomposition,
     HermiteDecomposition,
     SmithDecomposition,
     CholeskyDecomposition,
@@ -310,6 +314,18 @@ pub(crate) struct SmithDecomposition {}
 #[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
 pub(crate) struct HermiteDecomposition {}
 
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct HessenbergDecomposition {}
+
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct SchurDecomposition {}
+
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct PolarDecomposition {}
+
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct SVDDecomposition {}
+
 /// A result handle with its class, decided inside the engine call.
 pub(crate) struct Described {
     handle: Expr,
@@ -518,6 +534,26 @@ fn wrap_class(py: Python<'_>, expression: Expression, kind: Kind) -> PyResult<Py
             base.add_subclass(MatrixDecomposition {})
                 .add_subclass(HermiteDecomposition {}),
         )),
+        Kind::HessenbergDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(HessenbergDecomposition {}),
+        )),
+        Kind::SchurDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(SchurDecomposition {}),
+        )),
+        Kind::PolarDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(PolarDecomposition {}),
+        )),
+        Kind::SVDDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(SVDDecomposition {}),
+        )),
         Kind::Matrix => any(Py::new(py, base.add_subclass(Matrix {}))),
         Kind::Solution => any(Py::new(py, base.add_subclass(Solution {}))),
         Kind::OffsetScale => any(Py::new(py, base.add_subclass(OffsetScale {}))),
@@ -598,6 +634,10 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
             }
             Some("smith_decomposition") => Kind::SmithDecomposition,
             Some("hermite_decomposition") => Kind::HermiteDecomposition,
+            Some("hessenberg_decomposition") => Kind::HessenbergDecomposition,
+            Some("schur_decomposition") => Kind::SchurDecomposition,
+            Some("polar_decomposition" | "left_polar_decomposition") => Kind::PolarDecomposition,
+            Some("svd_decomposition") => Kind::SVDDecomposition,
             Some("truncated_series") => Kind::SeriesExpansion,
             Some("PolynomialRing") => Kind::PolynomialRing,
             Some("Indeterminate") => Kind::Indeterminate,

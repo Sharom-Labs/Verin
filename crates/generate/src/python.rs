@@ -386,6 +386,10 @@ fn decomposition_classes(
                 "cholesky" => "CholeskyDecomposition",
                 "smith" => "SmithDecomposition",
                 "hermite" => "HermiteDecomposition",
+                "hessenberg" => "HessenbergDecomposition",
+                "schur" => "SchurDecomposition",
+                "polar" => "PolarDecomposition",
+                "svd" => "SVDDecomposition",
                 _ => "MatrixDecomposition",
             },
         )

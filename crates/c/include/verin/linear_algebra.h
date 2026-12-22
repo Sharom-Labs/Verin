@@ -461,7 +461,7 @@ verin_status verin_is_diagonalizable(verin_context* ctx, verin_expression matrix
 /*
  * decomposition: Returns the requested exact decomposition of a rational matrix (integer entries for Smith and Hermite).
  *   matrix (expression): A square exact rational matrix.
- *   kind (choice[eigen, jordan, lu, ldl, rank, qr, cholesky, smith, hermite]): The decomposition kind.
+ *   kind (choice[eigen, jordan, lu, ldl, rank, qr, cholesky, smith, hermite, hessenberg, schur, polar, svd]): The decomposition kind.
  * Result (expression): an expression.
  * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
  * No certificate: Spectral claim checking is not yet registered.
@@ -476,6 +476,10 @@ typedef int32_t verin_decomposition_kind;
 #define VERIN_DECOMPOSITION_KIND_CHOLESKY 7
 #define VERIN_DECOMPOSITION_KIND_SMITH 8
 #define VERIN_DECOMPOSITION_KIND_HERMITE 9
+#define VERIN_DECOMPOSITION_KIND_HESSENBERG 10
+#define VERIN_DECOMPOSITION_KIND_SCHUR 11
+#define VERIN_DECOMPOSITION_KIND_POLAR 12
+#define VERIN_DECOMPOSITION_KIND_SVD 13
 typedef int32_t verin_decomposition_pivoting;
 #define VERIN_DECOMPOSITION_PIVOTING_ABSENT 0
 #define VERIN_DECOMPOSITION_PIVOTING_NONE 1
@@ -483,12 +487,17 @@ typedef int32_t verin_decomposition_pivoting;
 #define VERIN_DECOMPOSITION_PIVOTING_FULL 3
 #define VERIN_DECOMPOSITION_PIVOTING_ROOK 4
 #define VERIN_DECOMPOSITION_PIVOTING_COLUMN 5
+typedef int32_t verin_decomposition_side;
+#define VERIN_DECOMPOSITION_SIDE_ABSENT 0
+#define VERIN_DECOMPOSITION_SIDE_RIGHT 1
+#define VERIN_DECOMPOSITION_SIDE_LEFT 2
 typedef struct verin_decomposition_options {
     size_t size; /* sizeof(verin_decomposition_options), set by verin_decomposition_options_init */
     verin_expression over; /* Use Complexes for all eigenvalues or Reals for the real ones. Default: absent. VERIN_NO_EXPRESSION when absent. */
     verin_decomposition_pivoting pivoting; /* Selects the pivot strategy for the requested kind. Default: absent. */
-    const verin_value* full; /* Use a full orthogonal basis for QR; the default is reduced. Default: absent. NULL when absent. */
+    const verin_value* full; /* Use full orthogonal bases for QR or SVD; the default is reduced. Default: absent. NULL when absent. */
     const verin_call_budget* budget; /* NULL inherits the scope limits. */
+    verin_decomposition_side side; /* For polar decomposition, use A = U·P (right, default) or A = P·U (left). Default: absent. */
 } verin_decomposition_options;
 void verin_decomposition_options_init(verin_decomposition_options* options);
 verin_status verin_decomposition(verin_context* ctx, verin_expression matrix, verin_decomposition_kind kind, const verin_decomposition_options* options, verin_expression* result);

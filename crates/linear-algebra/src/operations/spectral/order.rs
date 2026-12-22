@@ -323,7 +323,7 @@ impl Order {
     }
 }
 
-fn stable_sort<T: Copy>(
+pub(super) fn stable_sort<T: Copy>(
     values: &mut [T],
     compare: &impl Fn(T, T) -> Result<Ordering, Error>,
 ) -> Result<(), Error> {
@@ -351,11 +351,11 @@ fn stable_sort<T: Copy>(
     Ok(())
 }
 
-fn subtract(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Expr, Error> {
+pub(super) fn subtract(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Expr, Error> {
     ctx.add(a, ctx.multiply(ctx.integer(Integer::from_i64(-1))?, b)?)
 }
 
-fn conjugate_root(
+pub(super) fn conjugate_root(
     ctx: &Ctx<'_>,
     factor: &Factor,
     real_count: usize,
@@ -370,7 +370,12 @@ fn conjugate_root(
     }
 }
 
-fn component(ctx: &Ctx<'_>, root: Expr, conjugate: Expr, imaginary: bool) -> Result<Expr, Error> {
+pub(super) fn component(
+    ctx: &Ctx<'_>,
+    root: Expr,
+    conjugate: Expr,
+    imaginary: bool,
+) -> Result<Expr, Error> {
     let half = ctx.rational(verin_kernel::Rational::new(
         Integer::ONE,
         Integer::from_i64(2),

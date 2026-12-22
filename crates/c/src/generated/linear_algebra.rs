@@ -240,10 +240,11 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         name: c"decomposition",
         parameters: &[
             ParameterInfo { name: c"matrix", kind: c"expression", default: None },
-            ParameterInfo { name: c"kind", kind: c"choice[eigen, jordan, lu, ldl, rank, qr, cholesky, smith, hermite]", default: None },
+            ParameterInfo { name: c"kind", kind: c"choice[eigen, jordan, lu, ldl, rank, qr, cholesky, smith, hermite, hessenberg, schur, polar, svd]", default: None },
             ParameterInfo { name: c"over", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
             ParameterInfo { name: c"pivoting", kind: c"optional[choice[none, partial, full, rook, column]]", default: Some(DefaultValue::Nothing) },
             ParameterInfo { name: c"full", kind: c"optional[bool]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"side", kind: c"optional[choice[right, left]]", default: Some(DefaultValue::Nothing) },
         ],
         result: c"expression",
     },
@@ -2509,9 +2510,11 @@ pub struct verin_decomposition_options {
     pub over: u64,
     /// Selects the pivot strategy for the requested kind.
     pub pivoting: i32,
-    /// Use a full orthogonal basis for QR; the default is reduced.
+    /// Use full orthogonal bases for QR or SVD; the default is reduced.
     pub full: *const Value,
     pub budget: *const crate::CallBudget,
+    /// For polar decomposition, use A = U·P (right, default) or A = P·U (left).
+    pub side: i32,
 }
 
 /// Fills `options` with the declared defaults.
@@ -2526,6 +2529,7 @@ pub unsafe extern "C" fn verin_decomposition_options_init(options: *mut verin_de
         over: 0,
         pivoting: 0,
         full: std::ptr::null(),
+        side: 0,
         budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
@@ -2545,6 +2549,7 @@ unsafe fn decomposition_options(ctx: &Ctx<'_>, options: *const verin_decompositi
         if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_decomposition_options, over)) { chosen.over = optional_expression(bits); }
         if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_decomposition_options, pivoting)) { chosen.pivoting = decomposition_pivoting(number, "pivoting")?; }
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_decomposition_options, full)) { chosen.full = optional_from::<bool>(ctx, raw::object(pointer), "full")?; }
+        if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_decomposition_options, side)) { chosen.side = decomposition_side(number, "side")?; }
         if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_decomposition_options, budget)) {
             chosen.budget = crate::CallBudget::read(budget)?;
         }
@@ -2565,6 +2570,10 @@ fn decomposition_kind(number: i32, parameter: &str) -> Result<Option<Decompositi
         7 => Ok(Some(DecompositionKind::Cholesky)),
         8 => Ok(Some(DecompositionKind::Smith)),
         9 => Ok(Some(DecompositionKind::Hermite)),
+        10 => Ok(Some(DecompositionKind::Hessenberg)),
+        11 => Ok(Some(DecompositionKind::Schur)),
+        12 => Ok(Some(DecompositionKind::Polar)),
+        13 => Ok(Some(DecompositionKind::Svd)),
         other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_DECOMPOSITION_KIND_* constants"))),
     }
 }
@@ -2579,6 +2588,16 @@ fn decomposition_pivoting(number: i32, parameter: &str) -> Result<Option<Decompo
         4 => Ok(Some(DecompositionPivoting::Rook)),
         5 => Ok(Some(DecompositionPivoting::Column)),
         other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_DECOMPOSITION_PIVOTING_* constants"))),
+    }
+}
+
+/// `verin_decomposition_side` as a choice of `decomposition`'s `side` (0: absent).
+fn decomposition_side(number: i32, parameter: &str) -> Result<Option<DecompositionSide>, Error> {
+    match number {
+        0 => Ok(None),
+        1 => Ok(Some(DecompositionSide::Right)),
+        2 => Ok(Some(DecompositionSide::Left)),
+        other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_DECOMPOSITION_SIDE_* constants"))),
     }
 }
 

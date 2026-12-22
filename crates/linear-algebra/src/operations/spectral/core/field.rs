@@ -46,7 +46,7 @@ impl<'a> Field<'a> {
         self.reduce(a.multiply(b, self.run)?)
     }
 
-    fn inverse(&self, a: &Scalar) -> Result<Scalar, Error> {
+    pub(super) fn inverse(&self, a: &Scalar) -> Result<Scalar, Error> {
         if a.degree() == Some(0) {
             return Ok(Scalar::constant(
                 Rational::ONE.divide(&a.coefficient(0), self.run)?,

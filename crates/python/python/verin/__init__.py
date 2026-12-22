@@ -35,6 +35,10 @@ from verin._verin import (
     MatrixDecomposition,
     EigenDecomposition,
     JordanDecomposition,
+    HessenbergDecomposition,
+    SchurDecomposition,
+    PolarDecomposition,
+    SVDDecomposition,
     SmithDecomposition,
     HermiteDecomposition,
     RankDecomposition,
@@ -152,6 +156,10 @@ _install_decomposition(QRDecomposition, 'qr', 'QRP', optional='P', aliases={'ort
 _install_decomposition(CholeskyDecomposition, 'cholesky', 'PL', optional='P')
 _install_decomposition(SmithDecomposition, 'smith', 'USV')
 _install_decomposition(HermiteDecomposition, 'hermite', 'UH')
+_install_decomposition(HessenbergDecomposition, 'hessenberg', 'QH')
+_install_decomposition(SchurDecomposition, 'schur', 'QT')
+_install_decomposition(PolarDecomposition, 'polar', 'UP')
+_install_decomposition(SVDDecomposition, 'svd', 'USV')
 _mix_in(Rule, RULE_METHODS)
 from verin._operations.rewriting import FUNCTION_METHODS, SEQUENCEPATTERNVARIABLE_METHODS
 
@@ -314,6 +322,10 @@ __all__ = [
     "MatrixDecomposition",
     "EigenDecomposition",
     "JordanDecomposition",
+    "HessenbergDecomposition",
+    "SchurDecomposition",
+    "PolarDecomposition",
+    "SVDDecomposition",
     "SmithDecomposition",
     "HermiteDecomposition",
     "RankDecomposition",

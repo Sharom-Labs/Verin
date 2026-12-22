@@ -7,7 +7,10 @@ use verin_kernel::{
 
 use super::{
     from_rational, invalid, matrix_argument, not_square, rational_expression, rational_matrix,
-    spectral,
+    spectral::{
+        self,
+        singular::{self, Singular},
+    },
 };
 use crate::exact::{
     integer_forms::{self, IntMatrix},
@@ -29,35 +32,54 @@ const CHOLESKY: &str = "cholesky_decomposition";
 const PCHOLESKY: &str = "p_cholesky_decomposition";
 const SMITH: &str = "smith_decomposition";
 const HERMITE: &str = "hermite_decomposition";
+const HESSENBERG: &str = "hessenberg_decomposition";
+const SCHUR: &str = "schur_decomposition";
+const SVD: &str = "svd_decomposition";
+const POLAR: &str = "polar_decomposition";
+const LEFT_POLAR: &str = "left_polar_decomposition";
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    static ROWS: [StaticNotation; 14] = [
+    static ROWS: [StaticNotation; 19] = [
         StaticNotation::head(CHOLESKY, 1),
         StaticNotation::operation("decomposition", decompose, 0),
         StaticNotation::operation("decomposition.factor", factor, 0),
         StaticNotation::operation("decomposition.solve", solve, 0),
         StaticNotation::head(HERMITE, 2),
+        StaticNotation::head(HESSENBERG, 2),
         StaticNotation::head(LDL, 2),
+        StaticNotation::head(LEFT_POLAR, 2),
         StaticNotation::head(LU, 3),
         StaticNotation::head(PCHOLESKY, 2),
         StaticNotation::head(PLDL, 3),
         StaticNotation::head(PLUQ, 4),
+        StaticNotation::head(POLAR, 2),
         StaticNotation::head(QR, 2),
         StaticNotation::head(QRP, 3),
         StaticNotation::head(RANK, 2),
+        StaticNotation::head(SCHUR, 2),
         StaticNotation::head(SMITH, 3),
+        StaticNotation::head(SVD, 3),
     ];
     builder.static_notations(StaticNotations::new(&ROWS))
 }
 
 fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
-    let [matrix, Value::Text(kind), over, pivoting, full] = args else {
+    let [matrix, Value::Text(kind), over, pivoting, full, side] = args else {
         return Err(invalid("kind", "choose a matrix decomposition kind"));
     };
     let full = match full {
         Value::Nothing => false,
-        Value::Bool(full) if kind == "qr" => *full,
+        Value::Bool(full) if matches!(kind.as_str(), "qr" | "svd") => *full,
         _ => return Err(invalid("full", "this decomposition does not use full")),
+    };
+    let left = match side {
+        Value::Nothing => false,
+        Value::Text(side) if kind == "polar" => match side.as_str() {
+            "left" => true,
+            "right" => false,
+            _ => return Err(invalid("side", "polar uses left or right")),
+        },
+        _ => return Err(invalid("side", "this decomposition does not use side")),
     };
     if matches!(kind.as_str(), "eigen" | "jordan") {
         if !matches!(pivoting, Value::Nothing) {
@@ -68,7 +90,7 @@ fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         }
         return spectral::decompose(ctx, matrix, over, kind == "jordan");
     }
-    if !matches!(over, Value::Nothing) {
+    if kind != "schur" && !matches!(over, Value::Nothing) {
         return Err(invalid("over", "this decomposition does not use over"));
     }
     let pivoting = match pivoting {
@@ -77,6 +99,43 @@ fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         _ => return Err(invalid("pivoting", "expected a pivot strategy")),
     };
     let (dense, guards) = matrix_argument(ctx, "decomposition", args, 0)?;
+    if matches!(kind.as_str(), "hessenberg" | "schur" | "polar" | "svd") {
+        if pivoting.is_some() {
+            return Err(invalid(
+                "pivoting",
+                "this decomposition does not use pivoting",
+            ));
+        }
+        if matches!(kind.as_str(), "hessenberg" | "schur") && !dense.is_square() {
+            return Err(not_square(kind, &dense));
+        }
+        let real = kind == "schur" && spectral::real_domain(ctx, over)?;
+        let Some(a) = rational_matrix(ctx, &dense)? else {
+            return unevaluated(ctx, args);
+        };
+        let result = match kind.as_str() {
+            "hessenberg" => hessenberg(ctx, &a, &guards),
+            "schur" => {
+                if (0..a.rows).all(|i| (0..i).all(|j| a.get(i, j).is_zero())) {
+                    publish(ctx, SCHUR, &[RationalMatrix::identity(a.rows), a], &guards)
+                } else {
+                    let source = split_guards(
+                        ctx,
+                        ctx.force(super::expression("decomposition", args, 0)?)?,
+                    )?
+                    .0;
+                    spectral::schur::decompose(ctx, source, real)
+                        .and_then(|factors| publish_factors(ctx, SCHUR, &factors, &guards))
+                }
+            }
+            "polar" => polar(ctx, &a, left, &guards),
+            _ => svd(ctx, &a, full, &guards),
+        };
+        return match result {
+            Err(error) if error.kind == ErrorKind::PrecisionNotReached => unevaluated(ctx, args),
+            other => other,
+        };
+    }
     let a = rational_matrix(ctx, &dense)?
         .ok_or_else(|| invalid("matrix", "expected exact rational entries"))?;
     match kind.as_str() {
@@ -203,7 +262,7 @@ fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         }
         _ => Err(invalid(
             "kind",
-            "use eigen, jordan, lu, ldl, rank, qr, cholesky, smith, or hermite",
+            "choose one of the declared matrix decomposition kinds",
         )),
     }
 }
@@ -281,6 +340,10 @@ fn factor(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         PCHOLESKY => &["P", "L"],
         SMITH => &["U", "S", "V"],
         HERMITE => &["U", "H"],
+        HESSENBERG => &["Q", "H"],
+        SCHUR => &["Q", "T"],
+        POLAR | LEFT_POLAR => &["U", "P"],
+        SVD => &["U", "S", "V"],
         _ => return Err(invalid("decomposition", "expected a matrix decomposition")),
     };
     let index = letters
@@ -331,6 +394,11 @@ fn solve(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         }
         (SMITH, &[u, s, v]) => multiply(v, solve(s, multiply(u, *b)?)?)?,
         (HERMITE, &[u, h]) => solve(h, multiply(u, *b)?)?,
+        (HESSENBERG, &[q, h]) => multiply(q, solve(h, multiply(transpose(q)?, *b)?)?)?,
+        (SCHUR, &[q, t]) => multiply(q, solve(t, multiply(adjoint(ctx, q)?, *b)?)?)?,
+        (SVD, &[u, s, v]) => solve(multiply(multiply(u, s)?, transpose(v)?)?, *b)?,
+        (POLAR, &[u, p]) => solve(multiply(u, p)?, *b)?,
+        (LEFT_POLAR, &[u, p]) => solve(multiply(p, u)?, *b)?,
         _ => return Err(invalid("decomposition", "expected a matrix decomposition")),
     };
     Ok(Value::Expr(with_guards(ctx, x, &guards)?))
@@ -445,4 +513,113 @@ fn publish_integer<const N: usize>(
         matrices.push(build(ctx, factor.rows, factor.columns, &entries)?);
     }
     publish_factors(ctx, head, &matrices, guards)
+}
+
+fn unevaluated(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    let operation = ctx
+        .operation("decomposition")
+        .ok_or_else(|| internal("missing matrix operation"))?;
+    Ok(Value::Expr(ctx.unbounded_pending(
+        verin_kernel::PendingSpec {
+            operation,
+            arguments: args.to_vec(),
+            settings: ctx.settings().clone(),
+            facts: verin_kernel::Facts::default(),
+        },
+        "an exact decomposition",
+    )?))
+}
+
+fn adjoint(ctx: &Ctx<'_>, a: Expr) -> Result<Expr, Error> {
+    let a = crate::matrix::read_dense(ctx, "decomposition.solve", a)?;
+    let mut entries = Vec::with_capacity(a.entries.len());
+    for j in 0..a.columns {
+        for i in 0..a.rows {
+            entries.push(call_matrix(
+                ctx,
+                "conjugate",
+                &[a.entries[i * a.columns + j]],
+            )?);
+        }
+    }
+    build(ctx, a.columns, a.rows, &entries)
+}
+
+fn hessenberg(ctx: &Ctx<'_>, a: &RationalMatrix, guards: &[Expr]) -> Result<Value, Error> {
+    let orthogonal::Qr {
+        basis,
+        norms_squared,
+        coefficients,
+        ..
+    } = orthogonal::hessenberg(a, ctx.run())?;
+    let lengths = roots(ctx, &norms_squared)?;
+    let inverse = lengths
+        .iter()
+        .zip(&norms_squared)
+        .map(|(&root, s)| ctx.multiply(root, rational_expression(ctx, &s.reciprocal()?)?))
+        .collect::<Result<Vec<_>, _>>()?;
+    let q = scaled(ctx, &basis, &inverse, true)?;
+    let mut entries = Vec::with_capacity(a.entries.len());
+    for (i, &length) in lengths.iter().enumerate() {
+        ctx.check()?;
+        for (j, &inverse_length) in inverse.iter().enumerate() {
+            let entry = rational_expression(ctx, coefficients.get(i, j))?;
+            entries.push(if i == j || coefficients.get(i, j).is_zero() {
+                entry
+            } else {
+                ctx.multiply(entry, ctx.multiply(length, inverse_length)?)?
+            });
+        }
+    }
+    let h = build(ctx, a.rows, a.columns, &entries)?;
+    publish_factors(ctx, HESSENBERG, &[q, h], guards)
+}
+
+fn svd(ctx: &Ctx<'_>, a: &RationalMatrix, full: bool, guards: &[Expr]) -> Result<Value, Error> {
+    let Singular { values, u, v } = Singular::compute(ctx, a, full)?;
+    let zero = ctx.integer(Integer::ZERO)?;
+    let mut diagonal = vec![zero; u.len() * v.len()];
+    for (i, value) in values.into_iter().enumerate() {
+        diagonal[i * v.len() + i] = value;
+    }
+    let s = build(ctx, u.len(), v.len(), &diagonal)?;
+    let u = singular::columns(ctx, a.rows, &u)?;
+    let v = singular::columns(ctx, a.columns, &v)?;
+    publish_factors(ctx, SVD, &[u, s, v], guards)
+}
+
+fn polar(ctx: &Ctx<'_>, a: &RationalMatrix, left: bool, guards: &[Expr]) -> Result<Value, Error> {
+    let Singular { values, u, v } = Singular::compute(ctx, a, false)?;
+    let zero = ctx.integer(Integer::ZERO)?;
+    let rank = values.iter().take_while(|value| **value != zero).count();
+    let axes = if left { &u } else { &v };
+    let size = if left { a.rows } else { a.columns };
+    let mut entries = vec![zero; a.rows * a.columns];
+    for i in 0..a.rows {
+        ctx.check()?;
+        for j in 0..a.columns {
+            let entry = &mut entries[i * a.columns + j];
+            for k in 0..rank {
+                *entry = ctx.add(*entry, ctx.multiply(u[k][i], v[k][j])?)?;
+            }
+        }
+    }
+    let u = build(ctx, a.rows, a.columns, &entries)?;
+    let mut p = vec![zero; size * size];
+    for i in 0..size {
+        ctx.check()?;
+        for j in 0..=i {
+            let mut entry = zero;
+            for (axis, &length) in axes.iter().zip(&values).take(rank) {
+                entry = ctx.add(
+                    entry,
+                    ctx.multiply(length, ctx.multiply(axis[i], axis[j])?)?,
+                )?;
+            }
+            p[i * size + j] = entry;
+            p[j * size + i] = entry;
+        }
+    }
+    let p = build(ctx, size, size, &p)?;
+    publish_factors(ctx, if left { LEFT_POLAR } else { POLAR }, &[u, p], guards)
 }

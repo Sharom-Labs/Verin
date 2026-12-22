@@ -193,7 +193,13 @@ fn operation_section(out: &mut String, operation: &Operation) {
         names::options_init(operation)
     )
     .unwrap();
-    for parameter in operation.options() {
+    for entry in super::option_layout(operation) {
+        let Some(parameter) = entry else {
+            out.push_str(
+                "    const verin_call_budget* budget; /* NULL inherits the scope limits. */\n",
+            );
+            continue;
+        };
         for (index, (kind, name)) in c_type(parameter, operation).into_iter().enumerate() {
             if index == 0 {
                 writeln!(
@@ -208,11 +214,6 @@ fn operation_section(out: &mut String, operation: &Operation) {
                 writeln!(out, "    {kind} {name};").unwrap();
             }
         }
-    }
-    if operation.has_call_budget() {
-        out.push_str(
-            "    const verin_call_budget* budget; /* NULL inherits the scope limits. */\n",
-        );
     }
     writeln!(out, "}} {structure};").unwrap();
     writeln!(

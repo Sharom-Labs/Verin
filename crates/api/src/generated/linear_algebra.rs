@@ -43,7 +43,7 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "eigenvalues", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["value", "magnitude", "real_part", "imaginary_part"])), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["ascending", "descending"])), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::MathSequence, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "eigenvectors", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "is_diagonalizable", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Truth },
-    crate::OperationSignature { name: "decomposition", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Choice(&["eigen", "jordan", "lu", "ldl", "rank", "qr", "cholesky", "smith", "hermite"]), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["none", "partial", "full", "rook", "column"])), crate::ParameterType::Optional(&crate::ParameterType::Bool)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "decomposition", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Choice(&["eigen", "jordan", "lu", "ldl", "rank", "qr", "cholesky", "smith", "hermite", "hessenberg", "schur", "polar", "svd"]), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["none", "partial", "full", "rook", "column"])), crate::ParameterType::Optional(&crate::ParameterType::Bool), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["right", "left"]))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "sequence.prefix", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "sequence.len", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "minimum", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Choice(&["value", "magnitude", "real_part", "imaginary_part"]))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -674,6 +674,10 @@ pub enum DecompositionKind {
     Cholesky,
     Smith,
     Hermite,
+    Hessenberg,
+    Schur,
+    Polar,
+    Svd,
 }
 
 impl DecompositionKind {
@@ -689,6 +693,10 @@ impl DecompositionKind {
             DecompositionKind::Cholesky => "cholesky",
             DecompositionKind::Smith => "smith",
             DecompositionKind::Hermite => "hermite",
+            DecompositionKind::Hessenberg => "hessenberg",
+            DecompositionKind::Schur => "schur",
+            DecompositionKind::Polar => "polar",
+            DecompositionKind::Svd => "svd",
         }
     }
 
@@ -704,6 +712,10 @@ impl DecompositionKind {
             "cholesky" => Some(DecompositionKind::Cholesky),
             "smith" => Some(DecompositionKind::Smith),
             "hermite" => Some(DecompositionKind::Hermite),
+            "hessenberg" => Some(DecompositionKind::Hessenberg),
+            "schur" => Some(DecompositionKind::Schur),
+            "polar" => Some(DecompositionKind::Polar),
+            "svd" => Some(DecompositionKind::Svd),
             _ => None,
         }
     }
@@ -744,6 +756,32 @@ impl DecompositionPivoting {
     }
 }
 
+/// The choices for `decomposition`'s `side`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DecompositionSide {
+    Right,
+    Left,
+}
+
+impl DecompositionSide {
+    /// The exact name the engine receives.
+    pub fn name(self) -> &'static str {
+        match self {
+            DecompositionSide::Right => "right",
+            DecompositionSide::Left => "left",
+        }
+    }
+
+    /// The choice with this exact name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "right" => Some(DecompositionSide::Right),
+            "left" => Some(DecompositionSide::Left),
+            _ => None,
+        }
+    }
+}
+
 /// Options for `decomposition`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DecompositionOptions {
@@ -751,8 +789,10 @@ pub struct DecompositionOptions {
     pub over: Option<Expr>,
     /// Selects the pivot strategy for the requested kind.
     pub pivoting: Option<DecompositionPivoting>,
-    /// Use a full orthogonal basis for QR; the default is reduced.
+    /// Use full orthogonal bases for QR or SVD; the default is reduced.
     pub full: Option<bool>,
+    /// For polar decomposition, use A = U·P (right, default) or A = P·U (left).
+    pub side: Option<DecompositionSide>,
     /// Time and memory caps for this call.
     pub budget: CallBudget,
 }
@@ -763,6 +803,7 @@ impl Default for DecompositionOptions {
             over: None,
             pivoting: None,
             full: None,
+            side: None,
             budget: CallBudget::default(),
         }
     }
@@ -1659,13 +1700,14 @@ macro_rules! methods { () => {
     }
 
     fn decomposition(&self, matrix: Expr, kind: DecompositionKind, options: DecompositionOptions) -> Result<Expr, Error> {
-        let DecompositionOptions { over, pivoting, full, budget } = options;
+        let DecompositionOptions { over, pivoting, full, side, budget } = options;
         let result = self.typed_call(&DECOMPOSITION, &[
             Value::Expr(matrix),
             Value::Text(kind.name().to_owned()),
             match over { Some(value) => Value::Expr(value), None => Value::Nothing },
             match pivoting { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
             match full { Some(value) => Value::Bool(value), None => Value::Nothing },
+            match side { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
         ], budget, crate::CallResultKind::Expression)?;
         into_expression("decomposition", result)
     }

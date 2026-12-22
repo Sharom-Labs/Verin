@@ -2,6 +2,8 @@
 
 mod core;
 mod order;
+pub(super) mod schur;
+pub(super) mod singular;
 
 use std::sync::Mutex;
 
@@ -228,6 +230,17 @@ pub(crate) fn eigenvectors(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error
         }
         Ok(Value::List(results))
     })
+}
+
+pub(super) fn real_domain(ctx: &Ctx<'_>, over: &Value) -> Result<bool, Error> {
+    let options = [
+        over.clone(),
+        Value::Nothing,
+        Value::Nothing,
+        Value::Nothing,
+        Value::Nothing,
+    ];
+    Ok(Order::parse(ctx, &options)?.real_only)
 }
 
 pub(super) fn decompose(

@@ -544,13 +544,26 @@ pub const OPERATIONS: &[Operation] = &[
             Parameter::required(
                 "kind",
                 Type::Choice(&[
-                    "eigen", "jordan", "lu", "ldl", "rank", "qr", "cholesky", "smith", "hermite",
+                    "eigen",
+                    "jordan",
+                    "lu",
+                    "ldl",
+                    "rank",
+                    "qr",
+                    "cholesky",
+                    "smith",
+                    "hermite",
+                    "hessenberg",
+                    "schur",
+                    "polar",
+                    "svd",
                 ]),
                 "The decomposition kind.",
             ),
             OVER,
             PIVOTING,
             FULL,
+            POLAR_SIDE,
         ],
         Type::MatrixDecomposition,
         "Returns the requested exact decomposition of a rational matrix (integer entries for Smith and Hermite).",
@@ -713,8 +726,15 @@ const FULL: Parameter = Parameter::keyword(
     "full",
     Type::Optional(&Type::Bool),
     DefaultValue::Nothing,
-    "Use a full orthogonal basis for QR; the default is reduced.",
+    "Use full orthogonal bases for QR or SVD; the default is reduced.",
 );
+const POLAR_SIDE: Parameter = Parameter::keyword(
+    "side",
+    Type::Optional(&Type::Choice(&["right", "left"])),
+    DefaultValue::Nothing,
+    "For polar decomposition, use A = U·P (right, default) or A = P·U (left).",
+)
+.append_after_c_budget();
 const OVER: Parameter = Parameter::keyword(
     "over",
     Type::Optional(&Type::SetExpression),

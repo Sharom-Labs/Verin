@@ -68,6 +68,8 @@ pub struct Parameter {
     pub keyword_only: bool,
     /// Python collects positional arguments into this list parameter.
     pub python_variadic: bool,
+    /// This option was added after the common C budget field was published.
+    pub c_after_budget: bool,
     /// One line, ending with a period.
     pub documentation: &'static str,
 }
@@ -86,6 +88,7 @@ impl Parameter {
             python_default: None,
             keyword_only: false,
             python_variadic: false,
+            c_after_budget: false,
             documentation,
         }
     }
@@ -94,6 +97,13 @@ impl Parameter {
     /// parameter directly.
     pub const fn with_python_default(mut self, value: DefaultValue) -> Self {
         self.python_default = Some(value);
+        self
+    }
+
+    /// Appends a new C option after all previously published fields, without
+    /// moving the common budget field. Other bindings keep declaration order.
+    pub const fn append_after_c_budget(mut self) -> Self {
+        self.c_after_budget = true;
         self
     }
 
@@ -135,6 +145,7 @@ impl Parameter {
             python_default: None,
             keyword_only: false,
             python_variadic: false,
+            c_after_budget: false,
             documentation,
         }
     }
@@ -153,6 +164,7 @@ impl Parameter {
             python_default: None,
             keyword_only: true,
             python_variadic: false,
+            c_after_budget: false,
             documentation,
         }
     }

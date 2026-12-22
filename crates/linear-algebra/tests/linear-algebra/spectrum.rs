@@ -157,3 +157,34 @@ fn jordan_chains_of_different_lengths_survive_a_change_of_basis() {
         Ok(())
     });
 }
+
+#[test]
+fn a_singular_value_can_be_an_exact_root_of_an_algebraic_number() {
+    with_ctx(|ctx| {
+        // The singular values are the positive roots of x^4 - 3x² + 1;
+        // neither squared singular value is rational.
+        let a = integers(ctx, &[&[1, 1], &[0, 1]]);
+        let svd = ctx.decomposition(a, DecompositionKind::Svd, Default::default())?;
+        let s = ctx.decomposition_factor(svd, "S", Default::default())?;
+        let zero = ctx.integer(Integer::ZERO)?;
+        let one = ctx.integer(Integer::ONE)?;
+        let minus_three = ctx.integer(Integer::from_i64(-3))?;
+        let mut values = Vec::new();
+        for i in [Integer::ZERO, Integer::ONE] {
+            let sigma = ctx.entry(s, &i, &i, Default::default())?;
+            let square = ctx.multiply(sigma, sigma)?;
+            let residual = ctx.add(
+                ctx.add(
+                    ctx.multiply(square, square)?,
+                    ctx.multiply(minus_three, square)?,
+                )?,
+                one,
+            )?;
+            assert_eq!(ctx.to_root(residual, Default::default())?, zero);
+            values.push(sigma);
+        }
+        assert!(verin_algebraic_numbers::compare_real(ctx, values[0], values[1])?.is_gt());
+        assert!(verin_algebraic_numbers::compare_real(ctx, values[1], zero)?.is_gt());
+        Ok(())
+    });
+}

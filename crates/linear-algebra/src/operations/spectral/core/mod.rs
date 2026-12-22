@@ -36,6 +36,50 @@ impl Factor {
         Ok(*slot.get_or_insert(value))
     }
 
+    /// Orthogonal basis of a real symmetric matrix's eigenspace over
+    /// the factor field, before embedding or taking square roots.
+    pub(super) fn orthogonal_axes(
+        &self,
+        ctx: &Ctx<'_>,
+        matrix: &RationalMatrix,
+    ) -> Result<Vec<(Vec<Scalar>, Scalar)>, Error> {
+        let modulus = RationalPolynomial::from_integer_polynomial(&self.polynomial);
+        let field = Field::new(&modulus, ctx.run());
+        let vectors = field.kernel(&shifted(matrix, &field)?, matrix.rows)?;
+        if vectors.len() != self.multiplicity {
+            return Err(inconsistent());
+        }
+        let dot = |a: &[Scalar], b: &[Scalar]| -> Result<Scalar, Error> {
+            let mut sum = Scalar::zero();
+            for (x, y) in a.iter().zip(b) {
+                if !x.is_zero() && !y.is_zero() {
+                    sum = sum.add(&field.multiply(x, y)?, ctx.run())?;
+                }
+            }
+            Ok(sum)
+        };
+        let mut basis: Vec<(Vec<Scalar>, Scalar)> = Vec::with_capacity(vectors.len());
+        for mut v in vectors {
+            ctx.check()?;
+            for (u, norm) in &basis {
+                let projection = dot(&v, u)?;
+                if projection.is_zero() {
+                    continue;
+                }
+                let projection = field.multiply(&projection, &field.inverse(norm)?)?;
+                for (x, y) in v.iter_mut().zip(u) {
+                    *x = x.subtract(&field.multiply(&projection, y)?, ctx.run())?;
+                }
+            }
+            let norm = dot(&v, &v)?;
+            if norm.is_zero() {
+                return Err(inconsistent());
+            }
+            basis.push((v, norm));
+        }
+        Ok(basis)
+    }
+
     pub(super) fn chains(
         &self,
         ctx: &Ctx<'_>,
@@ -74,7 +118,7 @@ pub(super) struct Spectrum {
 }
 
 impl Spectrum {
-    fn new(ctx: &Ctx<'_>, matrix: RationalMatrix) -> Result<Self, Error> {
+    pub(super) fn new(ctx: &Ctx<'_>, matrix: RationalMatrix) -> Result<Self, Error> {
         let mut coefficients = characteristic::coefficients(&matrix, ctx.run())?;
         coefficients.reverse();
         let factors: Vec<_> = factor_coefficients(ctx, &coefficients)?

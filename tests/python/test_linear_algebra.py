@@ -532,3 +532,89 @@ def test_integer_normal_forms_solve_the_original_system(kind):
     assert a * a.decomposition(kind).solve(b) == b
     with pytest.raises(ValueError, match="integer entries"):
         Matrix([[1, Rational(1, 2)]]).decomposition(kind)
+
+
+@pytest.mark.parametrize("rows", [
+    [[1, 2, 3], [3, 0, 1], [4, 2, 0]],
+    [[2, 1, 1, 1], [0, 3, 0, 0], [0, 3, 1, 0], [0, 4, 0, 2]],
+])
+def test_hessenberg_exact_similarity_including_an_arnoldi_restart(rows):
+    from verin import HessenbergDecomposition, Integer
+
+    a = Matrix(rows)
+    d = a.decomposition("hessenberg")
+    assert isinstance(d, HessenbergDecomposition)
+    q, h = d
+    n = len(rows)
+    assert (q, h) == (d.Q, d.H)
+    assert q.transpose() * q == Matrix.identity(n)
+    assert all(h[i, j] == Integer(0) for i in range(n) for j in range(i - 1))
+    aq, qh = a * q, q * h
+    assert all(aq[i, j].expand() == qh[i, j].expand() for i in range(n) for j in range(n))
+
+
+@pytest.mark.parametrize("real", [False, True])
+def test_schur_unitary_similarity_for_nonreal_spectrum(real):
+    from verin import Complexes, Integer, Reals, SchurDecomposition
+
+    a = Matrix([[0, -2], [2, 0]])
+    d = a.decomposition("schur", over=Reals if real else Complexes)
+    assert isinstance(d, SchurDecomposition)
+    q, t = d
+    assert (q, t) == (d.Q, d.T)
+    adjoint = Matrix([[q[j, i].conjugate() for j in range(2)] for i in range(2)])
+    assert adjoint * q == Matrix.identity(2)
+    assert a * q == q * t
+    if not real:
+        assert t[1, 0] == Integer(0)
+    else:
+        assert t[0, 1] * t[1, 0] == Integer(-4)
+
+
+@pytest.mark.parametrize("full", [False, True])
+@pytest.mark.parametrize("wide", [False, True])
+def test_svd_rectangular_rank_deficient_bases_and_nonnegative_values(full, wide):
+    from verin import Integer, SVDDecomposition, sqrt
+
+    a = Matrix([[0, 1], [0, 1], [0, 0]])
+    if wide:
+        a = a.transpose()
+    d = a.decomposition("svd", full=full)
+    assert isinstance(d, SVDDecomposition)
+    u, s, v = d
+    assert (u, s, v) == (d.U, d.S, d.V)
+    uc, vc = (2 if wide or not full else 3), (3 if wide and full else 2)
+    assert u.transpose() * u == Matrix.identity(uc)
+    assert v.transpose() * v == Matrix.identity(vc)
+    assert s.shape() == [Integer(uc), Integer(vc)]
+    assert s[0, 0] == sqrt(2) and s[1, 1] == Integer(0)
+    assert u * s * v.transpose() == a
+
+
+@pytest.mark.parametrize("side", ["right", "left"])
+def test_polar_rank_deficient_partial_isometry_and_positive_factor(side):
+    from verin import Integer, PolarDecomposition, sqrt
+
+    a = Matrix([[0, 1], [0, 1], [0, 0]])
+    d = a.decomposition("polar", side=side)
+    assert isinstance(d, PolarDecomposition)
+    u, p = d
+    assert (u, p) == (d.U, d.P)
+    assert u * u.transpose() * u == u
+    assert p == p.transpose()
+    if side == "left":
+        assert p * u == a
+        assert p * p == a * a.transpose()
+        assert p[0, 0] == sqrt(2) / Integer(2)
+    else:
+        assert u * p == a
+        assert p * p == a.transpose() * a
+        assert p[1, 1] == sqrt(2)
+
+
+def test_svd_orders_singular_values_of_a_nondiagonal_gram_matrix():
+    a = Matrix([[3, 1], [1, 3]])
+    u, s, v = a.decomposition("svd")
+    assert s == Matrix([[4, 0], [0, 2]])
+    assert u.transpose() * u == v.transpose() * v == Matrix.identity(2)
+    assert u * s * v.transpose() == a

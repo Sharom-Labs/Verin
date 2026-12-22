@@ -77,6 +77,45 @@ entries. As with Smith, `d.solve(b)` solves the original linear system
 over the ordinary scalar domain; it does not require the unknown to be
 integer-valued.
 
+## Hessenberg and Schur
+
+`Q, H = A.decomposition("hessenberg")` gives `A = Q·H·Qᵀ` for a square
+rational matrix, with orthogonal `Q` and `H` zero below the first
+subdiagonal. Already Hessenberg input has `Q = I`. Otherwise the first
+Krylov chain starts at the first coordinate vector. At a breakdown the
+first coordinate vector with a nonzero orthogonal residual starts the
+next chain. The similarity is computed over rationals with deferred
+positive square roots for normalization, so nonzero subdiagonal entries
+are positive.
+
+`Q, T = A.decomposition("schur")` gives `A = Q·T·Qᴴ`. The default is
+complex Schur: `Q` is unitary and `T` upper triangular. With `over=Reals`,
+`Q` is real orthogonal and `T` is block upper triangular, with one-by-one
+real eigenvalue blocks and two-by-two real blocks for conjugate pairs.
+The basis follows the exact generalized eigenvector flag, taking real and
+imaginary parts together in the real form. Positive lengths normalize its
+orthogonal residuals. Already upper triangular input has `Q = I`. No
+numerical Schur iteration or rounding is used.
+
+## Singular value and polar decompositions
+
+`U, S, V = A.decomposition("svd")` gives `A = U·S·Vᵀ`, with nonnegative
+singular values on `S` in descending order and orthonormal columns of `U`
+and `V`. For m×n input and k=min(m,n), the reduced factors have shapes
+m×k, k×k, and n×k. With `full=True` they have shapes m×m, m×n, and n×n.
+The positive singular vectors start from eigenspaces of the smaller Gram
+matrix. Repeated eigenspaces are orthogonalized in the corresponding
+exact number field; zero singular spaces are completed from the kernels.
+The square roots are retained exactly, including roots of algebraic
+numbers. A result that cannot be represented exactly stays unevaluated.
+
+`U, P = A.decomposition("polar")` gives `A = U·P` (default `side="right"`)
+or `A = P·U` (`side="left"`). `P` is the positive semidefinite square root
+of the corresponding Gram matrix. `U` is the canonical partial isometry,
+zero on the right kernel of `A`; in particular the zero matrix has `U = 0`.
+The same singular directions produce both sides, and no arbitrary basis of
+zero singular vectors enters either factor.
+
 ## Maintainer decisions (2026-12-22; revisable)
 
 The maintainer accepted these factor layouts: rook LU unpacks `P, L, U, Q`;

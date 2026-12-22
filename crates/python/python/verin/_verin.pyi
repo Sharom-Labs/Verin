@@ -162,7 +162,7 @@ class MatrixDecomposition(Expression):
     def cases(self) -> tuple[MatrixDecomposition, ...]: ...
     def when(self, condition: Condition) -> MatrixDecomposition: ...
     @property
-    def kind(self) -> Literal["eigen", "jordan", "lu", "ldl", "rank", "qr", "cholesky", "smith", "hermite"]: ...
+    def kind(self) -> Literal["eigen", "jordan", "lu", "ldl", "rank", "qr", "cholesky", "smith", "hermite", "hessenberg", "schur", "polar", "svd"]: ...
     def solve(self, right_side: Matrix, *, budget: Any = ...) -> Matrix: ...
 
 class EigenDecomposition(MatrixDecomposition, LinearAlgebraEigenDecompositionMethods):
@@ -218,6 +218,27 @@ class SmithDecomposition(MatrixDecomposition):
 class HermiteDecomposition(MatrixDecomposition):
     U: Matrix
     H: Matrix
+    def __iter__(self) -> Iterator[Matrix]: ...
+
+class HessenbergDecomposition(MatrixDecomposition):
+    Q: Matrix
+    H: Matrix
+    def __iter__(self) -> Iterator[Matrix]: ...
+
+class SchurDecomposition(MatrixDecomposition):
+    Q: Matrix
+    T: Matrix
+    def __iter__(self) -> Iterator[Matrix]: ...
+
+class PolarDecomposition(MatrixDecomposition):
+    U: Matrix
+    P: Matrix
+    def __iter__(self) -> Iterator[Matrix]: ...
+
+class SVDDecomposition(MatrixDecomposition):
+    U: Matrix
+    S: Matrix
+    V: Matrix
     def __iter__(self) -> Iterator[Matrix]: ...
 
 class Matrix(Expression, LinearAlgebraMatrixMethods):
