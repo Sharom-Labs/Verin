@@ -120,6 +120,55 @@ const ELLIPTIC: &[Parameter] = &[
     ),
 ];
 
+const DEGREE_ARG: Parameter = Parameter::required_keyword(
+    "degree",
+    Type::Expression,
+    "The nonnegative integer polynomial degree.",
+);
+const ORDER_ARG: Parameter =
+    Parameter::required_keyword("order", Type::Expression, "The integer order.");
+const ALPHA_ARG: Parameter =
+    Parameter::required_keyword("alpha", Type::Expression, "The first shape parameter.");
+const DEGREE: &[Parameter] = &[BESSEL[0], DEGREE_ARG];
+const ASSOCIATED: &[Parameter] = &[
+    BESSEL[0],
+    DEGREE_ARG,
+    ORDER_ARG,
+    Parameter::required_keyword(
+        "condon_shortley_phase",
+        Type::Bool,
+        "Whether to include the Condon–Shortley phase.",
+    ),
+];
+const LAGUERRE: &[Parameter] = &[
+    BESSEL[0],
+    DEGREE_ARG,
+    Parameter::keyword(
+        "alpha",
+        Type::Optional(&Type::Expression),
+        DefaultValue::Nothing,
+        "The shape parameter, zero when omitted.",
+    )
+    .with_python_default(DefaultValue::Integer(0)),
+];
+const GEGENBAUER: &[Parameter] = &[BESSEL[0], DEGREE_ARG, ALPHA_ARG];
+const JACOBI_POLYNOMIAL: &[Parameter] = &[
+    BESSEL[0],
+    DEGREE_ARG,
+    ALPHA_ARG,
+    Parameter::required_keyword("beta", Type::Expression, "The second shape parameter."),
+];
+const HARMONIC: &[Parameter] = &[
+    DEGREE_ARG,
+    ORDER_ARG,
+    Parameter::required_keyword("polar", Type::Expression, "The polar angle θ in radians."),
+    Parameter::required_keyword(
+        "azimuth",
+        Type::Expression,
+        "The azimuth angle φ in radians.",
+    ),
+];
+
 const JACOBI_ELLIPTIC: &[Parameter] = &[BESSEL[0], ELLIPTIC[1], ELLIPTIC[2]];
 
 const ELLIPTIC_THIRD: &[Parameter] = &[
@@ -171,6 +220,53 @@ const fn parameterized(
 }
 
 pub const OPERATIONS: &[Operation] = &[
+    parameterized(
+        "chebyshev_first_kind",
+        DEGREE,
+        "Chebyshev polynomial of the first kind.",
+    ),
+    parameterized(
+        "chebyshev_second_kind",
+        DEGREE,
+        "Chebyshev polynomial of the second kind.",
+    ),
+    parameterized(
+        "hermite_physicists",
+        DEGREE,
+        "Physicists’ Hermite polynomial, with H₁(x) = 2x.",
+    ),
+    parameterized(
+        "hermite_probabilists",
+        DEGREE,
+        "Probabilists’ Hermite polynomial, with He₁(x) = x.",
+    ),
+    parameterized("legendre", DEGREE, "Legendre polynomial."),
+    parameterized(
+        "associated_legendre",
+        ASSOCIATED,
+        "Associated Legendre function with explicit Condon–Shortley phase selection.",
+    ),
+    parameterized(
+        "laguerre",
+        LAGUERRE,
+        "Generalized Laguerre polynomial, with alpha = 0 for the ordinary normalization.",
+    ),
+    parameterized("gegenbauer", GEGENBAUER, "Gegenbauer polynomial."),
+    parameterized(
+        "jacobi_polynomial",
+        JACOBI_POLYNOMIAL,
+        "Jacobi polynomial, including degenerate shape parameters.",
+    ),
+    parameterized(
+        "spherical_harmonic",
+        HARMONIC,
+        "Spherical harmonic with the Condon–Shortley phase.",
+    ),
+    parameterized(
+        "bernoulli_polynomial",
+        DEGREE,
+        "Bernoulli polynomial, with B₁(x) = x − 1/2.",
+    ),
     parameterized(
         "lerch_transcendent",
         LERCH,

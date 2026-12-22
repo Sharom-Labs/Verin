@@ -351,13 +351,15 @@ factorial at a negative argument.
 $Y_l^m(\theta,\phi)=$ $( (2l+1)/(4\pi)\cdot(l-m)!/(l+m)!)^{1/2}$
 $P_l^m(\cos\theta)e^{im\phi}$ on the angular domain with the
 Condon–Shortley phase. The angular formula uses $\sin^{|m|}\theta$
-for the same real polar range $[0,\pi]$, avoiding an accidental
-principal-root sign when extending the trigonometric formula. No
-parameter pole is added for an unsupported order. `degree` and `order`
-remain exact and discrete.
+on the real polar range $[0,\pi]$ and for the entire continuation in the
+angles; it does not reapply a principal square root outside that range.
+No parameter pole is added for an unsupported order. `degree` and
+`order` remain exact and discrete.
 
-Exact construction exposes derivatives through the resulting polynomial
-or guarded angular expression. A retained call is not silently
+Exact construction exposes derivatives through the resulting polynomial,
+principal power, or entire angular expression. The finite constructor
+polls the run budget and leaves degrees over 4096 named, rather than
+allocating an unbounded expansion. A retained call is not silently
 differentiated as a polynomial or evaluated numerically. No integration
 rules or compiled-expression operations are added.
 

@@ -40,6 +40,7 @@ mod lambert;
 mod logarithm;
 mod named_facts;
 mod names;
+mod orthogonal_polynomials;
 #[rustfmt::skip]
 #[path = "generated/notation.rs"]
 mod notation;
@@ -126,6 +127,15 @@ fn construct_notation(
     })?;
     let expression = |value: &Value| match value {
         Value::Expr(e) => Ok(*e),
+        Value::Nothing if name == "laguerre" => ctx.integer(verin_kernel::Integer::ZERO),
+        Value::Bool(flag) if name == "associated_legendre" => ctx.construct_builtin(
+            if *flag {
+                BuiltinFunction::True
+            } else {
+                BuiltinFunction::False
+            },
+            &[],
+        ),
         _ => Err(wrong_arguments()),
     };
     // Keep the common arities allocation-free.

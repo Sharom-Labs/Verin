@@ -18,6 +18,102 @@ use crate::{calls, raw};
 /// The operations' descriptions, for `verin_operation_call` and `verin_declared_operation_*`.
 pub(crate) const OPERATIONS: &[OperationInfo] = &[
     OperationInfo {
+        name: c"chebyshev_first_kind",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"degree", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"chebyshev_second_kind",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"degree", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"hermite_physicists",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"degree", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"hermite_probabilists",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"degree", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"legendre",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"degree", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"associated_legendre",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"degree", kind: c"expression", default: None },
+            ParameterInfo { name: c"order", kind: c"expression", default: None },
+            ParameterInfo { name: c"condon_shortley_phase", kind: c"bool", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"laguerre",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"degree", kind: c"expression", default: None },
+            ParameterInfo { name: c"alpha", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"gegenbauer",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"degree", kind: c"expression", default: None },
+            ParameterInfo { name: c"alpha", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"jacobi_polynomial",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"degree", kind: c"expression", default: None },
+            ParameterInfo { name: c"alpha", kind: c"expression", default: None },
+            ParameterInfo { name: c"beta", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"spherical_harmonic",
+        parameters: &[
+            ParameterInfo { name: c"degree", kind: c"expression", default: None },
+            ParameterInfo { name: c"order", kind: c"expression", default: None },
+            ParameterInfo { name: c"polar", kind: c"expression", default: None },
+            ParameterInfo { name: c"azimuth", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"bernoulli_polynomial",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"degree", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"lerch_transcendent",
         parameters: &[
             ParameterInfo { name: c"z", kind: c"expression", default: None },
@@ -354,6 +450,739 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
 ];
+
+/// Options for `chebyshev_first_kind`. Start from `verin_chebyshev_first_kind_options_init`.
+#[repr(C)]
+pub struct verin_chebyshev_first_kind_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_chebyshev_first_kind_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_chebyshev_first_kind_options_init(options: *mut verin_chebyshev_first_kind_options) {
+    let defaults = verin_chebyshev_first_kind_options {
+        size: size_of::<verin_chebyshev_first_kind_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_chebyshev_first_kind_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_chebyshev_first_kind_options` of at least its `size` bytes.
+unsafe fn chebyshev_first_kind_options(ctx: &Ctx<'_>, options: *const verin_chebyshev_first_kind_options) -> Result<ChebyshevFirstKindOptions, Error> {
+    let mut chosen = ChebyshevFirstKindOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_chebyshev_first_kind_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Chebyshev polynomial of the first kind.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_chebyshev_first_kind(
+    ctx: *const Context,
+    x: u64,
+    degree: u64,
+    options: *const verin_chebyshev_first_kind_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let degree = Expr::from_bits(degree);
+            let options = chebyshev_first_kind_options(ctx, options)?;
+            ctx.chebyshev_first_kind(x, degree, options)
+        })
+    }
+}
+
+/// Options for `chebyshev_second_kind`. Start from `verin_chebyshev_second_kind_options_init`.
+#[repr(C)]
+pub struct verin_chebyshev_second_kind_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_chebyshev_second_kind_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_chebyshev_second_kind_options_init(options: *mut verin_chebyshev_second_kind_options) {
+    let defaults = verin_chebyshev_second_kind_options {
+        size: size_of::<verin_chebyshev_second_kind_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_chebyshev_second_kind_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_chebyshev_second_kind_options` of at least its `size` bytes.
+unsafe fn chebyshev_second_kind_options(ctx: &Ctx<'_>, options: *const verin_chebyshev_second_kind_options) -> Result<ChebyshevSecondKindOptions, Error> {
+    let mut chosen = ChebyshevSecondKindOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_chebyshev_second_kind_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Chebyshev polynomial of the second kind.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_chebyshev_second_kind(
+    ctx: *const Context,
+    x: u64,
+    degree: u64,
+    options: *const verin_chebyshev_second_kind_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let degree = Expr::from_bits(degree);
+            let options = chebyshev_second_kind_options(ctx, options)?;
+            ctx.chebyshev_second_kind(x, degree, options)
+        })
+    }
+}
+
+/// Options for `hermite_physicists`. Start from `verin_hermite_physicists_options_init`.
+#[repr(C)]
+pub struct verin_hermite_physicists_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_hermite_physicists_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_hermite_physicists_options_init(options: *mut verin_hermite_physicists_options) {
+    let defaults = verin_hermite_physicists_options {
+        size: size_of::<verin_hermite_physicists_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_hermite_physicists_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_hermite_physicists_options` of at least its `size` bytes.
+unsafe fn hermite_physicists_options(ctx: &Ctx<'_>, options: *const verin_hermite_physicists_options) -> Result<HermitePhysicistsOptions, Error> {
+    let mut chosen = HermitePhysicistsOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_hermite_physicists_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Physicists’ Hermite polynomial, with H₁(x) = 2x.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_hermite_physicists(
+    ctx: *const Context,
+    x: u64,
+    degree: u64,
+    options: *const verin_hermite_physicists_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let degree = Expr::from_bits(degree);
+            let options = hermite_physicists_options(ctx, options)?;
+            ctx.hermite_physicists(x, degree, options)
+        })
+    }
+}
+
+/// Options for `hermite_probabilists`. Start from `verin_hermite_probabilists_options_init`.
+#[repr(C)]
+pub struct verin_hermite_probabilists_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_hermite_probabilists_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_hermite_probabilists_options_init(options: *mut verin_hermite_probabilists_options) {
+    let defaults = verin_hermite_probabilists_options {
+        size: size_of::<verin_hermite_probabilists_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_hermite_probabilists_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_hermite_probabilists_options` of at least its `size` bytes.
+unsafe fn hermite_probabilists_options(ctx: &Ctx<'_>, options: *const verin_hermite_probabilists_options) -> Result<HermiteProbabilistsOptions, Error> {
+    let mut chosen = HermiteProbabilistsOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_hermite_probabilists_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Probabilists’ Hermite polynomial, with He₁(x) = x.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_hermite_probabilists(
+    ctx: *const Context,
+    x: u64,
+    degree: u64,
+    options: *const verin_hermite_probabilists_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let degree = Expr::from_bits(degree);
+            let options = hermite_probabilists_options(ctx, options)?;
+            ctx.hermite_probabilists(x, degree, options)
+        })
+    }
+}
+
+/// Options for `legendre`. Start from `verin_legendre_options_init`.
+#[repr(C)]
+pub struct verin_legendre_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_legendre_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_legendre_options_init(options: *mut verin_legendre_options) {
+    let defaults = verin_legendre_options {
+        size: size_of::<verin_legendre_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_legendre_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_legendre_options` of at least its `size` bytes.
+unsafe fn legendre_options(ctx: &Ctx<'_>, options: *const verin_legendre_options) -> Result<LegendreOptions, Error> {
+    let mut chosen = LegendreOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_legendre_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Legendre polynomial.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_legendre(
+    ctx: *const Context,
+    x: u64,
+    degree: u64,
+    options: *const verin_legendre_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let degree = Expr::from_bits(degree);
+            let options = legendre_options(ctx, options)?;
+            ctx.legendre(x, degree, options)
+        })
+    }
+}
+
+/// Options for `associated_legendre`. Start from `verin_associated_legendre_options_init`.
+#[repr(C)]
+pub struct verin_associated_legendre_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_associated_legendre_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_associated_legendre_options_init(options: *mut verin_associated_legendre_options) {
+    let defaults = verin_associated_legendre_options {
+        size: size_of::<verin_associated_legendre_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_associated_legendre_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_associated_legendre_options` of at least its `size` bytes.
+unsafe fn associated_legendre_options(ctx: &Ctx<'_>, options: *const verin_associated_legendre_options) -> Result<AssociatedLegendreOptions, Error> {
+    let mut chosen = AssociatedLegendreOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_associated_legendre_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Associated Legendre function with explicit Condon–Shortley phase selection.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_associated_legendre(
+    ctx: *const Context,
+    x: u64,
+    degree: u64,
+    order: u64,
+    condon_shortley_phase: bool,
+    options: *const verin_associated_legendre_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let degree = Expr::from_bits(degree);
+            let order = Expr::from_bits(order);
+            let condon_shortley_phase = condon_shortley_phase;
+            let options = associated_legendre_options(ctx, options)?;
+            ctx.associated_legendre(x, degree, order, condon_shortley_phase, options)
+        })
+    }
+}
+
+/// Options for `laguerre`. Start from `verin_laguerre_options_init`.
+#[repr(C)]
+pub struct verin_laguerre_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The shape parameter, zero when omitted.
+    pub alpha: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_laguerre_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_laguerre_options_init(options: *mut verin_laguerre_options) {
+    let defaults = verin_laguerre_options {
+        size: size_of::<verin_laguerre_options>(),
+        alpha: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_laguerre_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_laguerre_options` of at least its `size` bytes.
+unsafe fn laguerre_options(ctx: &Ctx<'_>, options: *const verin_laguerre_options) -> Result<LaguerreOptions, Error> {
+    let mut chosen = LaguerreOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_laguerre_options, alpha)) { chosen.alpha = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_laguerre_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Generalized Laguerre polynomial, with alpha = 0 for the ordinary normalization.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_laguerre(
+    ctx: *const Context,
+    x: u64,
+    degree: u64,
+    options: *const verin_laguerre_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let degree = Expr::from_bits(degree);
+            let options = laguerre_options(ctx, options)?;
+            ctx.laguerre(x, degree, options)
+        })
+    }
+}
+
+/// Options for `gegenbauer`. Start from `verin_gegenbauer_options_init`.
+#[repr(C)]
+pub struct verin_gegenbauer_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_gegenbauer_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_gegenbauer_options_init(options: *mut verin_gegenbauer_options) {
+    let defaults = verin_gegenbauer_options {
+        size: size_of::<verin_gegenbauer_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_gegenbauer_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_gegenbauer_options` of at least its `size` bytes.
+unsafe fn gegenbauer_options(ctx: &Ctx<'_>, options: *const verin_gegenbauer_options) -> Result<GegenbauerOptions, Error> {
+    let mut chosen = GegenbauerOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_gegenbauer_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Gegenbauer polynomial.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_gegenbauer(
+    ctx: *const Context,
+    x: u64,
+    degree: u64,
+    alpha: u64,
+    options: *const verin_gegenbauer_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let degree = Expr::from_bits(degree);
+            let alpha = Expr::from_bits(alpha);
+            let options = gegenbauer_options(ctx, options)?;
+            ctx.gegenbauer(x, degree, alpha, options)
+        })
+    }
+}
+
+/// Options for `jacobi_polynomial`. Start from `verin_jacobi_polynomial_options_init`.
+#[repr(C)]
+pub struct verin_jacobi_polynomial_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_jacobi_polynomial_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_jacobi_polynomial_options_init(options: *mut verin_jacobi_polynomial_options) {
+    let defaults = verin_jacobi_polynomial_options {
+        size: size_of::<verin_jacobi_polynomial_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_jacobi_polynomial_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_jacobi_polynomial_options` of at least its `size` bytes.
+unsafe fn jacobi_polynomial_options(ctx: &Ctx<'_>, options: *const verin_jacobi_polynomial_options) -> Result<JacobiPolynomialOptions, Error> {
+    let mut chosen = JacobiPolynomialOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_jacobi_polynomial_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Jacobi polynomial, including degenerate shape parameters.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_jacobi_polynomial(
+    ctx: *const Context,
+    x: u64,
+    degree: u64,
+    alpha: u64,
+    beta: u64,
+    options: *const verin_jacobi_polynomial_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let degree = Expr::from_bits(degree);
+            let alpha = Expr::from_bits(alpha);
+            let beta = Expr::from_bits(beta);
+            let options = jacobi_polynomial_options(ctx, options)?;
+            ctx.jacobi_polynomial(x, degree, alpha, beta, options)
+        })
+    }
+}
+
+/// Options for `spherical_harmonic`. Start from `verin_spherical_harmonic_options_init`.
+#[repr(C)]
+pub struct verin_spherical_harmonic_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_spherical_harmonic_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_spherical_harmonic_options_init(options: *mut verin_spherical_harmonic_options) {
+    let defaults = verin_spherical_harmonic_options {
+        size: size_of::<verin_spherical_harmonic_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_spherical_harmonic_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_spherical_harmonic_options` of at least its `size` bytes.
+unsafe fn spherical_harmonic_options(ctx: &Ctx<'_>, options: *const verin_spherical_harmonic_options) -> Result<SphericalHarmonicOptions, Error> {
+    let mut chosen = SphericalHarmonicOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_spherical_harmonic_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Spherical harmonic with the Condon–Shortley phase.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_spherical_harmonic(
+    ctx: *const Context,
+    degree: u64,
+    order: u64,
+    polar: u64,
+    azimuth: u64,
+    options: *const verin_spherical_harmonic_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let degree = Expr::from_bits(degree);
+            let order = Expr::from_bits(order);
+            let polar = Expr::from_bits(polar);
+            let azimuth = Expr::from_bits(azimuth);
+            let options = spherical_harmonic_options(ctx, options)?;
+            ctx.spherical_harmonic(degree, order, polar, azimuth, options)
+        })
+    }
+}
+
+/// Options for `bernoulli_polynomial`. Start from `verin_bernoulli_polynomial_options_init`.
+#[repr(C)]
+pub struct verin_bernoulli_polynomial_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_bernoulli_polynomial_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_bernoulli_polynomial_options_init(options: *mut verin_bernoulli_polynomial_options) {
+    let defaults = verin_bernoulli_polynomial_options {
+        size: size_of::<verin_bernoulli_polynomial_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_bernoulli_polynomial_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_bernoulli_polynomial_options` of at least its `size` bytes.
+unsafe fn bernoulli_polynomial_options(ctx: &Ctx<'_>, options: *const verin_bernoulli_polynomial_options) -> Result<BernoulliPolynomialOptions, Error> {
+    let mut chosen = BernoulliPolynomialOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_bernoulli_polynomial_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Bernoulli polynomial, with B₁(x) = x − 1/2.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_bernoulli_polynomial(
+    ctx: *const Context,
+    x: u64,
+    degree: u64,
+    options: *const verin_bernoulli_polynomial_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let degree = Expr::from_bits(degree);
+            let options = bernoulli_polynomial_options(ctx, options)?;
+            ctx.bernoulli_polynomial(x, degree, options)
+        })
+    }
+}
 
 /// Options for `lerch_transcendent`. Start from `verin_lerch_transcendent_options_init`.
 #[repr(C)]

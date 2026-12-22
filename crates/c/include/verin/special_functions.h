@@ -11,6 +11,179 @@ extern "C" {
 #endif
 
 /*
+ * chebyshev_first_kind: Chebyshev polynomial of the first kind.
+ *   x (expression): A real or complex scalar argument.
+ *   degree (expression): The nonnegative integer polynomial degree.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_chebyshev_first_kind_options {
+    size_t size; /* sizeof(verin_chebyshev_first_kind_options), set by verin_chebyshev_first_kind_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_chebyshev_first_kind_options;
+void verin_chebyshev_first_kind_options_init(verin_chebyshev_first_kind_options* options);
+verin_status verin_chebyshev_first_kind(verin_context* ctx, verin_expression x, verin_expression degree, const verin_chebyshev_first_kind_options* options, verin_expression* result);
+
+/*
+ * chebyshev_second_kind: Chebyshev polynomial of the second kind.
+ *   x (expression): A real or complex scalar argument.
+ *   degree (expression): The nonnegative integer polynomial degree.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_chebyshev_second_kind_options {
+    size_t size; /* sizeof(verin_chebyshev_second_kind_options), set by verin_chebyshev_second_kind_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_chebyshev_second_kind_options;
+void verin_chebyshev_second_kind_options_init(verin_chebyshev_second_kind_options* options);
+verin_status verin_chebyshev_second_kind(verin_context* ctx, verin_expression x, verin_expression degree, const verin_chebyshev_second_kind_options* options, verin_expression* result);
+
+/*
+ * hermite_physicists: Physicists’ Hermite polynomial, with H₁(x) = 2x.
+ *   x (expression): A real or complex scalar argument.
+ *   degree (expression): The nonnegative integer polynomial degree.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_hermite_physicists_options {
+    size_t size; /* sizeof(verin_hermite_physicists_options), set by verin_hermite_physicists_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_hermite_physicists_options;
+void verin_hermite_physicists_options_init(verin_hermite_physicists_options* options);
+verin_status verin_hermite_physicists(verin_context* ctx, verin_expression x, verin_expression degree, const verin_hermite_physicists_options* options, verin_expression* result);
+
+/*
+ * hermite_probabilists: Probabilists’ Hermite polynomial, with He₁(x) = x.
+ *   x (expression): A real or complex scalar argument.
+ *   degree (expression): The nonnegative integer polynomial degree.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_hermite_probabilists_options {
+    size_t size; /* sizeof(verin_hermite_probabilists_options), set by verin_hermite_probabilists_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_hermite_probabilists_options;
+void verin_hermite_probabilists_options_init(verin_hermite_probabilists_options* options);
+verin_status verin_hermite_probabilists(verin_context* ctx, verin_expression x, verin_expression degree, const verin_hermite_probabilists_options* options, verin_expression* result);
+
+/*
+ * legendre: Legendre polynomial.
+ *   x (expression): A real or complex scalar argument.
+ *   degree (expression): The nonnegative integer polynomial degree.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_legendre_options {
+    size_t size; /* sizeof(verin_legendre_options), set by verin_legendre_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_legendre_options;
+void verin_legendre_options_init(verin_legendre_options* options);
+verin_status verin_legendre(verin_context* ctx, verin_expression x, verin_expression degree, const verin_legendre_options* options, verin_expression* result);
+
+/*
+ * associated_legendre: Associated Legendre function with explicit Condon–Shortley phase selection.
+ *   x (expression): A real or complex scalar argument.
+ *   degree (expression): The nonnegative integer polynomial degree.
+ *   order (expression): The integer order.
+ *   condon_shortley_phase (bool): Whether to include the Condon–Shortley phase.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_associated_legendre_options {
+    size_t size; /* sizeof(verin_associated_legendre_options), set by verin_associated_legendre_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_associated_legendre_options;
+void verin_associated_legendre_options_init(verin_associated_legendre_options* options);
+verin_status verin_associated_legendre(verin_context* ctx, verin_expression x, verin_expression degree, verin_expression order, bool condon_shortley_phase, const verin_associated_legendre_options* options, verin_expression* result);
+
+/*
+ * laguerre: Generalized Laguerre polynomial, with alpha = 0 for the ordinary normalization.
+ *   x (expression): A real or complex scalar argument.
+ *   degree (expression): The nonnegative integer polynomial degree.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_laguerre_options {
+    size_t size; /* sizeof(verin_laguerre_options), set by verin_laguerre_options_init */
+    verin_expression alpha; /* The shape parameter, zero when omitted. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_laguerre_options;
+void verin_laguerre_options_init(verin_laguerre_options* options);
+verin_status verin_laguerre(verin_context* ctx, verin_expression x, verin_expression degree, const verin_laguerre_options* options, verin_expression* result);
+
+/*
+ * gegenbauer: Gegenbauer polynomial.
+ *   x (expression): A real or complex scalar argument.
+ *   degree (expression): The nonnegative integer polynomial degree.
+ *   alpha (expression): The first shape parameter.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_gegenbauer_options {
+    size_t size; /* sizeof(verin_gegenbauer_options), set by verin_gegenbauer_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_gegenbauer_options;
+void verin_gegenbauer_options_init(verin_gegenbauer_options* options);
+verin_status verin_gegenbauer(verin_context* ctx, verin_expression x, verin_expression degree, verin_expression alpha, const verin_gegenbauer_options* options, verin_expression* result);
+
+/*
+ * jacobi_polynomial: Jacobi polynomial, including degenerate shape parameters.
+ *   x (expression): A real or complex scalar argument.
+ *   degree (expression): The nonnegative integer polynomial degree.
+ *   alpha (expression): The first shape parameter.
+ *   beta (expression): The second shape parameter.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_jacobi_polynomial_options {
+    size_t size; /* sizeof(verin_jacobi_polynomial_options), set by verin_jacobi_polynomial_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_jacobi_polynomial_options;
+void verin_jacobi_polynomial_options_init(verin_jacobi_polynomial_options* options);
+verin_status verin_jacobi_polynomial(verin_context* ctx, verin_expression x, verin_expression degree, verin_expression alpha, verin_expression beta, const verin_jacobi_polynomial_options* options, verin_expression* result);
+
+/*
+ * spherical_harmonic: Spherical harmonic with the Condon–Shortley phase.
+ *   degree (expression): The nonnegative integer polynomial degree.
+ *   order (expression): The integer order.
+ *   polar (expression): The polar angle θ in radians.
+ *   azimuth (expression): The azimuth angle φ in radians.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_spherical_harmonic_options {
+    size_t size; /* sizeof(verin_spherical_harmonic_options), set by verin_spherical_harmonic_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_spherical_harmonic_options;
+void verin_spherical_harmonic_options_init(verin_spherical_harmonic_options* options);
+verin_status verin_spherical_harmonic(verin_context* ctx, verin_expression degree, verin_expression order, verin_expression polar, verin_expression azimuth, const verin_spherical_harmonic_options* options, verin_expression* result);
+
+/*
+ * bernoulli_polynomial: Bernoulli polynomial, with B₁(x) = x − 1/2.
+ *   x (expression): A real or complex scalar argument.
+ *   degree (expression): The nonnegative integer polynomial degree.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_bernoulli_polynomial_options {
+    size_t size; /* sizeof(verin_bernoulli_polynomial_options), set by verin_bernoulli_polynomial_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_bernoulli_polynomial_options;
+void verin_bernoulli_polynomial_options_init(verin_bernoulli_polynomial_options* options);
+verin_status verin_bernoulli_polynomial(verin_context* ctx, verin_expression x, verin_expression degree, const verin_bernoulli_polynomial_options* options, verin_expression* result);
+
+/*
  * lerch_transcendent: The Lerch transcendent with the required exponent and shift.
  *   z (expression): A real or complex scalar.
  *   s (expression): The exponent in the defining series.

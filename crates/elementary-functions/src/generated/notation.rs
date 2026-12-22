@@ -2,7 +2,7 @@
 use verin_kernel::{RegistrationError, RegistryBuilder, StaticNotation, StaticNotations};
 
 /// The elementary operations for a registry built from a subset of crates.
-pub const OPERATIONS: &[&str] = &["lambert_w", "log", "sin", "cos", "tan", "sqrt", "arcsin", "arccos", "arctan", "arctan_xy", "sinh", "cosh", "tanh", "arsinh", "arcosh", "artanh", "sec", "csc", "cot", "sech", "csch", "coth", "pi", "e", "i", "magnitude", "conjugate", "real_part", "imaginary_part", "sign", "phase", "lerch_transcendent", "jacobi_sn", "jacobi_cn", "jacobi_dn", "jacobi_amplitude", "hankel_first_kind", "hankel_second_kind", "spherical_bessel_first_kind", "spherical_bessel_second_kind", "airy_ai", "airy_bi", "bessel_first_kind", "bessel_second_kind", "modified_bessel_first_kind", "modified_bessel_second_kind", "beta_function", "beta_incomplete", "beta_incomplete_regularized", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"];
+pub const OPERATIONS: &[&str] = &["lambert_w", "log", "sin", "cos", "tan", "sqrt", "arcsin", "arccos", "arctan", "arctan_xy", "sinh", "cosh", "tanh", "arsinh", "arcosh", "artanh", "sec", "csc", "cot", "sech", "csch", "coth", "pi", "e", "i", "magnitude", "conjugate", "real_part", "imaginary_part", "sign", "phase", "chebyshev_first_kind", "chebyshev_second_kind", "hermite_physicists", "hermite_probabilists", "legendre", "associated_legendre", "laguerre", "gegenbauer", "jacobi_polynomial", "spherical_harmonic", "bernoulli_polynomial", "lerch_transcendent", "jacobi_sn", "jacobi_cn", "jacobi_dn", "jacobi_amplitude", "hankel_first_kind", "hankel_second_kind", "spherical_bessel_first_kind", "spherical_bessel_second_kind", "airy_ai", "airy_bi", "bessel_first_kind", "bessel_second_kind", "modified_bessel_first_kind", "modified_bessel_second_kind", "beta_function", "beta_incomplete", "beta_incomplete_regularized", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"];
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.operation("lambert_w", |ctx, args| super::construct_notation(ctx, "lambert_w", 2, args))?;
@@ -33,15 +33,19 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     builder.static_notations(SPECIAL)
 }
 
-static SPECIAL_ROWS: [StaticNotation; 42] = [
+static SPECIAL_ROWS: [StaticNotation; 53] = [
     StaticNotation::new("airy_ai", 1, |ctx, args| super::construct_notation(ctx, "airy_ai", 1, args), super::special_metadata::metadata),
     StaticNotation::new("airy_bi", 1, |ctx, args| super::construct_notation(ctx, "airy_bi", 1, args), super::special_metadata::metadata),
     StaticNotation::new("appell_f1", 5, |ctx, args| super::hypergeometric_notation::operation(ctx, "appell_f1", args), super::special_metadata::metadata),
+    StaticNotation::new("associated_legendre", 4, |ctx, args| super::construct_notation(ctx, "associated_legendre", 4, args), super::special_metadata::metadata),
+    StaticNotation::new("bernoulli_polynomial", 2, |ctx, args| super::construct_notation(ctx, "bernoulli_polynomial", 2, args), super::special_metadata::metadata),
     StaticNotation::new("bessel_first_kind", 2, |ctx, args| super::construct_notation(ctx, "bessel_first_kind", 2, args), super::special_metadata::metadata),
     StaticNotation::new("bessel_second_kind", 2, |ctx, args| super::construct_notation(ctx, "bessel_second_kind", 2, args), super::special_metadata::metadata),
     StaticNotation::new("beta_function", 2, |ctx, args| super::construct_notation(ctx, "beta_function", 2, args), super::special_metadata::metadata),
     StaticNotation::new("beta_incomplete", 3, |ctx, args| super::construct_notation(ctx, "beta_incomplete", 3, args), super::special_metadata::metadata),
     StaticNotation::new("beta_incomplete_regularized", 3, |ctx, args| super::construct_notation(ctx, "beta_incomplete_regularized", 3, args), super::special_metadata::metadata),
+    StaticNotation::new("chebyshev_first_kind", 2, |ctx, args| super::construct_notation(ctx, "chebyshev_first_kind", 2, args), super::special_metadata::metadata),
+    StaticNotation::new("chebyshev_second_kind", 2, |ctx, args| super::construct_notation(ctx, "chebyshev_second_kind", 2, args), super::special_metadata::metadata),
     StaticNotation::new("complementary_error_function", 1, |ctx, args| super::construct_notation(ctx, "complementary_error_function", 1, args), super::special_metadata::metadata),
     StaticNotation::new("cosine_integral", 1, |ctx, args| super::construct_notation(ctx, "cosine_integral", 1, args), super::special_metadata::metadata),
     StaticNotation::new("elliptic_integral_first_kind", 3, |ctx, args| super::elliptic_notation::operation(ctx, "elliptic_integral_first_kind", args), super::special_metadata::metadata).with_variable_arity(),
@@ -54,9 +58,12 @@ static SPECIAL_ROWS: [StaticNotation; 42] = [
     StaticNotation::new("gamma_function", 1, |ctx, args| super::construct_notation(ctx, "gamma_function", 1, args), super::special_metadata::metadata),
     StaticNotation::new("gamma_lower", 2, |ctx, args| super::construct_notation(ctx, "gamma_lower", 2, args), super::special_metadata::metadata),
     StaticNotation::new("gamma_upper", 2, |ctx, args| super::construct_notation(ctx, "gamma_upper", 2, args), super::special_metadata::metadata),
+    StaticNotation::new("gegenbauer", 3, |ctx, args| super::construct_notation(ctx, "gegenbauer", 3, args), super::special_metadata::metadata),
     StaticNotation::new("generalized_exponential_integral", 2, |ctx, args| super::construct_notation(ctx, "generalized_exponential_integral", 2, args), super::special_metadata::metadata),
     StaticNotation::new("hankel_first_kind", 2, |ctx, args| super::construct_notation(ctx, "hankel_first_kind", 2, args), super::special_metadata::metadata),
     StaticNotation::new("hankel_second_kind", 2, |ctx, args| super::construct_notation(ctx, "hankel_second_kind", 2, args), super::special_metadata::metadata),
+    StaticNotation::new("hermite_physicists", 2, |ctx, args| super::construct_notation(ctx, "hermite_physicists", 2, args), super::special_metadata::metadata),
+    StaticNotation::new("hermite_probabilists", 2, |ctx, args| super::construct_notation(ctx, "hermite_probabilists", 2, args), super::special_metadata::metadata),
     StaticNotation::new("hyperbolic_cosine_integral", 1, |ctx, args| super::construct_notation(ctx, "hyperbolic_cosine_integral", 1, args), super::special_metadata::metadata),
     StaticNotation::new("hyperbolic_sine_integral", 1, |ctx, args| super::construct_notation(ctx, "hyperbolic_sine_integral", 1, args), super::special_metadata::metadata),
     StaticNotation::new("hypergeometric", 3, |ctx, args| super::hypergeometric_notation::operation(ctx, "hypergeometric", args), super::special_metadata::metadata),
@@ -64,7 +71,10 @@ static SPECIAL_ROWS: [StaticNotation; 42] = [
     StaticNotation::new("jacobi_amplitude", 3, |ctx, args| super::elliptic_notation::operation(ctx, "jacobi_amplitude", args), super::special_metadata::metadata).with_variable_arity(),
     StaticNotation::new("jacobi_cn", 3, |ctx, args| super::elliptic_notation::operation(ctx, "jacobi_cn", args), super::special_metadata::metadata).with_variable_arity(),
     StaticNotation::new("jacobi_dn", 3, |ctx, args| super::elliptic_notation::operation(ctx, "jacobi_dn", args), super::special_metadata::metadata).with_variable_arity(),
+    StaticNotation::new("jacobi_polynomial", 4, |ctx, args| super::construct_notation(ctx, "jacobi_polynomial", 4, args), super::special_metadata::metadata),
     StaticNotation::new("jacobi_sn", 3, |ctx, args| super::elliptic_notation::operation(ctx, "jacobi_sn", args), super::special_metadata::metadata).with_variable_arity(),
+    StaticNotation::new("laguerre", 3, |ctx, args| super::construct_notation(ctx, "laguerre", 3, args), super::special_metadata::metadata),
+    StaticNotation::new("legendre", 2, |ctx, args| super::construct_notation(ctx, "legendre", 2, args), super::special_metadata::metadata),
     StaticNotation::new("lerch_transcendent", 3, |ctx, args| super::construct_notation(ctx, "lerch_transcendent", 3, args), super::special_metadata::metadata),
     StaticNotation::new("log_gamma", 1, |ctx, args| super::construct_notation(ctx, "log_gamma", 1, args), super::special_metadata::metadata),
     StaticNotation::new("logarithmic_integral", 1, |ctx, args| super::construct_notation(ctx, "logarithmic_integral", 1, args), super::special_metadata::metadata),
@@ -75,6 +85,7 @@ static SPECIAL_ROWS: [StaticNotation; 42] = [
     StaticNotation::new("sine_integral", 1, |ctx, args| super::construct_notation(ctx, "sine_integral", 1, args), super::special_metadata::metadata),
     StaticNotation::new("spherical_bessel_first_kind", 2, |ctx, args| super::construct_notation(ctx, "spherical_bessel_first_kind", 2, args), super::special_metadata::metadata),
     StaticNotation::new("spherical_bessel_second_kind", 2, |ctx, args| super::construct_notation(ctx, "spherical_bessel_second_kind", 2, args), super::special_metadata::metadata),
+    StaticNotation::new("spherical_harmonic", 4, |ctx, args| super::construct_notation(ctx, "spherical_harmonic", 4, args), super::special_metadata::metadata),
     StaticNotation::new("zeta_function", 2, super::zeta_notation::operation, super::special_metadata::metadata).with_variable_arity(),
 ];
 const SPECIAL: StaticNotations = StaticNotations::new(&SPECIAL_ROWS);

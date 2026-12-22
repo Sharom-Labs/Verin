@@ -70,6 +70,7 @@ import all Verin.Rules.LimitLeading
 import all Verin.Rules.LimitOscillation
 import all Verin.Rules.Limits
 import all Verin.Rules.Membership
+import all Verin.Rules.OrthogonalPolynomials
 import all Verin.Rules.PathDerivatives
 import all Verin.Rules.Piecewise
 import all Verin.Rules.PiecewiseDerivatives

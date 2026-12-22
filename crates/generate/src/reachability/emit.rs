@@ -177,6 +177,12 @@ impl Call<'_> {
             let var = format!("a{i}");
             match shapes::argument(parameter.kind) {
                 Argument::Expression { .. } => arguments.push(c_expr(input)),
+                Argument::Bool => {
+                    let Input::Bool(value) = input else {
+                        unreachable!()
+                    };
+                    arguments.push(value.to_string());
+                }
                 Argument::Integer => {
                     if let Input::Integer(value) = input {
                         arguments.push(value.to_string())
@@ -289,6 +295,7 @@ fn python_input(input: &Input) -> String {
     match input {
         Input::Expr(source) => format!("v.Expression.parse({source:?})"),
         Input::Integer(value) => value.to_string(),
+        Input::Bool(value) => if *value { "True" } else { "False" }.into(),
         Input::Text(text) => format!("{text:?}"),
         Input::List(inputs) => {
             format!(
@@ -326,6 +333,7 @@ fn rust_input(input: &Input, kind: Type, nested: bool) -> String {
             format!("Value::Text({text:?}.to_owned())")
         }
         Input::Text(text) => format!("{text:?}"),
+        Input::Bool(value) => value.to_string(),
         Input::Integer(value) => format!(
             "{}Integer::from_i64({value})",
             if nested { "" } else { "&" }
@@ -381,6 +389,7 @@ impl CValues<'_> {
             Input::Expr(_) | Input::Ring | Input::RingElement => {
                 writeln!(out,"    verin_value* {var} = verin_value_new_expression({});\n    CHECK({var} != NULL);",c_expr(input)).unwrap();
             }
+            Input::Bool(value) => writeln!(out,"    verin_value* {var} = verin_value_new_bool({value});\n    CHECK({var} != NULL);").unwrap(),
             Input::Integer(value) => writeln!(out,"    verin_value* {var} = verin_value_new_integer({value});\n    CHECK({var} != NULL);").unwrap(),
             Input::Text(text) => writeln!(out,"    verin_value* {var} = NULL;\n    CHECK(verin_value_new_text({text:?}, VERIN_NUL_TERMINATED, &{var}) == VERIN_OK);").unwrap(),
             Input::List(items) => {

@@ -55,7 +55,28 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
             }
         }};
     }
+    use crate::orthogonal_polynomials::{self, Family};
+    macro_rules! polynomial {
+        ($kind:ident) => {
+            NotationMetadata {
+                construct: Some(|c| orthogonal_polynomials::construct(c, Family::$kind)),
+                facts: None,
+                properties: &[],
+            }
+        };
+    }
     match name {
+        "chebyshev_first_kind" => polynomial!(T),
+        "chebyshev_second_kind" => polynomial!(U),
+        "hermite_physicists" => polynomial!(H),
+        "hermite_probabilists" => polynomial!(He),
+        "legendre" => polynomial!(Legendre),
+        "associated_legendre" => polynomial!(Associated),
+        "laguerre" => polynomial!(Laguerre),
+        "gegenbauer" => polynomial!(Gegenbauer),
+        "jacobi_polynomial" => polynomial!(Jacobi),
+        "spherical_harmonic" => polynomial!(Harmonic),
+        "bernoulli_polynomial" => polynomial!(Bernoulli),
         "airy_ai" => entry!(airy_ai, None, TOTAL => PropertyValue::Flag(true)),
         "airy_bi" => entry!(airy_bi, None, TOTAL => PropertyValue::Flag(true)),
         "hankel_first_kind" => entry!(hankel_first_kind, None),
