@@ -31,7 +31,18 @@ impl Expander<'_, '_> {
             Ok(Coefficient::Rational(Rational::from_i128_ratio(p, d)?))
         };
         let variable = match phi {
-            Some(phi) => ctx.construct_builtin(B::Sin, &[phi])?,
+            Some(phi) => {
+                // The local change of coordinate uses the inverse of sin
+                // based at zero, not at another zero such as π.
+                let amplitude = self.expand(phi, Bound::new(0, 1))?;
+                if amplitude.logs != 0
+                    || amplitude.coefficient_logs != 0
+                    || !self.constant_part(&amplitude, head.name())?.is_zero()
+                {
+                    return Err(self.no_rule(e));
+                }
+                ctx.construct_builtin(B::Sin, &[phi])?
+            }
             None => m,
         };
         let initial = self.expand(
@@ -42,10 +53,14 @@ impl Expander<'_, '_> {
                 bound
             },
         )?;
-        if initial.logs != 0
-            || initial.coefficient_logs != 0
-            || !self.constant_part(&initial, head.name())?.is_zero()
-        {
+        if initial.logs != 0 || initial.coefficient_logs != 0 {
+            return Err(self.no_rule(e));
+        }
+        let center = self.constant_part(&initial, head.name())?;
+        if phi.is_none() && center.is_one() {
+            return self.elliptic_complete_at_one(e, head, m, bound);
+        }
+        if !center.is_zero() {
             return Err(self.no_rule(e));
         }
         let v = initial.valuation().unwrap_or(initial.order);
@@ -161,5 +176,95 @@ impl Expander<'_, '_> {
             )?;
         }
         Ok(result.truncated_to(bound))
+    }
+
+    /// The Frobenius expansion at m=1, with u=1-m positive. The
+    /// logarithmic solution for K has coefficients C_j² times
+    /// log(4) - ½ log(u) - 2(H_{2j}-H_j). Obtain E from
+    /// E=u K - 2u(1-u) dK/du; the u factor preserves the remainder order.
+    fn elliptic_complete_at_one(
+        &mut self,
+        e: Expr,
+        head: Named,
+        m: Expr,
+        bound: Bound,
+    ) -> Result<Series, Error> {
+        let ctx = self.ctx;
+        let int = |n| ctx.integer(Integer::from_i64(n));
+        let rat = |p, q| Rational::from_i128_ratio(p, q);
+        let u = ctx.add(int(1)?, ctx.multiply(int(-1)?, m)?)?;
+        let probe = self.with_valuation(u, Bound::new(0, 1))?;
+        if probe.is_zero_exactly() && head == Named::EllipticSecond {
+            return Ok(Series::constant(Coefficient::one()).truncated_to(bound));
+        }
+        let v = probe
+            .valuation()
+            .filter(|v| *v > 0)
+            .ok_or_else(|| self.no_rule(e))?;
+        if !self.place.one_sided()
+            || probe.logs != 0
+            || probe.coefficient_logs != 0
+            || !self.arithmetic.is_positive(&probe.coefficients[0])?
+        {
+            return Err(self.no_rule(e));
+        }
+        let order = (bound.units(probe.denominator) - 1).div_euclid(v);
+        let count = (order + 1).max(0);
+        if count > 64 {
+            return Err(self.no_rule(e));
+        }
+        let tail = count.checked_mul(v).ok_or_else(|| self.no_rule(e))?;
+        let remainder = Series {
+            denominator: probe.denominator,
+            start: tail,
+            order: tail,
+            coefficients: Vec::new(),
+            logs: 1,
+            coefficient_logs: 0,
+        };
+        if count == 0 {
+            return Ok(remainder);
+        }
+        let log = ctx.construct_builtin(B::Log, &[u])?;
+        let l = ctx.add(
+            ctx.construct_builtin(B::Log, &[int(4)?])?,
+            ctx.multiply(ctx.rational(rat(-1, 2)?)?, log)?,
+        )?;
+        let mut coefficient = Rational::ONE;
+        let mut difference = Rational::from_integer(Integer::ZERO);
+        let mut k_terms = Vec::with_capacity(count as usize);
+        let mut derivative_terms = Vec::with_capacity(count as usize);
+        for j in 0..count {
+            ctx.check()?;
+            let a = ctx.multiply(
+                ctx.rational(coefficient.clone())?,
+                ctx.add(l, ctx.rational(difference.negate())?)?,
+            )?;
+            k_terms.push(a);
+            if head == Named::EllipticSecond {
+                let b = ctx.rational(coefficient.multiply(&rat(-1, 2)?, ctx.run())?)?;
+                derivative_terms.push(ctx.add(ctx.multiply(int(j)?, a)?, b)?);
+            }
+            // d_{j+1}-d_j = 2/(2j+1) - 1/(j+1).
+            let (r, s) = (i128::from(2 * j + 1), i128::from(j + 1));
+            difference = difference.add(&rat(1, r * s)?, ctx.run())?;
+            coefficient = coefficient.multiply(&rat(r * r, 4 * s * s)?, ctx.run())?;
+        }
+        let polynomial = |terms: Vec<Expr>| -> Result<Expr, Error> {
+            let mut p = int(0)?;
+            for a in terms.into_iter().rev() {
+                p = ctx.add(a, ctx.multiply(u, p)?)?;
+            }
+            Ok(p)
+        };
+        let k = polynomial(k_terms)?;
+        let value = if head == Named::EllipticFirst {
+            k
+        } else {
+            let d = ctx.multiply(int(-2)?, ctx.multiply(m, polynomial(derivative_terms)?)?)?;
+            ctx.add(ctx.multiply(u, k)?, d)?
+        };
+        let finite = self.expand(value, bound)?;
+        Ok(Series::add(&self.arithmetic, &finite, &remainder)?.truncated_to(bound))
     }
 }

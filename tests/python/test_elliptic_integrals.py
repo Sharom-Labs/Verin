@@ -140,3 +140,26 @@ def test_incomplete_elliptic_integrals_have_their_amplitude_origin_jets(fn, expe
     x = Symbol("elliptic_amplitude_origin_x")
     germ = fn(x, parameter=exact("0.25")).series_expansion(x, up_to=3)
     assert germ.coefficient_of(power=x**3) == Expression.parse(expected)
+
+
+def test_complete_elliptic_first_kind_has_a_logarithmic_germ_at_parameter_one():
+    m = Symbol("elliptic_first_kind_endpoint_m")
+    germ = special.elliptic_integral_first_kind(parameter=m).series_expansion(m, at=1, up_to=0, side="left")
+    # The order-zero jet at m=1/2 is log(4) + log(2)/2.
+    value = germ.without_big_o().substitute({m: exact("0.5")})
+    assert exact("1.73286795139986327354308030364544").element_of(value.numeric(bits=22).enclosure).always()
+
+
+def test_complete_elliptic_second_kind_has_finite_constant_at_parameter_one():
+    m = Symbol("elliptic_second_kind_endpoint_m")
+    germ = special.elliptic_integral_second_kind(parameter=m).series_expansion(m, at=1, up_to=0, side="left")
+    assert germ.without_big_o() == exact("1")
+
+
+def test_a_noncentral_zero_of_sine_is_not_a_zero_amplitude_jet():
+    from verin import pi
+
+    x = Symbol("elliptic_noncentral_amplitude_x")
+    value = special.elliptic_integral_first_kind(pi + x, parameter=exact("0.25"))
+    with pytest.raises(InvalidArgument):
+        value.series_expansion(x, up_to=1)
