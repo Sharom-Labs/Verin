@@ -11,7 +11,7 @@ use verin_kernel::{
 };
 
 use self::core::{Spectrum, SpectrumMemo, evaluate};
-use self::order::Order;
+use self::order::{Key, Order};
 use crate::matrix::{self, split_guards, with_guards};
 use crate::operations::{invalid, not_square, rational_matrix};
 
@@ -123,19 +123,33 @@ fn prefix(ctx: &Ctx<'_>, view: Expr, take: usize) -> Result<Vec<Expr>, Error> {
         }
         let (matrix, guards) = source(ctx, SPECTRUM, &spec.arguments)?;
         let order = Order::parse(ctx, &spec.arguments[1..])?;
+        if take == 0 {
+            return Ok(Vec::new());
+        }
+        // A score order already compares every distinct candidate. Keep
+        // that complete ordering instead of sorting it again on each index.
+        let computed = if order.key == Key::Value {
+            take
+        } else {
+            usize::MAX
+        };
         let values = with_spectrum(ctx, matrix, SPECTRUM, |ctx, spectrum| {
-            order.prefix(ctx, spectrum, take)
+            order.prefix(ctx, spectrum, computed)
         })?;
-        let values: Vec<_> = values
+        let mut values: Vec<_> = values
             .into_iter()
             .map(|e| with_guards(ctx, e, &guards))
             .collect::<Result<_, _>>()?;
         if !ctx.recording() {
             let mut cache = state.prefix.lock().unwrap_or_else(|e| e.into_inner());
-            if cache.as_ref().is_none_or(|(previous, _)| *previous < take) {
-                *cache = Some((take, values.clone()));
+            if cache
+                .as_ref()
+                .is_none_or(|(previous, _)| *previous < computed)
+            {
+                *cache = Some((computed, values.clone()));
             }
         }
+        values.truncate(take);
         Ok(values)
     })?
     .ok_or_else(|| invalid("sequence", "expected an eigenvalue sequence"))

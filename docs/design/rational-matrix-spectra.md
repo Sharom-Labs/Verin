@@ -2,8 +2,8 @@
 
 For an explicit square matrix of integers or rationals, `A.eigenvalues()`
 returns a `MathSequence`. A term is an exact algebraic value; values repeat
-according to their algebraic multiplicity. For example, if
-`A = Matrix([[2, 1], [0, 2]])`, then `A.eigenvalues()[:2]` gives `[2, 2]`.
+according to their algebraic multiplicity. For example, `Matrix([[2, 1], [0, 2]]).eigenvalues()[:2]` returns two
+exact integers, both equal to 2.
 `over=Reals` retains real eigenvalues, while `over=Complexes` retains all
 of them. The default ascending value order requires a real spectrum. On
 other spectra, choose `by="magnitude"`, `"real_part"`, or
