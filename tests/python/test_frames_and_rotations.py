@@ -163,14 +163,19 @@ def test_bulk_application_does_not_guess_points_or_iterate_arbitrary_containers(
         transform * iter([Point(1, 2, 3)])
 
 
-def test_planar_slerp_takes_the_shorter_path_and_rejects_a_tie():
+def test_planar_slerp_takes_the_shorter_path():
     from verin import pi
 
     start = Rotation.identity(2)
     end = Rotation.planar(3 * pi / 2)
     assert start.slerp(end, Integer(1) / 2).to_matrix() == Rotation.planar(-pi / 4).to_matrix()
+
+
+def test_planar_slerp_rejects_a_tie():
+    from verin import pi
+
     with pytest.raises(InvalidArgument, match="opposite"):
-        start.slerp(Rotation.planar(pi), Integer(1) / 2)
+        Rotation.identity(2).slerp(Rotation.planar(pi), Integer(1) / 2)
 
 
 def test_vectors_cannot_apply_transforms_on_the_right():
@@ -205,7 +210,7 @@ def test_symbolic_scaling_does_not_fill_the_zero_factor_hole():
     from verin import Reals, Scaling, Symbol, Undefined
 
     k = Symbol("scale_symbolic_factor", domain=Reals)
-    linear = Scaling(k).linear
-    assert linear.substitute({k: Integer(-2)}) == Matrix([[-2, 0, 0], [0, -2, 0], [0, 0, -2]])
+    linear = Scaling((k,)).linear
+    assert linear.substitute({k: Integer(-2)}) == Matrix([[-2]])
     with pytest.raises(Undefined):
         linear.substitute({k: Integer(0)})

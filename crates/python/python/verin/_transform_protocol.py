@@ -33,13 +33,16 @@ def install(transform, rigid):
 
     translation = rigid.__dict__["translation"]
 
-    def construct_translation(displacement, *, budget=None):
-        return _verin.call("rigid_transform_translation_only", displacement, budget=budget)
-
     class Translation:
         def __get__(self, instance, owner=None):
             if instance is None:
-                return construct_translation
+                return self
             return translation.__get__(instance, owner)
+
+        def __set__(self, instance, value):
+            raise AttributeError("translation is read-only")
+
+        def __call__(self, displacement, *, budget=None):
+            return _verin.call("rigid_transform_translation_only", displacement, budget=budget)
 
     rigid.translation = Translation()
