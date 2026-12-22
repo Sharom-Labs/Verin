@@ -648,9 +648,14 @@ fn cyclic_six_lexicographic_preserves_the_ideal() {
 #[test]
 #[ignore = "slow: exact elimination of a polynomial plane curve"]
 fn polynomial_graph_lexicographic_elimination_preserves_the_ideal() {
-    // Both a modest-degree graph and a dense graph must return the entire
-    // elimination ideal, not just a polynomial vanishing on the curve.
-    for generators in [["x^6+x-y", "x^5+x^2-z"], ["x^12+x-y", "x^11+x^2-z"]] {
+    // Polynomial graphs must return the entire elimination ideal, not just
+    // a polynomial vanishing on the curve. Include generators with signed,
+    // nonunit coefficients, which produce cancellations in their powers.
+    for generators in [
+        ["x^6+x-y", "x^5+x^2-z"],
+        ["x^12+x-y", "x^11+x^2-z"],
+        ["2*x^10-x-y", "x^9+3*x^2-z"],
+    ] {
         let inputs = parse_all(LEX, 3, &generators);
         let exact = MultivariateIntegerPolynomial::groebner_basis(
             &inputs,
