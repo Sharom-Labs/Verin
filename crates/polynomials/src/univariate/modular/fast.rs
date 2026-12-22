@@ -114,14 +114,51 @@ impl Matrix {
         Ok(Self([[c, d], [u, v]]))
     }
 
+    fn batch<const C: usize>(
+        &self,
+        right: [[&Poly; 2]; C],
+        run: &Run,
+    ) -> Result<Option<[[Poly; 2]; C]>> {
+        let modulus = self.0[0][0].modulus();
+        if modulus.value() != crate::univariate::GCD_TRANSFORM_PRIME {
+            return Ok(None);
+        }
+        let left = self
+            .0
+            .each_ref()
+            .map(|row| row.each_ref().map(Poly::coefficients));
+        let right = right.map(|column| column.map(Poly::coefficients));
+        let mut lengths = left.iter().chain(&right).flatten().map(|p| p.len());
+        let first = lengths.next().unwrap_or(0);
+        let (short, long) =
+            lengths.fold((first, first), |(low, high), n| (low.min(n), high.max(n)));
+        // Don't pad many tiny products to the size of one wide product.
+        if short < 128 || long > 4 * short || long > 1 << 16 {
+            return Ok(None);
+        }
+        let normalize = |mut values: Vec<u64>| {
+            values.truncate(super::normalized_length(&values));
+            Poly::from_normalized(modulus, values)
+        };
+        Ok(convolution::matrix_product(left, right, run)?
+            .map(|columns| columns.map(|column| column.map(normalize))))
+    }
+
     fn apply(&self, a: &Poly, b: &Poly, run: &Run) -> Result<(Poly, Poly)> {
+        if let Some([[a, b]]) = self.batch([[a, b]], run)? {
+            return Ok((a, b));
+        }
         let row = |[u, v]: &[Poly; 2]| product(u, a, run)?.add(&product(v, b, run)?);
         Ok((row(&self.0[0])?, row(&self.0[1])?))
     }
 
     fn compose(&self, right: &Self, run: &Run) -> Result<Self> {
-        let (a, c) = self.apply(&right.0[0][0], &right.0[1][0], run)?;
-        let (b, d) = self.apply(&right.0[0][1], &right.0[1][1], run)?;
+        let [[a, b], [c, d]] = right.0.each_ref();
+        if let Some([[a, c], [b, d]]) = self.batch([[a, c], [b, d]], run)? {
+            return Ok(Self([[a, b], [c, d]]));
+        }
+        let (a, c) = self.apply(a, c, run)?;
+        let (b, d) = self.apply(b, d, run)?;
         Ok(Self([[a, b], [c, d]]))
     }
 }

@@ -82,6 +82,60 @@ pub(super) fn multiply(
     Ok(Some(left))
 }
 
+/// Multiply a 2×2 polynomial matrix by one or two columns. Transform each
+/// input just once and sum the two products before each inverse transform.
+/// Padding is chosen for linear, not cyclic, convolution in every output.
+pub(super) fn matrix_product<const C: usize>(
+    left: [[&[u64]; 2]; 2],
+    right: [[&[u64]; 2]; C],
+    run: &Run,
+) -> Result<Option<[[Vec<u64>; 2]; C]>, Interrupt> {
+    let lengths = right.map(|column| {
+        left.map(|row| (row[0].len() + column[0].len() - 1).max(row[1].len() + column[1].len() - 1))
+    });
+    let size = lengths
+        .iter()
+        .flatten()
+        .copied()
+        .max()
+        .unwrap_or(0)
+        .next_power_of_two();
+    if size > 1 << 16 {
+        return Ok(None);
+    }
+    let forward = |p: &[u64]| -> Result<Vec<u64>, Interrupt> {
+        let mut values = vec![0; size];
+        values[..p.len()].copy_from_slice(p);
+        transform_reversed::<GCD_TRANSFORM_PRIME, false>(&mut values, run)?;
+        Ok(values)
+    };
+    let rows = [
+        [forward(left[0][0])?, forward(left[0][1])?],
+        [forward(left[1][0])?, forward(left[1][1])?],
+    ];
+    let mut result = std::array::from_fn(|_| std::array::from_fn(|_| Vec::new()));
+    let norm = pow::<GCD_TRANSFORM_PRIME>(size as u64, GCD_TRANSFORM_PRIME - 2);
+    for (i, column) in right.iter().enumerate() {
+        let x = forward(column[0])?;
+        let y = forward(column[1])?;
+        for (j, [a, b]) in rows.iter().enumerate() {
+            let values = &mut result[i][j];
+            values.extend(
+                a.iter()
+                    .zip(b)
+                    .zip(x.iter().zip(&y))
+                    .map(|((&a, &b), (&x, &y))| (a * x + b * y) % GCD_TRANSFORM_PRIME),
+            );
+            transform_reversed::<GCD_TRANSFORM_PRIME, true>(values, run)?;
+            values.truncate(lengths[i][j]);
+            for value in values {
+                *value = (*value * norm) % GCD_TRANSFORM_PRIME;
+            }
+        }
+    }
+    Ok(Some(result))
+}
+
 fn convolve<const M: u64>(
     a: &[u64],
     b: &[u64],

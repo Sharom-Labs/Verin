@@ -202,10 +202,11 @@ fn wide_dense_gcd_recovers_the_divisor_and_both_cofactors() {
             .map(|_| Integer::from_i64(2 * (generator.below(9) as i64 - 4)))
             .collect(),
     );
+    let shorter = monic(b.coefficients()[..n - 257].to_vec());
     let left = common.multiply(&a, &run).unwrap();
-    // The second pair is coprime over Q but has identical images modulo
+    // The last pair is coprime over Q but has identical images modulo
     // 65537. A modular factor is not evidence of exact divisibility.
-    for b in [b, a.add(&polynomial(&[65_537]))] {
+    for b in [b, shorter, a.add(&polynomial(&[65_537]))] {
         let right = common.multiply(&b, &run).unwrap();
         assert_eq!(
             left.gcd(&right, &run).unwrap(),
