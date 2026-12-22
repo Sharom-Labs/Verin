@@ -172,8 +172,13 @@ fn large_dense_products_return_exact_cofactors() {
 #[ignore = "slow: GCD of wide dense products"]
 fn wide_dense_gcd_recovers_the_divisor_and_both_cofactors() {
     let _test = verin_test_support::start();
+    for n in [16_400, 24_400] {
+        assert_wide_dense_gcd(n);
+    }
+}
+
+fn assert_wide_dense_gcd(n: usize) {
     let run = run();
-    let n = 16_400;
     let mut generator = Generator::new(320);
     let common = generator
         .small_polynomial_of_degree(n, 8)

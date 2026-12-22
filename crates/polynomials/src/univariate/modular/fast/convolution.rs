@@ -59,6 +59,11 @@ pub(super) fn multiply(
         coefficients.truncate(len);
         return Ok(Some(coefficients));
     }
+    if modulus == GCD_TRANSFORM_PRIME
+        && let Some(product) = split_transform_product(a, b, len, run)?
+    {
+        return Ok(Some(product));
+    }
     let m = u128::from(modulus - 1);
     let bound = (m * m).saturating_mul(a.len().min(b.len()) as u128);
     if bound >= u128::from(P * Q) {
@@ -134,6 +139,33 @@ pub(super) fn matrix_product<const C: usize>(
         }
     }
     Ok(Some(result))
+}
+
+/// A wide product with a short enough operand can use two native-field
+/// transforms rather than two larger transforms in each of two CRT fields.
+/// Take the largest first block that still fits a linear convolution.
+fn split_transform_product(
+    a: &[u64],
+    b: &[u64],
+    len: usize,
+    run: &Run,
+) -> Result<Option<Vec<u64>>, Interrupt> {
+    const CAPACITY: usize = 1 << 16;
+    let (long, short) = if a.len() >= b.len() { (a, b) } else { (b, a) };
+    if short.len() > CAPACITY / 2 || len <= CAPACITY || len > 2 * CAPACITY - short.len() + 1 {
+        return Ok(None);
+    }
+    let split = CAPACITY + 1 - short.len();
+    let (low, high) = long.split_at(split);
+    let mut product = convolve::<GCD_TRANSFORM_PRIME>(low, short, CAPACITY, run)?;
+    let tail_len = len - split;
+    let tail = convolve::<GCD_TRANSFORM_PRIME>(high, short, tail_len.next_power_of_two(), run)?;
+    product.resize(len, 0);
+    for (coefficient, term) in product[split..].iter_mut().zip(tail) {
+        let sum = *coefficient + term;
+        *coefficient = sum.min(sum.wrapping_sub(GCD_TRANSFORM_PRIME));
+    }
+    Ok(Some(product))
 }
 
 fn convolve<const M: u64>(
