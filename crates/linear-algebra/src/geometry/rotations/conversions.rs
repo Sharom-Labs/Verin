@@ -364,7 +364,47 @@ fn weights(ctx: &Ctx<'_>, dot: Expr, t: Expr) -> Result<(Expr, Expr), Error> {
     Ok((weight(s)?, weight(t)?))
 }
 
+fn planar_slerp(ctx: &Ctx<'_>, a: Expr, b: Expr, t: Expr) -> Result<Value, Error> {
+    let (left, mut guards) = split_guards(ctx, matrix_of(ctx, a)?)?;
+    let (right, other) = split_guards(ctx, matrix_of(ctx, b)?)?;
+    guards.extend(other);
+    let left = matrix::read_dense(ctx, "rotation", left)?;
+    let right = matrix::read_dense(ctx, "other", right)?;
+    let (x, y, u, v) = (
+        left.entry(0, 0),
+        left.entry(1, 0),
+        right.entry(0, 0),
+        right.entry(1, 0),
+    );
+    let dot = ctx.add(ctx.multiply(x, u)?, ctx.multiply(y, v)?)?;
+    let det = subtract(ctx, ctx.multiply(x, v)?, ctx.multiply(y, u)?)?;
+    operations::require(
+        ctx,
+        relation(ctx, F::NotEqual, dot, ctx.integer(Integer::from_i64(-1))?)?,
+        &mut guards,
+        "other",
+        "opposite rotations have no unique shortest interpolation",
+    )?;
+    operations::require(
+        ctx,
+        relation(ctx, F::Element, t, make(ctx, "Reals", &[])?)?,
+        &mut guards,
+        "t",
+        "give a real interpolation parameter",
+    )?;
+    let delta = make(ctx, "arctan_xy", &[dot, det])?;
+    let step = make(ctx, PLANAR, &[ctx.multiply(t, delta)?])?;
+    Ok(Value::Expr(ctx.guarded(compose(ctx, a, step)?, &guards)?))
+}
+
 pub(super) fn slerp(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    let left = expression("rotation", args, 0)?;
+    let right = expression("other", args, 1)?;
+    let (plain_left, _) = split_guards(ctx, ctx.force(left)?)?;
+    let (plain_right, _) = split_guards(ctx, ctx.force(right)?)?;
+    if dimension(ctx, plain_left)? == 2 && dimension(ctx, plain_right)? == 2 {
+        return planar_slerp(ctx, left, right, expression("t", args, 2)?);
+    }
     let (a, mut guards) = quaternion_parts(ctx, expression("rotation", args, 0)?)?;
     let (mut b, extra) = quaternion_parts(ctx, expression("other", args, 1)?)?;
     guards.extend(extra);

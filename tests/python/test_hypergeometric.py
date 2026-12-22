@@ -20,7 +20,8 @@ def test_hypergeometric_parameter_lists_are_required_keywords():
 def test_hypergeometric_encloses_elementary_and_terminating_reductions(z, upper, lower, reference):
     # The first two series are exp(z) and -log(1-z)/z. The last is 1-2z+2z².
     enclosure = special.hypergeometric(z, upper=upper, lower=lower).numeric(bits=36).enclosure
-    assert reference.element_of(enclosure).always()
+    enclosed = reference.element_of(enclosure).always()
+    assert enclosed
 
 
 def test_appell_parameter_pair_has_one_entry_per_variable():
@@ -35,7 +36,8 @@ def test_appell_with_equal_upper_and_lower_encloses_separable_value_and_derivati
     f = special.appell_f1(x, y, upper=1, upper_per_variable=(1, 1), lower=1)
     point = {x: exact("0.25")}
     for expr, ref in [(f, Rational(8, 3)), (f.derivative(x), Rational(32, 9))]:
-        assert ref.element_of(expr.substitute(point).numeric(bits=32).enclosure).always()
+        enclosed = ref.element_of(expr.substitute(point).numeric(bits=32).enclosure).always()
+        assert enclosed
 
 
 @pytest.fixture(params=["pfq", "appell"])
@@ -47,7 +49,8 @@ def grouped_expression(request):
 
 def test_pfq_and_appell_repr_reconstruct_their_keyword_groups(grouped_expression):
     scope = {"special": special, "Integer": Integer}
-    assert eval(repr(grouped_expression), scope) == grouped_expression
+    reconstructed = eval(repr(grouped_expression), scope) == grouped_expression
+    assert reconstructed
 
 
 def test_hypergeometric_math_text_round_trips_parameter_groups(grouped_expression):
@@ -98,8 +101,9 @@ def test_gauss_continues_the_principal_value_to_a_complex_point_outside_the_disk
     value = special.hypergeometric(z, upper=[a, Rational(3, 4)], lower=[Rational(5, 2)])
     ball = value.numeric(bits=24).enclosure
     # mpmath 1.4.1 at 80 decimal digits, evaluated directly at z.
-    assert exact("0.779932169764365925219782722704318932502854199791069883234976601").element_of(ball.real).always()
-    assert exact("-0.0356587234669406905399485303387522532370397438060655292559807067").element_of(ball.imaginary).always()
+    real_enclosed = exact("0.779932169764365925219782722704318932502854199791069883234976601").element_of(ball.real).always()
+    imaginary_enclosed = exact("-0.0356587234669406905399485303387522532370397438060655292559807067").element_of(ball.imaginary).always()
+    assert real_enclosed and imaginary_enclosed
 
 
 @pytest.mark.parametrize(("x", "y", "beta_x", "beta_y", "reference"), [
@@ -130,7 +134,8 @@ def test_fixed_parameter_hypergeometric_jets_compose_the_argument_germs(appell):
         expr = special.hypergeometric(x, upper=[1, 1], lower=[2])
         coefficient = Rational(1, 3)
     germ = expr.series_expansion(x, up_to=2)
-    assert germ.coefficient_of(power=x**2) == coefficient
+    equal = germ.coefficient_of(power=x**2) == coefficient
+    assert equal
 
 
 def test_appell_with_a_zero_argument_reduces_exactly_to_gauss():

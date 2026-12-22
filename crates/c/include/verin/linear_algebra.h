@@ -221,7 +221,7 @@ verin_status verin_determinant_lazy(verin_context* ctx, verin_expression matrix,
 
 /*
  * is_invertible: Returns True if the matrix is always invertible on its domain, False if it is never invertible, and Unknown otherwise.
- *   matrix (expression): A matrix.
+ *   matrix (expression): An explicit matrix or a matrix symbol.
  * Result (truth): a verin_truth.
  * No claim: The shared determinant and condition rules decide the proposition.
  * No certificate: No separate invertibility checker is registered.
@@ -1470,6 +1470,20 @@ void verin_rigid_transform_translation_options_init(verin_rigid_transform_transl
 verin_status verin_rigid_transform_translation(verin_context* ctx, verin_expression transform, const verin_rigid_transform_translation_options* options, verin_expression* result);
 
 /*
+ * rigid_transform_translation_only: On the class, constructs a pure translation. On a transform instance, translation is the displacement.
+ *   displacement (expression): The translation displacement.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_rigid_transform_translation_only_options {
+    size_t size; /* sizeof(verin_rigid_transform_translation_only_options), set by verin_rigid_transform_translation_only_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_rigid_transform_translation_only_options;
+void verin_rigid_transform_translation_only_options_init(verin_rigid_transform_translation_only_options* options);
+verin_status verin_rigid_transform_translation_only(verin_context* ctx, verin_expression displacement, const verin_rigid_transform_translation_only_options* options, verin_expression* result);
+
+/*
  * frame: Constructs a named child frame.
  *   name (text): The name of the child frame.
  * Result (expression): an expression.
@@ -1923,6 +1937,21 @@ typedef struct verin_scaling_along_options {
 } verin_scaling_along_options;
 void verin_scaling_along_options_init(verin_scaling_along_options* options);
 verin_status verin_scaling_along(verin_context* ctx, verin_expression direction, verin_expression k, const verin_scaling_along_options* options, verin_expression* result);
+
+/*
+ * transform_apply_collection: Applies a transform to every element, retaining each element's geometric kind.
+ *   transform (expression): An affine transform.
+ *   values (list[expression]): Points, vectors and covectors, in iteration order.
+ * Result (list[expression]): a verin_value, freed with verin_value_free.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_transform_apply_collection_options {
+    size_t size; /* sizeof(verin_transform_apply_collection_options), set by verin_transform_apply_collection_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_transform_apply_collection_options;
+void verin_transform_apply_collection_options_init(verin_transform_apply_collection_options* options);
+verin_status verin_transform_apply_collection(verin_context* ctx, verin_expression transform, const verin_value* values, const verin_transform_apply_collection_options* options, verin_value** result);
 
 /*
  * frame.tree: Collects an immutable tree of (frame, children) pairs rooted at Frame.world.

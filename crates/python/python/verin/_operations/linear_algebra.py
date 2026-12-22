@@ -135,6 +135,14 @@ class LinearAlgebraMethods:
         """
         return _verin._defer_unary("determinant", self, budget=budget)
 
+    def is_invertible(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> bool | _Unknown | Expression:
+        """Returns True if the matrix is always invertible on its domain, False if it is never invertible, and Unknown otherwise.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _decision(_verin.call("is_invertible", self, budget=budget))
+
     @_WithLazy.unary_deferred("inverse")
     def inverse(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix | Expression]:
         """[deferred] Deferred: computed when observed.
@@ -377,14 +385,6 @@ class LinearAlgebraMatrixMethods:
             budget: Time and/or process memory caps for this call.
         """
         return _verin.call("norm", self, p, budget=budget)
-
-    def is_invertible(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> bool | _Unknown | Expression:
-        """Returns True if the matrix is always invertible on its domain, False if it is never invertible, and Unknown otherwise.
-
-        Args:
-            budget: Time and/or process memory caps for this call.
-        """
-        return _decision(_verin.call("is_invertible", self, budget=budget))
 
     def eigenvalues(self, *, over: SetExpression | None = None, by: Literal["value", "magnitude", "real_part", "imaginary_part"] | None = None, ordered: Literal["ascending", "descending"] | None = None, nearest: Expression | None = None, within: Expression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> MathSequence | Expression:
         """Returns the lazy exact eigenvalue sequence, counted with multiplicity.

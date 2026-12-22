@@ -347,6 +347,14 @@ int main(void) {
     matrix_options.entry_domain = field;
     verin_expression strict_matrix, squared_matrix;
     CHECK(verin_matrix(ctx, rows, &matrix_options, &strict_matrix) == VERIN_OK);
+    verin_truth invertible;
+    CHECK(verin_is_invertible(ctx, strict_matrix, NULL, &invertible) == VERIN_OK);
+    CHECK(invertible == VERIN_TRUE);
+    CHECK(verin_construct(ctx, "Integers", 8, NULL, 0, &matrix_options.entry_domain) == VERIN_OK);
+    verin_expression integer_matrix;
+    CHECK(verin_matrix(ctx, rows, &matrix_options, &integer_matrix) == VERIN_OK);
+    CHECK(verin_is_invertible(ctx, integer_matrix, NULL, &invertible) == VERIN_OK);
+    CHECK(invertible == VERIN_FALSE);
     CHECK(verin_matrix_multiply(ctx, strict_matrix, strict_matrix, NULL, &squared_matrix) == VERIN_OK);
     CHECK(verin_entry(ctx, squared_matrix, 0, 0, NULL, &evaluated) == VERIN_OK);
     check_text(ctx, evaluated, "1");
