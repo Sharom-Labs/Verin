@@ -39,13 +39,13 @@ def test_unsupported_branch_does_not_get_a_real_enclosure():
 
 
 def test_amplitude_chain_rule_at_origin():
-    x = Symbol("x", domain=Reals)
+    x = Symbol("jacobi_x", domain=Reals)
     d = special.jacobi_amplitude(2 * x, parameter=Rational(1, 4)).derivative(x)
     value = d.substitute({x: 0}).numeric(bits=16).enclosure
     assert Rational(2, 1).element_of(value).always()
 
 
 def test_jacobi_does_not_drop_a_varying_parameter():
-    x = Symbol("x", domain=Reals)
+    x = Symbol("jacobi_x", domain=Reals)
     with pytest.raises(InvalidArgument):
         special.jacobi_dn(x, parameter=x).derivative(x)
