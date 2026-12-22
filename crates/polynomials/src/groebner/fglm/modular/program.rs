@@ -11,9 +11,9 @@ use verin_number_theory::{Modulus, remainder_u64};
 
 use crate::PolynomialError;
 
+use super::super::super::lifting::word::Field;
 use super::super::super::reduction::Element;
 use super::super::super::sparse::{divides, product_into, quotient_into};
-use super::super::super::lifting::word::Field;
 use super::super::{DEPTH_LIMIT, NORMAL_FORM_LIMIT};
 
 #[derive(Clone, Copy)]

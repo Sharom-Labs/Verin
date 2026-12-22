@@ -75,10 +75,10 @@ pub(super) fn shape_basis(
             }
             continue;
         };
-        if let Some(candidate) = pending.take() {
-            if lift.matches(&candidate, &image, modulus) {
-                return check::basis(&candidate, generators, width, dimension, run);
-            }
+        if let Some(candidate) = pending.take()
+            && lift.matches(&candidate, &image, modulus)
+        {
+            return check::basis(&candidate, generators, width, dimension, run);
         }
         lift.add(&image, modulus, run)?;
         if lift.primes >= attempt {

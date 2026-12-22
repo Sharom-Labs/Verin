@@ -8,8 +8,8 @@ use verin_arithmetic::Integer;
 use verin_execution::{Run, map_in_order};
 use verin_number_theory::extended_gcd;
 
-use crate::groebner::lifting::word::WideField as Field;
 use crate::PolynomialError;
+use crate::groebner::lifting::word::WideField as Field;
 
 pub(super) struct Lift {
     pub(super) modulus: Integer,

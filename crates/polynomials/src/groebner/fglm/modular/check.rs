@@ -95,12 +95,16 @@ fn univariate(g: &Sparse<Integer>, last: usize, skip: Option<usize>) -> IntegerP
     IntegerPolynomial::new(coefficients)
 }
 
-/// The total degree of `exponents`. A fold rather than `Iterator::sum`:
+/// The total degree of `exponents`. A loop rather than `Iterator::sum`:
 /// development builds share generic instances across crates, and an
 /// exported `sum::<u32>` instance stops callers elsewhere from inlining
 /// their own.
 fn total_degree(exponents: &[u32]) -> u32 {
-    exponents.iter().fold(0, |total, &e| total + e)
+    let mut total = 0;
+    for &e in exponents {
+        total += e;
+    }
+    total
 }
 
 fn power(base: &Integer, exponent: u32, run: &Run) -> Result<Integer, PolynomialError> {

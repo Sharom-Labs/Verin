@@ -664,7 +664,7 @@ fn shape_basis_beyond_the_exact_conversion_limit_preserves_the_ideal() {
     let (last, others) = exact.split_last().unwrap();
     assert_eq!(last.leading_term().unwrap().0.exponents(), &[0, 0, 0, 81]);
     for (i, g) in others.iter().enumerate() {
-        let mut leader = vec![0; 4];
+        let mut leader = [0; 4];
         leader[i] = 1;
         assert_eq!(g.leading_term().unwrap().0.exponents(), &leader[..]);
     }
