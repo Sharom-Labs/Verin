@@ -45,7 +45,7 @@ def test_second_kind_origin_is_not_finite():
 
 
 def test_cylindrical_derivative_chain_rule_at_origin():
-    x = Symbol("x", domain=Reals)
+    x = Symbol("bessel_x", domain=Reals)
     d = special.bessel_first_kind(2 * x, order=1).derivative(x)
     value = d.substitute({x: 0}).numeric(bits=16).enclosure
     assert Rational(1, 1).element_of(value).always()
@@ -54,6 +54,6 @@ def test_cylindrical_derivative_chain_rule_at_origin():
 def test_bessel_order_is_required_and_not_silently_dropped_by_derivative():
     with pytest.raises(TypeError):
         special.bessel_first_kind(1, 0)
-    x = Symbol("x", domain=Reals)
+    x = Symbol("bessel_x", domain=Reals)
     with pytest.raises(InvalidArgument):
         special.bessel_second_kind(x, order=x).derivative(x)

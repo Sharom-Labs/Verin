@@ -20,6 +20,6 @@ def test_airy_initial_value(fun, ref):
     (special.airy_bi, "0.44828835735382635791482371039882839086622679921226206108280878"),
 ])
 def test_airy_initial_slope(fun, ref):
-    x = Symbol("x", domain=Reals)
+    x = Symbol("airy_x", domain=Reals)
     value = fun(x).derivative(x).substitute({x: 0}).numeric(bits=16).enclosure
     assert exact(ref).element_of(value).always()
