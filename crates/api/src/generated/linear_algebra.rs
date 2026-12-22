@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Truth, Value};
 use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_integer, into_list, into_truth, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "norm", "determinant", "is_invertible", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "eigenvalues", "eigenvectors", "is_diagonalizable", "decomposition", "sequence.prefix", "sequence.len", "minimum", "maximum", "contains", "decomposition.factor", "decomposition.solve", "eigenvalue", "algebraic_multiplicity", "basis", "dimension", "eigenvector_matrix", "diagonal_matrix", "matrix_cases", "matrix_condition", "matrix_generic", "matrix_when", "row_reduction.matrix", "row_reduction.pivot_columns", "jordan.p", "jordan.j", "frame.world", "vector", "point", "vector.components", "point.coordinates", "vector.dimension", "vector.component", "vector.dot", "vector.cross", "vector.norm", "vector.inner", "vector.outer", "vector.normalize", "vector.filled", "vector.angle_to", "point.angle_to", "point.distance", "point.midpoint", "point.lerp", "vector.lerp", "point.apply_each", "vector.apply_each", "rotation.identity", "rotation.planar", "rotation.axis_angle", "rotation.quaternion", "rotation.euler", "rotation.from_to", "rotation.matrix", "rotation.inverse", "rotation.to_matrix", "rotation.linear", "rotation_apply", "rigid_transform", "rigid_transform.identity", "rigid_transform.inverse", "rigid_transform_apply", "rigid_transform.rotation", "rigid_transform.translation", "frame", "frame.parent", "frame.ancestors", "frame.pose_in", "frame.origin", "frame.axis", "frame.x_axis", "frame.y_axis", "frame.z_axis"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "row", "column", "transpose", "matrix_add", "matrix_multiply", "trace", "norm", "determinant", "is_invertible", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "eigenvalues", "eigenvectors", "is_diagonalizable", "decomposition", "sequence.prefix", "sequence.len", "minimum", "maximum", "contains", "decomposition.factor", "decomposition.solve", "eigenvalue", "algebraic_multiplicity", "basis", "dimension", "eigenvector_matrix", "diagonal_matrix", "matrix_cases", "matrix_condition", "matrix_generic", "matrix_when", "row_reduction.matrix", "row_reduction.pivot_columns", "jordan.p", "jordan.j", "frame.world", "vector", "point", "vector.components", "point.coordinates", "vector.dimension", "vector.component", "vector.dot", "vector.cross", "vector.norm", "vector.inner", "vector.outer", "vector.normalize", "vector.filled", "vector.angle_to", "point.angle_to", "point.distance", "point.midpoint", "point.lerp", "vector.lerp", "point.apply_each", "vector.apply_each", "rotation.identity", "rotation.planar", "rotation.axis_angle", "rotation.quaternion", "rotation.euler", "rotation.from_to", "rotation.matrix", "rotation.inverse", "rotation.to_matrix", "rotation.linear", "rotation_apply", "rigid_transform", "rigid_transform.identity", "rigid_transform.inverse", "rigid_transform_apply", "rigid_transform.rotation", "rigid_transform.translation", "frame", "frame.parent", "frame.ancestors", "frame.pose_in", "frame.origin", "frame.axis", "frame.x_axis", "frame.y_axis", "frame.z_axis"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent"];
@@ -20,6 +20,8 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "zero_matrix", parameters: &[crate::ParameterType::Integer, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "shape", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "entry", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "row", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "column", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "transpose", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "matrix_add", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "matrix_multiply", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -36,8 +38,8 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "characteristic_polynomial", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "matrix_power", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "echelon_form", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "row_space", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
-    crate::OperationSignature { name: "column_space", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "row_space", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Subspace, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "column_space", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Subspace, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "cofactor", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "cofactor_matrix", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "adjugate", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
@@ -128,6 +130,10 @@ static ZERO_MATRIX: OperationCache = OperationCache::new("zero_matrix");
 static SHAPE: OperationCache = OperationCache::new("shape");
 
 static ENTRY: OperationCache = OperationCache::new("entry");
+
+static ROW: OperationCache = OperationCache::new("row");
+
+static COLUMN: OperationCache = OperationCache::new("column");
 
 static TRANSPOSE: OperationCache = OperationCache::new("transpose");
 
@@ -407,6 +413,36 @@ pub struct EntryOptions {
 impl Default for EntryOptions {
     fn default() -> EntryOptions {
         EntryOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `row`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RowOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RowOptions {
+    fn default() -> RowOptions {
+        RowOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `column`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ColumnOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for ColumnOptions {
+    fn default() -> ColumnOptions {
+        ColumnOptions {
             budget: CallBudget::default(),
         }
     }
@@ -2253,6 +2289,24 @@ pub trait LinearAlgebraOperations {
     /// No certificate: There is no claim to certify.
     fn entry(&self, matrix: Expr, row: &Integer, column: &Integer, options: EntryOptions) -> Result<Expr, Error>;
 
+    /// Returns the indexed row as a Vector.
+    ///
+    /// - `matrix`: An explicit matrix.
+    /// - `index`: The index, counted from 0.
+    ///
+    /// No claim: The result rearranges the input's entries; there is nothing to prove.
+    /// No certificate: The result rearranges the input's entries; there is nothing to prove.
+    fn row(&self, matrix: Expr, index: &Integer, options: RowOptions) -> Result<Expr, Error>;
+
+    /// Returns the indexed column as a Vector.
+    ///
+    /// - `matrix`: An explicit matrix.
+    /// - `index`: The index, counted from 0.
+    ///
+    /// No claim: The result rearranges the input's entries; there is nothing to prove.
+    /// No certificate: The result rearranges the input's entries; there is nothing to prove.
+    fn column(&self, matrix: Expr, index: &Integer, options: ColumnOptions) -> Result<Expr, Error>;
+
     /// Returns the matrix with rows and columns exchanged.
     ///
     /// - `matrix`: An explicit matrix.
@@ -2392,21 +2446,21 @@ pub trait LinearAlgebraOperations {
     /// Certificate: `echelon_form`, checked by `matrix_at_points`.
     fn echelon_form(&self, matrix: Expr, options: EchelonFormOptions) -> Result<Expr, Error>;
 
-    /// Returns a basis of the row space as row vectors: the nonzero rows of echelon_form.
+    /// Returns the row subspace, including its basis and any parameter cases.
     ///
     /// - `matrix`: An explicit matrix.
     ///
-    /// Claim (`row_space`): The result is a basis of the row space of `matrix`, as `1 × n` matrices, wherever its vectors are defined.
+    /// Claim (`row_space`): The result is a basis of the row space of `matrix`, wherever its vectors are defined.
     /// Certificate: `row_space`, checked by `matrix_at_points`.
-    fn row_space(&self, matrix: Expr, options: RowSpaceOptions) -> Result<Vec<Expr>, Error>;
+    fn row_space(&self, matrix: Expr, options: RowSpaceOptions) -> Result<Expr, Error>;
 
-    /// Returns a basis of the column space as column vectors: the matrix's columns at its pivot columns.
+    /// Returns the column subspace, including its basis and any parameter cases.
     ///
     /// - `matrix`: An explicit matrix.
     ///
-    /// Claim (`column_space`): The result is a basis of the column space of `matrix`, as `m × 1` matrices (its columns at the pivot columns), wherever its vectors are defined.
+    /// Claim (`column_space`): The result is a basis of the column space of `matrix`, formed by its columns at the pivot columns, wherever its vectors are defined.
     /// Certificate: `column_space`, checked by `matrix_at_points`.
-    fn column_space(&self, matrix: Expr, options: ColumnSpaceOptions) -> Result<Vec<Expr>, Error>;
+    fn column_space(&self, matrix: Expr, options: ColumnSpaceOptions) -> Result<Expr, Error>;
 
     /// Returns the cofactor of an entry of a square matrix (rows and columns count from 0).
     ///
@@ -2512,10 +2566,10 @@ pub trait LinearAlgebraOperations {
     /// No certificate: Spectral claim checking is not yet registered.
     fn maximum(&self, sequence: Expr, options: MaximumOptions) -> Result<Expr, Error>;
 
-    /// Returns the condition that the vector belongs to this eigenspace.
+    /// Returns the condition that the vector belongs to this subspace or eigenspace.
     ///
-    /// - `space`: The eigenspace.
-    /// - `vector`: A column vector with the ambient dimension.
+    /// - `space`: The subspace.
+    /// - `vector`: A Vector with the ambient dimension (a legacy column matrix also works).
     ///
     /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
     /// No certificate: Spectral claim checking is not yet registered.
@@ -2555,17 +2609,17 @@ pub trait LinearAlgebraOperations {
     /// No certificate: Spectral claim checking is not yet registered.
     fn algebraic_multiplicity(&self, space: Expr, options: AlgebraicMultiplicityOptions) -> Result<Expr, Error>;
 
-    /// Returns the basis vectors as exact column matrices.
+    /// Returns the exact basis vectors.
     ///
-    /// - `space`: The eigenspace.
+    /// - `space`: The subspace.
     ///
     /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
     /// No certificate: Spectral claim checking is not yet registered.
     fn basis(&self, space: Expr, options: BasisOptions) -> Result<Vec<Expr>, Error>;
 
-    /// Returns the geometric multiplicity of the eigenvalue.
+    /// Returns the dimension of the subspace (the geometric multiplicity for an eigenvalue).
     ///
-    /// - `space`: The eigenspace.
+    /// - `space`: The subspace.
     ///
     /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
     /// No certificate: Spectral claim checking is not yet registered.
@@ -3109,6 +3163,24 @@ macro_rules! methods { () => {
         into_expression("entry", result)
     }
 
+    fn row(&self, matrix: Expr, index: &Integer, options: RowOptions) -> Result<Expr, Error> {
+        let RowOptions { budget } = options;
+        let result = self.typed_call(&ROW, &[
+            Value::Expr(matrix),
+            Value::Integer(index.clone()),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("row", result)
+    }
+
+    fn column(&self, matrix: Expr, index: &Integer, options: ColumnOptions) -> Result<Expr, Error> {
+        let ColumnOptions { budget } = options;
+        let result = self.typed_call(&COLUMN, &[
+            Value::Expr(matrix),
+            Value::Integer(index.clone()),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("column", result)
+    }
+
     fn transpose(&self, matrix: Expr, options: TransposeOptions) -> Result<Expr, Error> {
         let TransposeOptions { budget } = options;
         let result = self.typed_call(&TRANSPOSE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
@@ -3220,16 +3292,16 @@ macro_rules! methods { () => {
         into_expression("echelon_form", result)
     }
 
-    fn row_space(&self, matrix: Expr, options: RowSpaceOptions) -> Result<Vec<Expr>, Error> {
+    fn row_space(&self, matrix: Expr, options: RowSpaceOptions) -> Result<Expr, Error> {
         let RowSpaceOptions { budget } = options;
-        let result = self.typed_call(&ROW_SPACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
-        into_list("row_space", result)?.into_iter().map(|item| into_expression("row_space", item)).collect()
+        let result = self.typed_call(&ROW_SPACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
+        into_expression("row_space", result)
     }
 
-    fn column_space(&self, matrix: Expr, options: ColumnSpaceOptions) -> Result<Vec<Expr>, Error> {
+    fn column_space(&self, matrix: Expr, options: ColumnSpaceOptions) -> Result<Expr, Error> {
         let ColumnSpaceOptions { budget } = options;
-        let result = self.typed_call(&COLUMN_SPACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
-        into_list("column_space", result)?.into_iter().map(|item| into_expression("column_space", item)).collect()
+        let result = self.typed_call(&COLUMN_SPACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
+        into_expression("column_space", result)
     }
 
     fn cofactor(&self, matrix: Expr, row: &Integer, column: &Integer, options: CofactorOptions) -> Result<Expr, Error> {
@@ -3929,6 +4001,22 @@ impl Lazy<'_, '_> {
     pub fn echelon_form(&self, matrix: Expr, options: EchelonFormOptions) -> Result<Expr, Error> {
         let EchelonFormOptions { budget } = options;
         lazy_call(self.ctx, &ECHELON_FORM, &[Value::Expr(matrix)], budget)
+    }
+
+    /// Like [`LinearAlgebraOperations::row_space`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn row_space(&self, matrix: Expr, options: RowSpaceOptions) -> Result<Expr, Error> {
+        let RowSpaceOptions { budget } = options;
+        lazy_call(self.ctx, &ROW_SPACE, &[Value::Expr(matrix)], budget)
+    }
+
+    /// Like [`LinearAlgebraOperations::column_space`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn column_space(&self, matrix: Expr, options: ColumnSpaceOptions) -> Result<Expr, Error> {
+        let ColumnSpaceOptions { budget } = options;
+        lazy_call(self.ctx, &COLUMN_SPACE, &[Value::Expr(matrix)], budget)
     }
 
     /// Like [`LinearAlgebraOperations::cofactor_matrix`], but returns a pending value that is computed when observed.

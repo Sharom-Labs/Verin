@@ -102,10 +102,9 @@ fn irreducible_cubic_eigenspaces_satisfy_the_eigenvalue_equation() {
             assert_eq!(basis.len(), 1);
             let vector = basis[0];
             let lhs = product(ctx, a, vector)?;
-            for row in 0..3 {
-                let row = Integer::from_i64(row);
-                let left = ctx.entry(lhs, &row, &Integer::ZERO, EntryOptions::default())?;
-                let right = ctx.entry(vector, &row, &Integer::ZERO, EntryOptions::default())?;
+            let left = ctx.vector_components(lhs, Default::default())?;
+            let right = ctx.vector_components(vector, Default::default())?;
+            for (left, right) in left.into_iter().zip(right) {
                 let residue = ctx.add(
                     left,
                     ctx.multiply(

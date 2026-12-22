@@ -14,9 +14,10 @@ const EIGENSPACE_CASES: &str = "eigenspace_cases";
 const ROW_CASES: &str = "row_reduction_cases";
 const ROW: &str = "row_reduction";
 
-static ROWS: [N; 37] = [
+static ROWS: [N; 39] = [
     N::head("cholesky_decomposition_cases", 1),
     N::head("cholesky_decomposition_deferred", 1),
+    N::head(super::spaces::COLUMN, 2),
     N::head("eigen_decomposition_cases", 1),
     N::head("eigen_decomposition_deferred", 1),
     N::head(EIGENSPACE_CASES, 1),
@@ -44,6 +45,7 @@ static ROWS: [N; 37] = [
     N::operation("row_reduction.matrix", reduced_matrix, 1),
     N::operation("row_reduction.pivot_columns", reduced_pivots, 1),
     N::head(ROW_CASES, 1),
+    N::head(super::spaces::ROW, 2),
     N::head("schur_decomposition_cases", 1),
     N::head("schur_decomposition_deferred", 1),
     N::head("smith_decomposition_cases", 1),
@@ -112,6 +114,8 @@ fn observe(
     };
     let compute = match ctx.registry().operation_name(operation) {
         "null_space" => super::reduction::null_space_cases,
+        "row_space" => super::spaces::row_cases,
+        "column_space" => super::spaces::column_cases,
         "row_reduce" => super::reduction::row_reduction_cases,
         "eigenvectors" => super::spectral::parameters::cases,
         "decomposition" if wrapped.is_some() => super::decomposition::symbolic::cases,
@@ -430,14 +434,21 @@ pub(crate) fn single(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Vec<Expr>), Error>
     Ok((body, guards))
 }
 
-/// Null-space fields; `None` lets the same observation handle eigenspaces.
-pub(crate) fn subspace_fields(
+/// The basis, source matrix, kind and guards for non-spectral subspaces.
+pub(super) fn subspace_fields(
     ctx: &Ctx<'_>,
     e: Expr,
-) -> Result<Option<(Expr, Expr, Vec<Expr>)>, Error> {
+) -> Result<Option<super::spaces::Fields>, Error> {
     let (body, guards) = single(ctx, e)?;
-    Ok(match args_of(ctx, SUBSPACE, body)? {
-        Some([basis, matrix]) => Some((*basis, *matrix, guards)),
-        _ => None,
-    })
+    for head in [SUBSPACE, super::spaces::ROW, super::spaces::COLUMN] {
+        if let Some([basis, source]) = args_of(ctx, head, body)? {
+            return Ok(Some(super::spaces::Fields {
+                basis: *basis,
+                source: *source,
+                head,
+                guards,
+            }));
+        }
+    }
+    Ok(None)
 }

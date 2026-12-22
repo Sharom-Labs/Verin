@@ -53,7 +53,7 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
         ("arcosh", _) => E("2"),
         ("phase", _) => E("I"),
         ("unit_vectors" | "euclidean_space", "dimension") => E("3"),
-        ("contains", "vector") => E("matrix((1,),(0,))"),
+        ("contains", "vector") => E("Vector(0)"),
         ("matrix_add" | "matrix_multiply", "other") => MATRIX,
         ("linear_solve" | "decomposition.solve", "right_side") => E("matrix((4,), (9,))"),
         ("complex_interval", _) => INTERVAL,

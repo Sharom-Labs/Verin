@@ -29,6 +29,7 @@ const RECEIVERS: &[&str] = &[
     "SeriesExpansion",
     "Matrix",
     "MathSequence",
+    "Subspace",
     "Eigenspace",
     "EigenDecomposition",
     "JordanDecomposition",

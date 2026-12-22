@@ -11,6 +11,8 @@ import verin as v
     ("Expression", "zero_matrix", "call"),
     ("Expression", "shape", "call"),
     ("Expression", "entry", "call"),
+    ("Expression", "row", "call"),
+    ("Expression", "column", "call"),
     ("Expression", "transpose", "call"),
     ("Expression", "matrix_add", "call"),
     ("Expression", "matrix_multiply", "call"),
@@ -27,8 +29,8 @@ import verin as v
     ("Expression", "characteristic_polynomial", "lazy"),
     ("Expression", "matrix_power", "lazy"),
     ("Expression", "echelon_form", "lazy"),
-    ("Expression", "row_space", "call"),
-    ("Expression", "column_space", "call"),
+    ("Expression", "row_space", "lazy"),
+    ("Expression", "column_space", "lazy"),
     ("Expression", "cofactor", "call"),
     ("Expression", "cofactor_matrix", "lazy"),
     ("Expression", "adjugate", "lazy"),
@@ -39,11 +41,11 @@ import verin as v
     ("Matrix", "decomposition", "call"),
     ("MathSequence", "minimum", "call"),
     ("MathSequence", "maximum", "call"),
-    ("Eigenspace", "contains", "call"),
+    ("Subspace", "contains", "call"),
     ("Eigenspace", "eigenvalue", "property"),
     ("Eigenspace", "algebraic_multiplicity", "property"),
-    ("Eigenspace", "basis", "property"),
-    ("Eigenspace", "dimension", "property"),
+    ("Subspace", "basis", "property"),
+    ("Subspace", "dimension", "property"),
     ("EigenDecomposition", "eigenvector_matrix", "property"),
     ("EigenDecomposition", "diagonal_matrix", "property"),
     ("Frame", "world", "value"),
@@ -121,6 +123,14 @@ def test_call_shape():
 
 def test_call_entry():
     v.Expression.parse("matrix((2,0),(0,3))").entry(1, 1)
+
+
+def test_call_row():
+    v.Expression.parse("matrix((2,0),(0,3))").row(1)
+
+
+def test_call_column():
+    v.Expression.parse("matrix((2,0),(0,3))").column(1)
 
 
 def test_call_transpose():
@@ -236,7 +246,7 @@ def test_call_maximum():
 
 
 def test_call_contains():
-    v.Expression.parse("eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))").contains(v.Expression.parse("matrix((1,),(0,))"))
+    v.Expression.parse("subspace((), matrix((1,),))").contains(v.Expression.parse("Vector(0)"))
 
 
 def test_call_eigenvalue():
@@ -248,11 +258,11 @@ def test_call_algebraic_multiplicity():
 
 
 def test_call_basis():
-    v.Expression.parse("eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))").basis
+    v.Expression.parse("subspace((), matrix((1,),))").basis
 
 
 def test_call_dimension():
-    v.Expression.parse("eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))").dimension
+    v.Expression.parse("subspace((), matrix((1,),))").dimension
 
 
 def test_call_eigenvector_matrix():

@@ -72,6 +72,32 @@ fn entry_reaches_the_public_rust_api() {
 
 #[test]
 #[rustfmt::skip]
+fn row_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.row(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            &Integer::from_i64(1),
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn column_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.column(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            &Integer::from_i64(1),
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn transpose_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.transpose(
@@ -450,8 +476,8 @@ fn maximum_reaches_the_public_rust_api() {
 fn contains_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.contains(
-            ctx.parse("eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))", Default::default())?,
-            ctx.parse("matrix((1,),(0,))", Default::default())?,
+            ctx.parse("subspace((), matrix((1,),))", Default::default())?,
+            ctx.parse("Vector(0)", Default::default())?,
             Default::default(),
         )?;
         Ok(())
@@ -513,7 +539,7 @@ fn algebraic_multiplicity_reaches_the_public_rust_api() {
 fn basis_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.basis(
-            ctx.parse("eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))", Default::default())?,
+            ctx.parse("subspace((), matrix((1,),))", Default::default())?,
             Default::default(),
         )?;
         Ok(())
@@ -525,7 +551,7 @@ fn basis_reaches_the_public_rust_api() {
 fn dimension_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.dimension(
-            ctx.parse("eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))", Default::default())?,
+            ctx.parse("subspace((), matrix((1,),))", Default::default())?,
             Default::default(),
         )?;
         Ok(())

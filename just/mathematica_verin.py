@@ -23,7 +23,7 @@ NAMES = {
     "gamma": "Gamma", "factorial": "Factorial", "error_function": "Erf",
     "bessel_j": "BesselJ", "haversine": "Haversine", "versine": "verinVersine",
     "Rational": "Rational", "Matrix": "Identity", "matrix": "List", "Tuple": "List", "FiniteSet": "List",
-    "root_of": "verinRootOf", "Piecewise": "verinPiecewise", "Integer": "Identity",
+    "root_of": "verinRootOf", "Piecewise": "verinPiecewise", "Integer": "Identity", "Vector": "List",
 }
 CONSTANTS = {"pi": "Pi", "E": "E", "I": "I", "oo": "Infinity", "infinity": "Infinity", "nan": "Indeterminate"}
 TOKEN = re.compile(r"\s*(?:(\d+)|([A-Za-z_][A-Za-z_0-9]*)|(\*\*)|(\.)|(.))")

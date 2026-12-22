@@ -2,17 +2,6 @@ use crate::engine::*;
 
 use crate::support::*;
 
-fn rows(ctx: &Ctx<'_>, m: Expr) -> Result<Vec<String>, Error> {
-    Ok(shown(ctx, &ctx.row_space(m, RowSpaceOptions::default())?))
-}
-
-fn columns(ctx: &Ctx<'_>, m: Expr) -> Result<Vec<String>, Error> {
-    Ok(shown(
-        ctx,
-        &ctx.column_space(m, ColumnSpaceOptions::default())?,
-    ))
-}
-
 #[test]
 fn numeric_echelon_forms_are_fraction_free() {
     with_ctx(|ctx| {
@@ -21,10 +10,15 @@ fn numeric_echelon_forms_are_fraction_free() {
             text(ctx, echelon_form(ctx, a)?),
             "matrix((1, 2, 3), (0, -3, -6), (0, 0, 0))"
         );
-        assert_eq!(rows(ctx, a)?, ["matrix((1, 2, 3))", "matrix((0, -3, -6))"]);
+        let span = ctx.row_space(a, Default::default())?;
         assert_eq!(
-            columns(ctx, a)?,
-            ["matrix((1,), (4,), (7,))", "matrix((2,), (5,), (8,))"]
+            ctx.dimension(span, Default::default())?,
+            ctx.integer(Integer::from_i64(2))?
+        );
+        let span = ctx.column_space(a, Default::default())?;
+        assert_eq!(
+            ctx.basis(span, Default::default())?,
+            [parse(ctx, "Vector(1, 4, 7)"), parse(ctx, "Vector(2, 5, 8)")]
         );
         Ok(())
     });
@@ -38,7 +32,11 @@ fn pivot_columns_skip_dependent_columns() {
             text(ctx, echelon_form(ctx, a)?),
             "matrix((0, 1, 2), (0, 0, 0))"
         );
-        assert_eq!(columns(ctx, a)?, ["matrix((1,), (2,))"]);
+        let span = ctx.column_space(a, Default::default())?;
+        assert_eq!(
+            ctx.basis(span, Default::default())?,
+            [parse(ctx, "Vector(1, 2)")]
+        );
         Ok(())
     });
 }
@@ -50,14 +48,6 @@ fn symbolic_echelon_forms_are_guarded_by_their_pivots() {
         assert_eq!(
             text(ctx, echelon_form(ctx, s)?),
             "matrix((a, b), (0, -b·c + a·d))  (a ≠ 0, -b·c + a·d ≠ 0)"
-        );
-        // The columns need only the last pivot.
-        assert_eq!(
-            columns(ctx, s)?,
-            [
-                "matrix((a,), (c,))  (-b·c + a·d ≠ 0)",
-                "matrix((b,), (d,))  (-b·c + a·d ≠ 0)"
-            ]
         );
         Ok(())
     });

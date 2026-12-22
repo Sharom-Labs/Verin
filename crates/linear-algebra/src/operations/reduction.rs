@@ -50,7 +50,7 @@ impl Reduced {
         }
     }
 
-    /// The null space basis, each vector an `n × 1` matrix.
+    /// The null space basis, represented by standard-frame vectors.
     pub(crate) fn null_space(&self, ctx: &Ctx<'_>) -> Result<Vec<Expr>, Error> {
         let mut basis = Vec::new();
         match self {
@@ -60,7 +60,7 @@ impl Reduced {
                     for value in &vector {
                         entries.push(rational_expression(ctx, value)?);
                     }
-                    basis.push(build(ctx, entries.len(), 1, &entries)?);
+                    basis.push(crate::geometry::vector(ctx, &entries)?);
                 }
             }
             Reduced::Symbolic(reduction) => {
@@ -74,7 +74,7 @@ impl Reduced {
                     for (row, &pivot) in reduction.pivots.iter().enumerate() {
                         entries[pivot] = negate(ctx, reduction.at(row, free))?;
                     }
-                    basis.push(build(ctx, columns, 1, &entries)?);
+                    basis.push(crate::geometry::vector(ctx, &entries)?);
                 }
             }
         }
@@ -316,11 +316,17 @@ pub(crate) fn null_space_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result
     if let Some(Value::List(vectors)) =
         crate::matrix::strict::dispatch(ctx, "null_space", arguments)?
     {
+        let (_, mut guards) = crate::matrix::split_guards(ctx, ctx.force(matrix)?)?;
         let vectors = vectors
             .iter()
-            .map(|v| expression("null_space", std::slice::from_ref(v), 0))
-            .collect::<Result<Vec<_>, _>>()?;
-        return Ok(Value::Expr(subspace(ctx, matrix, &vectors, &[])?));
+            .map(|v| {
+                let e = expression("null_space", std::slice::from_ref(v), 0)?;
+                let (body, entry_guards) = crate::matrix::split_guards(ctx, e)?;
+                guards.extend(entry_guards);
+                Ok(body)
+            })
+            .collect::<Result<Vec<_>, Error>>()?;
+        return Ok(Value::Expr(subspace(ctx, matrix, &vectors, &guards)?));
     }
     let (dense, guards) = matrix_argument(ctx, "null_space", arguments, 0)?;
     let reduced = if let Some(a) = rational_matrix(ctx, &dense)? {
