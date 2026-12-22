@@ -108,10 +108,10 @@ pub(crate) fn root_preflight(
     {
         return Ok(Some(rewrite));
     }
-    if size >= 128 {
-        if let Some(result) = circular(tools, node, divides(ctx, node, &mut 0)?)? {
-            return Ok(Some(result));
-        }
+    if size >= 128
+        && let Some(result) = circular(tools, node, divides(ctx, node, &mut 0)?)?
+    {
+        return Ok(Some(result));
     }
     let Some([first, rest @ ..]) = arguments_of(ctx, node, B::Add.id())? else {
         return Ok(None);
