@@ -1,4 +1,19 @@
-## Next hand-in — Bessel and Airy family
+## Next hand-in — elliptic and Jacobi family
+
+- Branch: `lane-b-elliptic-coverage`
+- Code commit: `ddcfb20e` (includes `main` at `1003ce5f`)
+- Scope: certified complete AGM and real amplitude periods, principal
+  complete third-kind value at zero parameter, Jacobi and elliptic
+  origin jets, and left-hand complete jets at parameter one. No new
+  public names or catalogue rows.
+- Verification: the full Python suite passed (2,135 passed, one skipped).
+  All 38 elliptic/Jacobi cases were below 1 ms on the family repeat
+  (slowest 0.444 ms; 5 s cap); the broader first run had one elliptic
+  case above 1 ms. Scoped Rust and C, all-target warnings-denied Clippy
+  for the changed crates, and `cargo fmt --all --check` passed.
+- Remaining: see the elliptic/Jacobi coverage follow-up below.
+
+## Previous hand-in — Bessel and Airy family
 
 - Branch: `lane-b-bessel-airy-coverage`
 - Code commit: `391e92f9` (includes `main` at `cb8a86f4`)
@@ -190,3 +205,19 @@ The K tail uses the integrated Taylor remainder with a certified
 sector-dependent bound, not a convergent-asymptotic-series assumption.
 The Y/K logarithmic jets use the integer-order expansions (DLMF 10.8.1
 and 10.31.1), retaining the logarithm in the remainder when needed.
+
+### Elliptic and Jacobi follow-up
+
+| Heads | Added after baseline | Still uncovered |
+|---|---|---|
+| `elliptic_integral_first_kind`, `elliptic_integral_second_kind` | Certified AGM on real m<1 with bounded tail; oriented, noncentral real amplitudes on the no-cut domain; local origin moments; left-hand Frobenius and logarithmic germs at m=1 | Complex boxes outside the central convergence disks, incomplete parameter partials, regular nonzero finite-point series and explicit finite limits |
+| `elliptic_integral_third_kind` | Real periods on the no-cut domain; exact-parameter m=0 principal-root enclosure (including complex n off the characteristic cut); origin amplitude series | Other off-cut complex boxes outside the central disks, characteristic and parameter partials, and singularity series or limits |
+| `jacobi_sn`, `jacobi_cn`, `jacobi_dn`, `jacobi_amplitude` | Common origin series from the coupled differential equations at supported rational parameters | Numeric complex continuation and real parameters outside 0≤m≤1 are excluded by the current design; varying parameter, nonzero centers, finite and asymptotic limits remain uncovered |
+
+The AGM tail is bounded using contraction of the arithmetic/geometric mean
+interval; real amplitude continuation uses the integral period and a local
+kernel away from the turning-point singularity. The stored references include
+noncentral first-, second-, and third-kind values and the complex
+zero-parameter third-kind root. Legendre's relation cross-checks the complete
+real enclosures. A noncentral zero of sin is not treated as zero amplitude
+in a local series. No new public names.
