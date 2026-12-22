@@ -74,6 +74,25 @@ reach the requested accuracy within its limits, numeric evaluation reports
 `PrecisionNotReached`. The Lean rules formalize the primitive normalization and
 chain rules. Integrators do not yet produce these functions.
 
+For large complex arguments, use the horizontal integral of the Gaussian
+after extracting $e^{-z^2}$. Repeated integration by parts against
+$e^{-2zt}$ gives the asymptotic coefficients and an integral remainder.
+If $\Re z\ge -1$, Cauchy's estimate on the unit circle about each real
+$t\ge 0$ bounds the absolute integral of the $N$th derivative, weighted
+by $|e^{-2zt}|$, by $4096N!$ (or $64N!$ when $\Re z\ge0$). After
+extracting $e^{-z^2}/(z\sqrt{\pi})$ the error is thus bounded by
+$4096N!/(2|z|)^{N-1}$. The evaluator uses only truncations with an
+adequate proved remainder, including near the imaginary axis. It uses
+reflection and the rotation $\operatorname{erf}(iz)=i\operatorname{erfi}(z)$
+to cover the other directions. Precision and ambiguous input boxes can
+still exhaust the available methods.
+
+A finite Taylor germ integrates the Gaussian chain rule term by term
+with its value at the center as the constant. On the real rays, erf tends
+to $\pm1$, erfc tends to $0$ at $+\infty$ and $2$ at $-\infty$, and
+erfi tends to $\pm\infty$. Oddness, complementary reflection, and the
+imaginary-argument connections apply exactly to finite complex scalars.
+
 ## Exponential and logarithmic integrals: branch contract
 
 Use the real and complex conventions of the OSR heads `ExpIntegralEi`,

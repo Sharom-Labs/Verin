@@ -16,7 +16,9 @@
 //! expansions at branch points (`arccos(1 - x)` at `0` is a Puiseux
 //! series in `√x`) come from the power rule's branch handling.
 
-use verin_kernel::{BuiltinFunction, Error, Expr, FunctionId, Integer, NodeView, Rational};
+use verin_kernel::{
+    BuiltinFunction, Error, ErrorKind, Expr, FunctionId, Integer, NodeView, Rational,
+};
 
 use super::coefficient::Coefficient;
 use super::expand::Expander;
@@ -63,6 +65,11 @@ impl Expander<'_, '_> {
                     Named::Cosh => Ok(cosine),
                     _ => self.quotient(&sine, &cosine, bound),
                 }
+            }
+            Named::ErrorFunction
+            | Named::ComplementaryErrorFunction
+            | Named::ImaginaryErrorFunction => {
+                self.error_function_series(named, arguments[0], bound)
             }
             Named::GammaFunction | Named::LogGamma | Named::Polygamma => {
                 self.complete_gamma_series(e, named, arguments, bound)
@@ -257,6 +264,57 @@ impl Expander<'_, '_> {
             return self.expand(*inner, bound).map(Some);
         }
         Ok(None)
+    }
+
+    /// Integrate the Gaussian chain rule, fixing the constant by the
+    /// named value at the expansion point. An essential singularity at
+    /// infinity is not a finite Taylor center.
+    fn error_function_series(
+        &mut self,
+        head: Named,
+        x: Expr,
+        bound: Bound,
+    ) -> Result<Series, Error> {
+        let ctx = self.ctx;
+        let u = self.expand(x, bound.plus_integer(1))?;
+        let u0 = self.constant_part(&u, head.name())?;
+        let at = self.arithmetic.to_expr(&u0)?;
+        let constant = self.arithmetic.read(head.call(ctx, &[at])?)?;
+        let derivative = recurrences::derivative(&self.arithmetic, &u)?;
+        if derivative.is_zero_exactly() {
+            return Ok(Series::constant(constant).truncated_to(bound));
+        }
+        let a = &self.arithmetic;
+        let square = Series::multiply(a, &u, &u)?;
+        let exponent = if head == Named::ImaginaryErrorFunction {
+            square
+        } else {
+            square.negate(a)?
+        };
+        let gaussian = self.exponential(exponent, bound.plus_integer(-1))?;
+        let integrand = Series::multiply(&self.arithmetic, &gaussian, &derivative)?;
+        let pi_id = ctx
+            .registry()
+            .function("pi")
+            .ok_or_else(|| Error::new(ErrorKind::Internal, "pi is not registered"))?;
+        let pi = ctx.construct(pi_id, &[])?;
+        let root_pi_inverse = ctx.power(pi, ctx.rational(Rational::from_i128_ratio(-1, 2)?)?)?;
+        let scalar = if head == Named::ComplementaryErrorFunction {
+            -2
+        } else {
+            2
+        };
+        let scale = ctx.multiply(ctx.integer(Integer::from_i64(scalar))?, root_pi_inverse)?;
+        let integrand = integrand.scale(&self.arithmetic, &self.arithmetic.read(scale)?)?;
+        let result = recurrences::integral(&self.arithmetic, &integrand, constant, || {
+            Ok(Coefficient::atom(self.place.log_basis(ctx)?))
+        })?;
+        self.cite(match head {
+            Named::ErrorFunction => "Verin.Rules.derivativeErrorFunction",
+            Named::ComplementaryErrorFunction => "Verin.Rules.derivativeComplementaryErrorFunction",
+            _ => "Verin.Rules.derivativeImaginaryErrorFunction",
+        });
+        Ok(result.truncated_to(bound))
     }
 
     /// `f(u) = f(u₀) + ∫ f′(u)·u′ dt` for the inverse functions.

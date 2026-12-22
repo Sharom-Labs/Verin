@@ -105,3 +105,16 @@ passed, 1 skipped); all 63 gamma-family Python cases ran in under 1 ms
 apiece with the timing run capped at 5 s. Scoped Rust and C tests,
 warnings-denied Clippy, and both gamma rule modules in Lean also passed.
 This checkpoint does not close the gaps in the last column.
+
+### Error-function family follow-up
+
+| Heads | Added after baseline | Remaining boundary |
+|---|---|---|
+| `error_function`, `complementary_error_function`, `imaginary_error_function` | Certified large arguments along horizontal and nearly vertical rays; reflection and imaginary-argument connections; finite Taylor jets including at zero; signed limits on both real rays | Entire at all finite points, so no finite pole or branch series. Direction-dependent behavior at infinity is not a global complex limit. Very high work requests and boxes too wide for either enclosure method still decline. |
+
+The extreme-value regressions use 130-bit dyadic references computed
+independently at 100 decimal digits. This keeps the input reference exact
+without making the tests spend time materializing very large powers of ten.
+The whole Python suite passed (1,990 passed, 1 skipped). The special-function
+file passed its capped timing run with no case reaching 1 ms. The Lean
+normalizations, rotations and limits passed warnings-denied checking.

@@ -1,13 +1,110 @@
 //! Limits of special functions along a real tail, after resolving the
 //! tendency and real domain of the argument.
 
-use verin_kernel::{Expr, Integer, NodeView};
+use verin_kernel::{BuiltinFunction, Expr, Integer, NodeView};
 
 use super::{Answer, Outcome, Stop, attempt, gruntz::Gruntz, soften};
 use crate::derivative::{
     complete_gamma,
     named::{Named, NamedFunctions},
 };
+
+/// Finite or infinite real limits of the three entire Gaussian functions.
+pub(super) fn error_function_tail(
+    method: &mut Gruntz<'_, '_>,
+    e: Expr,
+) -> Result<Option<Outcome>, Stop> {
+    error_function_tail_inner(method, e, 2)
+}
+
+fn error_function_tail_inner(
+    method: &mut Gruntz<'_, '_>,
+    e: Expr,
+    depth: u8,
+) -> Result<Option<Outcome>, Stop> {
+    let ctx = method.ctx;
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(e)?
+    else {
+        return Ok(None);
+    };
+    // Negative arguments normalize to -f(x) or 2-f(x). Handle the two
+    // affine wrappers without accepting any unrelated varying term.
+    if depth > 0
+        && let &[a, b] = arguments
+    {
+        let integer = |e| match ctx.view(e) {
+            Ok(NodeView::Integer(n)) => n.to_i64(),
+            _ => None,
+        };
+        let (coefficient, term) = if let Some(n) = integer(a) {
+            (n, b)
+        } else if let Some(n) = integer(b) {
+            (n, a)
+        } else {
+            (0, e)
+        };
+        if (function == BuiltinFunction::Multiply.id() && coefficient == -1)
+            || (function == BuiltinFunction::Add.id() && coefficient == 2)
+        {
+            let neg = coefficient == -1;
+            if let Some(result) = error_function_tail_inner(method, term, depth - 1)? {
+                return Ok(Some(match (neg, result) {
+                    (true, Outcome::Value(value)) => {
+                        Outcome::Value(ctx.multiply(ctx.integer(Integer::from_i64(-1))?, value)?)
+                    }
+                    (false, Outcome::Value(value)) => {
+                        Outcome::Value(ctx.add(ctx.integer(Integer::from_i64(2))?, value)?)
+                    }
+                    (true, Outcome::PositiveInfinity) => Outcome::NegativeInfinity,
+                    (true, Outcome::NegativeInfinity) => Outcome::PositiveInfinity,
+                    (_, infinity) => infinity,
+                }));
+            }
+        }
+    }
+    let &[x] = arguments else { return Ok(None) };
+    let Some(
+        head @ (Named::ErrorFunction
+        | Named::ComplementaryErrorFunction
+        | Named::ImaginaryErrorFunction),
+    ) = NamedFunctions::default().of(ctx, function)
+    else {
+        return Ok(None);
+    };
+    if !super::outcome::is_real(ctx, x)? {
+        return Ok(None);
+    }
+    let up = match soften(method.limit(x))? {
+        Some(Outcome::PositiveInfinity) => true,
+        Some(Outcome::NegativeInfinity) => false,
+        _ => return Ok(None),
+    };
+    let exact = |n| ctx.integer(Integer::from_i64(n)).map(Outcome::Value);
+    let (answer, theorem) = match (head, up) {
+        (Named::ErrorFunction, true) => (exact(1)?, "Verin.Rules.errorFunctionAtTop"),
+        (Named::ErrorFunction, false) => (exact(-1)?, "Verin.Rules.errorFunctionAtBot"),
+        (Named::ComplementaryErrorFunction, true) => {
+            (exact(0)?, "Verin.Rules.complementaryErrorFunctionAtTop")
+        }
+        (Named::ComplementaryErrorFunction, false) => {
+            (exact(2)?, "Verin.Rules.complementaryErrorFunctionAtBot")
+        }
+        (Named::ImaginaryErrorFunction, true) => (
+            Outcome::PositiveInfinity,
+            "Verin.Rules.imaginaryErrorFunctionAtTop",
+        ),
+        (Named::ImaginaryErrorFunction, false) => (
+            Outcome::NegativeInfinity,
+            "Verin.Rules.imaginaryErrorFunctionAtBot",
+        ),
+        _ => unreachable!(),
+    };
+    method.cite(theorem);
+    Ok(Some(answer))
+}
 
 pub(super) fn at_top(method: &mut Gruntz<'_, '_>, e: Expr) -> Result<Option<Answer>, Stop> {
     let ctx = method.ctx;
