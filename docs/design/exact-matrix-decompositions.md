@@ -6,6 +6,26 @@ result; unpacking follows the order of the factors described below.
 recomputing the decomposition. It uses the matrix solver's conventions for
 inconsistent systems and families of solutions.
 
+## Parameters and conditions
+
+When the rank depends on a parameter, `A.rank()` returns a scalar
+`Piecewise`. `A.null_space()`, `A.row_reduce()`, and the supported symbolic
+factorizations retain guarded alternatives. For example, with
+`A = Matrix([[x, 0]])`, `A.null_space().when(x.equal_to(0)).basis` has two
+vectors, and `A.null_space().generic` has one vector and condition `x ≠ 0`.
+Use `.cases` to enumerate the alternatives. A plain factor or basis accessor
+raises a shape error if the alternatives are not resolved. A known nonzero
+pivot takes priority over a split in row reduction.
+
+Rank, LU, LDL, Cholesky, QR, and Hessenberg have symbolic elimination paths.
+Cholesky retains positive definiteness as a requirement, not an extra
+factorization. Symbolic orthogonal factorizations use the adjoint; their
+normalization leaves exact square roots outside the elimination. Some other
+kinds require an exact rational representation and cannot currently publish
+symbolic cases. Symbolic eigenspaces are available for triangular and
+quadratic-characteristic matrices: eigenvalue collisions and changes in the
+dimension of an eigenspace are tested separately.
+
 ## LU
 
 `P, L, U = A.decomposition("lu")` gives `A = P·L·U`. `P` is a row

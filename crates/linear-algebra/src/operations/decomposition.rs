@@ -113,7 +113,11 @@ fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         }
         let real = kind == "schur" && spectral::real_domain(ctx, over)?;
         let Some(a) = rational_matrix(ctx, &dense)? else {
-            return unevaluated(ctx, args);
+            return if kind == "hessenberg" {
+                defer_cases(ctx, args, "hessenberg_decomposition_deferred")
+            } else {
+                unevaluated(ctx, args)
+            };
         };
         let result = match kind.as_str() {
             "hessenberg" => hessenberg(ctx, &a, &guards),
@@ -143,6 +147,7 @@ fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         {
             let supported = match *name {
                 "rank" => pivoting.is_none(),
+                "qr" => matches!(pivoting, None | Some("none" | "column")),
                 "lu" => matches!(pivoting, None | Some("none" | "partial" | "full" | "rook")),
                 _ => matches!(pivoting, None | Some("none" | "full")),
             };
@@ -155,8 +160,7 @@ fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
             if matches!(*name, "ldl" | "cholesky") && !dense.is_square() {
                 return Err(not_square(name, &dense));
             }
-            let pending = super::parameter_cases::defer(ctx, "decomposition", args)?;
-            return super::parameter_cases::construct(ctx, deferred, &[pending]).map(Value::Expr);
+            return defer_cases(ctx, args, deferred);
         }
         return unevaluated(ctx, args);
     };
@@ -427,21 +431,21 @@ fn solve(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
                 _ => x,
             }
         }
-        (LDL, &[l, d]) => solve(transpose(l)?, solve(d, solve(l, *b)?)?)?,
+        (LDL, &[l, d]) => solve(adjoint(ctx, l)?, solve(d, solve(l, *b)?)?)?,
         (PLDL, &[p, l, d]) => {
             let y = multiply(transpose(p)?, *b)?;
-            multiply(p, solve(transpose(l)?, solve(d, solve(l, y)?)?)?)?
+            multiply(p, solve(adjoint(ctx, l)?, solve(d, solve(l, y)?)?)?)?
         }
         (RANK | QR, &[q, r]) => solve(r, solve(q, *b)?)?,
         (QRP, &[q, r, p]) => multiply(p, solve(r, solve(q, *b)?)?)?,
-        (CHOLESKY, &[l]) => solve(transpose(l)?, solve(l, *b)?)?,
+        (CHOLESKY, &[l]) => solve(adjoint(ctx, l)?, solve(l, *b)?)?,
         (PCHOLESKY, &[p, l]) => {
             let y = multiply(transpose(p)?, *b)?;
-            multiply(p, solve(transpose(l)?, solve(l, y)?)?)?
+            multiply(p, solve(adjoint(ctx, l)?, solve(l, y)?)?)?
         }
         (SMITH, &[u, s, v]) => multiply(v, solve(s, multiply(u, *b)?)?)?,
         (HERMITE, &[u, h]) => solve(h, multiply(u, *b)?)?,
-        (HESSENBERG, &[q, h]) => multiply(q, solve(h, multiply(transpose(q)?, *b)?)?)?,
+        (HESSENBERG, &[q, h]) => multiply(q, solve(h, multiply(adjoint(ctx, q)?, *b)?)?)?,
         (SCHUR, &[q, t]) => multiply(q, solve(t, multiply(adjoint(ctx, q)?, *b)?)?)?,
         (SVD, &[u, s, v]) => solve(multiply(multiply(u, s)?, transpose(v)?)?, *b)?,
         (POLAR, &[u, p]) => solve(multiply(u, p)?, *b)?,
@@ -560,6 +564,11 @@ fn publish_integer<const N: usize>(
         matrices.push(build(ctx, factor.rows, factor.columns, &entries)?);
     }
     publish_factors(ctx, head, &matrices, guards)
+}
+
+fn defer_cases(ctx: &Ctx<'_>, args: &[Value], head: &str) -> Result<Value, Error> {
+    let pending = super::parameter_cases::defer(ctx, "decomposition", args)?;
+    super::parameter_cases::construct(ctx, head, &[pending]).map(Value::Expr)
 }
 
 fn unevaluated(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {

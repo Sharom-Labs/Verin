@@ -9,7 +9,7 @@ use crate::matrix::{Dense, read_dense, with_guards};
 use crate::operations::{parameter_cases, reduction::Reduced};
 use crate::symbolic::{
     integer, is_zero,
-    reduction_cases::{boolean, conjunction, reduce_cases, under},
+    reduction_cases::{conjunction, reduce_cases, under},
     subtract,
 };
 
@@ -153,9 +153,18 @@ pub(crate) fn cases(ctx: &Ctx<'_>, args: &[Value], take: usize) -> Result<Expr, 
             pending.push((at + 1, 0, part));
             continue;
         };
+        if root == group.root {
+            part.groups[candidate].multiplicity += 1;
+            pending.push((at + 1, 0, part));
+            continue;
+        }
         let equal = ctx.construct_builtin(F::Equal, &[root, group.root])?;
         let different = ctx.construct_builtin(F::NotEqual, &[root, group.root])?;
-        let sameness = boolean(ctx, equal)?;
+        let sameness = match verin_core_functions::decide(ctx, equal)? {
+            verin_kernel::Truth::True => Some(true),
+            verin_kernel::Truth::False => Some(false),
+            _ => None,
+        };
         if sameness == Some(true) {
             part.groups[candidate].multiplicity += 1;
             pending.push((at + 1, 0, part));

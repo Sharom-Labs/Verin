@@ -109,6 +109,50 @@ def test_symbolic_lu_reconstructs_at_a_zero_or_nonzero_pivot(pivoting):
         assert product == a.substitute(numeric)
 
 
+@pytest.mark.parametrize("kind", ["qr", "hessenberg"])
+def test_symbolic_orthogonal_decomposition_selects_restarts(kind):
+    from verin import HessenbergDecomposition, QRDecomposition, Reals
+
+    x = Symbol("orthogonal_parameter_x", domain=Reals)
+    if kind == "qr":
+        a = Matrix([[x, 0], [0, 1]])
+        cls = QRDecomposition
+    else:
+        a = Matrix([[1, 0, 0], [0, 2, 0], [x, 0, 3]])
+        cls = HessenbergDecomposition
+    d = a.decomposition(kind)
+    assert isinstance(d, cls)
+    assert len(d.cases) == 2
+    assert d.generic.condition.substitute({x: 0}).always() is False
+    with pytest.raises(ShapeMismatch, match="cases"):
+        _ = d.Q
+    for value in [0, -2]:
+        location = {x: value}
+        q, form = (f.substitute(location) for f in d.when(x.equal_to(value)))
+        assert q.transpose() * q == Matrix.identity(2 if kind == "qr" else 3)
+        if kind == "qr":
+            assert q * form == a.substitute(location)
+            assert form[1, 0] == Integer(0)
+            assert form[0, 0] == Integer(abs(value))
+        else:
+            assert a.substitute(location) * q == q * form
+            assert form[2, 0] == Integer(0)
+
+
+def test_symbolic_eigenspaces_observe_the_colliding_root_case():
+    x = Symbol("eigenspace_parameter_x")
+    a = Matrix([[x, 1], [0, 0]])
+    spaces = a.eigenvectors()
+    assert len(spaces.cases) == 2
+    assert spaces.generic.condition.substitute({x: 2}).always() is True
+    with pytest.raises(ShapeMismatch, match="cases"):
+        len(spaces)
+    repeated, = spaces.when(x.equal_to(0))[:]
+    assert repeated.eigenvalue.equal_to(0).always() is True
+    assert repeated.algebraic_multiplicity.equal_to(2).always() is True
+    assert repeated.dimension.equal_to(1).always() is True
+
+
 def test_symbolic_cholesky_only_answers_where_positive_definite():
     from verin import Reals, Undefined
 

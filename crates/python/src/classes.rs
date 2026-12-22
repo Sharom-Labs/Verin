@@ -663,7 +663,7 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
             Some(
                 "rank_decomposition" | "rank_decomposition_cases" | "rank_decomposition_deferred",
             ) => Kind::RankDecomposition,
-            Some("qr_decomposition" | "qrp_decomposition") => Kind::QRDecomposition,
+            Some("qr_decomposition" | "qrp_decomposition" | "qr_decomposition_cases" | "qr_decomposition_deferred") => Kind::QRDecomposition,
             Some(
                 "cholesky_decomposition"
                 | "p_cholesky_decomposition"
@@ -672,7 +672,7 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
             ) => Kind::CholeskyDecomposition,
             Some("smith_decomposition") => Kind::SmithDecomposition,
             Some("hermite_decomposition") => Kind::HermiteDecomposition,
-            Some("hessenberg_decomposition") => Kind::HessenbergDecomposition,
+            Some("hessenberg_decomposition" | "hessenberg_decomposition_cases" | "hessenberg_decomposition_deferred") => Kind::HessenbergDecomposition,
             Some("schur_decomposition") => Kind::SchurDecomposition,
             Some("polar_decomposition" | "left_polar_decomposition") => Kind::PolarDecomposition,
             Some("svd_decomposition") => Kind::SVDDecomposition,

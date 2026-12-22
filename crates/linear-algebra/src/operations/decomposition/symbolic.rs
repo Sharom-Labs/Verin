@@ -2,6 +2,8 @@
 //! records a comparison, then replays only the selected path. Domain
 //! requirements (for example a positive Cholesky pivot) are not alternatives.
 
+mod orthogonal;
+
 use verin_kernel::{BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, Value};
 
 use super::{CHOLESKY, LDL, LU, PCHOLESKY, PLDL, PLUQ, publish_factors};
@@ -22,11 +24,17 @@ pub(crate) const KINDS: &[(&str, &str, &str)] = &[
         "cholesky_decomposition_deferred",
     ),
     (
+        "hessenberg",
+        "hessenberg_decomposition_cases",
+        "hessenberg_decomposition_deferred",
+    ),
+    (
         "ldl",
         "ldl_decomposition_cases",
         "ldl_decomposition_deferred",
     ),
     ("lu", "lu_decomposition_cases", "lu_decomposition_deferred"),
+    ("qr", "qr_decomposition_cases", "qr_decomposition_deferred"),
     (
         "rank",
         "rank_decomposition_cases",
@@ -448,7 +456,7 @@ pub(crate) fn cases(
     args: &[Value],
     take: usize,
 ) -> std::result::Result<Expr, Error> {
-    let [_, Value::Text(kind), _, pivoting, ..] = args else {
+    let [_, Value::Text(kind), _, pivoting, full, _] = args else {
         return Err(invalid("kind", "expected a symbolic decomposition kind"));
     };
     if kind == "rank" {
@@ -466,10 +474,10 @@ pub(crate) fn cases(
         _ => "none",
     };
     let (dense, guards) = matrix_argument(ctx, "decomposition", args, 0)?;
-    if kind != "lu" && !dense.is_square() {
+    if matches!(kind.as_str(), "cholesky" | "ldl" | "hessenberg") && !dense.is_square() {
         return Err(not_square(kind, &dense));
     }
-    if kind != "lu" && !matches!(style, "none" | "full") {
+    if matches!(kind.as_str(), "cholesky" | "ldl") && !matches!(style, "none" | "full") {
         return Err(invalid("pivoting", "choose none or full"));
     }
     let mut pending = vec![guards];
@@ -477,15 +485,11 @@ pub(crate) fn cases(
     while let Some(guards) = pending.pop() {
         ctx.check()?;
         let mut branch = Branch::new(ctx, guards)?;
-        let result = if kind == "lu" {
-            lu(&mut branch, dense.clone(), style)
-        } else {
-            ldl(
-                &mut branch,
-                dense.clone(),
-                style == "full",
-                kind == "cholesky",
-            )
+        let result = match kind.as_str() {
+            "lu" => lu(&mut branch, dense.clone(), style),
+            "qr" => orthogonal::qr(&mut branch, &dense, matches!(full, Value::Bool(true)), style == "column"),
+            "hessenberg" => orthogonal::hessenberg(&mut branch, &dense),
+            _ => ldl(&mut branch, dense.clone(), style == "full", kind == "cholesky"),
         };
         match result {
             Ok(answer) => {
