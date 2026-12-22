@@ -45,7 +45,7 @@ pub(crate) fn generalized_exponential_integral(
     binary(ctx, args, generalized)
 }
 
-fn binary(
+pub(super) fn binary(
     ctx: &Ctx<'_>,
     args: &[Value],
     f: fn(&Complex, &Complex, u64, &Run) -> Result<Complex, Error>,
@@ -67,7 +67,7 @@ fn binary(
     Ok(encode(&f(&x, &a, bits, ctx.run())?))
 }
 
-fn real(n: i64) -> Complex {
+pub(super) fn real(n: i64) -> Complex {
     Complex::real(exact(integer(n)))
 }
 
@@ -75,7 +75,7 @@ fn zero_box(x: &Complex) -> bool {
     is_zero(&x.real) && is_zero(&x.imaginary)
 }
 
-fn small_integer(x: &Complex) -> Option<i64> {
+pub(super) fn small_integer(x: &Complex) -> Option<i64> {
     let r = x.real.midpoint();
     if !is_real(x) || !x.real.is_exact() || r.exponent() < 0 || top(r) > MAX_RADIUS_BITS {
         return None;
@@ -85,28 +85,28 @@ fn small_integer(x: &Complex) -> Option<i64> {
         .checked_shl(r.exponent().try_into().ok()?)
 }
 
-fn negate(x: &Complex) -> Complex {
+pub(super) fn negate(x: &Complex) -> Complex {
     Complex {
         real: x.real.negate(),
         imaginary: x.imaginary.negate(),
     }
 }
 
-fn add(x: &Complex, y: &Complex, bits: u64) -> Result<Complex, Error> {
+pub(super) fn add(x: &Complex, y: &Complex, bits: u64) -> Result<Complex, Error> {
     Ok(Complex {
         real: x.real.add(&y.real, bits)?,
         imaginary: x.imaginary.add(&y.imaginary, bits)?,
     })
 }
 
-fn scaled(x: &Complex, y: &Ball, bits: u64, run: &Run) -> Result<Complex, Error> {
+pub(super) fn scaled(x: &Complex, y: &Ball, bits: u64, run: &Run) -> Result<Complex, Error> {
     Ok(Complex {
         real: x.real.multiply(y, bits, run)?,
         imaginary: x.imaginary.multiply(y, bits, run)?,
     })
 }
 
-fn quotient(x: &Complex, y: &Complex, w: u64, run: &Run) -> Result<Complex, Error> {
+pub(super) fn quotient(x: &Complex, y: &Complex, w: u64, run: &Run) -> Result<Complex, Error> {
     let divide = |a: &Ball, b: &Ball| {
         a.divide(b, w, run).map_err(|err| match err {
             ArithmeticError::DivisionByZero => ArithmeticError::NotDetermined,
@@ -132,7 +132,7 @@ fn quotient(x: &Complex, y: &Complex, w: u64, run: &Run) -> Result<Complex, Erro
     })
 }
 
-fn power(x: &Complex, y: &Complex, w: u64, run: &Run) -> Result<Complex, Error> {
+pub(super) fn power(x: &Complex, y: &Complex, w: u64, run: &Run) -> Result<Complex, Error> {
     if let Some(n) = small_integer(y) {
         let mut nabs = n.unsigned_abs();
         let mut base = x.clone();
@@ -157,7 +157,7 @@ fn power(x: &Complex, y: &Complex, w: u64, run: &Run) -> Result<Complex, Error> 
     complex::exp(&product(&log, y, w, run)?, w, run)
 }
 
-fn widened(sum: Complex, error: &Dyadic, exact_real: bool) -> Result<Complex, Error> {
+pub(super) fn widened(sum: Complex, error: &Dyadic, exact_real: bool) -> Result<Complex, Error> {
     Ok(Complex {
         real: widen(sum.real, error)?,
         imaginary: if exact_real {

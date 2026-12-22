@@ -5,9 +5,13 @@
 mod balls;
 mod chudnovsky;
 mod complex;
+mod complete_gamma;
+
 mod constants;
 mod dyadic_series;
 mod error_functions;
+mod euler_maclaurin;
+
 mod exponential;
 mod fast_atan;
 mod fast_constants;
@@ -48,6 +52,8 @@ use verin_arithmetic::{Ball, Dyadic, Integer};
 use verin_kernel::{Ctx, Error, ErrorKind, Value};
 
 use complex::Complex;
+pub(crate) use complete_gamma::{gamma_function, log_gamma, polygamma};
+
 pub(crate) use error_functions::{
     complementary_error_function, error_function, imaginary_error_function,
 };
