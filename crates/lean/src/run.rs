@@ -37,7 +37,8 @@ pub struct Checked {
     pub verdicts: Vec<Verdict>,
     /// Claims answered from the cache.
     pub cached: usize,
-    /// Lean processes started.
+    /// Lean runs: fresh Lean processes started, or 1 when the resident
+    /// checker checked any claim.
     pub lean_runs: usize,
 }
 
@@ -67,7 +68,6 @@ pub fn check_resident(
 ) -> Result<Checked, LeanError> {
     let identity = format!("{}\nchecker {}", project.identity, resident.fingerprint());
     check_pending(project, &identity, claims, cache, |pending| {
-        let imports_before = resident.imports();
         // Claims with the same imports one after another: the checker
         // imports again only when the header changes.
         let mut order: Vec<usize> = (0..pending.len()).collect();
@@ -76,7 +76,7 @@ pub fn check_resident(
         for index in order {
             results[index] = resident.check_claim(project, pending[index])?;
         }
-        Ok((results, resident.imports() - imports_before))
+        Ok((results, 1))
     })
 }
 
@@ -129,7 +129,7 @@ pub fn check_fresh(
 /// The part of every check around Lean: refusals, the cache under
 /// `identity`, and repeated claims. `lean` checks the distinct claims left
 /// and returns each verdict with whether it is final (and goes in the
-/// cache), and the Lean processes (or imports) it started.
+/// cache), and the Lean runs it made.
 fn check_pending(
     project: &LeanProject,
     identity: &str,
