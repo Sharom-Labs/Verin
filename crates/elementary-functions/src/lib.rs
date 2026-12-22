@@ -44,6 +44,8 @@ mod names;
 mod notation;
 mod parity;
 mod reciprocal;
+mod special_metadata;
+
 mod roots;
 mod special;
 mod trigonometric;
@@ -238,8 +240,6 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     let unit = builder.function(descriptor(constants::IMAGINARY_UNIT, 0, unit, None))?;
     builder.function_property(unit, key, PropertyValue::Native(enclosure::imaginary_unit))?;
     register_named(builder, key, point, total)?;
-    error_functions::register(builder)?;
-    integrals::register(builder)?;
     for (name, construct) in reciprocal::RULES {
         builder.function(descriptor(name, 1, Some(construct), None))?;
     }
