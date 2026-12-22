@@ -161,3 +161,14 @@ def test_substituting_shape_resolves_the_argument_cut():
     assert derivative.substitute({x: 1, shape: half}) == Expression.parse("-exp(-1)")
     with pytest.raises(Undefined):
         derivative.substitute({x: -1, shape: half})
+
+
+@pytest.mark.parametrize("fn", [special.gamma_upper, special.gamma_lower])
+def test_incomplete_gamma_fixed_integer_shape_is_continuous_across_the_negative_axis(fn):
+    x = Symbol("gamma_integer_continuity_x")
+    assert fn(x, s=2).limit(x, to=-2) == fn(-2, s=2)
+
+
+def test_lower_gamma_coupled_shape_and_argument_have_their_regular_limit():
+    t = Symbol("gamma_joint_continuity_t")
+    assert special.gamma_lower(1 + t, s=2 + t).limit(t, to=0) == special.gamma_lower(1, s=2)

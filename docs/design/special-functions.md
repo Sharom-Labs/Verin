@@ -242,7 +242,10 @@ and polar terms as $x$ approaches zero through positive reals; it does
 not supply a lower-gamma value at a shape pole.
 Along the positive real tail, the upper value tends to zero for any fixed
 finite shape. The lower value tends to complete gamma when the shape is
-not a pole. Other endpoints or a box whose
+not a pole. At finite points, substitution gives the limit jointly in
+shape and argument off the argument slit (and away from lower shape
+poles); a fixed positive integer shape is continuous even across the
+argument slit. Other endpoints or a box whose
 branch, shape pole, or accuracy cannot be resolved may be declined rather
 than assigned a value by totalization. The generalized exponential integral
 uses the same upper enclosure and a principal power, with the convergent
