@@ -73,6 +73,24 @@ class LinearAlgebraMethods:
         """
         return _verin.call("entry", self, row, column, budget=budget)
 
+    def row(self, index: int, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Vector | Expression:
+        """Returns the indexed row as a Vector.
+
+        Args:
+            index: The index, counted from 0.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("row", self, index, budget=budget)
+
+    def column(self, index: int, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Vector | Expression:
+        """Returns the indexed column as a Vector.
+
+        Args:
+            index: The index, counted from 0.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("column", self, index, budget=budget)
+
     def transpose(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Returns the matrix with rows and columns exchanged.
 
@@ -108,7 +126,7 @@ class LinearAlgebraMethods:
         return _verin.call("trace", self, budget=budget)
 
     @_WithLazy.unary_deferred("determinant")
-    def determinant(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
+    def det(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
         """[deferred] Deferred: computed when observed.
         Returns the determinant of a square matrix.
 
@@ -264,21 +282,43 @@ class LinearAlgebraMethods:
         """
         return _verin._defer_unary("echelon_form", self, budget=budget)
 
-    def row_space(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
-        """Returns a basis of the row space as row vectors: the nonzero rows of echelon_form.
+    @_WithLazy
+    def row_space(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Subspace | Expression:
+        """Returns the row subspace, including its basis and any parameter cases.
 
         Args:
             budget: Time and/or process memory caps for this call.
         """
         return _verin.call("row_space", self, budget=budget)
 
-    def column_space(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
-        """Returns a basis of the column space as column vectors: the matrix's columns at its pivot columns.
+    @row_space._deferred
+    def row_space(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Subspace | Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns the row subspace, including its basis and any parameter cases.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin._defer_unary("row_space", self, budget=budget)
+
+    @_WithLazy
+    def column_space(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Subspace | Expression:
+        """Returns the column subspace, including its basis and any parameter cases.
 
         Args:
             budget: Time and/or process memory caps for this call.
         """
         return _verin.call("column_space", self, budget=budget)
+
+    @column_space._deferred
+    def column_space(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Subspace | Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns the column subspace, including its basis and any parameter cases.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin._defer_unary("column_space", self, budget=budget)
 
     def cofactor(self, row: int, column: int, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Returns the cofactor of an entry of a square matrix (rows and columns count from 0).
@@ -419,19 +459,38 @@ class LinearAlgebraMathSequenceMethods:
 MATHSEQUENCE_METHODS = (LinearAlgebraMathSequenceMethods,)
 
 
+class LinearAlgebraSubspaceMethods:
+    """`Subspace` methods owned by `verin-linear-algebra`."""
+
+    __slots__ = ()
+
+    def contains(self, vector: Vector, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition | Expression:
+        """Returns the condition that the vector belongs to this subspace or eigenspace.
+
+        Args:
+            vector: A Vector with the ambient dimension (a legacy column matrix also works).
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("contains", self, vector, budget=budget)
+
+    @property
+    def basis(self) -> list[Vector] | Expression:
+        """Returns the exact basis vectors."""
+        return _verin.call("basis", self)
+
+    @property
+    def dimension(self) -> Expression:
+        """Returns the dimension of the subspace (the geometric multiplicity for an eigenvalue)."""
+        return _verin.call("dimension", self)
+
+
+SUBSPACE_METHODS = (LinearAlgebraSubspaceMethods,)
+
+
 class LinearAlgebraEigenspaceMethods:
     """`Eigenspace` methods owned by `verin-linear-algebra`."""
 
     __slots__ = ()
-
-    def contains(self, vector: Matrix, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition | Expression:
-        """Returns the condition that the vector belongs to this eigenspace.
-
-        Args:
-            vector: A column vector with the ambient dimension.
-            budget: Time and/or process memory caps for this call.
-        """
-        return _verin.call("contains", self, vector, budget=budget)
 
     @property
     def eigenvalue(self) -> Expression:
@@ -442,16 +501,6 @@ class LinearAlgebraEigenspaceMethods:
     def algebraic_multiplicity(self) -> Expression:
         """Returns the multiplicity of the eigenvalue in the characteristic polynomial."""
         return _verin.call("algebraic_multiplicity", self)
-
-    @property
-    def basis(self) -> list[Matrix] | Expression:
-        """Returns the basis vectors as exact column matrices."""
-        return _verin.call("basis", self)
-
-    @property
-    def dimension(self) -> Expression:
-        """Returns the geometric multiplicity of the eigenvalue."""
-        return _verin.call("dimension", self)
 
 
 EIGENSPACE_METHODS = (LinearAlgebraEigenspaceMethods,)
@@ -951,4 +1000,4 @@ def exp(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timede
     """
     return _verin._defer("exp", expression, budget=budget)
 
-__all__ = ["LinearAlgebraMethods", "LinearAlgebraMatrixMethods", "LinearAlgebraMathSequenceMethods", "LinearAlgebraEigenspaceMethods", "LinearAlgebraEigenDecompositionMethods", "LinearAlgebraVectorMethods", "LinearAlgebraPointMethods", "LinearAlgebraFrameMethods", "LinearAlgebraRotationMethods", "LinearAlgebraRigidTransformMethods", "exp"]
+__all__ = ["LinearAlgebraMethods", "LinearAlgebraMatrixMethods", "LinearAlgebraMathSequenceMethods", "LinearAlgebraSubspaceMethods", "LinearAlgebraEigenspaceMethods", "LinearAlgebraEigenDecompositionMethods", "LinearAlgebraVectorMethods", "LinearAlgebraPointMethods", "LinearAlgebraFrameMethods", "LinearAlgebraRotationMethods", "LinearAlgebraRigidTransformMethods", "exp"]

@@ -151,6 +151,28 @@ static void polynomial_example(verin_context* ctx) {
     verin_value_free(y_arg);
 }
 
+/* A span is an expression handle, and its basis contains Vectors. */
+static void matrix_subspace_example(verin_context* ctx) {
+    verin_expression a = parse(ctx, "matrix((1,2,3),(2,4,6))");
+    verin_expression row = VERIN_NO_EXPRESSION, column = VERIN_NO_EXPRESSION;
+    CHECK(verin_row(ctx, a, 1, NULL, &row) == VERIN_OK);
+    CHECK(row == parse(ctx, "Vector(2,4,6)"));
+    CHECK(verin_column(ctx, a, 0, NULL, &column) == VERIN_OK);
+    CHECK(column == parse(ctx, "Vector(1,2)"));
+
+    verin_expression space = VERIN_NO_EXPRESSION, dimension = VERIN_NO_EXPRESSION;
+    CHECK(verin_column_space(ctx, a, NULL, &space) == VERIN_OK);
+    CHECK(verin_dimension(ctx, space, NULL, &dimension) == VERIN_OK);
+    CHECK(dimension == parse(ctx, "1"));
+    verin_value* basis = NULL;
+    CHECK(verin_basis(ctx, space, NULL, &basis) == VERIN_OK);
+    CHECK(verin_value_list_length(basis) == 1);
+    verin_expression v = VERIN_NO_EXPRESSION;
+    CHECK(verin_value_expression(verin_value_list_item(basis, 0), &v) == VERIN_OK);
+    CHECK(v == column);
+    verin_value_free(basis);
+}
+
 static void check_operation_status(verin_context* ctx, verin_status status, const char* name) {
     if (status != VERIN_OK) {
         fprintf(stderr, "%s: %s\n", name, verin_error_message(verin_context_error(ctx), NULL));
@@ -206,6 +228,7 @@ int main(void) {
     generic_pattern_match(ctx);
     printing_example(ctx);
     polynomial_example(ctx);
+    matrix_subspace_example(ctx);
 
     /* Build x + 2 and print it. */
     verin_expression x, two, sum;

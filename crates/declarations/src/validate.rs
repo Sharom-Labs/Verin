@@ -104,6 +104,7 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
 
     match operation.style {
         CallStyle::Method
+        | CallStyle::NamedMethod { .. }
         | CallStyle::Property
         | CallStyle::Callable
         | CallStyle::Index
@@ -116,6 +117,11 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
             }
             if operation.style == CallStyle::Property && operation.parameters.len() != 1 {
                 report("a property takes only the receiver".to_owned());
+            }
+            if let CallStyle::NamedMethod { python } = operation.style
+                && (!python.is_ascii() || !is_snake_case(python) || reserved(python))
+            {
+                report("the Python method name must be a Python identifier".to_owned());
             }
             let receiver = operation.parameters.first();
             if !receiver.is_some_and(|first| first.default.is_none() && first.kind.is_expression())

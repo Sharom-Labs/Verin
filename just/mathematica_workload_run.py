@@ -435,7 +435,10 @@ def check_code(kind: str, verin_result: str | None) -> str:
         parts = [verin.to_wolfram(p) for p in to_code(result_parts(verin_result))]
     except ValueError as error:
         return f'ok = Missing["untranslated"]; detail = {_quote(str(error))};'
-    c = parts[0] if len(parts) == 1 else "{" + ", ".join(parts) + "}"
+    # Span checks consume a list of basis vectors, even when there is only
+    # one. Old results may contain row or column matrices for those vectors.
+    span = kind in ("null_space", "row_space", "column_space")
+    c = parts[0] if len(parts) == 1 and not span else "{" + ", ".join(parts) + "}"
     load = f"verinWorkloadAnswer = ToExpression[{_quote(c)}]; "
     if kind == "matrix_polynomial":
         # Det and CharacteristicPolynomial may return a rational expression
@@ -467,13 +470,12 @@ def check_code(kind: str, verin_result: str | None) -> str:
         return load + ("verinWorkloadAnswer = Flatten[{verinWorkloadAnswer}]; nb[b_] := Sort[Expand[# / CoefficientRules[#, vs, ord][[1, 2]]] & /@ b]; "
                        "ok = nb[r] === nb[verinWorkloadAnswer]; detail = ToString[{Length[r], Length[verinWorkloadAnswer]}];")
     if kind == "null_space":
-        return load + ("cv = Flatten /@ If[Length[Dimensions[verinWorkloadAnswer]] == 2, {verinWorkloadAnswer}, verinWorkloadAnswer]; "
+        return load + ("cv = Flatten /@ verinWorkloadAnswer; "
                        "ok = Length[cv] == Length[r] && MatrixRank[cv] == Length[r] && MatrixRank[Join[r, cv]] == Length[r]; "
                        "detail = ToString[{Length[r], Length[cv]}];")
     if kind in ("row_space", "column_space", "echelon_space"):
         group = "Transpose[m]" if kind == "column_space" else "m"
-        vector = ("cv = Flatten /@ If[Length[Dimensions[verinWorkloadAnswer]] == 2, "
-                  "{verinWorkloadAnswer}, verinWorkloadAnswer]; ")
+        vector = "cv = Flatten /@ verinWorkloadAnswer; "
         if kind == "echelon_space":
             vector = ("cv = verinWorkloadAnswer; "
                       "echelon[z_] := Module[{pivots}, pivots = (SelectFirst[Range[Length[#]], "

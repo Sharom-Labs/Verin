@@ -4,14 +4,14 @@
 //! | Operation | At each point |
 //! |---|---|
 //! | `echelon_form` | the result is in row echelon form and has the input's reduced row echelon form |
-//! | `row_space` | the vectors are `1 × n`, and stacked they have the input's reduced form (zero rows dropped) |
+//! | `row_space` | the vectors have length `n`, and stacked they have the input's reduced form (zero rows dropped) |
 //! | `column_space` | the vectors are the input's columns at its pivot columns there |
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, Truth, Value};
 
 use super::super::sampling::{Verdict, check_at_points};
 use super::arithmetic::{PointMatrix, row_reduce};
-use super::{holds, input_at, output_at};
+use super::{basis_vector_at, holds, input_at, output_at};
 
 macro_rules! take {
     ($value:expr) => {
@@ -54,17 +54,45 @@ pub(crate) fn check_echelon(
     super::super::finish(ctx, outcome, &roots, claim, "an echelon form")
 }
 
-fn vectors_of(output: &Value) -> Option<Vec<Expr>> {
-    let Value::List(items) = output else {
-        return None;
+fn check_space(
+    ctx: &Ctx<'_>,
+    inputs: &[Value],
+    output: &Value,
+    rows: bool,
+) -> Result<EvidenceLevel, Error> {
+    let (Some(Value::Expr(matrix)), Value::Expr(space)) = (inputs.first(), output) else {
+        return Ok(EvidenceLevel::Unsupported);
     };
-    items
-        .iter()
-        .map(|item| match item {
-            Value::Expr(e) => Some(*e),
-            _ => None,
-        })
-        .collect()
+    let (space, guards): (Expr, &[Expr]) = match ctx.view(*space)? {
+        NodeView::Guarded { value, conditions } => (value, conditions),
+        _ => (*space, &[]),
+    };
+    let head = if rows {
+        "row_subspace"
+    } else {
+        "column_subspace"
+    };
+    let NodeView::Call {
+        function,
+        arguments: [basis, _],
+    } = ctx.view(space)?
+    else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    if Some(function) != ctx.registry().function(head) {
+        return Ok(EvidenceLevel::Unsupported);
+    }
+    let NodeView::Call {
+        function,
+        arguments: vectors,
+    } = ctx.view(*basis)?
+    else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    if function != BuiltinFunction::Tuple.id() {
+        return Ok(EvidenceLevel::Unsupported);
+    }
+    check_basis_under(ctx, *matrix, vectors, rows, guards)
 }
 
 pub(crate) fn check_row_space(
@@ -72,10 +100,7 @@ pub(crate) fn check_row_space(
     inputs: &[Value],
     output: &Value,
 ) -> Result<EvidenceLevel, Error> {
-    let (Some(Value::Expr(matrix)), Some(vectors)) = (inputs.first(), vectors_of(output)) else {
-        return Ok(EvidenceLevel::Unsupported);
-    };
-    check_basis(ctx, *matrix, &vectors, true)
+    check_space(ctx, inputs, output, true)
 }
 
 pub(crate) fn check_column_space(
@@ -83,10 +108,7 @@ pub(crate) fn check_column_space(
     inputs: &[Value],
     output: &Value,
 ) -> Result<EvidenceLevel, Error> {
-    let (Some(Value::Expr(matrix)), Some(vectors)) = (inputs.first(), vectors_of(output)) else {
-        return Ok(EvidenceLevel::Unsupported);
-    };
-    check_basis(ctx, *matrix, &vectors, false)
+    check_space(ctx, inputs, output, false)
 }
 
 /// A row space basis (`rows`) or a column space basis.
@@ -96,15 +118,29 @@ pub(crate) fn check_basis(
     vectors: &[Expr],
     rows: bool,
 ) -> Result<EvidenceLevel, Error> {
+    check_basis_under(ctx, matrix, vectors, rows, &[])
+}
+
+fn check_basis_under(
+    ctx: &Ctx<'_>,
+    matrix: Expr,
+    vectors: &[Expr],
+    rows: bool,
+    guards: &[Expr],
+) -> Result<EvidenceLevel, Error> {
     let mut roots = vec![matrix];
     roots.extend_from_slice(vectors);
+    roots.extend_from_slice(guards);
     let claim = || ctx.claim_call(BuiltinFunction::Tuple, &roots);
     let outcome = check_at_points(ctx, &roots, |evaluator| {
+        if evaluator.all(guards)? != Truth::True {
+            return Ok(Verdict::Skip);
+        }
         let run = evaluator.ctx.run();
         let a = take!(input_at(evaluator, matrix));
         let mut found = Vec::with_capacity(vectors.len());
         for &vector in vectors {
-            let v = take!(output_at(evaluator, vector));
+            let v = take!(basis_vector_at(evaluator, vector, rows));
             let shape = if rows { (1, a.columns) } else { (a.rows, 1) };
             if (v.rows, v.columns) != shape {
                 return Ok(Verdict::Fails);

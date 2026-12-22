@@ -149,7 +149,6 @@ fn row_reduction_certificates_carry_an_invertible_transform() {
 fn powers_echelon_forms_and_cofactors_are_proved_exactly() {
     with_ctx(|ctx| {
         let a = integers(ctx, &[&[1, 2, 3], &[2, 4, 6], &[1, 0, 1]]);
-        let list = |vectors: Vec<Expr>| Value::List(vectors.into_iter().map(expr).collect());
         let two = Value::Integer(Integer::from_i64(2));
         let cases = [
             (
@@ -161,12 +160,12 @@ fn powers_echelon_forms_and_cofactors_are_proved_exactly() {
             (
                 "row_space",
                 vec![expr(a)],
-                list(ctx.row_space(a, RowSpaceOptions::default())?),
+                expr(ctx.row_space(a, RowSpaceOptions::default())?),
             ),
             (
                 "column_space",
                 vec![expr(a)],
-                list(ctx.column_space(a, ColumnSpaceOptions::default())?),
+                expr(ctx.column_space(a, ColumnSpaceOptions::default())?),
             ),
             (
                 "cofactor",

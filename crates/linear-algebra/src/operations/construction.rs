@@ -2,6 +2,8 @@
 
 use verin_kernel::{Ctx, Error, ErrorKind, Expr, Value};
 
+use verin_kernel::{StaticNotation as N, StaticNotations};
+
 use super::{expression, invalid, matrix_argument, size};
 use crate::matrix::{build, explicit_rows, row_entries, split_guards, with_guards};
 use crate::symbolic::integer;
@@ -130,6 +132,43 @@ pub(crate) fn entry_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
     }
     let entries = row_entries(ctx, rows[row])?.unwrap_or(&[]);
     Ok(Value::Expr(with_guards(ctx, entries[column], &guards)?))
+}
+
+static VECTOR_PROJECTIONS: [N; 2] = [
+    N::operation("column", |ctx, args| axis_vector(ctx, args, false), 0),
+    N::operation("row", |ctx, args| axis_vector(ctx, args, true), 0),
+];
+pub(crate) const NOTATIONS: StaticNotations = StaticNotations::new(&VECTOR_PROJECTIONS);
+
+fn axis_vector(ctx: &Ctx<'_>, args: &[Value], row: bool) -> Result<Value, Error> {
+    let axis = if row { "row" } else { "column" };
+    let index = size(args, 1, "index")?;
+    let matrix = expression(axis, args, 0)?;
+    let (value, guards) = split_guards(ctx, ctx.force(matrix)?)?;
+    let (_, value) = crate::matrix::strict::explicit(ctx, value)?;
+    let (rows, columns) = explicit_rows(ctx, axis, value)?;
+    let length = if row { rows.len() } else { columns };
+    if index >= length {
+        return Err(invalid(
+            "index",
+            format!(
+                "{axis} index {index} is outside this axis of length {length}; indices count from 0"
+            ),
+        ));
+    }
+    let vector = if row {
+        crate::geometry::vector(ctx, row_entries(ctx, rows[index])?.unwrap_or(&[]))?
+    } else {
+        let entries = rows
+            .iter()
+            .map(|&row| {
+                ctx.check()?;
+                Ok(row_entries(ctx, row)?.unwrap_or(&[])[index])
+            })
+            .collect::<Result<Vec<_>, Error>>()?;
+        crate::geometry::vector(ctx, &entries)?
+    };
+    Ok(Value::Expr(with_guards(ctx, vector, &guards)?))
 }
 
 pub(crate) fn transpose_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {

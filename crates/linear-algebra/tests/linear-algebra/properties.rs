@@ -237,10 +237,12 @@ fn echelon_forms_are_row_equivalent() {
                     text(ctx, row_reduce(ctx, form)?),
                     text(ctx, row_reduce(ctx, a)?)
                 );
-                let basis = ctx.row_space(a, RowSpaceOptions::default())?;
-                let columns_basis = ctx.column_space(a, ColumnSpaceOptions::default())?;
-                let rank = rank(ctx, a)? as usize;
-                assert_eq!((basis.len(), columns_basis.len()), (rank, rank));
+                let rows_space = ctx.row_space(a, Default::default())?;
+                let columns_space = ctx.column_space(a, Default::default())?;
+                let rank = ctx.integer(Integer::from_i64(rank(ctx, a)?))?;
+                for space in [rows_space, columns_space] {
+                    assert_eq!(ctx.dimension(space, Default::default())?, rank);
+                }
             }
         }
         Ok(())

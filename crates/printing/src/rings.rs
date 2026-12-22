@@ -104,7 +104,7 @@ pub(crate) fn write(
         (op @ ("trace" | "determinant" | "transpose" | "inverse"), [a]) if code => {
             write_text(ctx, *a, form, out)?;
             out.push('.');
-            out.push_str(op);
+            out.push_str(if op == "determinant" { "det" } else { op });
             out.push_str("()");
             if matches!(op, "inverse" | "determinant") {
                 out.push_str(".evaluate()")

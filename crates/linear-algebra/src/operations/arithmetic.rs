@@ -44,9 +44,13 @@ fn number(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Rational>, Error> {
     })
 }
 
-/// Whether `e` is matrix-valued, by its facts.
-fn is_matrix(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
-    Ok(ctx.facts(e)?.domain.shape.is_some())
+fn axis_count(ctx: &Ctx<'_>, e: Expr) -> Result<Option<usize>, Error> {
+    Ok(ctx
+        .facts(e)?
+        .domain
+        .shape
+        .as_ref()
+        .map(|shape| shape.0.len()))
 }
 
 pub(crate) fn matrix_multiply_operation(
@@ -62,11 +66,24 @@ pub(crate) fn matrix_multiply_operation(
     let (left_value, mut guards) = split_guards(ctx, left)?;
     let (right_value, right_guards) = split_guards(ctx, right)?;
     guards.extend(right_guards);
-    let result = match (is_matrix(ctx, left_value)?, is_matrix(ctx, right_value)?) {
-        (true, true) => product(ctx, left_value, right_value)?,
-        (true, false) => scale(ctx, left_value, right_value, false)?,
-        (false, true) => scale(ctx, right_value, left_value, true)?,
-        (false, false) => ctx.multiply(left_value, right_value)?,
+    let result = match (axis_count(ctx, left_value)?, axis_count(ctx, right_value)?) {
+        (Some(2), Some(1)) => {
+            let (components, component_guards) = crate::geometry::vector_entries(ctx, right_value)?
+                .ok_or_else(|| {
+                    super::invalid(
+                        "other",
+                        "multiply a matrix by a Vector, not a point or covector",
+                    )
+                })?;
+            guards.extend(component_guards);
+            let left = read_dense(ctx, "matrix_multiply", left_value)?;
+            let entries = product_entries(ctx, &left, &components, components.len(), 1)?;
+            crate::geometry::vector(ctx, &entries)?
+        }
+        (Some(_), Some(_)) => product(ctx, left_value, right_value)?,
+        (Some(_), None) => scale(ctx, left_value, right_value, false)?,
+        (None, Some(_)) => scale(ctx, right_value, left_value, true)?,
+        (None, None) => ctx.multiply(left_value, right_value)?,
     };
     Ok(Value::Expr(with_guards(ctx, result, &guards)?))
 }
@@ -87,32 +104,43 @@ fn scale(ctx: &Ctx<'_>, matrix: Expr, scalar: Expr, scalar_first: bool) -> Resul
 fn product(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<Expr, Error> {
     let left = read_dense(ctx, "matrix_multiply", left)?;
     let right = read_dense(ctx, "matrix_multiply", right)?;
-    if left.columns != right.rows {
+    let entries = product_entries(ctx, &left, &right.entries, right.rows, right.columns)?;
+    build(ctx, left.rows, right.columns, &entries)
+}
+
+fn product_entries(
+    ctx: &Ctx<'_>,
+    left: &crate::matrix::Dense,
+    right: &[Expr],
+    right_rows: usize,
+    right_columns: usize,
+) -> Result<Vec<Expr>, Error> {
+    if left.columns != right_rows {
         return Err(Error::new(
             ErrorKind::ShapeMismatch,
             format!(
                 "a {} × {} matrix cannot multiply a {} × {} matrix: the first's columns must match the second's rows",
-                left.rows, left.columns, right.rows, right.columns
+                left.rows, left.columns, right_rows, right_columns
             ),
         ));
     }
     // Numbers are read once; products and sums of numbers are computed
     // directly, and only terms with symbols go through construction (whose
     // canonical sum collects the numbers the same way).
-    let read = |dense: &crate::matrix::Dense| -> Result<Vec<Option<Rational>>, Error> {
-        dense.entries.iter().map(|&e| number(ctx, e)).collect()
+    let read = |entries: &[Expr]| -> Result<Vec<Option<Rational>>, Error> {
+        entries.iter().map(|&e| number(ctx, e)).collect()
     };
-    let (left_numbers, right_numbers) = (read(&left)?, read(&right)?);
-    let mut entries = Vec::with_capacity(left.rows * right.columns);
+    let (left_numbers, right_numbers) = (read(&left.entries)?, read(right)?);
+    let mut entries = Vec::with_capacity(left.rows * right_columns);
     let mut terms = Vec::with_capacity(left.columns + 1);
     let run = ctx.run();
     for row in 0..left.rows {
         ctx.check()?;
-        for column in 0..right.columns {
+        for column in 0..right_columns {
             terms.clear();
             let mut constant = Rational::ZERO;
             for k in 0..left.columns {
-                let (a, b) = (row * left.columns + k, k * right.columns + column);
+                let (a, b) = (row * left.columns + k, k * right_columns + column);
                 match (&left_numbers[a], &right_numbers[b]) {
                     (Some(x), Some(y)) => {
                         let term = x.multiply(y, run)?;
@@ -122,7 +150,7 @@ fn product(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<Expr, Error> {
                             constant.add(&term, run)?
                         };
                     }
-                    _ => terms.push(ctx.multiply(left.entries[a], right.entries[b])?),
+                    _ => terms.push(ctx.multiply(left.entries[a], right[b])?),
                 }
             }
             if terms.is_empty() || !constant.is_zero() {
@@ -131,7 +159,7 @@ fn product(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<Expr, Error> {
             entries.push(sum(ctx, &terms)?);
         }
     }
-    build(ctx, left.rows, right.columns, &entries)
+    Ok(entries)
 }
 
 pub(crate) fn trace_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
