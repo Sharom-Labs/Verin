@@ -1,0 +1,106 @@
+//! Certified principal Hurwitz zeta enclosures via Euler–Maclaurin.
+
+use verin_arithmetic::{ArithmeticError, Dyadic};
+use verin_execution::Run;
+use verin_kernel::{Ctx, Error, Value};
+
+use super::{
+    balls::{exact, scale},
+    complex::Complex,
+    euler_maclaurin::even_coefficients,
+    gamma::{add, binary, negate, power, quotient, real, scaled, widened},
+    integrals::{integer, norm, product, undefined},
+    intervals::{check, is_exactly, is_real, lower, magnitude, upper},
+    unary,
+};
+
+pub(crate) fn zeta_function(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    if args.len() == 2 {
+        unary(ctx, args, |s, bits, run| enclose(s, &real(1), bits, run))
+    } else {
+        binary(ctx, args, enclose)
+    }
+}
+
+pub(super) fn enclose(s: &Complex, a: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
+    for component in [&s.real, &s.imaginary, &a.real, &a.imaginary] {
+        check(component)?;
+    }
+    if is_real(s) && is_exactly(&s.real, 1) {
+        return Err(undefined("zeta has a simple pole at one"));
+    }
+    let sr = lower(&s.real)?;
+    if lower(&a.real)?.signum() <= 0 || sr < integer(-64) || bits > 512 {
+        return Err(ArithmeticError::NotDetermined.into());
+    }
+    let w = bits + 48;
+    let real_inputs = is_real(s) && is_real(a);
+    if is_real(s) && is_exactly(&s.real, 0) {
+        let half = Complex::real(scale(&exact(Dyadic::ONE), -1)?);
+        return add(&half, &negate(a), w);
+    }
+
+    let p = (bits.div_ceil(5) + 3) as i64 + (0..=64).find(|k| sr >= integer(-k)).unwrap() / 2;
+    let n = 2 * p + 8;
+    let terminal = add(a, &real(n), w)?;
+    let minus_s = negate(s);
+    let mut sum = real(0);
+    for k in 0..n {
+        run.check()?;
+        let base = add(a, &real(k), w)?;
+        sum = add(&sum, &power(&base, &minus_s, w, run)?, w)?;
+    }
+    let first_power = power(&terminal, &minus_s, w, run)?;
+    let integral = quotient(
+        &product(&terminal, &first_power, w, run)?,
+        &add(s, &real(-1), w)?,
+        w,
+        run,
+    )?;
+    sum = add(&sum, &integral, w)?;
+    sum = add(
+        &sum,
+        &scaled(&first_power, &scale(&exact(Dyadic::ONE), -1)?, w, run)?,
+        w,
+    )?;
+
+    let inverse = quotient(&real(1), &terminal, w, run)?;
+    let inverse_square = product(&inverse, &inverse, w, run)?;
+    let mut factor = s.clone();
+    let mut tail_power = product(&first_power, &inverse, w, run)?;
+    for (k, coefficient) in even_coefficients(p as usize, w, run)?
+        .iter()
+        .enumerate()
+        .skip(1)
+    {
+        run.check()?;
+        let term = product(&factor, &tail_power, w, run)?;
+        sum = add(&sum, &scaled(&term, coefficient, w, run)?, w)?;
+        let j = 2 * k as i64;
+        factor = product(&factor, &add(s, &real(j - 1), w)?, w, run)?;
+        if j != 2 * p {
+            factor = product(&factor, &add(s, &real(j), w)?, w, run)?;
+            tail_power = product(&tail_power, &inverse_square, w, run)?;
+        }
+    }
+
+    // R = -(s)_(2p) ∫₀^∞ B̃_(2p)(t) (a+n+t)^(-s-2p) dt / (2p)!.
+    // The normalized periodic Bernoulli function is bounded by 4/6^(2p).
+    // Use |arg(a+n+t)| < 2 and |a+n+t| >= A+t, where A > 1 is a
+    // lower bound on Re(a+n), to bound the remaining integral by
+    // exp(2 sup |Im s|) A^-q / q, where q = inf Re s + 2p - 1 > 0.
+    let q = exact(sr.add(&integer(2 * p - 1))?);
+    let base = Complex::real(exact(lower(&terminal.real)?));
+    let decay = power(&base, &Complex::real(q.negate()), w, run)?.real;
+    let phase = super::exponential::exponential(
+        &exact(magnitude(&s.imaginary)?.multiply_by_power_of_two(1)?),
+        w,
+        run,
+    )?;
+    let bound = exact(norm(&factor)?)
+        .multiply(&decay, w, run)?
+        .multiply(&phase, w, run)?
+        .divide(&q, w, run)?;
+    let bound = upper(&scale(&bound, 2 - 5 * p)?)?;
+    widened(sum, &bound, real_inputs)
+}

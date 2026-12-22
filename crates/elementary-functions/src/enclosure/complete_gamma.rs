@@ -25,10 +25,20 @@ pub(crate) fn log_gamma(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     unary(ctx, args, |z, bits, run| evaluate(z, bits, Mode::Log, run))
 }
 
+pub(crate) fn polygamma(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    super::gamma::binary(ctx, args, |x, order, bits, run| {
+        let Some(n @ 0..=64) = small_integer(order) else {
+            return Err(ArithmeticError::NotDetermined.into());
+        };
+        evaluate(x, bits, Mode::Polygamma(n), run)
+    })
+}
+
 #[derive(Clone, Copy)]
 enum Mode {
     Gamma,
     Log,
+    Polygamma(i64),
 }
 
 fn factorial(n: i64, bits: u64, run: &Run) -> Result<Ball, Error> {
@@ -67,7 +77,11 @@ fn evaluate(z: &Complex, bits: u64, mode: Mode, run: &Run) -> Result<Complex, Er
         return Err(ArithmeticError::NotDetermined.into());
     }
     let degree = (bits + 40).div_ceil(5) as i64;
-    let threshold = integer(2 * degree + 1);
+    let r = match mode {
+        Mode::Polygamma(n) => n + 1,
+        _ => 0,
+    };
+    let threshold = integer(2 * degree + r + 1);
     let w = bits + 52;
     let mut shift = 0;
     let mut x = z.clone();
@@ -79,7 +93,7 @@ fn evaluate(z: &Complex, bits: u64, mode: Mode, run: &Run) -> Result<Complex, Er
         }
         x = add(z, &real(shift), w)?;
     }
-    let sum = stirling(&x, degree, 0, w, run)?;
+    let sum = stirling(&x, degree, r, w, run)?;
     match mode {
         Mode::Gamma => {
             let mut denominator = real(1);
@@ -94,6 +108,25 @@ fn evaluate(z: &Complex, bits: u64, mode: Mode, run: &Run) -> Result<Complex, Er
             for j in 0..shift {
                 run.check()?;
                 sum = add(&sum, &negate(&slit_log(&add(z, &real(j), w)?, w, run)?), w)?;
+            }
+            Ok(sum)
+        }
+        Mode::Polygamma(n) => {
+            // Differentiate ψ(z+1) = ψ(z) + 1/z, including along the
+            // negative real ray between successive poles.
+            let magnitude = factorial(n, w, run)?;
+            let coefficient = if n % 2 == 0 {
+                magnitude.negate()
+            } else {
+                magnitude
+            };
+            let mut sum = sum;
+            for j in 0..shift {
+                run.check()?;
+                let base = add(z, &real(j), w)?;
+                let inv = quotient(&real(1), &base, w, run)?;
+                let term = scaled(&power(&inv, &real(n + 1), w, run)?, &coefficient, w, run)?;
+                sum = add(&sum, &term, w)?;
             }
             Ok(sum)
         }

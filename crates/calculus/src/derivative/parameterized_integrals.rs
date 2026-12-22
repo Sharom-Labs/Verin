@@ -5,7 +5,7 @@ use verin_kernel::{
 
 use super::{Differentiator, named::Named};
 
-fn member(ctx: &Ctx<'_>, arg: Expr, set: &'static str) -> Result<Expr, Error> {
+pub(super) fn member(ctx: &Ctx<'_>, arg: Expr, set: &'static str) -> Result<Expr, Error> {
     let id = ctx.registry().function(set).ok_or_else(|| {
         Error::new(
             ErrorKind::Internal,

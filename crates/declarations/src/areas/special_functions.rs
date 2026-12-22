@@ -43,6 +43,62 @@ const INCOMPLETE_GAMMA: &[Parameter] = &[
     ),
 ];
 
+const POLYGAMMA: &[Parameter] = &[
+    Parameter::required("x", Type::Expression, "A real or complex scalar argument."),
+    Parameter::required_keyword(
+        "order",
+        Type::Expression,
+        "A nonnegative integer; zero is digamma.",
+    ),
+];
+
+const POLYLOG: &[Parameter] = &[
+    SCALAR[0],
+    Parameter::required_keyword("order", Type::Expression, "The order of the polylogarithm."),
+];
+
+const ZETA: &[Parameter] = &[
+    Parameter::required("s", Type::Expression, "The complex argument of zeta."),
+    Parameter::keyword(
+        "a",
+        Type::Optional(&Type::Expression),
+        DefaultValue::Nothing,
+        "The Hurwitz shift, with positive real part. Omit it for Riemann zeta.",
+    ),
+];
+
+const ELLIPTIC: &[Parameter] = &[
+    Parameter::option(
+        "phi",
+        Type::Optional(&Type::Expression),
+        DefaultValue::Nothing,
+        "The amplitude, or omit it for the complete integral.",
+    ),
+    Parameter::keyword(
+        "parameter",
+        Type::Optional(&Type::Expression),
+        DefaultValue::Nothing,
+        "The parameter m. Supply exactly one of parameter and modulus.",
+    ),
+    Parameter::keyword(
+        "modulus",
+        Type::Optional(&Type::Expression),
+        DefaultValue::Nothing,
+        "The modulus k, using parameter k². Supply exactly one of parameter and modulus.",
+    ),
+];
+
+const ELLIPTIC_THIRD: &[Parameter] = &[
+    ELLIPTIC[0],
+    Parameter::required_keyword(
+        "characteristic",
+        Type::Expression,
+        "The characteristic n of the third-kind integral.",
+    ),
+    ELLIPTIC[1],
+    ELLIPTIC[2],
+];
+
 const fn parameterized(
     name: &'static str,
     parameters: &'static [Parameter],
@@ -121,5 +177,35 @@ pub const OPERATIONS: &[Operation] = &[
         "gamma_upper",
         INCOMPLETE_GAMMA,
         "The upper incomplete gamma function on its principal branch.",
+    ),
+    parameterized(
+        "elliptic_integral_first_kind",
+        ELLIPTIC,
+        "The complete or incomplete elliptic integral of the first kind.",
+    ),
+    parameterized(
+        "elliptic_integral_third_kind",
+        ELLIPTIC_THIRD,
+        "The complete or incomplete Legendre elliptic integral of the third kind.",
+    ),
+    parameterized(
+        "elliptic_integral_second_kind",
+        ELLIPTIC,
+        "The complete or incomplete elliptic integral of the second kind.",
+    ),
+    parameterized(
+        "polygamma",
+        POLYGAMMA,
+        "The order-n derivative of digamma, defined off the nonpositive integers.",
+    ),
+    parameterized(
+        "polylog",
+        POLYLOG,
+        "The polylogarithm of the required order, on the principal branch.",
+    ),
+    parameterized(
+        "zeta_function",
+        ZETA,
+        "Riemann zeta, or Hurwitz zeta with the supplied shift, continued away from the pole at one.",
     ),
 ];

@@ -177,3 +177,72 @@ fn gamma_upper_reaches_the_public_rust_api() {
         Ok(())
     });
 }
+
+#[test]
+#[rustfmt::skip]
+fn elliptic_integral_first_kind_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.elliptic_integral_first_kind(
+            EllipticIntegralFirstKindOptions { parameter: Some(ctx.parse("1/4", Default::default())?), ..Default::default() },
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn elliptic_integral_third_kind_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.elliptic_integral_third_kind(
+            ctx.parse("1/2", Default::default())?,
+            EllipticIntegralThirdKindOptions { parameter: Some(ctx.parse("1/4", Default::default())?), ..Default::default() },
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn elliptic_integral_second_kind_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.elliptic_integral_second_kind(
+            EllipticIntegralSecondKindOptions { parameter: Some(ctx.parse("1/4", Default::default())?), ..Default::default() },
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn polygamma_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.polygamma(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn polylog_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.polylog(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn zeta_function_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.zeta_function(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
