@@ -10,6 +10,10 @@ export LAKE_NO_CACHE := env_var_or_default("LAKE_NO_CACHE", "true")
 check:
     cargo check --workspace --all-targets
 
+# Shared wide arithmetic contracts, on portable Rust and on GMP where supported.
+test-integer-backends:
+    uv run just/test_integer_backends.py
+
 # Options pass through, e.g. `just test -p verin-kernel` or `--workers 2`.
 # Regular tier: each test under 1 ms, judged against this machine's baselines.
 test *options:
