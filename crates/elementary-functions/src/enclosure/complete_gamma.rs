@@ -1,22 +1,27 @@
 //! Certified shifted Euler–Maclaurin enclosures on the complete gamma domains.
 
-use verin_arithmetic::{ArithmeticError, Ball, Dyadic};
+use verin_arithmetic::{ArithmeticError, Ball, Dyadic, Integer};
 use verin_execution::Run;
-use verin_kernel::{Ctx, Error, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, Value};
 
 use super::{
-    balls::{exact, scale},
+    balls::{exact, scale, top},
     complex::{self, Complex},
     constants::pi_ball,
     euler_maclaurin::even_coefficients,
     gamma::{add, negate, power, quotient, real, scaled, small_integer, widened},
     integrals::{integer, product, slit_log, undefined},
-    intervals::{check, is_real, lower},
+    intervals::{check, is_real, lower, upper},
     unary,
 };
 
 pub(crate) fn gamma_function(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
-    unary(ctx, args, gamma_box)
+    unary(ctx, args, |z, bits, run| match gamma_box(z, bits, run) {
+        Err(error) if matches!(error.kind, ErrorKind::PrecisionNotReached) => {
+            super::gamma::complete_integral(z, bits, run)
+        }
+        result => result,
+    })
 }
 
 pub(super) fn gamma_box(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
@@ -78,6 +83,13 @@ fn evaluate(z: &Complex, bits: u64, mode: Mode, run: &Run) -> Result<Complex, Er
     if bits > 512 {
         return Err(ArithmeticError::NotDetermined.into());
     }
+    if upper(&z.real)? <= integer(-64) {
+        return if matches!(mode, Mode::Log) {
+            log_reflection(z, bits, run)
+        } else {
+            reflection(z, bits, mode, run)
+        };
+    }
     let degree = (bits + 40).div_ceil(5) as i64;
     let r = match mode {
         Mode::Polygamma(n) => n + 1,
@@ -95,7 +107,13 @@ fn evaluate(z: &Complex, bits: u64, mode: Mode, run: &Run) -> Result<Complex, Er
         }
         x = add(z, &real(shift), w)?;
     }
-    let sum = stirling(&x, degree, r, w, run)?;
+    let target = 2 - 5 * degree;
+    let left = lower(&x.real)?;
+    let (degree, remainder) = (1..degree)
+        .map(|p| (p, remainder_exponent(p, r, &left)))
+        .find(|&(_, error)| error <= target)
+        .unwrap_or((degree, target));
+    let sum = stirling(&x, degree, r, w, remainder, run)?;
     match mode {
         Mode::Gamma => {
             let mut denominator = real(1);
@@ -135,7 +153,115 @@ fn evaluate(z: &Complex, bits: u64, mode: Mode, run: &Run) -> Result<Complex, Er
     }
 }
 
-fn stirling(x: &Complex, degree: i64, r: i64, w: u64, run: &Run) -> Result<Complex, Error> {
+/// Reflection sends the whole box into the right half-plane. It does not
+/// assign values when the denominator can contain zero. For polygamma of
+/// order n, differentiate the digamma reflection identity n times.
+fn reflection(z: &Complex, bits: u64, mode: Mode, run: &Run) -> Result<Complex, Error> {
+    let w = bits + 40;
+    let pi = Complex::real(pi_ball(w, run)?);
+    let reflected = add(&real(1), &negate(z), w)?;
+    let (sine, cosine) = complex::sine_and_cosine(&product(&pi, z, w, run)?, w, run)?;
+    let value = evaluate(&reflected, bits, mode, run)?;
+    let Mode::Polygamma(n) = mode else {
+        return quotient(&pi, &product(&sine, &value, w, run)?, w, run);
+    };
+    let cotangent = quotient(&cosine, &sine, w, run)?;
+    let derivative = cotangent_polynomial(&cotangent, n, w, run)?;
+    let scaled = product(&power(&pi, &real(n + 1), w, run)?, &derivative, w, run)?;
+    let signed = if n % 2 == 0 { value } else { negate(&value) };
+    add(&signed, &negate(&scaled), w)
+}
+
+/// Reflect analytic log gamma without replacing its unwrapped imaginary
+/// part by a principal argument. In the upper half-plane,
+/// sin(πz) = (i/2) exp(-iπz) (1-exp(2iπz)); the last factor has positive
+/// real part. This logarithm of sine matches the real log on 0<z<1,
+/// fixing the additive multiple of 2πi in the reflection identity.
+fn log_reflection(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
+    let conjugate = |z: &Complex| Complex {
+        real: z.real.clone(),
+        imaginary: z.imaginary.negate(),
+    };
+    let below = upper(&z.imaginary)?.signum() < 0;
+    let above;
+    let z = if below {
+        above = conjugate(z);
+        &above
+    } else if lower(&z.imaginary)?.signum() > 0 {
+        z
+    } else {
+        return Err(ArithmeticError::NotDetermined.into());
+    };
+    let w = bits + 44;
+    let pi = pi_ball(w, run)?;
+    let pi_z = scaled(z, &pi, w, run)?;
+    let i_pi_z = Complex {
+        real: pi_z.imaginary.negate(),
+        imaginary: pi_z.real,
+    };
+    let exponent = scaled(&i_pi_z, &exact(integer(2)), w, run)?;
+    let exponential = complex::exp(&exponent, w, run)?;
+    let correction = slit_log(&add(&real(1), &negate(&exponential), w)?, w, run)?;
+    let constant = Complex {
+        real: slit_log(&Complex::real(scale(&pi, 1)?), w, run)?.real,
+        imaginary: scale(&pi, -1)?.negate(),
+    };
+    let reflected = evaluate(&add(&real(1), &negate(z), w)?, bits, Mode::Log, run)?;
+    let result = add(&constant, &i_pi_z, w)?;
+    let result = add(&result, &negate(&correction), w)?;
+    let result = add(&result, &negate(&reflected), w)?;
+    Ok(if below { conjugate(&result) } else { result })
+}
+
+/// `P_n(cot t)` is the nth derivative of cot(t). The coefficients
+/// are exact: P_0(t)=t and P_(n+1)(t)=-(1+t²) P'_n(t).
+fn cotangent_polynomial(cot: &Complex, n: i64, w: u64, run: &Run) -> Result<Complex, Error> {
+    let mut coefficients = vec![Integer::ZERO, Integer::ONE];
+    for _ in 0..n {
+        run.check()?;
+        let mut next = vec![Integer::ZERO; coefficients.len() + 1];
+        for (k, c) in coefficients.iter().enumerate().skip(1) {
+            if c.is_zero() {
+                continue;
+            }
+            let term = Integer::from_i64(k as i64).multiply(c, run)?;
+            next[k - 1] = next[k - 1].subtract(&term);
+            next[k + 1] = next[k + 1].subtract(&term);
+        }
+        coefficients = next;
+    }
+    let mut value = real(0);
+    for c in coefficients.into_iter().rev() {
+        let coefficient = Complex::real(exact(Dyadic::from_integer(&c)));
+        value = add(&product(&value, cot, w, run)?, &coefficient, w)?;
+    }
+    Ok(value)
+}
+
+/// The differentiated periodic Bernoulli remainder has modulus at most
+/// `4 j! / (6^(2p) Re(x)^(j+1))`, with `j = 2p + r - 2`. When a
+/// dyadic lower bound on Re(x) dominates every factorial factor, use
+/// it to reduce the number of terms, without weakening the error bound.
+fn remainder_exponent(p: i64, r: i64, left: &Dyadic) -> i64 {
+    let j = 2 * p + r - 2;
+    let m = (top(left) - 1).min(1024);
+    let factor_bits = i64::from((j as u64).max(1).next_power_of_two().ilog2());
+    if m >= factor_bits {
+        2 - 5 * p - m - j * (m - factor_bits)
+    } else {
+        // The shift ensures Re(x) is larger than each factorial factor.
+        2 - 5 * p
+    }
+}
+
+fn stirling(
+    x: &Complex,
+    degree: i64,
+    r: i64,
+    w: u64,
+    remainder: i64,
+    run: &Run,
+) -> Result<Complex, Error> {
     let half = scale(&exact(Dyadic::ONE), -1)?;
     let inv = quotient(&real(1), x, w, run)?;
     let inv_squared = product(&inv, &inv, w, run)?;
@@ -187,10 +313,6 @@ fn stirling(x: &Complex, degree: i64, r: i64, w: u64, run: &Run) -> Result<Compl
             run,
         )?;
     }
-    // With terms through B_(2p), the differentiable remainder is the
-    // integral of periodic B_(2p)/(2p)! times the derivative of (x+t)^(-2p),
-    // scaled by (2p-1)!. Thus its modulus is bounded by
-    // 4(2p+r-2)! / [6^(2p) Re(x)^(2p+r-1)].  Re(x) >= 2p+r+1 bounds
-    // the factorial ratio by 1, and 6² > 2⁵. The integral is real on ℝ.
-    widened(sum, &Dyadic::power_of_two(2 - 5 * degree), is_real(x))
+    // The periodic Bernoulli remainder is real on the real axis.
+    widened(sum, &Dyadic::power_of_two(remainder), is_real(x))
 }

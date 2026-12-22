@@ -43,7 +43,6 @@ pub use incomplete::{TruthCompleteness, incomplete_error, register_incomplete_ca
 pub use retry::{evaluate_incomplete, rational as construct_rational, retry_incomplete};
 pub use verin_kernel::{Report, ReportEvidence, ReportStep};
 
-use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use verin_kernel::{Certificate, Ctx, Error, ErrorKind, Expr, Integer, OperationId, Truth, Value};
@@ -245,17 +244,20 @@ pub enum PendingClass {
 
 /// The declared signature of the operation `name`, if it is declared.
 pub fn operation_signature(name: &str) -> Option<&'static OperationSignature> {
-    static BY_NAME: OnceLock<HashMap<&'static str, &'static OperationSignature>> = OnceLock::new();
-    BY_NAME
-        .get_or_init(|| {
-            generated::OPERATION_SIGNATURES
-                .iter()
-                .flat_map(|signatures| signatures.iter())
-                .map(|signature| (signature.name, signature))
-                .collect()
-        })
-        .get(name)
-        .copied()
+    operation_signature_with_ordinal(name).map(|(signature, _)| signature)
+}
+
+/// Binding lookup. The ordinal is the position in [`declared_operations`],
+/// which is also the order of the generated C metadata, not an operation ID.
+#[doc(hidden)]
+pub fn operation_signature_with_ordinal(
+    name: &str,
+) -> Option<(&'static OperationSignature, usize)> {
+    let rows = generated::SIGNATURES_BY_NAME;
+    let index = rows
+        .binary_search_by(|(signature, _)| signature.name.cmp(name))
+        .ok()?;
+    Some(rows[index])
 }
 
 /// The lazy forms: `ctx.lazy().simplify(e, options)` returns a pending

@@ -40,6 +40,9 @@ pub fn argument(kind: Type) -> Argument {
         Type::Expression
         | Type::PatternMatch
         | Type::Matrix
+        | Type::Vector
+        | Type::Point
+        | Type::Frame
         | Type::Solution
         | Type::SetExpression
         | Type::Interval
@@ -78,6 +81,9 @@ pub fn argument(kind: Type) -> Argument {
             Type::Expression
             | Type::PatternMatch
             | Type::Matrix
+            | Type::Vector
+            | Type::Point
+            | Type::Frame
             | Type::Solution
             | Type::SetExpression
             | Type::Interval
@@ -150,6 +156,9 @@ pub fn output(kind: Type) -> Output {
         Type::Expression
         | Type::PatternMatch
         | Type::Matrix
+        | Type::Vector
+        | Type::Point
+        | Type::Frame
         | Type::Solution
         | Type::SetExpression
         | Type::Interval
@@ -187,6 +196,9 @@ pub fn output(kind: Type) -> Output {
             Type::Expression
             | Type::PatternMatch
             | Type::Matrix
+            | Type::Vector
+            | Type::Point
+            | Type::Frame
             | Type::Solution
             | Type::SetExpression
             | Type::Interval
@@ -236,6 +248,9 @@ pub fn spelling(kind: Type) -> String {
         Type::Expression
         | Type::PatternMatch
         | Type::Matrix
+        | Type::Vector
+        | Type::Point
+        | Type::Frame
         | Type::Solution
         | Type::SetExpression
         | Type::Interval

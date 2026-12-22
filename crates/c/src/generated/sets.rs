@@ -18,6 +18,20 @@ use crate::{calls, raw};
 /// The operations' descriptions, for `verin_operation_call` and `verin_declared_operation_*`.
 pub(crate) const OPERATIONS: &[OperationInfo] = &[
     OperationInfo {
+        name: c"euclidean_space",
+        parameters: &[
+            ParameterInfo { name: c"dimension", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"unit_vectors",
+        parameters: &[
+            ParameterInfo { name: c"dimension", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"interval",
         parameters: &[
             ParameterInfo { name: c"start", kind: c"expression", default: None },
@@ -91,6 +105,132 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"truth",
     },
 ];
+
+/// Options for `euclidean_space`. Start from `verin_euclidean_space_options_init`.
+#[repr(C)]
+pub struct verin_euclidean_space_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_euclidean_space_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_euclidean_space_options_init(options: *mut verin_euclidean_space_options) {
+    let defaults = verin_euclidean_space_options {
+        size: size_of::<verin_euclidean_space_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_euclidean_space_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_euclidean_space_options` of at least its `size` bytes.
+unsafe fn euclidean_space_options(ctx: &Ctx<'_>, options: *const verin_euclidean_space_options) -> Result<EuclideanSpaceOptions, Error> {
+    let mut chosen = EuclideanSpaceOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_euclidean_space_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Constructs the domain of real points in the given dimension.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_euclidean_space(
+    ctx: *const Context,
+    dimension: u64,
+    options: *const verin_euclidean_space_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let dimension = Expr::from_bits(dimension);
+            let options = euclidean_space_options(ctx, options)?;
+            ctx.euclidean_space(dimension, options)
+        })
+    }
+}
+
+/// Options for `unit_vectors`. Start from `verin_unit_vectors_options_init`.
+#[repr(C)]
+pub struct verin_unit_vectors_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_unit_vectors_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_unit_vectors_options_init(options: *mut verin_unit_vectors_options) {
+    let defaults = verin_unit_vectors_options {
+        size: size_of::<verin_unit_vectors_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_unit_vectors_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_unit_vectors_options` of at least its `size` bytes.
+unsafe fn unit_vectors_options(ctx: &Ctx<'_>, options: *const verin_unit_vectors_options) -> Result<UnitVectorsOptions, Error> {
+    let mut chosen = UnitVectorsOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_unit_vectors_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Constructs the domain of real vectors with Euclidean length one.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_unit_vectors(
+    ctx: *const Context,
+    dimension: u64,
+    options: *const verin_unit_vectors_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let dimension = Expr::from_bits(dimension);
+            let options = unit_vectors_options(ctx, options)?;
+            ctx.unit_vectors(dimension, options)
+        })
+    }
+}
 
 /// Options for `interval`. Start from `verin_interval_options_init`.
 #[repr(C)]

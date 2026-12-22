@@ -145,4 +145,24 @@ class SetsOperatorMethods:
 
 OPERATOR_METHODS = (SetsOperatorMethods,)
 
-__all__ = ["SetsSetExpressionMethods", "SetsIntervalMethods", "SetsFiniteSetMethods", "SetsImageSetMethods", "SetsOperatorMethods"]
+
+def EuclideanSpace(dimension: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> SetExpression | Expression:
+    """Constructs the domain of real points in the given dimension.
+
+    Args:
+        dimension: The nonnegative integer dimension.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("euclidean_space", dimension, budget=budget)
+
+
+def UnitVectors(dimension: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> SetExpression | Expression:
+    """Constructs the domain of real vectors with Euclidean length one.
+
+    Args:
+        dimension: The nonnegative integer dimension.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("unit_vectors", dimension, budget=budget)
+
+__all__ = ["SetsSetExpressionMethods", "SetsIntervalMethods", "SetsFiniteSetMethods", "SetsImageSetMethods", "SetsOperatorMethods", "EuclideanSpace", "UnitVectors"]

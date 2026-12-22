@@ -106,7 +106,14 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
         CallStyle::Method
         | CallStyle::Property
         | CallStyle::Callable
+        | CallStyle::Index
         | CallStyle::Protocol { .. } => {
+            if operation.style == CallStyle::Index
+                && (!matches!(operation.parameters, [_, index] if index.kind == Type::Integer && index.default.is_none() && !index.keyword_only)
+                    || operation.lazy != LazyForm::No)
+            {
+                report("an eager index takes the receiver and one required integer".to_owned());
+            }
             if operation.style == CallStyle::Property && operation.parameters.len() != 1 {
                 report("a property takes only the receiver".to_owned());
             }
@@ -137,20 +144,24 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
                                 Type::Optional(Type::Expression),
                                 Some(DefaultValue::Nothing)
                             )
-                    )
+                    ) || (parameter.keyword_only
+                        && parameter.kind == Type::Bool
+                        && parameter.default.is_none())
                 })
                 || operation.result != Type::Expression
             {
                 report(
-                    "a mathematical function takes scalar expressions or lists of them and returns an expression"
+                    "a mathematical function takes scalar expressions or lists of them, plus any required boolean convention keywords, and returns an expression"
                         .to_owned(),
                 );
             }
         }
-        CallStyle::Constant { python } => {
-            if !operation.parameters.is_empty()
-                || !matches!(operation.result, Type::Expression | Type::NamedConstant)
-                || operation.lazy != LazyForm::No
+        CallStyle::Constant { python } | CallStyle::ClassConstant { python, .. } => {
+            let result_allowed = match operation.style {
+                CallStyle::ClassConstant { on, .. } => on.is_expression() && operation.result == on,
+                _ => matches!(operation.result, Type::Expression | Type::NamedConstant),
+            };
+            if !operation.parameters.is_empty() || !result_allowed || operation.lazy != LazyForm::No
             {
                 report("a constant is an eager nullary expression constructor".to_owned());
             }
@@ -159,6 +170,14 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
                 || reserved(python)
             {
                 report("the Python constant name must be a Python identifier".to_owned());
+            }
+        }
+        CallStyle::NamedFunction { python } => {
+            if !python.is_ascii()
+                || !is_snake_case(&python.to_ascii_lowercase())
+                || RESERVED.contains(&python)
+            {
+                report("the Python function name must be a Python identifier".to_owned());
             }
         }
         CallStyle::Function => {}

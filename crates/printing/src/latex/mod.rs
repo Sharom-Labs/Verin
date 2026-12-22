@@ -440,6 +440,13 @@ impl<'w> Printer<'_, 'w> {
         }
         if descriptor.decorations.is_empty() {
             match (descriptor.name.as_str(), arguments) {
+                ("vector_component", [value, index]) => {
+                    self.expression(*value, level::ATOM)?;
+                    self.out.push_str("_{");
+                    self.expression(*index, level::SUM)?;
+                    self.out.push('}');
+                    return Ok(());
+                }
                 ("matrix_in_ring", [domain, body]) => {
                     self.expression(*body, level::ATOM)?;
                     self.out.push_str(r"\;\text{over}\;");

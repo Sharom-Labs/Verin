@@ -7,13 +7,29 @@ use verin_kernel::{Ctx, Error, Expr, Value};
 use crate::{CallBudget, OperationCache, TypedCall, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["hankel_first_kind", "hankel_second_kind", "spherical_bessel_first_kind", "spherical_bessel_second_kind", "airy_ai", "airy_bi", "bessel_first_kind", "bessel_second_kind", "modified_bessel_first_kind", "modified_bessel_second_kind", "beta_function", "beta_incomplete", "beta_incomplete_regularized", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["chebyshev_first_kind", "chebyshev_second_kind", "hermite_physicists", "hermite_probabilists", "legendre", "associated_legendre", "laguerre", "gegenbauer", "jacobi_polynomial", "spherical_harmonic", "bernoulli_polynomial", "lerch_transcendent", "jacobi_sn", "jacobi_cn", "jacobi_dn", "jacobi_amplitude", "hankel_first_kind", "hankel_second_kind", "spherical_bessel_first_kind", "spherical_bessel_second_kind", "airy_ai", "airy_bi", "bessel_first_kind", "bessel_second_kind", "modified_bessel_first_kind", "modified_bessel_second_kind", "beta_function", "beta_incomplete", "beta_incomplete_regularized", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
+    crate::OperationSignature { name: "chebyshev_first_kind", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "chebyshev_second_kind", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "hermite_physicists", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "hermite_probabilists", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "legendre", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "associated_legendre", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Bool], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "laguerre", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "gegenbauer", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "jacobi_polynomial", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "spherical_harmonic", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "bernoulli_polynomial", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "lerch_transcendent", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "jacobi_sn", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "jacobi_cn", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "jacobi_dn", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "jacobi_amplitude", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "hankel_first_kind", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "hankel_second_kind", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "spherical_bessel_first_kind", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -52,6 +68,38 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "polylog", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "zeta_function", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
+
+static CHEBYSHEV_FIRST_KIND: OperationCache = OperationCache::new("chebyshev_first_kind");
+
+static CHEBYSHEV_SECOND_KIND: OperationCache = OperationCache::new("chebyshev_second_kind");
+
+static HERMITE_PHYSICISTS: OperationCache = OperationCache::new("hermite_physicists");
+
+static HERMITE_PROBABILISTS: OperationCache = OperationCache::new("hermite_probabilists");
+
+static LEGENDRE: OperationCache = OperationCache::new("legendre");
+
+static ASSOCIATED_LEGENDRE: OperationCache = OperationCache::new("associated_legendre");
+
+static LAGUERRE: OperationCache = OperationCache::new("laguerre");
+
+static GEGENBAUER: OperationCache = OperationCache::new("gegenbauer");
+
+static JACOBI_POLYNOMIAL: OperationCache = OperationCache::new("jacobi_polynomial");
+
+static SPHERICAL_HARMONIC: OperationCache = OperationCache::new("spherical_harmonic");
+
+static BERNOULLI_POLYNOMIAL: OperationCache = OperationCache::new("bernoulli_polynomial");
+
+static LERCH_TRANSCENDENT: OperationCache = OperationCache::new("lerch_transcendent");
+
+static JACOBI_SN: OperationCache = OperationCache::new("jacobi_sn");
+
+static JACOBI_CN: OperationCache = OperationCache::new("jacobi_cn");
+
+static JACOBI_DN: OperationCache = OperationCache::new("jacobi_dn");
+
+static JACOBI_AMPLITUDE: OperationCache = OperationCache::new("jacobi_amplitude");
 
 static HANKEL_FIRST_KIND: OperationCache = OperationCache::new("hankel_first_kind");
 
@@ -126,6 +174,273 @@ static APPELL_F1: OperationCache = OperationCache::new("appell_f1");
 static POLYLOG: OperationCache = OperationCache::new("polylog");
 
 static ZETA_FUNCTION: OperationCache = OperationCache::new("zeta_function");
+
+/// Options for `chebyshev_first_kind`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChebyshevFirstKindOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for ChebyshevFirstKindOptions {
+    fn default() -> ChebyshevFirstKindOptions {
+        ChebyshevFirstKindOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `chebyshev_second_kind`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChebyshevSecondKindOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for ChebyshevSecondKindOptions {
+    fn default() -> ChebyshevSecondKindOptions {
+        ChebyshevSecondKindOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `hermite_physicists`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HermitePhysicistsOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for HermitePhysicistsOptions {
+    fn default() -> HermitePhysicistsOptions {
+        HermitePhysicistsOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `hermite_probabilists`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HermiteProbabilistsOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for HermiteProbabilistsOptions {
+    fn default() -> HermiteProbabilistsOptions {
+        HermiteProbabilistsOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `legendre`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LegendreOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for LegendreOptions {
+    fn default() -> LegendreOptions {
+        LegendreOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `associated_legendre`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AssociatedLegendreOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for AssociatedLegendreOptions {
+    fn default() -> AssociatedLegendreOptions {
+        AssociatedLegendreOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `laguerre`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LaguerreOptions {
+    /// The shape parameter, zero when omitted.
+    pub alpha: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for LaguerreOptions {
+    fn default() -> LaguerreOptions {
+        LaguerreOptions {
+            alpha: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `gegenbauer`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GegenbauerOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for GegenbauerOptions {
+    fn default() -> GegenbauerOptions {
+        GegenbauerOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `jacobi_polynomial`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct JacobiPolynomialOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for JacobiPolynomialOptions {
+    fn default() -> JacobiPolynomialOptions {
+        JacobiPolynomialOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `spherical_harmonic`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SphericalHarmonicOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for SphericalHarmonicOptions {
+    fn default() -> SphericalHarmonicOptions {
+        SphericalHarmonicOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `bernoulli_polynomial`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BernoulliPolynomialOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for BernoulliPolynomialOptions {
+    fn default() -> BernoulliPolynomialOptions {
+        BernoulliPolynomialOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `lerch_transcendent`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LerchTranscendentOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for LerchTranscendentOptions {
+    fn default() -> LerchTranscendentOptions {
+        LerchTranscendentOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `jacobi_sn`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct JacobiSnOptions {
+    /// The parameter m. Supply exactly one of parameter and modulus.
+    pub parameter: Option<Expr>,
+    /// The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+    pub modulus: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for JacobiSnOptions {
+    fn default() -> JacobiSnOptions {
+        JacobiSnOptions {
+            parameter: None,
+            modulus: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `jacobi_cn`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct JacobiCnOptions {
+    /// The parameter m. Supply exactly one of parameter and modulus.
+    pub parameter: Option<Expr>,
+    /// The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+    pub modulus: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for JacobiCnOptions {
+    fn default() -> JacobiCnOptions {
+        JacobiCnOptions {
+            parameter: None,
+            modulus: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `jacobi_dn`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct JacobiDnOptions {
+    /// The parameter m. Supply exactly one of parameter and modulus.
+    pub parameter: Option<Expr>,
+    /// The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+    pub modulus: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for JacobiDnOptions {
+    fn default() -> JacobiDnOptions {
+        JacobiDnOptions {
+            parameter: None,
+            modulus: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `jacobi_amplitude`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct JacobiAmplitudeOptions {
+    /// The parameter m. Supply exactly one of parameter and modulus.
+    pub parameter: Option<Expr>,
+    /// The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+    pub modulus: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for JacobiAmplitudeOptions {
+    fn default() -> JacobiAmplitudeOptions {
+        JacobiAmplitudeOptions {
+            parameter: None,
+            modulus: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
 
 /// Options for `hankel_first_kind`.
 #[derive(Clone, Debug, PartialEq)]
@@ -714,6 +1029,154 @@ impl Default for ZetaFunctionOptions {
 
 /// Operations owned by `verin-elementary-functions`, as methods on [`Ctx`].
 pub trait SpecialFunctionsOperations {
+    /// Chebyshev polynomial of the first kind.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    /// - `degree`: The nonnegative integer polynomial degree.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn chebyshev_first_kind(&self, x: Expr, degree: Expr, options: ChebyshevFirstKindOptions) -> Result<Expr, Error>;
+
+    /// Chebyshev polynomial of the second kind.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    /// - `degree`: The nonnegative integer polynomial degree.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn chebyshev_second_kind(&self, x: Expr, degree: Expr, options: ChebyshevSecondKindOptions) -> Result<Expr, Error>;
+
+    /// Physicists’ Hermite polynomial, with H₁(x) = 2x.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    /// - `degree`: The nonnegative integer polynomial degree.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn hermite_physicists(&self, x: Expr, degree: Expr, options: HermitePhysicistsOptions) -> Result<Expr, Error>;
+
+    /// Probabilists’ Hermite polynomial, with He₁(x) = x.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    /// - `degree`: The nonnegative integer polynomial degree.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn hermite_probabilists(&self, x: Expr, degree: Expr, options: HermiteProbabilistsOptions) -> Result<Expr, Error>;
+
+    /// Legendre polynomial.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    /// - `degree`: The nonnegative integer polynomial degree.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn legendre(&self, x: Expr, degree: Expr, options: LegendreOptions) -> Result<Expr, Error>;
+
+    /// Associated Legendre function with explicit Condon–Shortley phase selection.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    /// - `degree`: The nonnegative integer polynomial degree.
+    /// - `order`: The integer order.
+    /// - `condon_shortley_phase`: Whether to include the Condon–Shortley phase.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn associated_legendre(&self, x: Expr, degree: Expr, order: Expr, condon_shortley_phase: bool, options: AssociatedLegendreOptions) -> Result<Expr, Error>;
+
+    /// Generalized Laguerre polynomial, with alpha = 0 for the ordinary normalization.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    /// - `degree`: The nonnegative integer polynomial degree.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn laguerre(&self, x: Expr, degree: Expr, options: LaguerreOptions) -> Result<Expr, Error>;
+
+    /// Gegenbauer polynomial.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    /// - `degree`: The nonnegative integer polynomial degree.
+    /// - `alpha`: The first shape parameter.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn gegenbauer(&self, x: Expr, degree: Expr, alpha: Expr, options: GegenbauerOptions) -> Result<Expr, Error>;
+
+    /// Jacobi polynomial, including degenerate shape parameters.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    /// - `degree`: The nonnegative integer polynomial degree.
+    /// - `alpha`: The first shape parameter.
+    /// - `beta`: The second shape parameter.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn jacobi_polynomial(&self, x: Expr, degree: Expr, alpha: Expr, beta: Expr, options: JacobiPolynomialOptions) -> Result<Expr, Error>;
+
+    /// Spherical harmonic with the Condon–Shortley phase.
+    ///
+    /// - `degree`: The nonnegative integer polynomial degree.
+    /// - `order`: The integer order.
+    /// - `polar`: The polar angle θ in radians.
+    /// - `azimuth`: The azimuth angle φ in radians.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn spherical_harmonic(&self, degree: Expr, order: Expr, polar: Expr, azimuth: Expr, options: SphericalHarmonicOptions) -> Result<Expr, Error>;
+
+    /// Bernoulli polynomial, with B₁(x) = x − 1/2.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    /// - `degree`: The nonnegative integer polynomial degree.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn bernoulli_polynomial(&self, x: Expr, degree: Expr, options: BernoulliPolynomialOptions) -> Result<Expr, Error>;
+
+    /// The Lerch transcendent with the required exponent and shift.
+    ///
+    /// - `z`: A real or complex scalar.
+    /// - `s`: The exponent in the defining series.
+    /// - `a`: The shift in the defining series.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn lerch_transcendent(&self, z: Expr, s: Expr, a: Expr, options: LerchTranscendentOptions) -> Result<Expr, Error>;
+
+    /// The Jacobi elliptic sine.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn jacobi_sn(&self, x: Expr, options: JacobiSnOptions) -> Result<Expr, Error>;
+
+    /// The Jacobi elliptic cosine.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn jacobi_cn(&self, x: Expr, options: JacobiCnOptions) -> Result<Expr, Error>;
+
+    /// The Jacobi elliptic delta amplitude.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn jacobi_dn(&self, x: Expr, options: JacobiDnOptions) -> Result<Expr, Error>;
+
+    /// The unwrapped real Jacobi amplitude.
+    ///
+    /// - `x`: A real or complex scalar argument.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn jacobi_amplitude(&self, x: Expr, options: JacobiAmplitudeOptions) -> Result<Expr, Error>;
+
     /// The principal Hankel function of the first kind.
     ///
     /// - `x`: A real or complex scalar argument.
@@ -1032,6 +1495,163 @@ pub trait SpecialFunctionsOperations {
 }
 
 macro_rules! methods { () => {
+    fn chebyshev_first_kind(&self, x: Expr, degree: Expr, options: ChebyshevFirstKindOptions) -> Result<Expr, Error> {
+        let ChebyshevFirstKindOptions { budget } = options;
+        let result = self.typed_call(&CHEBYSHEV_FIRST_KIND, &[
+            Value::Expr(x),
+            Value::Expr(degree),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("chebyshev_first_kind", result)
+    }
+
+    fn chebyshev_second_kind(&self, x: Expr, degree: Expr, options: ChebyshevSecondKindOptions) -> Result<Expr, Error> {
+        let ChebyshevSecondKindOptions { budget } = options;
+        let result = self.typed_call(&CHEBYSHEV_SECOND_KIND, &[
+            Value::Expr(x),
+            Value::Expr(degree),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("chebyshev_second_kind", result)
+    }
+
+    fn hermite_physicists(&self, x: Expr, degree: Expr, options: HermitePhysicistsOptions) -> Result<Expr, Error> {
+        let HermitePhysicistsOptions { budget } = options;
+        let result = self.typed_call(&HERMITE_PHYSICISTS, &[
+            Value::Expr(x),
+            Value::Expr(degree),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("hermite_physicists", result)
+    }
+
+    fn hermite_probabilists(&self, x: Expr, degree: Expr, options: HermiteProbabilistsOptions) -> Result<Expr, Error> {
+        let HermiteProbabilistsOptions { budget } = options;
+        let result = self.typed_call(&HERMITE_PROBABILISTS, &[
+            Value::Expr(x),
+            Value::Expr(degree),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("hermite_probabilists", result)
+    }
+
+    fn legendre(&self, x: Expr, degree: Expr, options: LegendreOptions) -> Result<Expr, Error> {
+        let LegendreOptions { budget } = options;
+        let result = self.typed_call(&LEGENDRE, &[
+            Value::Expr(x),
+            Value::Expr(degree),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("legendre", result)
+    }
+
+    fn associated_legendre(&self, x: Expr, degree: Expr, order: Expr, condon_shortley_phase: bool, options: AssociatedLegendreOptions) -> Result<Expr, Error> {
+        let AssociatedLegendreOptions { budget } = options;
+        let result = self.typed_call(&ASSOCIATED_LEGENDRE, &[
+            Value::Expr(x),
+            Value::Expr(degree),
+            Value::Expr(order),
+            Value::Bool(condon_shortley_phase),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("associated_legendre", result)
+    }
+
+    fn laguerre(&self, x: Expr, degree: Expr, options: LaguerreOptions) -> Result<Expr, Error> {
+        let LaguerreOptions { alpha, budget } = options;
+        let result = self.typed_call(&LAGUERRE, &[
+            Value::Expr(x),
+            Value::Expr(degree),
+            match alpha { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("laguerre", result)
+    }
+
+    fn gegenbauer(&self, x: Expr, degree: Expr, alpha: Expr, options: GegenbauerOptions) -> Result<Expr, Error> {
+        let GegenbauerOptions { budget } = options;
+        let result = self.typed_call(&GEGENBAUER, &[
+            Value::Expr(x),
+            Value::Expr(degree),
+            Value::Expr(alpha),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("gegenbauer", result)
+    }
+
+    fn jacobi_polynomial(&self, x: Expr, degree: Expr, alpha: Expr, beta: Expr, options: JacobiPolynomialOptions) -> Result<Expr, Error> {
+        let JacobiPolynomialOptions { budget } = options;
+        let result = self.typed_call(&JACOBI_POLYNOMIAL, &[
+            Value::Expr(x),
+            Value::Expr(degree),
+            Value::Expr(alpha),
+            Value::Expr(beta),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("jacobi_polynomial", result)
+    }
+
+    fn spherical_harmonic(&self, degree: Expr, order: Expr, polar: Expr, azimuth: Expr, options: SphericalHarmonicOptions) -> Result<Expr, Error> {
+        let SphericalHarmonicOptions { budget } = options;
+        let result = self.typed_call(&SPHERICAL_HARMONIC, &[
+            Value::Expr(degree),
+            Value::Expr(order),
+            Value::Expr(polar),
+            Value::Expr(azimuth),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("spherical_harmonic", result)
+    }
+
+    fn bernoulli_polynomial(&self, x: Expr, degree: Expr, options: BernoulliPolynomialOptions) -> Result<Expr, Error> {
+        let BernoulliPolynomialOptions { budget } = options;
+        let result = self.typed_call(&BERNOULLI_POLYNOMIAL, &[
+            Value::Expr(x),
+            Value::Expr(degree),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("bernoulli_polynomial", result)
+    }
+
+    fn lerch_transcendent(&self, z: Expr, s: Expr, a: Expr, options: LerchTranscendentOptions) -> Result<Expr, Error> {
+        let LerchTranscendentOptions { budget } = options;
+        let result = self.typed_call(&LERCH_TRANSCENDENT, &[
+            Value::Expr(z),
+            Value::Expr(s),
+            Value::Expr(a),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("lerch_transcendent", result)
+    }
+
+    fn jacobi_sn(&self, x: Expr, options: JacobiSnOptions) -> Result<Expr, Error> {
+        let JacobiSnOptions { parameter, modulus, budget } = options;
+        let result = self.typed_call(&JACOBI_SN, &[
+            Value::Expr(x),
+            match parameter { Some(value) => Value::Expr(value), None => Value::Nothing },
+            match modulus { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("jacobi_sn", result)
+    }
+
+    fn jacobi_cn(&self, x: Expr, options: JacobiCnOptions) -> Result<Expr, Error> {
+        let JacobiCnOptions { parameter, modulus, budget } = options;
+        let result = self.typed_call(&JACOBI_CN, &[
+            Value::Expr(x),
+            match parameter { Some(value) => Value::Expr(value), None => Value::Nothing },
+            match modulus { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("jacobi_cn", result)
+    }
+
+    fn jacobi_dn(&self, x: Expr, options: JacobiDnOptions) -> Result<Expr, Error> {
+        let JacobiDnOptions { parameter, modulus, budget } = options;
+        let result = self.typed_call(&JACOBI_DN, &[
+            Value::Expr(x),
+            match parameter { Some(value) => Value::Expr(value), None => Value::Nothing },
+            match modulus { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("jacobi_dn", result)
+    }
+
+    fn jacobi_amplitude(&self, x: Expr, options: JacobiAmplitudeOptions) -> Result<Expr, Error> {
+        let JacobiAmplitudeOptions { parameter, modulus, budget } = options;
+        let result = self.typed_call(&JACOBI_AMPLITUDE, &[
+            Value::Expr(x),
+            match parameter { Some(value) => Value::Expr(value), None => Value::Nothing },
+            match modulus { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("jacobi_amplitude", result)
+    }
+
     fn hankel_first_kind(&self, x: Expr, order: Expr, options: HankelFirstKindOptions) -> Result<Expr, Error> {
         let HankelFirstKindOptions { budget } = options;
         let result = self.typed_call(&HANKEL_FIRST_KIND, &[

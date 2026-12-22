@@ -17,6 +17,10 @@ pub enum Type {
     Expression,
     /// A matrix, represented by `Value::Expr`.
     Matrix,
+    /// An explicit geometric value, represented by `Value::Expr`.
+    Vector,
+    Point,
+    Frame,
     /// A solution set with coverage and cases, represented by `Value::Expr`.
     Solution,
     /// Sets are expression handles, with more specific classes for their constructors.
@@ -133,6 +137,9 @@ impl Type {
             self,
             Type::Expression
                 | Type::Matrix
+                | Type::Vector
+                | Type::Point
+                | Type::Frame
                 | Type::Solution
                 | Type::SetExpression
                 | Type::Interval

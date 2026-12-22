@@ -6,6 +6,24 @@ use crate::support::with_ctx;
 
 #[test]
 #[rustfmt::skip]
+fn euclidean_space_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.euclidean_space(ctx.parse("3", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn unit_vectors_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.unit_vectors(ctx.parse("3", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn interval_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.interval(

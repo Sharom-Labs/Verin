@@ -14,16 +14,34 @@ impl RegistryBuilder {
     /// exactly one implementation and every implementation was declared.
     /// Problems are reported in name order, unimplemented ones first.
     pub fn finish(self, declared_operations: &[&str]) -> Result<Registry, RegistrationError> {
-        self.finish_with_static_catalogues(declared_operations, None)
+        self.finish_inner(Some(declared_operations))
     }
 
-    /// Reuse a process-wide index when building from a known set of registrars.
+    /// Freeze a fixed configuration already checked with [`Self::finish`]
+    /// in registration tests. Runtime-composed registries must use `finish`.
+    /// Skips walking the immutable catalogues and declared name list.
     #[doc(hidden)]
-    pub fn finish_with_static_catalogues(
-        self,
-        declared_operations: &[&str],
-        storage: Option<&'static crate::StaticCatalogueStorage>,
+    pub fn finish_prevalidated<const N: usize, const S: usize>(
+        mut self,
+        index: &'static crate::StaticCatalogueIndex<N, S>,
     ) -> Result<Registry, RegistrationError> {
+        self.static_notations.index = Some(index.borrowed());
+        self.finish_inner(None)
+    }
+
+    /// Check the fixed index against the registrar's own independent row list.
+    #[doc(hidden)]
+    pub fn validate_static_index<const N: usize, const S: usize>(
+        &self,
+        index: &crate::StaticCatalogueIndex<N, S>,
+    ) -> Result<(), RegistrationError> {
+        if !index.matches(self.static_notations.rows()) {
+            return Err(RegistrationError::StaticCatalogueIndexMismatch);
+        }
+        Ok(())
+    }
+
+    fn finish_inner(self, declared: Option<&[&str]>) -> Result<Registry, RegistrationError> {
         let RegistryBuilder {
             functions,
             static_notations,
@@ -40,15 +58,18 @@ impl RegistryBuilder {
             properties,
             certificate_kinds,
         } = self;
-        let static_notations = static_notations.freeze(storage, &functions, &operation_names)?;
-        check_declared(&operation_names, &static_notations, declared_operations)?;
-        // Catalogue operations intentionally have neither cache entries nor
-        // registry-local checkers. A requested policy must never vanish.
-        if let Some(name) = early_names
-            .iter()
-            .find(|name| static_notations.operation_id(name).is_some())
-        {
-            return Err(RegistrationError::StaticNotationPolicy(name.into()));
+        if let Some(declared) = declared {
+            static_notations.validate(&functions, &operation_names)?;
+            check_declared(&operation_names, &static_notations, declared)?;
+            // Catalogue operations intentionally have neither cache entries
+            // nor registry-local checkers. Never discard a requested policy.
+            if let Some(name) = early_names.iter().find(|name| {
+                static_notations
+                    .operation_id(name, crate::registry::index::text_hash(name))
+                    .is_some()
+            }) {
+                return Err(RegistrationError::StaticNotationPolicy(name.into()));
+            }
         }
         // The operation each early name turned out to be, if any.
         let early: Vec<Option<u32>> = early_names
@@ -117,22 +138,12 @@ fn check_declared(
 ) -> Result<(), RegistrationError> {
     let mut is_declared = vec![false; names.len()];
     let mut unimplemented: Option<&str> = None;
-    // Use the same inline row budget as the index. A head-only row also
-    // has a position but will not need a declaration.
-    let mut inline = [false; crate::registry::static_notation::INLINE_ROWS];
-    let mut overflow = Vec::new();
-    let static_count = statics.len();
-    let declared_static = if static_count <= inline.len() {
-        &mut inline[..static_count]
-    } else {
-        overflow.resize(static_count, false);
-        &mut overflow
-    };
+    let mut declared_static = vec![false; statics.len()];
     for name in declared {
         let hash = crate::registry::index::text_hash(name);
         match names.find_hashed(name, hash) {
             Some(number) => is_declared[number as usize] = true,
-            None => match statics.operation_id_hashed(name, hash) {
+            None => match statics.operation_id(name, hash) {
                 Some(id) => {
                     declared_static[(id - crate::registry::static_notation::STATIC_ID) as usize] =
                         true

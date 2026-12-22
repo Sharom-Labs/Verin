@@ -423,6 +423,7 @@ pub(crate) fn applicable(
 pub(crate) struct SpecialHeads {
     pub(crate) bessel: Option<FunctionId>,
     pub(crate) gamma: Option<FunctionId>,
+    pub(crate) gamma_function: Option<FunctionId>,
     pub(crate) factorial: Option<FunctionId>,
     pub(crate) kronecker: Option<FunctionId>,
     seen: u64,
@@ -446,6 +447,7 @@ impl SpecialHeads {
     pub(crate) fn observe(&mut self, ctx: &Ctx<'_>, head: FunctionId, name: &str) {
         let (id, mask) = match name {
             "gamma" => (&mut self.gamma, Self::GAMMA),
+            "gamma_function" => (&mut self.gamma_function, Self::GAMMA),
             "factorial" => (&mut self.factorial, 1 << method_index("gamma.recurrence")),
             "bessel_j" => (&mut self.bessel, Self::BESSEL),
             "kronecker_delta" => (&mut self.kronecker, Self::KRONECKER),

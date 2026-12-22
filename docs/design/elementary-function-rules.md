@@ -413,9 +413,12 @@ branches on `(-1/e, 0)` and merges them at `-1/e`; the full complex solution is
 `ImageSet(lambert_w(z, branch=k), k)` over the integers. Complex completeness is not
 claimed until the other branches are built; until then they stay unevaluated.
 
-The exact constructor and real solver are implemented. Except for the exact values
-`W₀(0) = 0`, `W₀(e) = 1`, and `W₀(-1/e) = W₋₁(-1/e) = -1`, calls are symbolic;
-no numerical Lambert W evaluation is claimed.
+The exact constructor recognizes `W₀(0) = 0`, `W₀(e) = 1`, and
+`W₀(-1/e) = W₋₁(-1/e) = -1`. The real solver and certified numerical
+evaluation support the two real branches above. Numerical evaluation
+brackets the monotone inverse and declines to certify a value if the
+input enclosure straddles the branch boundary. The argument derivative
+is guarded to the open real branch; see [special functions](special-functions.md#lambert-w-and-lerch-transcendent).
 
 ## Hyperbolic functions at rational multiples of πi (approved 2026-12-19)
 

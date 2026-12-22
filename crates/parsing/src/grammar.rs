@@ -912,6 +912,23 @@ impl<'w> Parser<'_, 'w, '_> {
                     continue;
                 }
             }
+            if self.peek().kind == Kind::OpenBracket
+                && self.peek().spaces == 0
+                && self
+                    .ctx
+                    .facts(value)?
+                    .domain
+                    .shape
+                    .as_ref()
+                    .is_some_and(|shape| shape.0.len() == 1)
+                && let Some(function) = self.ctx.registry().function("vector_component")
+            {
+                self.advance();
+                let index = self.unary()?;
+                self.expect(Kind::CloseBracket)?;
+                value = self.ctx.construct(function, &[value, index])?;
+                continue;
+            }
             let Kind::Superscript(text) = &self.peek().kind else {
                 break;
             };

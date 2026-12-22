@@ -11,6 +11,34 @@ extern "C" {
 #endif
 
 /*
+ * euclidean_space: Constructs the domain of real points in the given dimension.
+ *   dimension (expression): The nonnegative integer dimension.
+ * Result (expression): an expression.
+ * No claim: Constructs a set expression.
+ * No certificate: No set algebra checker is registered.
+ */
+typedef struct verin_euclidean_space_options {
+    size_t size; /* sizeof(verin_euclidean_space_options), set by verin_euclidean_space_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_euclidean_space_options;
+void verin_euclidean_space_options_init(verin_euclidean_space_options* options);
+verin_status verin_euclidean_space(verin_context* ctx, verin_expression dimension, const verin_euclidean_space_options* options, verin_expression* result);
+
+/*
+ * unit_vectors: Constructs the domain of real vectors with Euclidean length one.
+ *   dimension (expression): The nonnegative integer dimension.
+ * Result (expression): an expression.
+ * No claim: Constructs a set expression.
+ * No certificate: No set algebra checker is registered.
+ */
+typedef struct verin_unit_vectors_options {
+    size_t size; /* sizeof(verin_unit_vectors_options), set by verin_unit_vectors_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_unit_vectors_options;
+void verin_unit_vectors_options_init(verin_unit_vectors_options* options);
+verin_status verin_unit_vectors(verin_context* ctx, verin_expression dimension, const verin_unit_vectors_options* options, verin_expression* result);
+
+/*
  * interval: Constructs a real interval, closed by default.
  *   start (expression): The lower endpoint.
  *   end (expression): The upper endpoint.

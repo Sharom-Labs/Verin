@@ -173,17 +173,43 @@ shape makes both argument functions entire, including on the negative axis.
 
 With the shape fixed, the argument derivatives are $-x^{a-1}e^{-x}$ (upper)
 and $x^{a-1}e^{-x}$ (lower). The chain rule retains the argument-domain and
-shape-pole guards. No argument-only rule applies to a varying shape.
+shape-pole guards. When both arguments vary, add the two partials with
+their corresponding chain-rule factors. At fixed $x$ off the slit and away from the lower shape poles, the lower
+shape derivative is
+$\gamma(a,x)\operatorname{Log}x - x^a\,{}_2F_2(a,a;a+1,a+1;-x)/a^2$.
+It follows by locally uniform differentiation of the lower series:
+$(a)_k/(a+1)_k=a/(a+k)$. Subtract this derivative from
+$\Gamma(a)\psi(a)$ for the upper shape derivative. This particular upper
+formula does not apply at its removable shape singularities, and the
+integer-shape removal of the argument cut does not extend to a shape
+neighborhood.
 
 For positive integer upper shape, an exponential times a finite polynomial
 avoids continuation across the cut. Otherwise the upper enclosure integrates
 Taylor coefficients on certified short segments and bounds the remote tail
-by a decaying exponential times a power. The lower enclosure uses the
-convergent series $x^a\sum_{k\ge0}(-x)^k/[k!(a+k)]$ and a geometric tail
+by a decaying exponential times a power. Far enough to the right, take
+finitely many steps of integration by parts instead. After extracting
+$e^{-x}x^{a-1}$, the error is the magnitude of the first omitted factor
+times a bound on the normalized residual integral. For $t\ge0$,
+$|1+t/x|\ge1$ and $\log|1+t/x|\le t/\Re x$ when $\Re x>0$.
+With $\Re(a-1)\le\Re x/2$, the integral is bounded by
+$2e^{\pi|\Im a|/2}$. Only use this route when the resulting error bound
+meets the working target. On the same right tail, the lower enclosure can
+subtract the upper enclosure from complete gamma. Elsewhere the lower
+enclosure uses the convergent series $x^a\sum_{k\ge0}(-x)^k/[k!(a+k)]$ and a geometric tail
 majorant, retaining the meromorphic dependence on shape. At zero and
 $\Re(a)>0$ the lower endpoint is zero; the upper endpoint is the complete
-gamma integral, the sum of the lower and upper integrals at one. For a
-positive integer shape the same value is the corresponding factorial. Other endpoints or a box whose
+gamma integral, the sum of the lower and upper integrals at one. If the
+positive-real-part condition is known, construction uses these exact
+endpoint values. For a positive integer shape the upper value is the
+corresponding factorial, and local series use the finite exponential
+polynomial for the upper function and its complement for the lower one.
+For rational nonintegral shape and a one-sided approach through positive
+arguments, the same convergent lower series gives a Puiseux expansion; the
+upper expansion subtracts it from the complete value.
+Along the positive real tail, the upper value tends to zero for any fixed
+finite shape. The lower value tends to complete gamma when the shape is
+not a pole. Other endpoints or a box whose
 branch, shape pole, or accuracy cannot be resolved may be declined rather
 than assigned a value by totalization. The generalized exponential integral
 uses the same upper enclosure and a principal power, with the convergent
@@ -194,6 +220,15 @@ endpoint value at zero when $\Re(n)>1$.
 `gamma_function(z)` is the meromorphic continuation of the complete gamma
 integral. It has poles at the nonpositive integers and no branch cut. In
 particular, real values between its negative-axis poles need not be positive.
+
+The exact constructor recognizes positive integers and positive and
+negative half-integers, using $\Gamma(1/2)=\sqrt{\pi}$ and
+$\Gamma(z+1)=z\Gamma(z)$. It rejects exact poles. The recurrence and
+reflection are identities on their regular domains, not ways of assigning
+values at a pole. For large negative real part, numerical reflection uses
+$\Gamma(z)=\pi/[\sin(\pi z)\Gamma(1-z)]$ only when the denominator
+can be certified nonzero. `log_gamma(1)` and `log_gamma(2)` are exactly
+zero.
 
 `log_gamma(z)` is the analytic logarithm of gamma on the plane slit along
 $(-\infty,0]$, normalized to zero at one. It agrees with the real logarithm
@@ -211,6 +246,25 @@ periodic Bernoulli remainder bound. Shift back by subtracting principal
 logarithms for `log_gamma`; for `gamma_function`, exponentiate first and
 shift back by dividing by the product of the intervening arguments, so
 negative real nonintegers are handled without crossing a logarithmic cut.
+Far inside the right half-plane, use the exact lower bound on the real part
+in the periodic Bernoulli remainder bound to take fewer terms without losing
+accuracy.
+Far to the left, retain the analytic logarithm by reflecting through
+$1-z$. In the upper half-plane use
+$\log(2\pi)-i\pi/2+i\pi z-\operatorname{Log}(1-e^{2i\pi z})-\log\Gamma(1-z)$;
+use conjugation in the lower half-plane. The principal logarithm here
+acts on a factor with positive real part, not on gamma or sine itself.
+The expression agrees with the reflection identity on the positive
+interval $(0,1)$ in the upper boundary limit, fixing its branch.
+
+At supported rational centers, Taylor coefficients of `log_gamma` come from
+polygamma, and exponentiating the nonconstant part of that jet gives the
+`gamma_function` jet after multiplication by its value at the center. At a
+gamma pole, shift to a regular center and divide by the finite product from
+the recurrence to obtain a Laurent expansion on the punctured neighborhood.
+At zero approached from the positive ray,
+$\log\Gamma(z)=\log\Gamma(1+z)-\log z$ gives the logarithmic expansion.
+This does not assign a value at zero or define an expansion across the cut.
 
 `polygamma(x, order=n)` requires a nonnegative integer order (zero is
 digamma). It is meromorphic, with poles at the nonpositive integers and
@@ -218,8 +272,14 @@ no logarithmic cut. The argument derivative raises the order by one;
 a varying order is not differentiated. Its enclosure differentiates the
 Euler–Maclaurin expansion and its integral remainder in the shifted
 right half-plane, then uses the differentiated recurrence to shift back.
+Far to the left, it differentiates digamma's reflection identity:
+$\psi^{(n)}(z)=(-1)^n\psi^{(n)}(1-z)-\pi^{n+1}P_n(\cot(\pi z))$,
+where $P_0(t)=t$ and $P_{n+1}(t)=-(1+t^2)P_n'(t)$. The cotangent
+quotient is used only when the sine enclosure excludes zero.
 The numeric evaluator currently caps the order at 64 and fails closed
-when it cannot enclose the requested result.
+when it cannot enclose the requested result. For fixed order the
+symbolic series uses higher orders as Taylor coefficients and the
+differentiated recurrence for Laurent terms at supported poles.
 
 ## Beta functions: principal branches and parameter poles
 
@@ -319,6 +379,122 @@ The fixed-characteristic, fixed-parameter amplitude derivative is the
 reciprocal of $(1-n\sin^2\phi)\sqrt{1-m\sin^2\phi}$. The enclosure
 majorant includes the geometric series of this extra factor, and the
 complete evaluator rejects the singular endpoint $n=1$.
+
+## Exact orthogonal polynomials and spherical harmonics
+
+Degrees are nonnegative exact integers for the polynomial constructions.
+An unresolved, noninteger, or negative degree stays a named call; no
+analytic continuation in the degree is implied. Chebyshev first and
+second kind use $T_0=U_0=1$, $T_1=x$, $U_1=2x$; physicists' and
+probabilists' Hermite use $H_1=2x$ and $He_1=x$ respectively. Legendre
+uses $P_0=1$, $P_1=x$; generalized Laguerre, Gegenbauer and Jacobi take
+the normalization of their standard polynomial recurrences. Their
+coefficients are polynomial in the shape parameters: apparent poles
+from hypergeometric quotients or a degenerate three-term recurrence
+(e.g. at special Jacobi $\alpha+\beta$) must not turn into parameter
+poles. The Bernoulli polynomial uses the generating series
+$t e^{xt}/(e^t-1)$, hence $B_1(x)=x-1/2$.
+
+`associated_legendre` requires the phase keyword explicitly. At
+nonnegative integer degree and integer $0\le m\le l$, the Ferrers
+normalization is $(1-x^2)^{m/2}P_l^{(m)}(x)$ multiplied by $(-1)^m$
+when `condon_shortley_phase=True`. The polynomial factor is exact; for
+odd $m$ the principal square root is unavoidable outside a purely
+polynomial representation. Off the real Ferrers interval this choice
+has cuts where $1-x^2$ is nonpositive real; endpoint values are evaluated
+as finite limits. For order $-s$ with $0<s\le l$, multiply the same
+unphased derivative factor by $(l-s)!/(l+s)!$. The sign is $+1$ with
+`condon_shortley_phase=True` and $(-1)^s$ with it disabled; switching
+phase multiplies either signed order by $(-1)^{|m|}$.
+Out-of-range degree or order stays unevaluated rather than inventing a
+factorial at a negative argument.
+
+`spherical_harmonic` uses $\theta=$ `polar`, $\phi=$ `azimuth`, with
+$Y_l^m(\theta,\phi)=$ $( (2l+1)/(4\pi)\cdot(l-m)!/(l+m)!)^{1/2}$
+$P_l^m(\cos\theta)e^{im\phi}$ on the angular domain with the
+Condon–Shortley phase. The angular formula uses $\sin^{|m|}\theta$
+on the real polar range $[0,\pi]$ and for the entire continuation in the
+angles; it does not reapply a principal square root outside that range.
+No parameter pole is added for an unsupported order. `degree` and
+`order` remain exact and discrete.
+
+Exact construction exposes derivatives through the resulting polynomial,
+principal power, or entire angular expression. The finite constructor
+polls the run budget instead of imposing a polynomial-degree cutoff.
+Expansions whose indices do not fit in native integers stay named.
+Chebyshev values at $x=\pm 1$ require no expansion and work at any
+nonnegative integer degree. A retained call is not silently differentiated
+as a polynomial or evaluated numerically. No integration rules or
+compiled-expression operations are added.
+
+## Lambert W and Lerch transcendent
+
+`lambert_w(z, branch=0)` follows the branch and integer-selection contract
+in [elementary function rules](elementary-function-rules.md#lambert-w-approved-2026-12-19).
+The certified numerical routes are the two real inverse branches of
+$w e^w$: branch zero on $[-1/e,\infty)$ and branch minus one on
+$[-1/e,0)$. They meet at $w=-1$; this is a branch point, not a pole.
+Other branches remain symbolic. Ambiguous real-domain boundaries are not
+crossed. With branch fixed, the derivative on the open real branch is
+$e^{-W}/(1+W)$; this form is also valid at $W_0(0)=0$, and does not divide
+by zero there. The derivative is not finite at the meeting point.
+
+`lerch_transcendent(z, s=, a=)` uses the principal powers in
+$\Phi(z,s,a)=\sum_{n\ge0} z^n(a+n)^{-s}$, starting at $|z|<1$,
+$\operatorname{Re}a>0$. In $a$ the principal powers exclude the
+nonpositive real axis: at $a=-n$ the term is a pole for positive integer
+$s$, and in general has a branch singularity; apparent singularities can
+be removable for nonpositive integer $s$. The continuation in $z$ has
+the principal cut $[1,\infty)$ in general; its endpoint, including any
+parameter-dependent removability, is not evaluated by the disk route.
+The numerical series certifies only the open disk and the right half-plane
+in $a$. The tail ratio is bounded by $|z|\exp(|s|/(n+\operatorname{Re}a))$,
+using the horizontal segment difference of principal logarithms. A bound
+strictly below one makes a certified geometric tail possible; otherwise
+return no enclosure.
+
+With $s,a$ fixed within the series domain, the argument derivative is
+$\Phi(z,s-1,a+1)-a\Phi(z,s,a+1)$, including at zero. Varying $s$ or $a$
+is not this derivative rule.
+
+## Jacobi elliptic functions and amplitude
+
+All four functions take `x` and exactly one of `parameter=m` and
+`modulus=k` (with $m=k^2$). At real $0\le m<1$, define
+$A=\operatorname{am}(x\mid m)$ as the increasing real inverse of
+$\int_0^A(1-m\sin^2 t)^{-1/2}\,dt$, with $A(0)=0$. Do not reduce
+amplitude into a principal `arcsin` range: it is unwrapped on the real
+line. Then $\operatorname{sn}=\sin A$, $\operatorname{cn}=\cos A$, and
+$\operatorname{dn}=\sqrt{1-m\sin^2 A}$, positive there. At $m=0$ these
+are $\sin x,\cos x,1,x$; at $m=1$ the real limits are
+$\tanh x,\operatorname{sech}x,\operatorname{sech}x,\arcsin(\tanh x)$.
+
+The complex argument functions sn, cn and dn continue meromorphically
+from zero; do not certify across poles. The amplitude is the analytic
+continuation of the local inverse at zero, with the square-root branch
+fixed by $A'(0)=1$. It is not a single-valued inverse globally. This
+implementation certifies the real branch only, on $0\le m\le1$; it does
+not choose a complex continuation across a cut in the argument or
+parameter. Neither real parameter endpoint is a pole of the four functions
+at finite real $x$. Other parameter regions and ambiguous boxes fail closed.
+
+On that real branch with fixed parameter,
+$\operatorname{sn}'=\operatorname{cn}\operatorname{dn}$,
+$\operatorname{cn}'=-\operatorname{sn}\operatorname{dn}$,
+$\operatorname{dn}'=-m\operatorname{sn}\operatorname{cn}$, and
+$A'=\operatorname{dn}$. Differentiation retains the real-argument and
+parameter guards; it does not silently discard a varying parameter.
+
+For $0<m<1$ the real descending Landen transformation uses the
+arithmetic/geometric mean iteration. From $a_0=1$, $b_0=\sqrt{1-m}$,
+set $a_j=(a_{j-1}+b_{j-1})/2$, $b_j=\sqrt{a_{j-1}b_{j-1}}$, and
+$k_j=(a_{j-1}-b_{j-1})/(2a_j)$. Starting at the amplitude for
+argument $2^j a_j x$ and parameter $k_j^2$, recover the preceding phase
+by halving the sum of the current phase and $\arcsin(k_j\sin(\text{phase}))$.
+For the terminal phase approximation $u=2^j a_j x$, the error is at most
+$|u|k_j^2$: the derivative of the terminal amplitude is between
+$\sqrt{1-k_j^2}$ and 1, and $1-\sqrt{1-k_j^2}\le k_j^2$. Widen before
+descending and leave all arithmetic rounded outward.
 
 ## Cylindrical Bessel, Airy, Hankel and spherical Bessel functions
 

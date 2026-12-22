@@ -113,15 +113,17 @@ pub(super) fn place(slots: &mut [Slot], slot: Slot) {
 
 /// The hash of a name: its bytes eight at a time, then mixed.
 #[inline]
-pub(crate) fn text_hash(text: &str) -> u64 {
+pub(crate) const fn text_hash(text: &str) -> u64 {
     const MULTIPLIER: u64 = 0x9e37_79b9_7f4a_7c15;
     let bytes = text.as_bytes();
     let mut state = bytes.len() as u64;
     let (words, rest) = bytes.as_chunks::<8>();
-    for word in words {
-        state = (state ^ u64::from_le_bytes(*word))
+    let mut i = 0;
+    while i < words.len() {
+        state = (state ^ u64::from_le_bytes(words[i]))
             .wrapping_mul(MULTIPLIER)
             .rotate_left(23);
+        i += 1;
     }
     state = (state ^ last_bytes(rest)).wrapping_mul(MULTIPLIER);
     mix64(state)
@@ -130,19 +132,21 @@ pub(crate) fn text_hash(text: &str) -> u64 {
 /// Up to seven bytes, little-endian, read in at most three steps (four,
 /// two, and one bytes) rather than copied into a buffer.
 #[inline]
-fn last_bytes(rest: &[u8]) -> u64 {
+const fn last_bytes(mut rest: &[u8]) -> u64 {
     let mut word = 0u64;
     let mut read = 0;
-    if let [a, b, c, d, ..] = rest {
-        word = u64::from(u32::from_le_bytes([*a, *b, *c, *d]));
+    if let [a, b, c, d, tail @ ..] = rest {
+        word = u32::from_le_bytes([*a, *b, *c, *d]) as u64;
         read = 4;
+        rest = tail;
     }
-    if let [a, b, ..] = rest[read..] {
-        word |= u64::from(u16::from_le_bytes([a, b])) << (8 * read);
+    if let [a, b, tail @ ..] = rest {
+        word |= (u16::from_le_bytes([*a, *b]) as u64) << (8 * read);
         read += 2;
+        rest = tail;
     }
-    if let [a, ..] = rest[read..] {
-        word |= u64::from(a) << (8 * read);
+    if let [a, ..] = rest {
+        word |= (*a as u64) << (8 * read);
     }
     word
 }
