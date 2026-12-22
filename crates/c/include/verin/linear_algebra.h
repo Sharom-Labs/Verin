@@ -159,6 +159,21 @@ void verin_trace_options_init(verin_trace_options* options);
 verin_status verin_trace(verin_context* ctx, verin_expression matrix, const verin_trace_options* options, verin_expression* result);
 
 /*
+ * norm: Returns the Frobenius norm by default or the indicated induced norm. The spectral norm currently supports exact rational or diagonal matrices.
+ *   matrix (expression): An explicit matrix.
+ * Result (expression): an expression.
+ * No claim: No matrix norm checker is registered.
+ * No certificate: No matrix norm checker is registered.
+ */
+typedef struct verin_norm_options {
+    size_t size; /* sizeof(verin_norm_options), set by verin_norm_options_init */
+    verin_expression p; /* Use 1 for the maximum column sum, 2 for the spectral norm, or infinity for the maximum row sum. Omit p for the Frobenius norm. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_norm_options;
+void verin_norm_options_init(verin_norm_options* options);
+verin_status verin_norm(verin_context* ctx, verin_expression matrix, const verin_norm_options* options, verin_expression* result);
+
+/*
  * determinant: Returns the determinant of a square matrix.
  *   matrix (expression): An explicit matrix.
  * Result (expression): an expression.
@@ -173,6 +188,20 @@ typedef struct verin_determinant_options {
 void verin_determinant_options_init(verin_determinant_options* options);
 verin_status verin_determinant(verin_context* ctx, verin_expression matrix, const verin_determinant_options* options, verin_expression* result);
 verin_status verin_determinant_lazy(verin_context* ctx, verin_expression matrix, const verin_determinant_options* options, verin_expression* result);
+
+/*
+ * is_invertible: Returns True if the matrix is always invertible on its domain, False if it is never invertible, and Unknown otherwise.
+ *   matrix (expression): A matrix.
+ * Result (truth): a verin_truth.
+ * No claim: The shared determinant and condition rules decide the proposition.
+ * No certificate: No separate invertibility checker is registered.
+ */
+typedef struct verin_is_invertible_options {
+    size_t size; /* sizeof(verin_is_invertible_options), set by verin_is_invertible_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_is_invertible_options;
+void verin_is_invertible_options_init(verin_is_invertible_options* options);
+verin_status verin_is_invertible(verin_context* ctx, verin_expression matrix, const verin_is_invertible_options* options, verin_truth* result);
 
 /*
  * inverse: Returns the inverse of a square matrix, guarded by a nonzero determinant when symbolic; raises SingularMatrix when exactly singular.
@@ -447,7 +476,7 @@ void verin_eigenvectors_options_init(verin_eigenvectors_options* options);
 verin_status verin_eigenvectors(verin_context* ctx, verin_expression matrix, const verin_eigenvectors_options* options, verin_expression* result);
 
 /*
- * is_diagonalizable: Decides whether an exact rational matrix has an eigenvector basis over the complex numbers.
+ * is_diagonalizable: Decides whether a square matrix has an eigenvector basis over the complex numbers. Returns unknown if the available facts and exact algorithms do not decide it.
  *   matrix (expression): A square exact rational matrix.
  * Result (truth): a verin_truth.
  * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.

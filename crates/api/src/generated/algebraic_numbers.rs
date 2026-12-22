@@ -136,12 +136,12 @@ pub trait AlgebraicNumbersOperations {
     /// Certificate: `root_isolation`, checked by `root_counts`.
     fn real_roots(&self, polynomial: Expr, variable: Expr, options: RealRootsOptions) -> Result<Vec<Expr>, Error>;
 
-    /// Returns the minimal polynomial over the rationals in primitive integer form (proposed name).
+    /// Returns the minimal polynomial: primitive integer form for an algebraic scalar, or the monic polynomial of least degree annihilating a square exact rational matrix. The algebraic-value checker covers scalar inputs only.
     ///
-    /// - `expression`: An algebraic constant built from rationals, root values, sums, products and rational powers.
+    /// - `expression`: An algebraic constant or a square matrix with exact rational entries.
     /// - `variable`: The polynomial's variable, a symbol.
     ///
-    /// Claim (`algebraic_value`): The primitive integer polynomial with positive leading coefficient irreducible over Q and vanishing at the expression.
+    /// Claim (`algebraic_value`): For an algebraic scalar, the primitive irreducible integer polynomial with positive leading coefficient vanishing at the expression.
     /// Certificate: `algebraic_value`, checked by `algebraic_value`.
     fn minimal_polynomial(&self, expression: Expr, variable: Expr, options: MinimalPolynomialOptions) -> Result<Expr, Error>;
 

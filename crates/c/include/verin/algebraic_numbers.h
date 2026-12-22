@@ -57,11 +57,11 @@ void verin_real_roots_options_init(verin_real_roots_options* options);
 verin_status verin_real_roots(verin_context* ctx, verin_expression polynomial, verin_expression variable, const verin_real_roots_options* options, verin_value** result);
 
 /*
- * minimal_polynomial: Returns the minimal polynomial over the rationals in primitive integer form (proposed name).
- *   expression (expression): An algebraic constant built from rationals, root values, sums, products and rational powers.
+ * minimal_polynomial: Returns the minimal polynomial: primitive integer form for an algebraic scalar, or the monic polynomial of least degree annihilating a square exact rational matrix. The algebraic-value checker covers scalar inputs only.
+ *   expression (expression): An algebraic constant or a square matrix with exact rational entries.
  *   variable (expression): The polynomial's variable, a symbol.
  * Result (expression): an expression.
- * Claim (algebraic_value): The primitive integer polynomial with positive leading coefficient irreducible over Q and vanishing at the expression.
+ * Claim (algebraic_value): For an algebraic scalar, the primitive irreducible integer polynomial with positive leading coefficient vanishing at the expression.
  * Certificate: algebraic_value, checked by algebraic_value.
  */
 typedef struct verin_minimal_polynomial_options {

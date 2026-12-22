@@ -4,7 +4,7 @@ guards in results. The mathematics is tested in Rust
 
 import pytest
 
-from verin import Expression, Integer, Matrix, ShapeMismatch, SingularMatrix, Symbol
+from verin import Expression, Integer, Matrix, ShapeMismatch, SingularMatrix, SingularMatrixError, Symbol, Unknown
 
 
 def test_matrices_have_their_own_class():
@@ -33,8 +33,16 @@ def test_symbolic_inverse_carries_the_determinant_guard():
 
 
 def test_singular_matrices_raise():
-    with pytest.raises(SingularMatrix):
+    with pytest.raises(SingularMatrixError):
         Matrix([[1, 2], [2, 4]]).inverse()
+
+
+def test_invertibility_respects_conditions_on_the_matrix():
+    x = Symbol("invertibility_x")
+    a = Matrix([[x, 0], [0, 1]])
+    assert a.is_invertible() is Unknown
+    assert a.assume(x.not_equal_to(0)).is_invertible() is True
+    assert a.assume(x.equal_to(0), refine=True).is_invertible() is False
 
 
 def test_linear_solve():
@@ -807,3 +815,63 @@ def test_svd_orders_singular_values_of_a_nondiagonal_gram_matrix(a_rows):
     assert s == Matrix([[4, 0], [0, 2]])
     assert u.transpose() * u == v.transpose() * v == Matrix.identity(2)
     assert u * s * v.transpose() == a
+
+
+@pytest.mark.parametrize("p", [1, 2])
+def test_diagonal_norm_remains_valid_when_parameter_order_switches(p):
+    x = Symbol("matrix_norm_x")
+    norm = Matrix([[x, 0], [0, 3]]).norm(p=p)
+    for value, expected in [(0, 3), (-2, 3), (-5, 5)]:
+        assert norm.substitute({x: value}).evaluate() == Integer(expected)
+
+
+def test_frobenius_norm_uses_complex_magnitudes():
+    from verin import I
+
+    assert Matrix([[3, 4 * I]]).norm() == Integer(5)
+
+
+def test_matrix_minimal_polynomial_uses_the_biggest_jordan_block():
+    x = Symbol("matrix_minpoly_x")
+    a = Matrix([[2, 1, 0], [0, 2, 0], [0, 0, 2]])
+    assert a.minimal_polynomial(x) == (x**2 - 4*x + 4)
+    with pytest.raises(ShapeMismatch):
+        Matrix([[1, 2]]).minimal_polynomial(x)
+
+
+@pytest.mark.parametrize("kind, options", [
+    ("svd", {}), ("svd", {"full": True}),
+    ("polar", {"side": "left"}), ("polar", {"side": "right"}),
+])
+@pytest.mark.parametrize("wide", [False, True])
+def test_spectral_factor_solve_preserves_free_variables_and_rejects_inconsistency(kind, options, wide):
+    from verin import Undefined
+
+    a = Matrix([[0, 1], [0, 1], [0, 0]])
+    if wide:
+        a = a.transpose()
+    d = a.decomposition(kind, **options)
+    b = Matrix([[0], [2]]) if wide else Matrix([[2], [2], [0]])
+    solution = d.solve(b)
+    assert a * solution == b
+    # Check that the free direction is not set to zero. Each shape has
+    # an unconstrained first coordinate or difference of coordinates.
+    free = solution[0, 0]
+    symbols = free.free_symbols()
+    assert symbols
+    samples = [free.substitute(dict.fromkeys(symbols, k)) for k in (0, 1)]
+    assert samples[0] != samples[1]
+    inconsistent = Matrix([[1], [2]]) if wide else Matrix([[2], [3], [0]])
+    with pytest.raises(Undefined):
+        d.solve(inconsistent)
+
+
+def test_symbolic_diagonalizability_uses_proved_structure():
+    from verin import Reals, Unknown
+
+    x = Symbol("spectral_structural_x", domain=Reals)
+    assert Matrix([[x, 0], [0, x]]).is_diagonalizable() is True
+    assert Matrix([[x, 1], [1, x]]).is_diagonalizable() is True
+    assert Matrix([[x, 1], [0, x + 1]]).is_diagonalizable() is True
+    assert Matrix([[x, 1], [0, x]]).is_diagonalizable() is False
+    assert Matrix([[x, x], [0, x]]).is_diagonalizable() is Unknown

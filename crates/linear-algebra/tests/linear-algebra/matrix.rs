@@ -51,3 +51,26 @@ fn guarded_entries_guard_the_matrix() {
         Ok(())
     });
 }
+
+#[test]
+fn invertibility_distinguishes_singular_regular_and_parameter_dependent_matrices() {
+    with_ctx(|ctx| {
+        for (rows, expected) in [
+            ([&["x", "1"][..], &["1", "0"][..]], Truth::True),
+            ([&["x", "1"][..], &["2*x", "2"][..]], Truth::False),
+            ([&["x", "0"][..], &["0", "1"][..]], Truth::Unknown),
+        ] {
+            let m = matrix(ctx, &rows);
+            assert_eq!(
+                ctx.is_invertible(m, IsInvertibleOptions::default())?,
+                expected
+            );
+        }
+        let rectangular = integers(ctx, &[&[1, 2]]);
+        assert_eq!(
+            ctx.is_invertible(rectangular, IsInvertibleOptions::default())?,
+            Truth::False
+        );
+        Ok(())
+    });
+}
