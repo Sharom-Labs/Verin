@@ -162,7 +162,7 @@ impl Walk<'_, '_> {
                         self.complete_gamma(named, &arguments)
                     }
                     Named::ZetaFunction if arguments.len() == 1 => self.zeta_regular(u),
-                    Named::Polylog if let [_, z] = arguments[..] => {
+                    Named::Polylog if let [z, _] = arguments[..] => {
                         let one = ctx.integer(Integer::ONE)?;
                         let minus_one = ctx.integer(Integer::from_i64(-1))?;
                         let delta = ctx.add(one, ctx.multiply(minus_one, z)?)?;
