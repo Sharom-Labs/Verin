@@ -59,23 +59,32 @@ def _jordan_factors(self):
     return iter((self.P, self.J))
 
 
-def _only_case(self):
-    return (self,)
+def _cases(self):
+    return tuple(_verin.call("matrix_cases", self))
 
 
 def _restrict_case(self, condition):
-    return self.assume(condition)
+    return _verin.call("matrix_when", self, condition)
 
 
 def _solve(self, right_side, *, budget=None):
     return _verin.call("decomposition.solve", self, right_side, budget=budget)
 
 
-def install(sequence, subspace, decomposition, eigen, jordan):
-    for result in (subspace, decomposition):
-        result.cases = property(_only_case)
-        result.generic = property(lambda self: self)
+def install(sequence, subspace, row_reduction, decomposition, eigen, jordan):
+    for result in (_verin.Expression, sequence, subspace, row_reduction, decomposition):
+        result.cases = property(_cases)
+        result.condition = property(lambda self: _verin.call("matrix_condition", self))
+        result.generic = property(lambda self: _verin.call("matrix_generic", self))
         result.when = _restrict_case
+    subspace.basis = property(lambda self: _verin.call("basis", self))
+    subspace.dimension = property(lambda self: _verin.call("dimension", self))
+    subspace.contains = lambda self, vector: _verin.call("contains", self, vector)
+    subspace.__len__ = lambda self: len(self.basis)
+    subspace.__iter__ = lambda self: iter(self.basis)
+    subspace.__getitem__ = lambda self, index: self.basis[index]
+    row_reduction.matrix = property(lambda self: _verin.call("row_reduction.matrix", self))
+    row_reduction.pivot_columns = property(lambda self: _verin.call("row_reduction.pivot_columns", self))
     decomposition.solve = _solve
     eigen.kind = property(lambda self: "eigen")
     jordan.kind = property(lambda self: "jordan")

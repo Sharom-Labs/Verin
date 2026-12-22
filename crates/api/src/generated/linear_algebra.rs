@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Truth, Value};
 use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_integer, into_list, into_truth, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "eigenvalues", "eigenvectors", "is_diagonalizable", "decomposition", "sequence.prefix", "sequence.len", "minimum", "maximum", "contains", "decomposition.factor", "decomposition.solve", "eigenvalue", "algebraic_multiplicity", "basis", "dimension", "eigenvector_matrix", "diagonal_matrix", "jordan.p", "jordan.j"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "eigenvalues", "eigenvectors", "is_diagonalizable", "decomposition", "sequence.prefix", "sequence.len", "minimum", "maximum", "contains", "decomposition.factor", "decomposition.solve", "eigenvalue", "algebraic_multiplicity", "basis", "dimension", "eigenvector_matrix", "diagonal_matrix", "matrix_cases", "matrix_condition", "matrix_generic", "matrix_when", "row_reduction.matrix", "row_reduction.pivot_columns", "jordan.p", "jordan.j"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent"];
@@ -27,10 +27,10 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "determinant", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "inverse", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "linear_solve", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "row_reduce", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "row_reduce", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::RowReduction, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "pivot_columns", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
-    crate::OperationSignature { name: "rank", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
-    crate::OperationSignature { name: "null_space", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "rank", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "null_space", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Subspace, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "characteristic_polynomial", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "matrix_power", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "echelon_form", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
@@ -41,7 +41,7 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "adjugate", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "is_nilpotent", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "eigenvalues", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["value", "magnitude", "real_part", "imaginary_part"])), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["ascending", "descending"])), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::MathSequence, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "eigenvectors", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "eigenvectors", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::MathSequence, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "is_diagonalizable", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Truth },
     crate::OperationSignature { name: "decomposition", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Choice(&["eigen", "jordan", "lu", "ldl", "rank", "qr", "cholesky", "smith", "hermite", "hessenberg", "schur", "polar", "svd"]), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["none", "partial", "full", "rook", "column"])), crate::ParameterType::Optional(&crate::ParameterType::Bool), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["right", "left"]))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "sequence.prefix", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
@@ -57,6 +57,12 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "dimension", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "eigenvector_matrix", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "diagonal_matrix", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "matrix_cases", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "matrix_condition", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "matrix_generic", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "matrix_when", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "row_reduction.matrix", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "row_reduction.pivot_columns", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "jordan.p", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "jordan.j", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
 ];
@@ -146,6 +152,18 @@ static DIMENSION: OperationCache = OperationCache::new("dimension");
 static EIGENVECTOR_MATRIX: OperationCache = OperationCache::new("eigenvector_matrix");
 
 static DIAGONAL_MATRIX: OperationCache = OperationCache::new("diagonal_matrix");
+
+static MATRIX_CASES: OperationCache = OperationCache::new("matrix_cases");
+
+static MATRIX_CONDITION: OperationCache = OperationCache::new("matrix_condition");
+
+static MATRIX_GENERIC: OperationCache = OperationCache::new("matrix_generic");
+
+static MATRIX_WHEN: OperationCache = OperationCache::new("matrix_when");
+
+static ROW_REDUCTION_MATRIX: OperationCache = OperationCache::new("row_reduction.matrix");
+
+static ROW_REDUCTION_PIVOT_COLUMNS: OperationCache = OperationCache::new("row_reduction.pivot_columns");
 
 static JORDAN_P: OperationCache = OperationCache::new("jordan.p");
 
@@ -1074,6 +1092,96 @@ impl Default for DiagonalMatrixOptions {
     }
 }
 
+/// Options for `matrix_cases`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MatrixCasesOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for MatrixCasesOptions {
+    fn default() -> MatrixCasesOptions {
+        MatrixCasesOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `matrix_condition`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MatrixConditionOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for MatrixConditionOptions {
+    fn default() -> MatrixConditionOptions {
+        MatrixConditionOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `matrix_generic`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MatrixGenericOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for MatrixGenericOptions {
+    fn default() -> MatrixGenericOptions {
+        MatrixGenericOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `matrix_when`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MatrixWhenOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for MatrixWhenOptions {
+    fn default() -> MatrixWhenOptions {
+        MatrixWhenOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `row_reduction.matrix`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RowReductionMatrixOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RowReductionMatrixOptions {
+    fn default() -> RowReductionMatrixOptions {
+        RowReductionMatrixOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `row_reduction.pivot_columns`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RowReductionPivotColumnsOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RowReductionPivotColumnsOptions {
+    fn default() -> RowReductionPivotColumnsOptions {
+        RowReductionPivotColumnsOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
 /// Options for `jordan.p`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct JordanPOptions {
@@ -1222,7 +1330,7 @@ pub trait LinearAlgebraOperations {
     /// Certificate: `linear_solution`, checked by `matrix_at_points`.
     fn linear_solve(&self, matrix: Expr, right_side: Expr, options: LinearSolveOptions) -> Result<Expr, Error>;
 
-    /// Returns the reduced row echelon form of a matrix.
+    /// Returns the reduced row echelon form and pivot columns, including parameter cases.
     ///
     /// - `matrix`: An explicit matrix.
     ///
@@ -1238,21 +1346,21 @@ pub trait LinearAlgebraOperations {
     /// Certificate: `row_reduction`, checked by `matrix_at_points`.
     fn pivot_columns(&self, matrix: Expr, options: PivotColumnsOptions) -> Result<Vec<Integer>, Error>;
 
-    /// Returns the rank of a matrix.
+    /// Returns the rank, as an integer or a piecewise expression when it depends on parameters.
     ///
     /// - `matrix`: An explicit matrix.
     ///
-    /// Claim (`rank`): The result is the rank of `matrix` over the field of its entries (for symbolic entries, the rank for all values outside a proper algebraic subset).
+    /// Claim (`rank`): At every parameter value where `matrix` is defined, the result is its rank.
     /// Certificate: `row_reduction`, checked by `matrix_at_points`.
-    fn rank(&self, matrix: Expr, options: RankOptions) -> Result<Integer, Error>;
+    fn rank(&self, matrix: Expr, options: RankOptions) -> Result<Expr, Error>;
 
-    /// Returns a basis of the null space as column vectors.
+    /// Returns the null subspace, including its basis and any parameter cases.
     ///
     /// - `matrix`: An explicit matrix.
     ///
     /// Claim (`kernel_vectors`): The result is a basis of the column vectors `v` with `matrix * v = 0`, wherever its vectors are defined.
     /// Certificate: `kernel_vectors`, checked by `matrix_at_points`.
-    fn null_space(&self, matrix: Expr, options: NullSpaceOptions) -> Result<Vec<Expr>, Error>;
+    fn null_space(&self, matrix: Expr, options: NullSpaceOptions) -> Result<Expr, Error>;
 
     /// Returns the characteristic polynomial `det(variable * I - matrix)` of a square matrix.
     ///
@@ -1344,13 +1452,13 @@ pub trait LinearAlgebraOperations {
     /// No certificate: Spectral claim checking is not yet registered.
     fn eigenvalues(&self, matrix: Expr, options: EigenvaluesOptions) -> Result<Expr, Error>;
 
-    /// Returns an eigenspace for each distinct eigenvalue of an exact rational matrix.
+    /// Returns one eigenspace per distinct eigenvalue, with cases when multiplicities or bases depend on parameters.
     ///
     /// - `matrix`: A square exact rational matrix.
     ///
     /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
     /// No certificate: Spectral claim checking is not yet registered.
-    fn eigenvectors(&self, matrix: Expr, options: EigenvectorsOptions) -> Result<Vec<Expr>, Error>;
+    fn eigenvectors(&self, matrix: Expr, options: EigenvectorsOptions) -> Result<Expr, Error>;
 
     /// Decides whether an exact rational matrix has an eigenvector basis over the complex numbers.
     ///
@@ -1477,6 +1585,55 @@ pub trait LinearAlgebraOperations {
     /// No certificate: Spectral claim checking is not yet registered.
     fn diagonal_matrix(&self, decomposition: Expr, options: DiagonalMatrixOptions) -> Result<Expr, Error>;
 
+    /// Returns the disjoint cases of a structured matrix answer.
+    ///
+    /// - `answer`: A structured matrix answer.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn matrix_cases(&self, answer: Expr, options: MatrixCasesOptions) -> Result<Vec<Expr>, Error>;
+
+    /// Returns the condition carried by a selected matrix answer.
+    ///
+    /// - `answer`: A structured matrix answer.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn matrix_condition(&self, answer: Expr, options: MatrixConditionOptions) -> Result<Expr, Error>;
+
+    /// Returns the generic case with its conditions.
+    ///
+    /// - `answer`: A structured matrix answer.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn matrix_generic(&self, answer: Expr, options: MatrixGenericOptions) -> Result<Expr, Error>;
+
+    /// Restricts a structured matrix answer to a condition.
+    ///
+    /// - `answer`: A structured matrix answer.
+    /// - `condition`: The selecting condition.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn matrix_when(&self, answer: Expr, condition: Expr, options: MatrixWhenOptions) -> Result<Expr, Error>;
+
+    /// Returns the reduced matrix after selecting a case.
+    ///
+    /// - `answer`: A row reduction.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn row_reduction_matrix(&self, answer: Expr, options: RowReductionMatrixOptions) -> Result<Expr, Error>;
+
+    /// Returns the zero-based pivot columns after selecting a case.
+    ///
+    /// - `answer`: A row reduction.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn row_reduction_pivot_columns(&self, answer: Expr, options: RowReductionPivotColumnsOptions) -> Result<Vec<Integer>, Error>;
+
     /// Returns the change of basis P.
     ///
     /// - `decomposition`: The Jordan decomposition.
@@ -1601,16 +1758,16 @@ macro_rules! methods { () => {
         into_list("pivot_columns", result)?.into_iter().map(|item| into_integer("pivot_columns", item)).collect()
     }
 
-    fn rank(&self, matrix: Expr, options: RankOptions) -> Result<Integer, Error> {
+    fn rank(&self, matrix: Expr, options: RankOptions) -> Result<Expr, Error> {
         let RankOptions { budget } = options;
-        let result = self.typed_call(&RANK, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
-        into_integer("rank", result)
+        let result = self.typed_call(&RANK, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
+        into_expression("rank", result)
     }
 
-    fn null_space(&self, matrix: Expr, options: NullSpaceOptions) -> Result<Vec<Expr>, Error> {
+    fn null_space(&self, matrix: Expr, options: NullSpaceOptions) -> Result<Expr, Error> {
         let NullSpaceOptions { budget } = options;
-        let result = self.typed_call(&NULL_SPACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
-        into_list("null_space", result)?.into_iter().map(|item| into_expression("null_space", item)).collect()
+        let result = self.typed_call(&NULL_SPACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
+        into_expression("null_space", result)
     }
 
     fn characteristic_polynomial(&self, matrix: Expr, variable: Expr, options: CharacteristicPolynomialOptions) -> Result<Expr, Error> {
@@ -1687,10 +1844,10 @@ macro_rules! methods { () => {
         into_expression("eigenvalues", result)
     }
 
-    fn eigenvectors(&self, matrix: Expr, options: EigenvectorsOptions) -> Result<Vec<Expr>, Error> {
+    fn eigenvectors(&self, matrix: Expr, options: EigenvectorsOptions) -> Result<Expr, Error> {
         let EigenvectorsOptions { budget } = options;
-        let result = self.typed_call(&EIGENVECTORS, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
-        into_list("eigenvectors", result)?.into_iter().map(|item| into_expression("eigenvectors", item)).collect()
+        let result = self.typed_call(&EIGENVECTORS, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
+        into_expression("eigenvectors", result)
     }
 
     fn is_diagonalizable(&self, matrix: Expr, options: IsDiagonalizableOptions) -> Result<Truth, Error> {
@@ -1808,6 +1965,45 @@ macro_rules! methods { () => {
         into_expression("diagonal_matrix", result)
     }
 
+    fn matrix_cases(&self, answer: Expr, options: MatrixCasesOptions) -> Result<Vec<Expr>, Error> {
+        let MatrixCasesOptions { budget } = options;
+        let result = self.typed_call(&MATRIX_CASES, &[Value::Expr(answer)], budget, crate::CallResultKind::Other)?;
+        into_list("matrix_cases", result)?.into_iter().map(|item| into_expression("matrix_cases", item)).collect()
+    }
+
+    fn matrix_condition(&self, answer: Expr, options: MatrixConditionOptions) -> Result<Expr, Error> {
+        let MatrixConditionOptions { budget } = options;
+        let result = self.typed_call(&MATRIX_CONDITION, &[Value::Expr(answer)], budget, crate::CallResultKind::Expression)?;
+        into_expression("matrix_condition", result)
+    }
+
+    fn matrix_generic(&self, answer: Expr, options: MatrixGenericOptions) -> Result<Expr, Error> {
+        let MatrixGenericOptions { budget } = options;
+        let result = self.typed_call(&MATRIX_GENERIC, &[Value::Expr(answer)], budget, crate::CallResultKind::Expression)?;
+        into_expression("matrix_generic", result)
+    }
+
+    fn matrix_when(&self, answer: Expr, condition: Expr, options: MatrixWhenOptions) -> Result<Expr, Error> {
+        let MatrixWhenOptions { budget } = options;
+        let result = self.typed_call(&MATRIX_WHEN, &[
+            Value::Expr(answer),
+            Value::Expr(condition),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("matrix_when", result)
+    }
+
+    fn row_reduction_matrix(&self, answer: Expr, options: RowReductionMatrixOptions) -> Result<Expr, Error> {
+        let RowReductionMatrixOptions { budget } = options;
+        let result = self.typed_call(&ROW_REDUCTION_MATRIX, &[Value::Expr(answer)], budget, crate::CallResultKind::Expression)?;
+        into_expression("row_reduction.matrix", result)
+    }
+
+    fn row_reduction_pivot_columns(&self, answer: Expr, options: RowReductionPivotColumnsOptions) -> Result<Vec<Integer>, Error> {
+        let RowReductionPivotColumnsOptions { budget } = options;
+        let result = self.typed_call(&ROW_REDUCTION_PIVOT_COLUMNS, &[Value::Expr(answer)], budget, crate::CallResultKind::Other)?;
+        into_list("row_reduction.pivot_columns", result)?.into_iter().map(|item| into_integer("row_reduction.pivot_columns", item)).collect()
+    }
+
     fn jordan_p(&self, decomposition: Expr, options: JordanPOptions) -> Result<Expr, Error> {
         let JordanPOptions { budget } = options;
         let result = self.typed_call(&JORDAN_P, &[Value::Expr(decomposition)], budget, crate::CallResultKind::Expression)?;
@@ -1866,6 +2062,22 @@ impl Lazy<'_, '_> {
     pub fn row_reduce(&self, matrix: Expr, options: RowReduceOptions) -> Result<Expr, Error> {
         let RowReduceOptions { budget } = options;
         lazy_call(self.ctx, &ROW_REDUCE, &[Value::Expr(matrix)], budget)
+    }
+
+    /// Like [`LinearAlgebraOperations::rank`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn rank(&self, matrix: Expr, options: RankOptions) -> Result<Expr, Error> {
+        let RankOptions { budget } = options;
+        lazy_call(self.ctx, &RANK, &[Value::Expr(matrix)], budget)
+    }
+
+    /// Like [`LinearAlgebraOperations::null_space`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn null_space(&self, matrix: Expr, options: NullSpaceOptions) -> Result<Expr, Error> {
+        let NullSpaceOptions { budget } = options;
+        lazy_call(self.ctx, &NULL_SPACE, &[Value::Expr(matrix)], budget)
     }
 
     /// Like [`LinearAlgebraOperations::characteristic_polynomial`], but returns a pending value that is computed when observed.

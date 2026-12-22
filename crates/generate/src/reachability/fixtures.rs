@@ -93,6 +93,8 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
             Type::SetExpression => E("FiniteSet(1, 2)"),
             Type::SeriesExpansion => SERIES,
             Type::MathSequence => E("math_sequence((1, 2))"),
+            Type::Subspace => E("subspace((), matrix((1,),))"),
+            Type::RowReduction => E("row_reduction(matrix((1,),), (0,))"),
             Type::Eigenspace => E("eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))"),
             Type::EigenDecomposition => {
                 E("eigen_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))")

@@ -28,6 +28,8 @@ pub(super) fn table(operations: &[&Operation]) -> String {
                 Type::Solution => "crate::PendingClass::Solution",
                     Type::SeriesExpansion => "crate::PendingClass::SeriesExpansion",
                     Type::MathSequence => "crate::PendingClass::MathSequence",
+                    Type::Subspace => "crate::PendingClass::Subspace",
+                    Type::RowReduction => "crate::PendingClass::RowReduction",
                 _ => "crate::PendingClass::Expression",
             },
             result_kind(operation.result),
@@ -60,6 +62,8 @@ fn parameter_type(kind: Type) -> String {
         | Type::ImageSet
         | Type::SeriesExpansion
         | Type::MathSequence
+        | Type::Subspace
+        | Type::RowReduction
         | Type::Eigenspace
         | Type::EigenDecomposition
         | Type::JordanDecomposition

@@ -534,6 +534,70 @@ fn diagonal_matrix_reaches_the_public_rust_api() {
 
 #[test]
 #[rustfmt::skip]
+fn matrix_cases_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.matrix_cases(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn matrix_condition_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.matrix_condition(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn matrix_generic_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.matrix_generic(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn matrix_when_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.matrix_when(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("x = 1", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn row_reduction_matrix_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.row_reduction_matrix(
+            ctx.parse("row_reduction(matrix((1,),), (0,))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn row_reduction_pivot_columns_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.row_reduction_pivot_columns(
+            ctx.parse("row_reduction(matrix((1,),), (0,))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn jordan_p_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.jordan_p(

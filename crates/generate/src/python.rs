@@ -333,6 +333,8 @@ fn class_name(kind: Type) -> &'static str {
         Type::ImageSet => "ImageSet",
         Type::SeriesExpansion => "SeriesExpansion",
         Type::MathSequence => "MathSequence",
+        Type::Subspace => "Subspace",
+        Type::RowReduction => "RowReduction",
         Type::Eigenspace => "Eigenspace",
         Type::EigenDecomposition => "EigenDecomposition",
         Type::JordanDecomposition => "JordanDecomposition",
@@ -541,6 +543,8 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         | Type::ImageSet
         | Type::SeriesExpansion
         | Type::MathSequence
+        | Type::Subspace
+        | Type::RowReduction
         | Type::Eigenspace
         | Type::EigenDecomposition
         | Type::JordanDecomposition
@@ -928,6 +932,8 @@ fn hint(kind: Type) -> String {
         Type::ComplexInterval => "ComplexInterval".to_owned(),
         Type::SeriesExpansion => "SeriesExpansion".to_owned(),
         Type::MathSequence => "MathSequence".to_owned(),
+        Type::Subspace => "Subspace".to_owned(),
+        Type::RowReduction => "RowReduction".to_owned(),
         Type::Eigenspace => "Eigenspace".to_owned(),
         Type::EigenDecomposition => "EigenDecomposition".to_owned(),
         Type::JordanDecomposition => "JordanDecomposition".to_owned(),

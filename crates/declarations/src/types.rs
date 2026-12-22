@@ -26,6 +26,8 @@ pub enum Type {
     ImageSet,
     SeriesExpansion,
     MathSequence,
+    Subspace,
+    RowReduction,
     Eigenspace,
     EigenDecomposition,
     JordanDecomposition,
@@ -138,6 +140,8 @@ impl Type {
                 | Type::ImageSet
                 | Type::SeriesExpansion
                 | Type::MathSequence
+                | Type::Subspace
+                | Type::RowReduction
                 | Type::Eigenspace
                 | Type::EigenDecomposition
                 | Type::JordanDecomposition

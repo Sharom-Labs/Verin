@@ -1,5 +1,6 @@
 """Exact matrix size sweeps with independently checked answers."""
 from fractions import Fraction
+from functools import partial
 from json import dumps
 from random import Random
 
@@ -50,6 +51,14 @@ def matrix_setup(a):
     return m, f'm = {wolfram_matrix(m)}; '
 
 
+def square_case(n, *, kind):
+    a = dense(n, 1283 + n)
+    m, setup = matrix_setup(a)
+    return dict(verin=dict(operation=kind, matrix=m), setup=setup,
+                body={'determinant': 'Det[m]', 'inverse': 'Inverse[m]'}[kind],
+                check='matrix_' + kind + '_exact')
+
+
 def solve_case(n):
     a, b = exact_solve(n)
     m, setup = matrix_setup(a)
@@ -90,16 +99,48 @@ def charpoly_case(n):
     return spectra_case(n, with_roots=False)
 
 
+def decomposition_case(n, kind):
+    # A symmetric rational matrix with a known simple spectrum and no
+    # supplied vectors. Squaring in the singular factorization remains exact.
+    a, roots = spectrum(n)
+    # Avoid zero and repeated singular values in this first scaling family.
+    shift = n + 1
+    for i in range(n):
+        a[i][i] += shift
+    m, setup = matrix_setup(a)
+    setup += 'expected = {' + ','.join(str(r + shift) for r in roots) + '};'
+    kinds = {
+        'hessenberg': 'HessenbergDecomposition[m]',
+        'schur': 'SchurDecomposition[m]',
+        'svd': 'SingularValueDecomposition[m]',
+        'polar': ('With[{d = SingularValueDecomposition[m]}, '
+                  '{d[[1]] . ConjugateTranspose[d[[3]]], d[[3]] . d[[2]] . ConjugateTranspose[d[[3]]]}]'),
+    }
+    return dict(verin=dict(operation='matrix_decomposition', matrix=m, kind=kind), setup=setup,
+                body=kinds[kind], check='matrix_decomposition_' + kind)
+
+
+def orthogonal_case(k):
+    return partial(decomposition_case, kind=k)
+
+
 MATRIX_SWEEPS = {
+    'matrix_determinant_exact': (partial(square_case, kind='determinant'), [16, 32, 64], 'exact dense integer determinant'),
+    'matrix_inverse_exact': (partial(square_case, kind='inverse'), [16, 32, 64], 'exact dense integer inverse'),
     'matrix_solve_exact': (solve_case, [16, 32, 64, 96], 'exact dense solve with three right-hand sides'),
     'matrix_rank_exact': (rank_case, [16, 32, 64, 96], 'exact dense rank with one quarter of rows dependent'),
     'matrix_null_space_exact': (nullspace_case, [16, 32, 64, 96], 'exact null space of a dense deficient matrix'),
     'matrix_spectrum_exact': (eigenvalues_case, [8, 12, 16, 24], 'exact eigenvalue multiset of a dense rational symmetric matrix'),
     'matrix_charpoly_exact': (charpoly_case, [12, 20, 28, 36], 'characteristic polynomial of a dense rational symmetric matrix'),
+    **{'matrix_decomposition_' + kind: (orthogonal_case(kind), [4, 8, 12],
+       'exact ' + kind + ' of a dense rational symmetric matrix')
+       for kind in ('hessenberg', 'schur', 'svd', 'polar')},
 }
 
 
 EXACT_MATRIX_CHECKS = {
+    'matrix_determinant_exact': 'IntegerQ[c] && c === r',
+    'matrix_inverse_exact': 'c === r && m . c === IdentityMatrix[Length[m]]',
     'matrix_solve_exact': (
         'Dimensions[c] === Dimensions[b] && Dimensions[r] === Dimensions[b] && '
         'c === r && m . c === b'),
@@ -115,6 +156,29 @@ EXACT_MATRIX_CHECKS = {
         'With[{p = Times @@ ((x - #) & /@ expected)}, '
         'Together[Expand[c-p]] === 0 && Together[Expand[r-p]] === 0]'),
 }
+
+
+# Verify identities, exactness, factor shape and normalizations, not a
+# particular sign convention for the columns. Both outputs are checked.
+DECOMPOSITION_CHECKS = {
+    'matrix_decomposition_hessenberg': (
+        'unitary[z[[1]]] && zero[m . z[[1]] - z[[1]] . z[[2]]] && '
+        'zero[z[[2]] - UpperTriangularize[z[[2]], -1]]'),
+    'matrix_decomposition_schur': (
+        'unitary[z[[1]]] && zero[m . z[[1]] - z[[1]] . z[[2]]] && '
+        'zero[z[[2]] - UpperTriangularize[z[[2]]]]'),
+    'matrix_decomposition_svd': (
+        'unitary[z[[1]]] && unitary[z[[3]]] && '
+        'zero[z[[1]] . z[[2]] . ConjugateTranspose[z[[3]]] - m] && '
+        'zero[z[[2]] - DiagonalMatrix[Diagonal[z[[2]]]]] && '
+        'Sort[RootReduce /@ Diagonal[z[[2]]]] === expected'),
+    'matrix_decomposition_polar': (
+        'unitary[z[[1]]] && zero[z[[1]] . z[[2]] - m] && '
+        'zero[z[[2]] - ConjugateTranspose[z[[2]]]] && zero[z[[2]] - m]'),
+}
+EXACT_MATRIX_CHECKS.update({
+    name: 'valid[c] && valid[r]' for name in DECOMPOSITION_CHECKS
+})
 
 
 # A full-rank reduction modulo a prime proves independence over Q.
@@ -146,11 +210,21 @@ def independent_check(kind, item, result):
 def exact_check(kind, result, *, predicate=None):
     """Check the full results; different exact null-space bases are allowed."""
     text = result['result']
-    if kind in ('matrix_null_space_exact', 'matrix_spectrum_exact'):
+    setup = ''
+    if kind in DECOMPOSITION_CHECKS:
+        value = '{' + ','.join(to_wolfram(part) for part in text.split('; ')) + '}'
+        shape = 3 if kind.endswith('_svd') else 2
+        setup = (
+            'zero[e_] := AllTrue[Flatten[e], RootReduce[#] === 0 &]; '
+            'unitary[q_] := zero[ConjugateTranspose[q] . q - IdentityMatrix[Length[m]]]; '
+            f'valid[z_] := ListQ[z] && Length[z] === {shape} && '
+            'Dimensions[z] === {Length[z], Length[m], Length[m]} && '
+            'FreeQ[z, _Real] && ' + DECOMPOSITION_CHECKS[kind] + '; ')
+    elif kind in ('matrix_null_space_exact', 'matrix_spectrum_exact'):
         value = '{' + ','.join(to_wolfram(part) for part in text.split('; ') if part) + '}'
     else:
         value = to_wolfram(text)
     check = EXACT_MATRIX_CHECKS[kind] if predicate is None else predicate
     success = 'exact matrix result agrees' if predicate is None else 'exact matrix witness agrees'
-    return (f'c = ToExpression[{dumps(value)}]; ok = TrueQ[{check}]; '
+    return (setup + f'c = ToExpression[{dumps(value)}]; ok = TrueQ[{check}]; '
             f'detail = If[ok, "{success}", "matrix result differs"];')

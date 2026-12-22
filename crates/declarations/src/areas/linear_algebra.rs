@@ -276,7 +276,7 @@ pub const OPERATIONS: &[Operation] = &[
         area: Area::LinearAlgebra,
         style: CallStyle::Method,
         parameters: &[MATRIX],
-        result: Type::Matrix,
+        result: Type::RowReduction,
         lazy: LazyForm::Yes,
         cacheable: true,
         claim: Claim::Kind {
@@ -287,7 +287,7 @@ pub const OPERATIONS: &[Operation] = &[
             kind: "row_reduction",
             checker: AT_POINTS,
         },
-        documentation: "Returns the reduced row echelon form of a matrix.",
+        documentation: "Returns the reduced row echelon form and pivot columns, including parameter cases.",
     },
     Operation {
         name: "pivot_columns",
@@ -312,26 +312,26 @@ pub const OPERATIONS: &[Operation] = &[
         area: Area::LinearAlgebra,
         style: CallStyle::Method,
         parameters: &[MATRIX],
-        result: Type::Integer,
-        lazy: LazyForm::No,
+        result: Type::Expression,
+        lazy: LazyForm::Yes,
         cacheable: true,
         claim: Claim::Kind {
             kind: "rank",
-            statement: "The result is the rank of `matrix` over the field of its entries (for symbolic entries, the rank for all values outside a proper algebraic subset).",
+            statement: "At every parameter value where `matrix` is defined, the result is its rank.",
         },
         certificate: Certification::Kind {
             kind: "row_reduction",
             checker: AT_POINTS,
         },
-        documentation: "Returns the rank of a matrix.",
+        documentation: "Returns the rank, as an integer or a piecewise expression when it depends on parameters.",
     },
     Operation {
         name: "null_space",
         area: Area::LinearAlgebra,
         style: CallStyle::Method,
         parameters: &[MATRIX],
-        result: Type::List(&Type::Expression),
-        lazy: LazyForm::No,
+        result: Type::Subspace,
+        lazy: LazyForm::Yes,
         cacheable: true,
         claim: Claim::Kind {
             kind: "kernel_vectors",
@@ -341,7 +341,7 @@ pub const OPERATIONS: &[Operation] = &[
             kind: "kernel_vectors",
             checker: AT_POINTS,
         },
-        documentation: "Returns a basis of the null space as column vectors.",
+        documentation: "Returns the null subspace, including its basis and any parameter cases.",
     },
     Operation {
         name: "characteristic_polynomial",
@@ -528,8 +528,8 @@ pub const OPERATIONS: &[Operation] = &[
     operation_spectrum(
         "eigenvectors",
         &[SPECTRAL_MATRIX],
-        Type::List(&Type::Eigenspace),
-        "Returns an eigenspace for each distinct eigenvalue of an exact rational matrix.",
+        Type::MathSequence,
+        "Returns one eigenspace per distinct eigenvalue, with cases when multiplicities or bases depend on parameters.",
     ),
     operation_spectrum(
         "is_diagonalizable",
@@ -679,6 +679,51 @@ pub const OPERATIONS: &[Operation] = &[
         "Returns the diagonal matrix D in A·V = V·D.",
     ),
     spectral_protocol(
+        "matrix_cases",
+        "result.cases",
+        &[CASE_RESULT],
+        Type::List(&Type::Expression),
+        "Returns the disjoint cases of a structured matrix answer.",
+    ),
+    spectral_protocol(
+        "matrix_condition",
+        "result.condition",
+        &[CASE_RESULT],
+        Type::Condition,
+        "Returns the condition carried by a selected matrix answer.",
+    ),
+    spectral_protocol(
+        "matrix_generic",
+        "result.generic",
+        &[CASE_RESULT],
+        Type::Expression,
+        "Returns the generic case with its conditions.",
+    ),
+    spectral_protocol(
+        "matrix_when",
+        "result.when(condition)",
+        &[
+            CASE_RESULT,
+            Parameter::required("condition", Type::Condition, "The selecting condition."),
+        ],
+        Type::Expression,
+        "Restricts a structured matrix answer to a condition.",
+    ),
+    spectral_protocol(
+        "row_reduction.matrix",
+        "result.matrix",
+        &[ROW_REDUCTION],
+        Type::Matrix,
+        "Returns the reduced matrix after selecting a case.",
+    ),
+    spectral_protocol(
+        "row_reduction.pivot_columns",
+        "result.pivot_columns",
+        &[ROW_REDUCTION],
+        Type::List(&Type::Integer),
+        "Returns the zero-based pivot columns after selecting a case.",
+    ),
+    spectral_protocol(
         "jordan.p",
         "decomposition.P",
         &[JORDAN],
@@ -696,6 +741,10 @@ pub const OPERATIONS: &[Operation] = &[
 
 const SPECTRAL_MATRIX: Parameter =
     Parameter::required("matrix", Type::Matrix, "A square exact rational matrix.");
+const ROW_REDUCTION: Parameter =
+    Parameter::required("answer", Type::RowReduction, "A row reduction.");
+const CASE_RESULT: Parameter =
+    Parameter::required("answer", Type::Expression, "A structured matrix answer.");
 const SEQUENCE: Parameter =
     Parameter::required("sequence", Type::MathSequence, "The mathematical sequence.");
 const SPACE: Parameter = Parameter::required("space", Type::Eigenspace, "The eigenspace.");

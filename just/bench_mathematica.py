@@ -96,7 +96,8 @@ def run_pair(item, warm, plan, options, session, *, executable=None) -> dict:
     verin_samples, wolfram_samples, checks, row = [], [], [], {}
     for _ in range(plan["rounds"]):
         with kernel.measurement(None if options.no_wait else options.load):
-            request = dict(item["verin"], repeats=plan["reps"], warm_up=plan["warm"])
+            request = dict(item["verin"], repeats=plan["reps"], warm_up=plan["warm"],
+                           call_timeout=options.limit)
             timeout = options.verin_timeout or options.limit * (plan["reps"] + 1) + 30
             result = (verin.run(request, timeout=timeout) if executable is None
                       else verin.run(request, timeout=timeout, executable=executable))
