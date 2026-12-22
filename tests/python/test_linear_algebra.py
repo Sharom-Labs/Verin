@@ -126,6 +126,19 @@ def test_matrix_axes_return_ordered_vectors():
             project(index)
 
 
+@pytest.mark.parametrize("axis, index, coordinates", [
+    ("row", 1, ((1, 0), (1, 1), (1, 2))),
+    ("column", 2, ((0, 2), (1, 2))),
+])
+def test_matrix_symbol_axes_return_ordered_vectors(axis, index, coordinates):
+    from verin import Reals
+
+    a = Symbol("A", domain=Reals**(2, 3))
+    assert getattr(a, axis)(index) == Vector(*(a[i, j] for i, j in coordinates))
+    with pytest.raises(InvalidArgument, match="index"):
+        getattr(a, axis)(index + 1)
+
+
 @pytest.mark.parametrize(
     ("axis", "generator", "outside"),
     [("row_space", (1, 2, 3), (0, 1, 0)), ("column_space", (1, 2), (0, 1))],
