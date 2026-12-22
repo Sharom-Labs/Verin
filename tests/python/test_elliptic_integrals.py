@@ -106,6 +106,16 @@ def test_incomplete_elliptic_integrals_keep_the_oriented_real_amplitude(fn, expe
     assert exact(expected).element_of(ball).always()
 
 
+def test_complete_elliptic_enclosures_satisfy_legendre_relation():
+    k, e = special.elliptic_integral_first_kind, special.elliptic_integral_second_kind
+    m, complementary = exact("0.25"), exact("0.75")
+    k_m, k_c = k(parameter=m), k(parameter=complementary)
+    e_m, e_c = e(parameter=m), e(parameter=complementary)
+    relation = k_m * e_c + e_m * k_c - k_m * k_c
+    half_pi = exact("1.57079632679489661923132169163975")
+    assert half_pi.element_of(relation.numeric(bits=24).enclosure).always()
+
+
 def test_third_kind_real_amplitude_continues_across_its_first_quadrant():
     value = special.elliptic_integral_third_kind(exact("1.75"), parameter=exact("0.25"), characteristic=exact("0.125"))
     reference = exact("2.04218431135476913500877906175088297480832281402087591792002008077396304911")
