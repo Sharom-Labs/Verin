@@ -448,3 +448,59 @@ fn a_catalogue_must_be_sorted_and_unique_before_a_registry_can_use_it() {
         assert_eq!(builder.finish(&[]).err(), Some(expected));
     }
 }
+
+#[test]
+fn fixed_and_fresh_catalogues_find_the_same_names() {
+    // Names cover every tail length of the chunked hash and include UTF-8.
+    static ROWS: [StaticNotation; 9] = [
+        StaticNotation::operation("a", nothing, 0),
+        StaticNotation::operation("ab", nothing, 0),
+        StaticNotation::operation("abc", nothing, 0),
+        StaticNotation::operation("abcd", nothing, 0),
+        StaticNotation::operation("abcde", nothing, 0),
+        StaticNotation::operation("abcdef", nothing, 0),
+        StaticNotation::operation("abcdefg", nothing, 0),
+        StaticNotation::operation("abcdefgh", nothing, 0),
+        StaticNotation::operation("λambda_long", nothing, 0),
+    ];
+    static HEAD: [StaticNotation; 1] = [StaticNotation::head("abcdefgh", 1)];
+    const TABLES: &[StaticNotations] = &[StaticNotations::new(&ROWS), StaticNotations::new(&HEAD)];
+    static INDEX: verin_kernel::StaticCatalogueIndex<10, 32> =
+        verin_kernel::StaticCatalogueIndex::new(&[TABLES]);
+    let _test = verin_test_support::start();
+    let builder = || {
+        let mut builder = RegistryBuilder::new();
+        for &table in TABLES {
+            builder.static_notations(table).unwrap();
+        }
+        builder
+    };
+    let names = [
+        "a",
+        "ab",
+        "abc",
+        "abcd",
+        "abcde",
+        "abcdef",
+        "abcdefg",
+        "abcdefgh",
+        "λambda_long",
+    ];
+    // Recomputes the entire set of slots using runtime hashes. A matching
+    // lookup alone could miss an error if probing happened to find the row.
+    builder().validate_static_index(&INDEX).unwrap();
+    let checked = builder().finish(&names).unwrap();
+    let fixed = builder().finish_prevalidated(&INDEX).unwrap();
+    for name in names.into_iter().chain(["", "abcdefghi", "λambda"]) {
+        let operation = fixed.operation(name);
+        assert_eq!(operation, checked.operation(name));
+        if let Some(id) = operation {
+            assert_eq!(fixed.operation_name(id), name);
+        }
+        let head = fixed.function(name);
+        assert_eq!(head, checked.function(name));
+        if let Some(id) = head {
+            assert_eq!(fixed.function_descriptor(id).unwrap().name, name);
+        }
+    }
+}

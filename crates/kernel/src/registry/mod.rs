@@ -5,6 +5,7 @@ mod functions;
 mod index;
 mod names;
 mod properties;
+mod static_index;
 mod static_notation;
 mod suggest;
 
@@ -20,6 +21,8 @@ use names::Names;
 use properties::Properties;
 
 pub use builder::RegistryBuilder;
+#[doc(hidden)]
+pub use static_index::{StaticCatalogueIndex, static_row_count};
 use static_notation::StaticCatalogues;
 pub use static_notation::{NotationMetadata, StaticNotation, StaticNotations};
 
@@ -130,6 +133,7 @@ pub enum RegistrationError {
     StaticNotationPolicy(String),
     DuplicateStaticNotations,
     UnsortedStaticNotations,
+    StaticCatalogueIndexMismatch,
     /// A declared operation has no implementation.
     Unimplemented(String),
     /// An implementation exists for an operation nobody declared.
@@ -214,7 +218,7 @@ impl Registry {
             .or_else(|| {
                 decorations
                     .is_empty()
-                    .then(|| self.static_notations.head_id(name))
+                    .then(|| self.static_notations.head_id(name, hash))
                     .flatten()
                     .map(FunctionId)
             })
@@ -241,7 +245,10 @@ impl Registry {
         let hash = index::text_hash(name);
         match self.operation_names.find_hashed(name, hash) {
             Some(number) => Some(OperationId(self.operation_ids[number as usize])),
-            None => self.static_notations.operation_id(name).map(OperationId),
+            None => self
+                .static_notations
+                .operation_id(name, hash)
+                .map(OperationId),
         }
     }
 

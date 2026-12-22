@@ -83,8 +83,9 @@ pub fn output(operations: &[&Operation]) -> OutputFile {
             operation.name, operation.parameters.len()
         ).unwrap();
     }
-    contents
-        .push_str("];\nconst SPECIAL: StaticNotations = StaticNotations::new(&SPECIAL_ROWS);\n");
+    contents.push_str(
+        "];\npub(crate) const SPECIAL: StaticNotations = StaticNotations::new(&SPECIAL_ROWS);\n",
+    );
     OutputFile {
         path: "crates/elementary-functions/src/generated/notation.rs".into(),
         contents,

@@ -7,6 +7,7 @@ use std::sync::OnceLock;
 use crate::{ConstructRule, FactsRule, FunctionDescriptor};
 
 use super::index::text_hash;
+use super::static_index::StaticIndex;
 use super::{
     FunctionEntry, Functions, Implementation, OperationEntry, PropertyValue, RegistrationError,
     functions::entry, names::Names,
@@ -142,7 +143,7 @@ fn empty_metadata(_: &str) -> NotationMetadata {
 /// An immutable name-sorted table. Registry creation validates its names
 /// without materializing any descriptors.
 #[derive(Clone, Copy, Default)]
-pub struct StaticNotations(&'static [StaticNotation]);
+pub struct StaticNotations(pub(super) &'static [StaticNotation]);
 
 impl StaticNotations {
     pub const fn new(rows: &'static [StaticNotation]) -> Self {
@@ -160,6 +161,7 @@ pub(super) struct StaticCatalogues {
     // operations separately. Only a custom registry may need to spill.
     tables: [StaticNotations; 8],
     overflow: Vec<StaticNotations>,
+    pub(super) index: Option<StaticIndex>,
 }
 
 impl StaticCatalogues {
@@ -245,7 +247,21 @@ impl StaticCatalogues {
         Ok(())
     }
 
-    fn lookup(&self, name: &str, matches: impl Fn(&StaticNotation) -> bool) -> Option<u32> {
+    #[inline]
+    fn lookup(
+        &self,
+        name: &str,
+        hash: u64,
+        matches: impl Fn(&StaticNotation) -> bool,
+    ) -> Option<u32> {
+        if let Some(index) = self.index {
+            return index.lookup(name, hash, matches).map(|row| STATIC_ID + row);
+        }
+        self.lookup_tables(name, matches)
+    }
+
+    #[cold]
+    fn lookup_tables(&self, name: &str, matches: impl Fn(&StaticNotation) -> bool) -> Option<u32> {
         let mut base = STATIC_ID;
         for table in self.tables() {
             if let Ok(i) = table.binary_search_by(|row| row.name.cmp(name))
@@ -258,16 +274,25 @@ impl StaticCatalogues {
         None
     }
 
-    pub(super) fn head_id(&self, name: &str) -> Option<u32> {
-        self.lookup(name, StaticNotation::has_head)
+    pub(super) fn head_id(&self, name: &str, hash: u64) -> Option<u32> {
+        self.lookup(name, hash, StaticNotation::has_head)
     }
 
-    pub(super) fn operation_id(&self, name: &str) -> Option<u32> {
-        self.lookup(name, |row| row.operation.is_some())
+    pub(super) fn operation_id(&self, name: &str, hash: u64) -> Option<u32> {
+        self.lookup(name, hash, |row| row.operation.is_some())
     }
 
+    #[inline]
     pub(super) fn get(&self, id: u32) -> Option<&'static StaticNotation> {
-        let mut index = id.checked_sub(STATIC_ID)? as usize;
+        let ordinal = id.checked_sub(STATIC_ID)? as usize;
+        if let Some(index) = self.index {
+            return index.rows.get(ordinal).copied();
+        }
+        self.get_from_tables(ordinal)
+    }
+
+    #[cold]
+    fn get_from_tables(&self, mut index: usize) -> Option<&'static StaticNotation> {
         for table in self.tables() {
             if let Some(row) = table.get(index) {
                 return Some(row);

@@ -2,37 +2,31 @@
 //! rank one; only a unit-vector domain promises unit length.
 
 use verin_kernel::{
-    Construction, Ctx, Error, ErrorKind, Expr, Facts, NodeView, NotationMetadata,
-    RegistrationError, RegistryBuilder, RuleOutcome, Shape, StandardDomain, StaticNotation as N,
-    StaticNotations, Value,
+    Construction, Ctx, Error, ErrorKind, Expr, Facts, NodeView, NotationMetadata, RuleOutcome,
+    Shape, StandardDomain, StaticNotation as N, StaticNotations, Value,
 };
 
 const EUCLIDEAN: &str = "EuclideanSpace";
 const UNIT_VECTORS: &str = "UnitVectors";
 
-pub(super) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    static HEADS: [N; 2] = [
-        N::head(EUCLIDEAN, 1).with_metadata(domain),
-        N::head(UNIT_VECTORS, 1).with_metadata(domain),
-    ];
-    builder.static_notations(StaticNotations::new(&HEADS))
-}
-
-pub(super) fn register_operations(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    static OPERATIONS: [N; 2] = [
-        N::operation(
-            "euclidean_space",
-            |ctx, args| construct(ctx, EUCLIDEAN, args),
-            0,
-        ),
-        N::operation(
-            "unit_vectors",
-            |ctx, args| construct(ctx, UNIT_VECTORS, args),
-            0,
-        ),
-    ];
-    builder.static_notations(StaticNotations::new(&OPERATIONS))
-}
+static HEADS: [N; 2] = [
+    N::head(EUCLIDEAN, 1).with_metadata(domain),
+    N::head(UNIT_VECTORS, 1).with_metadata(domain),
+];
+static OPERATIONS: [N; 2] = [
+    N::operation(
+        "euclidean_space",
+        |ctx, args| construct(ctx, EUCLIDEAN, args),
+        0,
+    ),
+    N::operation(
+        "unit_vectors",
+        |ctx, args| construct(ctx, UNIT_VECTORS, args),
+        0,
+    ),
+];
+pub(super) const HEAD_NOTATIONS: StaticNotations = StaticNotations::new(&HEADS);
+pub(super) const OPERATION_NOTATIONS: StaticNotations = StaticNotations::new(&OPERATIONS);
 
 fn domain(_: &str) -> NotationMetadata {
     NotationMetadata {

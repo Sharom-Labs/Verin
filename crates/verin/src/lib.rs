@@ -98,12 +98,13 @@ pub fn matrix_binary(
 pub fn registry() -> Arc<Registry> {
     static REGISTRY: OnceLock<Arc<Registry>> = OnceLock::new();
     REGISTRY
-        .get_or_init(
-            || match registry_builder().and_then(RegistryBuilder::finish_prevalidated) {
+        .get_or_init(|| {
+            match registry_builder().and_then(|builder| builder.finish_prevalidated(&STATIC_INDEX))
+            {
                 Ok(registry) => Arc::new(registry),
                 Err(error) => panic!("the Verin registry failed to build: {error:?}"),
-            },
-        )
+            }
+        })
         .clone()
 }
 
@@ -111,6 +112,7 @@ pub fn registry() -> Arc<Registry> {
 /// this exists for tests of the registration itself.
 pub fn build_registry() -> Result<Registry, RegistrationError> {
     let builder = registry_builder()?;
+    builder.validate_static_index(&STATIC_INDEX)?;
     let mut operations = verin_api::declared_operations();
     operations.extend([
         verin_api::BUDGETED_PENDING_OPERATION,
@@ -130,6 +132,17 @@ fn registry_builder() -> Result<RegistryBuilder, RegistrationError> {
     }
     Ok(builder)
 }
+
+// The order matches registration below, so both builders assign the same IDs.
+const STATIC_AREAS: &[&[StaticNotations]] = &[
+    verin_elementary_functions::STATIC_NOTATIONS,
+    verin_sets::STATIC_NOTATIONS,
+    verin_linear_algebra::STATIC_NOTATIONS,
+];
+const STATIC_ROWS: usize = static_row_count(STATIC_AREAS);
+const STATIC_SLOTS: usize = (4 * STATIC_ROWS).next_power_of_two();
+static STATIC_INDEX: StaticCatalogueIndex<STATIC_ROWS, STATIC_SLOTS> =
+    StaticCatalogueIndex::new(STATIC_AREAS);
 
 type Registration = fn(&mut RegistryBuilder) -> Result<(), RegistrationError>;
 

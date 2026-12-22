@@ -21,8 +21,37 @@ impl RegistryBuilder {
     /// in registration tests. Runtime-composed registries must use `finish`.
     /// Skips walking the immutable catalogues and declared name list.
     #[doc(hidden)]
-    pub fn finish_prevalidated(self) -> Result<Registry, RegistrationError> {
+    pub fn finish_prevalidated<const N: usize, const S: usize>(
+        mut self,
+        index: &'static crate::StaticCatalogueIndex<N, S>,
+    ) -> Result<Registry, RegistrationError> {
+        self.static_notations.index = Some(index.borrowed());
         self.finish_inner(None)
+    }
+
+    /// Check the fixed index against the registrar's own independent row list.
+    #[doc(hidden)]
+    pub fn validate_static_index<const N: usize, const S: usize>(
+        &self,
+        index: &crate::StaticCatalogueIndex<N, S>,
+    ) -> Result<(), RegistrationError> {
+        if !index.matches(self.static_notations.rows()) {
+            return Err(RegistrationError::StaticCatalogueIndexMismatch);
+        }
+        Ok(())
+    }
+
+    /// Freeze a fixed subset of the engine with its own immutable index,
+    /// retaining the checked builder's namespace and declaration validation.
+    #[doc(hidden)]
+    pub fn finish_indexed<const N: usize, const S: usize>(
+        mut self,
+        declared: &[&str],
+        index: &'static crate::StaticCatalogueIndex<N, S>,
+    ) -> Result<Registry, RegistrationError> {
+        self.validate_static_index(index)?;
+        self.static_notations.index = Some(index.borrowed());
+        self.finish_inner(Some(declared))
     }
 
     fn finish_inner(self, declared: Option<&[&str]>) -> Result<Registry, RegistrationError> {
@@ -47,10 +76,11 @@ impl RegistryBuilder {
             check_declared(&operation_names, &static_notations, declared)?;
             // Catalogue operations intentionally have neither cache entries
             // nor registry-local checkers. Never discard a requested policy.
-            if let Some(name) = early_names
-                .iter()
-                .find(|name| static_notations.operation_id(name).is_some())
-            {
+            if let Some(name) = early_names.iter().find(|name| {
+                static_notations
+                    .operation_id(name, crate::registry::index::text_hash(name))
+                    .is_some()
+            }) {
                 return Err(RegistrationError::StaticNotationPolicy(name.into()));
             }
         }
@@ -126,7 +156,7 @@ fn check_declared(
         let hash = crate::registry::index::text_hash(name);
         match names.find_hashed(name, hash) {
             Some(number) => is_declared[number as usize] = true,
-            None => match statics.operation_id(name) {
+            None => match statics.operation_id(name, hash) {
                 Some(id) => {
                     declared_static[(id - crate::registry::static_notation::STATIC_ID) as usize] =
                         true
