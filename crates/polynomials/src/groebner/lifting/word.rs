@@ -8,13 +8,20 @@ pub(in crate::groebner) struct Field {
 
 impl Field {
     pub(in crate::groebner) fn new(p: u64) -> Self {
-        debug_assert!(p < 1 << 31);
+        Self::from_modulus(Modulus::new(p).expect("prime"))
+    }
+
+    pub(in crate::groebner) fn from_modulus(modulus: Modulus) -> Self {
+        let p = modulus.value();
+        debug_assert!((2..1 << 31).contains(&p));
         Self {
-            modulus: Modulus::new(p).expect("prime"),
+            modulus,
             reciprocal: ((1u128 << 64) / u128::from(p)) as u64,
         }
     }
 
+    /// With a rounded-down reciprocal, the quotient is exact or one low
+    /// for any unsigned word. One subtraction corrects the remainder.
     #[inline]
     pub(in crate::groebner) fn reduce(&self, value: u64) -> u64 {
         let p = self.modulus.value();
@@ -23,8 +30,7 @@ impl Field {
         if r < p { r } else { r - p }
     }
 
-    /// `value mod p` for sums of products of residues. `reduce` needs
-    /// inputs below 2^63 for its single correction; fold the high word
+    /// `value mod p` for sums of products of residues. Fold the high word
     /// first, then the low word in two 32-bit steps.
     #[inline]
     pub(in crate::groebner) fn reduce_wide(&self, value: u128) -> u64 {

@@ -8,6 +8,19 @@ import verin as v
     ("verin.special", "error_function", "call"),
     ("verin.special", "complementary_error_function", "call"),
     ("verin.special", "imaginary_error_function", "call"),
+    ("verin.special", "exponential_integral", "call"),
+    ("verin.special", "generalized_exponential_integral", "call"),
+    ("verin.special", "logarithmic_integral", "call"),
+    ("verin.special", "sine_integral", "call"),
+    ("verin.special", "cosine_integral", "call"),
+    ("verin.special", "hyperbolic_sine_integral", "call"),
+    ("verin.special", "hyperbolic_cosine_integral", "call"),
+    ("verin.special", "fresnel_sine", "call"),
+    ("verin.special", "fresnel_cosine", "call"),
+    ("verin.special", "gamma_function", "call"),
+    ("verin.special", "log_gamma", "call"),
+    ("verin.special", "gamma_lower", "call"),
+    ("verin.special", "gamma_upper", "call"),
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
@@ -23,3 +36,55 @@ def test_call_complementary_error_function():
 
 def test_call_imaginary_error_function():
     v.special.imaginary_error_function(v.Expression.parse("1/2"))
+
+
+def test_call_exponential_integral():
+    v.special.exponential_integral(v.Expression.parse("1/2"))
+
+
+def test_call_generalized_exponential_integral():
+    v.special.generalized_exponential_integral(v.Expression.parse("1/2"), order=v.Expression.parse("1/2"))
+
+
+def test_call_logarithmic_integral():
+    v.special.logarithmic_integral(v.Expression.parse("1/2"))
+
+
+def test_call_sine_integral():
+    v.special.sine_integral(v.Expression.parse("1/2"))
+
+
+def test_call_cosine_integral():
+    v.special.cosine_integral(v.Expression.parse("1/2"))
+
+
+def test_call_hyperbolic_sine_integral():
+    v.special.hyperbolic_sine_integral(v.Expression.parse("1/2"))
+
+
+def test_call_hyperbolic_cosine_integral():
+    v.special.hyperbolic_cosine_integral(v.Expression.parse("1/2"))
+
+
+def test_call_fresnel_sine():
+    v.special.fresnel_sine(v.Expression.parse("1/2"))
+
+
+def test_call_fresnel_cosine():
+    v.special.fresnel_cosine(v.Expression.parse("1/2"))
+
+
+def test_call_gamma_function():
+    v.special.gamma_function(v.Expression.parse("1/2"))
+
+
+def test_call_log_gamma():
+    v.special.log_gamma(v.Expression.parse("1/2"))
+
+
+def test_call_gamma_lower():
+    v.special.gamma_lower(v.Expression.parse("1/2"), s=v.Expression.parse("1/2"))
+
+
+def test_call_gamma_upper():
+    v.special.gamma_upper(v.Expression.parse("1/2"), s=v.Expression.parse("1/2"))

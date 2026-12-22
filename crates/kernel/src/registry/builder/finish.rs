@@ -16,6 +16,7 @@ impl RegistryBuilder {
     pub fn finish(self, declared_operations: &[&str]) -> Result<Registry, RegistrationError> {
         let RegistryBuilder {
             functions,
+            static_notations,
             operation_names,
             mut operations,
             checkers,
@@ -29,7 +30,34 @@ impl RegistryBuilder {
             properties,
             certificate_kinds,
         } = self;
-        check_declared(&operation_names, declared_operations)?;
+        let mut previous = None;
+        for name in static_notations.names() {
+            if previous == Some(name) {
+                return Err(RegistrationError::DuplicateOperation(name.into()));
+            }
+            if previous.is_some_and(|earlier| earlier > name) {
+                return Err(RegistrationError::UnsortedStaticNotations);
+            }
+            previous = Some(name);
+            if functions
+                .find(name, &crate::Decorations::default())
+                .is_some()
+            {
+                return Err(RegistrationError::DuplicateFunction(name.into()));
+            }
+            if operation_names.find(name).is_some() {
+                return Err(RegistrationError::DuplicateOperation(name.into()));
+            }
+        }
+        check_declared(&operation_names, static_notations, declared_operations)?;
+        // Catalogue operations intentionally have neither cache entries nor
+        // registry-local checkers. A requested policy must never vanish.
+        if let Some(name) = early_names
+            .iter()
+            .find(|name| static_notations.lookup(name).is_some())
+        {
+            return Err(RegistrationError::StaticNotationPolicy(name.into()));
+        }
         // The operation each early name turned out to be, if any.
         let early: Vec<Option<u32>> = early_names
             .iter()
@@ -71,6 +99,7 @@ impl RegistryBuilder {
         Ok(Registry {
             id: NEXT_REGISTRY_ID.fetch_add(1, Ordering::Relaxed),
             functions,
+            static_notations,
             operation_names,
             operation_numbers: order,
             operation_ids: rank,
@@ -89,13 +118,34 @@ impl RegistryBuilder {
 
 /// Fails unless every declared operation is implemented and every
 /// implemented one is declared; each kind of problem in name order.
-fn check_declared(names: &Names, declared: &[&str]) -> Result<(), RegistrationError> {
+fn check_declared(
+    names: &Names,
+    statics: crate::StaticNotations,
+    declared: &[&str],
+) -> Result<(), RegistrationError> {
     let mut is_declared = vec![false; names.len()];
     let mut unimplemented: Option<&str> = None;
+    // Up to one word of catalogue flags stays on the stack, with no allocation
+    // even as the catalogue grows to the first 128 notation operations.
+    let mut inline = [false; 128];
+    let mut overflow = Vec::new();
+    let static_count = statics.rows().len();
+    let declared_static = if static_count <= inline.len() {
+        &mut inline[..static_count]
+    } else {
+        overflow.resize(static_count, false);
+        &mut overflow
+    };
     for name in declared {
         match names.find(name) {
             Some(number) => is_declared[number as usize] = true,
-            None => unimplemented = Some(unimplemented.map_or(*name, |first| first.min(*name))),
+            None => match statics.lookup(name) {
+                Some(id) => {
+                    declared_static[(id - crate::registry::static_notation::STATIC_ID) as usize] =
+                        true
+                }
+                None => unimplemented = Some(unimplemented.map_or(*name, |first| first.min(*name))),
+            },
         }
     }
     if let Some(name) = unimplemented {
@@ -104,6 +154,12 @@ fn check_declared(names: &Names, declared: &[&str]) -> Result<(), RegistrationEr
     let undeclared = (0..names.len() as u32)
         .filter(|number| !is_declared[*number as usize])
         .map(|number| names.get(number))
+        .chain(
+            statics
+                .names()
+                .zip(declared_static.iter())
+                .filter_map(|(name, marked)| (!marked).then_some(name)),
+        )
         .min();
     match undeclared {
         Some(name) => Err(RegistrationError::Undeclared(name.to_string())),

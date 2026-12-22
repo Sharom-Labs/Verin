@@ -2,12 +2,18 @@
 //! echelon form can solve every residual instead of eliminating the whole
 //! image at each new prime. Reconstruct and check each relation separately.
 
+use std::collections::BTreeMap;
+
 use verin_arithmetic::Integer;
 use verin_number_theory::Modulus;
 
-use super::{Image, IntegerPolynomial, Integers, MAX_PRIMES, PolynomialError, Sparse};
+use super::{
+    Field, Image, IntegerPolynomial, Integers, MAX_PRIMES, MIN_SPARSE_PRODUCT_WEIGHT,
+    PolynomialError, SPARSE_PRODUCT_TERMS, Sparse,
+};
 
 type ExactColumn = Vec<(usize, i128)>;
+type ExactColumns = Vec<Option<ExactColumn>>;
 
 pub(super) fn basis(
     image: &Image,
@@ -27,39 +33,15 @@ pub(super) fn basis(
             .iter()
             .map(|r| <&[u32; 4]>::try_from(r.leading()).expect("four-column graph monomial")),
     );
-    let mut powers = [
-        vec![IntegerPolynomial::constant(Integer::ONE)],
-        vec![IntegerPolynomial::constant(Integer::ONE)],
-    ];
-    let mut exact = Vec::new();
     // A residual after dividing a digit step is bounded by twice the
     // sum of the absolute column bounds (including the target). During
     // subtraction a digit costs at most another 31 bits. Keep a sign bit.
     let bits = 124 - prime.ilog2() - (image.independent.len() + 1).ilog2();
-    for m in columns {
-        ring.run.check()?;
-        for (axis, powers) in powers.iter_mut().enumerate() {
-            while powers.len() <= m[axis + 2] as usize {
-                let next = powers.last().unwrap().multiply(lifts[axis], ring.run)?;
-                powers.push(next);
-            }
-        }
-        let poly = powers[0][m[2] as usize].multiply(&powers[1][m[3] as usize], ring.run)?;
-        // A wide column outside the actual dependency is harmless. The
-        // digit loop falls back to multi-prime lifting if it needs one.
-        exact.push(
-            poly.coefficients()
-                .iter()
-                .enumerate()
-                .filter(|(_, c)| !c.is_zero())
-                .map(|(i, c)| {
-                    (c.bit_length() <= u64::from(bits))
-                        .then(|| (i + m[1] as usize, c.to_i128().expect("bounded coefficient")))
-                })
-                .collect::<Option<Vec<_>>>(),
-        );
-    }
-    let reciprocal = ((1u128 << 64) / u128::from(prime)) as u64;
+    let exact = match sparse_columns(columns.clone(), lifts, bits, ring)? {
+        Some(exact) => exact,
+        None => integer_columns(columns, lifts, bits, ring)?,
+    };
+    let field = Field::from_modulus(modulus);
     let base = Integer::from_u64(prime);
     let mut basis = Vec::with_capacity(image.relations.len());
     for (relation, target) in image
@@ -96,9 +78,9 @@ pub(super) fn basis(
                     return Ok(None);
                 };
                 digits[pivot.column] = value;
-                super::cancel(&mut residues, &pivot.coefficients, value, prime, reciprocal);
+                super::cancel(&mut residues, &pivot.coefficients, value, &field);
             }
-            super::back_substitute(&mut digits, &image.pivot_degrees, &image.pivots, modulus);
+            super::back_substitute(&mut digits, &image.pivot_degrees, &image.pivots, &field);
             for ((coefficient, column), &digit) in coefficients.iter_mut().zip(&exact).zip(&digits)
             {
                 if digit == 0 {
@@ -162,6 +144,126 @@ pub(super) fn basis(
         basis.push(found);
     }
     Ok(Some(basis))
+}
+
+fn integer_columns<'a>(
+    columns: impl Iterator<Item = &'a [u32; 4]>,
+    lifts: [&IntegerPolynomial; 2],
+    bits: u32,
+    ring: &Integers<'_>,
+) -> Result<ExactColumns, PolynomialError> {
+    let mut powers = [
+        vec![IntegerPolynomial::constant(Integer::ONE)],
+        vec![IntegerPolynomial::constant(Integer::ONE)],
+    ];
+    let mut exact = Vec::new();
+    for m in columns {
+        ring.run.check()?;
+        for (axis, powers) in powers.iter_mut().enumerate() {
+            while powers.len() <= m[axis + 2] as usize {
+                let next = powers.last().unwrap().multiply(lifts[axis], ring.run)?;
+                powers.push(next);
+            }
+        }
+        let poly = powers[0][m[2] as usize].multiply(&powers[1][m[3] as usize], ring.run)?;
+        // A wide column outside the actual dependency is harmless. The
+        // digit loop falls back to multi-prime lifting if it needs one.
+        exact.push(
+            poly.coefficients()
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| !c.is_zero())
+                .map(|(i, c)| {
+                    (c.bit_length() <= u64::from(bits))
+                        .then(|| (i + m[1] as usize, c.to_i128().expect("bounded coefficient")))
+                })
+                .collect(),
+        );
+    }
+    Ok(exact)
+}
+
+type Terms = Vec<(usize, i128)>;
+
+/// Form exact digit-lift columns with bounded signed words. The product of
+/// the generators' powered L1 norms bounds every intermediate partial sum.
+fn sparse_columns<'a>(
+    columns: impl Iterator<Item = &'a [u32; 4]> + Clone,
+    lifts: [&IntegerPolynomial; 2],
+    bits: u32,
+    ring: &Integers<'_>,
+) -> Result<Option<ExactColumns>, PolynomialError> {
+    if lifts[0].degree().unwrap_or(0) * lifts[1].degree().unwrap_or(0) < MIN_SPARSE_PRODUCT_WEIGHT {
+        return Ok(None);
+    }
+    let terms = lifts.map(|p| {
+        p.coefficients()
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| !c.is_zero())
+            .take(SPARSE_PRODUCT_TERMS + 1)
+            .map(|(i, c)| c.to_i64().map(|c| (i, i128::from(c))))
+            .collect::<Option<Terms>>()
+    });
+    let [Some(a), Some(b)] = terms else {
+        return Ok(None);
+    };
+    if a.len() > SPARSE_PRODUCT_TERMS || b.len() > SPARSE_PRODUCT_TERMS {
+        return Ok(None);
+    }
+    let log_bound = [&a, &b].map(|terms| {
+        let norm: u128 = terms.iter().map(|(_, c)| c.unsigned_abs()).sum();
+        128 - (norm - 1).leading_zeros()
+    });
+    if !columns
+        .clone()
+        .all(|m| m[2] * log_bound[0] + m[3] * log_bound[1] < 127)
+    {
+        return Ok(None);
+    }
+    let mut cache = BTreeMap::from([((0, 0), vec![1])]);
+    let mut exact = Vec::new();
+    for m in columns {
+        let key = (m[2], m[3]);
+        product(key, [&a, &b], &mut cache, ring)?;
+        exact.push(
+            cache[&key]
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| **c != 0)
+                .map(|(i, &c)| (c.unsigned_abs() < 1u128 << bits).then_some((i + m[1] as usize, c)))
+                .collect(),
+        );
+    }
+    Ok(Some(exact))
+}
+
+fn product(
+    key: (u32, u32),
+    terms: [&[(usize, i128)]; 2],
+    cache: &mut BTreeMap<(u32, u32), Vec<i128>>,
+    ring: &Integers<'_>,
+) -> Result<(), PolynomialError> {
+    ring.run.check()?;
+    if cache.contains_key(&key) {
+        return Ok(());
+    }
+    let (prev, axis) = if key.1 > 0 {
+        ((key.0, key.1 - 1), 1)
+    } else {
+        ((key.0 - 1, 0), 0)
+    };
+    product(prev, terms, cache, ring)?;
+    let before = &cache[&prev];
+    let terms = terms[axis];
+    let mut value = vec![0; before.len() + terms.last().unwrap().0];
+    for &(shift, factor) in terms {
+        for (out, &coefficient) in value[shift..].iter_mut().zip(before) {
+            *out += coefficient * factor;
+        }
+    }
+    cache.insert(key, value);
+    Ok(())
 }
 
 /// Verify a reconstructed relation on the same exact columns used to
