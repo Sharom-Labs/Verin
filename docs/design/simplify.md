@@ -546,6 +546,15 @@ restrictions. The first spot remeasurement was 0.217 ms versus the
 baseline Verin call of 2.666 ms. This is one paired input, not a new
 family ranking.
 
+The largest remaining measured rational deficit with no *sampled* domain
+witness was `a12a204` (96 vs 46 leaves). In fact the Wolfram result extends
+its domain. Write `B = b²/c²`, `P = b⁴π²/(a²d²)`, and `s = √(B − P)`.
+The source has the form `1/(1/a − 1/T)` with `T = a(1 − s − P/s)`.
+On its domain, `T = a(s − B)/s`, so the value reduces to `a(1 − s/B)`.
+At `a = c = d = 1`, `b = 1/π`, the source is undefined because `s = 0`,
+whereas both Wolfram results are 1. A valid reduction can match the value
+size only by retaining the source conditions separately.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
