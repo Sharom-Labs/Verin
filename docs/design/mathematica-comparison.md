@@ -228,8 +228,15 @@ from 1.255 s to 0.0437 s. Interpolation extends the same improvement
 to polynomial coefficients: the discriminant leads at degree 40
 (0.0354 s vs 2.195 s, two pairs) and the resultant at degree 48
 (0.0678 s vs 3.633 s, three pairs). Larger censored calls do not move
-the frontier. The polynomial-entry solve is the largest checked loss
-after these changes.
+the frontier.
+
+The polynomial-entry solve also now leads. Modular evaluation of the
+augmented matrix gives the Cramer numerators and determinant together.
+The 24-row Verin median fell from 1.595 s to 0.0217 s (Mathematica:
+0.232 s), and the checked frontier moved to 32 rows (0.0468 s vs 0.860 s,
+three pairs). Exact checks include both the full solution and determinant
+guard. The remaining measured wall losses, in order, are the rational
+sum (2.16×) and the two five-variable GCD workloads (1.66× and 1.51×).
 
 The separate degree-32 polynomial sum controls, with seven distinct
 sums rather than repeated evaluations, have a ratio of 0.126 (2.18 ms

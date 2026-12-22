@@ -96,6 +96,28 @@ hit the Verin watchdog with the Mathematica side also aborting. Such
 calls and kernel suspensions are excluded from medians, not counted as
 losses or claimed as ties.
 
+## Dense polynomial-matrix solve after modular reconstruction
+
+Clear denominators row by row in the augmented matrix. At each good
+field point solve all right-hand sides together, returning the determinant
+and the solution multiplied by that determinant. Those outputs are minors
+of the augmented matrix, so degree and coefficient bounds certify the
+interpolation and signed CRT lift. The final guard uses the original
+matrix determinant even if factors cancel in every solution component.
+Singular field points are skipped; if an entire prime image is unusable,
+the fraction-free solve remains the fallback.
+
+| Rows | Exact pairs | Verin median | Mathematica median | Wall ratio, V/M | Instructions, V / M |
+|---:|---:|---:|---:|---:|---:|
+| 8 | 2 | 0.00126 s | 0.00576 s | 0.219 | 3.44M / 10.8M |
+| 16 | 3 | 0.00684 s | 0.0257 s | 0.267 | 24.1M / 97.6M |
+| 24 | 3 | 0.0217 s | 0.232 s | 0.0936 | 96.3M / 665M |
+| 32 | 3 | 0.0468 s | 0.860 s | 0.0544 | 267M / 2,903M |
+
+The old 24-row Verin median was 1.595 s. At 40 rows one timing pair
+completed, but the exact residual check exceeded its separate cap; no
+40- or 48-row result enters the checked frontier.
+
 ## Repeated versus distinct polynomial sums
 
 At degree 32, Verin retired about 9.35M instructions in each repeated
