@@ -72,7 +72,7 @@ def _solve(self, right_side, *, budget=None):
 
 
 def install(sequence, subspace, row_reduction, decomposition, eigen, jordan):
-    for result in (sequence, subspace, row_reduction, decomposition):
+    for result in (_verin.Expression, sequence, subspace, row_reduction, decomposition):
         result.cases = property(_cases)
         result.condition = property(lambda self: _verin.call("matrix_condition", self))
         result.generic = property(lambda self: _verin.call("matrix_generic", self))

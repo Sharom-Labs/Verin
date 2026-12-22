@@ -43,6 +43,8 @@ pub(crate) enum Kind {
     RingElement,
     Indeterminate,
     LazySolution,
+    LazyRowReduction,
+    LazySubspace,
     LazySeriesExpansion,
     Integer,
     Rational,
@@ -132,6 +134,8 @@ macro_rules! lazy_class {
 lazy_class!(_LazyExpression, Expression);
 lazy_class!(_LazyMatrix, Matrix);
 lazy_class!(_LazySolution, Solution);
+lazy_class!(_LazyRowReduction, RowReduction);
+lazy_class!(_LazySubspace, Subspace);
 lazy_class!(_LazySeriesExpansion, SeriesExpansion);
 
 /// A series value with known coefficients and a remainder (or deferred coefficients).
@@ -431,6 +435,16 @@ fn wrap_class(py: Python<'_>, expression: Expression, kind: Kind) -> PyResult<Py
             py,
             base.add_subclass(Matrix {}).add_subclass(_LazyMatrix {}),
         )),
+        Kind::LazyRowReduction => any(Py::new(
+            py,
+            base.add_subclass(RowReduction {})
+                .add_subclass(_LazyRowReduction {}),
+        )),
+        Kind::LazySubspace => any(Py::new(
+            py,
+            base.add_subclass(Subspace {})
+                .add_subclass(_LazySubspace {}),
+        )),
         Kind::LazySolution => any(Py::new(
             py,
             base.add_subclass(Solution {})
@@ -634,15 +648,28 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
             Some("eigenspace") => Kind::Eigenspace,
             Some("eigen_decomposition") => Kind::EigenDecomposition,
             Some("jordan_decomposition") => Kind::JordanDecomposition,
-            Some("lu_decomposition" | "pluq_decomposition") => Kind::LUDecomposition,
-            Some("ldl_decomposition" | "pldl_decomposition") => Kind::LDLDecomposition,
+            Some(
+                "lu_decomposition"
+                | "pluq_decomposition"
+                | "lu_decomposition_cases"
+                | "lu_decomposition_deferred",
+            ) => Kind::LUDecomposition,
+            Some(
+                "ldl_decomposition"
+                | "pldl_decomposition"
+                | "ldl_decomposition_cases"
+                | "ldl_decomposition_deferred",
+            ) => Kind::LDLDecomposition,
             Some(
                 "rank_decomposition" | "rank_decomposition_cases" | "rank_decomposition_deferred",
             ) => Kind::RankDecomposition,
             Some("qr_decomposition" | "qrp_decomposition") => Kind::QRDecomposition,
-            Some("cholesky_decomposition" | "p_cholesky_decomposition") => {
-                Kind::CholeskyDecomposition
-            }
+            Some(
+                "cholesky_decomposition"
+                | "p_cholesky_decomposition"
+                | "cholesky_decomposition_cases"
+                | "cholesky_decomposition_deferred",
+            ) => Kind::CholeskyDecomposition,
             Some("smith_decomposition") => Kind::SmithDecomposition,
             Some("hermite_decomposition") => Kind::HermiteDecomposition,
             Some("hessenberg_decomposition") => Kind::HessenbergDecomposition,
@@ -696,8 +723,8 @@ fn pending_class(class: verin::PendingClass) -> Kind {
         verin::PendingClass::Solution => Kind::LazySolution,
         verin::PendingClass::SeriesExpansion => Kind::LazySeriesExpansion,
         verin::PendingClass::MathSequence => Kind::MathSequence,
-        verin::PendingClass::Subspace => Kind::Subspace,
-        verin::PendingClass::RowReduction => Kind::RowReduction,
+        verin::PendingClass::Subspace => Kind::LazySubspace,
+        verin::PendingClass::RowReduction => Kind::LazyRowReduction,
         verin::PendingClass::Expression => Kind::LazyExpression,
     }
 }

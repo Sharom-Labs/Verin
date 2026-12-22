@@ -11,22 +11,26 @@ use crate::matrix::{split_guards, with_guards};
 pub(crate) const SUBSPACE: &str = "subspace";
 const CASES: &str = "subspace_cases";
 const EIGENSPACE_CASES: &str = "eigenspace_cases";
-const RANK_CASES: &str = "rank_decomposition_cases";
-const RANK_DEFERRED: &str = "rank_decomposition_deferred";
 const ROW_CASES: &str = "row_reduction_cases";
 const ROW: &str = "row_reduction";
 
 pub(crate) fn register(
     builder: &mut RegistryBuilder,
 ) -> Result<(), verin_kernel::RegistrationError> {
-    static ROWS: [N; 13] = [
+    static ROWS: [N; 19] = [
+        N::head("cholesky_decomposition_cases", 1),
+        N::head("cholesky_decomposition_deferred", 1),
         N::head(EIGENSPACE_CASES, 1),
+        N::head("ldl_decomposition_cases", 1),
+        N::head("ldl_decomposition_deferred", 1),
+        N::head("lu_decomposition_cases", 1),
+        N::head("lu_decomposition_deferred", 1),
         N::operation("matrix_cases", cases_operation, 1),
         N::operation("matrix_condition", condition_operation, 1),
         N::operation("matrix_generic", generic_operation, 1),
         N::operation("matrix_when", when_operation, 1),
-        N::head(RANK_CASES, 1),
-        N::head(RANK_DEFERRED, 1),
+        N::head("rank_decomposition_cases", 1),
+        N::head("rank_decomposition_deferred", 1),
         N::head(ROW, 2),
         N::operation("row_reduction.matrix", reduced_matrix, 1),
         N::operation("row_reduction.pivot_columns", reduced_pivots, 1),
@@ -69,11 +73,26 @@ fn observe(
     take: usize,
     premise: Option<Expr>,
 ) -> Result<Option<Expr>, Error> {
-    let wrapped_rank = args_of(ctx, RANK_DEFERRED, e)?;
-    let e = match wrapped_rank {
-        Some([pending]) => *pending,
-        _ => e,
+    let wrapped = match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments: [pending],
+        } if ctx
+            .registry()
+            .function_descriptor(function)
+            .is_some_and(|d| {
+                d.name.ends_with("_deferred")
+                    && super::decomposition::symbolic::KINDS
+                        .iter()
+                        .any(|row| d.name == row.2)
+            }) =>
+        {
+            Some(*pending)
+        }
+        NodeView::Pending(_) => None,
+        _ => return Ok(None),
     };
+    let e = wrapped.unwrap_or(e);
     let Some(operation) = ctx.pending_operation(e)? else {
         return Ok(None);
     };
@@ -81,25 +100,42 @@ fn observe(
         "null_space" => super::reduction::null_space_cases,
         "row_reduce" => super::reduction::row_reduction_cases,
         "eigenvectors" => super::spectral::parameters::cases,
-        "decomposition" if wrapped_rank.is_some() => super::decomposition::rank_cases,
+        "decomposition" if wrapped.is_some() => super::decomposition::symbolic::cases,
         _ => return Ok(None),
     };
     ctx.with_unbounded::<Memo, _>(e, operation, |ctx, spec, state| {
         if let Some(condition) = premise {
-            let Value::Expr(narrowed) = ctx.call_named(
+            let assume = |value| match ctx.call_named(
                 "assume",
                 &[
-                    spec.arguments[0].clone(),
+                    Value::Expr(value),
                     Value::Expr(condition),
                     Value::Bool(true),
                 ],
-            )?
-            else {
-                return Err(Error::new(
+            )? {
+                Value::Expr(value) => Ok(value),
+                _ => Err(Error::new(
                     ErrorKind::Internal,
                     "matrix assumption returned a non-expression",
-                ));
+                )),
             };
+            let source = expression("matrix_when", &spec.arguments, 0)?;
+            let narrowed = assume(source)?;
+            let (body, mut guards) = split_guards(ctx, narrowed)?;
+            // Matrix storage is atomic to the generic assumption rewriter.
+            // Refine scalar cells separately, retaining both their domain
+            // restrictions and the premise that justifies the refinement.
+            let mut dense = crate::matrix::read_dense(ctx, "matrix_when", body)?;
+            for entry in &mut dense.entries {
+                let (value, more) = split_guards(ctx, assume(*entry)?)?;
+                *entry = value;
+                guards.extend(more);
+            }
+            let narrowed = with_guards(
+                ctx,
+                crate::matrix::build(ctx, dense.rows, dense.columns, &dense.entries)?,
+                &guards,
+            )?;
             let mut arguments = spec.arguments.clone();
             arguments[0] = Value::Expr(narrowed);
             return compute(ctx, &arguments, take);
@@ -231,12 +267,27 @@ pub(crate) fn join_as(ctx: &Ctx<'_>, head: &str, values: &[Expr]) -> Result<Expr
 }
 
 fn case_head(ctx: &Ctx<'_>, body: Expr) -> Result<Option<&'static str>, Error> {
-    for head in [CASES, ROW_CASES, RANK_CASES, EIGENSPACE_CASES] {
-        if args_of(ctx, head, body)?.is_some() {
-            return Ok(Some(head));
-        }
+    let NodeView::Call {
+        function,
+        arguments: [_],
+    } = ctx.view(body)?
+    else {
+        return Ok(None);
+    };
+    let Some(descriptor) = ctx.registry().function_descriptor(function) else {
+        return Ok(None);
+    };
+    if !descriptor.name.ends_with("_cases") {
+        return Ok(None);
     }
-    Ok(None)
+    Ok([CASES, ROW_CASES, EIGENSPACE_CASES]
+        .into_iter()
+        .chain(
+            super::decomposition::symbolic::KINDS
+                .iter()
+                .map(|row| row.1),
+        )
+        .find(|&head| descriptor.name == head))
 }
 
 fn cases(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<Expr>, Error> {
@@ -248,25 +299,36 @@ fn cases(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<Expr>, Error> {
     }
     let forced = complete(ctx, e)?;
     let (body, guards) = split_guards(ctx, forced)?;
-    if let Some(head) = case_head(ctx, body)?
-        && let Some([items]) = args_of(ctx, head, body)?
-    {
-        let NodeView::Call {
-            function,
-            arguments,
-        } = ctx.view(*items)?
-        else {
-            return with_guards(ctx, *items, &guards).map(|only| vec![only]);
-        };
-        if function != F::Piecewise.id() {
-            return with_guards(ctx, *items, &guards).map(|only| vec![only]);
+    let items = if let Some(head) = case_head(ctx, body)? {
+        match args_of(ctx, head, body)? {
+            Some([items]) => *items,
+            _ => return Ok(vec![forced]),
         }
+    } else {
+        body
+    };
+    if let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(items)?
+        && function == F::Piecewise.id()
+    {
         let mut result = Vec::new();
+        let mut previous = Vec::new();
         for &[value, condition] in arguments.as_chunks::<2>().0 {
-            let branch = with_guards(ctx, value, &[condition])?;
+            let condition_for_later = ctx.construct_builtin(F::Not, &[condition])?;
+            previous.push(condition);
+            let selected = crate::symbolic::reduction_cases::conjunction(ctx, &previous)?;
+            let branch = with_guards(ctx, value, &[selected])?;
             result.push(with_guards(ctx, branch, &guards)?);
+            *previous
+                .last_mut()
+                .expect("the current condition was pushed") = condition_for_later;
         }
         return Ok(result);
+    }
+    if items != body {
+        return with_guards(ctx, items, &guards).map(|only| vec![only]);
     }
     Ok(vec![forced])
 }
@@ -305,7 +367,9 @@ fn when_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         return Ok(Value::Expr(answer));
     }
     let (body, _) = split_guards(ctx, complete(ctx, e)?)?;
-    let head = case_head(ctx, body)?.unwrap_or(CASES);
+    let head = case_head(ctx, body)?;
+    let piecewise =
+        matches!(ctx.view(body)?, NodeView::Call { function, .. } if function == F::Piecewise.id());
     let mut selected = Vec::new();
     for value in cases(ctx, e)? {
         match ctx.call_named(
@@ -327,7 +391,18 @@ fn when_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
             }
         }
     }
-    join_as(ctx, head, &selected).map(Value::Expr)
+    if piecewise && selected.len() > 1 {
+        let mut pairs = Vec::with_capacity(selected.len() * 2);
+        for value in selected {
+            let (value, guards) = split_guards(ctx, value)?;
+            pairs.extend([
+                value,
+                crate::symbolic::reduction_cases::conjunction(ctx, &guards)?,
+            ]);
+        }
+        return ctx.construct_builtin(F::Piecewise, &pairs).map(Value::Expr);
+    }
+    join_as(ctx, head.unwrap_or(CASES), &selected).map(Value::Expr)
 }
 
 pub(crate) fn single(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Vec<Expr>), Error> {

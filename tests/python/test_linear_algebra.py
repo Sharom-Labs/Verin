@@ -4,7 +4,7 @@ guards in results. The mathematics is tested in Rust
 
 import pytest
 
-from verin import Expression, Matrix, ShapeMismatch, SingularMatrix, Symbol
+from verin import Expression, Integer, Matrix, ShapeMismatch, SingularMatrix, Symbol
 
 
 def test_matrices_have_their_own_class():
@@ -53,7 +53,7 @@ def test_operators():
 
 def test_rank_null_space_and_row_reduce():
     m = Matrix([[1, 2, 3], [2, 4, 6]])
-    assert m.rank() == 1
+    assert m.rank() == Integer(1)
     assert [str(v) for v in m.null_space()] == [
         "matrix((-2,), (1,), (0,))",
         "matrix((-3,), (0,), (1,))",
@@ -68,15 +68,17 @@ def test_matrix_parameter_cases_specialize_rank_null_space_and_rank_decompositio
 
     x = Symbol("matrix_parameter_x")
     a = Matrix([[x, 0]])
-    assert a.rank().substitute({x: 0}) == 0
-    assert a.rank().substitute({x: 2}) == 1
+    rank = a.rank()
+    assert rank.substitute({x: 0}) == Integer(0)
+    assert rank.substitute({x: 2}) == Integer(1)
+    assert rank.when(x.equal_to(0)).substitute({x: 0}) == Integer(0)
     space = a.null_space()
     reduction = a.row_reduce()
     factors = a.decomposition("rank")
     assert isinstance(space, Subspace)
     assert isinstance(reduction, RowReduction)
     assert isinstance(factors, RankDecomposition)
-    for answer in (space, reduction, factors):
+    for answer in (rank, space, reduction, factors):
         assert len(answer.cases) == 2
         assert answer.generic.condition.substitute({x: 2}).always() is True
         assert answer.generic.condition.substitute({x: 0}).always() is False
@@ -89,8 +91,35 @@ def test_matrix_parameter_cases_specialize_rank_null_space_and_rank_decompositio
     zero = x.equal_to(0)
     assert len(space.when(zero).basis) == 2
     assert reduction.when(zero).pivot_columns == []
-    assert factors.when(zero).C.shape()[1].substitute({x: 0}) == 0
+    assert factors.when(zero).C.shape()[1].substitute({x: 0}) == Integer(0)
     assert space.generic.contains(Matrix([[0], [1]])).always() is True
+
+@pytest.mark.parametrize("pivoting", ["partial", "full", "rook"])
+def test_symbolic_lu_reconstructs_at_a_zero_or_nonzero_pivot(pivoting):
+    x = Symbol("lu_parameter_x")
+    a = Matrix([[x, 1], [1, 0]])
+    d = a.decomposition("lu", pivoting=pivoting)
+    for value in [0, 2]:
+        numeric = {x: value}
+        factors = [f.substitute(numeric) for f in d.when(x.equal_to(value))]
+        p, lower, upper, *rest = factors
+        product = p * lower * upper
+        if rest:
+            product *= rest[0]
+        assert product == a.substitute(numeric)
+
+
+def test_symbolic_cholesky_only_answers_where_positive_definite():
+    from verin import Reals, Undefined
+
+    x = Symbol("cholesky_parameter_x", domain=Reals)
+    a = Matrix([[x, 0], [0, 1]])
+    d = a.decomposition("cholesky")
+    good = d.when(x.equal_to(4)).L.substitute({x: 4})
+    assert good * good.transpose() == a.substitute({x: 4})
+    with pytest.raises(Undefined):
+        d.when(x.equal_to(-1))
+
 
 def test_characteristic_polynomial():
     x = Symbol("x")
@@ -217,7 +246,7 @@ def test_matrix_entry_domain_stays_with_the_value():
     assert a**-1 == a.inverse()
     assert a.linear_solve(identity) == a.inverse()
     assert a.row_reduce().matrix == identity
-    assert a.transpose().rank() == 2
+    assert a.transpose().rank() == Integer(2)
     with pytest.raises(InvalidArgument, match="Matrix\\(M, entry_domain="):
         a + Matrix.identity(2)
     with pytest.raises(InvalidArgument, match="Matrix\\(M, entry_domain="):
@@ -312,7 +341,7 @@ def test_diagonalization_and_jordan_for_exact_rational_matrices():
     assert (result.V, result.D) == tuple(result)
     v, d = result
     assert a * v == v * d
-    assert v.rank() == 2
+    assert v.rank() == Integer(2)
 
     a = Matrix([[2, 1], [0, 2]])
     assert not bool(a.is_diagonalizable())
@@ -335,7 +364,7 @@ def test_diagonalization_and_jordan_for_exact_rational_matrices():
     right = Matrix([[5], [4]])
     assert a * form.solve(right) == right
     assert a * p == p * j
-    assert p.rank() == 2
+    assert p.rank() == Integer(2)
 
 
 def test_spectral_orders_do_not_guess_for_nonreal_eigenvalues():

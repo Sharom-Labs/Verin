@@ -596,10 +596,10 @@ fn contains_vector(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let (column, mut vector_guards) = split_guards(ctx, ctx.force(*vector)?)?;
     let dense = matrix::read_dense(ctx, "contains", column)?;
     let matrix = matrix::read_dense(ctx, "contains", source)?;
-    if dense.columns != 1 || dense.rows != matrix.rows {
+    if dense.columns != 1 || dense.rows != matrix.columns {
         return Err(invalid(
             "vector",
-            "expected a column vector with the eigenspace's ambient dimension",
+            "expected a column vector with the subspace's ambient dimension",
         ));
     }
     let multiply = operation(ctx, "matrix_multiply")?;

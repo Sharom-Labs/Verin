@@ -1,5 +1,7 @@
 //! Dispatch, factor observation, and solves shared by matrix decompositions.
 
+pub(super) mod symbolic;
+
 use verin_kernel::{
     Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational, RegistrationError, RegistryBuilder,
     StaticNotation, StaticNotations, Value,
@@ -137,20 +139,24 @@ fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         };
     }
     let Some(a) = rational_matrix(ctx, &dense)? else {
-        if kind == "rank" {
-            if pivoting.is_some() {
+        if let Some((name, _, deferred)) = symbolic::KINDS.iter().find(|row| row.0 == kind.as_str())
+        {
+            let supported = match *name {
+                "rank" => pivoting.is_none(),
+                "lu" => matches!(pivoting, None | Some("none" | "partial" | "full" | "rook")),
+                _ => matches!(pivoting, None | Some("none" | "full")),
+            };
+            if !supported {
                 return Err(invalid(
                     "pivoting",
-                    "rank decomposition does not use pivoting",
+                    "this decomposition does not use that pivot strategy",
                 ));
             }
+            if matches!(*name, "ldl" | "cholesky") && !dense.is_square() {
+                return Err(not_square(name, &dense));
+            }
             let pending = super::parameter_cases::defer(ctx, "decomposition", args)?;
-            return super::parameter_cases::construct(
-                ctx,
-                "rank_decomposition_deferred",
-                &[pending],
-            )
-            .map(Value::Expr);
+            return super::parameter_cases::construct(ctx, deferred, &[pending]).map(Value::Expr);
         }
         return unevaluated(ctx, args);
     };
