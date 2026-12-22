@@ -59,7 +59,7 @@ mod square_root;
 mod trigonometric;
 mod zeta;
 
-pub(crate) use polylog::polylog;
+pub(crate) use polylog::{polylog, polylog_order_partial};
 pub(crate) use zeta::{order_partial as zeta_order_partial, zeta_function};
 
 use std::sync::Mutex;
