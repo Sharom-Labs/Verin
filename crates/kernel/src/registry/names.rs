@@ -43,8 +43,12 @@ impl Names {
 
     #[inline]
     pub(crate) fn find(&self, name: &str) -> Option<u32> {
-        self.index
-            .find(text_hash(name), |number| self.is(number, name))
+        self.find_hashed(name, text_hash(name))
+    }
+
+    #[inline]
+    pub(super) fn find_hashed(&self, name: &str, hash: u64) -> Option<u32> {
+        self.index.find(hash, |number| self.is(number, name))
     }
 
     /// The name's number, adding it if it is new; `true` if it was added.

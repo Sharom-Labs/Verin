@@ -51,8 +51,9 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
         ("element_of", "set") => E("Reals"),
         ("arcosh", _) => E("2"),
         ("phase", _) => E("I"),
+        ("contains", "vector") => E("matrix((1,),(0,))"),
         ("matrix_add" | "matrix_multiply", "other") => MATRIX,
-        ("linear_solve", "right_side") => E("matrix((4,), (9,))"),
+        ("linear_solve" | "decomposition.solve", "right_side") => E("matrix((4,), (9,))"),
         ("complex_interval", _) => INTERVAL,
         ("complex_interval_real" | "complex_interval_imaginary", _) => RECTANGLE,
         ("parse", _) => T("x + 1"),
@@ -82,15 +83,30 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
         (_, "polynomials") => L(&[E("x - 1")]),
         (_, "variable") => X,
         (_, "variables" | "unknowns") if p.kind == Type::List(&Type::Expression) => XS,
+        ("decomposition.factor", "factor") => T("V"),
         _ => match p.kind {
             Type::Integer => I(1 + i64::from(op.name == "finite_field")),
             Type::Text => T("reachability_argument"),
+            Type::Choice(choices) => T(choices[0]),
             Type::DecimalLiteral => T("0.125"),
             Type::RingNames => T("reachability_ring_x"),
             Type::Expression | Type::FloatInput | Type::RingValues => E("1/2"),
             Type::Condition => COND,
             Type::SetExpression => E("FiniteSet(1, 2)"),
             Type::SeriesExpansion => SERIES,
+            Type::MathSequence => E("math_sequence((1, 2))"),
+            Type::Subspace => E("subspace((), matrix((1,),))"),
+            Type::RowReduction => E("row_reduction(matrix((1,),), (0,))"),
+            Type::Eigenspace => E("eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))"),
+            Type::EigenDecomposition => {
+                E("eigen_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))")
+            }
+            Type::MatrixDecomposition => {
+                E("eigen_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))")
+            }
+            Type::JordanDecomposition => {
+                E("jordan_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))")
+            }
             Type::Matrix | Type::MatrixInput => MATRIX,
             Type::Float => E("Float(1/8,bits=53)"),
             Type::Approximation => E("numeric(1/3,bits=53)"),

@@ -334,6 +334,28 @@ pub(crate) fn row_reduce(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Symbolic
     .map(Some)
 }
 
+/// The numbers-only domain, where every pivot is known exactly.
+pub(crate) fn gaussian_row_reduce(
+    ctx: &Ctx<'_>,
+    dense: &Dense,
+) -> Result<Option<SymbolicReduction>, Error> {
+    let Some(read) = read_matrix(
+        ctx,
+        dense.rows,
+        dense.columns,
+        &dense.entries,
+        Reach::Minors,
+    )?
+    else {
+        return Ok(None);
+    };
+    if !read.domain.variables.is_empty() {
+        return Ok(None);
+    }
+    let (domain, entries, _) = read.constant_rows(ctx)?;
+    row_reduce_numbers(ctx, &domain, dense.rows, dense.columns, entries).map(Some)
+}
+
 /// [`row_reduce`] over the Gaussian integers, for matrices of numbers:
 /// exact pivots need no guards.
 fn row_reduce_numbers(

@@ -27,6 +27,12 @@ const RECEIVERS: &[&str] = &[
     "FiniteSet",
     "ImageSet",
     "SeriesExpansion",
+    "Matrix",
+    "MathSequence",
+    "Eigenspace",
+    "EigenDecomposition",
+    "JordanDecomposition",
+    "MatrixDecomposition",
     "Operator",
     "OffsetScale",
     "Float",
@@ -39,6 +45,13 @@ const RECEIVERS: &[&str] = &[
     "SequencePatternVariable",
     "Function",
 ];
+
+// Preserve the existing wire representation for legacy predicates while
+// exposing the proper three-valued decision on new APIs.
+fn checked_truth(operation: &Operation) -> bool {
+    operation.result == Type::Truth
+        && (operation.area == Area::Conditions || operation.name == "is_diagonalizable")
+}
 
 pub fn outputs(areas: &[(Area, Vec<&Operation>)]) -> Vec<OutputFile> {
     let mut files = Vec::new();
@@ -137,7 +150,7 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
         out.push_str("from __future__ import annotations\n\n");
     }
     out.push_str(&imports(operations, stub));
-    if area == Area::Conditions {
+    if area == Area::Conditions || operations.iter().any(|operation| checked_truth(operation)) {
         out.push_str("from verin._predicates import _Unknown, _decision\n");
     }
 
@@ -302,7 +315,10 @@ pub(crate) fn on(operation: &Operation) -> Option<&'static str> {
             Some(class_name(operation.parameters[0].kind))
         }
         CallStyle::Static { on } | CallStyle::Constructor { on } => Some(class_name(on)),
-        CallStyle::Function | CallStyle::MathFunction | CallStyle::Constant { .. } => None,
+        CallStyle::Function
+        | CallStyle::MathFunction
+        | CallStyle::Constant { .. }
+        | CallStyle::Protocol { .. } => None,
     }
 }
 
@@ -316,6 +332,13 @@ fn class_name(kind: Type) -> &'static str {
         Type::FiniteSet => "FiniteSet",
         Type::ImageSet => "ImageSet",
         Type::SeriesExpansion => "SeriesExpansion",
+        Type::MathSequence => "MathSequence",
+        Type::Subspace => "Subspace",
+        Type::RowReduction => "RowReduction",
+        Type::Eigenspace => "Eigenspace",
+        Type::EigenDecomposition => "EigenDecomposition",
+        Type::JordanDecomposition => "JordanDecomposition",
+        Type::MatrixDecomposition => "MatrixDecomposition",
         Type::Operator => "Operator",
         Type::OffsetScale => "OffsetScale",
         Type::Float => "Float",
@@ -336,13 +359,55 @@ fn budget_keyword(operation: &Operation) -> bool {
     operation.style != CallStyle::Property && operation.has_call_budget()
 }
 
+// The kind selection determines the concrete Python result even though
+// Rust and C return the same matrix-decomposition expression type.
+fn decomposition_classes(
+    operation: &Operation,
+) -> impl Iterator<Item = (&'static str, &'static str)> {
+    let kinds = match operation {
+        Operation {
+            name: "decomposition",
+            parameters: [_, kind, ..],
+            ..
+        } => match kind.kind {
+            Type::Choice(kinds) => kinds,
+            _ => &[],
+        },
+        _ => &[],
+    };
+    kinds.iter().map(|&kind| {
+        (
+            kind,
+            match kind {
+                "eigen" => "EigenDecomposition",
+                "jordan" => "JordanDecomposition",
+                "lu" => "LUDecomposition",
+                "ldl" => "LDLDecomposition",
+                "rank" => "RankDecomposition",
+                "qr" => "QRDecomposition",
+                "cholesky" => "CholeskyDecomposition",
+                "smith" => "SmithDecomposition",
+                "hermite" => "HermiteDecomposition",
+                "hessenberg" => "HessenbergDecomposition",
+                "schur" => "SchurDecomposition",
+                "polar" => "PolarDecomposition",
+                "svd" => "SVDDecomposition",
+                _ => "MatrixDecomposition",
+            },
+        )
+    })
+}
+
 fn imports(operations: &[&Operation], stub: bool) -> String {
     let mut typing = BTreeSet::new();
     let mut classes = BTreeSet::new();
     for operation in operations {
         classes.insert("Expression");
-        if operation.name == "arctan_xy" && stub {
+        if matches!(operation.name, "arctan_xy" | "decomposition") && stub {
             typing.insert("overload");
+        }
+        if stub {
+            classes.extend(decomposition_classes(operation).map(|(_, class)| class));
         }
         if operation.name == "solve" {
             typing.insert("Iterable");
@@ -359,7 +424,7 @@ fn imports(operations: &[&Operation], stub: bool) -> String {
             .map(|parameter| parameter.kind)
             .chain([operation.result]);
         for kind in types {
-            if kind != Type::Truth || operation.area != Area::Conditions {
+            if kind != Type::Truth || !checked_truth(operation) {
                 names(kind, &mut typing, &mut classes);
             }
         }
@@ -477,6 +542,13 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         | Type::FiniteSet
         | Type::ImageSet
         | Type::SeriesExpansion
+        | Type::MathSequence
+        | Type::Subspace
+        | Type::RowReduction
+        | Type::Eigenspace
+        | Type::EigenDecomposition
+        | Type::JordanDecomposition
+        | Type::MatrixDecomposition
         | Type::NoLimit
         | Type::SequencePatternVariable
         | Type::Function
@@ -654,7 +726,7 @@ fn write_function(
     let name = member(operation);
     let result = if operation.name == "characters" {
         "list[Character]".to_owned()
-    } else if operation.result == Type::Truth && operation.area == Area::Conditions {
+    } else if checked_truth(operation) {
         "bool | _Unknown".to_owned()
     } else {
         hint(operation.result)
@@ -697,6 +769,30 @@ fn write_function(
             }
             writeln!(out, "{indent}{name}: {protocol}").unwrap();
         } else {
+            let cases = decomposition_classes(operation).collect::<Vec<_>>();
+            if !cases.is_empty() {
+                for (kind, class) in cases {
+                    let args = parameters
+                        .iter()
+                        .map(|p| {
+                            if p.starts_with("kind:") {
+                                format!("kind: Literal[{kind:?}]")
+                            } else if p.starts_with("budget:") {
+                                "budget: None = None".to_owned()
+                            } else {
+                                p.clone()
+                            }
+                        })
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    writeln!(
+                        out,
+                        "{indent}@overload\n{indent}def {name}({args}) -> {class}: ..."
+                    )
+                    .unwrap();
+                }
+                writeln!(out, "{indent}@overload").unwrap();
+            }
             writeln!(out, "{indent}def {name}({args}) -> {direct_result}: ...").unwrap();
         }
         return;
@@ -750,7 +846,7 @@ fn write_function(
             "{indent}    return result if isinstance(result, _verin.Expression) else {conversion}"
         )
         .unwrap();
-    } else if operation.area == Area::Conditions && operation.result == Type::Truth {
+    } else if checked_truth(operation) {
         writeln!(out, "{indent}    return _decision({dispatch})").unwrap();
     } else {
         writeln!(out, "{indent}    return {dispatch}").unwrap();
@@ -839,6 +935,13 @@ fn hint(kind: Type) -> String {
         Type::ExpressionOrTuple => "Expression | tuple[Expression | int, ...]".to_owned(),
         Type::ComplexInterval => "ComplexInterval".to_owned(),
         Type::SeriesExpansion => "SeriesExpansion".to_owned(),
+        Type::MathSequence => "MathSequence".to_owned(),
+        Type::Subspace => "Subspace".to_owned(),
+        Type::RowReduction => "RowReduction".to_owned(),
+        Type::Eigenspace => "Eigenspace".to_owned(),
+        Type::EigenDecomposition => "EigenDecomposition".to_owned(),
+        Type::JordanDecomposition => "JordanDecomposition".to_owned(),
+        Type::MatrixDecomposition => "MatrixDecomposition".to_owned(),
         Type::Float
         | Type::Approximation
         | Type::NamedConstant

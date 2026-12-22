@@ -514,6 +514,7 @@ name = "verin-linear-algebra"
 version = "0.0.1"
 dependencies = [
  "verin-algebra",
+ "verin-algebraic-numbers",
  "verin-api",
  "verin-arithmetic",
  "verin-checking",

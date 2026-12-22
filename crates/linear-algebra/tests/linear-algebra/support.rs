@@ -71,15 +71,19 @@ pub fn solve(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Expr, Error> {
 }
 
 pub fn row_reduce(ctx: &Ctx<'_>, m: Expr) -> Result<Expr, Error> {
-    ctx.row_reduce(m, RowReduceOptions::default())
+    let reduction = ctx.row_reduce(m, RowReduceOptions::default())?;
+    ctx.row_reduction_matrix(reduction, Default::default())
 }
 
 pub fn rank(ctx: &Ctx<'_>, m: Expr) -> Result<i64, Error> {
-    Ok(ctx.rank(m, RankOptions::default())?.to_i64().unwrap())
+    Ok(text(ctx, ctx.rank(m, RankOptions::default())?)
+        .parse()
+        .unwrap())
 }
 
 pub fn null_space(ctx: &Ctx<'_>, m: Expr) -> Result<Vec<Expr>, Error> {
-    ctx.null_space(m, NullSpaceOptions::default())
+    let space = ctx.null_space(m, NullSpaceOptions::default())?;
+    ctx.basis(space, Default::default())
 }
 
 pub fn shown(ctx: &Ctx<'_>, items: &[Expr]) -> Vec<String> {

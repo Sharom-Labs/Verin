@@ -85,15 +85,15 @@ class ComparisonTests(unittest.TestCase):
             bench.store_point("expand_dense", "Expand", older, "old-run", {"version": "old"})
             bench.store_point("expand_dense", "Expand", {"n": 60, "check": False}, "old-run", {"version": "old"})
             with patch.object(bench, "run_size", return_value={"n": 60, "check": True}):
-                bench.retry_points(SimpleNamespace(point=[point]), "retry", {"version": "new"})
+                bench.retry_points(SimpleNamespace(point=[point], script_kernel=False), "retry", {"version": "new"})
             self.assertEqual(bench.load_store()["sweeps"]["expand_dense"]["rows"], [
                 older, {"n": 60, "check": True, "run": "retry"},
             ])
 
     def test_interleaved_runs_keep_different_sizes_and_run_metadata(self):
         first = SimpleNamespace(point=[bench.sweep_point("expand_dense:40"),
-                                       bench.sweep_point("expand_dense:80")])
-        second = SimpleNamespace(point=[bench.sweep_point("expand_dense:60")])
+                                       bench.sweep_point("expand_dense:80")], script_kernel=False)
+        second = SimpleNamespace(point=[bench.sweep_point("expand_dense:60")], script_kernel=False)
         a, b = {"verin_commit": "A"}, {"verin_commit": "B"}
 
         def measure(_name, size, *_args):

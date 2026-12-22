@@ -90,7 +90,7 @@ fn rank(session: &Session<'_, '_>, n: usize, symbols: usize) -> Result<String, E
     let ctx = session.ctx();
     let m = suite_matrix(ctx, n, symbols)?;
     let result = session.measure(|| ctx.rank(m, RankOptions::default()))?;
-    Ok(result.to_decimal())
+    text(ctx, result)
 }
 
 fn row_reduce(session: &Session<'_, '_>, n: usize, symbols: usize) -> Result<String, Error> {
@@ -98,7 +98,9 @@ fn row_reduce(session: &Session<'_, '_>, n: usize, symbols: usize) -> Result<Str
     let m = suite_matrix(ctx, n, symbols)?;
     let (reduced, pivots) = session.measure(|| -> Result<_, Error> {
         let reduced = ctx.row_reduce(m, RowReduceOptions::default())?;
-        let pivots = ctx.pivot_columns(m, PivotColumnsOptions::default())?;
+        let reduced = ctx.matrix_generic(reduced, Default::default())?;
+        let pivots = ctx.row_reduction_pivot_columns(reduced, Default::default())?;
+        let reduced = ctx.row_reduction_matrix(reduced, Default::default())?;
         Ok((reduced, pivots))
     })?;
     let pivots: Vec<String> = pivots.iter().map(Integer::to_decimal).collect();

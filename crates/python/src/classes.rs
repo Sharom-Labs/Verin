@@ -43,6 +43,8 @@ pub(crate) enum Kind {
     RingElement,
     Indeterminate,
     LazySolution,
+    LazyRowReduction,
+    LazySubspace,
     LazySeriesExpansion,
     Integer,
     Rational,
@@ -63,6 +65,23 @@ pub(crate) enum Kind {
     Interval,
     FiniteSet,
     ImageSet,
+    MathSequence,
+    Subspace,
+    RowReduction,
+    Eigenspace,
+    EigenDecomposition,
+    JordanDecomposition,
+    SVDDecomposition,
+    PolarDecomposition,
+    SchurDecomposition,
+    HessenbergDecomposition,
+    HermiteDecomposition,
+    SmithDecomposition,
+    CholeskyDecomposition,
+    QRDecomposition,
+    RankDecomposition,
+    LDLDecomposition,
+    LUDecomposition,
     SeriesExpansion,
     Matrix,
     Solution,
@@ -115,6 +134,8 @@ macro_rules! lazy_class {
 lazy_class!(_LazyExpression, Expression);
 lazy_class!(_LazyMatrix, Matrix);
 lazy_class!(_LazySolution, Solution);
+lazy_class!(_LazyRowReduction, RowReduction);
+lazy_class!(_LazySubspace, Subspace);
 lazy_class!(_LazySeriesExpansion, SeriesExpansion);
 
 /// A series value with known coefficients and a remainder (or deferred coefficients).
@@ -260,6 +281,60 @@ pub(crate) struct Solution {}
 #[pyclass(module = "verin", name = "_OffsetScale", extends = Expression, frozen)]
 pub(crate) struct OffsetScale {}
 
+#[pyclass(module = "verin", extends = Expression, subclass, frozen)]
+pub(crate) struct MathSequence {}
+
+#[pyclass(module = "verin", extends = Expression, subclass, frozen)]
+pub(crate) struct Subspace {}
+
+#[pyclass(module = "verin", extends = Expression, subclass, frozen)]
+pub(crate) struct RowReduction {}
+
+#[pyclass(module = "verin", extends = Subspace, subclass, frozen)]
+pub(crate) struct Eigenspace {}
+
+#[pyclass(module = "verin", extends = Expression, subclass, frozen)]
+pub(crate) struct MatrixDecomposition {}
+
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct EigenDecomposition {}
+
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct JordanDecomposition {}
+
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct LUDecomposition {}
+
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct LDLDecomposition {}
+
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct RankDecomposition {}
+
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct QRDecomposition {}
+
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct CholeskyDecomposition {}
+
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct SmithDecomposition {}
+
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct HermiteDecomposition {}
+
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct HessenbergDecomposition {}
+
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct SchurDecomposition {}
+
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct PolarDecomposition {}
+
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct SVDDecomposition {}
+
 /// A result handle with its class, decided inside the engine call.
 pub(crate) struct Described {
     handle: Expr,
@@ -360,6 +435,16 @@ fn wrap_class(py: Python<'_>, expression: Expression, kind: Kind) -> PyResult<Py
             py,
             base.add_subclass(Matrix {}).add_subclass(_LazyMatrix {}),
         )),
+        Kind::LazyRowReduction => any(Py::new(
+            py,
+            base.add_subclass(RowReduction {})
+                .add_subclass(_LazyRowReduction {}),
+        )),
+        Kind::LazySubspace => any(Py::new(
+            py,
+            base.add_subclass(Subspace {})
+                .add_subclass(_LazySubspace {}),
+        )),
         Kind::LazySolution => any(Py::new(
             py,
             base.add_subclass(Solution {})
@@ -417,6 +502,78 @@ fn wrap_class(py: Python<'_>, expression: Expression, kind: Kind) -> PyResult<Py
             py,
             base.add_subclass(SetExpression { kind })
                 .add_subclass(ImageSet {}),
+        )),
+        Kind::MathSequence => any(Py::new(py, base.add_subclass(MathSequence {}))),
+        Kind::RowReduction => any(Py::new(py, base.add_subclass(RowReduction {}))),
+        Kind::Subspace => any(Py::new(py, base.add_subclass(Subspace {}))),
+        Kind::Eigenspace => any(Py::new(
+            py,
+            base.add_subclass(Subspace {}).add_subclass(Eigenspace {}),
+        )),
+        Kind::EigenDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(EigenDecomposition {}),
+        )),
+        Kind::JordanDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(JordanDecomposition {}),
+        )),
+        Kind::LUDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(LUDecomposition {}),
+        )),
+        Kind::LDLDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(LDLDecomposition {}),
+        )),
+        Kind::RankDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(RankDecomposition {}),
+        )),
+        Kind::QRDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(QRDecomposition {}),
+        )),
+        Kind::CholeskyDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(CholeskyDecomposition {}),
+        )),
+        Kind::SmithDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(SmithDecomposition {}),
+        )),
+        Kind::HermiteDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(HermiteDecomposition {}),
+        )),
+        Kind::HessenbergDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(HessenbergDecomposition {}),
+        )),
+        Kind::SchurDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(SchurDecomposition {}),
+        )),
+        Kind::PolarDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(PolarDecomposition {}),
+        )),
+        Kind::SVDDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(SVDDecomposition {}),
         )),
         Kind::Matrix => any(Py::new(py, base.add_subclass(Matrix {}))),
         Kind::Solution => any(Py::new(py, base.add_subclass(Solution {}))),
@@ -485,6 +642,76 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
                 "matrix_in_ring" | "matrix_add" | "matrix_multiply" | "matrix_exp" | "matrix_power"
                 | "inverse" | "transpose" | "linear_solve",
             ) => Kind::Matrix,
+            Some("math_sequence" | "eigenspace_cases") => Kind::MathSequence,
+            Some("row_reduction" | "row_reduction_cases") => Kind::RowReduction,
+            Some("subspace" | "subspace_cases") => Kind::Subspace,
+            Some("eigenspace") => Kind::Eigenspace,
+            Some(
+                "eigen_decomposition"
+                | "eigen_decomposition_cases"
+                | "eigen_decomposition_deferred",
+            ) => Kind::EigenDecomposition,
+            Some(
+                "jordan_decomposition"
+                | "jordan_decomposition_cases"
+                | "jordan_decomposition_deferred",
+            ) => Kind::JordanDecomposition,
+            Some(
+                "lu_decomposition"
+                | "pluq_decomposition"
+                | "lu_decomposition_cases"
+                | "lu_decomposition_deferred",
+            ) => Kind::LUDecomposition,
+            Some(
+                "ldl_decomposition"
+                | "pldl_decomposition"
+                | "ldl_decomposition_cases"
+                | "ldl_decomposition_deferred",
+            ) => Kind::LDLDecomposition,
+            Some(
+                "rank_decomposition" | "rank_decomposition_cases" | "rank_decomposition_deferred",
+            ) => Kind::RankDecomposition,
+            Some(
+                "qr_decomposition"
+                | "qrp_decomposition"
+                | "qr_decomposition_cases"
+                | "qr_decomposition_deferred",
+            ) => Kind::QRDecomposition,
+            Some(
+                "cholesky_decomposition"
+                | "p_cholesky_decomposition"
+                | "cholesky_decomposition_cases"
+                | "cholesky_decomposition_deferred",
+            ) => Kind::CholeskyDecomposition,
+            Some(
+                "smith_decomposition"
+                | "smith_decomposition_cases"
+                | "smith_decomposition_deferred",
+            ) => Kind::SmithDecomposition,
+            Some(
+                "hermite_decomposition"
+                | "hermite_decomposition_cases"
+                | "hermite_decomposition_deferred",
+            ) => Kind::HermiteDecomposition,
+            Some(
+                "hessenberg_decomposition"
+                | "hessenberg_decomposition_cases"
+                | "hessenberg_decomposition_deferred",
+            ) => Kind::HessenbergDecomposition,
+            Some(
+                "schur_decomposition"
+                | "schur_decomposition_cases"
+                | "schur_decomposition_deferred",
+            ) => Kind::SchurDecomposition,
+            Some(
+                "polar_decomposition"
+                | "left_polar_decomposition"
+                | "polar_decomposition_cases"
+                | "polar_decomposition_deferred",
+            ) => Kind::PolarDecomposition,
+            Some(
+                "svd_decomposition" | "svd_decomposition_cases" | "svd_decomposition_deferred",
+            ) => Kind::SVDDecomposition,
             Some("truncated_series") => Kind::SeriesExpansion,
             Some("PolynomialRing") => Kind::PolynomialRing,
             Some("Indeterminate") => Kind::Indeterminate,
@@ -531,6 +758,9 @@ fn pending_class(class: verin::PendingClass) -> Kind {
         verin::PendingClass::Matrix => Kind::LazyMatrix,
         verin::PendingClass::Solution => Kind::LazySolution,
         verin::PendingClass::SeriesExpansion => Kind::LazySeriesExpansion,
+        verin::PendingClass::MathSequence => Kind::MathSequence,
+        verin::PendingClass::Subspace => Kind::LazySubspace,
+        verin::PendingClass::RowReduction => Kind::LazyRowReduction,
         verin::PendingClass::Expression => Kind::LazyExpression,
     }
 }
