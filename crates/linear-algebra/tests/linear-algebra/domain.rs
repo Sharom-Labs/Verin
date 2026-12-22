@@ -875,3 +875,69 @@ fn dense_affine_inverse_keeps_cancellations_and_the_original_singularity_guard()
         Ok(())
     });
 }
+
+#[test]
+fn dense_polynomial_solve_keeps_the_original_determinant_guard() {
+    with_ctx(|ctx| {
+        // A = xI + J, with the first two rows exchanged and the new first
+        // row divided by 7. Apply those same row operations to both RHSs.
+        let n = 8;
+        let one = integer(ctx, 1);
+        let seventh = parse(ctx, "1/7");
+        let diagonal = parse(ctx, "x+1");
+        let mut left = vec![vec![one; n]; n];
+        for (i, row) in left.iter_mut().enumerate() {
+            row[i] = diagonal;
+        }
+        left.swap(0, 1);
+        left[0].fill(seventh);
+        left[0][1] = parse(ctx, "x/7+1/7");
+        let right: Vec<_> = left
+            .iter()
+            .enumerate()
+            .map(|(i, row)| vec![if i == 0 { seventh } else { one }, row[0]])
+            .collect();
+        let a = ctx.matrix(&left, MatrixOptions::default())?;
+        let b = ctx.matrix(&right, MatrixOptions::default())?;
+        let result = solve(ctx, a, b)?;
+        let NodeView::Guarded { conditions, .. } = ctx.view(result)? else {
+            panic!("polynomial solve has no determinant guard");
+        };
+        // x=0 is still excluded even though it cancels in all the solutions.
+        // The guard may discard a nonzero constant factor in the determinant.
+        let &[condition] = conditions else {
+            panic!("expected one determinant guard");
+        };
+        let NodeView::Call {
+            function,
+            arguments: &[left, right],
+        } = ctx.view(condition)?
+        else {
+            panic!("expected a nonzero condition");
+        };
+        assert_eq!(function, BuiltinFunction::NotEqual.id());
+        let difference = ctx.add(left, ctx.multiply(integer(ctx, -1), right)?)?;
+        let reciprocal = parse(ctx, "1/(x^7*(x+8))");
+        let ratio = cancel(ctx, ctx.multiply(difference, reciprocal)?)?;
+        assert!(match ctx.view(ratio)? {
+            NodeView::Integer(n) => !n.is_zero(),
+            NodeView::Rational(q) => !q.is_zero(),
+            _ => false,
+        });
+        let values = entries(ctx, result)?;
+        let expected = parse(ctx, "1/(x+8)");
+        assert_eq!(values.len(), n);
+        for (i, row) in values.iter().enumerate() {
+            assert_eq!(row.len(), 2);
+            for (got, want) in [
+                (row[0], expected),
+                (row[1], integer(ctx, i64::from(i == 0))),
+            ] {
+                if got != want {
+                    assert_eq!(residual(ctx, got, want)?, "0");
+                }
+            }
+        }
+        Ok(())
+    });
+}

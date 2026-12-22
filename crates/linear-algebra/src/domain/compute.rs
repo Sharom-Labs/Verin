@@ -511,8 +511,58 @@ pub(crate) fn solve_square(
         let (domain, entries, _) = read.constant_rows(ctx)?;
         return solve_numbers(ctx, &domain, n, width, entries);
     }
-    let (domain, entries, multipliers) = read.by_rows(ctx)?;
+    let degree = (n >= 8
+        && width != 0
+        && read.domain.variables.len() == 1
+        && read.domain.imaginary.is_none()
+        && read
+            .terms
+            .chunks_exact(total)
+            .flat_map(|row| &row[..n])
+            .filter(|term| !term.is_empty())
+            .count()
+            >= n * n / 2)
+        .then(|| super::minor_degree(&read.terms, n, total, 0))
+        .and_then(|degree| usize::try_from(degree).ok())
+        .filter(|degree| (8..=super::interpolate_determinant::MAX_DEGREE).contains(degree));
+    let (mut domain, entries, multipliers) = read.by_rows(ctx)?;
+    if let Some(degree) = degree
+        && let Some((numerators, denominator)) =
+            super::interpolate_solve::solve(n, width, degree, &entries, ctx.run())?
+    {
+        return write_interpolated_solve(ctx, &mut domain, &numerators, &denominator, &multipliers);
+    }
     solve_packed(ctx, n, width, domain, entries, &multipliers)
+}
+
+fn write_interpolated_solve(
+    ctx: &Ctx<'_>,
+    domain: &mut Domain<'_>,
+    numerators: &[Polynomial],
+    denominator: &Polynomial,
+    multipliers: &[Integer],
+) -> Result<Square, Error> {
+    // The same row scales applied to A and B; the rational solution
+    // stays unchanged. Undo the scales only for the original determinant.
+    let determinant = domain.expression(ctx, denominator, &product(ctx, multipliers)?)?;
+    if is_zero(ctx, determinant)? {
+        return Ok(Square::Outside);
+    }
+    let mut shared = super::lowest_terms::UnivariateQuotient::new(ctx, domain, denominator)?;
+    let mut ring = None;
+    let mut solution = Vec::with_capacity(numerators.len());
+    for entry in numerators {
+        let fast = match shared.as_mut() {
+            Some(shared) => shared.write(ctx, domain, entry)?,
+            None => None,
+        };
+        solution.push(match fast {
+            Some(value) => value,
+            None => quotient(ctx, domain, entry, denominator, &mut ring)?,
+        });
+    }
+    let guards = nonzero_condition(ctx, determinant)?.into_iter().collect();
+    Ok(Square::Solved((solution, guards)))
 }
 
 fn solve_packed(
