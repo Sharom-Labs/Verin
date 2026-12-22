@@ -47,3 +47,33 @@ fn cosine_integrals_take_the_upper_boundary_value_on_the_negative_axis() {
         Ok(())
     });
 }
+
+#[test]
+fn fresnel_integrals_use_the_same_normalization_on_the_imaginary_axis() {
+    with_ctx(|ctx| {
+        // F_C(i) = i F_C(1), F_S(i) = -i F_S(1). The zero real part is exact.
+        boxes::check(
+            ctx,
+            &(
+                "fresnel_sine",
+                "0",
+                "1",
+                "0",
+                "-0.438259147390354766076756696625152637493786572452416567334",
+            ),
+            48,
+        );
+        boxes::check(
+            ctx,
+            &(
+                "fresnel_cosine",
+                "0",
+                "1",
+                "0",
+                "0.779893400376822829474206413652690136630625708136320960103",
+            ),
+            48,
+        );
+        Ok(())
+    });
+}

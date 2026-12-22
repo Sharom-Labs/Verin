@@ -37,6 +37,16 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
             enclosure::hyperbolic_cosine_integral,
             None,
         ),
+        (
+            "fresnel_sine",
+            enclosure::fresnel_sine,
+            Some(|c| zero(c, "Verin.Rules.fresnelSineZero")),
+        ),
+        (
+            "fresnel_cosine",
+            enclosure::fresnel_cosine,
+            Some(|c| zero(c, "Verin.Rules.fresnelCosineZero")),
+        ),
     ];
     for &(name, implementation, at_zero) in entries {
         let id = builder.function(descriptor(name, 1, at_zero, None))?;

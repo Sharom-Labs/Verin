@@ -87,4 +87,12 @@ pub const OPERATIONS: &[Operation] = &[
         "hyperbolic_cosine_integral",
         "The hyperbolic cosine integral with the principal logarithm.",
     ),
+    unary(
+        "fresnel_sine",
+        "The Fresnel integral of sine with phase πz²/2.",
+    ),
+    unary(
+        "fresnel_cosine",
+        "The Fresnel integral of cosine with phase πz²/2.",
+    ),
 ];

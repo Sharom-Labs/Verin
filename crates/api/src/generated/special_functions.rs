@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Value};
 use crate::{CallBudget, OperationCache, TypedCall, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
@@ -24,6 +24,8 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "cosine_integral", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "hyperbolic_sine_integral", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "hyperbolic_cosine_integral", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "fresnel_sine", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "fresnel_cosine", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
 
 static ERROR_FUNCTION: OperationCache = OperationCache::new("error_function");
@@ -45,6 +47,10 @@ static COSINE_INTEGRAL: OperationCache = OperationCache::new("cosine_integral");
 static HYPERBOLIC_SINE_INTEGRAL: OperationCache = OperationCache::new("hyperbolic_sine_integral");
 
 static HYPERBOLIC_COSINE_INTEGRAL: OperationCache = OperationCache::new("hyperbolic_cosine_integral");
+
+static FRESNEL_SINE: OperationCache = OperationCache::new("fresnel_sine");
+
+static FRESNEL_COSINE: OperationCache = OperationCache::new("fresnel_cosine");
 
 /// Options for `error_function`.
 #[derive(Clone, Debug, PartialEq)]
@@ -196,6 +202,36 @@ impl Default for HyperbolicCosineIntegralOptions {
     }
 }
 
+/// Options for `fresnel_sine`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FresnelSineOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for FresnelSineOptions {
+    fn default() -> FresnelSineOptions {
+        FresnelSineOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `fresnel_cosine`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FresnelCosineOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for FresnelCosineOptions {
+    fn default() -> FresnelCosineOptions {
+        FresnelCosineOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
 /// Operations owned by `verin-elementary-functions`, as methods on [`Ctx`].
 pub trait SpecialFunctionsOperations {
     /// The entire primitive of 2 exp(-z²)/√π with value zero at zero.
@@ -278,6 +314,22 @@ pub trait SpecialFunctionsOperations {
     /// No claim: Builds the function call; construction itself asserts no value.
     /// No certificate: Construction is not a verification claim.
     fn hyperbolic_cosine_integral(&self, z: Expr, options: HyperbolicCosineIntegralOptions) -> Result<Expr, Error>;
+
+    /// The Fresnel integral of sine with phase πz²/2.
+    ///
+    /// - `z`: A real or complex scalar.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn fresnel_sine(&self, z: Expr, options: FresnelSineOptions) -> Result<Expr, Error>;
+
+    /// The Fresnel integral of cosine with phase πz²/2.
+    ///
+    /// - `z`: A real or complex scalar.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn fresnel_cosine(&self, z: Expr, options: FresnelCosineOptions) -> Result<Expr, Error>;
 }
 
 macro_rules! methods { () => {
@@ -342,6 +394,18 @@ macro_rules! methods { () => {
         let HyperbolicCosineIntegralOptions { budget } = options;
         let result = self.typed_call(&HYPERBOLIC_COSINE_INTEGRAL, &[Value::Expr(z)], budget, crate::CallResultKind::Expression)?;
         into_expression("hyperbolic_cosine_integral", result)
+    }
+
+    fn fresnel_sine(&self, z: Expr, options: FresnelSineOptions) -> Result<Expr, Error> {
+        let FresnelSineOptions { budget } = options;
+        let result = self.typed_call(&FRESNEL_SINE, &[Value::Expr(z)], budget, crate::CallResultKind::Expression)?;
+        into_expression("fresnel_sine", result)
+    }
+
+    fn fresnel_cosine(&self, z: Expr, options: FresnelCosineOptions) -> Result<Expr, Error> {
+        let FresnelCosineOptions { budget } = options;
+        let result = self.typed_call(&FRESNEL_COSINE, &[Value::Expr(z)], budget, crate::CallResultKind::Expression)?;
+        into_expression("fresnel_cosine", result)
     }
 } }
 

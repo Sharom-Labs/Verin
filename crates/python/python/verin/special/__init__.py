@@ -116,4 +116,24 @@ def hyperbolic_cosine_integral(z: _ExactOperand, *, budget: timedelta | dict[str
     """
     return _verin.call("hyperbolic_cosine_integral", z, budget=budget)
 
-__all__ = ["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral"]
+
+def fresnel_sine(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The Fresnel integral of sine with phase πz²/2.
+
+    Args:
+        z: A real or complex scalar.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("fresnel_sine", z, budget=budget)
+
+
+def fresnel_cosine(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The Fresnel integral of cosine with phase πz²/2.
+
+    Args:
+        z: A real or complex scalar.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("fresnel_cosine", z, budget=budget)
+
+__all__ = ["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine"]

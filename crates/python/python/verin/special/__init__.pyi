@@ -33,3 +33,9 @@ def hyperbolic_sine_integral(z: _ExactOperand, *, budget: timedelta | dict[str, 
 
 
 def hyperbolic_cosine_integral(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+
+
+def fresnel_sine(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+
+
+def fresnel_cosine(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...

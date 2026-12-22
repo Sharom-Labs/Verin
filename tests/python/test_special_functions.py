@@ -14,6 +14,7 @@ def test_special_functions_use_only_the_approved_full_word_names():
         "exponential_integral", "logarithmic_integral", "generalized_exponential_integral",
         "sine_integral", "cosine_integral",
         "hyperbolic_sine_integral", "hyperbolic_cosine_integral",
+        "fresnel_sine", "fresnel_cosine",
     }
     assert set(special.__all__) == names
     for name in names:

@@ -138,7 +138,9 @@ impl Walk<'_, '_> {
                     | Named::ComplementaryErrorFunction
                     | Named::ImaginaryErrorFunction
                     | Named::SineIntegral
-                    | Named::HyperbolicSineIntegral => Ok(true),
+                    | Named::HyperbolicSineIntegral
+                    | Named::FresnelSine
+                    | Named::FresnelCosine => Ok(true),
                     Named::Tanh => {
                         let cosh = Named::Cosh.call(ctx, &[u])?;
                         self.nonzero(cosh)

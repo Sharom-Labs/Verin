@@ -151,6 +151,34 @@ typedef struct verin_hyperbolic_cosine_integral_options {
 void verin_hyperbolic_cosine_integral_options_init(verin_hyperbolic_cosine_integral_options* options);
 verin_status verin_hyperbolic_cosine_integral(verin_context* ctx, verin_expression z, const verin_hyperbolic_cosine_integral_options* options, verin_expression* result);
 
+/*
+ * fresnel_sine: The Fresnel integral of sine with phase πz²/2.
+ *   z (expression): A real or complex scalar.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_fresnel_sine_options {
+    size_t size; /* sizeof(verin_fresnel_sine_options), set by verin_fresnel_sine_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_fresnel_sine_options;
+void verin_fresnel_sine_options_init(verin_fresnel_sine_options* options);
+verin_status verin_fresnel_sine(verin_context* ctx, verin_expression z, const verin_fresnel_sine_options* options, verin_expression* result);
+
+/*
+ * fresnel_cosine: The Fresnel integral of cosine with phase πz²/2.
+ *   z (expression): A real or complex scalar.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_fresnel_cosine_options {
+    size_t size; /* sizeof(verin_fresnel_cosine_options), set by verin_fresnel_cosine_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_fresnel_cosine_options;
+void verin_fresnel_cosine_options_init(verin_fresnel_cosine_options* options);
+verin_status verin_fresnel_cosine(verin_context* ctx, verin_expression z, const verin_fresnel_cosine_options* options, verin_expression* result);
+
 #ifdef __cplusplus
 }
 #endif

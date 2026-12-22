@@ -88,6 +88,20 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         ],
         result: c"expression",
     },
+    OperationInfo {
+        name: c"fresnel_sine",
+        parameters: &[
+            ParameterInfo { name: c"z", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"fresnel_cosine",
+        parameters: &[
+            ParameterInfo { name: c"z", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
 ];
 
 /// Options for `error_function`. Start from `verin_error_function_options_init`.
@@ -718,6 +732,132 @@ pub unsafe extern "C" fn verin_hyperbolic_cosine_integral(
             let z = Expr::from_bits(z);
             let options = hyperbolic_cosine_integral_options(ctx, options)?;
             ctx.hyperbolic_cosine_integral(z, options)
+        })
+    }
+}
+
+/// Options for `fresnel_sine`. Start from `verin_fresnel_sine_options_init`.
+#[repr(C)]
+pub struct verin_fresnel_sine_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_fresnel_sine_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_fresnel_sine_options_init(options: *mut verin_fresnel_sine_options) {
+    let defaults = verin_fresnel_sine_options {
+        size: size_of::<verin_fresnel_sine_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_fresnel_sine_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_fresnel_sine_options` of at least its `size` bytes.
+unsafe fn fresnel_sine_options(ctx: &Ctx<'_>, options: *const verin_fresnel_sine_options) -> Result<FresnelSineOptions, Error> {
+    let mut chosen = FresnelSineOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_fresnel_sine_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The Fresnel integral of sine with phase πz²/2.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_fresnel_sine(
+    ctx: *const Context,
+    z: u64,
+    options: *const verin_fresnel_sine_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let z = Expr::from_bits(z);
+            let options = fresnel_sine_options(ctx, options)?;
+            ctx.fresnel_sine(z, options)
+        })
+    }
+}
+
+/// Options for `fresnel_cosine`. Start from `verin_fresnel_cosine_options_init`.
+#[repr(C)]
+pub struct verin_fresnel_cosine_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_fresnel_cosine_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_fresnel_cosine_options_init(options: *mut verin_fresnel_cosine_options) {
+    let defaults = verin_fresnel_cosine_options {
+        size: size_of::<verin_fresnel_cosine_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_fresnel_cosine_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_fresnel_cosine_options` of at least its `size` bytes.
+unsafe fn fresnel_cosine_options(ctx: &Ctx<'_>, options: *const verin_fresnel_cosine_options) -> Result<FresnelCosineOptions, Error> {
+    let mut chosen = FresnelCosineOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_fresnel_cosine_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The Fresnel integral of cosine with phase πz²/2.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_fresnel_cosine(
+    ctx: *const Context,
+    z: u64,
+    options: *const verin_fresnel_cosine_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let z = Expr::from_bits(z);
+            let options = fresnel_cosine_options(ctx, options)?;
+            ctx.fresnel_cosine(z, options)
         })
     }
 }

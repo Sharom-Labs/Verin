@@ -28,6 +28,8 @@ pub(crate) enum Named {
     CosineIntegral,
     HyperbolicSineIntegral,
     HyperbolicCosineIntegral,
+    FresnelSine,
+    FresnelCosine,
 }
 
 const NAMES: &[(&str, Named)] = &[
@@ -60,6 +62,8 @@ const NAMES: &[(&str, Named)] = &[
         "hyperbolic_cosine_integral",
         Named::HyperbolicCosineIntegral,
     ),
+    ("fresnel_sine", Named::FresnelSine),
+    ("fresnel_cosine", Named::FresnelCosine),
 ];
 
 impl Named {

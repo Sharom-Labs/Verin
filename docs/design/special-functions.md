@@ -51,8 +51,8 @@ functions and their inverses, `exp`, `log`, `sqrt`, `root`, `phase`, `heaviside`
 
 In waves, each function with its branch cuts, derivative rules, certified numeric
 evaluation, and Lean coverage before any integration rule may return it: error functions
-(entire, no cuts); exponential, sine, cosine, and logarithmic integrals and the incomplete
-gamma functions; `polylog`; elliptic integrals; `hypergeometric` and `appell_f1`. Meijer G
+(entire, no cuts); exponential, logarithmic, sine, cosine, and hyperbolic sine and cosine
+integrals; Fresnel integrals; incomplete gamma functions; `polylog`; elliptic integrals; `hypergeometric` and `appell_f1`. Meijer G
 and the orthogonal polynomials later. Lean's totalized values at poles are never imported
 as mathematical values. Branch contracts per family are recorded with each wave.
 
@@ -149,3 +149,13 @@ has a positive integer shape, so an exponential times a finite polynomial
 and an integer power avoid the cut without computing a logarithm. Exact
 zero is handled by the convergent integral $\int_1^\infty t^{-n}\,dt$ when
 $\Re(n)>1$. This endpoint is separate from the slit-plane derivative.
+
+## Fresnel integrals: normalization and enclosures
+
+`fresnel_sine` and `fresnel_cosine` are the entire primitives of
+$\sin(\pi z^2/2)$ and $\cos(\pi z^2/2)$ with zero at zero. They have no
+branch guards. Substitution $t=u z$ in the defining segment integral
+makes each Taylor term of the sine or cosine of $v=\pi z^2/2$ pick up a
+factor $z/(2k+1)$, with $k$ the power of $v$. The enclosures bound the
+omitted terms by an exponential-series majorant; they decline if that
+bound cannot settle the requested precision within the work limit.

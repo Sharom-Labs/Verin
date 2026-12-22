@@ -134,3 +134,29 @@ The hyperbolic cosine integral with the principal logarithm.
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `z` | `expression` | Required | A real or complex scalar. |
+
+## `fresnel_sine`
+
+The Fresnel integral of sine with phase πz²/2.
+
+- Python: `special.fresnel_sine(…)`
+- Rust: `ctx.fresnel_sine(…)`
+- C: `verin_fresnel_sine(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+
+## `fresnel_cosine`
+
+The Fresnel integral of cosine with phase πz²/2.
+
+- Python: `special.fresnel_cosine(…)`
+- Rust: `ctx.fresnel_cosine(…)`
+- C: `verin_fresnel_cosine(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |

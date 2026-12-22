@@ -59,6 +59,24 @@ impl Differentiator<'_, '_> {
             | Named::HyperbolicCosineIntegral => {
                 return self.trigonometric_integral(e, function, u);
             }
+            Named::FresnelSine | Named::FresnelCosine => {
+                let pi = ctx
+                    .registry()
+                    .function("pi")
+                    .ok_or_else(|| Error::new(ErrorKind::Internal, "pi is not registered"))?;
+                let two = ctx.integer(Integer::from_i64(2))?;
+                let phase = self.multiply(&[
+                    ctx.construct(pi, &[])?,
+                    ctx.power(u, two)?,
+                    self.reciprocal(two)?,
+                ])?;
+                let outer = if function == Named::FresnelSine {
+                    B::Sin
+                } else {
+                    B::Cos
+                };
+                vec![ctx.construct_builtin(outer, &[phase])?]
+            }
             Named::ArctanXY => return self.arctan_xy(e, arguments[1], u),
             Named::Arcsin => vec![self.reciprocal_root(one_plus_square(ctx, u, -1)?)?],
             Named::Arccos => vec![
@@ -129,6 +147,8 @@ impl Differentiator<'_, '_> {
             // The imaginary-axis cuts never meet a real path.
             Named::Arctan => "Verin.Rules.derivativeArctanOffCut",
             Named::Arsinh => "Verin.Rules.derivativeArsinhOffCut",
+            Named::FresnelSine => "Verin.Rules.derivativeFresnelSine",
+            Named::FresnelCosine => "Verin.Rules.derivativeFresnelCosine",
             Named::Sinh => "Verin.Rules.derivativeSinh",
             Named::Cosh => "Verin.Rules.derivativeCosh",
             Named::Tanh => "Verin.Rules.derivativeTanh",

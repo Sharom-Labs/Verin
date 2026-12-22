@@ -42,6 +42,7 @@ import all Verin.Rules.Elementary
 import all Verin.Rules.ErrorFunctions
 import all Verin.Rules.ExponentialIntegrals
 import all Verin.Rules.Facts
+import all Verin.Rules.FresnelIntegrals
 import all Verin.Rules.FunctionDerivatives
 import all Verin.Rules.GeneralizedExponentialIntegral
 import all Verin.Rules.Groebner
