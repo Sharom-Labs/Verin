@@ -59,6 +59,8 @@ fn parameter_type(kind: Type) -> String {
         | Type::Covector
         | Type::Point
         | Type::Frame
+        | Type::Rotation
+        | Type::RigidTransform
         | Type::Solution
         | Type::SetExpression
         | Type::Interval

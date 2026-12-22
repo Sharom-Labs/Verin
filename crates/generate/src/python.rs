@@ -47,6 +47,8 @@ const RECEIVERS: &[&str] = &[
     "Vector",
     "Point",
     "Frame",
+    "Rotation",
+    "RigidTransform",
 ];
 
 // Preserve the existing wire representation for legacy predicates while
@@ -344,6 +346,8 @@ fn class_name(kind: Type) -> &'static str {
         Type::Covector => "Covector",
         Type::Point => "Point",
         Type::Frame => "Frame",
+        Type::Rotation => "Rotation",
+        Type::RigidTransform => "RigidTransform",
         Type::Solution => "Solution",
         Type::SetExpression => "SetExpression",
         Type::Interval => "Interval",
@@ -560,6 +564,8 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         | Type::Covector
         | Type::Point
         | Type::Frame
+        | Type::Rotation
+        | Type::RigidTransform
         | Type::Solution
         | Type::SetExpression
         | Type::Interval
@@ -727,8 +733,15 @@ pub(crate) fn member(operation: &Operation) -> String {
         "__call__".to_owned()
     } else if operation.style == CallStyle::Index {
         "__getitem__".to_owned()
-    } else if matches!(on(operation), Some("Vector" | "Point")) {
+    } else if matches!(
+        on(operation),
+        Some("Vector" | "Point" | "Frame" | "Rotation")
+    ) {
         identifier(operation).split_once('_').unwrap().1.to_owned()
+    } else if on(operation) == Some("RigidTransform") {
+        identifier(operation)
+            .trim_start_matches("rigid_transform_")
+            .to_owned()
     } else if operation.name == "function.from_table" {
         "from_table".to_owned()
     } else if on(operation) == Some("Float") {
@@ -993,6 +1006,8 @@ fn hint(kind: Type) -> String {
         | Type::Covector
         | Type::Point
         | Type::Frame
+        | Type::Rotation
+        | Type::RigidTransform
         | Type::Solution
         | Type::SetExpression
         | Type::Interval

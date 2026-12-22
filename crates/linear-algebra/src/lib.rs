@@ -24,7 +24,7 @@ mod operations;
 mod symbolic;
 
 #[doc(hidden)]
-pub use geometry::{GeometryArithmetic, geometry_binary};
+pub use geometry::{GeometryArithmetic, geometry_binary, transform_binary};
 pub use matrix::MATRIX;
 
 use verin_kernel::{Ctx, Error, Expr, RegistrationError, RegistryBuilder, Value};
