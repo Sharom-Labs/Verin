@@ -192,9 +192,10 @@ pub(crate) fn hessenberg(a: &Matrix, run: &Run) -> Result<Qr, Error> {
             }
             coefficients.set(i, j, c);
         }
-        if j + 1 < n {
-            length = norm_squared(&next, run)?;
+        if j + 1 == n {
+            break;
         }
+        length = norm_squared(&next, run)?;
         residual = next;
     }
     let mut b = Matrix::zeros(n, n);

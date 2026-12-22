@@ -128,7 +128,7 @@ impl Singular {
             let (values, axes) = symmetric_eigensystem(ctx, &Spectrum::new(ctx, a.clone())?)?;
             let mut indices: Vec<_> = (0..values.len()).collect();
             stable_sort(&mut indices, &|i, j| {
-                verin_algebraic_numbers::compare_real(ctx, values[*j], values[*i])
+                verin_algebraic_numbers::compare_real(ctx, values[j], values[i])
             })?;
             let values = indices.iter().map(|&i| values[i]).collect();
             let u: Vec<_> = indices.iter().map(|&i| axes[i].clone()).collect();
