@@ -47,6 +47,9 @@ impl Differentiator<'_, '_> {
         let minus_one = ctx.integer(Integer::from_i64(-1))?;
         // The factors of `f′(u)`.
         let outer = match function {
+            Named::ExponentialIntegral | Named::LogarithmicIntegral => {
+                return self.exponential_or_logarithmic_integral(e, function, u);
+            }
             Named::ArctanXY => return self.arctan_xy(e, arguments[1], u),
             Named::Arcsin => vec![self.reciprocal_root(one_plus_square(ctx, u, -1)?)?],
             Named::Arccos => vec![
@@ -123,7 +126,9 @@ impl Differentiator<'_, '_> {
             Named::ErrorFunction => "Verin.Rules.derivativeErrorFunction",
             Named::ComplementaryErrorFunction => "Verin.Rules.derivativeComplementaryErrorFunction",
             Named::ImaginaryErrorFunction => "Verin.Rules.derivativeImaginaryErrorFunction",
-            Named::ArctanXY => unreachable!(),
+            Named::ArctanXY | Named::ExponentialIntegral | Named::LogarithmicIntegral => {
+                unreachable!()
+            }
         });
         let mut factors = outer;
         factors.push(inner);

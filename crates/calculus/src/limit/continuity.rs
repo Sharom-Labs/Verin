@@ -152,7 +152,9 @@ impl Walk<'_, '_> {
                         let w = ctx.add(u, minus_one)?;
                         self.function_cut(w, u)
                     }
-                    Named::ArctanXY => Ok(false),
+                    Named::ArctanXY | Named::ExponentialIntegral | Named::LogarithmicIntegral => {
+                        Ok(false)
+                    }
                 }
             }
             _ => Ok(false),

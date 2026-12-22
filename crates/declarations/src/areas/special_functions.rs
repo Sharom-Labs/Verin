@@ -16,7 +16,7 @@ const fn unary(name: &'static str, documentation: &'static str) -> Operation {
         lazy: LazyForm::No,
         cacheable: false,
         claim: Claim::None {
-            reason: "Constructs an entire function of its argument.",
+            reason: "Builds the function call; construction itself asserts no value.",
         },
         certificate: Certification::None {
             reason: "Construction is not a verification claim.",
@@ -37,5 +37,13 @@ pub const OPERATIONS: &[Operation] = &[
     unary(
         "imaginary_error_function",
         "The entire primitive of 2 exp(z²)/√π with value zero at zero.",
+    ),
+    unary(
+        "exponential_integral",
+        "The exponential integral Ei, with a real principal value on the negative axis.",
+    ),
+    unary(
+        "logarithmic_integral",
+        "The logarithmic integral li, with a real principal value for positive real arguments other than one.",
     ),
 ];

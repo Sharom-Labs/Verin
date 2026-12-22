@@ -22,6 +22,7 @@ mod fast_trigonometric;
 mod fixed;
 mod hooks;
 mod hyperbolic;
+mod integrals;
 mod intervals;
 mod inverse_hyperbolic;
 mod inverse_hyperbolic_tangent;
@@ -52,6 +53,7 @@ pub(crate) use error_functions::{
 pub(crate) use hooks::{
     arccos, arcosh, arcsin, arctan, arctan_xy, arsinh, artanh, cosh, sinh, tanh,
 };
+pub(crate) use integrals::{exponential_integral, logarithmic_integral};
 
 /// The largest working precision accepted, in bits.
 const MAXIMUM_PRECISION: u64 = 100_000;

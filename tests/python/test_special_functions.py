@@ -9,7 +9,10 @@ from verin import Expression, I, Symbol, exact, special
 
 
 def test_special_functions_use_only_the_approved_full_word_names():
-    names = {"error_function", "complementary_error_function", "imaginary_error_function"}
+    names = {
+        "error_function", "complementary_error_function", "imaginary_error_function",
+        "exponential_integral", "logarithmic_integral",
+    }
     assert set(special.__all__) == names
     for name in names:
         assert callable(getattr(special, name))
@@ -60,3 +63,38 @@ def test_complementary_error_function_resolves_a_small_positive_tail(x, referenc
     tail = special.complementary_error_function(x).numeric(bits=30).enclosure
     assert exact(reference).element_of(tail).always()
     assert not exact("0").element_of(tail).always()
+
+
+@pytest.mark.parametrize("fun, argument, reference", [
+    (special.exponential_integral, "1", "1.8951178163559367555"),
+    (special.exponential_integral, "-1", "-0.21938393439552027368"),
+    (special.logarithmic_integral, "2", "1.0451637801174927848"),
+    (special.logarithmic_integral, "0.5", "-0.37867104306108797673"),
+])
+def test_exponential_and_logarithmic_integral_real_principal_values(fun, argument, reference):
+    enclosure = fun(exact(argument)).numeric(bits=40).enclosure
+    assert exact(reference).element_of(enclosure).always()
+
+
+@pytest.mark.parametrize("fun, argument", [
+    (special.exponential_integral, 0),
+    (special.logarithmic_integral, 1),
+])
+def test_exponential_and_logarithmic_integral_singularities_are_not_finite(fun, argument):
+    from verin import Undefined
+
+    with pytest.raises(Undefined):
+        fun(argument).numeric(bits=32)
+
+
+def test_exponential_integral_derivative_retains_the_complex_branch_guard():
+    from verin import NonpositiveReals, Reals
+
+    z = Symbol("z")
+    assert special.exponential_integral(z).derivative(z) == Expression.parse("exp(z)/z").assume(
+        ~z.element_of(NonpositiveReals)
+    )
+    x = Symbol("x", domain=Reals)
+    derivative = special.exponential_integral(x).derivative(x)
+    assert derivative.allows(x.equal_to(-1)) is True
+    assert derivative.allows(x.equal_to(0)) is False

@@ -21,9 +21,11 @@ pub(crate) enum Named {
     ErrorFunction,
     ComplementaryErrorFunction,
     ImaginaryErrorFunction,
+    ExponentialIntegral,
+    LogarithmicIntegral,
 }
 
-const NAMES: [(&str, Named); 13] = [
+const NAMES: [(&str, Named); 15] = [
     ("arcsin", Named::Arcsin),
     ("arccos", Named::Arccos),
     ("arctan", Named::Arctan),
@@ -40,6 +42,8 @@ const NAMES: [(&str, Named); 13] = [
         Named::ComplementaryErrorFunction,
     ),
     ("imaginary_error_function", Named::ImaginaryErrorFunction),
+    ("exponential_integral", Named::ExponentialIntegral),
+    ("logarithmic_integral", Named::LogarithmicIntegral),
 ];
 
 impl Named {
