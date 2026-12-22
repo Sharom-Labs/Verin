@@ -173,11 +173,17 @@ fn large_dense_products_return_exact_cofactors() {
 fn wide_dense_gcd_recovers_the_divisor_and_both_cofactors() {
     let _test = verin_test_support::start();
     for n in [16_400, 24_400] {
-        assert_wide_dense_gcd(n);
+        assert_dense_gcd(n, 7, 257);
     }
 }
 
-fn assert_wide_dense_gcd(n: usize) {
+#[test]
+fn dense_gcd_with_coefficients_across_the_balanced_residue_boundary() {
+    let _test = verin_test_support::start();
+    assert_dense_gcd(120, 4_100, 29);
+}
+
+fn assert_dense_gcd(n: usize, bound: i64, difference: usize) {
     let run = run();
     let mut generator = Generator::new(320);
     let common = generator
@@ -196,18 +202,21 @@ fn assert_wide_dense_gcd(n: usize) {
         coefficients.push(Integer::ONE);
         IntegerPolynomial::new(coefficients)
     };
-    let a = monic(
-        std::iter::once(Integer::ONE)
-            .chain((1..n).map(|_| Integer::from_i64(generator.below(15) as i64 - 7)))
-            .collect(),
-    )
-    .negate();
+    let a =
+        monic(
+            std::iter::once(Integer::ONE)
+                .chain((1..n).map(|_| {
+                    Integer::from_i64(generator.below((2 * bound + 1) as u64) as i64 - bound)
+                }))
+                .collect(),
+        )
+        .negate();
     let b = monic(
         (0..n)
             .map(|_| Integer::from_i64(2 * (generator.below(9) as i64 - 4)))
             .collect(),
     );
-    let shorter = monic(b.coefficients()[..n - 257].to_vec());
+    let shorter = monic(b.coefficients()[..n - difference].to_vec());
     let left = common.multiply(&a, &run).unwrap();
     // The last pair is coprime over Q but has identical images modulo
     // 65537. A modular factor is not evidence of exact divisibility.

@@ -84,7 +84,7 @@ pub(super) fn try_gcd(
     let make_image = |p: &IntegerPolynomial| {
         p.coefficients()
             .iter()
-            .map(|c| remainder_u64(c, PRIME as u64) as u32)
+            .map(|c| fold(remainder_u64(c, PRIME as u64) as i32))
             .collect::<Vec<_>>()
     };
     let image = gcd_image(make_image(a), make_image(b), modulus, run)?;
@@ -95,7 +95,7 @@ pub(super) fn try_gcd(
             b.clone(),
         )));
     }
-    let leading = *image.last().expect("nonconstant image") as u64;
+    let leading = canonical(*image.last().expect("nonconstant image"));
     let gamma = leading_a.gcd(&leading_b, run)?;
     let scale = modulus.multiply(
         remainder_u64(&gamma, PRIME as u64),
@@ -104,14 +104,7 @@ pub(super) fn try_gcd(
     let g = IntegerPolynomial::new(
         image
             .into_iter()
-            .map(|c| {
-                let r = (c * scale as u32) % PRIME;
-                Integer::from_i64(if r > PRIME / 2 {
-                    r as i64 - PRIME as i64
-                } else {
-                    r as i64
-                })
-            })
+            .map(|c| Integer::from_i64(i64::from(fold(c * scale as i32))))
             .collect(),
     );
     packed_quotients(a, b, g, bits, height as usize, run)
@@ -284,21 +277,35 @@ fn interpolate(value: &Integer, bits: usize) -> IntegerPolynomial {
 }
 
 // A Mersenne prime permits a single fold and subtraction per row entry.
-const PRIME: u32 = 8_191;
+const PRIME: i32 = 8_191;
+
+// 2^13 is 1 in this field. Each row update adds at most two
+// products of balanced residues to one balanced residue. Its
+// signed upper bits are in [-4095, 4094], so one fold and one
+// subtraction restore the balanced interval [-4095, 4095].
+#[inline]
+fn fold(x: i32) -> i32 {
+    let x = (x & PRIME) + (x >> 13);
+    x - i32::from(x > PRIME / 2) * PRIME
+}
+
+fn canonical(x: i32) -> u64 {
+    (x + i32::from(x < 0) * PRIME) as u64
+}
 
 fn gcd_image(
-    mut a: Vec<u32>,
-    mut b: Vec<u32>,
+    mut a: Vec<i32>,
+    mut b: Vec<i32>,
     p: Modulus,
     run: &Run,
-) -> Result<Vec<u32>, PolynomialError> {
+) -> Result<Vec<i32>, PolynomialError> {
     if a.len() < b.len() {
         std::mem::swap(&mut a, &mut b);
     }
     while b.len() > 1 {
         run.check()?;
         let deg = b.len() - 1;
-        let inverse = p.inverse(b[deg] as u64).expect("nonzero residue") as u32;
+        let inverse = fold(p.inverse(canonical(b[deg])).expect("nonzero residue") as i32);
         let mut rows = 0;
         while a.len() > deg + 1 {
             if rows == 64 {
@@ -307,15 +314,15 @@ fn gcd_image(
             }
             rows += 1;
             let top = a.pop().expect("nonempty dividend");
-            let high = PRIME - (top * inverse) % PRIME;
+            let high = fold(-top * inverse);
             let next = a.pop().expect("second leading coefficient");
-            let low = PRIME - ((((next + high * b[deg - 1]) % PRIME) * inverse) % PRIME);
+            let low = fold(-fold(next + high * b[deg - 1]) * inverse);
             let start = a.len() - deg;
             subtract_two_rows(&mut a[start..], &b[..deg], low, high);
         }
         if a.len() > deg {
             let top = a.pop().expect("nonempty dividend");
-            let factor = PRIME - (top * inverse) % PRIME;
+            let factor = fold(-top * inverse);
             let start = a.len() - deg;
             subtract_row(&mut a[start..], &b[..deg], factor);
         }
@@ -330,11 +337,9 @@ fn gcd_image(
 // Keep the independent row updates in their own unit so the compiler
 // vectorizes across consecutive coefficients, not across quotient steps.
 #[inline(never)]
-fn subtract_row(a: &mut [u32], b: &[u32], factor: u32) {
+fn subtract_row(a: &mut [i32], b: &[i32], factor: i32) {
     for (r, &d) in a.iter_mut().zip(b) {
-        let x = *r + factor * d;
-        let x = (x & PRIME) + (x >> 13);
-        *r = x.min(x.wrapping_sub(PRIME));
+        *r = fold(*r + factor * d);
     }
 }
 
@@ -342,16 +347,13 @@ fn subtract_row(a: &mut [u32], b: &[u32], factor: u32) {
 /// coefficients determine both quotient terms before touching the rest
 /// of the dividend, so the expensive rows need only one pass.
 #[inline(never)]
-fn subtract_two_rows(a: &mut [u32], b: &[u32], low: u32, high: u32) {
+fn subtract_two_rows(a: &mut [i32], b: &[i32], low: i32, high: i32) {
     let Some((first, a)) = a.split_first_mut() else {
         return;
     };
-    *first = (*first + low * b[0]) % PRIME;
+    *first = fold(*first + low * b[0]);
     for ((r, &u), &v) in a.iter_mut().zip(&b[1..]).zip(b) {
-        let x = *r + low * u + high * v;
-        let x = (x & PRIME) + (x >> 13);
-        let x = (x & PRIME) + (x >> 13);
-        *r = x.min(x.wrapping_sub(PRIME));
+        *r = fold(*r + low * u + high * v);
     }
 }
 /// Reconstruct and certify both cofactors directly from a modular
