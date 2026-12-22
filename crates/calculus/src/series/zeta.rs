@@ -94,16 +94,26 @@ impl Expander<'_, '_> {
             formal = verin_sets::derivative_of::build(ctx, formal, 1)?;
             let derivative = if k == 1 && at_zero {
                 let pi = ctx.registry().function("pi").expect("registered pi");
-                let two_pi = ctx.multiply(int(2)?, ctx.construct(pi, &[])?)?;
-                let normalization = ctx.multiply(
-                    ctx.rational(Rational::from_i128_ratio(-1, 2)?)?,
-                    ctx.construct_builtin(BuiltinFunction::Log, &[two_pi])?,
-                )?;
-                if let Some(a) = shift {
-                    ctx.add(Named::LogGamma.call(ctx, &[a])?, normalization)?
+                let two = int(2)?;
+                let half = Rational::from_i128_ratio(1, 2)?;
+                let minus_half = ctx.rational(Rational::from_i128_ratio(-1, 2)?)?;
+                let times_log = |value| {
+                    ctx.multiply(
+                        minus_half,
+                        ctx.construct_builtin(BuiltinFunction::Log, &[value])?,
+                    )
+                };
+                if shift == Some(ctx.rational(half)?) {
+                    // The odd-integer Dirichlet series gives ζ(s, 1/2) = (2^s − 1)ζ(s).
+                    times_log(two)?
                 } else {
-                    self.cite("Verin.Rules.zetaSlopeAtZero");
-                    normalization
+                    let normalization = times_log(ctx.multiply(two, ctx.construct(pi, &[])?)?)?;
+                    if let Some(a) = shift {
+                        ctx.add(Named::LogGamma.call(ctx, &[a])?, normalization)?
+                    } else {
+                        self.cite("Verin.Rules.zetaSlopeAtZero");
+                        normalization
+                    }
                 }
             } else {
                 ctx.apply(formal, &values)?

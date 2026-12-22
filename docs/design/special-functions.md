@@ -378,8 +378,10 @@ be used as an absolute error in the reflected expression. Exact negative
 even zeros and bounded integer Bernoulli values normalize before enclosure.
 The order series at zero has constant $-1/2$ and linear coefficient
 $-\log(2\pi)/2$. The first two Laurent terms at one are
-$(s-1)^{-1}-\psi(1)$. The limit along the positive real ray is one. At fixed positive real Hurwitz shift $a$, the linear coefficient at
-order zero is $\log\Gamma(a)-\log(2\pi)/2$, and the Laurent constant at
+$(s-1)^{-1}-\psi(1)$. The limit along the positive real ray is one. At
+fixed positive real Hurwitz shift $a$, the linear coefficient at order
+zero is $\log\Gamma(a)-\log(2\pi)/2$, which reduces to $-\log(2)/2$ at
+$a=1/2$. The Laurent constant at
 one is $-\psi(a)$, with residue one as in the Riemann specialization.
 
 `polylog(z, order=s)` continues $\sum_{n\ge1}z^n n^{-s}$ from the unit disk
