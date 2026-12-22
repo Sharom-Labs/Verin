@@ -18,7 +18,6 @@ static ROWS: [N; 15] = [
     ),
     N::operation("affine_transform.translation", translation_operation, 0),
     N::operation("affine_transform_apply", apply_operation, 0),
-    N::operation("transform_apply_collection", apply_collection, 0),
     N::operation("reflection", reflection, 0),
     N::head(MIRROR, 1).with_metadata(mirror_metadata),
     N::operation("rigid_transform.linear", linear_operation, 0),
@@ -31,6 +30,7 @@ static ROWS: [N; 15] = [
     N::operation("rotation.translation", translation_operation, 0),
     N::operation("scaling", scaling, 0),
     N::operation("scaling.along", along, 0),
+    N::operation("transform_apply_collection", apply_collection, 0),
 ];
 pub(crate) const NOTATIONS: StaticNotations = StaticNotations::new(&ROWS);
 
