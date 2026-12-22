@@ -28,6 +28,10 @@ pub(super) fn gamma_box(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Er
     evaluate(z, bits, Mode::Gamma, run)
 }
 
+pub(super) fn digamma_box(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
+    evaluate(z, bits, Mode::Polygamma(0), run)
+}
+
 pub(crate) fn log_gamma(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     unary(ctx, args, |z, bits, run| evaluate(z, bits, Mode::Log, run))
 }

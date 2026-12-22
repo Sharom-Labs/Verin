@@ -181,7 +181,11 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
         ),
         "lerch_transcendent" => entry!(lerch_transcendent, None),
         "polylog" => entry!(polylog, Some(crate::polylog_notation::construct)),
-        "zeta_function" => entry!(zeta_function, Some(crate::zeta_notation::construct)),
+        "zeta_function" => entry!(
+            zeta_function,
+            Some(crate::zeta_notation::construct),
+            crate::FIRST_PARTIAL_ENCLOSURE => PropertyValue::Native(enclosure::zeta_order_partial)
+        ),
         "sine_integral" => entire!(
             sine_integral,
             Some(|c| integrals::zero(c, "Verin.Rules.sineIntegralZero"))
