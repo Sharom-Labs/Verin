@@ -397,8 +397,10 @@ A call takes exactly one of `parameter=m` or `modulus=k`; the latter
 constructs the parameter $m=k^2$. With no amplitude, the first/second
 kind uses the integral to $\pi/2$. With an amplitude it uses the incomplete
 integral, normalized to zero at zero. No bare argument is interpreted as
-a parameter. At the real endpoint $m=1$, the complete first kind diverges
-and the complete second kind is one.
+a parameter. At $m=0$ both complete values are exactly $\pi/2$ and
+both incomplete values are the amplitude on the real no-cut domain.
+At the real endpoint $m=1$, the complete first kind diverges and the
+complete second kind is exactly one.
 
 On the central strip $|\Re\phi|<\pi/2$, the principal incomplete functions
 are defined using the straight path to $w=\sin\phi$ with integrands
@@ -430,7 +432,8 @@ $\pm(\phi-\sin\phi\cos\phi)/4$. The first-kind partial at one is
 $[\sin\phi/(1-\sin^2\phi)-F(\phi\mid1)]/4$ on this same chart.
 
 For the third kind the required `characteristic=n` adds the factor
-$(1-nw^2)^{-1}$ to the first-kind integrand. The incomplete branch also
+$(1-nw^2)^{-1}$ to the first-kind integrand, so a zero characteristic
+reduces exactly to the first kind. The incomplete branch also
 requires $1-n\sin^2\phi$ off the nonpositive-real slit: otherwise the
 straight path meets a pole. For the complete branch the corresponding
 characteristic cut is $n\in[1,\infty)$, distinct from the parameter cut.

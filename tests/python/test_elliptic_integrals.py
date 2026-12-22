@@ -24,7 +24,22 @@ def test_complete_elliptic_parameter_is_square_of_modulus(fn, reference):
 def test_complete_elliptic_parameter_one_distinguishes_the_two_kinds():
     with pytest.raises(Undefined):
         special.elliptic_integral_first_kind(parameter=1).numeric(bits=32)
-    assert exact("1").element_of(special.elliptic_integral_second_kind(parameter=1).numeric(bits=32).enclosure).always()
+    endpoint = special.elliptic_integral_second_kind(parameter=1)
+    assert endpoint == exact("1")
+    assert exact("1").element_of(endpoint.numeric(bits=32).enclosure).always()
+
+
+@pytest.mark.parametrize("fn", [special.elliptic_integral_first_kind, special.elliptic_integral_second_kind])
+def test_zero_parameter_is_exact_at_complete_and_noncentral_real_amplitudes(fn):
+    from verin import pi
+
+    assert fn(parameter=0) == pi / 2
+    assert fn(4, parameter=0) == exact("4")
+
+
+def test_elliptic_third_kind_at_zero_characteristic_reduces_to_first_kind():
+    m = exact("0.25")
+    assert special.elliptic_integral_third_kind(characteristic=0, parameter=m) == special.elliptic_integral_first_kind(parameter=m)
 
 
 @pytest.mark.parametrize("fn", [special.elliptic_integral_first_kind, special.elliptic_integral_second_kind])
