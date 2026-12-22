@@ -3,7 +3,7 @@ from typing import Literal, Protocol
 
 from datetime import timedelta
 
-from verin import Expression, LazyExpression, Matrix, NoLimit, SeriesExpansion
+from verin import Covector, Expression, LazyExpression, Matrix, NoLimit, SeriesExpansion
 
 
 class _SumCall(Protocol):
@@ -37,6 +37,10 @@ class _LimitCall(Protocol):
 
 
 class CalculusMethods:
+    def gradient(self, variables: list[Expression] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Covector | Expression: ...
+    def divergence(self, variables: list[Expression] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+    def curl(self, variables: list[Expression] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+    def laplacian(self, variables: list[Expression] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
     sum: _SumCall
     product: _ProductCall
     derivative: _DerivativeCall

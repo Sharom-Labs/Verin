@@ -11,13 +11,49 @@ from verin import _verin
 from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
-    from verin import Expression, LazyExpression, Matrix, NoLimit, SeriesExpansion
+    from verin import Covector, Expression, LazyExpression, Matrix, NoLimit, SeriesExpansion
 
 
 class CalculusMethods:
     """`Expression` methods owned by `verin-calculus`."""
 
     __slots__ = ()
+
+    def gradient(self, variables: list[Expression] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Covector | Expression:
+        """Returns the covector of Cartesian partial derivatives of a scalar field.
+
+        Args:
+            variables: The ordered Cartesian variables; required when a coordinate system cannot be inferred.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("gradient", self, variables, budget=budget)
+
+    def divergence(self, variables: list[Expression] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the sum of diagonal Cartesian partial derivatives of a vector field.
+
+        Args:
+            variables: The ordered Cartesian variables; required when a coordinate system cannot be inferred.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("divergence", self, variables, budget=budget)
+
+    def curl(self, variables: list[Expression] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the Cartesian curl: a scalar in 2D or a vector in 3D.
+
+        Args:
+            variables: The ordered Cartesian variables; required when a coordinate system cannot be inferred.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("curl", self, variables, budget=budget)
+
+    def laplacian(self, variables: list[Expression] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the Cartesian Laplacian of a scalar or vector field.
+
+        Args:
+            variables: The ordered Cartesian variables; required when a coordinate system cannot be inferred.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("laplacian", self, variables, budget=budget)
 
     @_WithLazy.deferred_by_default
     def sum(self, variables: Expression | tuple[Expression | int, ...], over: Expression | tuple[Expression | int, ...], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:

@@ -73,6 +73,8 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
         ("operator.apply", "f") => E("sin"),
         ("solve", "expression") => COND,
         ("explicit", _) | ("when", "expression") => SOLUTION,
+        ("curl" | "divergence", "expression") => E("Vector(y, 0, x)"),
+        ("gradient" | "laplacian", "expression") => E("x^2 + y^2"),
         ("jacobian", "matrix") => E("matrix((x,), (x^2,))"),
         ("convert_units" | "as_kind", "expression") => E("1[m]"),
         ("unit", _) => T("m"),
@@ -138,6 +140,9 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
 // Operations that need a non-default option for a valid, bounded example.
 pub(super) fn option(op: &Operation) -> Option<(&'static str, Input)> {
     match op.name {
+        "curl" | "divergence" | "gradient" | "laplacian" => {
+            Some(("variables", L(&[X, E("y"), E("z")])))
+        }
         "point.angle_to" => Some(("at", E("Point(0, 0, 0)"))),
         "series_expansion" => Some(("up_to", E("3"))),
         "image_set" => Some(("where", E("x != 0"))),

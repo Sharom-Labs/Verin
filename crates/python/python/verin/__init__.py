@@ -49,6 +49,7 @@ from verin._verin import (
     LDLDecomposition,
     Matrix,
     Vector,
+    Covector,
     Point,
     Frame,
     PolynomialRing,
@@ -141,6 +142,8 @@ from verin._operations.linear_algebra import FRAME_METHODS, POINT_METHODS, VECTO
 _mix_in(Frame, FRAME_METHODS)
 _mix_in(Point, POINT_METHODS)
 _mix_in(Vector, VECTOR_METHODS)
+Covector.dot = Vector.dot
+Covector.normalize = Vector.normalize
 # Declared geometric dimensions belong to symbols, not to a separate class.
 _mix_in(Symbol, VECTOR_METHODS + POINT_METHODS, constructors=False)
 _mix_in(SeriesExpansion, SERIESEXPANSION_METHODS)
@@ -348,6 +351,7 @@ __all__ = [
     "LDLDecomposition",
     "Matrix",
     "Vector",
+    "Covector",
     "Point",
     "Frame",
     "Ring",
