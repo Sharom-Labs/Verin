@@ -69,7 +69,7 @@ pub(crate) fn rational(
     let division = divides(ctx, node, &mut 0)?;
     if is_sum
         && !tools.exploring
-        && let Some(rewrite) = wave_zero::prove(ctx, node, false)?
+        && let Some(rewrite) = wave_zero::prove(ctx, node)?
     {
         return Ok(Some(rewrite));
     }
@@ -103,9 +103,8 @@ pub(crate) fn root_preflight(
 ) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
     let size = tools.size(node)?;
-    if size >= 64
-        && arguments_of(ctx, node, B::Add.id())?.is_some()
-        && let Some(rewrite) = wave_zero::prove(ctx, node, true)?
+    if arguments_of(ctx, node, B::Add.id())?.is_some()
+        && let Some(rewrite) = wave_zero::prove(ctx, node)?
     {
         return Ok(Some(rewrite));
     }

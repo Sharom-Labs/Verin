@@ -1,6 +1,6 @@
-//! A residual written in both angle and exponential coordinates can be
-//! identically zero without having a cheap-looking rewrite in either
-//! coordinate system. Ask the independent Euler checker directly.
+//! A residual mixing exponentials or tangent and circular coordinates
+//! can vanish without a cheap local rewrite. Propose a guarded zero and
+//! let the independent Euler checker verify the identity and its domain.
 
 use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView};
 
@@ -12,14 +12,10 @@ struct Scan {
     circular: bool,
     poles: Vec<Expr>,
     tangents: Vec<Expr>,
-    mixed: bool,
 }
 
-pub(super) fn prove(ctx: &Ctx<'_>, input: Expr, mixed: bool) -> Result<Option<Rewrite>, Error> {
-    let mut scan = Scan {
-        mixed,
-        ..Scan::default()
-    };
+pub(super) fn prove(ctx: &Ctx<'_>, input: Expr) -> Result<Option<Rewrite>, Error> {
+    let mut scan = Scan::default();
     if !scan.read(ctx, input, &mut 768)? {
         return Ok(None);
     }
@@ -100,7 +96,7 @@ impl Scan {
             NodeView::Call {
                 function,
                 arguments: [angle],
-            } if self.mixed && function == B::Tan.id() => {
+            } if function == B::Tan.id() => {
                 if !self.tangents.contains(angle) {
                     self.tangents.push(*angle);
                 }
