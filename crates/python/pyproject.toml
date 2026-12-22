@@ -13,5 +13,7 @@ dynamic = ["version"]
 [tool.maturin]
 python-source = "python"
 module-name = "verin._verin"
+# Local bytecode caches may contain absolute checkout paths.
+exclude = ["**/__pycache__/**", "**/*.pyc", "**/*.pyo"]
 # Only the published Linux/macOS wheel recipe adds the `gmp` feature.
 features = ["pyo3/extension-module"]

@@ -31,6 +31,8 @@ assert {p for p in loaded_libraries() if pattern.fullmatch(p.name)} == {bundled}
 
 a = (1 << 8300) + 123
 b = -((1 << 8200) - 3)
-assert Integer(a) * Integer(b) == Integer(a * b)
-assert Integer(a * b) / Integer(b) == Rational(a, 1)
+# At this size operators can return compact exact expressions; equality alone
+# compares structure, so materialize before checking the arithmetic.
+assert (Integer(a) * Integer(b)).evaluate() == Integer(a * b)
+assert (Integer(a * b) / Integer(b)).evaluate() == Rational(a, 1)
 print("Exact wide arithmetic with bundled GMP passed")
