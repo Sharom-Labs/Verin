@@ -26,7 +26,7 @@ const FIRST_OPERATIONS: usize = 32;
 #[derive(Default)]
 pub struct RegistryBuilder {
     functions: Functions,
-    static_notations: super::static_notation::CatalogueList,
+    static_notations: super::static_notation::StaticCatalogues,
     /// Implemented operations in registration order, numbered by
     /// `operation_names`.
     operation_names: Names,
@@ -94,8 +94,9 @@ impl RegistryBuilder {
         self.functions.add(descriptor)
     }
 
-    /// Adds the generated, immutable catalogue of plain notation functions.
-    /// Names must be disjoint from dynamic, undecorated functions and operations.
+    /// Adds an immutable catalogue of notation heads and operations.
+    /// [`Self::finish`] checks that its rows are sorted and unique and that
+    /// head and operation names do not collide in their respective namespaces.
     pub fn static_notations(
         &mut self,
         notations: super::StaticNotations,
@@ -234,6 +235,15 @@ impl RegistryBuilder {
         match self.mention(operation) {
             Mention::Implemented(number) => self.operations[number as usize].cacheable = true,
             Mention::Early(number) => self.early_cacheable.push(number),
+        }
+    }
+
+    /// Marks a cacheable implementation in a fixed subset of the engine.
+    /// Must be called after the subset has registered its operations.
+    #[doc(hidden)]
+    pub fn cacheable_if_registered(&mut self, operation: &str) {
+        if let Some(number) = self.operation_names.find(operation) {
+            self.operations[number as usize].cacheable = true;
         }
     }
 

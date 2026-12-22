@@ -36,24 +36,11 @@ pub fn registry() -> Arc<Registry> {
             for register in AREAS {
                 register(&mut builder).unwrap();
             }
-            let operations: Vec<&str> = [
-                verin_elementary_functions::OPERATIONS,
-                verin_conditions::OPERATIONS,
-                verin_algebra::OPERATIONS,
-                verin_linear_algebra::OPERATIONS,
-                verin_calculus::OPERATIONS,
-                verin_rewriting::OPERATION_NAMES,
-                verin_simplification::OPERATIONS,
-                verin_printing::OPERATIONS,
-                verin_parsing::OPERATIONS,
-            ]
-            .concat();
+            // The full engine's registry test validates these same area tables.
             for operation in verin_api::cacheable_operations() {
-                if operations.contains(&operation) {
-                    builder.cacheable(operation);
-                }
+                builder.cacheable_if_registered(operation);
             }
-            Arc::new(builder.finish(&operations).unwrap())
+            Arc::new(builder.finish_prevalidated().unwrap())
         })
         .clone()
 }

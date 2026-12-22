@@ -81,7 +81,7 @@ pub use pending::{PendingId, PendingSpec};
 pub use registry::{
     Checker, FormulaHook, GuardRewriteHead, Implementation, NotationMetadata, OperationId,
     OperationRecording, PropertyKey, PropertyValue, Recorder, RegistrationError, Registry,
-    RegistryBuilder, StaticCatalogueStorage, StaticNotation, StaticNotations,
+    RegistryBuilder, StaticNotation, StaticNotations,
 };
 pub use report::{Report, ReportEvidence, ReportStep};
 pub use settings::{Rounding, Settings};

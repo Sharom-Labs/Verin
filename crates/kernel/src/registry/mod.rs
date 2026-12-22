@@ -21,9 +21,7 @@ use properties::Properties;
 
 pub use builder::RegistryBuilder;
 use static_notation::StaticCatalogues;
-pub use static_notation::{
-    NotationMetadata, StaticCatalogueStorage, StaticNotation, StaticNotations,
-};
+pub use static_notation::{NotationMetadata, StaticNotation, StaticNotations};
 
 /// Identifies a public operation (`simplify`, `derivative`, ...). Resolved by
 /// exact name at startup; the generated API caches the identifier.
@@ -216,7 +214,7 @@ impl Registry {
             .or_else(|| {
                 decorations
                     .is_empty()
-                    .then(|| self.static_notations.head_id_hashed(name, hash))
+                    .then(|| self.static_notations.head_id(name))
                     .flatten()
                     .map(FunctionId)
             })
@@ -243,10 +241,7 @@ impl Registry {
         let hash = index::text_hash(name);
         match self.operation_names.find_hashed(name, hash) {
             Some(number) => Some(OperationId(self.operation_ids[number as usize])),
-            None => self
-                .static_notations
-                .operation_id_hashed(name, hash)
-                .map(OperationId),
+            None => self.static_notations.operation_id(name).map(OperationId),
         }
     }
 
