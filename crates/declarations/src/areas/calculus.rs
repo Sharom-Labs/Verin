@@ -188,12 +188,12 @@ pub const OPERATIONS: &[Operation] = &[
             Parameter::required(
                 "matrix",
                 Type::Expression,
-                "A column or row vector: an explicit matrix with one column or one row.",
+                "A Vector, or an explicit matrix with one column or one row.",
             ),
             Parameter::required(
                 "variables",
-                Type::List(&Type::Expression),
-                "The symbols (or calls of undefined functions such as `q(t)`, taken as independent variables) to differentiate with respect to, one column each.",
+                Type::ExpressionOrTuple,
+                "An ordered sequence of scalar variables (including independent calls such as `q(t)`) or a vector symbol of known dimension. Each variable gives one column.",
             ),
         ],
         result: Type::Matrix,

@@ -252,14 +252,28 @@ fn check_jacobian_claim(
 ) -> Result<EvidenceLevel, Error> {
     let (input_value, input_guards) = split_guards(ctx, matrix)?;
     let (output_value, output_guards) = split_guards(ctx, result)?;
-    let (Some(input_rows), Some(output_rows)) = (rows(ctx, input_value)?, rows(ctx, output_value)?)
-    else {
+    let functions = if let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(input_value)?
+        && Some(function) == ctx.registry().function("Vector")
+    {
+        std::borrow::Cow::Borrowed(arguments)
+    } else if let Some(input_rows) = rows(ctx, input_value)? {
+        if input_rows.len() != 1 && input_rows.iter().any(|row| row.len() != 1) {
+            return Ok(EvidenceLevel::Failed);
+        }
+        std::borrow::Cow::Owned(input_rows.concat())
+    } else {
         return Ok(EvidenceLevel::Failed);
     };
-    if input_rows.len() != 1 && input_rows.iter().any(|row| row.len() != 1) {
-        return Ok(EvidenceLevel::Failed);
-    }
-    let functions: Vec<Expr> = input_rows.concat();
+    let Some(output_rows) = rows(ctx, output_value)? else {
+        return Ok(if functions.is_empty() {
+            EvidenceLevel::Unsupported
+        } else {
+            EvidenceLevel::Failed
+        });
+    };
     let n = variables.len();
     if output_rows.len() != functions.len() || output_rows.iter().any(|row| row.len() != n) {
         return Ok(EvidenceLevel::Failed);

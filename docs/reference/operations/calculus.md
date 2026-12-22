@@ -161,8 +161,8 @@ Returns the Jacobian matrix of this vector of expressions with respect to `varia
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `matrix` | `expression` | Required | A column or row vector: an explicit matrix with one column or one row. |
-| `variables` | `list[expression]` | Required | The symbols (or calls of undefined functions such as `q(t)`, taken as independent variables) to differentiate with respect to, one column each. |
+| `matrix` | `expression` | Required | A Vector, or an explicit matrix with one column or one row. |
+| `variables` | `expression_or_tuple` | Required | An ordered sequence of scalar variables (including independent calls such as `q(t)`) or a vector symbol of known dimension. Each variable gives one column. |
 
 **Claim:** The result is the matrix whose entry in row `i` and column `j` is the derivative of entry `i` of `matrix` with respect to `variables[j]`, each as `derivative` claims; guards of all entries are on the matrix.
 

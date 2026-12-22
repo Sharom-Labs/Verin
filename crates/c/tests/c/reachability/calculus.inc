@@ -178,7 +178,7 @@ CHECK_C_SYMBOL(verin_limit_lazy);
     verin_value* a1 = NULL;
     CHECK(verin_value_new_list(a1_items, 1, &a1) == VERIN_OK);
     verin_expression result = VERIN_NO_EXPRESSION;
-    check_operation_status(ctx, verin_jacobian(ctx, parse(ctx, "matrix((x,), (x^2,))"), a1, NULL, &result), "verin_jacobian");
+    check_operation_status(ctx, verin_jacobian(ctx, parse(ctx, "Vector(x, x^2)"), a1, NULL, &result), "verin_jacobian");
     verin_value_free(a1);
     verin_value_free(a1_0);
 }
