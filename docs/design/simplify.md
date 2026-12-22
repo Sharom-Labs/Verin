@@ -436,10 +436,13 @@ source held until after substitution, checks ordered piecewise branches in
 order, and reports witnessed domain changes before any size gaps. A sampled
 agreement or lack of witnesses does not certify equality on the entire
 domain. Timeouts, missing translations and unresolved checks are not wins.
-For a quality rerun, `--reuse-references` can retain the identical panel's
-Wolfram measurements and the audit of an unchanged Verin value and its
-conditions. New Verin values and conditions are audited again. A reused
-reference timing is not a fresh paired wall-clock sample.
+For a quality rerun, `--reuse-references` retains completed Wolfram
+measurements from the same workload and cap. A changed auditor rechecks
+those answers without timing them again. Verin is always timed again;
+its old audit is reused only if both the auditor and the exact value and
+conditions are unchanged. `--reaudit` checks saved results without timing
+any engine. A reused reference timing is not a fresh paired wall-clock
+sample.
 
 **Initial panel, Verin `7aacebee` against Wolfram 15.0.0.** The baseline
 has a Verin answer and a `Simplify` answer on all 183 inputs after retrying
