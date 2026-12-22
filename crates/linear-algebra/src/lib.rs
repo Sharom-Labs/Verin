@@ -56,6 +56,7 @@ pub const OPERATIONS: &[&str] = &[
     "trace",
     "determinant",
     "inverse",
+    "is_invertible",
     "linear_solve",
     "row_reduce",
     "pivot_columns",
@@ -122,6 +123,7 @@ pub const OPERATIONS: &[&str] = &[
 #[doc(hidden)]
 pub const STATIC_NOTATIONS: &[verin_kernel::StaticNotations] = &[
     geometry::NOTATIONS,
+    operations::inverse::NOTATIONS,
     operations::spectral::NOTATIONS,
     operations::parameter_cases::NOTATIONS,
     operations::decomposition::NOTATIONS,

@@ -53,7 +53,8 @@ const RECEIVERS: &[&str] = &[
 // exposing the proper three-valued decision on new APIs.
 fn checked_truth(operation: &Operation) -> bool {
     operation.result == Type::Truth
-        && (operation.area == Area::Conditions || operation.name == "is_diagonalizable")
+        && (operation.area == Area::Conditions
+            || matches!(operation.name, "is_diagonalizable" | "is_invertible"))
 }
 
 pub fn outputs(areas: &[(Area, Vec<&Operation>)]) -> Vec<OutputFile> {

@@ -231,6 +231,22 @@ pub const OPERATIONS: &[Operation] = &[
         documentation: "Returns the determinant of a square matrix.",
     },
     Operation {
+        name: "is_invertible",
+        area: Area::LinearAlgebra,
+        style: CallStyle::Method,
+        parameters: &[Parameter::required("matrix", Type::Matrix, "A matrix.")],
+        result: Type::Truth,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "The shared determinant and condition rules decide the proposition.",
+        },
+        certificate: Certification::None {
+            reason: "No separate invertibility checker is registered.",
+        },
+        documentation: "Returns True if the matrix is always invertible on its domain, False if it is never invertible, and Unknown otherwise.",
+    },
+    Operation {
         name: "inverse",
         area: Area::LinearAlgebra,
         style: CallStyle::Method,
