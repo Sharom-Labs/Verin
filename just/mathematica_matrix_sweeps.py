@@ -224,6 +224,13 @@ def exact_check(kind, result, *, predicate=None):
         value = '{' + ','.join(to_wolfram(part) for part in text.split('; ') if part) + '}'
     else:
         value = to_wolfram(text)
+    if kind in DECOMPOSITION_CHECKS and predicate is None:
+        return (setup + f'c = ToExpression[{dumps(value)}]; '
+                'left = TrueQ[valid[c]]; right = TrueQ[valid[r]]; ok = left && right; '
+                'detail = Which[ok, "exact matrix factors agree", '
+                '!FreeQ[r, _Real], "Wolfram returned approximate factors", '
+                '!left && !right, "neither factorization passed", '
+                '!left, "Verin factors failed", True, "Wolfram factors failed"];')
     check = EXACT_MATRIX_CHECKS[kind] if predicate is None else predicate
     success = 'exact matrix result agrees' if predicate is None else 'exact matrix witness agrees'
     return (setup + f'c = ToExpression[{dumps(value)}]; ok = TrueQ[{check}]; '
