@@ -60,10 +60,9 @@ pub fn matrix_binary(
     if [left, right]
         .into_iter()
         .any(|shape| shape.as_ref().is_some_and(|s| s.0.len() == 1))
+        && let Some(value) = geometry_binary(ctx, op, a, b)?
     {
-        if let Some(value) = geometry_binary(ctx, op, a, b)? {
-            return Ok(Some(value));
-        }
+        return Ok(Some(value));
     }
     if left.is_some() || right.is_some() {
         let value = match operation {
