@@ -105,18 +105,7 @@ impl Order {
         if take == 0 {
             return Ok(Vec::new());
         }
-        let mut real_counts = Vec::with_capacity(spectrum.factors.len());
-        for factor in &spectrum.factors {
-            ctx.run().check()?;
-            let real = real_embedding_count(ctx, &factor.polynomial)?;
-            if self.key == Key::Value && !self.real_only && real != factor.degree() {
-                return Err(invalid(
-                    "by",
-                    "this spectrum is not real; use magnitude, real_part, or imaginary_part",
-                ));
-            }
-            real_counts.push(real);
-        }
+        let real_counts = self.real_counts(ctx, spectrum)?;
         if self.key == Key::Value && self.within.is_none() {
             return self.merge_real_prefix(ctx, &spectrum.factors, &real_counts, take);
         }
@@ -151,6 +140,48 @@ impl Order {
             }
         }
         Ok(out)
+    }
+
+    fn real_counts(self, ctx: &Ctx<'_>, spectrum: &Spectrum) -> Result<Vec<usize>, Error> {
+        let mut real_counts = Vec::with_capacity(spectrum.factors.len());
+        for factor in &spectrum.factors {
+            ctx.run().check()?;
+            let real = real_embedding_count(ctx, &factor.polynomial)?;
+            if self.key == Key::Value && !self.real_only && real != factor.degree() {
+                return Err(invalid(
+                    "by",
+                    "this spectrum is not real; use magnitude, real_part, or imaginary_part",
+                ));
+            }
+            real_counts.push(real);
+        }
+        Ok(real_counts)
+    }
+
+    pub(super) fn length(self, ctx: &Ctx<'_>, spectrum: &Spectrum) -> Result<usize, Error> {
+        if !self.real_only && self.key != Key::Value && self.within.is_none() {
+            return Ok(spectrum.matrix.rows);
+        }
+        let counts = self.real_counts(ctx, spectrum)?;
+        let mut length = 0;
+        for (factor, real_count) in spectrum.factors.iter().zip(counts) {
+            let count = if self.real_only {
+                real_count
+            } else {
+                factor.degree()
+            };
+            if let Some(set) = self.within {
+                for index in 0..count {
+                    ctx.run().check()?;
+                    if contains(ctx, set, factor.eigenvalue(ctx, index)?)? {
+                        length += factor.multiplicity;
+                    }
+                }
+            } else {
+                length += count * factor.multiplicity;
+            }
+        }
+        Ok(length)
     }
 
     /// For ordinary real order each factor is already sorted in root index
@@ -206,6 +237,7 @@ impl Order {
     }
 
     fn compare(self, ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Ordering, Error> {
+        ctx.run().check()?;
         let order = compare_real(ctx, a, b)?;
         Ok(if self.descending {
             order.reverse()

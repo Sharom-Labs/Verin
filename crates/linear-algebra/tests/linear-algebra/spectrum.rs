@@ -115,3 +115,39 @@ fn irreducible_cubic_eigenspaces_satisfy_the_eigenvalue_equation() {
         Ok(())
     });
 }
+
+#[test]
+fn jordan_chains_of_different_lengths_survive_a_change_of_basis() {
+    with_ctx(|ctx| {
+        let j = integers(
+            ctx,
+            &[
+                &[2, 1, 0, 0, 0, 0],
+                &[0, 2, 1, 0, 0, 0],
+                &[0, 0, 2, 0, 0, 0],
+                &[0, 0, 0, 2, 1, 0],
+                &[0, 0, 0, 0, 2, 0],
+                &[0, 0, 0, 0, 0, 2],
+            ],
+        );
+        let s = integers(
+            ctx,
+            &[
+                &[1, 2, 0, 1, 0, 0],
+                &[0, 1, 0, 0, 2, 0],
+                &[0, 0, 1, 2, 0, 1],
+                &[0, 0, 0, 1, 0, 0],
+                &[1, 2, 0, 1, 1, 0],
+                &[0, 0, 1, 2, 0, 2],
+            ],
+        );
+        let a = product(ctx, product(ctx, s, j)?, crate::support::inverse(ctx, s)?)?;
+        let result = ctx.jordan_form(a, JordanFormOptions::default())?;
+        let p = ctx.jordan_p(result, JordanPOptions::default())?;
+        let form = ctx.jordan_j(result, JordanJOptions::default())?;
+        assert_eq!(form, j);
+        assert_eq!(crate::support::rank(ctx, p)?, 6);
+        assert_eq!(product(ctx, a, p)?, product(ctx, p, form)?);
+        Ok(())
+    });
+}

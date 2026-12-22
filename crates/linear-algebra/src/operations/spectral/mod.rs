@@ -3,6 +3,8 @@
 mod core;
 mod order;
 
+use std::sync::Mutex;
+
 use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, Facts, Integer, NodeView, PendingSpec, Truth,
     Value,
@@ -104,19 +106,55 @@ pub(crate) fn eigenvalues(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error>
     )?))
 }
 
-pub(super) fn prefix(ctx: &Ctx<'_>, view: Expr, take: usize) -> Result<Vec<Expr>, Error> {
-    ctx.with_unbounded::<(), _>(view, operation(ctx, SPECTRUM)?, |ctx, spec, ()| {
+#[derive(Default)]
+struct ViewMemo {
+    prefix: Mutex<Option<(usize, Vec<Expr>)>>,
+}
+
+fn prefix(ctx: &Ctx<'_>, view: Expr, take: usize) -> Result<Vec<Expr>, Error> {
+    ctx.with_unbounded::<ViewMemo, _>(view, operation(ctx, SPECTRUM)?, |ctx, spec, state| {
+        if !ctx.recording() {
+            let cache = state.prefix.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some((previous, values)) = cache.as_ref()
+                && (*previous >= take || *previous > values.len())
+            {
+                return Ok(values.iter().take(take).copied().collect());
+            }
+        }
         let (matrix, guards) = source(ctx, SPECTRUM, &spec.arguments)?;
         let order = Order::parse(ctx, &spec.arguments[1..])?;
         let values = with_spectrum(ctx, matrix, SPECTRUM, |ctx, spectrum| {
             order.prefix(ctx, spectrum, take)
         })?;
-        values
+        let values: Vec<_> = values
             .into_iter()
             .map(|e| with_guards(ctx, e, &guards))
-            .collect()
+            .collect::<Result<_, _>>()?;
+        if !ctx.recording() {
+            let mut cache = state.prefix.lock().unwrap_or_else(|e| e.into_inner());
+            if cache.as_ref().is_none_or(|(previous, _)| *previous < take) {
+                *cache = Some((take, values.clone()));
+            }
+        }
+        Ok(values)
     })?
     .ok_or_else(|| invalid("sequence", "expected an eigenvalue sequence"))
+}
+
+fn length(ctx: &Ctx<'_>, sequence: Expr) -> Result<usize, Error> {
+    if let Some(length) =
+        ctx.with_unbounded::<ViewMemo, _>(sequence, operation(ctx, SPECTRUM)?, |ctx, spec, _| {
+            let (matrix, _) = source(ctx, SPECTRUM, &spec.arguments)?;
+            let order = Order::parse(ctx, &spec.arguments[1..])?;
+            with_spectrum(ctx, matrix, SPECTRUM, |ctx, spectrum| {
+                order.length(ctx, spectrum)
+            })
+        })?
+    {
+        return Ok(length);
+    }
+    let (parts, _) = fields(ctx, sequence, "math_sequence")?;
+    Ok(tuple(ctx, parts[0])?.len())
 }
 
 pub(crate) fn is_diagonalizable(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
@@ -181,6 +219,17 @@ pub(crate) fn jordan_form(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error>
 fn decompose(ctx: &Ctx<'_>, args: &[Value], jordan: bool) -> Result<Value, Error> {
     let name = if jordan { "jordan_form" } else { "diagonalize" };
     let (matrix, guards) = source(ctx, name, args)?;
+    let over = args.get(1).cloned().unwrap_or(Value::Nothing);
+    let order = Order::parse(
+        ctx,
+        &[
+            over,
+            Value::Nothing,
+            Value::Nothing,
+            Value::Nothing,
+            Value::Nothing,
+        ],
+    )?;
     with_spectrum(ctx, matrix, name, |ctx, spectrum| {
         let n = spectrum.matrix.rows;
         let zero = ctx.integer(Integer::ZERO)?;
@@ -189,6 +238,20 @@ fn decompose(ctx: &Ctx<'_>, args: &[Value], jordan: bool) -> Result<Value, Error
         let mut normal = vec![zero; n * n];
         let mut column = 0;
         for factor in &spectrum.factors {
+            if order.real_only
+                && verin_algebraic_numbers::real_embedding_count(ctx, &factor.polynomial)?
+                    != factor.degree()
+            {
+                let kind = if jordan {
+                    ErrorKind::Undefined { condition: None }
+                } else {
+                    ErrorKind::NotDiagonalizable
+                };
+                return Err(Error::new(
+                    kind,
+                    "the matrix has non-real eigenvalues; use over=Complexes",
+                ));
+            }
             let chains = factor.chains(ctx, &spectrum.matrix, jordan)?;
             if !jordan && chains.len() != factor.multiplicity {
                 return Err(Error::new(
@@ -286,7 +349,7 @@ pub(crate) fn register(
             .map(|list| Value::List(list.into_iter().map(Value::Expr).collect()))
     })?;
     builder.operation_with_structural_query("math_sequence_length", |ctx, args| {
-        let length = values(ctx, receiver(args)?, usize::MAX)?.len();
+        let length = length(ctx, receiver(args)?)?;
         Ok(crate::operations::integer_value(length))
     })?;
     builder.operation_with_structural_query("minimum", |ctx, args| extreme(ctx, args, false))?;
@@ -368,7 +431,7 @@ fn extreme(ctx: &Ctx<'_>, args: &[Value], descending: bool) -> Result<Value, Err
         return Err(internal("missing sequence extremum order"));
     };
     let value =
-        ctx.with_unbounded::<(), _>(sequence, operation(ctx, SPECTRUM)?, |ctx, spec, ()| {
+        ctx.with_unbounded::<ViewMemo, _>(sequence, operation(ctx, SPECTRUM)?, |ctx, spec, _| {
             let (matrix, guards) = source(ctx, SPECTRUM, &spec.arguments)?;
             let mut options = spec.arguments[1..].to_vec();
             options[1] = by.clone();

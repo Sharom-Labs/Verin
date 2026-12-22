@@ -539,13 +539,13 @@ pub const OPERATIONS: &[Operation] = &[
     ),
     operation_spectrum(
         "diagonalize",
-        &[SPECTRAL_MATRIX],
+        &[SPECTRAL_MATRIX, OVER],
         Type::EigenDecomposition,
         "Returns the exact eigenvector and diagonal matrices of a diagonalizable rational matrix.",
     ),
     operation_spectrum(
         "jordan_form",
-        &[SPECTRAL_MATRIX],
+        &[SPECTRAL_MATRIX, OVER],
         Type::JordanDecomposition,
         "Returns the exact change of basis and Jordan form of a rational matrix.",
     ),

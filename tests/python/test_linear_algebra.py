@@ -271,7 +271,7 @@ def test_exact_matrix_spectrum_order_and_multiplicity():
 
 
 def test_diagonalization_and_jordan_for_exact_rational_matrices():
-    from verin import Eigenspace, NotDiagonalizable
+    from verin import Eigenspace, NotDiagonalizableError
 
     a = Matrix([[2, 1], [0, 3]])
     assert bool(a.is_diagonalizable())
@@ -289,7 +289,8 @@ def test_diagonalization_and_jordan_for_exact_rational_matrices():
     assert space.algebraic_multiplicity == 2
     assert space.dimension == 1
     assert a * space.basis[0] == 2 * space.basis[0]
-    with pytest.raises(NotDiagonalizable):
+    assert bool(space.contains(space.basis[0]).always())
+    with pytest.raises(NotDiagonalizableError):
         a.diagonalize()
     p, j = a.jordan_form()
     assert a * p == p * j
