@@ -103,6 +103,13 @@ impl StaticNotation {
         self
     }
 
+    /// Supplies construction, facts and properties for a head-only row.
+    pub const fn with_metadata(mut self, metadata: fn(&str) -> NotationMetadata) -> Self {
+        assert!(self.has_head);
+        self.metadata = metadata;
+        self
+    }
+
     pub(super) fn entry(&self) -> &FunctionEntry {
         self.descriptor.get_or_init(|| {
             let NotationMetadata {
@@ -297,7 +304,9 @@ impl StaticCatalogueStorage {
 
 #[derive(Default)]
 pub(super) struct CatalogueList {
-    tables: [StaticNotations; 4],
+    // Keep the built-in sets, special-function, matrix and geometry
+    // families inline even when an area splits heads from operations.
+    tables: [StaticNotations; 8],
     overflow: Vec<StaticNotations>,
 }
 

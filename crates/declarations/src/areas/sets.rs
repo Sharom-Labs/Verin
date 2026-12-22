@@ -34,7 +34,31 @@ const OPERANDS: &[Parameter] = &[
     Parameter::required("other", Type::SetExpression, "The second set."),
 ];
 
+const GEOMETRIC_DIMENSION: Parameter = Parameter::required(
+    "dimension",
+    Type::Expression,
+    "The nonnegative integer dimension.",
+);
+
 pub const OPERATIONS: &[Operation] = &[
+    set_operation(
+        "euclidean_space",
+        CallStyle::NamedFunction {
+            python: "EuclideanSpace",
+        },
+        &[GEOMETRIC_DIMENSION],
+        Type::SetExpression,
+        "Constructs the domain of real points in the given dimension.",
+    ),
+    set_operation(
+        "unit_vectors",
+        CallStyle::NamedFunction {
+            python: "UnitVectors",
+        },
+        &[GEOMETRIC_DIMENSION],
+        Type::SetExpression,
+        "Constructs the domain of real vectors with Euclidean length one.",
+    ),
     set_operation(
         "interval",
         CallStyle::Constructor { on: Type::Interval },

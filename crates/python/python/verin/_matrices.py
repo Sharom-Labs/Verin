@@ -4,6 +4,7 @@ there is no ``@``. The operations themselves are generated methods.
 """
 
 from verin import _verin
+from verin._operations.linear_algebra import LinearAlgebraVectorMethods
 from verin._verin import Expression, Matrix, Symbol
 
 
@@ -63,7 +64,14 @@ Matrix.__rmul__ = _multiply_right  # type: ignore[method-assign]
 Matrix.__add__ = _add  # type: ignore[method-assign]
 Matrix.__sub__ = _subtract  # type: ignore[method-assign]
 Matrix.__neg__ = _negate  # type: ignore[method-assign]
-Symbol.__getitem__ = _item
+def _symbol_item(self: Symbol, index: int | tuple[int, int]) -> object:
+    if isinstance(index, tuple):
+        row, column = index
+        return _verin.call("entry", self, row, column)
+    return LinearAlgebraVectorMethods.__getitem__(self, index)
+
+
+Symbol.__getitem__ = _symbol_item
 Matrix.__pow__ = _power  # type: ignore[method-assign]
 Matrix.__getitem__ = _item  # type: ignore[method-assign]
 

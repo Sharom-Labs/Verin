@@ -18,10 +18,13 @@ mod certificates;
 mod deferred;
 mod domain;
 pub mod exact;
+mod geometry;
 mod matrix;
 mod operations;
 mod symbolic;
 
+#[doc(hidden)]
+pub use geometry::{GeometryArithmetic, geometry_binary};
 pub use matrix::MATRIX;
 
 use verin_kernel::{Ctx, Error, Expr, RegistrationError, RegistryBuilder, Value};
@@ -67,6 +70,28 @@ pub const OPERATIONS: &[&str] = &[
     "cofactor_matrix",
     "adjugate",
     "is_nilpotent",
+    "vector",
+    "point",
+    "frame.world",
+    "vector.components",
+    "point.coordinates",
+    "vector.dimension",
+    "vector.component",
+    "vector.dot",
+    "vector.cross",
+    "vector.norm",
+    "vector.inner",
+    "vector.normalize",
+    "vector.filled",
+    "vector.outer",
+    "point.distance",
+    "point.midpoint",
+    "vector.angle_to",
+    "vector.lerp",
+    "vector.apply_each",
+    "point.angle_to",
+    "point.lerp",
+    "point.apply_each",
     "eigenvalues",
     "eigenvectors",
     "is_diagonalizable",
@@ -106,6 +131,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         };
     }
     matrix::register(builder)?;
+    geometry::register(builder)?;
     spectral::register(builder)?;
     parameter_cases::register(builder)?;
     decomposition::register(builder)?;

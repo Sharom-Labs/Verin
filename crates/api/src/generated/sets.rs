@@ -7,13 +7,15 @@ use verin_kernel::{Ctx, Error, Expr, Truth, Value};
 use crate::{CallBudget, OperationCache, TypedCall, into_expression, into_truth};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["interval", "finite_set", "image_set", "union", "intersection", "difference", "operator.from_formula", "operator.apply", "operator.is_linear"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["euclidean_space", "unit_vectors", "interval", "finite_set", "image_set", "union", "intersection", "difference", "operator.from_formula", "operator.apply", "operator.is_linear"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
+    crate::OperationSignature { name: "euclidean_space", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "unit_vectors", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "interval", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Bool, crate::ParameterType::Bool], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "finite_set", parameters: &[crate::ParameterType::List(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "image_set", parameters: &[crate::ParameterType::ExpressionOrTuple, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Condition)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -24,6 +26,10 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "operator.apply", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "operator.is_linear", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Truth },
 ];
+
+static EUCLIDEAN_SPACE: OperationCache = OperationCache::new("euclidean_space");
+
+static UNIT_VECTORS: OperationCache = OperationCache::new("unit_vectors");
 
 static INTERVAL: OperationCache = OperationCache::new("interval");
 
@@ -42,6 +48,36 @@ static OPERATOR_FROM_FORMULA: OperationCache = OperationCache::new("operator.fro
 static OPERATOR_APPLY: OperationCache = OperationCache::new("operator.apply");
 
 static OPERATOR_IS_LINEAR: OperationCache = OperationCache::new("operator.is_linear");
+
+/// Options for `euclidean_space`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EuclideanSpaceOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for EuclideanSpaceOptions {
+    fn default() -> EuclideanSpaceOptions {
+        EuclideanSpaceOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `unit_vectors`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UnitVectorsOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for UnitVectorsOptions {
+    fn default() -> UnitVectorsOptions {
+        UnitVectorsOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
 
 /// Options for `interval`.
 #[derive(Clone, Debug, PartialEq)]
@@ -192,6 +228,22 @@ impl Default for OperatorIsLinearOptions {
 
 /// Operations owned by `verin-sets`, as methods on [`Ctx`].
 pub trait SetsOperations {
+    /// Constructs the domain of real points in the given dimension.
+    ///
+    /// - `dimension`: The nonnegative integer dimension.
+    ///
+    /// No claim: Constructs a set expression.
+    /// No certificate: No set algebra checker is registered.
+    fn euclidean_space(&self, dimension: Expr, options: EuclideanSpaceOptions) -> Result<Expr, Error>;
+
+    /// Constructs the domain of real vectors with Euclidean length one.
+    ///
+    /// - `dimension`: The nonnegative integer dimension.
+    ///
+    /// No claim: Constructs a set expression.
+    /// No certificate: No set algebra checker is registered.
+    fn unit_vectors(&self, dimension: Expr, options: UnitVectorsOptions) -> Result<Expr, Error>;
+
     /// Constructs a real interval, closed by default.
     ///
     /// - `start`: The lower endpoint.
@@ -272,6 +324,18 @@ pub trait SetsOperations {
 }
 
 macro_rules! methods { () => {
+    fn euclidean_space(&self, dimension: Expr, options: EuclideanSpaceOptions) -> Result<Expr, Error> {
+        let EuclideanSpaceOptions { budget } = options;
+        let result = self.typed_call(&EUCLIDEAN_SPACE, &[Value::Expr(dimension)], budget, crate::CallResultKind::Expression)?;
+        into_expression("euclidean_space", result)
+    }
+
+    fn unit_vectors(&self, dimension: Expr, options: UnitVectorsOptions) -> Result<Expr, Error> {
+        let UnitVectorsOptions { budget } = options;
+        let result = self.typed_call(&UNIT_VECTORS, &[Value::Expr(dimension)], budget, crate::CallResultKind::Expression)?;
+        into_expression("unit_vectors", result)
+    }
+
     fn interval(&self, start: Expr, end: Expr, options: IntervalOptions) -> Result<Expr, Error> {
         let IntervalOptions { left_open, right_open, budget } = options;
         let result = self.typed_call(&INTERVAL, &[

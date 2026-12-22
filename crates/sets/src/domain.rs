@@ -3,7 +3,7 @@
 
 use verin_kernel::{Ctx, Error, ErrorKind, Expr, Facts, NodeView, PropertyValue};
 
-use crate::{functions, interval, standard};
+use crate::{functions, geometry, interval, standard};
 
 /// The property (a `Formula`) by which a crate that registers its own set
 /// function gives the facts of its members: the formula returns a set
@@ -19,13 +19,19 @@ pub(crate) fn facts(ctx: &Ctx<'_>, set: Expr) -> Result<Facts, Error> {
         && descriptor.decorations.is_empty()
     {
         if function == verin_kernel::BuiltinFunction::Power.id()
-            && let [base, tuple] = arguments
-            && let NodeView::Call {
-                function,
-                arguments: [m, n],
-            } = ctx.view(*tuple)?
-            && function == verin_kernel::BuiltinFunction::Tuple.id()
+            && let [base, shape] = arguments
         {
+            let dims = match ctx.view(*shape)? {
+                NodeView::Call {
+                    function,
+                    arguments,
+                } if function == verin_kernel::BuiltinFunction::Tuple.id()
+                    && arguments.len() == 2 =>
+                {
+                    arguments.to_vec()
+                }
+                _ => vec![*shape],
+            };
             let entry = facts(ctx, *base)?;
             if !entry.is_finite_scalar() {
                 return Err(Error::new(
@@ -35,24 +41,21 @@ pub(crate) fn facts(ctx: &Ctx<'_>, set: Expr) -> Result<Facts, Error> {
                     "use a scalar entry domain such as Reals",
                 ));
             }
-            for &d in [m, n] {
-                if !matches!(ctx.view(d)?,NodeView::Integer(i) if !i.is_negative())
-                    && !ctx
-                        .facts(d)?
-                        .domain
-                        .standard
-                        .contains(verin_kernel::StandardDomain::NATURALS)
-                {
+            for &d in &dims {
+                if !geometry::is_natural(ctx, d)? {
                     return Err(Error::new(
                         ErrorKind::ShapeMismatch,
-                        "matrix dimensions must be nonnegative integers",
+                        "dimensions must be nonnegative integers",
                     ));
                 }
             }
             let mut result = Facts::default();
             result.domain.standard = entry.domain.standard;
-            result.domain.shape = Some(verin_kernel::Shape(vec![*m, *n]));
+            result.domain.shape = Some(verin_kernel::Shape(dims));
             return Ok(result);
+        }
+        if let Some(facts) = geometry::members(ctx, &descriptor.name, arguments)? {
+            return Ok(facts);
         }
         if descriptor.name == interval::NAME {
             return interval::member_facts(ctx, arguments);

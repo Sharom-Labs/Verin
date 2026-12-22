@@ -1,0 +1,97 @@
+# Vectors, points and vector calculus
+
+Vectors represent displacements; points represent positions. Neither is a
+row or column matrix. A frame gives components, not the identity of a
+vector or a point. Operations that need no choice of basis are methods.
+
+## First slice: the standard frame
+
+- `Frame.world` is the root. `Vector(1, 2, 3)` and `Point(1, 2, 3)` use
+  it, and accept the explicit `frame=Frame.world` spelling.
+- `u.components()` and `p.coordinates()` read the standard-frame
+  components; the optional explicit frame is the same root in this slice.
+  `u.dimension` gives the dimension; `u[i]` reads a single component
+  using a zero-based index in the standard frame.
+- `u.dot(v)` is bilinear, without conjugation. `u.cross(v)` is the
+  right-handed 3D cross product and raises in other dimensions.
+  `u.norm()` is Euclidean, using absolute values squared for complex
+  components. A finite `p=` must be real and at least one; `p=infinity`
+  takes the maximum component magnitude.
+- Vector addition, subtraction, scaling and division preserve vectors.
+  Point minus point is a vector; translating a point by a vector is a
+  point. A sum of points, a scalar multiple of a point, or a binary
+  operation on incompatible dimensions is an argument error, not a
+  different operation chosen by the engine.
+
+`Vector`, `Point`, and `Frame` are expression values. Construction and
+arithmetic use the same scalar engine rules (including argument domains
+and definedness). An operation neither assumes an undecided condition nor
+drops a condition from its inputs. A well-formed mathematical operation
+that cannot yet be evaluated remains an incomplete value; an invalid
+argument is an error. No result gets an independent proof claim merely
+because its coordinates were computed exactly.
+
+The shared declarations give the Rust, C and Python interfaces. Python
+uses the approved positional component syntax; Rust and C pass the same
+ordered component data as a slice. The root is a class value in Python and
+a nullary operation in the handle-based Rust and C APIs. No second
+arithmetic implementation lives in a binding.
+
+## Standard-frame symbols
+
+`Symbol("u", domain=Reals**3)` is a vector symbol and
+`Symbol("p", domain=EuclideanSpace(3))` is a point symbol. Both keep the
+`Symbol` class. The domain, not the symbol name, determines which affine
+operations are valid. `Symbol("n", domain=UnitVectors(3))` is a real
+vector and supplies the exact identities `n.dot(n) == Integer(1)` and
+`n.norm() == Integer(1)`.
+
+Components project from the whole value: substituting `Vector(2, 5, 9)`
+for `u` in `u[1]` gives `Integer(5)`. `str(u[1])` uses square brackets,
+while pretty and LaTeX output use a subscript. The `dimension` property returns an exact expression. For symbolic dimensions,
+a projection carries its index bound when the bound cannot be proved;
+enumerating a component list requires a known size.
+
+## Products, angles and interpolation in the standard frame
+
+- `u.inner(v)` conjugates the first vector; `u.dot(v)` does not.
+  `u.outer(v)` returns the matrix with rows given by the components of
+  `u` times `v`. `u.normalize()` divides by the Euclidean norm and has a
+  hole at the zero vector. `Vector.filled(value, dimension, frame=...)`
+  repeats a component in the given frame, defaulting to `Frame.world`.
+- `u.angle_to(v)` is the unsigned angle between nonzero real vectors.
+  A signed angle uses the counterclockwise orientation in 2D; in 3D
+  it requires `axis=` to determine the orientation. For points, use
+  `a.angle_to(b, at=o)` to give the vertex.
+- `p.distance(q)` measures Euclidean distance and `p.midpoint(q)` returns
+  a point. `a.lerp(b, t)` also works for vectors and permits extrapolation.
+- `a.apply_each(f, with_index=True)` passes the component and its zero-based
+  index to an expression function. The default passes the component alone.
+  The output keeps the input kind, and components are taken in the given
+  `frame=` (default `Frame.world`).
+
+## Scope and representation
+
+The initial cross product computes the three oriented minors directly.
+It does not expose a bivector or a dual operation; those require the
+separate geometric-algebra layer. Only standard-frame components are
+accepted here. This slice does not define transformation rules for axial
+vectors.
+
+## Later slices
+
+1. Add frames with parent and pose; convert only when components are
+   requested. A pose maps child coordinates to parent coordinates,
+   translating points but not vectors.
+2. Add `Coordinates` and chart-owned coordinates. A Cartesian fast path
+   avoids metric overhead; cylindrical and spherical charts derive
+   `gradient`, `divergence`, `curl` and `laplacian` from the chart. Infer
+   the chart only when there is a single owner; other symbols remain
+   parameters.
+3. Add oriented `line_integral` and `flux`. Keep explicit domain holes
+   and distinguish an unevaluated integral from nonexistence.
+
+Geometry shapes, geometric algebra, tensors and mechanics are outside
+this work. Coordinate conventions, field constructors, and orientation
+follow the approved design when their slices are implemented; they are
+not alternate entry points in the first slice.

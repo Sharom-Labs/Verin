@@ -5,6 +5,8 @@ import verin as v
 
 
 @pytest.mark.parametrize("owner, member, mode", [
+    ("verin", "EuclideanSpace", "call"),
+    ("verin", "UnitVectors", "call"),
     ("Interval", "__new__", "constructor"),
     ("FiniteSet", "__new__", "constructor"),
     ("ImageSet", "__new__", "constructor"),
@@ -17,6 +19,14 @@ import verin as v
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
+
+
+def test_call_euclidean_space():
+    v.EuclideanSpace(v.Expression.parse("3"))
+
+
+def test_call_unit_vectors():
+    v.UnitVectors(v.Expression.parse("3"))
 
 
 def test_call_interval():
