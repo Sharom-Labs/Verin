@@ -154,7 +154,8 @@ impl Walk<'_, '_> {
                         let w = ctx.add(u, minus_one)?;
                         self.function_cut(w, u)
                     }
-                    Named::ArctanXY
+                    Named::GeneralizedExponentialIntegral
+                    | Named::ArctanXY
                     | Named::ExponentialIntegral
                     | Named::LogarithmicIntegral
                     | Named::CosineIntegral

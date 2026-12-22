@@ -6,6 +6,8 @@ import all Verin.Extracted.Checking.Loop
 import all Verin.Extracted.Elementary.Model
 import all Verin.Extracted.Polynomials.Model
 import all Verin.Extracted.Translation.Model
+import all Verin.GammaBranch
+import all Verin.GammaSegment
 import all Verin.MustFail
 import all Verin.MustFail.ComplexParts
 import all Verin.MustFail.CutDerivatives
@@ -39,6 +41,7 @@ import all Verin.Rules.ErrorFunctions
 import all Verin.Rules.ExponentialIntegrals
 import all Verin.Rules.Facts
 import all Verin.Rules.FunctionDerivatives
+import all Verin.Rules.GeneralizedExponentialIntegral
 import all Verin.Rules.Groebner
 import all Verin.Rules.Hyperbolic
 import all Verin.Rules.InfiniteFunctions

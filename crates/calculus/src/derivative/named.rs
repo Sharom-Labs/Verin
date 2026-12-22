@@ -23,6 +23,7 @@ pub(crate) enum Named {
     ImaginaryErrorFunction,
     ExponentialIntegral,
     LogarithmicIntegral,
+    GeneralizedExponentialIntegral,
     SineIntegral,
     CosineIntegral,
     HyperbolicSineIntegral,
@@ -48,6 +49,10 @@ const NAMES: &[(&str, Named)] = &[
     ("imaginary_error_function", Named::ImaginaryErrorFunction),
     ("exponential_integral", Named::ExponentialIntegral),
     ("logarithmic_integral", Named::LogarithmicIntegral),
+    (
+        "generalized_exponential_integral",
+        Named::GeneralizedExponentialIntegral,
+    ),
     ("sine_integral", Named::SineIntegral),
     ("cosine_integral", Named::CosineIntegral),
     ("hyperbolic_sine_integral", Named::HyperbolicSineIntegral),

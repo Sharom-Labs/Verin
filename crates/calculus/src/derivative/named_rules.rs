@@ -47,6 +47,9 @@ impl Differentiator<'_, '_> {
         let minus_one = ctx.integer(Integer::from_i64(-1))?;
         // The factors of `f′(u)`.
         let outer = match function {
+            Named::GeneralizedExponentialIntegral => {
+                return self.parameterized_integral(e, function, u, arguments[1]);
+            }
             Named::ExponentialIntegral | Named::LogarithmicIntegral => {
                 return self.exponential_or_logarithmic_integral(e, function, u);
             }
@@ -132,7 +135,8 @@ impl Differentiator<'_, '_> {
             Named::ErrorFunction => "Verin.Rules.derivativeErrorFunction",
             Named::ComplementaryErrorFunction => "Verin.Rules.derivativeComplementaryErrorFunction",
             Named::ImaginaryErrorFunction => "Verin.Rules.derivativeImaginaryErrorFunction",
-            Named::ArctanXY
+            Named::GeneralizedExponentialIntegral
+            | Named::ArctanXY
             | Named::ExponentialIntegral
             | Named::LogarithmicIntegral
             | Named::SineIntegral

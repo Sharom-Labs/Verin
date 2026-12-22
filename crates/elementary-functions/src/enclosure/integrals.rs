@@ -20,15 +20,15 @@ pub(crate) fn logarithmic_integral(ctx: &Ctx<'_>, args: &[Value]) -> Result<Valu
     unary(ctx, args, li)
 }
 
-fn integer(n: i64) -> Dyadic {
+pub(super) fn integer(n: i64) -> Dyadic {
     Dyadic::from_integer(&Integer::from_i64(n))
 }
 
-fn norm(z: &Complex) -> Result<Dyadic, Error> {
+pub(super) fn norm(z: &Complex) -> Result<Dyadic, Error> {
     Ok(magnitude(&z.real)?.add(&magnitude(&z.imaginary)?)?)
 }
 
-fn product(a: &Complex, b: &Complex, w: u64, run: &Run) -> Result<Complex, Error> {
+pub(super) fn product(a: &Complex, b: &Complex, w: u64, run: &Run) -> Result<Complex, Error> {
     let mul = |x: &Ball, y: &Ball| x.multiply(y, w, run);
     Ok(Complex {
         real: mul(&a.real, &b.real)?.subtract(&mul(&a.imaginary, &b.imaginary)?, w)?,
@@ -119,7 +119,7 @@ fn pv_log(z: &Complex, w: u64, run: &Run) -> Result<Complex, Error> {
     slit_log(z, w, run)
 }
 
-fn slit_log(z: &Complex, w: u64, run: &Run) -> Result<Complex, Error> {
+pub(super) fn slit_log(z: &Complex, w: u64, run: &Run) -> Result<Complex, Error> {
     if positive(&z.real)? || positive(&z.imaginary)? || negative(&z.imaginary)? {
         return complex::log(z, w, run);
     }

@@ -185,6 +185,9 @@ impl Walk<'_> {
                 | Named::CosineIntegral
                 | Named::HyperbolicCosineIntegral,
             ) => require_nonzero(ctx, arguments[0], found),
+            Some(Named::GeneralizedExponentialIntegral) => {
+                super::parameterized_integrals::conditions(ctx, arguments[0], arguments[1], found)
+            }
             Some(Named::LogarithmicIntegral) => {
                 let u = arguments[0];
                 if !ctx.facts(u)?.bits.contains(FactBits::POSITIVE) {

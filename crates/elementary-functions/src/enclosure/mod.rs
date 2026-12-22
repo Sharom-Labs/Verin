@@ -20,6 +20,7 @@ mod fast_root;
 mod fast_series;
 mod fast_trigonometric;
 mod fixed;
+mod gamma;
 mod hooks;
 mod hyperbolic;
 mod integrals;
@@ -50,6 +51,7 @@ use complex::Complex;
 pub(crate) use error_functions::{
     complementary_error_function, error_function, imaginary_error_function,
 };
+pub(crate) use gamma::generalized_exponential_integral;
 pub(crate) use hooks::{
     arccos, arcosh, arcsin, arctan, arctan_xy, arsinh, artanh, cosh, sinh, tanh,
 };

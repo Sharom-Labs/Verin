@@ -132,3 +132,14 @@ both nonzero rays; the complex derivative is off the cut only. Both
 functions have a logarithmic singularity at zero. The enclosures bound
 all omitted terms by the Taylor majorant, and decline boxes meeting the
 cut that are not confined to the real axis.
+
+## Generalized exponential integral evaluation
+
+Evaluate the upper integral in $z^{n-1}\Gamma(1-n,z)$ by integrating the
+Taylor expansion of $w^{-n}e^{-w}$ on short horizontal segments, with a
+Cauchy bound on omitted coefficients and a separate bound on the remote
+exponential tail. At nonpositive integer orders the incomplete gamma factor
+has a positive integer shape, so an exponential times a finite polynomial
+and an integer power avoid the cut without computing a logarithm. Exact
+zero is handled by the convergent integral $\int_1^\infty t^{-n}\,dt$ when
+$\Re(n)>1$. This endpoint is separate from the slit-plane derivative.

@@ -25,6 +25,26 @@ const fn unary(name: &'static str, documentation: &'static str) -> Operation {
     }
 }
 
+const EXPONENTIAL: &[Parameter] = &[
+    SCALAR[0],
+    Parameter::required_keyword(
+        "order",
+        Type::Expression,
+        "The order n of the exponential integral Eₙ.",
+    ),
+];
+
+const fn parameterized(
+    name: &'static str,
+    parameters: &'static [Parameter],
+    documentation: &'static str,
+) -> Operation {
+    Operation {
+        parameters,
+        ..unary(name, documentation)
+    }
+}
+
 pub const OPERATIONS: &[Operation] = &[
     unary(
         "error_function",
@@ -41,6 +61,11 @@ pub const OPERATIONS: &[Operation] = &[
     unary(
         "exponential_integral",
         "The exponential integral Ei, with a real principal value on the negative axis.",
+    ),
+    parameterized(
+        "generalized_exponential_integral",
+        EXPONENTIAL,
+        "The generalized exponential integral of the required order on its principal branch.",
     ),
     unary(
         "logarithmic_integral",

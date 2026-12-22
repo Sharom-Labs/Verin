@@ -48,6 +48,17 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
             builder.function_property(id, total, PropertyValue::Flag(true))?;
         }
     }
+    let id = builder.function(descriptor(
+        "generalized_exponential_integral",
+        2,
+        None,
+        None,
+    ))?;
+    builder.function_property(
+        id,
+        box_key,
+        PropertyValue::Native(enclosure::generalized_exponential_integral),
+    )?;
     Ok(())
 }
 

@@ -20,6 +20,7 @@ pub(crate) mod dependence;
 mod integrals;
 pub(crate) mod named;
 mod named_rules;
+mod parameterized_integrals;
 mod piecewise;
 mod rules;
 mod trigonometric_integrals;
