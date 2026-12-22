@@ -6,8 +6,9 @@
   real-ray limits, finite Taylor jets, reflection, and imaginary-argument
   connections. No new public names or catalogue rows.
 - Verification: the full suite on the merged code passed (2,089 passed,
-  one skipped). All 35 cases in the special-function file timed below
-  1 ms in a run capped at 5 s. Scoped Rust and C tests and the
+  one skipped). The 35-case timing run finished in 0.11 s under the
+  5 s cap; four calls were reported at or above 1 ms and are being
+  retimed with millisecond resolution. Scoped Rust and C tests and the
   warnings-denied Lean checks passed on the original family commit.
 - Remaining: fail closed if an input box or precision request exceeds the
   certified routes. Complex infinity depends on direction and is not a
