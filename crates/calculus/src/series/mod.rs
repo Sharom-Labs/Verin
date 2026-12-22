@@ -17,7 +17,9 @@
 //! - [`reading`]: the value back from its printed parts;
 //! - [`operations`]: the declared operations.
 
+mod airy;
 pub(crate) mod arithmetic;
+mod bessel;
 mod branches;
 mod coefficient;
 mod expand;

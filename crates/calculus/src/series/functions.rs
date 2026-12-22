@@ -77,6 +77,10 @@ impl Expander<'_, '_> {
             Named::GammaLower | Named::GammaUpper => {
                 self.incomplete_gamma_series(e, named, arguments, bound)
             }
+            Named::AiryAi | Named::AiryBi => self.airy_series(e, named, arguments[0], bound),
+            Named::BesselJ | Named::BesselI => {
+                self.bessel_first_series(e, named, arguments[0], arguments[1], bound)
+            }
             Named::ZetaFunction => self.zeta_series(e, arguments, bound),
             Named::ArctanXY => Err(self.no_rule(e)),
             inverse => self.inverse(inverse, arguments[0], bound),

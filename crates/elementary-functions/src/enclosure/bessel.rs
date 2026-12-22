@@ -208,6 +208,166 @@ fn second(x: &Complex, nu: &Complex, modified: bool, w: u64, run: &Run) -> Resul
     }
 }
 
+// Certified elementary bases at half-integer orders. These paths avoid
+// cancellation between separately rounded I values in tiny K tails.
+fn half_integer(
+    family: Family,
+    x: &Complex,
+    twice_order: i64,
+    w: u64,
+    run: &Run,
+) -> Result<Complex, Error> {
+    let pi = Complex::real(pi_ball(w, run)?);
+    let two_pi = if matches!(family, Family::K) {
+        half(&pi)?
+    } else {
+        quotient(&real(2), &pi, w, run)?
+    };
+    // The principal square root of c/x for c>0 is valid on x's slit plane.
+    let factor = power(&quotient(&two_pi, x, w, run)?, &half(&real(1))?, w, run)?;
+    let (mut previous, mut current) = match family {
+        Family::J => {
+            let (sin, cos) = sine_and_cosine(x, w, run)?;
+            (cos, sin)
+        }
+        Family::Y => {
+            let (sin, cos) = sine_and_cosine(x, w, run)?;
+            (sin, negate(&cos))
+        }
+        Family::K => {
+            let tail = super::complex::exp(&negate(x), w, run)?;
+            (tail.clone(), tail)
+        }
+        Family::I => {
+            let pos = super::complex::exp(x, w, run)?;
+            let neg = super::complex::exp(&negate(x), w, run)?;
+            (
+                half(&add(&pos, &neg, w)?)?,
+                half(&add(&pos, &negate(&neg), w)?)?,
+            )
+        }
+    };
+    if twice_order == -1 {
+        return product(&factor, &previous, w, run);
+    }
+    for k in 0..(twice_order.abs() - 1) / 2 {
+        run.check()?;
+        let term = product(&quotient(&real(2 * k + 1), x, w, run)?, &current, w, run)?;
+        let next = match family {
+            Family::J | Family::Y => add(&term, &negate(&previous), w)?,
+            Family::I => add(&previous, &negate(&term), w)?,
+            Family::K => add(&previous, &term, w)?,
+        };
+        previous = current;
+        current = next;
+    }
+    product(&factor, &current, w, run)
+}
+
+/// On the principal slit plane and for real ν≥0, write Kν as
+///
+/// sqrt(π/(2x)) exp(-x) / Γ(ν+1/2)
+///   ∫₀∞ exp(-t) t^(ν-1/2) (1+t/(2x))^(ν-1/2) dt.
+///
+/// The normalized Taylor remainder after N terms is bounded by the
+/// absolute first omitted term for N ≥ ν−1/2: along the segment in
+/// Taylor's integral remainder |1+u t/(2x)|≥1 and the exponent in
+/// the Nth derivative is nonpositive. On the left where |Im(x)|≥|Re(x)|,
+/// the geometric distance is at least |Im(x)|/|x|≥1/2 instead, so
+/// use a factor 2^(N+1) in the remainder bound. This is a remainder bound,
+/// not an assumption that the large-argument expansion converges.
+pub(super) fn modified_second_tail(
+    x: &Complex,
+    nu: &Complex,
+    w: u64,
+    run: &Run,
+) -> Result<Option<Complex>, Error> {
+    if !is_real(nu) {
+        return Ok(None);
+    }
+    let abs_lower = |b: &verin_arithmetic::Ball| b.midpoint().abs().subtract(b.radius());
+    let im = abs_lower(&x.imaginary)?;
+    if abs_lower(&x.real)?.max(im.clone()) < super::integrals::integer(16) {
+        return Ok(None);
+    }
+    let left = lower(&x.real)? < Dyadic::ZERO;
+    if left && im < super::intervals::magnitude(&x.real)? {
+        return Ok(None);
+    }
+    let nu = if lower(&nu.real)? >= Dyadic::ZERO {
+        nu.clone()
+    } else if super::intervals::upper(&nu.real)? <= Dyadic::ZERO {
+        negate(nu)
+    } else {
+        return Ok(None);
+    };
+    let max_order = super::intervals::upper(&nu.real)?;
+    if max_order > super::integrals::integer(64) {
+        return Ok(None);
+    }
+    let twice_x = add(x, x, w)?;
+    let nu_square = product(&nu, &nu, w, run)?;
+    let mut term = real(1);
+    let mut sum = real(1);
+    let mut previous_bound = None;
+    let target = Dyadic::power_of_two(-(w as i64) + 12);
+    for n in 1..=256_i64 {
+        run.check()?;
+        let shifted = half(&real(2 * n - 1))?;
+        let numerator = add(
+            &nu_square,
+            &negate(&product(&shifted, &shifted, w, run)?),
+            w,
+        )?;
+        let denominator = product(&real(n), &twice_x, w, run)?;
+        term = product(&term, &quotient(&numerator, &denominator, w, run)?, w, run)?;
+        if super::integrals::integer(n) >= max_order {
+            let remainder = norm(&term)?.multiply_by_power_of_two(if left { n + 1 } else { 0 })?;
+            if remainder <= target {
+                let pi = Complex::real(pi_ball(w, run)?);
+                let root = power(&quotient(&pi, &twice_x, w, run)?, &half(&real(1))?, w, run)?;
+                let weight = product(&root, &super::complex::exp(&negate(x), w, run)?, w, run)?;
+                return product(&weight, &widened(sum, &remainder, is_real(x))?, w, run).map(Some);
+            }
+            if previous_bound.is_some_and(|last| remainder >= last) {
+                return Ok(None);
+            }
+            previous_bound = Some(remainder);
+        }
+        sum = add(&sum, &term, w)?;
+    }
+    Ok(None)
+}
+
+/// H¹_ν(x) = (2/πi) exp(-πiν/2) K_ν(-ix) near the positive axis.
+/// The phase and rotations are exact operations on rectangular boxes.
+pub(super) fn outgoing_tail(
+    x: &Complex,
+    nu: &Complex,
+    w: u64,
+    run: &Run,
+) -> Result<Option<Complex>, Error> {
+    if lower(&x.real)? < super::integrals::integer(16) || !is_real(nu) {
+        return Ok(None);
+    }
+    let rotated = Complex {
+        real: x.imaginary.clone(),
+        imaginary: x.real.negate(),
+    };
+    let Some(k) = modified_second_tail(&rotated, nu, w, run)? else {
+        return Ok(None);
+    };
+    let pi = pi_ball(w, run)?;
+    let angle = half(&scaled(nu, &pi, w, run)?)?;
+    let (s, c) = sine_and_cosine(&angle, w, run)?;
+    let phase = Complex {
+        real: s.real.negate(),
+        imaginary: c.real.negate(),
+    };
+    let factor = quotient(&real(2), &Complex::real(pi), w, run)?;
+    product(&product(&k, &phase, w, run)?, &factor, w, run).map(Some)
+}
+
 pub(super) fn value(
     family: Family,
     x: &Complex,
@@ -219,6 +379,35 @@ pub(super) fn value(
         return Err(indeterminate());
     }
     let w = bits + 48;
+    // Reuse the elementary form on the principal domain, while leaving
+    // the exact origin handling to the ordinary routes below.
+    if small_integer(x) != Some(0)
+        && let Some(n) = small_integer(&add(nu, nu, w)?)
+        && n % 2 != 0
+        && (matches!(family, Family::K) || n >= -1)
+        && n.unsigned_abs() <= 129
+        && (matches!(family, Family::K)
+            || n.unsigned_abs() == 1
+            || norm(x)? >= super::integrals::integer(n.abs()))
+    {
+        slit_log(x, w, run)?;
+        return half_integer(family, x, n, w, run);
+    }
+    if matches!(family, Family::K)
+        && let Some(value) = modified_second_tail(x, nu, w, run)?
+    {
+        return Ok(value);
+    }
+    if matches!(family, Family::J | Family::Y)
+        && is_real(x)
+        && let Some(hankel) = outgoing_tail(x, nu, w, run)?
+    {
+        return Ok(Complex::real(if matches!(family, Family::J) {
+            hankel.real
+        } else {
+            hankel.imaginary
+        }));
+    }
     match family {
         Family::J => first(x, nu, false, w, run),
         Family::I => first(x, nu, true, w, run),
