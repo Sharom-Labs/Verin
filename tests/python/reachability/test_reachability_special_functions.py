@@ -5,6 +5,22 @@ import verin as v
 
 
 @pytest.mark.parametrize("owner, member, mode", [
+    ("verin.special", "chebyshev_first_kind", "call"),
+    ("verin.special", "chebyshev_second_kind", "call"),
+    ("verin.special", "hermite_physicists", "call"),
+    ("verin.special", "hermite_probabilists", "call"),
+    ("verin.special", "legendre", "call"),
+    ("verin.special", "associated_legendre", "call"),
+    ("verin.special", "laguerre", "call"),
+    ("verin.special", "gegenbauer", "call"),
+    ("verin.special", "jacobi_polynomial", "call"),
+    ("verin.special", "spherical_harmonic", "call"),
+    ("verin.special", "bernoulli_polynomial", "call"),
+    ("verin.special", "lerch_transcendent", "call"),
+    ("verin.special", "jacobi_sn", "call"),
+    ("verin.special", "jacobi_cn", "call"),
+    ("verin.special", "jacobi_dn", "call"),
+    ("verin.special", "jacobi_amplitude", "call"),
     ("verin.special", "hankel_first_kind", "call"),
     ("verin.special", "hankel_second_kind", "call"),
     ("verin.special", "spherical_bessel_first_kind", "call"),
@@ -45,6 +61,70 @@ import verin as v
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
+
+
+def test_call_chebyshev_first_kind():
+    v.special.chebyshev_first_kind(v.Expression.parse("1/2"), degree=v.Expression.parse("1"))
+
+
+def test_call_chebyshev_second_kind():
+    v.special.chebyshev_second_kind(v.Expression.parse("1/2"), degree=v.Expression.parse("1"))
+
+
+def test_call_hermite_physicists():
+    v.special.hermite_physicists(v.Expression.parse("1/2"), degree=v.Expression.parse("1"))
+
+
+def test_call_hermite_probabilists():
+    v.special.hermite_probabilists(v.Expression.parse("1/2"), degree=v.Expression.parse("1"))
+
+
+def test_call_legendre():
+    v.special.legendre(v.Expression.parse("1/2"), degree=v.Expression.parse("1"))
+
+
+def test_call_associated_legendre():
+    v.special.associated_legendre(v.Expression.parse("1/2"), degree=v.Expression.parse("1"), order=v.Expression.parse("1"), condon_shortley_phase=True)
+
+
+def test_call_laguerre():
+    v.special.laguerre(v.Expression.parse("1/2"), degree=v.Expression.parse("1"))
+
+
+def test_call_gegenbauer():
+    v.special.gegenbauer(v.Expression.parse("1/2"), degree=v.Expression.parse("1"), alpha=v.Expression.parse("1/2"))
+
+
+def test_call_jacobi_polynomial():
+    v.special.jacobi_polynomial(v.Expression.parse("1/2"), degree=v.Expression.parse("1"), alpha=v.Expression.parse("1/2"), beta=v.Expression.parse("1/2"))
+
+
+def test_call_spherical_harmonic():
+    v.special.spherical_harmonic(degree=v.Expression.parse("1"), order=v.Expression.parse("1"), polar=v.Expression.parse("1/2"), azimuth=v.Expression.parse("1/2"))
+
+
+def test_call_bernoulli_polynomial():
+    v.special.bernoulli_polynomial(v.Expression.parse("1/2"), degree=v.Expression.parse("1"))
+
+
+def test_call_lerch_transcendent():
+    v.special.lerch_transcendent(v.Expression.parse("1/2"), s=v.Expression.parse("1/2"), a=v.Expression.parse("1/2"))
+
+
+def test_call_jacobi_sn():
+    v.special.jacobi_sn(v.Expression.parse("1/2"), parameter=v.Expression.parse("1/4"))
+
+
+def test_call_jacobi_cn():
+    v.special.jacobi_cn(v.Expression.parse("1/2"), parameter=v.Expression.parse("1/4"))
+
+
+def test_call_jacobi_dn():
+    v.special.jacobi_dn(v.Expression.parse("1/2"), parameter=v.Expression.parse("1/4"))
+
+
+def test_call_jacobi_amplitude():
+    v.special.jacobi_amplitude(v.Expression.parse("1/2"), parameter=v.Expression.parse("1/4"))
 
 
 def test_call_hankel_first_kind():

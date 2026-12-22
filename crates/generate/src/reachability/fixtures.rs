@@ -10,6 +10,7 @@ use Input::{Expr as E, Integer as I, List as L, Text as T};
 pub(super) enum Input {
     Expr(&'static str),
     Integer(i64),
+    Bool(bool),
     Text(&'static str),
     List(&'static [Input]),
     Ring,
@@ -51,6 +52,7 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
         ("element_of", "set") => E("Reals"),
         ("arcosh", _) => E("2"),
         ("phase", _) => E("I"),
+        ("unit_vectors" | "euclidean_space", "dimension") => E("3"),
         ("contains", "vector") => E("matrix((1,),(0,))"),
         ("matrix_add" | "matrix_multiply", "other") => MATRIX,
         ("linear_solve" | "decomposition.solve", "right_side") => E("matrix((4,), (9,))"),
@@ -76,7 +78,14 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
         ("unit", _) => T("m"),
         ("quantity_kind", _) => T("length"),
         (name, _) if name.starts_with("solution_") => SOLUTION,
+        ("vector" | "point", "components") => L(&[E("1"), E("2"), E("3")]),
         (_, "matrix") => MATRIX,
+        ("associated_legendre" | "spherical_harmonic", "order") | (_, "degree")
+            if op.area == verin_declarations::Area::SpecialFunctions
+                && p.kind == Type::Expression =>
+        {
+            E("1")
+        }
         ("hypergeometric", "upper" | "lower") => L(&[E("1")]),
         ("appell_f1", "upper_per_variable") => L(&[E("1"), E("2")]),
         (_, "polynomial") => E("x^2 - 2"),
@@ -86,6 +95,7 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
         ("decomposition.factor", "factor") => T("V"),
         _ => match p.kind {
             Type::Integer => I(1 + i64::from(op.name == "finite_field")),
+            Type::Bool => Input::Bool(true),
             Type::Text => T("reachability_argument"),
             Type::Choice(choices) => T(choices[0]),
             Type::DecimalLiteral => T("0.125"),
@@ -108,9 +118,12 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
                 E("jordan_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))")
             }
             Type::Matrix | Type::MatrixInput => MATRIX,
+            Type::Vector => E("Vector(1, 2, 3)"),
+            Type::Point => E("Point(1, 2, 3)"),
             Type::Float => E("Float(1/8,bits=53)"),
             Type::Approximation => E("numeric(1/3,bits=53)"),
             Type::Operator => E("Operator((f ↦ f))"),
+            Type::Function => E("(#1 ↦ #1)"),
             Type::OffsetScale => E("[celsius]"),
             Type::UnitTarget => E("[cm]"),
             Type::QuantityKind => E("Quantities(0, Reals)"),
@@ -122,13 +135,17 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
     }
 }
 
-// The two operations that require a non-default option for a bounded test.
+// Operations that need a non-default option for a valid, bounded example.
 pub(super) fn option(op: &Operation) -> Option<(&'static str, Input)> {
     match op.name {
+        "point.angle_to" => Some(("at", E("Point(0, 0, 0)"))),
         "series_expansion" => Some(("up_to", E("3"))),
         "image_set" => Some(("where", E("x != 0"))),
         "limit" => Some(("to", E("0"))),
         name if name.starts_with("elliptic_integral_") => Some(("parameter", E("1/4"))),
+        "jacobi_sn" | "jacobi_cn" | "jacobi_dn" | "jacobi_amplitude" => {
+            Some(("parameter", E("1/4")))
+        }
         _ => None,
     }
 }

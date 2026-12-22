@@ -18,10 +18,13 @@ mod certificates;
 mod deferred;
 mod domain;
 pub mod exact;
+mod geometry;
 mod matrix;
 mod operations;
 mod symbolic;
 
+#[doc(hidden)]
+pub use geometry::{GeometryArithmetic, geometry_binary};
 pub use matrix::MATRIX;
 
 use verin_kernel::{Ctx, Error, Expr, RegistrationError, RegistryBuilder, Value};
@@ -67,6 +70,28 @@ pub const OPERATIONS: &[&str] = &[
     "cofactor_matrix",
     "adjugate",
     "is_nilpotent",
+    "vector",
+    "point",
+    "frame.world",
+    "vector.components",
+    "point.coordinates",
+    "vector.dimension",
+    "vector.component",
+    "vector.dot",
+    "vector.cross",
+    "vector.norm",
+    "vector.inner",
+    "vector.normalize",
+    "vector.filled",
+    "vector.outer",
+    "point.distance",
+    "point.midpoint",
+    "vector.angle_to",
+    "vector.lerp",
+    "vector.apply_each",
+    "point.angle_to",
+    "point.lerp",
+    "point.apply_each",
     "eigenvalues",
     "eigenvectors",
     "is_diagonalizable",
@@ -94,6 +119,14 @@ pub const OPERATIONS: &[&str] = &[
     "jordan.j",
 ];
 
+#[doc(hidden)]
+pub const STATIC_NOTATIONS: &[verin_kernel::StaticNotations] = &[
+    geometry::NOTATIONS,
+    operations::spectral::NOTATIONS,
+    operations::parameter_cases::NOTATIONS,
+    operations::decomposition::NOTATIONS,
+];
+
 /// Registers the `matrix` function and this area's operations.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     use operations::*;
@@ -106,9 +139,9 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         };
     }
     matrix::register(builder)?;
-    spectral::register(builder)?;
-    parameter_cases::register(builder)?;
-    decomposition::register(builder)?;
+    for &table in STATIC_NOTATIONS {
+        builder.static_notations(table)?;
+    }
     builder.operation_with_pending_facts(
         "exp",
         strict!("exp", deferred::exp),

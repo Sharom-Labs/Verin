@@ -44,6 +44,28 @@ import verin as v
     ("Eigenspace", "dimension", "property"),
     ("EigenDecomposition", "eigenvector_matrix", "property"),
     ("EigenDecomposition", "diagonal_matrix", "property"),
+    ("Frame", "world", "value"),
+    ("Vector", "__new__", "constructor"),
+    ("Point", "__new__", "constructor"),
+    ("Vector", "components", "call"),
+    ("Point", "coordinates", "call"),
+    ("Vector", "dimension", "property"),
+    ("Vector", "__getitem__", "call"),
+    ("Vector", "dot", "call"),
+    ("Vector", "cross", "call"),
+    ("Vector", "norm", "call"),
+    ("Vector", "inner", "call"),
+    ("Vector", "outer", "call"),
+    ("Vector", "normalize", "call"),
+    ("Vector", "filled", "call"),
+    ("Vector", "angle_to", "call"),
+    ("Point", "angle_to", "call"),
+    ("Point", "distance", "call"),
+    ("Point", "midpoint", "call"),
+    ("Point", "lerp", "call"),
+    ("Vector", "lerp", "call"),
+    ("Point", "apply_each", "call"),
+    ("Vector", "apply_each", "call"),
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
@@ -203,3 +225,91 @@ def test_call_eigenvector_matrix():
 
 def test_call_diagonal_matrix():
     v.Expression.parse("eigen_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))").diagonal_matrix
+
+
+def test_call_frame_world():
+    v.Frame.world
+
+
+def test_call_vector():
+    v.Vector(*[v.Expression.parse("1"), v.Expression.parse("2"), v.Expression.parse("3")])
+
+
+def test_call_point():
+    v.Point(*[v.Expression.parse("1"), v.Expression.parse("2"), v.Expression.parse("3")])
+
+
+def test_call_vector_components():
+    v.Expression.parse("Vector(1, 2, 3)").components()
+
+
+def test_call_point_coordinates():
+    v.Expression.parse("Point(1, 2, 3)").coordinates()
+
+
+def test_call_vector_dimension():
+    v.Expression.parse("Vector(1, 2, 3)").dimension
+
+
+def test_call_vector_component():
+    v.Expression.parse("Vector(1, 2, 3)")[1]
+
+
+def test_call_vector_dot():
+    v.Expression.parse("Vector(1, 2, 3)").dot(v.Expression.parse("Vector(1, 2, 3)"))
+
+
+def test_call_vector_cross():
+    v.Expression.parse("Vector(1, 2, 3)").cross(v.Expression.parse("Vector(1, 2, 3)"))
+
+
+def test_call_vector_norm():
+    v.Expression.parse("Vector(1, 2, 3)").norm()
+
+
+def test_call_vector_inner():
+    v.Expression.parse("Vector(1, 2, 3)").inner(v.Expression.parse("Vector(1, 2, 3)"))
+
+
+def test_call_vector_outer():
+    v.Expression.parse("Vector(1, 2, 3)").outer(v.Expression.parse("Vector(1, 2, 3)"))
+
+
+def test_call_vector_normalize():
+    v.Expression.parse("Vector(1, 2, 3)").normalize()
+
+
+def test_call_vector_filled():
+    v.Vector.filled(v.Expression.parse("1/2"), 1)
+
+
+def test_call_vector_angle_to():
+    v.Expression.parse("Vector(1, 2, 3)").angle_to(v.Expression.parse("Vector(1, 2, 3)"))
+
+
+def test_call_point_angle_to():
+    v.Expression.parse("Point(1, 2, 3)").angle_to(v.Expression.parse("Point(1, 2, 3)"), at=v.Expression.parse("Point(0, 0, 0)"))
+
+
+def test_call_point_distance():
+    v.Expression.parse("Point(1, 2, 3)").distance(v.Expression.parse("Point(1, 2, 3)"))
+
+
+def test_call_point_midpoint():
+    v.Expression.parse("Point(1, 2, 3)").midpoint(v.Expression.parse("Point(1, 2, 3)"))
+
+
+def test_call_point_lerp():
+    v.Expression.parse("Point(1, 2, 3)").lerp(v.Expression.parse("Point(1, 2, 3)"), v.Expression.parse("1/2"))
+
+
+def test_call_vector_lerp():
+    v.Expression.parse("Vector(1, 2, 3)").lerp(v.Expression.parse("Vector(1, 2, 3)"), v.Expression.parse("1/2"))
+
+
+def test_call_point_apply_each():
+    v.Expression.parse("Point(1, 2, 3)").apply_each(v.Expression.parse("(#1 ↦ #1)"))
+
+
+def test_call_vector_apply_each():
+    v.Expression.parse("Vector(1, 2, 3)").apply_each(v.Expression.parse("(#1 ↦ #1)"))

@@ -11,6 +11,7 @@ from verin import Decorations
 from verin._storage import SaveReport
 from verin._operations._services import EvaluationMethods, RecordingMethods, WorkspaceMethods
 from verin._operations._types import ExpressionMethods
+from verin._operations.linear_algebra import LinearAlgebraFrameMethods, LinearAlgebraPointMethods, LinearAlgebraVectorMethods
 from verin._operations.numeric import NumericApproximationMethods, NumericComplexIntervalMethods, NumericFloatMethods
 
 Form = Literal["pretty", "pretty_ascii", "latex", "code"]
@@ -60,7 +61,7 @@ class Integer(Number):
 class Rational(Number):
     def __new__(cls, numerator: int, denominator: int) -> Rational | Integer: ...  # type: ignore[misc]
 
-class Symbol(Expression):
+class Symbol(Expression, LinearAlgebraVectorMethods, LinearAlgebraPointMethods):
     def __new__(
         cls,
         name: str,
@@ -130,6 +131,12 @@ class FiniteSet(SetExpression, SetsFiniteSetMethods): ...
 class ImageSet(SetExpression, SetsImageSetMethods): ...
 
 class InfiniteValue(Expression): ...
+
+class Frame(Expression, LinearAlgebraFrameMethods): ...
+
+class Point(Expression, LinearAlgebraPointMethods): ...
+
+class Vector(Expression, LinearAlgebraVectorMethods): ...
 
 from verin._operations.linear_algebra import (
     LinearAlgebraEigenDecompositionMethods,

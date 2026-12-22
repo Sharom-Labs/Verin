@@ -1,8 +1,8 @@
 //! Case observations shared by structured linear algebra answers.
 
 use verin_kernel::{
-    BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, NodeView, RegistryBuilder,
-    StaticNotation as N, StaticNotations, Value,
+    BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, NodeView, StaticNotation as N,
+    StaticNotations, Value,
 };
 
 use super::{expression, invalid};
@@ -14,54 +14,50 @@ const EIGENSPACE_CASES: &str = "eigenspace_cases";
 const ROW_CASES: &str = "row_reduction_cases";
 const ROW: &str = "row_reduction";
 
-pub(crate) fn register(
-    builder: &mut RegistryBuilder,
-) -> Result<(), verin_kernel::RegistrationError> {
-    static ROWS: [N; 41] = [
-        N::head("cholesky_decomposition_cases", 1),
-        N::head("cholesky_decomposition_deferred", 1),
-        N::operation("column_space", super::spaces::column_space, 1),
-        N::head(super::spaces::COLUMN, 2),
-        N::head("eigen_decomposition_cases", 1),
-        N::head("eigen_decomposition_deferred", 1),
-        N::head(EIGENSPACE_CASES, 1),
-        N::head("hermite_decomposition_cases", 1),
-        N::head("hermite_decomposition_deferred", 1),
-        N::head("hessenberg_decomposition_cases", 1),
-        N::head("hessenberg_decomposition_deferred", 1),
-        N::head("jordan_decomposition_cases", 1),
-        N::head("jordan_decomposition_deferred", 1),
-        N::head("ldl_decomposition_cases", 1),
-        N::head("ldl_decomposition_deferred", 1),
-        N::head("lu_decomposition_cases", 1),
-        N::head("lu_decomposition_deferred", 1),
-        N::operation("matrix_cases", cases_operation, 1),
-        N::operation("matrix_condition", condition_operation, 1),
-        N::operation("matrix_generic", generic_operation, 1),
-        N::operation("matrix_when", when_operation, 1),
-        N::head("polar_decomposition_cases", 1),
-        N::head("polar_decomposition_deferred", 1),
-        N::head("qr_decomposition_cases", 1),
-        N::head("qr_decomposition_deferred", 1),
-        N::head("rank_decomposition_cases", 1),
-        N::head("rank_decomposition_deferred", 1),
-        N::head(ROW, 2),
-        N::operation("row_reduction.matrix", reduced_matrix, 1),
-        N::operation("row_reduction.pivot_columns", reduced_pivots, 1),
-        N::head(ROW_CASES, 1),
-        N::operation("row_space", super::spaces::row_space, 1),
-        N::head(super::spaces::ROW, 2),
-        N::head("schur_decomposition_cases", 1),
-        N::head("schur_decomposition_deferred", 1),
-        N::head("smith_decomposition_cases", 1),
-        N::head("smith_decomposition_deferred", 1),
-        N::head(SUBSPACE, 2),
-        N::head(CASES, 1),
-        N::head("svd_decomposition_cases", 1),
-        N::head("svd_decomposition_deferred", 1),
-    ];
-    builder.static_notations(StaticNotations::new(&ROWS))
-}
+static ROWS: [N; 41] = [
+    N::head("cholesky_decomposition_cases", 1),
+    N::head("cholesky_decomposition_deferred", 1),
+    N::operation("column_space", super::spaces::column_space, 1),
+    N::head(super::spaces::COLUMN, 2),
+    N::head("eigen_decomposition_cases", 1),
+    N::head("eigen_decomposition_deferred", 1),
+    N::head(EIGENSPACE_CASES, 1),
+    N::head("hermite_decomposition_cases", 1),
+    N::head("hermite_decomposition_deferred", 1),
+    N::head("hessenberg_decomposition_cases", 1),
+    N::head("hessenberg_decomposition_deferred", 1),
+    N::head("jordan_decomposition_cases", 1),
+    N::head("jordan_decomposition_deferred", 1),
+    N::head("ldl_decomposition_cases", 1),
+    N::head("ldl_decomposition_deferred", 1),
+    N::head("lu_decomposition_cases", 1),
+    N::head("lu_decomposition_deferred", 1),
+    N::operation("matrix_cases", cases_operation, 1),
+    N::operation("matrix_condition", condition_operation, 1),
+    N::operation("matrix_generic", generic_operation, 1),
+    N::operation("matrix_when", when_operation, 1),
+    N::head("polar_decomposition_cases", 1),
+    N::head("polar_decomposition_deferred", 1),
+    N::head("qr_decomposition_cases", 1),
+    N::head("qr_decomposition_deferred", 1),
+    N::head("rank_decomposition_cases", 1),
+    N::head("rank_decomposition_deferred", 1),
+    N::head(ROW, 2),
+    N::operation("row_reduction.matrix", reduced_matrix, 1),
+    N::operation("row_reduction.pivot_columns", reduced_pivots, 1),
+    N::head(ROW_CASES, 1),
+    N::operation("row_space", super::spaces::row_space, 1),
+    N::head(super::spaces::ROW, 2),
+    N::head("schur_decomposition_cases", 1),
+    N::head("schur_decomposition_deferred", 1),
+    N::head("smith_decomposition_cases", 1),
+    N::head("smith_decomposition_deferred", 1),
+    N::head(SUBSPACE, 2),
+    N::head(CASES, 1),
+    N::head("svd_decomposition_cases", 1),
+    N::head("svd_decomposition_deferred", 1),
+];
+pub(crate) const NOTATIONS: StaticNotations = StaticNotations::new(&ROWS);
 
 /// Keep parameter elimination unevaluated until a result is observed. The
 /// generic branch only walks the nonzero-first path, not every zero branch.

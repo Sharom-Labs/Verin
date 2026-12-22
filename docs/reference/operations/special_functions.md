@@ -4,6 +4,243 @@
 
 [All areas](index.md) · Implemented by `verin-elementary-functions`.
 
+## `chebyshev_first_kind`
+
+Chebyshev polynomial of the first kind.
+
+- Python: `special.chebyshev_first_kind(…)`
+- Rust: `ctx.chebyshev_first_kind(…)`
+- C: `verin_chebyshev_first_kind(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `degree` | `expression` | Required | The nonnegative integer polynomial degree. |
+
+## `chebyshev_second_kind`
+
+Chebyshev polynomial of the second kind.
+
+- Python: `special.chebyshev_second_kind(…)`
+- Rust: `ctx.chebyshev_second_kind(…)`
+- C: `verin_chebyshev_second_kind(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `degree` | `expression` | Required | The nonnegative integer polynomial degree. |
+
+## `hermite_physicists`
+
+Physicists’ Hermite polynomial, with H₁(x) = 2x.
+
+- Python: `special.hermite_physicists(…)`
+- Rust: `ctx.hermite_physicists(…)`
+- C: `verin_hermite_physicists(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `degree` | `expression` | Required | The nonnegative integer polynomial degree. |
+
+## `hermite_probabilists`
+
+Probabilists’ Hermite polynomial, with He₁(x) = x.
+
+- Python: `special.hermite_probabilists(…)`
+- Rust: `ctx.hermite_probabilists(…)`
+- C: `verin_hermite_probabilists(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `degree` | `expression` | Required | The nonnegative integer polynomial degree. |
+
+## `legendre`
+
+Legendre polynomial.
+
+- Python: `special.legendre(…)`
+- Rust: `ctx.legendre(…)`
+- C: `verin_legendre(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `degree` | `expression` | Required | The nonnegative integer polynomial degree. |
+
+## `associated_legendre`
+
+Associated Legendre function with explicit Condon–Shortley phase selection.
+
+- Python: `special.associated_legendre(…)`
+- Rust: `ctx.associated_legendre(…)`
+- C: `verin_associated_legendre(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `degree` | `expression` | Required | The nonnegative integer polynomial degree. |
+| `order` | `expression` | Required | The integer order. |
+| `condon_shortley_phase` | `bool` | Required | Whether to include the Condon–Shortley phase. |
+
+## `laguerre`
+
+Generalized Laguerre polynomial, with alpha = 0 for the ordinary normalization.
+
+- Python: `special.laguerre(…)`
+- Rust: `ctx.laguerre(…)`
+- C: `verin_laguerre(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `degree` | `expression` | Required | The nonnegative integer polynomial degree. |
+| `alpha` | `optional[expression]` | Absent | The shape parameter, zero when omitted. |
+
+## `gegenbauer`
+
+Gegenbauer polynomial.
+
+- Python: `special.gegenbauer(…)`
+- Rust: `ctx.gegenbauer(…)`
+- C: `verin_gegenbauer(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `degree` | `expression` | Required | The nonnegative integer polynomial degree. |
+| `alpha` | `expression` | Required | The first shape parameter. |
+
+## `jacobi_polynomial`
+
+Jacobi polynomial, including degenerate shape parameters.
+
+- Python: `special.jacobi_polynomial(…)`
+- Rust: `ctx.jacobi_polynomial(…)`
+- C: `verin_jacobi_polynomial(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `degree` | `expression` | Required | The nonnegative integer polynomial degree. |
+| `alpha` | `expression` | Required | The first shape parameter. |
+| `beta` | `expression` | Required | The second shape parameter. |
+
+## `spherical_harmonic`
+
+Spherical harmonic with the Condon–Shortley phase.
+
+- Python: `special.spherical_harmonic(…)`
+- Rust: `ctx.spherical_harmonic(…)`
+- C: `verin_spherical_harmonic(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `degree` | `expression` | Required | The nonnegative integer polynomial degree. |
+| `order` | `expression` | Required | The integer order. |
+| `polar` | `expression` | Required | The polar angle θ in radians. |
+| `azimuth` | `expression` | Required | The azimuth angle φ in radians. |
+
+## `bernoulli_polynomial`
+
+Bernoulli polynomial, with B₁(x) = x − 1/2.
+
+- Python: `special.bernoulli_polynomial(…)`
+- Rust: `ctx.bernoulli_polynomial(…)`
+- C: `verin_bernoulli_polynomial(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `degree` | `expression` | Required | The nonnegative integer polynomial degree. |
+
+## `lerch_transcendent`
+
+The Lerch transcendent with the required exponent and shift.
+
+- Python: `special.lerch_transcendent(…)`
+- Rust: `ctx.lerch_transcendent(…)`
+- C: `verin_lerch_transcendent(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+| `s` | `expression` | Required | The exponent in the defining series. |
+| `a` | `expression` | Required | The shift in the defining series. |
+
+## `jacobi_sn`
+
+The Jacobi elliptic sine.
+
+- Python: `special.jacobi_sn(…)`
+- Rust: `ctx.jacobi_sn(…)`
+- C: `verin_jacobi_sn(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `parameter` | `optional[expression]` | Absent | The parameter m. Supply exactly one of parameter and modulus. |
+| `modulus` | `optional[expression]` | Absent | The modulus k, using parameter k². Supply exactly one of parameter and modulus. |
+
+## `jacobi_cn`
+
+The Jacobi elliptic cosine.
+
+- Python: `special.jacobi_cn(…)`
+- Rust: `ctx.jacobi_cn(…)`
+- C: `verin_jacobi_cn(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `parameter` | `optional[expression]` | Absent | The parameter m. Supply exactly one of parameter and modulus. |
+| `modulus` | `optional[expression]` | Absent | The modulus k, using parameter k². Supply exactly one of parameter and modulus. |
+
+## `jacobi_dn`
+
+The Jacobi elliptic delta amplitude.
+
+- Python: `special.jacobi_dn(…)`
+- Rust: `ctx.jacobi_dn(…)`
+- C: `verin_jacobi_dn(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `parameter` | `optional[expression]` | Absent | The parameter m. Supply exactly one of parameter and modulus. |
+| `modulus` | `optional[expression]` | Absent | The modulus k, using parameter k². Supply exactly one of parameter and modulus. |
+
+## `jacobi_amplitude`
+
+The unwrapped real Jacobi amplitude.
+
+- Python: `special.jacobi_amplitude(…)`
+- Rust: `ctx.jacobi_amplitude(…)`
+- C: `verin_jacobi_amplitude(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | A real or complex scalar argument. |
+| `parameter` | `optional[expression]` | Absent | The parameter m. Supply exactly one of parameter and modulus. |
+| `modulus` | `optional[expression]` | Absent | The modulus k, using parameter k². Supply exactly one of parameter and modulus. |
+
 ## `hankel_first_kind`
 
 The principal Hankel function of the first kind.

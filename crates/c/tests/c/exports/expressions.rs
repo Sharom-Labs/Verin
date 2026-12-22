@@ -220,3 +220,19 @@ fn elementary_lookup_suggests_native_spelling_and_typed_angle_takes_x_first() {
         }
     }
 }
+
+#[test]
+fn geometry_operators_keep_the_affine_distinction() {
+    let session = Session::new();
+    let p = session.parse("Point(1, 2, 3)");
+    let q = session.parse("Point(2, 4, 6)");
+    let displacement = session.parse("Vector(1, 2, 3)");
+    let mut result = 0;
+    unsafe {
+        assert_eq!(verin_subtract(session.ctx, q, p, &mut result), OK);
+        assert_eq!(result, displacement);
+        assert_eq!(verin_add(session.ctx, p, displacement, &mut result), OK);
+        assert_eq!(result, q);
+        assert_eq!(verin_add(session.ctx, p, q, &mut result), USAGE_ERROR);
+    }
+}

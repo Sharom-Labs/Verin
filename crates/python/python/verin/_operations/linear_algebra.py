@@ -14,7 +14,7 @@ from verin import _verin
 from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
-    from verin import Condition, EigenDecomposition, Eigenspace, Expression, JordanDecomposition, LazyExpression, MathSequence, Matrix, MatrixDecomposition, RowReduction, SetExpression, Subspace
+    from verin import Condition, EigenDecomposition, Eigenspace, Expression, Frame, Function, JordanDecomposition, LazyExpression, MathSequence, Matrix, MatrixDecomposition, Point, RowReduction, SetExpression, Subspace, Vector
 from verin._predicates import _Unknown, _decision
 
 
@@ -459,6 +459,236 @@ class LinearAlgebraEigenDecompositionMethods:
 EIGENDECOMPOSITION_METHODS = (LinearAlgebraEigenDecompositionMethods,)
 
 
+class LinearAlgebraVectorMethods:
+    """`Vector` methods owned by `verin-linear-algebra`."""
+
+    __slots__ = ()
+
+    def __new__(cls, *components: Expression | int, frame: Frame | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Vector | Expression:
+        """Constructs a vector in the given frame.
+
+        Args:
+            components: The ordered scalar components.
+            frame: The frame; defaults to Frame.world.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("vector", list(components), frame, budget=budget)
+
+    def components(self, frame: Frame | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
+        """Returns the vector's components in the given frame.
+
+        Args:
+            frame: The frame; defaults to Frame.world.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("vector.components", self, frame, budget=budget)
+
+    @property
+    def dimension(self) -> Expression:
+        """The number of components of the vector, possibly symbolic."""
+        return _verin.call("vector.dimension", self)
+
+    def __getitem__(self, index: int, /) -> Expression:
+        """Returns a single component in the standard frame.
+
+        Args:
+            index: A zero-based index in Frame.world.
+        """
+        return _verin.call("vector.component", self, index)
+
+    def dot(self, other: Vector, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the bilinear dot product, without conjugation.
+
+        Args:
+            other: The second vector.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("vector.dot", self, other, budget=budget)
+
+    def cross(self, other: Vector, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Vector | Expression:
+        """Returns the right-handed cross product of two 3D vectors.
+
+        Args:
+            other: The second vector.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("vector.cross", self, other, budget=budget)
+
+    def norm(self, *, p: Expression | int | None = None, frame: Frame | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the Euclidean norm, or the specified p-norm in the given frame.
+
+        Args:
+            p: The exponent, at least one, or infinity. Defaults to two.
+            frame: The frame; defaults to Frame.world.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("vector.norm", self, p, frame, budget=budget)
+
+    def inner(self, other: Vector, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the inner product, conjugating the first vector.
+
+        Args:
+            other: The second vector.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("vector.inner", self, other, budget=budget)
+
+    def outer(self, other: Vector, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix | Expression:
+        """Returns the bilinear outer product in the standard frame.
+
+        Args:
+            other: The second vector.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("vector.outer", self, other, budget=budget)
+
+    def normalize(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Vector | Expression:
+        """Returns the unit vector in this direction.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("vector.normalize", self, budget=budget)
+
+    @staticmethod
+    def filled(value: Expression, dimension: int, *, frame: Frame | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Vector | Expression:
+        """Returns a vector with every component set to the given value.
+
+        Args:
+            value: The repeated component.
+            dimension: The number of copies.
+            frame: The frame; defaults to Frame.world.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("vector.filled", value, dimension, frame, budget=budget)
+
+    def angle_to(self, other: Vector, *, at: Point | None = None, signed: bool = False, axis: Vector | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the angle from this nonzero real vector to another.
+
+        Args:
+            other: The second vector.
+            at: The vertex for an angle between two points.
+            signed: Whether to return an oriented angle.
+            axis: The orientation axis for a signed angle in three dimensions.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("vector.angle_to", self, other, at, signed, axis, budget=budget)
+
+    def lerp(self, other: Vector, t: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Vector | Expression:
+        """Returns the linear interpolation between two vectors.
+
+        Args:
+            other: The second vector.
+            t: The interpolation parameter; may extrapolate outside zero to one.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("vector.lerp", self, other, t, budget=budget)
+
+    def apply_each(self, f: Function, *, frame: Frame | None = None, with_index: bool = False, budget: timedelta | dict[str, int | timedelta] | None = None) -> Vector | Expression:
+        """Applies the given scalar function to each component in the frame.
+
+        Args:
+            f: The scalar function applied to each component.
+            frame: The frame; defaults to Frame.world.
+            with_index: Whether to pass the zero-based index as the second function argument.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("vector.apply_each", self, f, frame, with_index, budget=budget)
+
+
+VECTOR_METHODS = (LinearAlgebraVectorMethods,)
+
+
+class LinearAlgebraPointMethods:
+    """`Point` methods owned by `verin-linear-algebra`."""
+
+    __slots__ = ()
+
+    def __new__(cls, *components: Expression | int, frame: Frame | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Point | Expression:
+        """Constructs a point in the given frame.
+
+        Args:
+            components: The ordered scalar components.
+            frame: The frame; defaults to Frame.world.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("point", list(components), frame, budget=budget)
+
+    def coordinates(self, frame: Frame | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
+        """Returns the point's coordinates in the given frame.
+
+        Args:
+            frame: The frame; defaults to Frame.world.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("point.coordinates", self, frame, budget=budget)
+
+    def angle_to(self, other: Point, *, at: Point | None = None, signed: bool = False, axis: Vector | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the angle from this point to another about the given vertex.
+
+        Args:
+            other: The second point.
+            at: The vertex for an angle between two points.
+            signed: Whether to return an oriented angle.
+            axis: The orientation axis for a signed angle in three dimensions.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("point.angle_to", self, other, at, signed, axis, budget=budget)
+
+    def distance(self, other: Point, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the Euclidean distance between two points.
+
+        Args:
+            other: The second point.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("point.distance", self, other, budget=budget)
+
+    def midpoint(self, other: Point, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Point | Expression:
+        """Returns the point halfway between two points.
+
+        Args:
+            other: The second point.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("point.midpoint", self, other, budget=budget)
+
+    def lerp(self, other: Point, t: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Point | Expression:
+        """Returns the affine interpolation between two points.
+
+        Args:
+            other: The second point.
+            t: The interpolation parameter; may extrapolate outside zero to one.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("point.lerp", self, other, t, budget=budget)
+
+    def apply_each(self, f: Function, *, frame: Frame | None = None, with_index: bool = False, budget: timedelta | dict[str, int | timedelta] | None = None) -> Point | Expression:
+        """Applies the given scalar function to each coordinate in the frame.
+
+        Args:
+            f: The scalar function applied to each component.
+            frame: The frame; defaults to Frame.world.
+            with_index: Whether to pass the zero-based index as the second function argument.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("point.apply_each", self, f, frame, with_index, budget=budget)
+
+
+POINT_METHODS = (LinearAlgebraPointMethods,)
+
+
+class LinearAlgebraFrameMethods:
+    """`Frame` methods owned by `verin-linear-algebra`."""
+
+    __slots__ = ()
+
+    world: Frame = _verin.call("frame.world")
+
+
+FRAME_METHODS = (LinearAlgebraFrameMethods,)
+
+
 @_WithLazy.deferred_by_default
 def exp(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
     """[deferred] Deferred: computed when observed.
@@ -470,4 +700,4 @@ def exp(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timede
     """
     return _verin._defer("exp", expression, budget=budget)
 
-__all__ = ["LinearAlgebraMethods", "LinearAlgebraMatrixMethods", "LinearAlgebraMathSequenceMethods", "LinearAlgebraEigenspaceMethods", "LinearAlgebraEigenDecompositionMethods", "exp"]
+__all__ = ["LinearAlgebraMethods", "LinearAlgebraMatrixMethods", "LinearAlgebraMathSequenceMethods", "LinearAlgebraEigenspaceMethods", "LinearAlgebraEigenDecompositionMethods", "LinearAlgebraVectorMethods", "LinearAlgebraPointMethods", "LinearAlgebraFrameMethods", "exp"]

@@ -1,5 +1,7 @@
 use crate::*;
 
+pub(crate) mod geometry;
+
 const MATRIX: Parameter = Parameter::required("matrix", Type::Expression, "An explicit matrix.");
 const AT_POINTS: &str = "matrix_at_points";
 const BUILT_BY_CONSTRUCTION: &str =

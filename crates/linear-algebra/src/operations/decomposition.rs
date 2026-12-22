@@ -3,8 +3,8 @@
 pub(super) mod symbolic;
 
 use verin_kernel::{
-    Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational, RegistrationError, RegistryBuilder,
-    StaticNotation, StaticNotations, Value,
+    Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational, StaticNotation, StaticNotations,
+    Value,
 };
 
 use super::{
@@ -40,30 +40,28 @@ const SVD: &str = "svd_decomposition";
 const POLAR: &str = "polar_decomposition";
 const LEFT_POLAR: &str = "left_polar_decomposition";
 
-pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    static ROWS: [StaticNotation; 19] = [
-        StaticNotation::head(CHOLESKY, 1),
-        StaticNotation::operation("decomposition", decompose, 0),
-        StaticNotation::operation("decomposition.factor", factor, 1),
-        StaticNotation::operation("decomposition.solve", solve, 1),
-        StaticNotation::head(HERMITE, 2),
-        StaticNotation::head(HESSENBERG, 2),
-        StaticNotation::head(LDL, 2),
-        StaticNotation::head(LEFT_POLAR, 2),
-        StaticNotation::head(LU, 3),
-        StaticNotation::head(PCHOLESKY, 2),
-        StaticNotation::head(PLDL, 3),
-        StaticNotation::head(PLUQ, 4),
-        StaticNotation::head(POLAR, 2),
-        StaticNotation::head(QR, 2),
-        StaticNotation::head(QRP, 3),
-        StaticNotation::head(RANK, 2),
-        StaticNotation::head(SCHUR, 2),
-        StaticNotation::head(SMITH, 3),
-        StaticNotation::head(SVD, 3),
-    ];
-    builder.static_notations(StaticNotations::new(&ROWS))
-}
+static ROWS: [StaticNotation; 19] = [
+    StaticNotation::head(CHOLESKY, 1),
+    StaticNotation::operation("decomposition", decompose, 0),
+    StaticNotation::operation("decomposition.factor", factor, 1),
+    StaticNotation::operation("decomposition.solve", solve, 1),
+    StaticNotation::head(HERMITE, 2),
+    StaticNotation::head(HESSENBERG, 2),
+    StaticNotation::head(LDL, 2),
+    StaticNotation::head(LEFT_POLAR, 2),
+    StaticNotation::head(LU, 3),
+    StaticNotation::head(PCHOLESKY, 2),
+    StaticNotation::head(PLDL, 3),
+    StaticNotation::head(PLUQ, 4),
+    StaticNotation::head(POLAR, 2),
+    StaticNotation::head(QR, 2),
+    StaticNotation::head(QRP, 3),
+    StaticNotation::head(RANK, 2),
+    StaticNotation::head(SCHUR, 2),
+    StaticNotation::head(SMITH, 3),
+    StaticNotation::head(SVD, 3),
+];
+pub(crate) const NOTATIONS: StaticNotations = StaticNotations::new(&ROWS);
 
 fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let [matrix, Value::Text(kind), over, pivoting, full, side] = args else {

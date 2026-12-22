@@ -374,93 +374,89 @@ pub(super) fn fields<'a>(
     ))
 }
 
-pub(crate) fn register(
-    builder: &mut verin_kernel::RegistryBuilder,
-) -> Result<(), verin_kernel::RegistrationError> {
-    use verin_kernel::{StaticNotation as N, StaticNotations};
-    static ROWS: [N; 20] = [
-        N::operation(
-            "algebraic_multiplicity",
-            |ctx, args| factor_value(ctx, args, "eigenspace", 1),
-            0,
-        ),
-        N::operation(
-            "basis",
-            |ctx, args| {
-                let (vectors, _, _, guards, _) = space_fields(ctx, receiver(args)?)?;
-                let basis = tuple(ctx, vectors)?
-                    .iter()
-                    .map(|&e| with_guards(ctx, e, &guards).map(Value::Expr))
-                    .collect::<Result<Vec<_>, _>>()?;
-                Ok(Value::List(basis))
-            },
-            1,
-        ),
-        N::operation("contains", contains_vector, 1),
-        N::operation(
-            "diagonal_matrix",
-            |ctx, args| factor_value(ctx, args, "eigen_decomposition", 1),
-            1,
-        ),
-        N::operation(
-            "dimension",
-            |ctx, args| {
-                let (vectors, _, _, guards, _) = space_fields(ctx, receiver(args)?)?;
-                let dimension =
-                    ctx.integer(Integer::from_u64(tuple(ctx, vectors)?.len() as u64))?;
-                Ok(Value::Expr(with_guards(ctx, dimension, &guards)?))
-            },
-            1,
-        ),
-        N::head("eigen_decomposition", 2),
-        N::head("eigenspace", 4),
-        N::operation(
-            "eigenvalue",
-            |ctx, args| factor_value(ctx, args, "eigenspace", 0),
-            0,
-        ),
-        N::operation("eigenvalues", eigenvalues, 0),
-        N::operation(
-            "eigenvector_matrix",
-            |ctx, args| factor_value(ctx, args, "eigen_decomposition", 0),
-            0,
-        ),
-        N::operation("eigenvectors", eigenvectors, 0),
-        N::operation("is_diagonalizable", is_diagonalizable, 0),
-        N::operation(
-            "jordan.j",
-            |ctx, args| factor_value(ctx, args, "jordan_decomposition", 1),
-            0,
-        ),
-        N::operation(
-            "jordan.p",
-            |ctx, args| factor_value(ctx, args, "jordan_decomposition", 0),
-            0,
-        ),
-        N::head("jordan_decomposition", 2),
-        N::head("math_sequence", 1),
-        N::operation("maximum", |ctx, args| extreme(ctx, args, true), 1),
-        N::operation("minimum", |ctx, args| extreme(ctx, args, false), 1),
-        N::operation(
-            "sequence.len",
-            |ctx, args| {
-                let length = length(ctx, receiver(args)?)?;
-                Ok(crate::operations::integer_value(length))
-            },
-            1,
-        ),
-        N::operation(
-            "sequence.prefix",
-            |ctx, args| {
-                let count = crate::operations::size(args, 1, "count")?;
-                values(ctx, receiver(args)?, count)
-                    .map(|list| Value::List(list.into_iter().map(Value::Expr).collect()))
-            },
-            1,
-        ),
-    ];
-    builder.static_notations(StaticNotations::new(&ROWS))
-}
+use verin_kernel::{StaticNotation as N, StaticNotations};
+
+static ROWS: [N; 20] = [
+    N::operation(
+        "algebraic_multiplicity",
+        |ctx, args| factor_value(ctx, args, "eigenspace", 1),
+        0,
+    ),
+    N::operation(
+        "basis",
+        |ctx, args| {
+            let (vectors, _, _, guards, _) = space_fields(ctx, receiver(args)?)?;
+            let basis = tuple(ctx, vectors)?
+                .iter()
+                .map(|&e| with_guards(ctx, e, &guards).map(Value::Expr))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(Value::List(basis))
+        },
+        1,
+    ),
+    N::operation("contains", contains_vector, 1),
+    N::operation(
+        "diagonal_matrix",
+        |ctx, args| factor_value(ctx, args, "eigen_decomposition", 1),
+        1,
+    ),
+    N::operation(
+        "dimension",
+        |ctx, args| {
+            let (vectors, _, _, guards, _) = space_fields(ctx, receiver(args)?)?;
+            let dimension = ctx.integer(Integer::from_u64(tuple(ctx, vectors)?.len() as u64))?;
+            Ok(Value::Expr(with_guards(ctx, dimension, &guards)?))
+        },
+        1,
+    ),
+    N::head("eigen_decomposition", 2),
+    N::head("eigenspace", 4),
+    N::operation(
+        "eigenvalue",
+        |ctx, args| factor_value(ctx, args, "eigenspace", 0),
+        0,
+    ),
+    N::operation("eigenvalues", eigenvalues, 0),
+    N::operation(
+        "eigenvector_matrix",
+        |ctx, args| factor_value(ctx, args, "eigen_decomposition", 0),
+        0,
+    ),
+    N::operation("eigenvectors", eigenvectors, 0),
+    N::operation("is_diagonalizable", is_diagonalizable, 0),
+    N::operation(
+        "jordan.j",
+        |ctx, args| factor_value(ctx, args, "jordan_decomposition", 1),
+        0,
+    ),
+    N::operation(
+        "jordan.p",
+        |ctx, args| factor_value(ctx, args, "jordan_decomposition", 0),
+        0,
+    ),
+    N::head("jordan_decomposition", 2),
+    N::head("math_sequence", 1),
+    N::operation("maximum", |ctx, args| extreme(ctx, args, true), 1),
+    N::operation("minimum", |ctx, args| extreme(ctx, args, false), 1),
+    N::operation(
+        "sequence.len",
+        |ctx, args| {
+            let length = length(ctx, receiver(args)?)?;
+            Ok(crate::operations::integer_value(length))
+        },
+        1,
+    ),
+    N::operation(
+        "sequence.prefix",
+        |ctx, args| {
+            let count = crate::operations::size(args, 1, "count")?;
+            values(ctx, receiver(args)?, count)
+                .map(|list| Value::List(list.into_iter().map(Value::Expr).collect()))
+        },
+        1,
+    ),
+];
+pub(crate) const NOTATIONS: StaticNotations = StaticNotations::new(&ROWS);
 
 fn receiver(args: &[Value]) -> Result<Expr, Error> {
     if let Some(Value::Expr(e)) = args.first() {

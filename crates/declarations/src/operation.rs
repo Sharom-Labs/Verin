@@ -181,6 +181,8 @@ pub enum CallStyle {
     Property,
     /// Applications of the receiver with `receiver(argument)`.
     Callable,
+    /// A zero-based subscript on an expression: `value[index]`.
+    Index,
     /// A static method on a class, for operations with no Verin value to
     /// call a method on: `Expression.parse(text)`.
     Static { on: Type },
@@ -190,11 +192,15 @@ pub enum CallStyle {
     Protocol { python: &'static str },
     /// A free function, allowed only for the reasons the principles list.
     Function,
+    /// A free constructor with its approved Python spelling.
+    NamedFunction { python: &'static str },
     /// Mathematical notation taking expressions or exact Python numbers.
     MathFunction,
     /// A nullary constructor in Rust and C, exposed as a value in Python.
     /// The Python spelling is also the registered mathematical name.
     Constant { python: &'static str },
+    /// A nullary operation exposed as a class value in Python.
+    ClassConstant { on: Type, python: &'static str },
 }
 
 /// Whether an operation has a lazy form (see evaluation and laziness).
