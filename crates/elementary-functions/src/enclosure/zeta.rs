@@ -126,7 +126,7 @@ fn remainder_bound(
         .multiply(&decay, w, run)?
         .multiply(&phase, w, run)?
         .divide(&q, w, run)?;
-    Ok(upper(&scale(&bound, 2 - 5 * p)?)?)
+    upper(&scale(&bound, 2 - 5 * p)?)
 }
 
 /// For Re(s)<-32, evaluate the functional equation entirely on the

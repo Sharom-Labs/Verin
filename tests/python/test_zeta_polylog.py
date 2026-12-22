@@ -196,7 +196,8 @@ def test_hurwitz_origin_jet_at_half_shift_has_the_lerch_slope():
     germ = special.zeta_function(x, a=exact("0.5")).series_expansion(x, up_to=1)
     # ζ(s, 1/2) = (2^s - 1)ζ(s), so ζ'(0, 1/2) = -log(2)/2.
     slope = germ.coefficient_of(power=x)
-    assert exact("-0.34657359027997265470861606072909").element_of(slope.numeric(bits=20).enclosure).always()
+    enclosed = exact("-0.34657359027997265470861606072909").element_of(slope.numeric(bits=20).enclosure).always()
+    assert enclosed
 
 
 def test_hurwitz_laurent_constant_retains_the_shift():
@@ -204,7 +205,8 @@ def test_hurwitz_laurent_constant_retains_the_shift():
     germ = special.zeta_function(x, a=2).series_expansion(x, at=1, up_to=0)
     # ζ(s,2) = ζ(s) - 1, giving the Laurent constant γ - 1.
     c = germ.coefficient_of(power=x**0)
-    assert exact("-0.42278433509846713939348790991759").element_of(c.numeric(bits=20).enclosure).always()
+    enclosed = exact("-0.42278433509846713939348790991759").element_of(c.numeric(bits=20).enclosure).always()
+    assert enclosed
 
 
 @pytest.mark.parametrize("point,shift,real,imaginary", [
@@ -220,6 +222,6 @@ def test_zeta_order_derivative_encloses_the_continued_value(point, shift, real, 
     zeta = special.zeta_function(s) if shift is None else special.zeta_function(s, a=shift)
     value = zeta.derivative(s).substitute({s: point}).numeric(bits=18).enclosure
     # mpmath 1.4.1 at 80 decimal digits, differentiating in order.
-    assert exact(real).element_of(value if imaginary is None else value.real).always()
-    if imaginary is not None:
-        assert exact(imaginary).element_of(value.imaginary).always()
+    enclosed_real = exact(real).element_of(value if imaginary is None else value.real).always()
+    enclosed_imaginary = imaginary is None or exact(imaginary).element_of(value.imaginary).always()
+    assert enclosed_real and enclosed_imaginary
