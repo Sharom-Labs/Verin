@@ -24,7 +24,7 @@ pub(super) fn enclose(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Erro
         let logs = product(&log_z, &log_d, w, run)?;
         return add(&zeta_two(w, run)?, &negate(&add(&logs, &value, w)?), w);
     }
-    let abs_square = square(&z.real, w, run)?.add(&square(&z.imaginary, w, run)?, w, run)?;
+    let abs_square = square(&z.real, w, run)?.add(&square(&z.imaginary, w, run)?, w)?;
     if lower(&abs_square)? > Dyadic::ONE {
         let inv = quotient(&real(1), z, w, run)?;
         let log_neg = slit_log(&negate(z), w, run)?;

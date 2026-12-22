@@ -143,6 +143,14 @@ def test_dilogarithm_encloses_off_disk_principal_value():
     assert exact("2.07264797177475670867075413083924942041343053103583985784746300448246947165").element_of(rect.imaginary).always()
 
 
+def test_dilogarithm_enclosures_satisfy_duplication_off_the_real_axis():
+    z = I * exact("0.75")
+    li2 = lambda arg: special.polylog(arg, order=2)
+    discrepancy = 2 * (li2(z) + li2(-z)) - li2(z**2)
+    box = discrepancy.numeric(bits=12).enclosure
+    assert exact("0").element_of(box).always()
+
+
 def test_polylog_origin_jet_depends_on_the_order():
     x = Symbol("polylog_origin_x")
     germ = special.polylog(x, order=2).series_expansion(x, up_to=3)
