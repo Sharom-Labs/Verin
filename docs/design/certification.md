@@ -188,7 +188,10 @@ stating the result's own claim, generated from its certificate
   options, commands (`#`), anything that prints, or any declaration but the
   one theorem; symbol names that are not
   plain identifiers (or are keywords) become `verin_symbol_N`.
-- **Batches:** all claims of one call go in one file and one Lean process
+- **Batches:** with the resident checker (below), one request per claim, so a
+  neighbour never decides acceptance; claims with the same imports go one
+  after another, so the checker imports again only when the header changes.
+  Without it, all claims of one call go in one file and one Lean process
   (Lean and Mathlib load in seconds; a claim checks in milliseconds). If
   some fail, the others are checked again alone, so a failing neighbour
   never decides acceptance.
@@ -197,7 +200,9 @@ stating the result's own claim, generated from its certificate
   commit, `lean-toolchain`, `lake-manifest.json`, the lakefile, and the
   project's Verin sources: `Verin.lean` and everything under `Verin/`); the
   entry holds the text, and a hit must match it. Only final verdicts are
-  stored. The Aeneas Lean library is pinned to one commit in
+  stored. The checking path is part of the key: a resident verdict carries
+  the checker's path, size, and modification time, so verdicts from one path
+  never answer for the other. The Aeneas Lean library is pinned to one commit in
   `lean/lakefile.lean` and `lake-manifest.json`, so it is part of the
   identity; extraction refuses to run unless the Charon and Aeneas on PATH
   are built from that commit and the Charon commit it names
@@ -383,19 +388,62 @@ without a trace.
   produced (`.to_lean()`) and checked elsewhere; asking for `lean_certified`
   raises with install instructions.
 - One persistent Lean process per session keeps Mathlib loaded.
-- **Resident checker (direction approved 2026-12-21; not built).** When Verin
-  checks its own results, it uses a resident Lean process. That process pays
-  the import of Mathlib, and of the OSR rules it needs, once. It then checks
-  attempt after attempt: different certificates for the same output, or proofs
-  of new outputs. Each check starts from a snapshot of the loaded environment,
-  so one attempt never leaves declarations behind for the next, and every
-  proof still goes through Lean's kernel.
-  - **Measured cost** (2026-12-21, seven OSR certificates): importing takes
-    about 3 s and 3 GB, and checking one certificate takes 0.4 to 2.5 s. With
-    a resident process, every check after the first costs only its check time.
-  - **As built today:** `crates/lean/src/run.rs` starts one Lean process per
-    batch, with many theorems per file. That shares the import within a batch
-    but not across batches.
+- **Resident checker (approved 2026-12-21; built 2026-12-21).** When Verin
+  checks its own results, it uses Angreal's resident checker,
+  `angreal-check`. That process pays the import of Mathlib, and of the rules
+  a claim needs, once per set of imports. It then checks attempt after
+  attempt against that loaded environment, each from a fresh copy of it, so
+  one attempt never leaves declarations behind for the next.
+  - **Where:** `crates/lean/src/resident.rs`. The checker is the executable
+    named by `ANGREAL_CHECK` (the same variable as OSR's resident
+    `check-file`), else `angreal-check` on `PATH`. Without either, claims are
+    checked in fresh Lean processes as before. A name that is not a file is
+    an error, not a silent fallback.
+  - **Lifecycle:** started on the first check, through `one-lean
+    --admit-only` when `one-lean` is on `PATH` (it waits for memory and an
+    idle core, then runs without holding a build slot). Reused by every
+    check in the process, started again after it exits or stops answering,
+    stopped after two hours without a request, and stopped when Verin exits
+    (its input closes).
+  - **Acceptance, at least as strict as a fresh run:** each claim is one
+    file holding only that theorem, sent with `expect` naming it and its
+    statement (`∀ binders, proposition` under the same `open`s), which the
+    checker elaborates without the file and compares by the kernel's
+    definitional equality. The checker's `ok` requires no error, the
+    kernel's replay of every constant the file added, no new axiom, and only
+    `propext`, `Classical.choice`, and `Quot.sound`. Verin then checks the
+    answer again: no failures or errors, the theorem listed exactly once, as
+    a theorem, and every declaration on the standard axioms. An `ok` that
+    contradicts its details is not acceptance.
+  - **Not checked is not rejected:** a time limit (900 s a request, the
+    import included), a crash, an answer that is not JSON or not for the
+    request, or a refusal to check (an imported file rebuilt) leaves the
+    claim not checked. It is reported as a rejection beginning "not
+    checked", never stored in the cache, and the next claim gets a new
+    checker. An error outside the claim's lines (the imports) fails the
+    whole check, as with a fresh run.
+  - **Must-fail tests** (`crates/lean/tests/lean/resident.rs`): a false
+    claim, `decide +native` and `native_decide`, `sorryAx` named directly
+    (which the word filter lets through), a new axiom, `sorry`, a weaker
+    true statement under the claim's name, a file `def` that changes what the
+    statement means, the right statement under another name, and a time
+    limit. Forged answers are checked without Lean, and a stand-in checker
+    exercises crashes, hangs, garbage, restarts, the idle stop, and the
+    separate cache keys.
+  - **Measured** (2026-12-21, load 6–7 on the shared 8-core machine, the
+    114 distinct claims generated by `verin-checking`'s slow Lean tests,
+    under 8 distinct sets of imports): one import costs 1.3–3 s (16 s cold
+    the first time); a steady check costs a median of 319 ms (350 ms for the
+    40 claims of the largest import set). Of a steady check, elaboration of
+    the generated proof is about 90%: median 287 ms (323 ms), up to 4.6 s.
+    Kernel replay is a median of 9 ms (14 ms), the statement check 7 ms, the
+    axiom audit under 1 ms, and parsing 0.5 ms. All 114 took 162 s: 67 s
+    for the first request (most of it waiting for memory before the import),
+    66 s of elaboration, and the remaining imports.
+    A fresh run of one claim took 2.1–2.5 s; a fresh run of the 40-claim
+    batch went past the 5 s cap. So the resident checker saves the import
+    on every batch; making checks faster from here means making the
+    generated proofs cheaper to elaborate.
   - **Standalone files stay the record:** anyone can re-check a standalone
     certificate file with plain `lean`.
 - Verdicts are cached, keyed by the certificate's hash and the pinned Lean and

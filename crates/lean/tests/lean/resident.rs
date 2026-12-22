@@ -340,10 +340,14 @@ fn the_resident_checker_accepts_only_what_lean_proves() {
     ];
     let checked = check_resident(&mut resident, &project, &claims, Some(&cache)).unwrap();
     assert_eq!(checked.verdicts[0], Verdict::Accepted);
-    for (index, verdict) in checked.verdicts.iter().enumerate().skip(1) {
+    // Each for its own reason: Lean's error, the compiled-code axiom, `sorry`.
+    for (verdict, why) in checked.verdicts[1..]
+        .iter()
+        .zip(["ring failed", "_native", "sorryAx"])
+    {
         assert!(
-            matches!(verdict, Verdict::Rejected(r) if !r.starts_with("not checked")),
-            "claim {index}: {verdict:?}"
+            matches!(verdict, Verdict::Rejected(r) if r.contains(why) && !r.starts_with("not checked")),
+            "{why}: {verdict:?}"
         );
     }
     assert_eq!(resident.starts(), 1);
@@ -365,39 +369,59 @@ fn the_resident_checker_accepts_only_what_lean_proves() {
     };
     let proof = "theorem claim_0123456789abcdef (x : ℤ) : x + 0 = x := by simp\n";
     assert_eq!(judge_file(proof, &expected), Judgement::Accepted);
-    let rejected = |judgement: Judgement| matches!(judgement, Judgement::Rejected(_));
+    let rejected = |judgement: Judgement, why: &str| {
+        matches!(&judgement, Judgement::Rejected(r) if r.contains(why)) || {
+            eprintln!("expected a rejection for {why}: {judgement:?}");
+            false
+        }
+    };
     // A new axiom.
-    assert!(rejected(judge_file(
-        "axiom bad : ∀ (x : ℤ), x + 0 = x\n\
+    assert!(rejected(
+        judge_file(
+            "axiom bad : ∀ (x : ℤ), x + 0 = x\n\
          theorem claim_0123456789abcdef (x : ℤ) : x + 0 = x := bad x\n",
-        &expected
-    )));
+            &expected
+        ),
+        "declares the axiom"
+    ));
     // `sorry`.
-    assert!(rejected(judge_file(
-        "theorem claim_0123456789abcdef (x : ℤ) : x + 0 = x := by sorry\n",
-        &expected
-    )));
+    assert!(rejected(
+        judge_file(
+            "theorem claim_0123456789abcdef (x : ℤ) : x + 0 = x := by sorry\n",
+            &expected
+        ),
+        "sorryAx"
+    ));
     // `native_decide`.
-    assert!(rejected(judge_file(
-        "theorem claim_0123456789abcdef : (2 : ℕ) + 2 = 4 := by native_decide\n",
-        "(2 : ℕ) + 2 = 4"
-    )));
+    assert!(rejected(
+        judge_file(
+            "theorem claim_0123456789abcdef : (2 : ℕ) + 2 = 4 := by native_decide\n",
+            "(2 : ℕ) + 2 = 4"
+        ),
+        "native_decide"
+    ));
     // A true theorem under the right name, but not the statement expected:
     // a weaker one, and one that means something else through a definition
     // the file makes.
-    assert!(rejected(judge_file(
-        "theorem claim_0123456789abcdef : (0 : ℤ) + 0 = 0 := by simp\n",
-        &expected
-    )));
-    assert!(rejected(judge_file(
-        "def P : Prop := True\ntheorem claim_0123456789abcdef : P := trivial\n",
-        &expected
-    )));
+    assert!(rejected(
+        judge_file(
+            "theorem claim_0123456789abcdef : (0 : ℤ) + 0 = 0 := by simp\n",
+            &expected
+        ),
+        "expected type"
+    ));
+    assert!(rejected(
+        judge_file(
+            "def P : Prop := True\ntheorem claim_0123456789abcdef : P := trivial\n",
+            &expected
+        ),
+        "expected type"
+    ));
     // The right statement under another name.
-    assert!(rejected(judge_file(
-        "theorem other (x : ℤ) : x + 0 = x := by simp\n",
-        &expected
-    )));
+    assert!(rejected(
+        judge_file("theorem other (x : ℤ) : x + 0 = x := by simp\n", &expected),
+        "was not added"
+    ));
 
     // Verdicts of the two paths never answer for each other.
     let fresh = check_fresh(&project, &claims[..1], Some(&cache)).unwrap();
