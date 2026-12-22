@@ -110,12 +110,7 @@ pub(super) fn matrix_product<const C: usize>(
     if size > 1 << 16 {
         return Ok(None);
     }
-    let forward = |p: &[u64]| -> Result<Vec<u64>, Interrupt> {
-        let mut values = vec![0; size];
-        values[..p.len()].copy_from_slice(p);
-        transform_reversed::<GCD_TRANSFORM_PRIME, false>(&mut values, run)?;
-        Ok(values)
-    };
+    let forward = |p: &[u64]| native_forward(p, size, run);
     let rows = [
         [forward(left[0][0])?, forward(left[0][1])?],
         [forward(left[1][0])?, forward(left[1][1])?],
@@ -126,18 +121,15 @@ pub(super) fn matrix_product<const C: usize>(
         let x = forward(column[0])?;
         let y = forward(column[1])?;
         for (j, [a, b]) in rows.iter().enumerate() {
-            let values = &mut result[i][j];
-            values.extend(
-                a.iter()
-                    .zip(b)
-                    .zip(x.iter().zip(&y))
-                    .map(|((&a, &b), (&x, &y))| (a * x + b * y) % GCD_TRANSFORM_PRIME),
-            );
-            transform_reversed::<GCD_TRANSFORM_PRIME, true>(values, run)?;
+            let mut values: Vec<_> = a
+                .iter()
+                .zip(b)
+                .zip(x.iter().zip(&y))
+                .map(|((&a, &b), (&x, &y))| center(native_mul(a, x) + native_mul(b, y)))
+                .collect();
+            transform_reversed::<true>(&mut values, run)?;
             values.truncate(lengths[i][j]);
-            for value in values {
-                *value = (*value * norm) % GCD_TRANSFORM_PRIME;
-            }
+            result[i][j] = native_normalize(&values, norm as i32);
         }
     }
     Ok(Some(result))
@@ -183,22 +175,23 @@ fn convolve<const M: u64>(
         }
         out
     };
-    let (mut a, mut b) = (read(a), read(b));
     if M == GCD_TRANSFORM_PRIME {
-        transform_reversed::<M, false>(&mut a, run)?;
-        transform_reversed::<M, false>(&mut b, run)?;
-    } else {
-        transform::<M>(&mut a, false, run)?;
-        transform::<M>(&mut b, false, run)?;
+        let mut a = native_forward(a, size, run)?;
+        let b = native_forward(b, size, run)?;
+        for (a, b) in a.iter_mut().zip(b) {
+            *a = native_mul(*a, b);
+        }
+        transform_reversed::<true>(&mut a, run)?;
+        let norm = pow::<M>(size as u64, M - 2);
+        return Ok(native_normalize(&a, norm as i32));
     }
+    let (mut a, mut b) = (read(a), read(b));
+    transform::<M>(&mut a, false, run)?;
+    transform::<M>(&mut b, false, run)?;
     for (x, y) in a.iter_mut().zip(b) {
         *x = (*x * y) % M;
     }
-    if M == GCD_TRANSFORM_PRIME {
-        transform_reversed::<M, true>(&mut a, run)?;
-    } else {
-        transform::<M>(&mut a, true, run)?;
-    }
+    transform::<M>(&mut a, true, run)?;
     let norm = pow::<M>(size as u64, M - 2);
     for x in &mut a {
         *x = (*x * norm) % M;
@@ -206,14 +199,50 @@ fn convolve<const M: u64>(
     Ok(a)
 }
 
+// Balanced representatives in [-32768, 32768] keep their products in
+// signed 32 bits, so the transform can operate on four lanes at a time.
+const _: () = assert!(GCD_TRANSFORM_PRIME == (1 << 16) + 1);
+const NATIVE: i32 = GCD_TRANSFORM_PRIME as i32;
+
+#[inline]
+fn center(x: i32) -> i32 {
+    x - (i32::from(x > 32_768) - i32::from(x < -32_768)) * NATIVE
+}
+
+#[inline]
+fn native_mul(x: i32, y: i32) -> i32 {
+    let xy = x * y;
+    // 2^16 = -1 in this field. For balanced inputs the folded
+    // result lies between -2^14 and 2^16 + 2^14 - 1.
+    let folded = (xy & 0xffff) - (xy >> 16);
+    folded - i32::from(folded > 32_768) * NATIVE
+}
+
+fn native_forward(p: &[u64], size: usize, run: &Run) -> Result<Vec<i32>, Interrupt> {
+    let mut values = vec![0; size];
+    for (out, &c) in values.iter_mut().zip(p) {
+        debug_assert!(c < GCD_TRANSFORM_PRIME);
+        *out = center(c as i32);
+    }
+    transform_reversed::<false>(&mut values, run)?;
+    Ok(values)
+}
+
+fn native_normalize(values: &[i32], norm: i32) -> Vec<u64> {
+    let norm = center(norm);
+    values
+        .iter()
+        .map(|&v| {
+            let v = native_mul(v, norm);
+            (v + i32::from(v < 0) * NATIVE) as u64
+        })
+        .collect()
+}
+
 /// Forward decimation in frequency gives bit-reversed outputs; inverse
 /// decimation in time consumes them in that same order. Pointwise
 /// multiplication needs no bit permutation between the transforms.
-fn transform_reversed<const M: u64, const INVERSE: bool>(
-    values: &mut [u64],
-    run: &Run,
-) -> Result<(), Interrupt> {
-    debug_assert_eq!(M, GCD_TRANSFORM_PRIME);
+fn transform_reversed<const INVERSE: bool>(values: &mut [i32], run: &Run) -> Result<(), Interrupt> {
     let stages = values.len().trailing_zeros();
     for stage in 0..stages {
         run.check()?;
@@ -224,12 +253,10 @@ fn transform_reversed<const M: u64, const INVERSE: bool>(
             let (left, right) = block.split_at_mut(width / 2);
             for ((x, y), &w) in left.iter_mut().zip(right).zip(roots) {
                 let u = *x;
-                let v = if INVERSE { *y * w % M } else { *y };
-                let plus = u + v;
-                let minus = u + M - v;
-                *x = plus.min(plus.wrapping_sub(M));
-                let minus = minus.min(minus.wrapping_sub(M));
-                *y = if INVERSE { minus } else { minus * w % M };
+                let v = if INVERSE { native_mul(*y, w) } else { *y };
+                *x = center(u + v);
+                let minus = center(u - v);
+                *y = if INVERSE { minus } else { native_mul(minus, w) };
             }
         }
     }
@@ -238,17 +265,18 @@ fn transform_reversed<const M: u64, const INVERSE: bool>(
 
 /// The native transform field supports just sixteen stage widths. Build
 /// a stage on first use; all convolutions at that width use the same roots.
-fn native_roots<const INVERSE: bool>(log_width: u32) -> &'static [u64] {
-    type Stages = [OnceLock<Box<[u64]>>; 16];
+fn native_roots<const INVERSE: bool>(log_width: u32) -> &'static [i32] {
+    type Stages = [OnceLock<Box<[i32]>>; 16];
     static ROOTS: [Stages; 2] = [const { [const { OnceLock::new() }; 16] }; 2];
     ROOTS[usize::from(INVERSE)][log_width as usize - 1].get_or_init(|| {
         const M: u64 = GCD_TRANSFORM_PRIME;
         let width = 1 << log_width;
         let stride = (M - 1) / width;
-        let root = pow::<M>(GENERATOR, if INVERSE { M - 1 - stride } else { stride });
+        let root =
+            center(pow::<M>(GENERATOR, if INVERSE { M - 1 - stride } else { stride }) as i32);
         let mut values = vec![1; width as usize / 2];
         for i in 1..values.len() {
-            values[i] = (values[i - 1] * root) % M;
+            values[i] = native_mul(values[i - 1], root);
         }
         values.into_boxed_slice()
     })
