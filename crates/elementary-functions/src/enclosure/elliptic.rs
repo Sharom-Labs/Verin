@@ -8,9 +8,11 @@ use super::{
     balls::{exact, scale},
     complex::{self, Complex},
     constants::pi_ball,
-    gamma::{add, real, scaled, widened},
+    gamma::{add, negate, power, real, scaled, widened},
     integrals::{integer, norm, product},
-    intervals::{is_exactly, is_real, lower, magnitude, quotient_up, root, upper},
+    intervals::{
+        is_exactly, is_real, lower, magnitude, negative, positive, quotient_up, root, upper,
+    },
 };
 
 #[derive(Clone, Copy)]
@@ -74,6 +76,28 @@ pub(super) fn enclose(
         ));
     }
     let w = bits + 36;
+    if phi.is_none()
+        && let Some(n) = characteristic
+        && is_real(m)
+        && is_exactly(&m.real, 0)
+    {
+        // With m=0, substituting tan(θ) gives π/(2√(1−n)) on the
+        // principal characteristic slit, by continuation from n<1.
+        let d = add(&real(1), &negate(n), w)?;
+        let half_pi = scale(&pi_ball(w, run)?, -1)?;
+        if is_real(&d) && positive(&d.real)? {
+            return Ok(Complex::real(half_pi.divide(
+                &root(&d.real, w, run)?,
+                w,
+                run,
+            )?));
+        }
+        if positive(&d.real)? || positive(&d.imaginary)? || negative(&d.imaginary)? {
+            let exponent = Complex::real(scale(&exact(Dyadic::ONE), -1)?.negate());
+            return scaled(&power(&d, &exponent, w, run)?, &half_pi, w, run);
+        }
+        return Err(ArithmeticError::NotDetermined.into());
+    }
     if phi.is_none() && characteristic.is_none() && is_real(m) && upper(&m.real)? <= integer(-1) {
         // Reverse θ on [0, π/2] to turn sin² into cos². Factoring
         // 1 - m from the radicand sends m to m/(m - 1) in (0, 1).

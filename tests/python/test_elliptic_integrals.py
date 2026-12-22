@@ -60,6 +60,16 @@ def test_third_kind_at_zero_parameter_uses_the_characteristic():
     assert namespace["result"] == value
 
 
+def test_complete_third_kind_uses_the_principal_complex_root_at_zero_parameter():
+    from verin import I
+
+    # 1 − n = (2 + i)^2, so the principal formula gives π(2 − i)/10.
+    value = special.elliptic_integral_third_kind(characteristic=-2-4*I, parameter=0)
+    rect = value.numeric(bits=24).enclosure
+    assert exact("0.62831853071795864769252867665590").element_of(rect.real).always()
+    assert exact("-0.31415926535897932384626433832795").element_of(rect.imaginary).always()
+
+
 def test_incomplete_third_kind_preserves_both_denominators_in_the_amplitude_derivative():
     phi = Symbol("phi")
     expr = special.elliptic_integral_third_kind(phi, characteristic=exact("0.5"), modulus=exact("0.5"))
