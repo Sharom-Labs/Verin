@@ -142,16 +142,18 @@ pub(crate) const NOTATIONS: StaticNotations = StaticNotations::new(&VECTOR_PROJE
 
 fn axis_vector(ctx: &Ctx<'_>, args: &[Value], row: bool) -> Result<Value, Error> {
     let axis = if row { "row" } else { "column" };
+    let index = size(args, 1, "index")?;
     let matrix = expression(axis, args, 0)?;
     let (value, guards) = split_guards(ctx, ctx.force(matrix)?)?;
     let (_, value) = crate::matrix::strict::explicit(ctx, value)?;
     let (rows, columns) = explicit_rows(ctx, axis, value)?;
-    let index = size(args, 1, "index")?;
     let length = if row { rows.len() } else { columns };
     if index >= length {
         return Err(invalid(
             "index",
-            format!("{axis} {index} is outside this axis of length {length}; indices count from 0"),
+            format!(
+                "{axis} index {index} is outside this axis of length {length}; indices count from 0"
+            ),
         ));
     }
     let vector = if row {

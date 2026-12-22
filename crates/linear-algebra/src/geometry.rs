@@ -133,12 +133,37 @@ pub(crate) fn vector(ctx: &Ctx<'_>, components: &[Expr]) -> Result<Expr, Error> 
     make(ctx, VECTOR, components)
 }
 
-/// View a vector as a column for the internal matrix algorithms.
-pub(crate) fn vector_column(ctx: &Ctx<'_>, value: Expr) -> Result<Option<Expr>, Error> {
+pub(crate) fn explicit_vector<'w>(ctx: &Ctx<'w>, value: Expr) -> Result<Option<&'w [Expr]>, Error> {
+    Ok(match ctx.view(value)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if Some(function) == ctx.registry().function(VECTOR) => Some(arguments),
+        _ => None,
+    })
+}
+
+type Components<'w> = (Cow<'w, [Expr]>, Vec<Expr>);
+
+/// Read a Vector's components, excluding points and covectors.
+pub(crate) fn vector_entries<'w>(
+    ctx: &Ctx<'w>,
+    value: Expr,
+) -> Result<Option<Components<'w>>, Error> {
+    if let Some(entries) = explicit_vector(ctx, value)? {
+        return Ok(Some((Cow::Borrowed(entries), Vec::new())));
+    }
     if geometry_kind(ctx, value)? != Some(VECTOR) {
         return Ok(None);
     }
-    let (components, guards) = entries(ctx, value, VECTOR)?;
+    entries(ctx, value, VECTOR).map(Some)
+}
+
+/// Materialize a vector as a column for an internal operation on expressions.
+pub(crate) fn vector_column(ctx: &Ctx<'_>, value: Expr) -> Result<Option<Expr>, Error> {
+    let Some((components, guards)) = vector_entries(ctx, value)? else {
+        return Ok(None);
+    };
     let column = crate::matrix::build(ctx, components.len(), 1, &components)?;
     Ok(Some(ctx.guarded(column, &guards)?))
 }
@@ -273,11 +298,7 @@ fn component_facts(ctx: &Ctx<'_>, _: FunctionId, args: &[Expr]) -> Facts {
     f
 }
 
-fn entries<'w>(
-    ctx: &Ctx<'w>,
-    value: Expr,
-    name: &str,
-) -> Result<(Cow<'w, [Expr]>, Vec<Expr>), Error> {
+fn entries<'w>(ctx: &Ctx<'w>, value: Expr, name: &str) -> Result<Components<'w>, Error> {
     let (value, guards) = split_guards(ctx, ctx.force(value)?)?;
     let n = dimension(ctx, value, name)?;
     if let Some(entries) = explicit_entries(ctx, value)? {

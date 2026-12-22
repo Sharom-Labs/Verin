@@ -5,7 +5,7 @@ use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, Value};
 use super::parameter_cases::{construct, defer, join};
 use super::reduction::{Reduced, reduce};
 use super::{expression, invalid, matrix_argument, rational_matrix};
-use crate::matrix::{Dense, build, read_dense, split_guards, with_guards};
+use crate::matrix::{Dense, read_dense, split_guards, with_guards};
 use crate::symbolic::reduction_cases::{conjunction, reduce_cases};
 
 pub(super) const ROW: &str = "row_subspace";
@@ -54,7 +54,7 @@ impl Space {
                 (0..reduced.pivots().len())
                     .map(|i| {
                         let n = form.columns;
-                        build(ctx, 1, n, &form.entries[i * n..(i + 1) * n])
+                        crate::geometry::vector(ctx, &form.entries[i * n..(i + 1) * n])
                     })
                     .collect()
             }
@@ -63,7 +63,7 @@ impl Space {
                 .iter()
                 .map(|&j| {
                     let column: Vec<_> = (0..original.rows).map(|i| original.entry(i, j)).collect();
-                    build(ctx, original.rows, 1, &column)
+                    crate::geometry::vector(ctx, &column)
                 })
                 .collect(),
         }
@@ -96,7 +96,7 @@ impl Space {
             (0..form.pivots.len())
                 .map(|i| {
                     let n = dense.columns;
-                    build(ctx, 1, n, &form.entries[i * n..(i + 1) * n])
+                    crate::geometry::vector(ctx, &form.entries[i * n..(i + 1) * n])
                 })
                 .collect::<Result<Vec<_>, _>>()?
         } else {
@@ -163,6 +163,7 @@ pub(super) fn contains(
     source: &Dense,
     vector: &Dense,
     rows: bool,
+    domain: Option<Expr>,
     guards: &[Expr],
 ) -> Result<Expr, Error> {
     let dimension = if rows { source.columns } else { source.rows };
@@ -176,7 +177,32 @@ pub(super) fn contains(
     }
     let mut columns = Vec::with_capacity(basis.len());
     for &item in basis {
-        columns.push(read_dense(ctx, "contains", item)?.entries);
+        if let Some((entries, _)) = crate::geometry::vector_entries(ctx, item)? {
+            if entries.len() != dimension || domain.is_some() {
+                return Err(invalid(
+                    "space",
+                    "the basis does not match the ambient space",
+                ));
+            }
+            columns.push(entries.into_owned());
+            continue;
+        }
+        let (stored_domain, body) = crate::matrix::strict::explicit(ctx, item)?;
+        if stored_domain != domain {
+            return Err(invalid(
+                "space",
+                "the basis and source use different entry domains",
+            ));
+        }
+        let stored = read_dense(ctx, "contains", body)?;
+        let expected = if rows { (1, dimension) } else { (dimension, 1) };
+        if (stored.rows, stored.columns) != expected {
+            return Err(invalid(
+                "space",
+                "the basis does not match the ambient dimension",
+            ));
+        }
+        columns.push(stored.entries);
     }
     let augmented = Dense {
         rows: dimension,
@@ -190,26 +216,16 @@ pub(super) fn contains(
             })
             .collect(),
     };
-    let matrix = build(ctx, augmented.rows, augmented.columns, &augmented.entries)?;
-    let condition = if let Some(Value::Integer(rank)) =
-        crate::matrix::strict::dispatch(ctx, "rank", &[Value::Expr(matrix)])?
-    {
-        ctx.construct_builtin(
-            if rank.to_u64() == Some(basis.len() as u64) {
-                F::True
-            } else {
-                F::False
-            },
-            &[],
-        )?
-    } else {
-        let cases = reduce_cases(ctx, &augmented, guards, usize::MAX)?;
-        let compatible = cases
-            .iter()
-            .filter(|case| !case.pivots.contains(&basis.len()))
-            .map(|case| conjunction(ctx, &case.guards))
-            .collect::<Result<Vec<_>, _>>()?;
-        ctx.construct_builtin(F::Or, &compatible)?
-    };
+    if let Some(domain) = domain {
+        let condition = crate::matrix::strict::span_condition(ctx, domain, augmented)?;
+        return with_guards(ctx, condition, guards);
+    }
+    let cases = reduce_cases(ctx, &augmented, guards, usize::MAX)?;
+    let compatible = cases
+        .iter()
+        .filter(|case| !case.pivots.contains(&basis.len()))
+        .map(|case| conjunction(ctx, &case.guards))
+        .collect::<Result<Vec<_>, _>>()?;
+    let condition = ctx.construct_builtin(F::Or, &compatible)?;
     with_guards(ctx, condition, guards)
 }

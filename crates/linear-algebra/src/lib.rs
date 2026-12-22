@@ -191,6 +191,9 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         operations::pending::facts,
     )?;
     builder.operation("row_reduce", reduction::row_reduce_operation)?;
+    // Existing declared cache and checker policies require registry-local entries.
+    builder.operation("row_space", operations::spaces::row_space)?;
+    builder.operation("column_space", operations::spaces::column_space)?;
     builder.operation(
         "pivot_columns",
         strict!("pivot_columns", reduction::pivot_columns_operation),

@@ -14,10 +14,9 @@ const EIGENSPACE_CASES: &str = "eigenspace_cases";
 const ROW_CASES: &str = "row_reduction_cases";
 const ROW: &str = "row_reduction";
 
-static ROWS: [N; 41] = [
+static ROWS: [N; 39] = [
     N::head("cholesky_decomposition_cases", 1),
     N::head("cholesky_decomposition_deferred", 1),
-    N::operation("column_space", super::spaces::column_space, 1),
     N::head(super::spaces::COLUMN, 2),
     N::head("eigen_decomposition_cases", 1),
     N::head("eigen_decomposition_deferred", 1),
@@ -46,7 +45,6 @@ static ROWS: [N; 41] = [
     N::operation("row_reduction.matrix", reduced_matrix, 1),
     N::operation("row_reduction.pivot_columns", reduced_pivots, 1),
     N::head(ROW_CASES, 1),
-    N::operation("row_space", super::spaces::row_space, 1),
     N::head(super::spaces::ROW, 2),
     N::head("schur_decomposition_cases", 1),
     N::head("schur_decomposition_deferred", 1),
@@ -437,7 +435,7 @@ pub(crate) fn single(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Vec<Expr>), Error>
 }
 
 /// The basis, source matrix, kind and guards for non-spectral subspaces.
-pub(crate) fn subspace_fields(
+pub(super) fn subspace_fields(
     ctx: &Ctx<'_>,
     e: Expr,
 ) -> Result<Option<super::spaces::Fields>, Error> {

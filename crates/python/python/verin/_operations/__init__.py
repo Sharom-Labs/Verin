@@ -100,6 +100,10 @@ MATHSEQUENCE_METHODS = (
     *linear_algebra.MATHSEQUENCE_METHODS,
 )
 
+SUBSPACE_METHODS = (
+    *linear_algebra.SUBSPACE_METHODS,
+)
+
 EIGENSPACE_METHODS = (
     *linear_algebra.EIGENSPACE_METHODS,
 )

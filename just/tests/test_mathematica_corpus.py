@@ -89,6 +89,7 @@ class CorpusTests(unittest.TestCase):
         null_space = translate(candidate('NullSpace[{{1}}]'))
         self.assertTrue(null_space['list_result'])
         self.assertEqual(engine_answer('[]'), ('{}', []))
+        self.assertEqual(engine_answer('[Vector(2, -1)]'), ('{System`List[2,(-1)]}', []))
 
     def test_nsolve_uses_closed_exact_equations_and_respects_the_requested_domain(self):
         request = translate(candidate('NSolve[{x^2==2, y==x}, {y,x}, Reals]'))

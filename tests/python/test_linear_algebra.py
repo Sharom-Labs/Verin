@@ -4,7 +4,10 @@ guards in results. The mathematics is tested in Rust
 
 import pytest
 
-from verin import Expression, Integer, Matrix, ShapeMismatch, SingularMatrix, SingularMatrixError, Symbol, Unknown
+from verin import (
+    Expression, Integer, InvalidArgument, Matrix, ShapeMismatch, SingularMatrix,
+    SingularMatrixError, Subspace, Symbol, Unknown, Vector,
+)
 
 
 def test_matrices_have_their_own_class():
@@ -24,6 +27,7 @@ def test_inverse_round_trip():
     inverse = m.inverse()
     assert str(inverse) == "matrix((-2, 1), (3/2, -1/2))"
     assert m * inverse == Matrix.identity(2)
+    assert inverse * Vector(5, 11) == Vector(1, 2)
 
 
 def test_symbolic_inverse_carries_the_determinant_guard():
@@ -62,17 +66,18 @@ def test_operators():
 def test_rank_null_space_and_row_reduce():
     m = Matrix([[1, 2, 3], [2, 4, 6]])
     assert m.rank() == Integer(1)
-    assert [str(v) for v in m.null_space()] == [
-        "matrix((-2,), (1,), (0,))",
-        "matrix((-3,), (0,), (1,))",
-    ]
+    space = m.null_space()
+    assert len(space.basis) == 2
+    for v in space.basis:
+        assert isinstance(v, Vector)
+        assert m * v == Vector(0, 0)
     assert str(m.row_reduce().matrix) == "matrix((1, 2, 3), (0, 0, 0))"
     assert m.pivot_columns() == [0]
 
 
 
 def test_matrix_parameter_cases_specialize_rank_null_space_and_rank_decomposition():
-    from verin import RankDecomposition, RowReduction, Subspace
+    from verin import RankDecomposition, RowReduction
 
     x = Symbol("matrix_parameter_x")
     a = Matrix([[x, 0]])
@@ -100,7 +105,53 @@ def test_matrix_parameter_cases_specialize_rank_null_space_and_rank_decompositio
     assert len(space.when(zero).basis) == 2
     assert reduction.when(zero).pivot_columns == []
     assert factors.when(zero).C.shape()[1].substitute({x: 0}) == Integer(0)
-    assert space.generic.contains(Matrix([[0], [1]])).always() is True
+    assert space.generic.contains(Vector(0, 1)).always() is True
+
+
+def test_matrix_axes_return_ordered_vectors():
+    a = Matrix([[1, 2, 3], [4, 5, 6]])
+    assert a.row(1) == Vector(4, 5, 6)
+    assert a.column(2) == Vector(3, 6)
+    assert Matrix.zeros(2, 0).row(1) == Vector()
+    assert Matrix.zeros(0, 2).column(1) == Vector()
+    for project, index in ((a.row, 2), (a.column, 3), (a.row, -1)):
+        with pytest.raises(InvalidArgument, match="index"):
+            project(index)
+
+
+@pytest.mark.parametrize(
+    ("axis", "generator", "outside"),
+    [("row_space", (1, 2, 3), (0, 1, 0)), ("column_space", (1, 2), (0, 1))],
+)
+def test_row_and_column_spans_have_their_own_ambient_dimensions(axis, generator, outside):
+    a = Matrix([[1, 2, 3], [2, 4, 6]])
+    space = getattr(a, axis)()
+    assert isinstance(space, Subspace)
+    assert len(space.cases) == 1
+    assert space.dimension == Integer(1)
+    (v,) = space.basis
+    assert isinstance(v, Vector)
+    assert v.dimension == Integer(len(generator))
+    assert space.contains(2 * Vector(*generator)).always() is True
+    assert space.contains(Vector(*outside)).always() is False
+    with pytest.raises(InvalidArgument, match="ambient dimension"):
+        space.contains(Vector(1))
+
+
+@pytest.mark.parametrize(("axis", "unit"), [("row_space", (1, 0, 0)), ("column_space", (0, 1))])
+def test_spans_keep_rank_dropping_cases(axis, unit):
+    x = Symbol("span_parameter_x")
+    a = Matrix([[0, x, 0], [x, 0, 0]])
+    space = getattr(a, axis)()
+    assert len(space.cases) == 2
+    with pytest.raises(ShapeMismatch, match="cases"):
+        _ = space.basis
+    assert space.generic.contains(Vector(*unit)).substitute({x: 2}).always() is True
+    zero = space.when(x.equal_to(0))
+    assert zero.dimension.substitute({x: 0}) == Integer(0)
+    assert zero.basis == []
+    assert zero.contains(Vector(*unit)).substitute({x: 0}).always() is False
+
 
 @pytest.mark.parametrize("pivoting", ["partial", "full", "rook"])
 def test_symbolic_lu_reconstructs_at_a_zero_or_nonzero_pivot(pivoting):
@@ -304,6 +355,18 @@ def test_strict_inverse_preflight_reduces_the_determinant_in_the_field():
     assert Matrix([[2]], entry_domain=field).inverse().evaluate() == Matrix([[3]], entry_domain=field)
 
 
+def test_matrix_subspace_membership_uses_the_entry_ring():
+    from verin import FiniteField
+
+    a = Matrix([[1, 2], [2, 4]], entry_domain=FiniteField(5))
+    for space in (a.row_space(), a.column_space()):
+        assert space.contains(Vector(3, 1)).always() is True
+        assert space.contains(Vector(1, 0)).always() is False
+    kernel = a.null_space()
+    assert kernel.contains(Vector(3, 1)).always() is True
+    assert a * Vector(3, 1) == Vector(0, 0)
+
+
 def test_rectangular_lazy_echelon_keeps_shape_and_entry_ring():
     from verin import FiniteField, Integer
 
@@ -448,6 +511,7 @@ def test_diagonalization_and_jordan_for_exact_rational_matrices():
     assert space.eigenvalue == Integer(2)
     assert space.algebraic_multiplicity == Integer(2)
     assert space.dimension == Integer(1)
+    assert isinstance(space.basis[0], Vector)
     assert a * space.basis[0] == 2 * space.basis[0]
     assert space.contains(space.basis[0]).always() is True
     assert space.contains(Matrix([[0], [1]])).always() is False

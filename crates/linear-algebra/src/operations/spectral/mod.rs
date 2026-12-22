@@ -301,7 +301,7 @@ pub(crate) fn eigenvectors(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error
                             .iter()
                             .map(|e| evaluate(ctx, e, lambda))
                             .collect::<Result<Vec<_>, _>>()?;
-                        matrix::build(ctx, entries.len(), 1, &entries)
+                        crate::geometry::vector(ctx, &entries)
                     })
                     .collect::<Result<_, Error>>()?;
                 results.push(eigenspace(
@@ -472,14 +472,22 @@ static ROWS: [N; 20] = [
     N::operation(
         "basis",
         |ctx, args| {
-            let (vectors, _, _, guards, _) = space_fields(ctx, receiver(args)?)?;
+            let SpaceFields {
+                basis: vectors,
+                guards,
+                ..
+            } = space_fields(ctx, receiver(args)?)?;
             let basis = tuple(ctx, vectors)?
                 .iter()
                 .map(|&e| {
                     let (value, mut conditions) = split_guards(ctx, e)?;
-                    let (_, body) = matrix::strict::explicit(ctx, value)?;
-                    let entries = matrix::read_dense(ctx, "basis", body)?.entries;
-                    let vector = crate::geometry::vector(ctx, &entries)?;
+                    let vector = if crate::geometry::explicit_vector(ctx, value)?.is_some() {
+                        value
+                    } else {
+                        let (_, body) = matrix::strict::explicit(ctx, value)?;
+                        let entries = matrix::read_dense(ctx, "basis", body)?.entries;
+                        crate::geometry::vector(ctx, &entries)?
+                    };
                     conditions.extend_from_slice(&guards);
                     with_guards(ctx, vector, &conditions).map(Value::Expr)
                 })
@@ -497,7 +505,11 @@ static ROWS: [N; 20] = [
     N::operation(
         "dimension",
         |ctx, args| {
-            let (vectors, _, _, guards, _) = space_fields(ctx, receiver(args)?)?;
+            let SpaceFields {
+                basis: vectors,
+                guards,
+                ..
+            } = space_fields(ctx, receiver(args)?)?;
             let dimension = ctx.integer(Integer::from_u64(tuple(ctx, vectors)?.len() as u64))?;
             Ok(Value::Expr(with_guards(ctx, dimension, &guards)?))
         },
@@ -674,25 +686,42 @@ fn extreme(ctx: &Ctx<'_>, args: &[Value], descending: bool) -> Result<Value, Err
     })
 }
 
-fn space_fields(
-    ctx: &Ctx<'_>,
-    e: Expr,
-) -> Result<(Expr, Expr, Option<Expr>, Vec<Expr>, Option<&'static str>), Error> {
+struct SpaceFields {
+    basis: Expr,
+    source: Expr,
+    eigenvalue: Option<Expr>,
+    guards: Vec<Expr>,
+    head: Option<&'static str>,
+}
+
+fn space_fields(ctx: &Ctx<'_>, e: Expr) -> Result<SpaceFields, Error> {
     if let Some(fields) = super::parameter_cases::subspace_fields(ctx, e)? {
-        return Ok((
-            fields.basis,
-            fields.source,
-            None,
-            fields.guards,
-            Some(fields.head),
-        ));
+        return Ok(SpaceFields {
+            basis: fields.basis,
+            source: fields.source,
+            eigenvalue: None,
+            guards: fields.guards,
+            head: Some(fields.head),
+        });
     }
     let (parts, guards) = fields(ctx, e, "eigenspace")?;
-    Ok((parts[2], parts[3], Some(parts[0]), guards, None))
+    Ok(SpaceFields {
+        basis: parts[2],
+        source: parts[3],
+        eigenvalue: Some(parts[0]),
+        guards,
+        head: None,
+    })
 }
 
 fn contains_vector(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
-    let (basis, source, eigenvalue, guards, head) = space_fields(ctx, receiver(args)?)?;
+    let SpaceFields {
+        basis,
+        source,
+        eigenvalue,
+        guards,
+        head,
+    } = space_fields(ctx, receiver(args)?)?;
     let Some(Value::Expr(vector)) = args.get(1) else {
         return Err(invalid("vector", "expected a column vector"));
     };
@@ -703,7 +732,8 @@ fn contains_vector(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let dense = matrix::read_dense(ctx, "contains", column)?;
     let (source, source_guards) = split_guards(ctx, ctx.force(source)?)?;
     vector_guards.extend(source_guards);
-    let matrix = matrix::read_dense(ctx, "contains", source)?;
+    let (domain, body) = matrix::strict::explicit(ctx, source)?;
+    let matrix = matrix::read_dense(ctx, "contains", body)?;
     if let Some(head @ (super::spaces::ROW | super::spaces::COLUMN)) = head {
         vector_guards.extend(guards);
         return super::spaces::contains(
@@ -712,6 +742,7 @@ fn contains_vector(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
             &matrix,
             &dense,
             head == super::spaces::ROW,
+            domain,
             &vector_guards,
         )
         .map(Value::Expr);
@@ -722,12 +753,25 @@ fn contains_vector(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
             "expected a column vector with the subspace's ambient dimension",
         ));
     }
+    let column = if let Some(domain) = domain {
+        let Value::Expr(column) = matrix::strict::matrix(ctx, dense, domain, &[])? else {
+            return Err(internal(
+                "ring column construction did not return an expression",
+            ));
+        };
+        column
+    } else {
+        column
+    };
     let multiply = operation(ctx, "matrix_multiply")?;
     let Value::Expr(left) = ctx.call(multiply, &[Value::Expr(source), Value::Expr(column)])? else {
         return Err(internal(
             "matrix-vector product did not return an expression",
         ));
     };
+    let (left, product_guards) = split_guards(ctx, left)?;
+    vector_guards.extend(product_guards);
+    let (_, left) = matrix::strict::explicit(ctx, left)?;
     let left = matrix::read_dense(ctx, "contains", left)?;
     let right = if let Some(lambda) = eigenvalue {
         let Value::Expr(right) = ctx.call(multiply, &[Value::Expr(lambda), Value::Expr(column)])?

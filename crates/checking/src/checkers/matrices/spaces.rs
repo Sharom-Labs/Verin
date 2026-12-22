@@ -4,14 +4,14 @@
 //! | Operation | At each point |
 //! |---|---|
 //! | `echelon_form` | the result is in row echelon form and has the input's reduced row echelon form |
-//! | `row_space` | the vectors are `1 × n`, and stacked they have the input's reduced form (zero rows dropped) |
+//! | `row_space` | the vectors have length `n`, and stacked they have the input's reduced form (zero rows dropped) |
 //! | `column_space` | the vectors are the input's columns at its pivot columns there |
 
 use verin_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, Truth, Value};
 
 use super::super::sampling::{Verdict, check_at_points};
 use super::arithmetic::{PointMatrix, row_reduce};
-use super::{holds, input_at, output_at};
+use super::{basis_vector_at, holds, input_at, output_at};
 
 macro_rules! take {
     ($value:expr) => {
@@ -140,7 +140,7 @@ fn check_basis_under(
         let a = take!(input_at(evaluator, matrix));
         let mut found = Vec::with_capacity(vectors.len());
         for &vector in vectors {
-            let v = take!(output_at(evaluator, vector));
+            let v = take!(basis_vector_at(evaluator, vector, rows));
             let shape = if rows { (1, a.columns) } else { (a.rows, 1) };
             if (v.rows, v.columns) != shape {
                 return Ok(Verdict::Fails);

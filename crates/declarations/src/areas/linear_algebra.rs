@@ -648,10 +648,10 @@ pub const OPERATIONS: &[Operation] = &[
     operation_spectrum(
         "contains",
         &[
-            SPACE,
+            SUBSPACE,
             Parameter::required(
                 "vector",
-                Type::Expression,
+                Type::Vector,
                 "A Vector with the ambient dimension (a legacy column matrix also works).",
             ),
         ],
@@ -700,13 +700,13 @@ pub const OPERATIONS: &[Operation] = &[
     ),
     spectral_property(
         "basis",
-        SPACE,
+        SUBSPACE,
         Type::List(&Type::Vector),
         "Returns the exact basis vectors.",
     ),
     spectral_property(
         "dimension",
-        SPACE,
+        SUBSPACE,
         Type::Expression,
         "Returns the dimension of the subspace (the geometric multiplicity for an eigenvalue).",
     ),
@@ -791,6 +791,7 @@ const CASE_RESULT: Parameter =
     Parameter::required("answer", Type::Expression, "A structured matrix answer.");
 const SEQUENCE: Parameter =
     Parameter::required("sequence", Type::MathSequence, "The mathematical sequence.");
+const SUBSPACE: Parameter = Parameter::required("space", Type::Subspace, "The subspace.");
 const SPACE: Parameter = Parameter::required("space", Type::Eigenspace, "The eigenspace.");
 const EIGEN: Parameter = Parameter::required(
     "decomposition",
@@ -895,6 +896,7 @@ const fn spectral_property(
     documentation: &'static str,
 ) -> Operation {
     let parameters = match parameter.kind {
+        Type::Subspace => &[SUBSPACE],
         Type::Eigenspace => &[SPACE] as &'static [Parameter],
         Type::EigenDecomposition => &[EIGEN],
         _ => panic!("invalid spectral property receiver"),
@@ -918,15 +920,17 @@ const fn spectral_protocol(
     }
 }
 
+const AXIS_PARAMETERS: &[Parameter] = &[
+    MATRIX,
+    Parameter::required("index", Type::Integer, "The index, counted from 0."),
+];
+
 const fn axis(name: &'static str, documentation: &'static str) -> Operation {
     Operation {
         name,
         area: Area::LinearAlgebra,
         style: CallStyle::Method,
-        parameters: &[
-            MATRIX,
-            Parameter::required("index", Type::Integer, "The index, counted from 0."),
-        ],
+        parameters: AXIS_PARAMETERS,
         result: Type::Vector,
         lazy: LazyForm::No,
         cacheable: false,

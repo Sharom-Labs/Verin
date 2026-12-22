@@ -13,10 +13,17 @@ fn reduced_row_echelon_form_pivots_rank_and_null_space() {
         let pivots = ctx.pivot_columns(a, PivotColumnsOptions::default())?;
         assert_eq!(pivots, [Integer::ZERO]);
         assert_eq!(rank(ctx, a)?, 1);
-        assert_eq!(
-            shown(ctx, &null_space(ctx, a)?),
-            ["matrix((-2,), (1,), (0,))", "matrix((-3,), (0,), (1,))"]
-        );
+        let zero = ctx.integer(Integer::ZERO)?;
+        let one = ctx.integer(Integer::ONE)?;
+        let first = ctx.vector(
+            &[ctx.integer(Integer::from_i64(-2))?, one, zero],
+            Default::default(),
+        )?;
+        let second = ctx.vector(
+            &[ctx.integer(Integer::from_i64(-3))?, zero, one],
+            Default::default(),
+        )?;
+        assert_eq!(null_space(ctx, a)?, [first, second]);
         Ok(())
     });
 }
@@ -130,11 +137,12 @@ fn check_alternating_kernel(rank_expected: usize, scale: i64) {
         let a = integers(ctx, &refs);
         let result = null_space(ctx, a)?;
         assert_eq!(result.len(), 1);
-        let zero_rows = vec![&[0][..]; n + 2];
-        assert_eq!(product(ctx, a, result[0])?, integers(ctx, &zero_rows));
+        let zero = ctx.integer(Integer::ZERO)?;
+        let zero_rows = ctx.vector(&vec![zero; n + 2], Default::default())?;
+        assert_eq!(product(ctx, a, result[0])?, zero_rows);
         assert_eq!(rank(ctx, a)?, n as i64);
-        let zero_columns = vec![&[0][..]; n + 1];
-        assert_ne!(result[0], integers(ctx, &zero_columns));
+        let zero_columns = ctx.vector(&vec![zero; n + 1], Default::default())?;
+        assert_ne!(result[0], zero_columns);
         Ok(())
     });
 }
@@ -172,16 +180,16 @@ fn rational_reduction_preserves_the_kernel_and_earliest_pivots() {
             assert_eq!(rank(ctx, a)?, 20);
             let basis = null_space(ctx, a)?;
             assert_eq!(basis.len(), 8);
-            let zero = integers(ctx, &[&[0][..]; 21]);
+            let scalar_zero = ctx.integer(Integer::ZERO)?;
+            let zero = ctx.vector(&[scalar_zero; 21], Default::default())?;
             for (i, vector) in basis.into_iter().enumerate() {
                 assert_eq!(product(ctx, a, vector)?, zero);
-                let mut expected: Vec<&[&str]> = vec![&["0"]; 28];
-                let first_coord = [first_coordinate];
+                let mut expected = vec![scalar_zero; 28];
                 if i == 0 {
-                    expected[0] = &first_coord;
+                    expected[0] = parse(ctx, first_coordinate);
                 }
-                expected[i + 1] = &["1"];
-                assert_eq!(vector, matrix(ctx, &expected));
+                expected[i + 1] = ctx.integer(Integer::ONE)?;
+                assert_eq!(vector, ctx.vector(&expected, Default::default())?);
             }
         }
         Ok(())

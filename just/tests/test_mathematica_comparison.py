@@ -141,6 +141,16 @@ class ComparisonTests(unittest.TestCase):
                 self.assertEqual(check_code(kind, "matrix((1,),)  (x > 0)"),
                                  'ok = False; detail = "expected a nonzero determinant condition";')
 
+    def test_span_checks_keep_single_vectors_in_a_basis_list(self):
+        for source, wolfram in (("Vector(1, 2)", "List[1,2]"),
+                                ("matrix((1,), (2,))", "List[{1},{2}]")):
+            for kind in ("null_space", "row_space", "column_space"):
+                with (self.subTest(kind=kind, source=source),
+                      patch("mathematica_workload_run.to_code", return_value=[source])):
+                    check = check_code(kind, source)
+                    self.assertIn(f'ToExpression["{{{wolfram}}}"]', check)
+                    self.assertIn("MatrixRank[cv]", check)
+
     def test_local_data_preserves_dependent_coordinates_and_exact_literals(self):
         source = "MutableDenseMatrix([[Add(Rational(-2, 3), Function('u5')(Symbol('t')))]])"
         self.assertEqual(encode(source, coordinates=True), "Identity[{{Plus[Rational[-2,3],x11]}}]")

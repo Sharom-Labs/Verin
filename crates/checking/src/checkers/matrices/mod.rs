@@ -219,6 +219,48 @@ fn output_at(
     })
 }
 
+/// Interpret a standard-frame vector in the orientation required by the
+/// checker. Older certificates can still carry an explicit matrix.
+fn basis_vector_at(
+    evaluator: &mut Evaluator<'_, '_>,
+    vector: Expr,
+    row: bool,
+) -> Result<Result<PointMatrix, Verdict>, Error> {
+    let ctx = evaluator.ctx;
+    let (body, guards): (Expr, &[Expr]) = match ctx.view(vector)? {
+        NodeView::Guarded { value, conditions } => (value, conditions),
+        _ => (vector, &[]),
+    };
+    if let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(body)?
+        && Some(function) == ctx.registry().function("Vector")
+    {
+        if evaluator.all(guards)? != Truth::True {
+            return Ok(Err(Verdict::Skip));
+        }
+        let mut entries = Vec::with_capacity(arguments.len());
+        for &entry in arguments {
+            match scalar_at(evaluator, entry)? {
+                Ok(value) => entries.push(value),
+                Err(verdict) => return Ok(Err(verdict)),
+            }
+        }
+        let (rows, columns) = if row {
+            (1, entries.len())
+        } else {
+            (entries.len(), 1)
+        };
+        return Ok(Ok(PointMatrix {
+            rows,
+            columns,
+            entries,
+        }));
+    }
+    output_at(evaluator, vector)
+}
+
 /// A scalar result at a point, where its guards hold.
 fn scalar_at(
     evaluator: &mut Evaluator<'_, '_>,
@@ -519,8 +561,15 @@ fn check_null_space(
     if function != BuiltinFunction::Tuple.id() {
         return Ok(EvidenceLevel::Unsupported);
     }
-    let vectors = arguments;
-    let matrix = *matrix;
+    check_kernel_basis(ctx, *matrix, arguments, guards)
+}
+
+fn check_kernel_basis(
+    ctx: &Ctx<'_>,
+    matrix: Expr,
+    vectors: &[Expr],
+    guards: &[Expr],
+) -> Result<EvidenceLevel, Error> {
     let mut roots = vec![matrix];
     roots.extend_from_slice(vectors);
     roots.extend_from_slice(guards);
@@ -533,7 +582,7 @@ fn check_null_space(
         let a = take!(input_at(evaluator, matrix));
         let mut columns = Vec::with_capacity(vectors.len());
         for &vector in vectors {
-            let v = take!(output_at(evaluator, vector));
+            let v = take!(basis_vector_at(evaluator, vector, false));
             if v.columns != 1 || v.rows != a.columns {
                 return Ok(Verdict::Fails);
             }
@@ -628,7 +677,7 @@ fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evidenc
             check_transform(ctx, *matrix, *reduced, *transform)
         }
         ("kernel_vectors", [matrix, vectors @ ..]) => {
-            check_null_space(ctx, &values(&[*matrix]), &Value::List(values(vectors)))
+            check_kernel_basis(ctx, *matrix, vectors, &[])
         }
         ("characteristic_polynomial", [matrix, variable, polynomial]) => {
             check_characteristic_polynomial(
