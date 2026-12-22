@@ -458,6 +458,12 @@ impl<'w> Printer<'_, 'w> {
                         None => self.named_call(descriptor, arguments),
                     };
                 }
+                ("symmetric_matrix", _) => {
+                    return match crate::structure::packed_matrix_rows(self.ctx, arguments)? {
+                        Some(rows) => self.matrix(&rows),
+                        None => self.named_call(descriptor, arguments),
+                    };
+                }
                 (op @ ("matrix_add" | "matrix_multiply"), [_, _]) => {
                     let (separator, binding) = if op == "matrix_add" {
                         (" + ", level::PRODUCT)
@@ -588,11 +594,11 @@ impl<'w> Printer<'_, 'w> {
     }
 
     /// `\begin{pmatrix} a & b \\ c & d \end{pmatrix}`.
-    fn matrix(&mut self, rows: &[&[Expr]]) -> Result<(), Error> {
+    fn matrix(&mut self, rows: &[impl AsRef<[Expr]>]) -> Result<(), Error> {
         self.out.push_str("\\begin{pmatrix}");
         for (index, row) in rows.iter().enumerate() {
             self.out.push_str(if index == 0 { " " } else { " \\\\ " });
-            self.joined(row, " & ", level::IMPLIES)?;
+            self.joined(row.as_ref(), " & ", level::IMPLIES)?;
         }
         self.out.push_str(" \\end{pmatrix}");
         Ok(())

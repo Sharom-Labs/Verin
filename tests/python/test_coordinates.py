@@ -68,21 +68,29 @@ def test_inferred_jacobian_and_hessian_exclude_parameters():
     cart = Coordinates.cartesian("jet_x", "jet_y")
     x, y = cart
     parameter = Symbol("jet_parameter")
-    assert (x**2 + parameter * x * y).hessian() == Matrix([[2, parameter], [parameter, 0]])
+    hessian = (x**2 + parameter * x * y).hessian()
+    assert hessian.shape() == [Integer(2), Integer(2)]
+    assert hessian.row(0) == Vector(2, parameter)
+    assert hessian.row(1) == Vector(parameter, 0)
     field = Vector(cart, (parameter * x + y, x**2))
     assert field.jacobian() == Matrix([[parameter, 1], [2 * x, 0]])
     with pytest.raises(InvalidArgument, match="variables"):
         (parameter**2).hessian()
 
 
-def test_polar_hessian_contains_change_of_basis_terms():
-    from verin import Matrix
-
+@pytest.mark.parametrize("angular", [False, True])
+def test_polar_hessian_contains_change_of_basis_terms(angular):
     chart = Coordinates.polar(radius="hessian_r", azimuth="hessian_phi")
     r, phi = chart
-    evaluation = {r: Integer(1), phi: Integer(0)}
-    hessian = (r**2).hessian()
-    assert hessian.substitute(evaluation) == Matrix([[2, 0], [0, 2]])
+    field = r**2 * phi if angular else r**2
+    hessian = field.hessian()
+    evaluated = hessian.substitute({r: Integer(1), phi: Integer(0)})
+    assert evaluated.shape() == [Integer(2), Integer(2)]
+    # The gradient is (2rφ, r) for r²φ and (2r, 0) for r². Its
+    # orthonormal-basis derivative includes the change of the basis itself.
+    assert evaluated.row(0) == (Vector(0, 1) if angular else Vector(2, 0))
+    assert evaluated.column(0) == evaluated.row(0)
+    assert evaluated.row(1) == (Vector(1, 0) if angular else Vector(0, 2))
     with pytest.raises(Undefined):
         hessian.substitute({r: Integer(1), phi: pi})
 

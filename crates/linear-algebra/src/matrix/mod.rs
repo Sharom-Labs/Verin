@@ -8,6 +8,8 @@
 //! and a `SCALAR` bit that matrices leave off, so `Multiply` never reorders
 //! them. Rows as tuples print and parse as nested lists. The only shape a
 //! row list cannot spell is `0 × n` with `n > 0`, encoded as `matrix(n)`.
+//! `symmetric_matrix` stores the lower triangle as rows of increasing
+//! length, with the same logical square shape and entry access.
 //!
 //! Construction checks the rows (each a tuple, all of one length, entries
 //! scalars). The facts rule gives the shape `[rows, columns]` and the
@@ -20,12 +22,30 @@ pub(crate) use read::{Dense, explicit_rows, read_dense, split_guards, with_guard
 
 use verin_kernel::{
     BuiltinFunction, Construction, Ctx, Decorations, Error, ErrorKind, Expr, FactBits, Facts,
-    FunctionDescriptor, FunctionId, FunctionProperties, Integer, NodeView, PropertyValue,
-    RegistrationError, RegistryBuilder, RuleOutcome, Shape, StandardDomain,
+    FunctionDescriptor, FunctionId, FunctionProperties, Integer, NodeView, NotationMetadata,
+    PropertyValue, RegistrationError, RegistryBuilder, RuleOutcome, Shape, StandardDomain,
+    StaticNotation, StaticNotations,
 };
 
 /// The function's exact name.
 pub const MATRIX: &str = "matrix";
+
+pub(crate) const SYMMETRIC_MATRIX: &str = "symmetric_matrix";
+static ROWS: [StaticNotation; 1] = [StaticNotation::head(SYMMETRIC_MATRIX, 0)
+    .with_variable_arity()
+    .with_metadata(symmetric_metadata)];
+pub(crate) const NOTATIONS: StaticNotations = StaticNotations::new(&ROWS);
+
+fn symmetric_metadata(_: &str) -> NotationMetadata {
+    NotationMetadata {
+        construct: Some(construct_symmetric),
+        facts: Some(facts_symmetric),
+        properties: &[(
+            verin_algebraic_numbers::MINIMAL_POLYNOMIAL_HOOK,
+            PropertyValue::Native(crate::operations::spectral::minimal_polynomial),
+        )],
+    }
+}
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     let id = builder.function(FunctionDescriptor {
@@ -88,12 +108,23 @@ fn empty_width(ctx: &Ctx<'_>, args: &[Expr]) -> Result<Option<usize>, Error> {
 }
 
 fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
+    construct_rows(construction, false)
+}
+
+fn construct_symmetric(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
+    construct_rows(construction, true)
+}
+
+fn construct_rows(
+    construction: &mut Construction<'_, '_>,
+    packed: bool,
+) -> Result<RuleOutcome, Error> {
     let ctx = construction.ctx();
-    if empty_width(ctx, construction.arguments())?.is_some() {
+    if !packed && empty_width(ctx, construction.arguments())?.is_some() {
         return Ok(RuleOutcome::Keep);
     }
     let mut width: Option<usize> = None;
-    for &row in construction.arguments() {
+    for (index, &row) in construction.arguments().iter().enumerate() {
         let Some(entries) = row_entries(ctx, row)? else {
             return Err(Error::new(
                 ErrorKind::InvalidArgument {
@@ -102,7 +133,13 @@ fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Err
                 "each row of a matrix must be a list of entries",
             ));
         };
-        if width.is_some_and(|width| width != entries.len()) {
+        if packed && entries.len() != index + 1 {
+            return Err(Error::new(
+                ErrorKind::ShapeMismatch,
+                "packed symmetric matrix rows must have lengths 1, 2, …, n",
+            ));
+        }
+        if !packed && width.is_some_and(|width| width != entries.len()) {
             return Err(Error::new(
                 ErrorKind::ShapeMismatch,
                 "the rows of a matrix must all have the same length",
@@ -126,11 +163,19 @@ fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Err
 
 /// Shape `[rows, columns]`; entries' common standard domain; never scalar.
 fn facts(ctx: &Ctx<'_>, _: FunctionId, rows: &[Expr]) -> Facts {
-    infer(ctx, rows).unwrap_or_default()
+    infer(ctx, rows, false).unwrap_or_default()
 }
 
-fn infer(ctx: &Ctx<'_>, rows: &[Expr]) -> Result<Facts, Error> {
-    let empty = empty_width(ctx, rows)?;
+fn facts_symmetric(ctx: &Ctx<'_>, _: FunctionId, rows: &[Expr]) -> Facts {
+    infer(ctx, rows, true).unwrap_or_default()
+}
+
+fn infer(ctx: &Ctx<'_>, rows: &[Expr], packed: bool) -> Result<Facts, Error> {
+    let empty = if packed {
+        None
+    } else {
+        empty_width(ctx, rows)?
+    };
     let rows = if empty.is_some() { &[] } else { rows };
     let mut columns = empty.unwrap_or(0);
     let mut common = u16::MAX;

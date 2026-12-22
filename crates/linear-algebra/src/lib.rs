@@ -186,6 +186,7 @@ pub const STATIC_NOTATIONS: &[verin_kernel::StaticNotations] = &[
     operations::spectral::NOTATIONS,
     operations::parameter_cases::NOTATIONS,
     operations::decomposition::NOTATIONS,
+    matrix::NOTATIONS,
 ];
 
 /// Registers the `matrix` function and this area's operations.
