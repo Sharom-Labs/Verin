@@ -290,8 +290,6 @@ def test_matrix_symbols_check_shape_before_forcing():
     assert (a*b).inverse().shape() == [m, m]
     assert (a*b).inverse()*a == (a*b).linear_solve(a)
     assert a[0, 1].element_of(Reals).always() is True
-    assert Symbol("abstract_square", domain=Reals**(2, 2)).is_invertible() is Unknown
-    assert Symbol("abstract_rectangle", domain=Reals**(2, 3)).is_invertible() is False
     symA, symB = a, b
     assert eval(repr(a[0, 1])) == a[0, 1]
     assert eval(repr((a*b).inverse())) == (a*b).inverse()
@@ -301,6 +299,13 @@ def test_matrix_symbols_check_shape_before_forcing():
         a*a
     with pytest.raises(ShapeMismatch):
         Matrix([[1, 2]]).det()
+
+
+def test_abstract_matrix_invertibility_uses_its_shape():
+    from verin import Reals
+
+    assert Symbol("abstract_square", domain=Reals**(2, 2)).is_invertible() is Unknown
+    assert Symbol("abstract_rectangle", domain=Reals**(2, 3)).is_invertible() is False
 
 
 def test_pending_matrix_observations_and_shortcuts():
@@ -410,8 +415,6 @@ def test_matrix_entry_domain_stays_with_the_value():
     f = FiniteField(5)
     a = Matrix([[2, 0], [0, 1]], entry_domain=f)
     identity = Matrix(Matrix.identity(2), entry_domain=f)
-    assert a.is_invertible() is True
-    assert Matrix([[5]], entry_domain=f).is_invertible() is False
     assert a * a.inverse() == identity
     assert a**-1 == a.inverse()
     assert a.linear_solve(identity) == a.inverse()
@@ -423,13 +426,30 @@ def test_matrix_entry_domain_stays_with_the_value():
         a * Matrix(identity, entry_domain=FiniteField(3))
     with pytest.raises(InvalidArgument, match="determinant is 1 or -1"):
         Matrix([[2]], entry_domain=Integers).inverse()
-    assert Matrix([[2]], entry_domain=Integers).is_invertible() is False
-    assert Matrix([[-1]], entry_domain=Integers).is_invertible() is True
     ring, x, y = PolynomialRing("x", "y", coefficient_domain=Rationals)
     triangular = Matrix([[1, x+y], [0, 1]], entry_domain=ring)
     assert triangular * triangular.inverse() == Matrix(Matrix.identity(2), entry_domain=ring)
-    assert triangular.is_invertible() is True
 
+
+
+@pytest.mark.parametrize("domain, entry, expected", [
+    ("integers", 2, False),
+    ("integers", -1, True),
+    ("finite_field", 5, False),
+    ("finite_field", 2, True),
+])
+def test_entry_ring_invertibility_requires_a_unit(domain, entry, expected):
+    from verin import FiniteField, Integers
+
+    ring = Integers if domain == "integers" else FiniteField(5)
+    assert Matrix([[entry]], entry_domain=ring).is_invertible() is expected
+
+
+def test_polynomial_ring_invertibility_allows_nondiagonal_parameters():
+    from verin import PolynomialRing, Rationals
+
+    ring, x, y = PolynomialRing("x", "y", coefficient_domain=Rationals)
+    assert Matrix([[1, x+y], [0, 1]], entry_domain=ring).is_invertible() is True
 
 
 def test_strict_characteristic_polynomial_stays_in_characteristic_three():
