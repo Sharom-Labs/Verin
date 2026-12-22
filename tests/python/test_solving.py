@@ -321,8 +321,8 @@ def test_solve_linear_vector_equation_returns_a_vector(method):
     from verin import Matrix, Vector
 
     q = Symbol("linear_vector_q", domain=Reals**2)
-    matrix = Matrix([[2, 1], [1, 1]])
-    result = (matrix * q).equal_to(Vector(5, 3)).solve(q, method=method)
+    matrix = Matrix([[1, 1], [0, 1]])
+    result = (matrix * q).equal_to(Vector(3, 1)).solve(q, method=method)
     assert result.is_complete
     assert result.solution == Vector(2, 1)
 

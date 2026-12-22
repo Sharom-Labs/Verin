@@ -72,6 +72,11 @@ pub(crate) fn solve(solver: &Solver<'_, '_>, equation: Expr, unknown: Expr) -> R
     let unknowns = [unknown];
     let residual = || function::unsolved(ctx, &original, &unknowns);
     let unsolved = || value::solution(ctx, &original, &unknowns, &value::always(ctx, residual()?)?);
+    if ctx.registry().function("Vector").is_none()
+        || ctx.registry().function("vector_component").is_none()
+    {
+        return unsolved();
+    }
     let Some((entry, _)) = cartesian(ctx, unknown)? else {
         return unsolved();
     };
