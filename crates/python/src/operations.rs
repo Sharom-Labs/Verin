@@ -4,8 +4,9 @@ use std::sync::OnceLock;
 
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyModule, PyString, PyTuple};
-use verin::{CallBudget, OperationId, ParameterType, Value};
+use verin::{CallBudget, OperationId, ParameterType, PendingClass, Value};
 
+use crate::classes::Described;
 use crate::conversion::{self, Argument, IntegerAs, Output};
 use crate::{engine, expression::Expression, workspaces};
 
@@ -48,7 +49,7 @@ pub(crate) fn _defer_unary(
 ) -> PyResult<Py<PyAny>> {
     let budget = conversion::call_budget(budget)?;
     if let Ok(receiver) = receiver.cast::<Expression>()
-        && let Some(operation) = verin::registry().operation(name)
+        && let Some(operation) = UnaryOperation::resolve(name)
     {
         return publish_unary(py, operation, receiver.get(), budget);
     }
@@ -57,17 +58,36 @@ pub(crate) fn _defer_unary(
     invoke(py, name, &arguments, true, budget)
 }
 
+#[derive(Clone, Copy)]
+struct UnaryOperation {
+    id: OperationId,
+    class: PendingClass,
+}
+
+impl UnaryOperation {
+    fn resolve(name: &str) -> Option<Self> {
+        Some(Self {
+            id: verin::registry().operation(name)?,
+            class: verin::operation_signature(name)
+                .map_or(PendingClass::Expression, |s| s.pending_class),
+        })
+    }
+}
+
 fn publish_unary(
     py: Python<'_>,
-    operation: OperationId,
+    operation: UnaryOperation,
     receiver: &Expression,
     budget: CallBudget,
 ) -> PyResult<Py<PyAny>> {
-    let arg = [Value::Expr(receiver.handle)];
-    engine::run_expression(py, &receiver.workspace, move |ctx| {
-        ctx.check_handle(receiver.handle)?;
-        verin::defer_borrowed_operation(ctx, operation, &arg, budget)
-    })
+    let e = receiver.handle;
+    let workspace = &receiver.workspace;
+    let described = engine::run(py, workspace, move |ctx| {
+        ctx.check_handle(e)?;
+        let result = verin::defer_borrowed_operation(ctx, operation.id, &[Value::Expr(e)], budget)?;
+        Described::of_publication(ctx, result, operation.id, operation.class)
+    })?;
+    described.wrap(py, workspace.clone())
 }
 
 // A receiver-only default-deferred method. Keep the class doc slot empty:
@@ -76,7 +96,7 @@ fn publish_unary(
 pub(crate) struct UnaryDeferred {
     function: Py<PyAny>,
     name: Box<str>,
-    operation: OnceLock<OperationId>,
+    operation: OnceLock<UnaryOperation>,
 }
 
 #[pyfunction]
@@ -156,8 +176,7 @@ impl BoundUnaryDeferred {
     fn __call__(&self, py: Python<'_>, budget: Option<&Bound<'_, PyAny>>) -> PyResult<Py<PyAny>> {
         let descriptor = self.descriptor.get();
         let operation = *descriptor.operation.get_or_init(|| {
-            verin::registry()
-                .operation(&descriptor.name)
+            UnaryOperation::resolve(&descriptor.name)
                 .expect("generated deferred operation is registered")
         });
         publish_unary(

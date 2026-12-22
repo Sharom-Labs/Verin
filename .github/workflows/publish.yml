@@ -1,7 +1,8 @@
 name: Publish to PyPI
 
 # Publishes the wheels and source archive attached to a GitHub release.
-# Build and check them first, attach them to the release, then start this
+# Build Linux/macOS wheels with the Python wheel workflow, attach those and
+# the other artifacts to the release, then start this
 # workflow by hand with the release's tag. The upload waits for approval in
 # the pypi environment and uses PyPI trusted publishing (no stored token).
 on:
@@ -29,6 +30,7 @@ jobs:
       contents: read
       id-token: write
     steps:
+      - uses: actions/checkout@v4
       - name: Download the release assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -60,6 +62,8 @@ jobs:
           if bad:
               sys.exit("machine paths found:\n" + "\n".join(bad[:50]))
           print(f"{len(files)} artifacts checked")
+      - name: Check the GMP bundles on Linux and macOS
+        run: python3 just/python_wheels.py check dist/*
       - name: Check the package metadata
         run: pipx run twine check --strict dist/*
       - name: Publish

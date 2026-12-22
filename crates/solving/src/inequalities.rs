@@ -1,6 +1,6 @@
 //! Restrict an existing one-real-parameter family by a polynomial sign
-//! chart. A cell is either one root or an open interval between consecutive
-//! roots. Samples decide signs only after every possible zero is isolated.
+//! chart. A cell is either one cut or an open interval between cuts.
+//! Samples decide signs only after every possible zero and pole is isolated.
 use std::{cmp::Ordering, collections::HashMap};
 
 use verin_checking::checkers::roots::minimal::area;
@@ -14,6 +14,7 @@ use crate::{build, domain, polynomial, value};
 struct Constraint {
     test: Expr,
     roots: Vec<Expr>,
+    poles: Vec<Expr>,
     includes_zeros: bool,
 }
 
@@ -108,55 +109,113 @@ fn cuts(
     {
         return Ok(false);
     }
-    let difference = build::subtract(ctx, *l, *r)?;
+    let (mut left, mut right, mut test) = (*l, *r, test);
+    if let Some(comparison) = crate::magnitude::Comparison::read(ctx, left, right)?
+        && let Some((a, b)) = comparison.squares(ctx, &[])?
+    {
+        (left, right) = (a, b);
+        test = ctx.construct(function, &[left, right])?;
+    }
+    let difference = build::subtract(ctx, left, right)?;
     if matches!(ctx.view(difference)?, NodeView::Guarded { .. }) {
         return Ok(false);
     }
-    let Some(p) = polynomial::read(ctx, difference, &[x])? else {
-        return Ok(false);
-    };
-    if !p.is_rational(ctx)? {
-        return Ok(false);
-    }
-    let roots = match p.total_degree() {
-        0 => Vec::new(),
-        1 => vec![build::divide(
-            ctx,
-            build::negate(ctx, p.coefficient(ctx, &[0])?)?,
-            p.coefficient(ctx, &[1])?,
-        )?],
-        _ => match build::operation_list(
-            ctx,
-            "real_roots",
-            &[Value::Expr(difference), Value::Expr(x)],
-        ) {
-            Ok(roots) => roots,
-            Err(error) if error.kind == ErrorKind::PrecisionNotReached => return Ok(false),
-            Err(error) => return Err(error),
-        },
-    };
-    for &root in &roots {
-        ctx.check()?;
-        let (mut lo, mut hi) = (0, points.len());
-        while lo < hi {
-            let mid = (lo + hi) / 2;
-            match separate(ctx, cache, points[mid], root)? {
-                Some((Ordering::Less, _)) => lo = mid + 1,
-                Some((_, _)) => hi = mid,
-                None => return Ok(false),
-            }
+    let mut poles = Vec::new();
+    let (numerator, polynomial) = if let Some(p) = polynomial::read(ctx, difference, &[x])? {
+        (difference, p)
+    } else {
+        let fraction = polynomial::fraction(ctx, difference)?;
+        let Some(p) = polynomial::read(ctx, fraction.numerator, &[x])? else {
+            return Ok(false);
+        };
+        let mut exclusions = vec![fraction.denominator];
+        for guard in fraction.guards {
+            let Some(&[left, right]) = build::builtin_arguments(ctx, guard, F::NotEqual)? else {
+                return Ok(false);
+            };
+            exclusions.push(build::subtract(ctx, left, right)?);
         }
-        if points.get(lo) != Some(&root) {
-            points.insert(lo, root);
+        for pole in exclusions {
+            let Some(p) = polynomial::read(ctx, pole, &[x])? else {
+                return Ok(false);
+            };
+            if p.terms.is_empty() {
+                return Ok(false);
+            }
+            let Some(roots) = real_roots(ctx, pole, x, &p)? else {
+                return Ok(false);
+            };
+            poles.extend(roots);
+        }
+        (fraction.numerator, p)
+    };
+    let Some(roots) = real_roots(ctx, numerator, x, &polynomial)? else {
+        return Ok(false);
+    };
+    for &cut in roots.iter().chain(&poles) {
+        if !insert_cut(ctx, points, cut, cache)? {
+            return Ok(false);
         }
     }
     constraints.push(Constraint {
         test,
         roots,
+        poles,
         includes_zeros: [F::LessOrEqual, F::GreaterOrEqual, F::Equal]
             .iter()
             .any(|f| f.id() == function),
     });
+    Ok(true)
+}
+
+fn real_roots(
+    ctx: &Ctx<'_>,
+    expression: Expr,
+    variable: Expr,
+    polynomial: &polynomial::Polynomial,
+) -> Result<Option<Vec<Expr>>, Error> {
+    if !polynomial.is_rational(ctx)? {
+        return Ok(None);
+    }
+    let roots = match polynomial.total_degree() {
+        0 => Vec::new(),
+        1 => vec![build::divide(
+            ctx,
+            build::negate(ctx, polynomial.coefficient(ctx, &[0])?)?,
+            polynomial.coefficient(ctx, &[1])?,
+        )?],
+        _ => match build::operation_list(
+            ctx,
+            "real_roots",
+            &[Value::Expr(expression), Value::Expr(variable)],
+        ) {
+            Ok(roots) => roots,
+            Err(error) if error.kind == ErrorKind::PrecisionNotReached => return Ok(None),
+            Err(error) => return Err(error),
+        },
+    };
+    Ok(Some(roots))
+}
+
+fn insert_cut(
+    ctx: &Ctx<'_>,
+    points: &mut Vec<Expr>,
+    cut: Expr,
+    cache: &mut Bounds,
+) -> Result<bool, Error> {
+    ctx.check()?;
+    let (mut lo, mut hi) = (0, points.len());
+    while lo < hi {
+        let mid = (lo + hi) / 2;
+        match separate(ctx, cache, points[mid], cut)? {
+            Some((Ordering::Less, _)) => lo = mid + 1,
+            Some((_, _)) => hi = mid,
+            None => return Ok(false),
+        }
+    }
+    if points.get(lo) != Some(&cut) {
+        points.insert(lo, cut);
+    }
     Ok(true)
 }
 
@@ -213,11 +272,12 @@ pub(crate) fn restrict(
             };
             included[2 * i] &= holds;
             if let Some(cut) = points.get(i) {
-                // If this polynomial vanishes at the endpoint, its exact
-                // sign is zero. Otherwise continuity gives the same sign
-                // as in the open cell on its left. A different constraint
-                // may have introduced the endpoint.
-                included[2 * i + 1] &= if constraint.roots.contains(cut) {
+                // A pole is never admitted, even when the numerator also
+                // vanishes. At a regular endpoint not introduced by this
+                // constraint, continuity gives the sign on its left.
+                included[2 * i + 1] &= if constraint.poles.contains(cut) {
+                    false
+                } else if constraint.roots.contains(cut) {
                     constraint.includes_zeros
                 } else {
                     holds

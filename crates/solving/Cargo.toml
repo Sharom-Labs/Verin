@@ -13,6 +13,7 @@ test = false
 
 [dependencies]
 verin-checking.workspace = true
+verin-core-functions.workspace = true
 verin-kernel.workspace = true
 verin-number-theory.workspace = true
 verin-rewriting.workspace = true
@@ -23,7 +24,6 @@ verin-algebraic-numbers = { path = "../algebraic-numbers" }
 verin-api = { path = "../api" }
 verin-calculus = { path = "../calculus" }
 verin-conditions = { path = "../conditions" }
-verin-core-functions = { path = "../core-functions" }
 verin-elementary-functions = { path = "../elementary-functions" }
 verin-execution = { path = "../execution" }
 verin-linear-algebra = { path = "../linear-algebra" }

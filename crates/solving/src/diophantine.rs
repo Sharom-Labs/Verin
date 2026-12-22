@@ -11,6 +11,7 @@ use crate::{
     value::{self, Case},
 };
 
+pub(crate) mod bounded;
 mod congruence;
 mod quadratic;
 

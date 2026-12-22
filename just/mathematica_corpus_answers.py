@@ -38,7 +38,29 @@ SETS = {'PositiveReals': '>', 'NonnegativeReals': '>=', 'NonpositiveReals': '<='
         'NegativeReals': '<', 'NonzeroReals': '!='}
 
 
-def engine_answer(text, *, solve=False):
+def _project_points(expr, arity, keep):
+    """Project a complete finite tuple set onto its first `keep` coordinates."""
+    if not 0 < keep < arity:
+        raise ValueError('projection needs a proper, nonempty subset of coordinates')
+    points = []
+    for point in expr.args:
+        if isinstance(point, ast.Tuple):
+            values = point.elts
+        elif (isinstance(point, ast.Call) and isinstance(point.func, ast.Name)
+              and point.func.id == 'Tuple' and not point.keywords):
+            values = point.args
+        else:
+            raise IncompleteAnswer('projection requires full solution tuples')
+        if len(values) != arity:
+            raise IncompleteAnswer('projection requires full solution tuples')
+        # Validate every coordinate, including discarded ones: a residual
+        # computation or guarded value is not a proved lift of the projection.
+        rendered = [render(value, 0) for value in values]
+        points.append(rendered[0] if keep == 1 else '{' + ','.join(rendered[:keep]) + '}')
+    return '{' + ','.join(dict.fromkeys(points)) + '}'
+
+
+def engine_answer(text, *, solve=False, projection=None):
     """Return (WL value, WL top-level conditions); reject embedded guards."""
     if solve:
         try:
@@ -49,6 +71,10 @@ def engine_answer(text, *, solve=False):
         expr = ast.parse(text, mode='eval').body
     except (SyntaxError, RecursionError) as e:
         raise UnsupportedSyntax('malformed Verin code-form answer') from e
+    if projection is not None:
+        if not solve or expr.keywords:
+            raise IncompleteAnswer('projection requires a complete finite solution set')
+        return _project_points(expr, *projection), []
     guards = []
 
     expr, top_guards = strip(expr)
@@ -98,6 +124,9 @@ def render(node, depth):
             return str(node.value)
         if type(node.value) is bool:
             return 'System`True' if node.value else 'System`False'
+    if (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+            and node.value.id == 'Condition' and node.attr in {'true', 'false'}):
+        return 'System`' + node.attr.capitalize()
     if isinstance(node, (ast.Tuple, ast.List)):
         return '{' + ','.join(map(child, node.elts)) + '}'
     if isinstance(node, ast.BinOp) and type(node.op) in BINOPS:
