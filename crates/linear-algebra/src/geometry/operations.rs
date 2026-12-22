@@ -61,16 +61,18 @@ pub(super) fn inner(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
 
 pub(super) fn filled(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let size = crate::operations::size(args, 1, "dimension")?;
-    let guards = frame_guards(ctx, args.get(2))?;
+    let frame = frames::argument(ctx, args.get(2))?;
     let value = expression("filled", args, 0)?;
     let mut entries = Vec::new();
     for _ in 0..size {
         ctx.check()?;
         entries.push(value);
     }
-    Ok(Value::Expr(
-        ctx.guarded(make(ctx, VECTOR, &entries)?, &guards)?,
-    ))
+    Ok(Value::Expr(frames::in_world(
+        ctx,
+        frame,
+        make(ctx, VECTOR, &entries)?,
+    )?))
 }
 
 pub(super) fn normalize(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
@@ -151,9 +153,10 @@ pub(super) fn lerp(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
 
 pub(super) fn apply_each(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let kind = common_kind(ctx, "apply_each", args)?;
-    let (entries, mut guards) = entries(ctx, expression("apply_each", args, 0)?, kind)?;
+    let frame = frames::argument(ctx, args.get(2))?;
+    let source = frames::from_world(ctx, frame, expression("apply_each", args, 0)?)?;
+    let (entries, guards) = entries(ctx, source, kind)?;
     let f = ctx.force(expression("apply_each", args, 1)?)?;
-    guards.extend(frame_guards(ctx, args.get(2))?);
     let with_index = matches!(args.get(3), Some(Value::Bool(true)));
     let output = entries
         .iter()
@@ -165,12 +168,14 @@ pub(super) fn apply_each(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> 
             ctx.apply(f, &arguments[..1 + usize::from(with_index)])
         })
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Value::Expr(
+    Ok(Value::Expr(frames::in_world(
+        ctx,
+        frame,
         ctx.guarded(make(ctx, kind, &output)?, &guards)?,
-    ))
+    )?))
 }
 
-fn require(
+pub(super) fn require(
     ctx: &Ctx<'_>,
     condition: Expr,
     guards: &mut Vec<Expr>,

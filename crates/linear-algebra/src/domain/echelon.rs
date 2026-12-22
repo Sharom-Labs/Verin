@@ -24,8 +24,6 @@ pub(crate) struct Echelon {
     pub(crate) pivots: Vec<usize>,
     /// `D_k ≠ 0` for every pivot with symbols.
     pub(crate) guards: Vec<Expr>,
-    /// `D_r ≠ 0` for the last pivot, if it has symbols.
-    pub(crate) last_guard: Option<Expr>,
 }
 
 /// The fraction-free row echelon form, or `None` outside the domain.
@@ -49,15 +47,15 @@ pub(crate) fn echelon(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Echelon>, E
         written.push(domain.expression(ctx, entry, &Integer::ONE)?);
     }
     let mut guards = Vec::new();
-    let mut last_guard = None;
     for pivot in &elimination.pivot_values {
-        last_guard = nonzero_condition(ctx, domain.expression(ctx, pivot, &Integer::ONE)?)?;
-        guards.extend(last_guard);
+        guards.extend(nonzero_condition(
+            ctx,
+            domain.expression(ctx, pivot, &Integer::ONE)?,
+        )?);
     }
     Ok(Some(Echelon {
         entries: written,
         pivots: elimination.pivots,
         guards,
-        last_guard,
     }))
 }

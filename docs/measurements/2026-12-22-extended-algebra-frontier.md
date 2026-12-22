@@ -1,0 +1,108 @@
+# Wider algebra and finite-sum performance comparisons
+
+The previous [algebra ranking](2026-12-22-algebra-gap-ranking.md) found
+no reproducible wall deficit on its checked panel after the GCD changes.
+This panel widens the comparison rather than counting the old censored
+or semantically different cases as losses.
+
+- **Four- and five-variable GCD.** Both engines receive expanded dense
+  inputs. The divisor and cofactor are powers of independent affine
+  linear forms with constants added. The two cofactors differ by one,
+  so the planted divisor is maximal. Input expansion is outside the
+  operation timer. Both complete outputs must equal the planted divisor
+  up to a nonzero rational unit. A separate five-variable control uses
+  two cofactors in independent linear forms, rather than cofactors that
+  differ by one. Its degree-seven median wall ratio is 1.51 (1.764 s
+  versus 1.164 s); at degree eight Verin exceeded the process cap in
+  both five-variable families.
+- **Gröbner bases.** Cyclic and Katsura systems use the same variable
+  order and monomial order in both engines. The check compares complete
+  reduced bases after making each element monic.
+- **Quotient series.** The Taylor case is `log(1+x)/(1-x-x^2)`; the
+  Laurent case is `exp(x)/sin(x)` at zero. Both engines include every
+  term through the same order. The check compares the full truncated
+  expressions, including negative powers.
+- **Resultants and discriminants.** Dense inputs have integers or
+  affine polynomials in a second variable as coefficients. The check
+  compares the exact scalar or every coefficient of the resulting
+  polynomial. The input leading coefficients are nonzero integers,
+  so no parameter specialization changes the main degrees.
+- **Polynomial matrices.** Dense quadratic entries and a linear column
+  on the right define a solve over $\mathbb{Q}(x)$. The constant matrix
+  is strictly diagonally dominant, so the determinant polynomial is
+  nonzero. The check compares the full solution, verifies both original
+  matrix equations, and checks that the returned nonzero guard is a
+  rational multiple of the determinant. Singular specializations are not
+  assigned a generic solution.
+- **Definite sums.** One ladder varies polynomial degree at fixed
+  integer endpoints; the other varies the upper endpoint for the exact
+  sum of `1/(k^2+1)`. The endpoints are inclusive and both outputs must
+  be the same exact rational scalar, not an unevaluated sum.
+
+Each Verin invocation has a five-second process watchdog; each
+Mathematica sample has a 4.5-second evaluation limit inside a five-second
+watchdog. Setup and independent answer checks do not enter operation
+medians. Fresh Verin processes have the result cache off, compared with
+one warmed local Wolfram Engine 15.0.0 session per family, used
+sequentially. The existing Gröbner and Taylor-quotient retries used the
+centered-GCD revision `d224fe27`; the initial four- and five-variable,
+Laurent, and sum sweeps used `dbd05c3c`. The eliminant, matrix,
+quadratic-extension and independent-cofactor panels used `e78d580f`.
+The [ranking](../design/mathematica-comparison.md#wider-checked-algebra-frontier)
+uses the ratio of the two engine medians, not the median of trial ratios.
+
+**Algebraic-extension factoring is a coverage gap, not a speed ratio.**
+For example, `x^2-2` splits into `x-Sqrt[2]` and `x+Sqrt[2]` in the
+specified quadratic extension, but it is irreducible over the rationals.
+Verin returns the latter factorization and its factor operation has no
+coefficient-field option corresponding to Mathematica's `Extension`.
+Comparing those two calls would measure different questions. In the
+quadratic-extension control, Mathematica's complete linear split
+checked in all 15 trials, through degree 128 (64 products of quadratic
+conjugate pairs; Mathematica median 0.208 s). The rational Verin result
+did not split in any of those trials. Adding a comparable operation needs
+a public number-field representation and a decision about explicit field
+selection, normalization and reproducible factor output.
+
+## Dense integer eliminants after modular reconstruction
+
+The dense integer resultant and discriminant now evaluate Euclidean
+resultants over word-size prime fields and lift to a signed integer. A
+Sylvester row-norm bound determines how many primes are needed; reduced
+inputs that lose degree are rejected rather than interpreted as zero
+resultants. The same method can interpolate one polynomial coefficient
+variable before lifting.
+
+| Family | Degree | Exact pairs | Verin median | Mathematica median | Wall ratio, V/M | Instructions, V / M |
+|---|---:|---:|---:|---:|---:|---:|
+| Discriminant | 256 | 3 | 0.0437 s | 0.0929 s | 0.471 | 202M / 296M |
+| Discriminant | 512 | 2 | 0.609 s | 0.711 s | 0.856 | 1,607M / 2,433M |
+| Resultant | 256 | 3 | 0.0336 s | 0.0884 s | 0.380 | 136M / 213M |
+
+The 512-degree resultant had one exact pair (0.411 s vs 0.653 s),
+not enough to move the frontier. The discriminant at 1,024 and 1,280
+hit the Verin watchdog with the Mathematica side also aborting. Such
+calls and kernel suspensions are excluded from medians, not counted as
+losses or claimed as ties.
+
+## Repeated versus distinct polynomial sums
+
+At degree 32, Verin retired about 9.35M instructions in each repeated
+call. Mathematica retired about 92M instructions for the first call but
+only 0.62M on subsequent calls, despite the benchmark's cache clear.
+Those repeats produced an apparent wall ratio of 3.69 by engine medians.
+They do not establish a loss for computing a new sum.
+
+Seven separate degree-32 controls changed both the coefficient of
+`k^16` and the upper endpoint, retaining `k^32` as the leading term.
+All seven exact scalars checked. The medians were 2.18 ms and 17.28 ms
+(9.59M and 61.10M instructions), with a paired wall ratio of 0.125.
+The distinct controls have no size axis and replace the repeated-call
+ratio in the rank. The degree-64 repeated input remained unevaluated
+in Verin, so it is a coverage point, not a speed point.
+
+The rational-sum results did not show that caching pattern. At each
+checked endpoint the reference instruction counts were stable across
+repeats; at 512 the counts were 23.30M and 6.59M. Both engines returned
+identical complete rationals. The 2,048-term input lacked a checked
+pair under the cap.

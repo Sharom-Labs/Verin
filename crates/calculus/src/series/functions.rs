@@ -77,7 +77,37 @@ impl Expander<'_, '_> {
             Named::GammaLower | Named::GammaUpper => {
                 self.incomplete_gamma_series(e, named, arguments, bound)
             }
+            Named::AiryAi | Named::AiryBi => self.airy_series(e, named, arguments[0], bound),
+            Named::BesselJ | Named::BesselI => {
+                self.bessel_first_series(e, named, arguments[0], arguments[1], bound)
+            }
+            Named::BesselY | Named::BesselK => {
+                self.bessel_integer_log_series(e, named, arguments[0], arguments[1], bound)
+            }
+            Named::EllipticFirst | Named::EllipticSecond | Named::EllipticThird => {
+                self.elliptic_origin_series(e, named, arguments, bound)
+            }
+            Named::JacobiSn | Named::JacobiCn | Named::JacobiDn | Named::JacobiAmplitude => {
+                self.jacobi_series(e, named, arguments[0], arguments[1], bound)
+            }
+            Named::Polylog => self.polylog_series(e, arguments[0], arguments[1], bound),
+            Named::LambertW => self.lambert_series(e, arguments[0], arguments[1], bound),
+            Named::Lerch => self.lerch_series(e, arguments, bound),
             Named::ZetaFunction => self.zeta_series(e, arguments, bound),
+            Named::BetaIncomplete | Named::BetaRegularized => {
+                self.beta_endpoint_series(e, named, arguments, bound)
+            }
+            Named::ExponentialIntegral
+            | Named::LogarithmicIntegral
+            | Named::SineIntegral
+            | Named::HyperbolicSineIntegral
+            | Named::CosineIntegral
+            | Named::HyperbolicCosineIntegral
+            | Named::FresnelSine
+            | Named::FresnelCosine => self.integral_origin_series(e, named, arguments[0], bound),
+            Named::GeneralizedExponentialIntegral => {
+                self.generalized_exponential_integral_series(e, arguments[0], arguments[1], bound)
+            }
             Named::ArctanXY => Err(self.no_rule(e)),
             inverse => self.inverse(inverse, arguments[0], bound),
         }

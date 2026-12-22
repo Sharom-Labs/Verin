@@ -49,3 +49,18 @@ def test_jacobi_does_not_drop_a_varying_parameter():
     x = Symbol("jacobi_x", domain=Reals)
     with pytest.raises(InvalidArgument):
         special.jacobi_dn(x, parameter=x).derivative(x)
+
+
+
+@pytest.mark.parametrize("fn,power,expected", [
+    (special.jacobi_sn, 3, "-5/24"),
+    (special.jacobi_cn, 2, "-1/2"),
+    (special.jacobi_dn, 2, "-1/8"),
+    (special.jacobi_amplitude, 3, "-1/24"),
+])
+def test_jacobi_functions_have_their_fixed_parameter_origin_jets(fn, power, expected):
+    from verin import Expression
+
+    x = Symbol("jacobi_fixed_parameter_origin_x")
+    germ = fn(x, parameter=exact("0.25")).series_expansion(x, up_to=3)
+    assert germ.coefficient_of(power=x**power) == Expression.parse(expected)

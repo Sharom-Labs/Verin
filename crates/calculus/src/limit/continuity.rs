@@ -140,7 +140,9 @@ impl Walk<'_, '_> {
                     | Named::SineIntegral
                     | Named::HyperbolicSineIntegral
                     | Named::FresnelSine
-                    | Named::FresnelCosine => Ok(true),
+                    | Named::FresnelCosine
+                    | Named::AiryAi
+                    | Named::AiryBi => Ok(true),
                     Named::Tanh => {
                         let cosh = Named::Cosh.call(ctx, &[u])?;
                         self.nonzero(cosh)
@@ -160,6 +162,30 @@ impl Walk<'_, '_> {
                         self.complete_gamma(named, &arguments)
                     }
                     Named::ZetaFunction if arguments.len() == 1 => self.zeta_regular(u),
+                    Named::Polylog if let [z, _] = arguments[..] => {
+                        let one = ctx.integer(Integer::ONE)?;
+                        let minus_one = ctx.integer(Integer::from_i64(-1))?;
+                        let delta = ctx.add(one, ctx.multiply(minus_one, z)?)?;
+                        match super::outcome::attempt(self.at_point(delta)) {
+                            Ok(Some(value)) => self.require_off_cut(value),
+                            Err(super::outcome::Stop::Error(error)) => Err(error),
+                            _ => Ok(false),
+                        }
+                    }
+                    Named::Polylog => Ok(false),
+                    Named::LambertW if let [z, k] = arguments[..] => self.lambert_regular(z, k),
+                    Named::LambertW => Ok(false),
+                    Named::Lerch if arguments.len() == 3 => self.lerch_regular(&arguments),
+                    Named::Lerch => Ok(false),
+                    Named::HankelFirst
+                    | Named::HankelSecond
+                    | Named::SphericalJ
+                    | Named::SphericalY
+                    | Named::BesselJ
+                    | Named::BesselY
+                    | Named::BesselI
+                    | Named::BesselK => self.cylindrical_value(named, u, arguments[1]),
+                    Named::BetaIncomplete | Named::BetaRegularized => self.beta_regular(&arguments),
                     Named::GeneralizedExponentialIntegral
                     | Named::GammaLower
                     | Named::GammaUpper
@@ -168,8 +194,6 @@ impl Walk<'_, '_> {
                     | Named::LogarithmicIntegral
                     | Named::CosineIntegral
                     | Named::HyperbolicCosineIntegral
-                    | Named::LambertW
-                    | Named::Lerch
                     | Named::JacobiSn
                     | Named::JacobiCn
                     | Named::JacobiDn
@@ -177,27 +201,62 @@ impl Walk<'_, '_> {
                     | Named::EllipticFirst
                     | Named::EllipticSecond
                     | Named::EllipticThird
-                    | Named::AiryAi
-                    | Named::AiryBi
-                    | Named::HankelFirst
-                    | Named::HankelSecond
-                    | Named::SphericalJ
-                    | Named::SphericalY
-                    | Named::BesselJ
-                    | Named::BesselY
-                    | Named::BesselI
-                    | Named::BesselK
                     | Named::Beta
-                    | Named::BetaIncomplete
-                    | Named::BetaRegularized
                     | Named::Hypergeometric
                     | Named::AppellF1
-                    | Named::Polylog
                     | Named::ZetaFunction => Ok(false),
                 }
             }
             _ => Ok(false),
         }
+    }
+
+    /// Incomplete beta is jointly analytic in this positive-shape,
+    /// two-slit chart. Do not replace a boundary limit by substitution.
+    fn beta_regular(&mut self, arguments: &[Expr]) -> Result<bool, Error> {
+        let ctx = self.ctx;
+        let [x, a, b] = arguments else {
+            return Ok(false);
+        };
+        for &shape in [a, b] {
+            let shape = match super::outcome::attempt(self.at_point(shape)) {
+                Ok(Some(shape)) => shape,
+                Err(super::outcome::Stop::Error(error)) => return Err(error),
+                _ => return Ok(false),
+            };
+            if !ctx.facts(shape)?.bits.contains(FactBits::POSITIVE) {
+                return Ok(false);
+            }
+        }
+        let x = match super::outcome::attempt(self.at_point(*x)) {
+            Ok(Some(x)) => x,
+            Err(super::outcome::Stop::Error(error)) => return Err(error),
+            _ => return Ok(false),
+        };
+        let one = ctx.integer(Integer::ONE)?;
+        let minus = ctx.integer(Integer::from_i64(-1))?;
+        let complement = ctx.add(one, ctx.multiply(minus, x)?)?;
+        Ok(self.require_off_cut(x)? && self.require_off_cut(complement)?)
+    }
+
+    /// The single-valued integer extensions do not need the principal
+    /// slit guard. In particular, the real axis left of zero is not a
+    /// branch boundary for J_n, I_n, or either spherical integer family.
+    fn cylindrical_value(&mut self, head: Named, x: Expr, order: Expr) -> Result<bool, Error> {
+        match (head, self.ctx.view(order)?) {
+            (Named::BesselJ | Named::BesselI, NodeView::Integer(_)) => return Ok(true),
+            (Named::SphericalJ, NodeView::Integer(n)) if n.signum() >= 0 => return Ok(true),
+            (Named::SphericalY, NodeView::Integer(n)) if n.signum() >= 0 => {
+                return self.nonzero(x);
+            }
+            _ => {}
+        }
+        let point = match super::outcome::attempt(self.at_point(x)) {
+            Ok(Some(point)) => point,
+            Err(super::outcome::Stop::Error(error)) => return Err(error),
+            _ => return Ok(false),
+        };
+        self.require_off_cut(point)
     }
 
     /// Riemann zeta is continuous away from one. A certified enclosure
@@ -248,6 +307,77 @@ impl Walk<'_, '_> {
         }
         let mut guards = Vec::new();
         crate::derivative::complete_gamma::conditions(self.ctx, named, &[z], &mut guards)?;
+        for guard in guards {
+            if !self.require(guard)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// Continuity of the two real inverses on their open intervals.
+    fn lambert_regular(&mut self, z: Expr, k: Expr) -> Result<bool, Error> {
+        let ctx = self.ctx;
+        let NodeView::Integer(k) = ctx.view(k)? else {
+            return Ok(false);
+        };
+        let Some(k @ (-1 | 0)) = k.to_i64() else {
+            return Ok(false);
+        };
+        if !self.real_variable || !super::outcome::is_real(ctx, z)? {
+            return Ok(false);
+        }
+        let z = match super::outcome::attempt(self.at_point(z)) {
+            Ok(Some(z)) => z,
+            Err(super::outcome::Stop::Error(error)) => return Err(error),
+            _ => return Ok(false),
+        };
+        let zero = ctx.integer(Integer::ZERO)?;
+        let minus = ctx.integer(Integer::from_i64(-1))?;
+        let euler = ctx
+            .registry()
+            .function("E")
+            .expect("registered Euler constant");
+        let boundary = ctx.multiply(minus, ctx.power(ctx.construct(euler, &[])?, minus)?)?;
+        let delta = ctx.add(z, ctx.multiply(minus, boundary)?)?;
+        let sign = match super::outcome::attempt(super::enclosure::enclosed_sign(ctx, delta)) {
+            Ok(Some(sign)) => sign,
+            Err(super::outcome::Stop::Error(error)) => return Err(error),
+            _ => None,
+        };
+        if let Some(sign) = sign {
+            if sign < 1 {
+                return Ok(false);
+            }
+        } else if !self.require(ctx.construct_builtin(BuiltinFunction::Less, &[boundary, z])?)? {
+            return Ok(false);
+        }
+        if k == 0 {
+            return Ok(true);
+        }
+        match ctx.view(z)? {
+            NodeView::Integer(n) => Ok(n.is_negative()),
+            NodeView::Rational(q) => Ok(q.signum() < 0),
+            _ => self.require(ctx.construct_builtin(BuiltinFunction::Less, &[z, zero])?),
+        }
+    }
+
+    fn lerch_regular(&mut self, arguments: &[Expr]) -> Result<bool, Error> {
+        let mut evaluated = Vec::with_capacity(arguments.len());
+        for &argument in arguments {
+            match super::outcome::attempt(self.at_point(argument)) {
+                Ok(Some(value)) => evaluated.push(value),
+                Err(super::outcome::Stop::Error(error)) => return Err(error),
+                _ => return Ok(false),
+            }
+        }
+        let mut guards = Vec::new();
+        crate::derivative::lambert_lerch::conditions(
+            self.ctx,
+            Named::Lerch,
+            &evaluated,
+            &mut guards,
+        )?;
         for guard in guards {
             if !self.require(guard)? {
                 return Ok(false);

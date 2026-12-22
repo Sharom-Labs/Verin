@@ -64,6 +64,22 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
     OperationInfo {
+        name: c"row",
+        parameters: &[
+            ParameterInfo { name: c"matrix", kind: c"expression", default: None },
+            ParameterInfo { name: c"index", kind: c"integer", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"column",
+        parameters: &[
+            ParameterInfo { name: c"matrix", kind: c"expression", default: None },
+            ParameterInfo { name: c"index", kind: c"integer", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"transpose",
         parameters: &[
             ParameterInfo { name: c"matrix", kind: c"expression", default: None },
@@ -186,14 +202,14 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         parameters: &[
             ParameterInfo { name: c"matrix", kind: c"expression", default: None },
         ],
-        result: c"list[expression]",
+        result: c"expression",
     },
     OperationInfo {
         name: c"column_space",
         parameters: &[
             ParameterInfo { name: c"matrix", kind: c"expression", default: None },
         ],
-        result: c"list[expression]",
+        result: c"expression",
     },
     OperationInfo {
         name: c"cofactor",
@@ -600,6 +616,377 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
             ParameterInfo { name: c"f", kind: c"function", default: None },
             ParameterInfo { name: c"frame", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
             ParameterInfo { name: c"with_index", kind: c"bool", default: Some(DefaultValue::Bool(false)) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rotation.identity",
+        parameters: &[
+            ParameterInfo { name: c"n", kind: c"integer", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rotation.planar",
+        parameters: &[
+            ParameterInfo { name: c"theta", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rotation.axis_angle",
+        parameters: &[
+            ParameterInfo { name: c"axis", kind: c"expression", default: None },
+            ParameterInfo { name: c"angle", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rotation.quaternion",
+        parameters: &[
+            ParameterInfo { name: c"w", kind: c"expression", default: None },
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"y", kind: c"expression", default: None },
+            ParameterInfo { name: c"z", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rotation.euler",
+        parameters: &[
+            ParameterInfo { name: c"sequence", kind: c"text", default: None },
+            ParameterInfo { name: c"angles", kind: c"list[expression]", default: None },
+            ParameterInfo { name: c"axes", kind: c"choice[moving, fixed]", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rotation.from_to",
+        parameters: &[
+            ParameterInfo { name: c"u", kind: c"expression", default: None },
+            ParameterInfo { name: c"v", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rotation.matrix",
+        parameters: &[
+            ParameterInfo { name: c"matrix", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rotation.inverse",
+        parameters: &[
+            ParameterInfo { name: c"rotation", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rotation.to_matrix",
+        parameters: &[
+            ParameterInfo { name: c"rotation", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rotation.linear",
+        parameters: &[
+            ParameterInfo { name: c"rotation", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rotation_apply",
+        parameters: &[
+            ParameterInfo { name: c"rotation", kind: c"expression", default: None },
+            ParameterInfo { name: c"value", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rigid_transform",
+        parameters: &[
+            ParameterInfo { name: c"rotation", kind: c"expression", default: None },
+            ParameterInfo { name: c"translation", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rigid_transform.identity",
+        parameters: &[
+            ParameterInfo { name: c"n", kind: c"integer", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rigid_transform.inverse",
+        parameters: &[
+            ParameterInfo { name: c"transform", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rigid_transform_apply",
+        parameters: &[
+            ParameterInfo { name: c"transform", kind: c"expression", default: None },
+            ParameterInfo { name: c"value", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rigid_transform.rotation",
+        parameters: &[
+            ParameterInfo { name: c"transform", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rigid_transform.translation",
+        parameters: &[
+            ParameterInfo { name: c"transform", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"frame",
+        parameters: &[
+            ParameterInfo { name: c"name", kind: c"text", default: None },
+            ParameterInfo { name: c"parent", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"pose", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"frame.parent",
+        parameters: &[
+            ParameterInfo { name: c"frame", kind: c"expression", default: None },
+        ],
+        result: c"optional[expression]",
+    },
+    OperationInfo {
+        name: c"frame.ancestors",
+        parameters: &[
+            ParameterInfo { name: c"frame", kind: c"expression", default: None },
+        ],
+        result: c"list[expression]",
+    },
+    OperationInfo {
+        name: c"frame.pose_in",
+        parameters: &[
+            ParameterInfo { name: c"frame", kind: c"expression", default: None },
+            ParameterInfo { name: c"other", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"frame.origin",
+        parameters: &[
+            ParameterInfo { name: c"frame", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"frame.axis",
+        parameters: &[
+            ParameterInfo { name: c"frame", kind: c"expression", default: None },
+            ParameterInfo { name: c"i", kind: c"integer", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"frame.x_axis",
+        parameters: &[
+            ParameterInfo { name: c"frame", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"frame.y_axis",
+        parameters: &[
+            ParameterInfo { name: c"frame", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"frame.z_axis",
+        parameters: &[
+            ParameterInfo { name: c"frame", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rotation.from_reflections",
+        parameters: &[
+            ParameterInfo { name: c"n1", kind: c"expression", default: None },
+            ParameterInfo { name: c"n2", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rotation.to_reflections",
+        parameters: &[
+            ParameterInfo { name: c"rotation", kind: c"expression", default: None },
+            ParameterInfo { name: c"first", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"list[expression]",
+    },
+    OperationInfo {
+        name: c"rotation.angle",
+        parameters: &[
+            ParameterInfo { name: c"rotation", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rotation.axis",
+        parameters: &[
+            ParameterInfo { name: c"rotation", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rotation.to_quaternion",
+        parameters: &[
+            ParameterInfo { name: c"rotation", kind: c"expression", default: None },
+        ],
+        result: c"list[expression]",
+    },
+    OperationInfo {
+        name: c"rotation.to_axis_angle",
+        parameters: &[
+            ParameterInfo { name: c"rotation", kind: c"expression", default: None },
+        ],
+        result: c"list[expression]",
+    },
+    OperationInfo {
+        name: c"rotation.to_euler",
+        parameters: &[
+            ParameterInfo { name: c"rotation", kind: c"expression", default: None },
+            ParameterInfo { name: c"seq", kind: c"text", default: None },
+            ParameterInfo { name: c"axes", kind: c"choice[moving, fixed]", default: None },
+        ],
+        result: c"list[expression]",
+    },
+    OperationInfo {
+        name: c"rotation.slerp",
+        parameters: &[
+            ParameterInfo { name: c"rotation", kind: c"expression", default: None },
+            ParameterInfo { name: c"other", kind: c"expression", default: None },
+            ParameterInfo { name: c"t", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"vector.slerp",
+        parameters: &[
+            ParameterInfo { name: c"vector", kind: c"expression", default: None },
+            ParameterInfo { name: c"other", kind: c"expression", default: None },
+            ParameterInfo { name: c"t", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rotation.translation",
+        parameters: &[
+            ParameterInfo { name: c"rotation", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rotation.to_homogeneous_matrix",
+        parameters: &[
+            ParameterInfo { name: c"rotation", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rigid_transform.linear",
+        parameters: &[
+            ParameterInfo { name: c"transform", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"rigid_transform.to_homogeneous_matrix",
+        parameters: &[
+            ParameterInfo { name: c"transform", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"affine_transform",
+        parameters: &[
+            ParameterInfo { name: c"linear", kind: c"expression", default: None },
+            ParameterInfo { name: c"translation", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"affine_transform.linear",
+        parameters: &[
+            ParameterInfo { name: c"transform", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"affine_transform.translation",
+        parameters: &[
+            ParameterInfo { name: c"transform", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"affine_transform.to_homogeneous_matrix",
+        parameters: &[
+            ParameterInfo { name: c"transform", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"affine_transform.inverse",
+        parameters: &[
+            ParameterInfo { name: c"transform", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"affine_transform_apply",
+        parameters: &[
+            ParameterInfo { name: c"transform", kind: c"expression", default: None },
+            ParameterInfo { name: c"value", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"reflection",
+        parameters: &[
+            ParameterInfo { name: c"normal", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"scaling",
+        parameters: &[
+            ParameterInfo { name: c"factors", kind: c"expression_or_tuple", default: None },
+            ParameterInfo { name: c"frame", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"about", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"scaling.along",
+        parameters: &[
+            ParameterInfo { name: c"direction", kind: c"expression", default: None },
+            ParameterInfo { name: c"k", kind: c"expression", default: None },
+            ParameterInfo { name: c"about", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"frame.tree",
+        parameters: &[
+            ParameterInfo { name: c"things", kind: c"list[expression]", default: None },
         ],
         result: c"expression",
     },
@@ -1013,6 +1400,136 @@ pub unsafe extern "C" fn verin_entry(
             let column = Integer::from_i64(column);
             let options = entry_options(ctx, options)?;
             ctx.entry(matrix, &row, &column, options)
+        })
+    }
+}
+
+/// Options for `row`. Start from `verin_row_options_init`.
+#[repr(C)]
+pub struct verin_row_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_row_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_row_options_init(options: *mut verin_row_options) {
+    let defaults = verin_row_options {
+        size: size_of::<verin_row_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_row_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_row_options` of at least its `size` bytes.
+unsafe fn row_options(ctx: &Ctx<'_>, options: *const verin_row_options) -> Result<RowOptions, Error> {
+    let mut chosen = RowOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_row_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the indexed row as a Vector.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_row(
+    ctx: *const Context,
+    matrix: u64,
+    index: i64,
+    options: *const verin_row_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let matrix = Expr::from_bits(matrix);
+            let index = Integer::from_i64(index);
+            let options = row_options(ctx, options)?;
+            ctx.row(matrix, &index, options)
+        })
+    }
+}
+
+/// Options for `column`. Start from `verin_column_options_init`.
+#[repr(C)]
+pub struct verin_column_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_column_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_column_options_init(options: *mut verin_column_options) {
+    let defaults = verin_column_options {
+        size: size_of::<verin_column_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_column_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_column_options` of at least its `size` bytes.
+unsafe fn column_options(ctx: &Ctx<'_>, options: *const verin_column_options) -> Result<ColumnOptions, Error> {
+    let mut chosen = ColumnOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_column_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the indexed column as a Vector.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_column(
+    ctx: *const Context,
+    matrix: u64,
+    index: i64,
+    options: *const verin_column_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let matrix = Expr::from_bits(matrix);
+            let index = Integer::from_i64(index);
+            let options = column_options(ctx, options)?;
+            ctx.column(matrix, &index, options)
         })
     }
 }
@@ -2302,7 +2819,7 @@ unsafe fn row_space_options(ctx: &Ctx<'_>, options: *const verin_row_space_optio
     Ok(chosen)
 }
 
-/// Returns a basis of the row space as row vectors: the nonzero rows of echelon_form.
+/// Returns the row subspace, including its basis and any parameter cases.
 ///
 /// # Safety
 ///
@@ -2312,14 +2829,38 @@ pub unsafe extern "C" fn verin_row_space(
     ctx: *const Context,
     matrix: u64,
     options: *const verin_row_space_options,
-    result: *mut *mut Value,
+    result: *mut u64,
 ) -> Status {
     // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
     unsafe {
-        calls::value(ctx, result, |ctx| {
+        calls::expression(ctx, result, |ctx| {
             let matrix = Expr::from_bits(matrix);
             let options = row_space_options(ctx, options)?;
-            Ok(ctx.row_space(matrix, options)?.into_value())
+            ctx.row_space(matrix, options)
+        })
+    }
+}
+
+/// Returns the row subspace, including its basis and any parameter cases.
+///
+/// The lazy form: returns a pending value, computed when observed.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_row_space_lazy(
+    ctx: *const Context,
+    matrix: u64,
+    options: *const verin_row_space_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let matrix = Expr::from_bits(matrix);
+            let options = row_space_options(ctx, options)?;
+            ctx.lazy().row_space(matrix, options)
         })
     }
 }
@@ -2365,7 +2906,7 @@ unsafe fn column_space_options(ctx: &Ctx<'_>, options: *const verin_column_space
     Ok(chosen)
 }
 
-/// Returns a basis of the column space as column vectors: the matrix's columns at its pivot columns.
+/// Returns the column subspace, including its basis and any parameter cases.
 ///
 /// # Safety
 ///
@@ -2375,14 +2916,38 @@ pub unsafe extern "C" fn verin_column_space(
     ctx: *const Context,
     matrix: u64,
     options: *const verin_column_space_options,
-    result: *mut *mut Value,
+    result: *mut u64,
 ) -> Status {
     // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
     unsafe {
-        calls::value(ctx, result, |ctx| {
+        calls::expression(ctx, result, |ctx| {
             let matrix = Expr::from_bits(matrix);
             let options = column_space_options(ctx, options)?;
-            Ok(ctx.column_space(matrix, options)?.into_value())
+            ctx.column_space(matrix, options)
+        })
+    }
+}
+
+/// Returns the column subspace, including its basis and any parameter cases.
+///
+/// The lazy form: returns a pending value, computed when observed.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_column_space_lazy(
+    ctx: *const Context,
+    matrix: u64,
+    options: *const verin_column_space_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let matrix = Expr::from_bits(matrix);
+            let options = column_space_options(ctx, options)?;
+            ctx.lazy().column_space(matrix, options)
         })
     }
 }
@@ -3374,7 +3939,7 @@ unsafe fn contains_options(ctx: &Ctx<'_>, options: *const verin_contains_options
     Ok(chosen)
 }
 
-/// Returns the condition that the vector belongs to this eigenspace.
+/// Returns the condition that the vector belongs to this subspace or eigenspace.
 ///
 /// # Safety
 ///
@@ -3696,7 +4261,7 @@ unsafe fn basis_options(ctx: &Ctx<'_>, options: *const verin_basis_options) -> R
     Ok(chosen)
 }
 
-/// Returns the basis vectors as exact column matrices.
+/// Returns the exact basis vectors.
 ///
 /// # Safety
 ///
@@ -3759,7 +4324,7 @@ unsafe fn dimension_options(ctx: &Ctx<'_>, options: *const verin_dimension_optio
     Ok(chosen)
 }
 
-/// Returns the geometric multiplicity of the eigenvalue.
+/// Returns the dimension of the subspace (the geometric multiplicity for an eigenvalue).
 ///
 /// # Safety
 ///
@@ -5893,6 +6458,3184 @@ pub unsafe extern "C" fn verin_vector_apply_each(
             let f = Expr::from_bits(f);
             let options = vector_apply_each_options(ctx, options)?;
             ctx.vector_apply_each(vector, f, options)
+        })
+    }
+}
+
+/// Options for `rotation.identity`. Start from `verin_rotation_identity_options_init`.
+#[repr(C)]
+pub struct verin_rotation_identity_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rotation_identity_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_identity_options_init(options: *mut verin_rotation_identity_options) {
+    let defaults = verin_rotation_identity_options {
+        size: size_of::<verin_rotation_identity_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rotation_identity_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rotation_identity_options` of at least its `size` bytes.
+unsafe fn rotation_identity_options(ctx: &Ctx<'_>, options: *const verin_rotation_identity_options) -> Result<RotationIdentityOptions, Error> {
+    let mut chosen = RotationIdentityOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rotation_identity_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the identity rotation.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_identity(
+    ctx: *const Context,
+    n: i64,
+    options: *const verin_rotation_identity_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let n = Integer::from_i64(n);
+            let options = rotation_identity_options(ctx, options)?;
+            ctx.rotation_identity(&n, options)
+        })
+    }
+}
+
+/// Options for `rotation.planar`. Start from `verin_rotation_planar_options_init`.
+#[repr(C)]
+pub struct verin_rotation_planar_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rotation_planar_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_planar_options_init(options: *mut verin_rotation_planar_options) {
+    let defaults = verin_rotation_planar_options {
+        size: size_of::<verin_rotation_planar_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rotation_planar_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rotation_planar_options` of at least its `size` bytes.
+unsafe fn rotation_planar_options(ctx: &Ctx<'_>, options: *const verin_rotation_planar_options) -> Result<RotationPlanarOptions, Error> {
+    let mut chosen = RotationPlanarOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rotation_planar_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns a counterclockwise planar rotation.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_planar(
+    ctx: *const Context,
+    theta: u64,
+    options: *const verin_rotation_planar_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let theta = Expr::from_bits(theta);
+            let options = rotation_planar_options(ctx, options)?;
+            ctx.rotation_planar(theta, options)
+        })
+    }
+}
+
+/// Options for `rotation.axis_angle`. Start from `verin_rotation_axis_angle_options_init`.
+#[repr(C)]
+pub struct verin_rotation_axis_angle_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rotation_axis_angle_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_axis_angle_options_init(options: *mut verin_rotation_axis_angle_options) {
+    let defaults = verin_rotation_axis_angle_options {
+        size: size_of::<verin_rotation_axis_angle_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rotation_axis_angle_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rotation_axis_angle_options` of at least its `size` bytes.
+unsafe fn rotation_axis_angle_options(ctx: &Ctx<'_>, options: *const verin_rotation_axis_angle_options) -> Result<RotationAxisAngleOptions, Error> {
+    let mut chosen = RotationAxisAngleOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rotation_axis_angle_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Rotates about an axis by the right-hand rule.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_axis_angle(
+    ctx: *const Context,
+    axis: u64,
+    angle: u64,
+    options: *const verin_rotation_axis_angle_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let axis = Expr::from_bits(axis);
+            let angle = Expr::from_bits(angle);
+            let options = rotation_axis_angle_options(ctx, options)?;
+            ctx.rotation_axis_angle(axis, angle, options)
+        })
+    }
+}
+
+/// Options for `rotation.quaternion`. Start from `verin_rotation_quaternion_options_init`.
+#[repr(C)]
+pub struct verin_rotation_quaternion_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rotation_quaternion_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_quaternion_options_init(options: *mut verin_rotation_quaternion_options) {
+    let defaults = verin_rotation_quaternion_options {
+        size: size_of::<verin_rotation_quaternion_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rotation_quaternion_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rotation_quaternion_options` of at least its `size` bytes.
+unsafe fn rotation_quaternion_options(ctx: &Ctx<'_>, options: *const verin_rotation_quaternion_options) -> Result<RotationQuaternionOptions, Error> {
+    let mut chosen = RotationQuaternionOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rotation_quaternion_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the rotation of a nonzero quaternion.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_quaternion(
+    ctx: *const Context,
+    w: u64,
+    x: u64,
+    y: u64,
+    z: u64,
+    options: *const verin_rotation_quaternion_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let w = Expr::from_bits(w);
+            let x = Expr::from_bits(x);
+            let y = Expr::from_bits(y);
+            let z = Expr::from_bits(z);
+            let options = rotation_quaternion_options(ctx, options)?;
+            ctx.rotation_quaternion(w, x, y, z, options)
+        })
+    }
+}
+
+/// Options for `rotation.euler`. Start from `verin_rotation_euler_options_init`.
+#[repr(C)]
+pub struct verin_rotation_euler_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rotation_euler_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_euler_options_init(options: *mut verin_rotation_euler_options) {
+    let defaults = verin_rotation_euler_options {
+        size: size_of::<verin_rotation_euler_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rotation_euler_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rotation_euler_options` of at least its `size` bytes.
+unsafe fn rotation_euler_options(ctx: &Ctx<'_>, options: *const verin_rotation_euler_options) -> Result<RotationEulerOptions, Error> {
+    let mut chosen = RotationEulerOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rotation_euler_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// `verin_rotation_euler_axes` as a choice of `rotation.euler`'s `axes` (0: absent).
+fn rotation_euler_axes(number: i32, parameter: &str) -> Result<Option<RotationEulerAxes>, Error> {
+    match number {
+        0 => Ok(None),
+        1 => Ok(Some(RotationEulerAxes::Moving)),
+        2 => Ok(Some(RotationEulerAxes::Fixed)),
+        other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_ROTATION_EULER_AXES_* constants"))),
+    }
+}
+
+/// Returns a rotation from successive Euler angles.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_euler(
+    ctx: *const Context,
+    sequence: *const c_char,
+    sequence_length: usize,
+    angles: *const Value,
+    axes: i32,
+    options: *const verin_rotation_euler_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let sequence = raw::text(sequence, sequence_length, "sequence")?;
+            let angles = required_from::<Vec<Expr>>(ctx, raw::object(angles), "angles")?;
+            let axes = required(rotation_euler_axes(axes, "axes")?, "axes")?;
+            let options = rotation_euler_options(ctx, options)?;
+            ctx.rotation_euler(sequence, &angles, axes, options)
+        })
+    }
+}
+
+/// Options for `rotation.from_to`. Start from `verin_rotation_from_to_options_init`.
+#[repr(C)]
+pub struct verin_rotation_from_to_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rotation_from_to_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_from_to_options_init(options: *mut verin_rotation_from_to_options) {
+    let defaults = verin_rotation_from_to_options {
+        size: size_of::<verin_rotation_from_to_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rotation_from_to_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rotation_from_to_options` of at least its `size` bytes.
+unsafe fn rotation_from_to_options(ctx: &Ctx<'_>, options: *const verin_rotation_from_to_options) -> Result<RotationFromToOptions, Error> {
+    let mut chosen = RotationFromToOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rotation_from_to_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the shortest rotation between two directions.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_from_to(
+    ctx: *const Context,
+    u: u64,
+    v: u64,
+    options: *const verin_rotation_from_to_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let u = Expr::from_bits(u);
+            let v = Expr::from_bits(v);
+            let options = rotation_from_to_options(ctx, options)?;
+            ctx.rotation_from_to(u, v, options)
+        })
+    }
+}
+
+/// Options for `rotation.matrix`. Start from `verin_rotation_matrix_options_init`.
+#[repr(C)]
+pub struct verin_rotation_matrix_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rotation_matrix_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_matrix_options_init(options: *mut verin_rotation_matrix_options) {
+    let defaults = verin_rotation_matrix_options {
+        size: size_of::<verin_rotation_matrix_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rotation_matrix_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rotation_matrix_options` of at least its `size` bytes.
+unsafe fn rotation_matrix_options(ctx: &Ctx<'_>, options: *const verin_rotation_matrix_options) -> Result<RotationMatrixOptions, Error> {
+    let mut chosen = RotationMatrixOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rotation_matrix_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Validates and wraps a rotation matrix.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_matrix(
+    ctx: *const Context,
+    matrix: u64,
+    options: *const verin_rotation_matrix_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let matrix = Expr::from_bits(matrix);
+            let options = rotation_matrix_options(ctx, options)?;
+            ctx.rotation_matrix(matrix, options)
+        })
+    }
+}
+
+/// Options for `rotation.inverse`. Start from `verin_rotation_inverse_options_init`.
+#[repr(C)]
+pub struct verin_rotation_inverse_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rotation_inverse_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_inverse_options_init(options: *mut verin_rotation_inverse_options) {
+    let defaults = verin_rotation_inverse_options {
+        size: size_of::<verin_rotation_inverse_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rotation_inverse_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rotation_inverse_options` of at least its `size` bytes.
+unsafe fn rotation_inverse_options(ctx: &Ctx<'_>, options: *const verin_rotation_inverse_options) -> Result<RotationInverseOptions, Error> {
+    let mut chosen = RotationInverseOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rotation_inverse_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Reverses the rotation.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_inverse(
+    ctx: *const Context,
+    rotation: u64,
+    options: *const verin_rotation_inverse_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let rotation = Expr::from_bits(rotation);
+            let options = rotation_inverse_options(ctx, options)?;
+            ctx.rotation_inverse(rotation, options)
+        })
+    }
+}
+
+/// Options for `rotation.to_matrix`. Start from `verin_rotation_to_matrix_options_init`.
+#[repr(C)]
+pub struct verin_rotation_to_matrix_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rotation_to_matrix_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_to_matrix_options_init(options: *mut verin_rotation_to_matrix_options) {
+    let defaults = verin_rotation_to_matrix_options {
+        size: size_of::<verin_rotation_to_matrix_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rotation_to_matrix_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rotation_to_matrix_options` of at least its `size` bytes.
+unsafe fn rotation_to_matrix_options(ctx: &Ctx<'_>, options: *const verin_rotation_to_matrix_options) -> Result<RotationToMatrixOptions, Error> {
+    let mut chosen = RotationToMatrixOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rotation_to_matrix_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the rotation matrix.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_to_matrix(
+    ctx: *const Context,
+    rotation: u64,
+    options: *const verin_rotation_to_matrix_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let rotation = Expr::from_bits(rotation);
+            let options = rotation_to_matrix_options(ctx, options)?;
+            ctx.rotation_to_matrix(rotation, options)
+        })
+    }
+}
+
+/// Options for `rotation.linear`. Start from `verin_rotation_linear_options_init`.
+#[repr(C)]
+pub struct verin_rotation_linear_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rotation_linear_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_linear_options_init(options: *mut verin_rotation_linear_options) {
+    let defaults = verin_rotation_linear_options {
+        size: size_of::<verin_rotation_linear_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rotation_linear_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rotation_linear_options` of at least its `size` bytes.
+unsafe fn rotation_linear_options(ctx: &Ctx<'_>, options: *const verin_rotation_linear_options) -> Result<RotationLinearOptions, Error> {
+    let mut chosen = RotationLinearOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rotation_linear_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The linear part of the rotation.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_linear(
+    ctx: *const Context,
+    rotation: u64,
+    options: *const verin_rotation_linear_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let rotation = Expr::from_bits(rotation);
+            let options = rotation_linear_options(ctx, options)?;
+            ctx.rotation_linear(rotation, options)
+        })
+    }
+}
+
+/// Options for `rotation_apply`. Start from `verin_rotation_apply_options_init`.
+#[repr(C)]
+pub struct verin_rotation_apply_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rotation_apply_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_apply_options_init(options: *mut verin_rotation_apply_options) {
+    let defaults = verin_rotation_apply_options {
+        size: size_of::<verin_rotation_apply_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rotation_apply_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rotation_apply_options` of at least its `size` bytes.
+unsafe fn rotation_apply_options(ctx: &Ctx<'_>, options: *const verin_rotation_apply_options) -> Result<RotationApplyOptions, Error> {
+    let mut chosen = RotationApplyOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rotation_apply_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Applies the rotation.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_apply(
+    ctx: *const Context,
+    rotation: u64,
+    value: u64,
+    options: *const verin_rotation_apply_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let rotation = Expr::from_bits(rotation);
+            let value = Expr::from_bits(value);
+            let options = rotation_apply_options(ctx, options)?;
+            ctx.rotation_apply(rotation, value, options)
+        })
+    }
+}
+
+/// Options for `rigid_transform`. Start from `verin_rigid_transform_options_init`.
+#[repr(C)]
+pub struct verin_rigid_transform_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rigid_transform_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rigid_transform_options_init(options: *mut verin_rigid_transform_options) {
+    let defaults = verin_rigid_transform_options {
+        size: size_of::<verin_rigid_transform_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rigid_transform_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rigid_transform_options` of at least its `size` bytes.
+unsafe fn rigid_transform_options(ctx: &Ctx<'_>, options: *const verin_rigid_transform_options) -> Result<RigidTransformOptions, Error> {
+    let mut chosen = RigidTransformOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rigid_transform_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Constructs a rotation followed by a translation.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rigid_transform(
+    ctx: *const Context,
+    rotation: u64,
+    translation: u64,
+    options: *const verin_rigid_transform_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let rotation = Expr::from_bits(rotation);
+            let translation = Expr::from_bits(translation);
+            let options = rigid_transform_options(ctx, options)?;
+            ctx.rigid_transform(rotation, translation, options)
+        })
+    }
+}
+
+/// Options for `rigid_transform.identity`. Start from `verin_rigid_transform_identity_options_init`.
+#[repr(C)]
+pub struct verin_rigid_transform_identity_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rigid_transform_identity_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rigid_transform_identity_options_init(options: *mut verin_rigid_transform_identity_options) {
+    let defaults = verin_rigid_transform_identity_options {
+        size: size_of::<verin_rigid_transform_identity_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rigid_transform_identity_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rigid_transform_identity_options` of at least its `size` bytes.
+unsafe fn rigid_transform_identity_options(ctx: &Ctx<'_>, options: *const verin_rigid_transform_identity_options) -> Result<RigidTransformIdentityOptions, Error> {
+    let mut chosen = RigidTransformIdentityOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rigid_transform_identity_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the identity rigid transform.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rigid_transform_identity(
+    ctx: *const Context,
+    n: i64,
+    options: *const verin_rigid_transform_identity_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let n = Integer::from_i64(n);
+            let options = rigid_transform_identity_options(ctx, options)?;
+            ctx.rigid_transform_identity(&n, options)
+        })
+    }
+}
+
+/// Options for `rigid_transform.inverse`. Start from `verin_rigid_transform_inverse_options_init`.
+#[repr(C)]
+pub struct verin_rigid_transform_inverse_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rigid_transform_inverse_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rigid_transform_inverse_options_init(options: *mut verin_rigid_transform_inverse_options) {
+    let defaults = verin_rigid_transform_inverse_options {
+        size: size_of::<verin_rigid_transform_inverse_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rigid_transform_inverse_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rigid_transform_inverse_options` of at least its `size` bytes.
+unsafe fn rigid_transform_inverse_options(ctx: &Ctx<'_>, options: *const verin_rigid_transform_inverse_options) -> Result<RigidTransformInverseOptions, Error> {
+    let mut chosen = RigidTransformInverseOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rigid_transform_inverse_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Reverses the rigid transform.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rigid_transform_inverse(
+    ctx: *const Context,
+    transform: u64,
+    options: *const verin_rigid_transform_inverse_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let transform = Expr::from_bits(transform);
+            let options = rigid_transform_inverse_options(ctx, options)?;
+            ctx.rigid_transform_inverse(transform, options)
+        })
+    }
+}
+
+/// Options for `rigid_transform_apply`. Start from `verin_rigid_transform_apply_options_init`.
+#[repr(C)]
+pub struct verin_rigid_transform_apply_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rigid_transform_apply_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rigid_transform_apply_options_init(options: *mut verin_rigid_transform_apply_options) {
+    let defaults = verin_rigid_transform_apply_options {
+        size: size_of::<verin_rigid_transform_apply_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rigid_transform_apply_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rigid_transform_apply_options` of at least its `size` bytes.
+unsafe fn rigid_transform_apply_options(ctx: &Ctx<'_>, options: *const verin_rigid_transform_apply_options) -> Result<RigidTransformApplyOptions, Error> {
+    let mut chosen = RigidTransformApplyOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rigid_transform_apply_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Applies the transform; only points receive the translation.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rigid_transform_apply(
+    ctx: *const Context,
+    transform: u64,
+    value: u64,
+    options: *const verin_rigid_transform_apply_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let transform = Expr::from_bits(transform);
+            let value = Expr::from_bits(value);
+            let options = rigid_transform_apply_options(ctx, options)?;
+            ctx.rigid_transform_apply(transform, value, options)
+        })
+    }
+}
+
+/// Options for `rigid_transform.rotation`. Start from `verin_rigid_transform_rotation_options_init`.
+#[repr(C)]
+pub struct verin_rigid_transform_rotation_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rigid_transform_rotation_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rigid_transform_rotation_options_init(options: *mut verin_rigid_transform_rotation_options) {
+    let defaults = verin_rigid_transform_rotation_options {
+        size: size_of::<verin_rigid_transform_rotation_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rigid_transform_rotation_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rigid_transform_rotation_options` of at least its `size` bytes.
+unsafe fn rigid_transform_rotation_options(ctx: &Ctx<'_>, options: *const verin_rigid_transform_rotation_options) -> Result<RigidTransformRotationOptions, Error> {
+    let mut chosen = RigidTransformRotationOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rigid_transform_rotation_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The rotation of the transform.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rigid_transform_rotation(
+    ctx: *const Context,
+    transform: u64,
+    options: *const verin_rigid_transform_rotation_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let transform = Expr::from_bits(transform);
+            let options = rigid_transform_rotation_options(ctx, options)?;
+            ctx.rigid_transform_rotation(transform, options)
+        })
+    }
+}
+
+/// Options for `rigid_transform.translation`. Start from `verin_rigid_transform_translation_options_init`.
+#[repr(C)]
+pub struct verin_rigid_transform_translation_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rigid_transform_translation_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rigid_transform_translation_options_init(options: *mut verin_rigid_transform_translation_options) {
+    let defaults = verin_rigid_transform_translation_options {
+        size: size_of::<verin_rigid_transform_translation_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rigid_transform_translation_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rigid_transform_translation_options` of at least its `size` bytes.
+unsafe fn rigid_transform_translation_options(ctx: &Ctx<'_>, options: *const verin_rigid_transform_translation_options) -> Result<RigidTransformTranslationOptions, Error> {
+    let mut chosen = RigidTransformTranslationOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rigid_transform_translation_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The translation of the transform.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rigid_transform_translation(
+    ctx: *const Context,
+    transform: u64,
+    options: *const verin_rigid_transform_translation_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let transform = Expr::from_bits(transform);
+            let options = rigid_transform_translation_options(ctx, options)?;
+            ctx.rigid_transform_translation(transform, options)
+        })
+    }
+}
+
+/// Options for `frame`. Start from `verin_frame_options_init`.
+#[repr(C)]
+pub struct verin_frame_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The parent frame; defaults to Frame.world.
+    pub parent: u64,
+    /// The rigid pose mapping child coordinates into the parent.
+    pub pose: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_frame_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_frame_options_init(options: *mut verin_frame_options) {
+    let defaults = verin_frame_options {
+        size: size_of::<verin_frame_options>(),
+        parent: 0,
+        pose: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_frame_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_frame_options` of at least its `size` bytes.
+unsafe fn frame_options(ctx: &Ctx<'_>, options: *const verin_frame_options) -> Result<FrameOptions, Error> {
+    let mut chosen = FrameOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_frame_options, parent)) { chosen.parent = optional_expression(bits); }
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_frame_options, pose)) { chosen.pose = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_frame_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Constructs a named child frame.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_frame(
+    ctx: *const Context,
+    name: *const c_char,
+    name_length: usize,
+    options: *const verin_frame_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let name = raw::text(name, name_length, "name")?;
+            let options = frame_options(ctx, options)?;
+            ctx.frame(name, options)
+        })
+    }
+}
+
+/// Options for `frame.parent`. Start from `verin_frame_parent_options_init`.
+#[repr(C)]
+pub struct verin_frame_parent_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_frame_parent_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_frame_parent_options_init(options: *mut verin_frame_parent_options) {
+    let defaults = verin_frame_parent_options {
+        size: size_of::<verin_frame_parent_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_frame_parent_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_frame_parent_options` of at least its `size` bytes.
+unsafe fn frame_parent_options(ctx: &Ctx<'_>, options: *const verin_frame_parent_options) -> Result<FrameParentOptions, Error> {
+    let mut chosen = FrameParentOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_frame_parent_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The parent, or none for the world frame.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_frame_parent(
+    ctx: *const Context,
+    frame: u64,
+    options: *const verin_frame_parent_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::optional_expression(ctx, result, |ctx| {
+            let frame = Expr::from_bits(frame);
+            let options = frame_parent_options(ctx, options)?;
+            ctx.frame_parent(frame, options)
+        })
+    }
+}
+
+/// Options for `frame.ancestors`. Start from `verin_frame_ancestors_options_init`.
+#[repr(C)]
+pub struct verin_frame_ancestors_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_frame_ancestors_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_frame_ancestors_options_init(options: *mut verin_frame_ancestors_options) {
+    let defaults = verin_frame_ancestors_options {
+        size: size_of::<verin_frame_ancestors_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_frame_ancestors_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_frame_ancestors_options` of at least its `size` bytes.
+unsafe fn frame_ancestors_options(ctx: &Ctx<'_>, options: *const verin_frame_ancestors_options) -> Result<FrameAncestorsOptions, Error> {
+    let mut chosen = FrameAncestorsOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_frame_ancestors_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the parent chain, nearest first.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_frame_ancestors(
+    ctx: *const Context,
+    frame: u64,
+    options: *const verin_frame_ancestors_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let frame = Expr::from_bits(frame);
+            let options = frame_ancestors_options(ctx, options)?;
+            Ok(ctx.frame_ancestors(frame, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `frame.pose_in`. Start from `verin_frame_pose_in_options_init`.
+#[repr(C)]
+pub struct verin_frame_pose_in_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_frame_pose_in_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_frame_pose_in_options_init(options: *mut verin_frame_pose_in_options) {
+    let defaults = verin_frame_pose_in_options {
+        size: size_of::<verin_frame_pose_in_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_frame_pose_in_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_frame_pose_in_options` of at least its `size` bytes.
+unsafe fn frame_pose_in_options(ctx: &Ctx<'_>, options: *const verin_frame_pose_in_options) -> Result<FramePoseInOptions, Error> {
+    let mut chosen = FramePoseInOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_frame_pose_in_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Maps coordinates in this frame to coordinates in the destination frame.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_frame_pose_in(
+    ctx: *const Context,
+    frame: u64,
+    other: u64,
+    options: *const verin_frame_pose_in_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let frame = Expr::from_bits(frame);
+            let other = Expr::from_bits(other);
+            let options = frame_pose_in_options(ctx, options)?;
+            ctx.frame_pose_in(frame, other, options)
+        })
+    }
+}
+
+/// Options for `frame.origin`. Start from `verin_frame_origin_options_init`.
+#[repr(C)]
+pub struct verin_frame_origin_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_frame_origin_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_frame_origin_options_init(options: *mut verin_frame_origin_options) {
+    let defaults = verin_frame_origin_options {
+        size: size_of::<verin_frame_origin_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_frame_origin_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_frame_origin_options` of at least its `size` bytes.
+unsafe fn frame_origin_options(ctx: &Ctx<'_>, options: *const verin_frame_origin_options) -> Result<FrameOriginOptions, Error> {
+    let mut chosen = FrameOriginOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_frame_origin_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The origin of the frame.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_frame_origin(
+    ctx: *const Context,
+    frame: u64,
+    options: *const verin_frame_origin_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let frame = Expr::from_bits(frame);
+            let options = frame_origin_options(ctx, options)?;
+            ctx.frame_origin(frame, options)
+        })
+    }
+}
+
+/// Options for `frame.axis`. Start from `verin_frame_axis_options_init`.
+#[repr(C)]
+pub struct verin_frame_axis_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_frame_axis_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_frame_axis_options_init(options: *mut verin_frame_axis_options) {
+    let defaults = verin_frame_axis_options {
+        size: size_of::<verin_frame_axis_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_frame_axis_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_frame_axis_options` of at least its `size` bytes.
+unsafe fn frame_axis_options(ctx: &Ctx<'_>, options: *const verin_frame_axis_options) -> Result<FrameAxisOptions, Error> {
+    let mut chosen = FrameAxisOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_frame_axis_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the indicated unit axis.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_frame_axis(
+    ctx: *const Context,
+    frame: u64,
+    i: i64,
+    options: *const verin_frame_axis_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let frame = Expr::from_bits(frame);
+            let i = Integer::from_i64(i);
+            let options = frame_axis_options(ctx, options)?;
+            ctx.frame_axis(frame, &i, options)
+        })
+    }
+}
+
+/// Options for `frame.x_axis`. Start from `verin_frame_x_axis_options_init`.
+#[repr(C)]
+pub struct verin_frame_x_axis_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_frame_x_axis_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_frame_x_axis_options_init(options: *mut verin_frame_x_axis_options) {
+    let defaults = verin_frame_x_axis_options {
+        size: size_of::<verin_frame_x_axis_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_frame_x_axis_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_frame_x_axis_options` of at least its `size` bytes.
+unsafe fn frame_x_axis_options(ctx: &Ctx<'_>, options: *const verin_frame_x_axis_options) -> Result<FrameXAxisOptions, Error> {
+    let mut chosen = FrameXAxisOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_frame_x_axis_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The frame's first unit axis.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_frame_x_axis(
+    ctx: *const Context,
+    frame: u64,
+    options: *const verin_frame_x_axis_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let frame = Expr::from_bits(frame);
+            let options = frame_x_axis_options(ctx, options)?;
+            ctx.frame_x_axis(frame, options)
+        })
+    }
+}
+
+/// Options for `frame.y_axis`. Start from `verin_frame_y_axis_options_init`.
+#[repr(C)]
+pub struct verin_frame_y_axis_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_frame_y_axis_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_frame_y_axis_options_init(options: *mut verin_frame_y_axis_options) {
+    let defaults = verin_frame_y_axis_options {
+        size: size_of::<verin_frame_y_axis_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_frame_y_axis_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_frame_y_axis_options` of at least its `size` bytes.
+unsafe fn frame_y_axis_options(ctx: &Ctx<'_>, options: *const verin_frame_y_axis_options) -> Result<FrameYAxisOptions, Error> {
+    let mut chosen = FrameYAxisOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_frame_y_axis_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The frame's second unit axis.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_frame_y_axis(
+    ctx: *const Context,
+    frame: u64,
+    options: *const verin_frame_y_axis_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let frame = Expr::from_bits(frame);
+            let options = frame_y_axis_options(ctx, options)?;
+            ctx.frame_y_axis(frame, options)
+        })
+    }
+}
+
+/// Options for `frame.z_axis`. Start from `verin_frame_z_axis_options_init`.
+#[repr(C)]
+pub struct verin_frame_z_axis_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_frame_z_axis_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_frame_z_axis_options_init(options: *mut verin_frame_z_axis_options) {
+    let defaults = verin_frame_z_axis_options {
+        size: size_of::<verin_frame_z_axis_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_frame_z_axis_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_frame_z_axis_options` of at least its `size` bytes.
+unsafe fn frame_z_axis_options(ctx: &Ctx<'_>, options: *const verin_frame_z_axis_options) -> Result<FrameZAxisOptions, Error> {
+    let mut chosen = FrameZAxisOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_frame_z_axis_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The frame's third unit axis.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_frame_z_axis(
+    ctx: *const Context,
+    frame: u64,
+    options: *const verin_frame_z_axis_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let frame = Expr::from_bits(frame);
+            let options = frame_z_axis_options(ctx, options)?;
+            ctx.frame_z_axis(frame, options)
+        })
+    }
+}
+
+/// Options for `rotation.from_reflections`. Start from `verin_rotation_from_reflections_options_init`.
+#[repr(C)]
+pub struct verin_rotation_from_reflections_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rotation_from_reflections_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_from_reflections_options_init(options: *mut verin_rotation_from_reflections_options) {
+    let defaults = verin_rotation_from_reflections_options {
+        size: size_of::<verin_rotation_from_reflections_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rotation_from_reflections_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rotation_from_reflections_options` of at least its `size` bytes.
+unsafe fn rotation_from_reflections_options(ctx: &Ctx<'_>, options: *const verin_rotation_from_reflections_options) -> Result<RotationFromReflectionsOptions, Error> {
+    let mut chosen = RotationFromReflectionsOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rotation_from_reflections_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Composes two reflections in three dimensions, first n1, then n2.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_from_reflections(
+    ctx: *const Context,
+    n1: u64,
+    n2: u64,
+    options: *const verin_rotation_from_reflections_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let n1 = Expr::from_bits(n1);
+            let n2 = Expr::from_bits(n2);
+            let options = rotation_from_reflections_options(ctx, options)?;
+            ctx.rotation_from_reflections(n1, n2, options)
+        })
+    }
+}
+
+/// Options for `rotation.to_reflections`. Start from `verin_rotation_to_reflections_options_init`.
+#[repr(C)]
+pub struct verin_rotation_to_reflections_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// An optional first reflection whose mirror contains the rotation axis.
+    pub first: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rotation_to_reflections_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_to_reflections_options_init(options: *mut verin_rotation_to_reflections_options) {
+    let defaults = verin_rotation_to_reflections_options {
+        size: size_of::<verin_rotation_to_reflections_options>(),
+        first: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rotation_to_reflections_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rotation_to_reflections_options` of at least its `size` bytes.
+unsafe fn rotation_to_reflections_options(ctx: &Ctx<'_>, options: *const verin_rotation_to_reflections_options) -> Result<RotationToReflectionsOptions, Error> {
+    let mut chosen = RotationToReflectionsOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_rotation_to_reflections_options, first)) { chosen.first = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rotation_to_reflections_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the first and second mirrors. The canonical first normal is perpendicular to the axis and a coordinate direction.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_to_reflections(
+    ctx: *const Context,
+    rotation: u64,
+    options: *const verin_rotation_to_reflections_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let rotation = Expr::from_bits(rotation);
+            let options = rotation_to_reflections_options(ctx, options)?;
+            Ok(ctx.rotation_to_reflections(rotation, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `rotation.angle`. Start from `verin_rotation_angle_options_init`.
+#[repr(C)]
+pub struct verin_rotation_angle_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rotation_angle_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_angle_options_init(options: *mut verin_rotation_angle_options) {
+    let defaults = verin_rotation_angle_options {
+        size: size_of::<verin_rotation_angle_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rotation_angle_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rotation_angle_options` of at least its `size` bytes.
+unsafe fn rotation_angle_options(ctx: &Ctx<'_>, options: *const verin_rotation_angle_options) -> Result<RotationAngleOptions, Error> {
+    let mut chosen = RotationAngleOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rotation_angle_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The principal angle of a two- or three-dimensional rotation.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_angle(
+    ctx: *const Context,
+    rotation: u64,
+    options: *const verin_rotation_angle_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let rotation = Expr::from_bits(rotation);
+            let options = rotation_angle_options(ctx, options)?;
+            ctx.rotation_angle(rotation, options)
+        })
+    }
+}
+
+/// Options for `rotation.axis`. Start from `verin_rotation_axis_options_init`.
+#[repr(C)]
+pub struct verin_rotation_axis_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rotation_axis_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_axis_options_init(options: *mut verin_rotation_axis_options) {
+    let defaults = verin_rotation_axis_options {
+        size: size_of::<verin_rotation_axis_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rotation_axis_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rotation_axis_options` of at least its `size` bytes.
+unsafe fn rotation_axis_options(ctx: &Ctx<'_>, options: *const verin_rotation_axis_options) -> Result<RotationAxisOptions, Error> {
+    let mut chosen = RotationAxisOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rotation_axis_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The unit axis of a nonidentity three-dimensional rotation.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_axis(
+    ctx: *const Context,
+    rotation: u64,
+    options: *const verin_rotation_axis_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let rotation = Expr::from_bits(rotation);
+            let options = rotation_axis_options(ctx, options)?;
+            ctx.rotation_axis(rotation, options)
+        })
+    }
+}
+
+/// Options for `rotation.to_quaternion`. Start from `verin_rotation_to_quaternion_options_init`.
+#[repr(C)]
+pub struct verin_rotation_to_quaternion_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rotation_to_quaternion_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_to_quaternion_options_init(options: *mut verin_rotation_to_quaternion_options) {
+    let defaults = verin_rotation_to_quaternion_options {
+        size: size_of::<verin_rotation_to_quaternion_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rotation_to_quaternion_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rotation_to_quaternion_options` of at least its `size` bytes.
+unsafe fn rotation_to_quaternion_options(ctx: &Ctx<'_>, options: *const verin_rotation_to_quaternion_options) -> Result<RotationToQuaternionOptions, Error> {
+    let mut chosen = RotationToQuaternionOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rotation_to_quaternion_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the unit quaternion components in scalar-first order with nonnegative scalar part.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_to_quaternion(
+    ctx: *const Context,
+    rotation: u64,
+    options: *const verin_rotation_to_quaternion_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let rotation = Expr::from_bits(rotation);
+            let options = rotation_to_quaternion_options(ctx, options)?;
+            Ok(ctx.rotation_to_quaternion(rotation, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `rotation.to_axis_angle`. Start from `verin_rotation_to_axis_angle_options_init`.
+#[repr(C)]
+pub struct verin_rotation_to_axis_angle_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rotation_to_axis_angle_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_to_axis_angle_options_init(options: *mut verin_rotation_to_axis_angle_options) {
+    let defaults = verin_rotation_to_axis_angle_options {
+        size: size_of::<verin_rotation_to_axis_angle_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rotation_to_axis_angle_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rotation_to_axis_angle_options` of at least its `size` bytes.
+unsafe fn rotation_to_axis_angle_options(ctx: &Ctx<'_>, options: *const verin_rotation_to_axis_angle_options) -> Result<RotationToAxisAngleOptions, Error> {
+    let mut chosen = RotationToAxisAngleOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rotation_to_axis_angle_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the unit axis and the principal angle. The identity has no unique axis.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_to_axis_angle(
+    ctx: *const Context,
+    rotation: u64,
+    options: *const verin_rotation_to_axis_angle_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let rotation = Expr::from_bits(rotation);
+            let options = rotation_to_axis_angle_options(ctx, options)?;
+            Ok(ctx.rotation_to_axis_angle(rotation, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `rotation.to_euler`. Start from `verin_rotation_to_euler_options_init`.
+#[repr(C)]
+pub struct verin_rotation_to_euler_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rotation_to_euler_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_to_euler_options_init(options: *mut verin_rotation_to_euler_options) {
+    let defaults = verin_rotation_to_euler_options {
+        size: size_of::<verin_rotation_to_euler_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rotation_to_euler_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rotation_to_euler_options` of at least its `size` bytes.
+unsafe fn rotation_to_euler_options(ctx: &Ctx<'_>, options: *const verin_rotation_to_euler_options) -> Result<RotationToEulerOptions, Error> {
+    let mut chosen = RotationToEulerOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rotation_to_euler_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// `verin_rotation_to_euler_axes` as a choice of `rotation.to_euler`'s `axes` (0: absent).
+fn rotation_to_euler_axes(number: i32, parameter: &str) -> Result<Option<RotationToEulerAxes>, Error> {
+    match number {
+        0 => Ok(None),
+        1 => Ok(Some(RotationToEulerAxes::Moving)),
+        2 => Ok(Some(RotationToEulerAxes::Fixed)),
+        other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_ROTATION_TO_EULER_AXES_* constants"))),
+    }
+}
+
+/// Returns three Euler angles. At gimbal lock the last fixed-axis angle (first moving-axis angle) is zero.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_to_euler(
+    ctx: *const Context,
+    rotation: u64,
+    seq: *const c_char,
+    seq_length: usize,
+    axes: i32,
+    options: *const verin_rotation_to_euler_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let rotation = Expr::from_bits(rotation);
+            let seq = raw::text(seq, seq_length, "seq")?;
+            let axes = required(rotation_to_euler_axes(axes, "axes")?, "axes")?;
+            let options = rotation_to_euler_options(ctx, options)?;
+            Ok(ctx.rotation_to_euler(rotation, seq, axes, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `rotation.slerp`. Start from `verin_rotation_slerp_options_init`.
+#[repr(C)]
+pub struct verin_rotation_slerp_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rotation_slerp_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_slerp_options_init(options: *mut verin_rotation_slerp_options) {
+    let defaults = verin_rotation_slerp_options {
+        size: size_of::<verin_rotation_slerp_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rotation_slerp_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rotation_slerp_options` of at least its `size` bytes.
+unsafe fn rotation_slerp_options(ctx: &Ctx<'_>, options: *const verin_rotation_slerp_options) -> Result<RotationSlerpOptions, Error> {
+    let mut chosen = RotationSlerpOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rotation_slerp_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Interpolates along the shortest spherical path between two rotations.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_slerp(
+    ctx: *const Context,
+    rotation: u64,
+    other: u64,
+    t: u64,
+    options: *const verin_rotation_slerp_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let rotation = Expr::from_bits(rotation);
+            let other = Expr::from_bits(other);
+            let t = Expr::from_bits(t);
+            let options = rotation_slerp_options(ctx, options)?;
+            ctx.rotation_slerp(rotation, other, t, options)
+        })
+    }
+}
+
+/// Options for `vector.slerp`. Start from `verin_vector_slerp_options_init`.
+#[repr(C)]
+pub struct verin_vector_slerp_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_vector_slerp_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_vector_slerp_options_init(options: *mut verin_vector_slerp_options) {
+    let defaults = verin_vector_slerp_options {
+        size: size_of::<verin_vector_slerp_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_vector_slerp_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_vector_slerp_options` of at least its `size` bytes.
+unsafe fn vector_slerp_options(ctx: &Ctx<'_>, options: *const verin_vector_slerp_options) -> Result<VectorSlerpOptions, Error> {
+    let mut chosen = VectorSlerpOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_vector_slerp_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Interpolates along the shortest spherical path between two real unit vectors.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_vector_slerp(
+    ctx: *const Context,
+    vector: u64,
+    other: u64,
+    t: u64,
+    options: *const verin_vector_slerp_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let vector = Expr::from_bits(vector);
+            let other = Expr::from_bits(other);
+            let t = Expr::from_bits(t);
+            let options = vector_slerp_options(ctx, options)?;
+            ctx.vector_slerp(vector, other, t, options)
+        })
+    }
+}
+
+/// Options for `rotation.translation`. Start from `verin_rotation_translation_options_init`.
+#[repr(C)]
+pub struct verin_rotation_translation_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rotation_translation_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_translation_options_init(options: *mut verin_rotation_translation_options) {
+    let defaults = verin_rotation_translation_options {
+        size: size_of::<verin_rotation_translation_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rotation_translation_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rotation_translation_options` of at least its `size` bytes.
+unsafe fn rotation_translation_options(ctx: &Ctx<'_>, options: *const verin_rotation_translation_options) -> Result<RotationTranslationOptions, Error> {
+    let mut chosen = RotationTranslationOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rotation_translation_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The zero translation of a rotation.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_translation(
+    ctx: *const Context,
+    rotation: u64,
+    options: *const verin_rotation_translation_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let rotation = Expr::from_bits(rotation);
+            let options = rotation_translation_options(ctx, options)?;
+            ctx.rotation_translation(rotation, options)
+        })
+    }
+}
+
+/// Options for `rotation.to_homogeneous_matrix`. Start from `verin_rotation_to_homogeneous_matrix_options_init`.
+#[repr(C)]
+pub struct verin_rotation_to_homogeneous_matrix_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rotation_to_homogeneous_matrix_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_to_homogeneous_matrix_options_init(options: *mut verin_rotation_to_homogeneous_matrix_options) {
+    let defaults = verin_rotation_to_homogeneous_matrix_options {
+        size: size_of::<verin_rotation_to_homogeneous_matrix_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rotation_to_homogeneous_matrix_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rotation_to_homogeneous_matrix_options` of at least its `size` bytes.
+unsafe fn rotation_to_homogeneous_matrix_options(ctx: &Ctx<'_>, options: *const verin_rotation_to_homogeneous_matrix_options) -> Result<RotationToHomogeneousMatrixOptions, Error> {
+    let mut chosen = RotationToHomogeneousMatrixOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rotation_to_homogeneous_matrix_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the homogeneous matrix of the rotation.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rotation_to_homogeneous_matrix(
+    ctx: *const Context,
+    rotation: u64,
+    options: *const verin_rotation_to_homogeneous_matrix_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let rotation = Expr::from_bits(rotation);
+            let options = rotation_to_homogeneous_matrix_options(ctx, options)?;
+            ctx.rotation_to_homogeneous_matrix(rotation, options)
+        })
+    }
+}
+
+/// Options for `rigid_transform.linear`. Start from `verin_rigid_transform_linear_options_init`.
+#[repr(C)]
+pub struct verin_rigid_transform_linear_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rigid_transform_linear_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rigid_transform_linear_options_init(options: *mut verin_rigid_transform_linear_options) {
+    let defaults = verin_rigid_transform_linear_options {
+        size: size_of::<verin_rigid_transform_linear_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rigid_transform_linear_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rigid_transform_linear_options` of at least its `size` bytes.
+unsafe fn rigid_transform_linear_options(ctx: &Ctx<'_>, options: *const verin_rigid_transform_linear_options) -> Result<RigidTransformLinearOptions, Error> {
+    let mut chosen = RigidTransformLinearOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rigid_transform_linear_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The linear part of the rigid transform.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rigid_transform_linear(
+    ctx: *const Context,
+    transform: u64,
+    options: *const verin_rigid_transform_linear_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let transform = Expr::from_bits(transform);
+            let options = rigid_transform_linear_options(ctx, options)?;
+            ctx.rigid_transform_linear(transform, options)
+        })
+    }
+}
+
+/// Options for `rigid_transform.to_homogeneous_matrix`. Start from `verin_rigid_transform_to_homogeneous_matrix_options_init`.
+#[repr(C)]
+pub struct verin_rigid_transform_to_homogeneous_matrix_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_rigid_transform_to_homogeneous_matrix_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rigid_transform_to_homogeneous_matrix_options_init(options: *mut verin_rigid_transform_to_homogeneous_matrix_options) {
+    let defaults = verin_rigid_transform_to_homogeneous_matrix_options {
+        size: size_of::<verin_rigid_transform_to_homogeneous_matrix_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_rigid_transform_to_homogeneous_matrix_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_rigid_transform_to_homogeneous_matrix_options` of at least its `size` bytes.
+unsafe fn rigid_transform_to_homogeneous_matrix_options(ctx: &Ctx<'_>, options: *const verin_rigid_transform_to_homogeneous_matrix_options) -> Result<RigidTransformToHomogeneousMatrixOptions, Error> {
+    let mut chosen = RigidTransformToHomogeneousMatrixOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rigid_transform_to_homogeneous_matrix_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the homogeneous matrix of the rigid transform.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rigid_transform_to_homogeneous_matrix(
+    ctx: *const Context,
+    transform: u64,
+    options: *const verin_rigid_transform_to_homogeneous_matrix_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let transform = Expr::from_bits(transform);
+            let options = rigid_transform_to_homogeneous_matrix_options(ctx, options)?;
+            ctx.rigid_transform_to_homogeneous_matrix(transform, options)
+        })
+    }
+}
+
+/// Options for `affine_transform`. Start from `verin_affine_transform_options_init`.
+#[repr(C)]
+pub struct verin_affine_transform_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_affine_transform_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_affine_transform_options_init(options: *mut verin_affine_transform_options) {
+    let defaults = verin_affine_transform_options {
+        size: size_of::<verin_affine_transform_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_affine_transform_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_affine_transform_options` of at least its `size` bytes.
+unsafe fn affine_transform_options(ctx: &Ctx<'_>, options: *const verin_affine_transform_options) -> Result<AffineTransformOptions, Error> {
+    let mut chosen = AffineTransformOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_affine_transform_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Constructs an invertible affine map.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_affine_transform(
+    ctx: *const Context,
+    linear: u64,
+    translation: u64,
+    options: *const verin_affine_transform_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let linear = Expr::from_bits(linear);
+            let translation = Expr::from_bits(translation);
+            let options = affine_transform_options(ctx, options)?;
+            ctx.affine_transform(linear, translation, options)
+        })
+    }
+}
+
+/// Options for `affine_transform.linear`. Start from `verin_affine_transform_linear_options_init`.
+#[repr(C)]
+pub struct verin_affine_transform_linear_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_affine_transform_linear_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_affine_transform_linear_options_init(options: *mut verin_affine_transform_linear_options) {
+    let defaults = verin_affine_transform_linear_options {
+        size: size_of::<verin_affine_transform_linear_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_affine_transform_linear_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_affine_transform_linear_options` of at least its `size` bytes.
+unsafe fn affine_transform_linear_options(ctx: &Ctx<'_>, options: *const verin_affine_transform_linear_options) -> Result<AffineTransformLinearOptions, Error> {
+    let mut chosen = AffineTransformLinearOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_affine_transform_linear_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The linear part of the affine transform.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_affine_transform_linear(
+    ctx: *const Context,
+    transform: u64,
+    options: *const verin_affine_transform_linear_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let transform = Expr::from_bits(transform);
+            let options = affine_transform_linear_options(ctx, options)?;
+            ctx.affine_transform_linear(transform, options)
+        })
+    }
+}
+
+/// Options for `affine_transform.translation`. Start from `verin_affine_transform_translation_options_init`.
+#[repr(C)]
+pub struct verin_affine_transform_translation_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_affine_transform_translation_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_affine_transform_translation_options_init(options: *mut verin_affine_transform_translation_options) {
+    let defaults = verin_affine_transform_translation_options {
+        size: size_of::<verin_affine_transform_translation_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_affine_transform_translation_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_affine_transform_translation_options` of at least its `size` bytes.
+unsafe fn affine_transform_translation_options(ctx: &Ctx<'_>, options: *const verin_affine_transform_translation_options) -> Result<AffineTransformTranslationOptions, Error> {
+    let mut chosen = AffineTransformTranslationOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_affine_transform_translation_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The translation of the affine transform.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_affine_transform_translation(
+    ctx: *const Context,
+    transform: u64,
+    options: *const verin_affine_transform_translation_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let transform = Expr::from_bits(transform);
+            let options = affine_transform_translation_options(ctx, options)?;
+            ctx.affine_transform_translation(transform, options)
+        })
+    }
+}
+
+/// Options for `affine_transform.to_homogeneous_matrix`. Start from `verin_affine_transform_to_homogeneous_matrix_options_init`.
+#[repr(C)]
+pub struct verin_affine_transform_to_homogeneous_matrix_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_affine_transform_to_homogeneous_matrix_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_affine_transform_to_homogeneous_matrix_options_init(options: *mut verin_affine_transform_to_homogeneous_matrix_options) {
+    let defaults = verin_affine_transform_to_homogeneous_matrix_options {
+        size: size_of::<verin_affine_transform_to_homogeneous_matrix_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_affine_transform_to_homogeneous_matrix_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_affine_transform_to_homogeneous_matrix_options` of at least its `size` bytes.
+unsafe fn affine_transform_to_homogeneous_matrix_options(ctx: &Ctx<'_>, options: *const verin_affine_transform_to_homogeneous_matrix_options) -> Result<AffineTransformToHomogeneousMatrixOptions, Error> {
+    let mut chosen = AffineTransformToHomogeneousMatrixOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_affine_transform_to_homogeneous_matrix_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the homogeneous matrix of the affine transform.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_affine_transform_to_homogeneous_matrix(
+    ctx: *const Context,
+    transform: u64,
+    options: *const verin_affine_transform_to_homogeneous_matrix_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let transform = Expr::from_bits(transform);
+            let options = affine_transform_to_homogeneous_matrix_options(ctx, options)?;
+            ctx.affine_transform_to_homogeneous_matrix(transform, options)
+        })
+    }
+}
+
+/// Options for `affine_transform.inverse`. Start from `verin_affine_transform_inverse_options_init`.
+#[repr(C)]
+pub struct verin_affine_transform_inverse_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_affine_transform_inverse_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_affine_transform_inverse_options_init(options: *mut verin_affine_transform_inverse_options) {
+    let defaults = verin_affine_transform_inverse_options {
+        size: size_of::<verin_affine_transform_inverse_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_affine_transform_inverse_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_affine_transform_inverse_options` of at least its `size` bytes.
+unsafe fn affine_transform_inverse_options(ctx: &Ctx<'_>, options: *const verin_affine_transform_inverse_options) -> Result<AffineTransformInverseOptions, Error> {
+    let mut chosen = AffineTransformInverseOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_affine_transform_inverse_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Reverses the affine transform.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_affine_transform_inverse(
+    ctx: *const Context,
+    transform: u64,
+    options: *const verin_affine_transform_inverse_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let transform = Expr::from_bits(transform);
+            let options = affine_transform_inverse_options(ctx, options)?;
+            ctx.affine_transform_inverse(transform, options)
+        })
+    }
+}
+
+/// Options for `affine_transform_apply`. Start from `verin_affine_transform_apply_options_init`.
+#[repr(C)]
+pub struct verin_affine_transform_apply_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_affine_transform_apply_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_affine_transform_apply_options_init(options: *mut verin_affine_transform_apply_options) {
+    let defaults = verin_affine_transform_apply_options {
+        size: size_of::<verin_affine_transform_apply_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_affine_transform_apply_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_affine_transform_apply_options` of at least its `size` bytes.
+unsafe fn affine_transform_apply_options(ctx: &Ctx<'_>, options: *const verin_affine_transform_apply_options) -> Result<AffineTransformApplyOptions, Error> {
+    let mut chosen = AffineTransformApplyOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_affine_transform_apply_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Applies the map; a covector uses the inverse transpose.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_affine_transform_apply(
+    ctx: *const Context,
+    transform: u64,
+    value: u64,
+    options: *const verin_affine_transform_apply_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let transform = Expr::from_bits(transform);
+            let value = Expr::from_bits(value);
+            let options = affine_transform_apply_options(ctx, options)?;
+            ctx.affine_transform_apply(transform, value, options)
+        })
+    }
+}
+
+/// Options for `reflection`. Start from `verin_reflection_options_init`.
+#[repr(C)]
+pub struct verin_reflection_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_reflection_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_reflection_options_init(options: *mut verin_reflection_options) {
+    let defaults = verin_reflection_options {
+        size: size_of::<verin_reflection_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_reflection_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_reflection_options` of at least its `size` bytes.
+unsafe fn reflection_options(ctx: &Ctx<'_>, options: *const verin_reflection_options) -> Result<ReflectionOptions, Error> {
+    let mut chosen = ReflectionOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_reflection_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Reflects across the hyperplane perpendicular to the normal.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_reflection(
+    ctx: *const Context,
+    normal: u64,
+    options: *const verin_reflection_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let normal = Expr::from_bits(normal);
+            let options = reflection_options(ctx, options)?;
+            ctx.reflection(normal, options)
+        })
+    }
+}
+
+/// Options for `scaling`. Start from `verin_scaling_options_init`.
+#[repr(C)]
+pub struct verin_scaling_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The frame; defaults to Frame.world.
+    pub frame: u64,
+    /// The fixed point; defaults to the origin.
+    pub about: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_scaling_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_scaling_options_init(options: *mut verin_scaling_options) {
+    let defaults = verin_scaling_options {
+        size: size_of::<verin_scaling_options>(),
+        frame: 0,
+        about: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_scaling_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_scaling_options` of at least its `size` bytes.
+unsafe fn scaling_options(ctx: &Ctx<'_>, options: *const verin_scaling_options) -> Result<ScalingOptions, Error> {
+    let mut chosen = ScalingOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_scaling_options, frame)) { chosen.frame = optional_expression(bits); }
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_scaling_options, about)) { chosen.about = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_scaling_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Scales along the axes of the frame about a fixed point.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_scaling(
+    ctx: *const Context,
+    factors: *const Value,
+    options: *const verin_scaling_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let factors = required_from::<Value>(ctx, raw::object(factors), "factors")?;
+            let options = scaling_options(ctx, options)?;
+            ctx.scaling(factors, options)
+        })
+    }
+}
+
+/// Options for `scaling.along`. Start from `verin_scaling_along_options_init`.
+#[repr(C)]
+pub struct verin_scaling_along_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The fixed point; defaults to the origin.
+    pub about: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_scaling_along_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_scaling_along_options_init(options: *mut verin_scaling_along_options) {
+    let defaults = verin_scaling_along_options {
+        size: size_of::<verin_scaling_along_options>(),
+        about: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_scaling_along_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_scaling_along_options` of at least its `size` bytes.
+unsafe fn scaling_along_options(ctx: &Ctx<'_>, options: *const verin_scaling_along_options) -> Result<ScalingAlongOptions, Error> {
+    let mut chosen = ScalingAlongOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_scaling_along_options, about)) { chosen.about = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_scaling_along_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Scales one direction, leaving orthogonal directions unchanged.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_scaling_along(
+    ctx: *const Context,
+    direction: u64,
+    k: u64,
+    options: *const verin_scaling_along_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let direction = Expr::from_bits(direction);
+            let k = Expr::from_bits(k);
+            let options = scaling_along_options(ctx, options)?;
+            ctx.scaling_along(direction, k, options)
+        })
+    }
+}
+
+/// Options for `frame.tree`. Start from `verin_frame_tree_options_init`.
+#[repr(C)]
+pub struct verin_frame_tree_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_frame_tree_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_frame_tree_options_init(options: *mut verin_frame_tree_options) {
+    let defaults = verin_frame_tree_options {
+        size: size_of::<verin_frame_tree_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_frame_tree_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_frame_tree_options` of at least its `size` bytes.
+unsafe fn frame_tree_options(ctx: &Ctx<'_>, options: *const verin_frame_tree_options) -> Result<FrameTreeOptions, Error> {
+    let mut chosen = FrameTreeOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_frame_tree_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Collects an immutable tree of (frame, children) pairs rooted at Frame.world.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_frame_tree(
+    ctx: *const Context,
+    things: *const Value,
+    options: *const verin_frame_tree_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let things = required_from::<Vec<Expr>>(ctx, raw::object(things), "things")?;
+            let options = frame_tree_options(ctx, options)?;
+            ctx.frame_tree(&things, options)
         })
     }
 }

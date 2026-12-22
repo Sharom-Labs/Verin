@@ -104,6 +104,7 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
 
     match operation.style {
         CallStyle::Method
+        | CallStyle::NamedMethod { .. }
         | CallStyle::Property
         | CallStyle::Callable
         | CallStyle::Index
@@ -117,6 +118,11 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
             if operation.style == CallStyle::Property && operation.parameters.len() != 1 {
                 report("a property takes only the receiver".to_owned());
             }
+            if let CallStyle::NamedMethod { python } = operation.style
+                && (!python.is_ascii() || !is_snake_case(python) || reserved(python))
+            {
+                report("the Python method name must be a Python identifier".to_owned());
+            }
             let receiver = operation.parameters.first();
             if !receiver.is_some_and(|first| first.default.is_none() && first.kind.is_expression())
             {
@@ -124,12 +130,13 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
             }
         }
         CallStyle::Static { on } => {
-            if !on.is_expression() {
+            if !on.is_expression() && on != Type::Scaling {
                 report("static methods live on an expression class".to_owned());
             }
         }
         CallStyle::Constructor { on } => {
-            if !on.is_expression() || operation.result != on {
+            let scaling_factory = on == Type::Scaling && operation.result == Type::AffineTransform;
+            if !scaling_factory && (!on.is_expression() || operation.result != on) {
                 report("a constructor must return an instance of its class".to_owned());
             }
         }

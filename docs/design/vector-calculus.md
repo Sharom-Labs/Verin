@@ -94,17 +94,50 @@ along each axis and sums. These operations keep the original field's
 conditions and any conditions introduced by differentiation, including
 when the value simplifies to zero.
 
+## Frames and rotations
+
+A child `Frame` has an immutable parent and a pose mapping its coordinates
+into that parent. A `Rotation` turns vectors and points about the origin;
+a `RigidTransform` also translates points but never vectors. Transforms
+apply on the left: `B * A * v` applies `A`, then `B`. A matrix supplied as a
+rotation must be orthogonal with determinant one; reflection is not rotation.
+
+Construction in a child frame stores the value in world coordinates, so
+different frame descriptions of the same point or vector compare equal.
+`p.coordinates(frame)` and `v.components(frame)` express it in the requested
+frame without changing the value. Symbolic placements use the scalar engine's
+conditions rather than assuming an unproved rotation.
+
+### Inspecting and composing transforms
+
+A rotation exposes its principal angle in two and three dimensions. In three
+dimensions it also gives a unit axis, a scalar-first unit quaternion with
+nonnegative scalar part, or Euler angles for a declared axis sequence and
+axes convention. At gimbal lock the last fixed-axis angle (first moving-axis
+angle) is zero; the other angles still reproduce the rotation. The identity
+has no unique axis. Spherical interpolation uses the shorter path and does
+not choose a path at exactly opposite orientations or unit directions.
+
+An affine map with linear part $M$ maps points by $Mp+t$, vectors by $Mv$,
+and covectors by $M^{-T}n$. `to_homogeneous_matrix()` returns the block matrix
+with rows `[M | t]` and a final row `[0 | 1]`. `Reflection(n)` is the mirror
+through the origin normal to `n`. Two such mirrors in 3D compose to a rotation.
+`Scaling` uses real nonzero factors, optionally about a fixed point. A
+symbolic factor retains its nonzero condition. An all-unit scaling is an
+identity rotation.
+
+`Frame.tree(camera, lidar)` walks the frames present in its arguments and
+returns nested `(frame, children)` expressions. It does not enumerate frames
+that merely exist in the workspace.
+
 ## Later slices
 
-1. Add frames with parent and pose; convert only when components are
-   requested. A pose maps child coordinates to parent coordinates,
-   translating points but not vectors.
-2. Add `Coordinates` and chart-owned coordinates. A Cartesian fast path
+1. Add `Coordinates` and chart-owned coordinates. A Cartesian fast path
    avoids metric overhead; cylindrical and spherical charts derive
    `gradient`, `divergence`, `curl` and `laplacian` from the chart. Infer
    the chart only when there is a single owner; other symbols remain
    parameters.
-3. Add oriented `line_integral` and `flux`. Keep explicit domain holes
+2. Add oriented `line_integral` and `flux`. Keep explicit domain holes
    and distinguish an unevaluated integral from nonexistence.
 
 Geometry shapes, geometric algebra, tensors and mechanics are outside

@@ -290,8 +290,8 @@ def comparison(expr, request, reference_text, engine_text):
         proof = f'If[TrueQ[Simplify[{expected} == {right}]], Simplify[{matrix}.c == {right}], Indeterminate]'
     elif expr.name == 'NullSpace':
         matrix = wolfram(expr.args[0])
-        # The engine gives columns; the reference gives rows. Do not insist
-        # on the same basis ordering or normalization.
+        # Normalize both current Vector results and the legacy columns.
+        # Do not insist on the same basis ordering or normalization.
         proof = (f'With[{{b = If[c === {{}}, {{}}, Flatten /@ c], a = {matrix}}}, '
                  'With[{k = Length[First[a]]-MatrixRank[a]}, '
                  'If[k === 0, r === {} && b === {}, '

@@ -100,6 +100,10 @@ MATHSEQUENCE_METHODS = (
     *linear_algebra.MATHSEQUENCE_METHODS,
 )
 
+SUBSPACE_METHODS = (
+    *linear_algebra.SUBSPACE_METHODS,
+)
+
 EIGENSPACE_METHODS = (
     *linear_algebra.EIGENSPACE_METHODS,
 )
@@ -168,4 +172,20 @@ POINT_METHODS = (
 
 FRAME_METHODS = (
     *linear_algebra.FRAME_METHODS,
+)
+
+ROTATION_METHODS = (
+    *linear_algebra.ROTATION_METHODS,
+)
+
+RIGIDTRANSFORM_METHODS = (
+    *linear_algebra.RIGIDTRANSFORM_METHODS,
+)
+
+AFFINETRANSFORM_METHODS = (
+    *linear_algebra.AFFINETRANSFORM_METHODS,
+)
+
+SCALING_METHODS = (
+    *linear_algebra.SCALING_METHODS,
 )

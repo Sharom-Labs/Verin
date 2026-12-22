@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Truth, Value};
 use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_integer, into_list, into_truth, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "norm", "determinant", "is_invertible", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "eigenvalues", "eigenvectors", "is_diagonalizable", "decomposition", "sequence.prefix", "sequence.len", "minimum", "maximum", "contains", "decomposition.factor", "decomposition.solve", "eigenvalue", "algebraic_multiplicity", "basis", "dimension", "eigenvector_matrix", "diagonal_matrix", "matrix_cases", "matrix_condition", "matrix_generic", "matrix_when", "row_reduction.matrix", "row_reduction.pivot_columns", "jordan.p", "jordan.j", "frame.world", "vector", "point", "vector.components", "point.coordinates", "vector.dimension", "vector.component", "vector.dot", "vector.cross", "vector.norm", "vector.inner", "vector.outer", "vector.normalize", "vector.filled", "vector.angle_to", "point.angle_to", "point.distance", "point.midpoint", "point.lerp", "vector.lerp", "point.apply_each", "vector.apply_each"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "row", "column", "transpose", "matrix_add", "matrix_multiply", "trace", "norm", "determinant", "is_invertible", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "eigenvalues", "eigenvectors", "is_diagonalizable", "decomposition", "sequence.prefix", "sequence.len", "minimum", "maximum", "contains", "decomposition.factor", "decomposition.solve", "eigenvalue", "algebraic_multiplicity", "basis", "dimension", "eigenvector_matrix", "diagonal_matrix", "matrix_cases", "matrix_condition", "matrix_generic", "matrix_when", "row_reduction.matrix", "row_reduction.pivot_columns", "jordan.p", "jordan.j", "frame.world", "vector", "point", "vector.components", "point.coordinates", "vector.dimension", "vector.component", "vector.dot", "vector.cross", "vector.norm", "vector.inner", "vector.outer", "vector.normalize", "vector.filled", "vector.angle_to", "point.angle_to", "point.distance", "point.midpoint", "point.lerp", "vector.lerp", "point.apply_each", "vector.apply_each", "rotation.identity", "rotation.planar", "rotation.axis_angle", "rotation.quaternion", "rotation.euler", "rotation.from_to", "rotation.matrix", "rotation.inverse", "rotation.to_matrix", "rotation.linear", "rotation_apply", "rigid_transform", "rigid_transform.identity", "rigid_transform.inverse", "rigid_transform_apply", "rigid_transform.rotation", "rigid_transform.translation", "frame", "frame.parent", "frame.ancestors", "frame.pose_in", "frame.origin", "frame.axis", "frame.x_axis", "frame.y_axis", "frame.z_axis", "rotation.from_reflections", "rotation.to_reflections", "rotation.angle", "rotation.axis", "rotation.to_quaternion", "rotation.to_axis_angle", "rotation.to_euler", "rotation.slerp", "vector.slerp", "rotation.translation", "rotation.to_homogeneous_matrix", "rigid_transform.linear", "rigid_transform.to_homogeneous_matrix", "affine_transform", "affine_transform.linear", "affine_transform.translation", "affine_transform.to_homogeneous_matrix", "affine_transform.inverse", "affine_transform_apply", "reflection", "scaling", "scaling.along", "frame.tree"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent"];
@@ -20,6 +20,8 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "zero_matrix", parameters: &[crate::ParameterType::Integer, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "shape", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "entry", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "row", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "column", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "transpose", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "matrix_add", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "matrix_multiply", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -36,8 +38,8 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "characteristic_polynomial", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "matrix_power", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "echelon_form", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "row_space", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
-    crate::OperationSignature { name: "column_space", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "row_space", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Subspace, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "column_space", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Subspace, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "cofactor", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "cofactor_matrix", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "adjugate", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
@@ -89,6 +91,55 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "vector.lerp", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "point.apply_each", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Bool], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "vector.apply_each", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Bool], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rotation.identity", parameters: &[crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rotation.planar", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rotation.axis_angle", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rotation.quaternion", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rotation.euler", parameters: &[crate::ParameterType::Text, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["moving", "fixed"])], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rotation.from_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rotation.matrix", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rotation.inverse", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rotation.to_matrix", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rotation.linear", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rotation_apply", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rigid_transform", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rigid_transform.identity", parameters: &[crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rigid_transform.inverse", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rigid_transform_apply", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rigid_transform.rotation", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rigid_transform.translation", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "frame", parameters: &[crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "frame.parent", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "frame.ancestors", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "frame.pose_in", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "frame.origin", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "frame.axis", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "frame.x_axis", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "frame.y_axis", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "frame.z_axis", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rotation.from_reflections", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rotation.to_reflections", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "rotation.angle", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rotation.axis", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rotation.to_quaternion", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "rotation.to_axis_angle", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "rotation.to_euler", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Text, crate::ParameterType::Choice(&["moving", "fixed"])], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "rotation.slerp", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "vector.slerp", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rotation.translation", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rotation.to_homogeneous_matrix", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rigid_transform.linear", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "rigid_transform.to_homogeneous_matrix", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "affine_transform", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "affine_transform.linear", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "affine_transform.translation", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "affine_transform.to_homogeneous_matrix", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "affine_transform.inverse", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "affine_transform_apply", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "reflection", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "scaling", parameters: &[crate::ParameterType::ExpressionOrTuple, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "scaling.along", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "frame.tree", parameters: &[crate::ParameterType::List(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
 
 static EXP: OperationCache = OperationCache::new("exp");
@@ -102,6 +153,10 @@ static ZERO_MATRIX: OperationCache = OperationCache::new("zero_matrix");
 static SHAPE: OperationCache = OperationCache::new("shape");
 
 static ENTRY: OperationCache = OperationCache::new("entry");
+
+static ROW: OperationCache = OperationCache::new("row");
+
+static COLUMN: OperationCache = OperationCache::new("column");
 
 static TRANSPOSE: OperationCache = OperationCache::new("transpose");
 
@@ -241,6 +296,104 @@ static POINT_APPLY_EACH: OperationCache = OperationCache::new("point.apply_each"
 
 static VECTOR_APPLY_EACH: OperationCache = OperationCache::new("vector.apply_each");
 
+static ROTATION_IDENTITY: OperationCache = OperationCache::new("rotation.identity");
+
+static ROTATION_PLANAR: OperationCache = OperationCache::new("rotation.planar");
+
+static ROTATION_AXIS_ANGLE: OperationCache = OperationCache::new("rotation.axis_angle");
+
+static ROTATION_QUATERNION: OperationCache = OperationCache::new("rotation.quaternion");
+
+static ROTATION_EULER: OperationCache = OperationCache::new("rotation.euler");
+
+static ROTATION_FROM_TO: OperationCache = OperationCache::new("rotation.from_to");
+
+static ROTATION_MATRIX: OperationCache = OperationCache::new("rotation.matrix");
+
+static ROTATION_INVERSE: OperationCache = OperationCache::new("rotation.inverse");
+
+static ROTATION_TO_MATRIX: OperationCache = OperationCache::new("rotation.to_matrix");
+
+static ROTATION_LINEAR: OperationCache = OperationCache::new("rotation.linear");
+
+static ROTATION_APPLY: OperationCache = OperationCache::new("rotation_apply");
+
+static RIGID_TRANSFORM: OperationCache = OperationCache::new("rigid_transform");
+
+static RIGID_TRANSFORM_IDENTITY: OperationCache = OperationCache::new("rigid_transform.identity");
+
+static RIGID_TRANSFORM_INVERSE: OperationCache = OperationCache::new("rigid_transform.inverse");
+
+static RIGID_TRANSFORM_APPLY: OperationCache = OperationCache::new("rigid_transform_apply");
+
+static RIGID_TRANSFORM_ROTATION: OperationCache = OperationCache::new("rigid_transform.rotation");
+
+static RIGID_TRANSFORM_TRANSLATION: OperationCache = OperationCache::new("rigid_transform.translation");
+
+static FRAME: OperationCache = OperationCache::new("frame");
+
+static FRAME_PARENT: OperationCache = OperationCache::new("frame.parent");
+
+static FRAME_ANCESTORS: OperationCache = OperationCache::new("frame.ancestors");
+
+static FRAME_POSE_IN: OperationCache = OperationCache::new("frame.pose_in");
+
+static FRAME_ORIGIN: OperationCache = OperationCache::new("frame.origin");
+
+static FRAME_AXIS: OperationCache = OperationCache::new("frame.axis");
+
+static FRAME_X_AXIS: OperationCache = OperationCache::new("frame.x_axis");
+
+static FRAME_Y_AXIS: OperationCache = OperationCache::new("frame.y_axis");
+
+static FRAME_Z_AXIS: OperationCache = OperationCache::new("frame.z_axis");
+
+static ROTATION_FROM_REFLECTIONS: OperationCache = OperationCache::new("rotation.from_reflections");
+
+static ROTATION_TO_REFLECTIONS: OperationCache = OperationCache::new("rotation.to_reflections");
+
+static ROTATION_ANGLE: OperationCache = OperationCache::new("rotation.angle");
+
+static ROTATION_AXIS: OperationCache = OperationCache::new("rotation.axis");
+
+static ROTATION_TO_QUATERNION: OperationCache = OperationCache::new("rotation.to_quaternion");
+
+static ROTATION_TO_AXIS_ANGLE: OperationCache = OperationCache::new("rotation.to_axis_angle");
+
+static ROTATION_TO_EULER: OperationCache = OperationCache::new("rotation.to_euler");
+
+static ROTATION_SLERP: OperationCache = OperationCache::new("rotation.slerp");
+
+static VECTOR_SLERP: OperationCache = OperationCache::new("vector.slerp");
+
+static ROTATION_TRANSLATION: OperationCache = OperationCache::new("rotation.translation");
+
+static ROTATION_TO_HOMOGENEOUS_MATRIX: OperationCache = OperationCache::new("rotation.to_homogeneous_matrix");
+
+static RIGID_TRANSFORM_LINEAR: OperationCache = OperationCache::new("rigid_transform.linear");
+
+static RIGID_TRANSFORM_TO_HOMOGENEOUS_MATRIX: OperationCache = OperationCache::new("rigid_transform.to_homogeneous_matrix");
+
+static AFFINE_TRANSFORM: OperationCache = OperationCache::new("affine_transform");
+
+static AFFINE_TRANSFORM_LINEAR: OperationCache = OperationCache::new("affine_transform.linear");
+
+static AFFINE_TRANSFORM_TRANSLATION: OperationCache = OperationCache::new("affine_transform.translation");
+
+static AFFINE_TRANSFORM_TO_HOMOGENEOUS_MATRIX: OperationCache = OperationCache::new("affine_transform.to_homogeneous_matrix");
+
+static AFFINE_TRANSFORM_INVERSE: OperationCache = OperationCache::new("affine_transform.inverse");
+
+static AFFINE_TRANSFORM_APPLY: OperationCache = OperationCache::new("affine_transform_apply");
+
+static REFLECTION: OperationCache = OperationCache::new("reflection");
+
+static SCALING: OperationCache = OperationCache::new("scaling");
+
+static SCALING_ALONG: OperationCache = OperationCache::new("scaling.along");
+
+static FRAME_TREE: OperationCache = OperationCache::new("frame.tree");
+
 /// Options for `exp`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ExpOptions {
@@ -329,6 +482,36 @@ pub struct EntryOptions {
 impl Default for EntryOptions {
     fn default() -> EntryOptions {
         EntryOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `row`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RowOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RowOptions {
+    fn default() -> RowOptions {
+        RowOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `column`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ColumnOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for ColumnOptions {
+    fn default() -> ColumnOptions {
+        ColumnOptions {
             budget: CallBudget::default(),
         }
     }
@@ -1698,6 +1881,811 @@ impl Default for VectorApplyEachOptions {
     }
 }
 
+/// Options for `rotation.identity`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotationIdentityOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RotationIdentityOptions {
+    fn default() -> RotationIdentityOptions {
+        RotationIdentityOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rotation.planar`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotationPlanarOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RotationPlanarOptions {
+    fn default() -> RotationPlanarOptions {
+        RotationPlanarOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rotation.axis_angle`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotationAxisAngleOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RotationAxisAngleOptions {
+    fn default() -> RotationAxisAngleOptions {
+        RotationAxisAngleOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rotation.quaternion`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotationQuaternionOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RotationQuaternionOptions {
+    fn default() -> RotationQuaternionOptions {
+        RotationQuaternionOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// The choices for `rotation.euler`'s `axes`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum RotationEulerAxes {
+    Moving,
+    Fixed,
+}
+
+impl RotationEulerAxes {
+    /// The exact name the engine receives.
+    pub fn name(self) -> &'static str {
+        match self {
+            RotationEulerAxes::Moving => "moving",
+            RotationEulerAxes::Fixed => "fixed",
+        }
+    }
+
+    /// The choice with this exact name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "moving" => Some(RotationEulerAxes::Moving),
+            "fixed" => Some(RotationEulerAxes::Fixed),
+            _ => None,
+        }
+    }
+}
+
+/// Options for `rotation.euler`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotationEulerOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RotationEulerOptions {
+    fn default() -> RotationEulerOptions {
+        RotationEulerOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rotation.from_to`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotationFromToOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RotationFromToOptions {
+    fn default() -> RotationFromToOptions {
+        RotationFromToOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rotation.matrix`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotationMatrixOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RotationMatrixOptions {
+    fn default() -> RotationMatrixOptions {
+        RotationMatrixOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rotation.inverse`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotationInverseOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RotationInverseOptions {
+    fn default() -> RotationInverseOptions {
+        RotationInverseOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rotation.to_matrix`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotationToMatrixOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RotationToMatrixOptions {
+    fn default() -> RotationToMatrixOptions {
+        RotationToMatrixOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rotation.linear`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotationLinearOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RotationLinearOptions {
+    fn default() -> RotationLinearOptions {
+        RotationLinearOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rotation_apply`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotationApplyOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RotationApplyOptions {
+    fn default() -> RotationApplyOptions {
+        RotationApplyOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rigid_transform`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RigidTransformOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RigidTransformOptions {
+    fn default() -> RigidTransformOptions {
+        RigidTransformOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rigid_transform.identity`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RigidTransformIdentityOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RigidTransformIdentityOptions {
+    fn default() -> RigidTransformIdentityOptions {
+        RigidTransformIdentityOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rigid_transform.inverse`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RigidTransformInverseOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RigidTransformInverseOptions {
+    fn default() -> RigidTransformInverseOptions {
+        RigidTransformInverseOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rigid_transform_apply`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RigidTransformApplyOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RigidTransformApplyOptions {
+    fn default() -> RigidTransformApplyOptions {
+        RigidTransformApplyOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rigid_transform.rotation`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RigidTransformRotationOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RigidTransformRotationOptions {
+    fn default() -> RigidTransformRotationOptions {
+        RigidTransformRotationOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rigid_transform.translation`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RigidTransformTranslationOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RigidTransformTranslationOptions {
+    fn default() -> RigidTransformTranslationOptions {
+        RigidTransformTranslationOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `frame`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FrameOptions {
+    /// The parent frame; defaults to Frame.world.
+    pub parent: Option<Expr>,
+    /// The rigid pose mapping child coordinates into the parent.
+    pub pose: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for FrameOptions {
+    fn default() -> FrameOptions {
+        FrameOptions {
+            parent: None,
+            pose: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `frame.parent`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FrameParentOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for FrameParentOptions {
+    fn default() -> FrameParentOptions {
+        FrameParentOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `frame.ancestors`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FrameAncestorsOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for FrameAncestorsOptions {
+    fn default() -> FrameAncestorsOptions {
+        FrameAncestorsOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `frame.pose_in`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FramePoseInOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for FramePoseInOptions {
+    fn default() -> FramePoseInOptions {
+        FramePoseInOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `frame.origin`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FrameOriginOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for FrameOriginOptions {
+    fn default() -> FrameOriginOptions {
+        FrameOriginOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `frame.axis`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FrameAxisOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for FrameAxisOptions {
+    fn default() -> FrameAxisOptions {
+        FrameAxisOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `frame.x_axis`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FrameXAxisOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for FrameXAxisOptions {
+    fn default() -> FrameXAxisOptions {
+        FrameXAxisOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `frame.y_axis`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FrameYAxisOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for FrameYAxisOptions {
+    fn default() -> FrameYAxisOptions {
+        FrameYAxisOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `frame.z_axis`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FrameZAxisOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for FrameZAxisOptions {
+    fn default() -> FrameZAxisOptions {
+        FrameZAxisOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rotation.from_reflections`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotationFromReflectionsOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RotationFromReflectionsOptions {
+    fn default() -> RotationFromReflectionsOptions {
+        RotationFromReflectionsOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rotation.to_reflections`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotationToReflectionsOptions {
+    /// An optional first reflection whose mirror contains the rotation axis.
+    pub first: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RotationToReflectionsOptions {
+    fn default() -> RotationToReflectionsOptions {
+        RotationToReflectionsOptions {
+            first: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rotation.angle`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotationAngleOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RotationAngleOptions {
+    fn default() -> RotationAngleOptions {
+        RotationAngleOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rotation.axis`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotationAxisOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RotationAxisOptions {
+    fn default() -> RotationAxisOptions {
+        RotationAxisOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rotation.to_quaternion`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotationToQuaternionOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RotationToQuaternionOptions {
+    fn default() -> RotationToQuaternionOptions {
+        RotationToQuaternionOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rotation.to_axis_angle`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotationToAxisAngleOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RotationToAxisAngleOptions {
+    fn default() -> RotationToAxisAngleOptions {
+        RotationToAxisAngleOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// The choices for `rotation.to_euler`'s `axes`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum RotationToEulerAxes {
+    Moving,
+    Fixed,
+}
+
+impl RotationToEulerAxes {
+    /// The exact name the engine receives.
+    pub fn name(self) -> &'static str {
+        match self {
+            RotationToEulerAxes::Moving => "moving",
+            RotationToEulerAxes::Fixed => "fixed",
+        }
+    }
+
+    /// The choice with this exact name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "moving" => Some(RotationToEulerAxes::Moving),
+            "fixed" => Some(RotationToEulerAxes::Fixed),
+            _ => None,
+        }
+    }
+}
+
+/// Options for `rotation.to_euler`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotationToEulerOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RotationToEulerOptions {
+    fn default() -> RotationToEulerOptions {
+        RotationToEulerOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rotation.slerp`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotationSlerpOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RotationSlerpOptions {
+    fn default() -> RotationSlerpOptions {
+        RotationSlerpOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `vector.slerp`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VectorSlerpOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for VectorSlerpOptions {
+    fn default() -> VectorSlerpOptions {
+        VectorSlerpOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rotation.translation`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotationTranslationOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RotationTranslationOptions {
+    fn default() -> RotationTranslationOptions {
+        RotationTranslationOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rotation.to_homogeneous_matrix`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotationToHomogeneousMatrixOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RotationToHomogeneousMatrixOptions {
+    fn default() -> RotationToHomogeneousMatrixOptions {
+        RotationToHomogeneousMatrixOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rigid_transform.linear`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RigidTransformLinearOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RigidTransformLinearOptions {
+    fn default() -> RigidTransformLinearOptions {
+        RigidTransformLinearOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `rigid_transform.to_homogeneous_matrix`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RigidTransformToHomogeneousMatrixOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for RigidTransformToHomogeneousMatrixOptions {
+    fn default() -> RigidTransformToHomogeneousMatrixOptions {
+        RigidTransformToHomogeneousMatrixOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `affine_transform`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AffineTransformOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for AffineTransformOptions {
+    fn default() -> AffineTransformOptions {
+        AffineTransformOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `affine_transform.linear`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AffineTransformLinearOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for AffineTransformLinearOptions {
+    fn default() -> AffineTransformLinearOptions {
+        AffineTransformLinearOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `affine_transform.translation`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AffineTransformTranslationOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for AffineTransformTranslationOptions {
+    fn default() -> AffineTransformTranslationOptions {
+        AffineTransformTranslationOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `affine_transform.to_homogeneous_matrix`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AffineTransformToHomogeneousMatrixOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for AffineTransformToHomogeneousMatrixOptions {
+    fn default() -> AffineTransformToHomogeneousMatrixOptions {
+        AffineTransformToHomogeneousMatrixOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `affine_transform.inverse`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AffineTransformInverseOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for AffineTransformInverseOptions {
+    fn default() -> AffineTransformInverseOptions {
+        AffineTransformInverseOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `affine_transform_apply`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AffineTransformApplyOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for AffineTransformApplyOptions {
+    fn default() -> AffineTransformApplyOptions {
+        AffineTransformApplyOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `reflection`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReflectionOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for ReflectionOptions {
+    fn default() -> ReflectionOptions {
+        ReflectionOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `scaling`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScalingOptions {
+    /// The frame; defaults to Frame.world.
+    pub frame: Option<Expr>,
+    /// The fixed point; defaults to the origin.
+    pub about: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for ScalingOptions {
+    fn default() -> ScalingOptions {
+        ScalingOptions {
+            frame: None,
+            about: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `scaling.along`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScalingAlongOptions {
+    /// The fixed point; defaults to the origin.
+    pub about: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for ScalingAlongOptions {
+    fn default() -> ScalingAlongOptions {
+        ScalingAlongOptions {
+            about: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `frame.tree`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FrameTreeOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for FrameTreeOptions {
+    fn default() -> FrameTreeOptions {
+        FrameTreeOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
 /// Operations owned by `verin-linear-algebra`, as methods on [`Ctx`].
 pub trait LinearAlgebraOperations {
     /// Returns the exponential of a scalar or a square matrix.
@@ -1752,6 +2740,24 @@ pub trait LinearAlgebraOperations {
     /// No claim: The result rearranges the input's entries; there is nothing to prove.
     /// No certificate: There is no claim to certify.
     fn entry(&self, matrix: Expr, row: &Integer, column: &Integer, options: EntryOptions) -> Result<Expr, Error>;
+
+    /// Returns the indexed row as a Vector.
+    ///
+    /// - `matrix`: An explicit matrix.
+    /// - `index`: The index, counted from 0.
+    ///
+    /// No claim: The result rearranges the input's entries; there is nothing to prove.
+    /// No certificate: The result rearranges the input's entries; there is nothing to prove.
+    fn row(&self, matrix: Expr, index: &Integer, options: RowOptions) -> Result<Expr, Error>;
+
+    /// Returns the indexed column as a Vector.
+    ///
+    /// - `matrix`: An explicit matrix.
+    /// - `index`: The index, counted from 0.
+    ///
+    /// No claim: The result rearranges the input's entries; there is nothing to prove.
+    /// No certificate: The result rearranges the input's entries; there is nothing to prove.
+    fn column(&self, matrix: Expr, index: &Integer, options: ColumnOptions) -> Result<Expr, Error>;
 
     /// Returns the matrix with rows and columns exchanged.
     ///
@@ -1892,21 +2898,21 @@ pub trait LinearAlgebraOperations {
     /// Certificate: `echelon_form`, checked by `matrix_at_points`.
     fn echelon_form(&self, matrix: Expr, options: EchelonFormOptions) -> Result<Expr, Error>;
 
-    /// Returns a basis of the row space as row vectors: the nonzero rows of echelon_form.
+    /// Returns the row subspace, including its basis and any parameter cases.
     ///
     /// - `matrix`: An explicit matrix.
     ///
-    /// Claim (`row_space`): The result is a basis of the row space of `matrix`, as `1 × n` matrices, wherever its vectors are defined.
+    /// Claim (`row_space`): The result is a basis of the row space of `matrix`, wherever its vectors are defined.
     /// Certificate: `row_space`, checked by `matrix_at_points`.
-    fn row_space(&self, matrix: Expr, options: RowSpaceOptions) -> Result<Vec<Expr>, Error>;
+    fn row_space(&self, matrix: Expr, options: RowSpaceOptions) -> Result<Expr, Error>;
 
-    /// Returns a basis of the column space as column vectors: the matrix's columns at its pivot columns.
+    /// Returns the column subspace, including its basis and any parameter cases.
     ///
     /// - `matrix`: An explicit matrix.
     ///
-    /// Claim (`column_space`): The result is a basis of the column space of `matrix`, as `m × 1` matrices (its columns at the pivot columns), wherever its vectors are defined.
+    /// Claim (`column_space`): The result is a basis of the column space of `matrix`, formed by its columns at the pivot columns, wherever its vectors are defined.
     /// Certificate: `column_space`, checked by `matrix_at_points`.
-    fn column_space(&self, matrix: Expr, options: ColumnSpaceOptions) -> Result<Vec<Expr>, Error>;
+    fn column_space(&self, matrix: Expr, options: ColumnSpaceOptions) -> Result<Expr, Error>;
 
     /// Returns the cofactor of an entry of a square matrix (rows and columns count from 0).
     ///
@@ -2012,10 +3018,10 @@ pub trait LinearAlgebraOperations {
     /// No certificate: Spectral claim checking is not yet registered.
     fn maximum(&self, sequence: Expr, options: MaximumOptions) -> Result<Expr, Error>;
 
-    /// Returns the condition that the vector belongs to this eigenspace.
+    /// Returns the condition that the vector belongs to this subspace or eigenspace.
     ///
-    /// - `space`: The eigenspace.
-    /// - `vector`: A column vector with the ambient dimension.
+    /// - `space`: The subspace.
+    /// - `vector`: A Vector with the ambient dimension (a legacy column matrix also works).
     ///
     /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
     /// No certificate: Spectral claim checking is not yet registered.
@@ -2055,17 +3061,17 @@ pub trait LinearAlgebraOperations {
     /// No certificate: Spectral claim checking is not yet registered.
     fn algebraic_multiplicity(&self, space: Expr, options: AlgebraicMultiplicityOptions) -> Result<Expr, Error>;
 
-    /// Returns the basis vectors as exact column matrices.
+    /// Returns the exact basis vectors.
     ///
-    /// - `space`: The eigenspace.
+    /// - `space`: The subspace.
     ///
     /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
     /// No certificate: Spectral claim checking is not yet registered.
     fn basis(&self, space: Expr, options: BasisOptions) -> Result<Vec<Expr>, Error>;
 
-    /// Returns the geometric multiplicity of the eigenvalue.
+    /// Returns the dimension of the subspace (the geometric multiplicity for an eigenvalue).
     ///
-    /// - `space`: The eigenspace.
+    /// - `space`: The subspace.
     ///
     /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
     /// No certificate: Spectral claim checking is not yet registered.
@@ -2341,6 +3347,420 @@ pub trait LinearAlgebraOperations {
     /// No claim: The result is built directly from the input components.
     /// No certificate: The result is built directly from the input components.
     fn vector_apply_each(&self, vector: Expr, f: Expr, options: VectorApplyEachOptions) -> Result<Expr, Error>;
+
+    /// Returns the identity rotation.
+    ///
+    /// - `n`: A positive dimension.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rotation_identity(&self, n: &Integer, options: RotationIdentityOptions) -> Result<Expr, Error>;
+
+    /// Returns a counterclockwise planar rotation.
+    ///
+    /// - `theta`: A real angle in radians.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rotation_planar(&self, theta: Expr, options: RotationPlanarOptions) -> Result<Expr, Error>;
+
+    /// Rotates about an axis by the right-hand rule.
+    ///
+    /// - `axis`: A nonzero real axis.
+    /// - `angle`: A real angle in radians.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rotation_axis_angle(&self, axis: Expr, angle: Expr, options: RotationAxisAngleOptions) -> Result<Expr, Error>;
+
+    /// Returns the rotation of a nonzero quaternion.
+    ///
+    /// - `w`: The real scalar component.
+    /// - `x`: The x component.
+    /// - `y`: The y component.
+    /// - `z`: The z component.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rotation_quaternion(&self, w: Expr, x: Expr, y: Expr, z: Expr, options: RotationQuaternionOptions) -> Result<Expr, Error>;
+
+    /// Returns a rotation from successive Euler angles.
+    ///
+    /// - `sequence`: The ordered sequence of axis letters.
+    /// - `angles`: One angle per axis.
+    /// - `axes`: Whether axes move with earlier rotations.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rotation_euler(&self, sequence: &str, angles: &[Expr], axes: RotationEulerAxes, options: RotationEulerOptions) -> Result<Expr, Error>;
+
+    /// Returns the shortest rotation between two directions.
+    ///
+    /// - `u`: The initial direction.
+    /// - `v`: The final direction, not opposite to the initial one.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rotation_from_to(&self, u: Expr, v: Expr, options: RotationFromToOptions) -> Result<Expr, Error>;
+
+    /// Validates and wraps a rotation matrix.
+    ///
+    /// - `matrix`: An orthogonal real matrix of determinant one.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rotation_matrix(&self, matrix: Expr, options: RotationMatrixOptions) -> Result<Expr, Error>;
+
+    /// Reverses the rotation.
+    ///
+    /// - `rotation`: A rotation.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rotation_inverse(&self, rotation: Expr, options: RotationInverseOptions) -> Result<Expr, Error>;
+
+    /// Returns the rotation matrix.
+    ///
+    /// - `rotation`: A rotation.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rotation_to_matrix(&self, rotation: Expr, options: RotationToMatrixOptions) -> Result<Expr, Error>;
+
+    /// The linear part of the rotation.
+    ///
+    /// - `rotation`: A rotation.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rotation_linear(&self, rotation: Expr, options: RotationLinearOptions) -> Result<Expr, Error>;
+
+    /// Applies the rotation.
+    ///
+    /// - `rotation`: A rotation.
+    /// - `value`: A point, vector or covector.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rotation_apply(&self, rotation: Expr, value: Expr, options: RotationApplyOptions) -> Result<Expr, Error>;
+
+    /// Constructs a rotation followed by a translation.
+    ///
+    /// - `rotation`: The orientation.
+    /// - `translation`: The displacement after rotation.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rigid_transform(&self, rotation: Expr, translation: Expr, options: RigidTransformOptions) -> Result<Expr, Error>;
+
+    /// Returns the identity rigid transform.
+    ///
+    /// - `n`: A positive dimension.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rigid_transform_identity(&self, n: &Integer, options: RigidTransformIdentityOptions) -> Result<Expr, Error>;
+
+    /// Reverses the rigid transform.
+    ///
+    /// - `transform`: A rigid transform.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rigid_transform_inverse(&self, transform: Expr, options: RigidTransformInverseOptions) -> Result<Expr, Error>;
+
+    /// Applies the transform; only points receive the translation.
+    ///
+    /// - `transform`: A rigid transform.
+    /// - `value`: A point, vector or covector.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rigid_transform_apply(&self, transform: Expr, value: Expr, options: RigidTransformApplyOptions) -> Result<Expr, Error>;
+
+    /// The rotation of the transform.
+    ///
+    /// - `transform`: A rigid transform.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rigid_transform_rotation(&self, transform: Expr, options: RigidTransformRotationOptions) -> Result<Expr, Error>;
+
+    /// The translation of the transform.
+    ///
+    /// - `transform`: A rigid transform.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rigid_transform_translation(&self, transform: Expr, options: RigidTransformTranslationOptions) -> Result<Expr, Error>;
+
+    /// Constructs a named child frame.
+    ///
+    /// - `name`: The name of the child frame.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn frame(&self, name: &str, options: FrameOptions) -> Result<Expr, Error>;
+
+    /// The parent, or none for the world frame.
+    ///
+    /// - `frame`: A coordinate frame.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn frame_parent(&self, frame: Expr, options: FrameParentOptions) -> Result<Option<Expr>, Error>;
+
+    /// Returns the parent chain, nearest first.
+    ///
+    /// - `frame`: A coordinate frame.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn frame_ancestors(&self, frame: Expr, options: FrameAncestorsOptions) -> Result<Vec<Expr>, Error>;
+
+    /// Maps coordinates in this frame to coordinates in the destination frame.
+    ///
+    /// - `frame`: A coordinate frame.
+    /// - `other`: The destination frame.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn frame_pose_in(&self, frame: Expr, other: Expr, options: FramePoseInOptions) -> Result<Expr, Error>;
+
+    /// The origin of the frame.
+    ///
+    /// - `frame`: A coordinate frame.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn frame_origin(&self, frame: Expr, options: FrameOriginOptions) -> Result<Expr, Error>;
+
+    /// Returns the indicated unit axis.
+    ///
+    /// - `frame`: A coordinate frame.
+    /// - `i`: The zero-based axis index.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn frame_axis(&self, frame: Expr, i: &Integer, options: FrameAxisOptions) -> Result<Expr, Error>;
+
+    /// The frame's first unit axis.
+    ///
+    /// - `frame`: A coordinate frame.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn frame_x_axis(&self, frame: Expr, options: FrameXAxisOptions) -> Result<Expr, Error>;
+
+    /// The frame's second unit axis.
+    ///
+    /// - `frame`: A coordinate frame.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn frame_y_axis(&self, frame: Expr, options: FrameYAxisOptions) -> Result<Expr, Error>;
+
+    /// The frame's third unit axis.
+    ///
+    /// - `frame`: A coordinate frame.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn frame_z_axis(&self, frame: Expr, options: FrameZAxisOptions) -> Result<Expr, Error>;
+
+    /// Composes two reflections in three dimensions, first n1, then n2.
+    ///
+    /// - `n1`: The normal of the first mirror.
+    /// - `n2`: The normal of the second mirror.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rotation_from_reflections(&self, n1: Expr, n2: Expr, options: RotationFromReflectionsOptions) -> Result<Expr, Error>;
+
+    /// Returns the first and second mirrors. The canonical first normal is perpendicular to the axis and a coordinate direction.
+    ///
+    /// - `rotation`: A rotation.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rotation_to_reflections(&self, rotation: Expr, options: RotationToReflectionsOptions) -> Result<Vec<Expr>, Error>;
+
+    /// The principal angle of a two- or three-dimensional rotation.
+    ///
+    /// - `rotation`: A rotation.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rotation_angle(&self, rotation: Expr, options: RotationAngleOptions) -> Result<Expr, Error>;
+
+    /// The unit axis of a nonidentity three-dimensional rotation.
+    ///
+    /// - `rotation`: A rotation.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rotation_axis(&self, rotation: Expr, options: RotationAxisOptions) -> Result<Expr, Error>;
+
+    /// Returns the unit quaternion components in scalar-first order with nonnegative scalar part.
+    ///
+    /// - `rotation`: A rotation.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rotation_to_quaternion(&self, rotation: Expr, options: RotationToQuaternionOptions) -> Result<Vec<Expr>, Error>;
+
+    /// Returns the unit axis and the principal angle. The identity has no unique axis.
+    ///
+    /// - `rotation`: A rotation.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rotation_to_axis_angle(&self, rotation: Expr, options: RotationToAxisAngleOptions) -> Result<Vec<Expr>, Error>;
+
+    /// Returns three Euler angles. At gimbal lock the last fixed-axis angle (first moving-axis angle) is zero.
+    ///
+    /// - `rotation`: A rotation.
+    /// - `seq`: Three ordered axis letters, with distinct adjacent axes.
+    /// - `axes`: Whether the axes move with earlier rotations.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rotation_to_euler(&self, rotation: Expr, seq: &str, axes: RotationToEulerAxes, options: RotationToEulerOptions) -> Result<Vec<Expr>, Error>;
+
+    /// Interpolates along the shortest spherical path between two rotations.
+    ///
+    /// - `rotation`: A rotation.
+    /// - `other`: The destination rotation.
+    /// - `t`: The interpolation parameter; may extrapolate outside zero to one.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rotation_slerp(&self, rotation: Expr, other: Expr, t: Expr, options: RotationSlerpOptions) -> Result<Expr, Error>;
+
+    /// Interpolates along the shortest spherical path between two real unit vectors.
+    ///
+    /// - `vector`: A vector.
+    /// - `other`: The second vector.
+    /// - `t`: The interpolation parameter; may extrapolate outside zero to one.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn vector_slerp(&self, vector: Expr, other: Expr, t: Expr, options: VectorSlerpOptions) -> Result<Expr, Error>;
+
+    /// The zero translation of a rotation.
+    ///
+    /// - `rotation`: A rotation.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rotation_translation(&self, rotation: Expr, options: RotationTranslationOptions) -> Result<Expr, Error>;
+
+    /// Returns the homogeneous matrix of the rotation.
+    ///
+    /// - `rotation`: A rotation.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rotation_to_homogeneous_matrix(&self, rotation: Expr, options: RotationToHomogeneousMatrixOptions) -> Result<Expr, Error>;
+
+    /// The linear part of the rigid transform.
+    ///
+    /// - `transform`: A rigid transform.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rigid_transform_linear(&self, transform: Expr, options: RigidTransformLinearOptions) -> Result<Expr, Error>;
+
+    /// Returns the homogeneous matrix of the rigid transform.
+    ///
+    /// - `transform`: A rigid transform.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn rigid_transform_to_homogeneous_matrix(&self, transform: Expr, options: RigidTransformToHomogeneousMatrixOptions) -> Result<Expr, Error>;
+
+    /// Constructs an invertible affine map.
+    ///
+    /// - `linear`: An invertible real square matrix.
+    /// - `translation`: The displacement after the linear part.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn affine_transform(&self, linear: Expr, translation: Expr, options: AffineTransformOptions) -> Result<Expr, Error>;
+
+    /// The linear part of the affine transform.
+    ///
+    /// - `transform`: An affine transform.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn affine_transform_linear(&self, transform: Expr, options: AffineTransformLinearOptions) -> Result<Expr, Error>;
+
+    /// The translation of the affine transform.
+    ///
+    /// - `transform`: An affine transform.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn affine_transform_translation(&self, transform: Expr, options: AffineTransformTranslationOptions) -> Result<Expr, Error>;
+
+    /// Returns the homogeneous matrix of the affine transform.
+    ///
+    /// - `transform`: An affine transform.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn affine_transform_to_homogeneous_matrix(&self, transform: Expr, options: AffineTransformToHomogeneousMatrixOptions) -> Result<Expr, Error>;
+
+    /// Reverses the affine transform.
+    ///
+    /// - `transform`: An affine transform.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn affine_transform_inverse(&self, transform: Expr, options: AffineTransformInverseOptions) -> Result<Expr, Error>;
+
+    /// Applies the map; a covector uses the inverse transpose.
+    ///
+    /// - `transform`: An affine transform.
+    /// - `value`: A point, vector or covector.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn affine_transform_apply(&self, transform: Expr, value: Expr, options: AffineTransformApplyOptions) -> Result<Expr, Error>;
+
+    /// Reflects across the hyperplane perpendicular to the normal.
+    ///
+    /// - `normal`: A nonzero real normal to the mirror through the origin.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn reflection(&self, normal: Expr, options: ReflectionOptions) -> Result<Expr, Error>;
+
+    /// Scales along the axes of the frame about a fixed point.
+    ///
+    /// - `factors`: A uniform scale factor or per-axis factors.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn scaling(&self, factors: impl crate::ExpressionOrTuple, options: ScalingOptions) -> Result<Expr, Error>;
+
+    /// Scales one direction, leaving orthogonal directions unchanged.
+    ///
+    /// - `direction`: A nonzero real direction.
+    /// - `k`: The nonzero factor along the direction.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn scaling_along(&self, direction: Expr, k: Expr, options: ScalingAlongOptions) -> Result<Expr, Error>;
+
+    /// Collects an immutable tree of (frame, children) pairs rooted at Frame.world.
+    ///
+    /// - `things`: Frames and expressions containing frames.
+    ///
+    /// No claim: The result is built directly from the input components.
+    /// No certificate: The result is built directly from the input components.
+    fn frame_tree(&self, things: &[Expr], options: FrameTreeOptions) -> Result<Expr, Error>;
 }
 
 macro_rules! methods { () => {
@@ -2387,6 +3807,24 @@ macro_rules! methods { () => {
             Value::Integer(column.clone()),
         ], budget, crate::CallResultKind::Expression)?;
         into_expression("entry", result)
+    }
+
+    fn row(&self, matrix: Expr, index: &Integer, options: RowOptions) -> Result<Expr, Error> {
+        let RowOptions { budget } = options;
+        let result = self.typed_call(&ROW, &[
+            Value::Expr(matrix),
+            Value::Integer(index.clone()),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("row", result)
+    }
+
+    fn column(&self, matrix: Expr, index: &Integer, options: ColumnOptions) -> Result<Expr, Error> {
+        let ColumnOptions { budget } = options;
+        let result = self.typed_call(&COLUMN, &[
+            Value::Expr(matrix),
+            Value::Integer(index.clone()),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("column", result)
     }
 
     fn transpose(&self, matrix: Expr, options: TransposeOptions) -> Result<Expr, Error> {
@@ -2500,16 +3938,16 @@ macro_rules! methods { () => {
         into_expression("echelon_form", result)
     }
 
-    fn row_space(&self, matrix: Expr, options: RowSpaceOptions) -> Result<Vec<Expr>, Error> {
+    fn row_space(&self, matrix: Expr, options: RowSpaceOptions) -> Result<Expr, Error> {
         let RowSpaceOptions { budget } = options;
-        let result = self.typed_call(&ROW_SPACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
-        into_list("row_space", result)?.into_iter().map(|item| into_expression("row_space", item)).collect()
+        let result = self.typed_call(&ROW_SPACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
+        into_expression("row_space", result)
     }
 
-    fn column_space(&self, matrix: Expr, options: ColumnSpaceOptions) -> Result<Vec<Expr>, Error> {
+    fn column_space(&self, matrix: Expr, options: ColumnSpaceOptions) -> Result<Expr, Error> {
         let ColumnSpaceOptions { budget } = options;
-        let result = self.typed_call(&COLUMN_SPACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
-        into_list("column_space", result)?.into_iter().map(|item| into_expression("column_space", item)).collect()
+        let result = self.typed_call(&COLUMN_SPACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
+        into_expression("column_space", result)
     }
 
     fn cofactor(&self, matrix: Expr, row: &Integer, column: &Integer, options: CofactorOptions) -> Result<Expr, Error> {
@@ -2926,6 +4364,366 @@ macro_rules! methods { () => {
         ], budget, crate::CallResultKind::Expression)?;
         into_expression("vector.apply_each", result)
     }
+
+    fn rotation_identity(&self, n: &Integer, options: RotationIdentityOptions) -> Result<Expr, Error> {
+        let RotationIdentityOptions { budget } = options;
+        let result = self.typed_call(&ROTATION_IDENTITY, &[Value::Integer(n.clone())], budget, crate::CallResultKind::Expression)?;
+        into_expression("rotation.identity", result)
+    }
+
+    fn rotation_planar(&self, theta: Expr, options: RotationPlanarOptions) -> Result<Expr, Error> {
+        let RotationPlanarOptions { budget } = options;
+        let result = self.typed_call(&ROTATION_PLANAR, &[Value::Expr(theta)], budget, crate::CallResultKind::Expression)?;
+        into_expression("rotation.planar", result)
+    }
+
+    fn rotation_axis_angle(&self, axis: Expr, angle: Expr, options: RotationAxisAngleOptions) -> Result<Expr, Error> {
+        let RotationAxisAngleOptions { budget } = options;
+        let result = self.typed_call(&ROTATION_AXIS_ANGLE, &[
+            Value::Expr(axis),
+            Value::Expr(angle),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("rotation.axis_angle", result)
+    }
+
+    fn rotation_quaternion(&self, w: Expr, x: Expr, y: Expr, z: Expr, options: RotationQuaternionOptions) -> Result<Expr, Error> {
+        let RotationQuaternionOptions { budget } = options;
+        let result = self.typed_call(&ROTATION_QUATERNION, &[
+            Value::Expr(w),
+            Value::Expr(x),
+            Value::Expr(y),
+            Value::Expr(z),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("rotation.quaternion", result)
+    }
+
+    fn rotation_euler(&self, sequence: &str, angles: &[Expr], axes: RotationEulerAxes, options: RotationEulerOptions) -> Result<Expr, Error> {
+        let RotationEulerOptions { budget } = options;
+        let result = self.typed_call(&ROTATION_EULER, &[
+            Value::Text(sequence.to_owned()),
+            Value::List(angles.iter().map(|item| Value::Expr(*item)).collect()),
+            Value::Text(axes.name().to_owned()),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("rotation.euler", result)
+    }
+
+    fn rotation_from_to(&self, u: Expr, v: Expr, options: RotationFromToOptions) -> Result<Expr, Error> {
+        let RotationFromToOptions { budget } = options;
+        let result = self.typed_call(&ROTATION_FROM_TO, &[
+            Value::Expr(u),
+            Value::Expr(v),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("rotation.from_to", result)
+    }
+
+    fn rotation_matrix(&self, matrix: Expr, options: RotationMatrixOptions) -> Result<Expr, Error> {
+        let RotationMatrixOptions { budget } = options;
+        let result = self.typed_call(&ROTATION_MATRIX, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
+        into_expression("rotation.matrix", result)
+    }
+
+    fn rotation_inverse(&self, rotation: Expr, options: RotationInverseOptions) -> Result<Expr, Error> {
+        let RotationInverseOptions { budget } = options;
+        let result = self.typed_call(&ROTATION_INVERSE, &[Value::Expr(rotation)], budget, crate::CallResultKind::Expression)?;
+        into_expression("rotation.inverse", result)
+    }
+
+    fn rotation_to_matrix(&self, rotation: Expr, options: RotationToMatrixOptions) -> Result<Expr, Error> {
+        let RotationToMatrixOptions { budget } = options;
+        let result = self.typed_call(&ROTATION_TO_MATRIX, &[Value::Expr(rotation)], budget, crate::CallResultKind::Expression)?;
+        into_expression("rotation.to_matrix", result)
+    }
+
+    fn rotation_linear(&self, rotation: Expr, options: RotationLinearOptions) -> Result<Expr, Error> {
+        let RotationLinearOptions { budget } = options;
+        let result = self.typed_call(&ROTATION_LINEAR, &[Value::Expr(rotation)], budget, crate::CallResultKind::Expression)?;
+        into_expression("rotation.linear", result)
+    }
+
+    fn rotation_apply(&self, rotation: Expr, value: Expr, options: RotationApplyOptions) -> Result<Expr, Error> {
+        let RotationApplyOptions { budget } = options;
+        let result = self.typed_call(&ROTATION_APPLY, &[
+            Value::Expr(rotation),
+            Value::Expr(value),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("rotation_apply", result)
+    }
+
+    fn rigid_transform(&self, rotation: Expr, translation: Expr, options: RigidTransformOptions) -> Result<Expr, Error> {
+        let RigidTransformOptions { budget } = options;
+        let result = self.typed_call(&RIGID_TRANSFORM, &[
+            Value::Expr(rotation),
+            Value::Expr(translation),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("rigid_transform", result)
+    }
+
+    fn rigid_transform_identity(&self, n: &Integer, options: RigidTransformIdentityOptions) -> Result<Expr, Error> {
+        let RigidTransformIdentityOptions { budget } = options;
+        let result = self.typed_call(&RIGID_TRANSFORM_IDENTITY, &[Value::Integer(n.clone())], budget, crate::CallResultKind::Expression)?;
+        into_expression("rigid_transform.identity", result)
+    }
+
+    fn rigid_transform_inverse(&self, transform: Expr, options: RigidTransformInverseOptions) -> Result<Expr, Error> {
+        let RigidTransformInverseOptions { budget } = options;
+        let result = self.typed_call(&RIGID_TRANSFORM_INVERSE, &[Value::Expr(transform)], budget, crate::CallResultKind::Expression)?;
+        into_expression("rigid_transform.inverse", result)
+    }
+
+    fn rigid_transform_apply(&self, transform: Expr, value: Expr, options: RigidTransformApplyOptions) -> Result<Expr, Error> {
+        let RigidTransformApplyOptions { budget } = options;
+        let result = self.typed_call(&RIGID_TRANSFORM_APPLY, &[
+            Value::Expr(transform),
+            Value::Expr(value),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("rigid_transform_apply", result)
+    }
+
+    fn rigid_transform_rotation(&self, transform: Expr, options: RigidTransformRotationOptions) -> Result<Expr, Error> {
+        let RigidTransformRotationOptions { budget } = options;
+        let result = self.typed_call(&RIGID_TRANSFORM_ROTATION, &[Value::Expr(transform)], budget, crate::CallResultKind::Expression)?;
+        into_expression("rigid_transform.rotation", result)
+    }
+
+    fn rigid_transform_translation(&self, transform: Expr, options: RigidTransformTranslationOptions) -> Result<Expr, Error> {
+        let RigidTransformTranslationOptions { budget } = options;
+        let result = self.typed_call(&RIGID_TRANSFORM_TRANSLATION, &[Value::Expr(transform)], budget, crate::CallResultKind::Expression)?;
+        into_expression("rigid_transform.translation", result)
+    }
+
+    fn frame(&self, name: &str, options: FrameOptions) -> Result<Expr, Error> {
+        let FrameOptions { parent, pose, budget } = options;
+        let result = self.typed_call(&FRAME, &[
+            Value::Text(name.to_owned()),
+            match parent { Some(value) => Value::Expr(value), None => Value::Nothing },
+            match pose { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("frame", result)
+    }
+
+    fn frame_parent(&self, frame: Expr, options: FrameParentOptions) -> Result<Option<Expr>, Error> {
+        let FrameParentOptions { budget } = options;
+        let result = self.typed_call(&FRAME_PARENT, &[Value::Expr(frame)], budget, crate::CallResultKind::Other)?;
+        match result { Value::Nothing => Ok(None), value => into_expression("frame.parent", value).map(Some) }
+    }
+
+    fn frame_ancestors(&self, frame: Expr, options: FrameAncestorsOptions) -> Result<Vec<Expr>, Error> {
+        let FrameAncestorsOptions { budget } = options;
+        let result = self.typed_call(&FRAME_ANCESTORS, &[Value::Expr(frame)], budget, crate::CallResultKind::Other)?;
+        into_list("frame.ancestors", result)?.into_iter().map(|item| into_expression("frame.ancestors", item)).collect()
+    }
+
+    fn frame_pose_in(&self, frame: Expr, other: Expr, options: FramePoseInOptions) -> Result<Expr, Error> {
+        let FramePoseInOptions { budget } = options;
+        let result = self.typed_call(&FRAME_POSE_IN, &[
+            Value::Expr(frame),
+            Value::Expr(other),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("frame.pose_in", result)
+    }
+
+    fn frame_origin(&self, frame: Expr, options: FrameOriginOptions) -> Result<Expr, Error> {
+        let FrameOriginOptions { budget } = options;
+        let result = self.typed_call(&FRAME_ORIGIN, &[Value::Expr(frame)], budget, crate::CallResultKind::Expression)?;
+        into_expression("frame.origin", result)
+    }
+
+    fn frame_axis(&self, frame: Expr, i: &Integer, options: FrameAxisOptions) -> Result<Expr, Error> {
+        let FrameAxisOptions { budget } = options;
+        let result = self.typed_call(&FRAME_AXIS, &[
+            Value::Expr(frame),
+            Value::Integer(i.clone()),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("frame.axis", result)
+    }
+
+    fn frame_x_axis(&self, frame: Expr, options: FrameXAxisOptions) -> Result<Expr, Error> {
+        let FrameXAxisOptions { budget } = options;
+        let result = self.typed_call(&FRAME_X_AXIS, &[Value::Expr(frame)], budget, crate::CallResultKind::Expression)?;
+        into_expression("frame.x_axis", result)
+    }
+
+    fn frame_y_axis(&self, frame: Expr, options: FrameYAxisOptions) -> Result<Expr, Error> {
+        let FrameYAxisOptions { budget } = options;
+        let result = self.typed_call(&FRAME_Y_AXIS, &[Value::Expr(frame)], budget, crate::CallResultKind::Expression)?;
+        into_expression("frame.y_axis", result)
+    }
+
+    fn frame_z_axis(&self, frame: Expr, options: FrameZAxisOptions) -> Result<Expr, Error> {
+        let FrameZAxisOptions { budget } = options;
+        let result = self.typed_call(&FRAME_Z_AXIS, &[Value::Expr(frame)], budget, crate::CallResultKind::Expression)?;
+        into_expression("frame.z_axis", result)
+    }
+
+    fn rotation_from_reflections(&self, n1: Expr, n2: Expr, options: RotationFromReflectionsOptions) -> Result<Expr, Error> {
+        let RotationFromReflectionsOptions { budget } = options;
+        let result = self.typed_call(&ROTATION_FROM_REFLECTIONS, &[
+            Value::Expr(n1),
+            Value::Expr(n2),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("rotation.from_reflections", result)
+    }
+
+    fn rotation_to_reflections(&self, rotation: Expr, options: RotationToReflectionsOptions) -> Result<Vec<Expr>, Error> {
+        let RotationToReflectionsOptions { first, budget } = options;
+        let result = self.typed_call(&ROTATION_TO_REFLECTIONS, &[
+            Value::Expr(rotation),
+            match first { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Other)?;
+        into_list("rotation.to_reflections", result)?.into_iter().map(|item| into_expression("rotation.to_reflections", item)).collect()
+    }
+
+    fn rotation_angle(&self, rotation: Expr, options: RotationAngleOptions) -> Result<Expr, Error> {
+        let RotationAngleOptions { budget } = options;
+        let result = self.typed_call(&ROTATION_ANGLE, &[Value::Expr(rotation)], budget, crate::CallResultKind::Expression)?;
+        into_expression("rotation.angle", result)
+    }
+
+    fn rotation_axis(&self, rotation: Expr, options: RotationAxisOptions) -> Result<Expr, Error> {
+        let RotationAxisOptions { budget } = options;
+        let result = self.typed_call(&ROTATION_AXIS, &[Value::Expr(rotation)], budget, crate::CallResultKind::Expression)?;
+        into_expression("rotation.axis", result)
+    }
+
+    fn rotation_to_quaternion(&self, rotation: Expr, options: RotationToQuaternionOptions) -> Result<Vec<Expr>, Error> {
+        let RotationToQuaternionOptions { budget } = options;
+        let result = self.typed_call(&ROTATION_TO_QUATERNION, &[Value::Expr(rotation)], budget, crate::CallResultKind::Other)?;
+        into_list("rotation.to_quaternion", result)?.into_iter().map(|item| into_expression("rotation.to_quaternion", item)).collect()
+    }
+
+    fn rotation_to_axis_angle(&self, rotation: Expr, options: RotationToAxisAngleOptions) -> Result<Vec<Expr>, Error> {
+        let RotationToAxisAngleOptions { budget } = options;
+        let result = self.typed_call(&ROTATION_TO_AXIS_ANGLE, &[Value::Expr(rotation)], budget, crate::CallResultKind::Other)?;
+        into_list("rotation.to_axis_angle", result)?.into_iter().map(|item| into_expression("rotation.to_axis_angle", item)).collect()
+    }
+
+    fn rotation_to_euler(&self, rotation: Expr, seq: &str, axes: RotationToEulerAxes, options: RotationToEulerOptions) -> Result<Vec<Expr>, Error> {
+        let RotationToEulerOptions { budget } = options;
+        let result = self.typed_call(&ROTATION_TO_EULER, &[
+            Value::Expr(rotation),
+            Value::Text(seq.to_owned()),
+            Value::Text(axes.name().to_owned()),
+        ], budget, crate::CallResultKind::Other)?;
+        into_list("rotation.to_euler", result)?.into_iter().map(|item| into_expression("rotation.to_euler", item)).collect()
+    }
+
+    fn rotation_slerp(&self, rotation: Expr, other: Expr, t: Expr, options: RotationSlerpOptions) -> Result<Expr, Error> {
+        let RotationSlerpOptions { budget } = options;
+        let result = self.typed_call(&ROTATION_SLERP, &[
+            Value::Expr(rotation),
+            Value::Expr(other),
+            Value::Expr(t),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("rotation.slerp", result)
+    }
+
+    fn vector_slerp(&self, vector: Expr, other: Expr, t: Expr, options: VectorSlerpOptions) -> Result<Expr, Error> {
+        let VectorSlerpOptions { budget } = options;
+        let result = self.typed_call(&VECTOR_SLERP, &[
+            Value::Expr(vector),
+            Value::Expr(other),
+            Value::Expr(t),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("vector.slerp", result)
+    }
+
+    fn rotation_translation(&self, rotation: Expr, options: RotationTranslationOptions) -> Result<Expr, Error> {
+        let RotationTranslationOptions { budget } = options;
+        let result = self.typed_call(&ROTATION_TRANSLATION, &[Value::Expr(rotation)], budget, crate::CallResultKind::Expression)?;
+        into_expression("rotation.translation", result)
+    }
+
+    fn rotation_to_homogeneous_matrix(&self, rotation: Expr, options: RotationToHomogeneousMatrixOptions) -> Result<Expr, Error> {
+        let RotationToHomogeneousMatrixOptions { budget } = options;
+        let result = self.typed_call(&ROTATION_TO_HOMOGENEOUS_MATRIX, &[Value::Expr(rotation)], budget, crate::CallResultKind::Expression)?;
+        into_expression("rotation.to_homogeneous_matrix", result)
+    }
+
+    fn rigid_transform_linear(&self, transform: Expr, options: RigidTransformLinearOptions) -> Result<Expr, Error> {
+        let RigidTransformLinearOptions { budget } = options;
+        let result = self.typed_call(&RIGID_TRANSFORM_LINEAR, &[Value::Expr(transform)], budget, crate::CallResultKind::Expression)?;
+        into_expression("rigid_transform.linear", result)
+    }
+
+    fn rigid_transform_to_homogeneous_matrix(&self, transform: Expr, options: RigidTransformToHomogeneousMatrixOptions) -> Result<Expr, Error> {
+        let RigidTransformToHomogeneousMatrixOptions { budget } = options;
+        let result = self.typed_call(&RIGID_TRANSFORM_TO_HOMOGENEOUS_MATRIX, &[Value::Expr(transform)], budget, crate::CallResultKind::Expression)?;
+        into_expression("rigid_transform.to_homogeneous_matrix", result)
+    }
+
+    fn affine_transform(&self, linear: Expr, translation: Expr, options: AffineTransformOptions) -> Result<Expr, Error> {
+        let AffineTransformOptions { budget } = options;
+        let result = self.typed_call(&AFFINE_TRANSFORM, &[
+            Value::Expr(linear),
+            Value::Expr(translation),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("affine_transform", result)
+    }
+
+    fn affine_transform_linear(&self, transform: Expr, options: AffineTransformLinearOptions) -> Result<Expr, Error> {
+        let AffineTransformLinearOptions { budget } = options;
+        let result = self.typed_call(&AFFINE_TRANSFORM_LINEAR, &[Value::Expr(transform)], budget, crate::CallResultKind::Expression)?;
+        into_expression("affine_transform.linear", result)
+    }
+
+    fn affine_transform_translation(&self, transform: Expr, options: AffineTransformTranslationOptions) -> Result<Expr, Error> {
+        let AffineTransformTranslationOptions { budget } = options;
+        let result = self.typed_call(&AFFINE_TRANSFORM_TRANSLATION, &[Value::Expr(transform)], budget, crate::CallResultKind::Expression)?;
+        into_expression("affine_transform.translation", result)
+    }
+
+    fn affine_transform_to_homogeneous_matrix(&self, transform: Expr, options: AffineTransformToHomogeneousMatrixOptions) -> Result<Expr, Error> {
+        let AffineTransformToHomogeneousMatrixOptions { budget } = options;
+        let result = self.typed_call(&AFFINE_TRANSFORM_TO_HOMOGENEOUS_MATRIX, &[Value::Expr(transform)], budget, crate::CallResultKind::Expression)?;
+        into_expression("affine_transform.to_homogeneous_matrix", result)
+    }
+
+    fn affine_transform_inverse(&self, transform: Expr, options: AffineTransformInverseOptions) -> Result<Expr, Error> {
+        let AffineTransformInverseOptions { budget } = options;
+        let result = self.typed_call(&AFFINE_TRANSFORM_INVERSE, &[Value::Expr(transform)], budget, crate::CallResultKind::Expression)?;
+        into_expression("affine_transform.inverse", result)
+    }
+
+    fn affine_transform_apply(&self, transform: Expr, value: Expr, options: AffineTransformApplyOptions) -> Result<Expr, Error> {
+        let AffineTransformApplyOptions { budget } = options;
+        let result = self.typed_call(&AFFINE_TRANSFORM_APPLY, &[
+            Value::Expr(transform),
+            Value::Expr(value),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("affine_transform_apply", result)
+    }
+
+    fn reflection(&self, normal: Expr, options: ReflectionOptions) -> Result<Expr, Error> {
+        let ReflectionOptions { budget } = options;
+        let result = self.typed_call(&REFLECTION, &[Value::Expr(normal)], budget, crate::CallResultKind::Expression)?;
+        into_expression("reflection", result)
+    }
+
+    fn scaling(&self, factors: impl crate::ExpressionOrTuple, options: ScalingOptions) -> Result<Expr, Error> {
+        let ScalingOptions { frame, about, budget } = options;
+        let result = self.typed_call(&SCALING, &[
+            factors.into_value(),
+            match frame { Some(value) => Value::Expr(value), None => Value::Nothing },
+            match about { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("scaling", result)
+    }
+
+    fn scaling_along(&self, direction: Expr, k: Expr, options: ScalingAlongOptions) -> Result<Expr, Error> {
+        let ScalingAlongOptions { about, budget } = options;
+        let result = self.typed_call(&SCALING_ALONG, &[
+            Value::Expr(direction),
+            Value::Expr(k),
+            match about { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("scaling.along", result)
+    }
+
+    fn frame_tree(&self, things: &[Expr], options: FrameTreeOptions) -> Result<Expr, Error> {
+        let FrameTreeOptions { budget } = options;
+        let result = self.typed_call(&FRAME_TREE, &[Value::List(things.iter().map(|item| Value::Expr(*item)).collect())], budget, crate::CallResultKind::Expression)?;
+        into_expression("frame.tree", result)
+    }
 } }
 
 impl LinearAlgebraOperations for Ctx<'_> { methods!(); }
@@ -3019,6 +4817,22 @@ impl Lazy<'_, '_> {
     pub fn echelon_form(&self, matrix: Expr, options: EchelonFormOptions) -> Result<Expr, Error> {
         let EchelonFormOptions { budget } = options;
         lazy_call(self.ctx, &ECHELON_FORM, &[Value::Expr(matrix)], budget)
+    }
+
+    /// Like [`LinearAlgebraOperations::row_space`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn row_space(&self, matrix: Expr, options: RowSpaceOptions) -> Result<Expr, Error> {
+        let RowSpaceOptions { budget } = options;
+        lazy_call(self.ctx, &ROW_SPACE, &[Value::Expr(matrix)], budget)
+    }
+
+    /// Like [`LinearAlgebraOperations::column_space`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn column_space(&self, matrix: Expr, options: ColumnSpaceOptions) -> Result<Expr, Error> {
+        let ColumnSpaceOptions { budget } = options;
+        lazy_call(self.ctx, &COLUMN_SPACE, &[Value::Expr(matrix)], budget)
     }
 
     /// Like [`LinearAlgebraOperations::cofactor_matrix`], but returns a pending value that is computed when observed.

@@ -12,7 +12,14 @@ use verin_kernel::{
 use crate::matrix::split_guards;
 use crate::operations::{expression, invalid};
 
+mod affine;
+mod frames;
 mod operations;
+mod rotations;
+
+pub(crate) use affine::NOTATIONS as AFFINE_NOTATIONS;
+pub(crate) use frames::NOTATIONS as FRAME_NOTATIONS;
+pub(crate) use rotations::NOTATIONS as ROTATION_NOTATIONS;
 
 const COVECTOR: &str = "Covector";
 const VECTOR: &str = "Vector";
@@ -20,7 +27,7 @@ const POINT: &str = "Point";
 const WORLD: &str = "frame_world";
 const COMPONENT: &str = "vector_component";
 
-static ROWS: [N; 27] = [
+static ROWS: [N; 28] = [
     N::head(COVECTOR, 0)
         .with_variable_arity()
         .with_metadata(geometric_value),
@@ -74,6 +81,7 @@ static ROWS: [N; 27] = [
     N::operation("vector.norm", norm, 0),
     N::operation("vector.normalize", operations::normalize, 0),
     N::operation("vector.outer", operations::outer, 0),
+    N::operation("vector.slerp", rotations::vector_slerp, 0),
     N::head(COMPONENT, 2).with_metadata(projection),
 ];
 pub(crate) const NOTATIONS: StaticNotations = StaticNotations::new(&ROWS);
@@ -128,34 +136,59 @@ fn make(ctx: &Ctx<'_>, name: &str, entries: &[Expr]) -> Result<Expr, Error> {
     ctx.construct(id, entries)
 }
 
-fn frame_guards(ctx: &Ctx<'_>, arg: Option<&Value>) -> Result<Vec<Expr>, Error> {
-    match arg {
-        None | Some(Value::Nothing) => return Ok(Vec::new()),
-        Some(Value::Expr(e)) => {
-            let (frame, guards) = split_guards(ctx, ctx.force(*e)?)?;
-            if frame == make(ctx, WORLD, &[])? {
-                return Ok(guards);
-            }
-        }
-        _ => {}
+/// Construct a standard-frame vector from ordered scalar components.
+pub(crate) fn vector(ctx: &Ctx<'_>, components: &[Expr]) -> Result<Expr, Error> {
+    make(ctx, VECTOR, components)
+}
+
+pub(crate) fn explicit_vector<'w>(ctx: &Ctx<'w>, value: Expr) -> Result<Option<&'w [Expr]>, Error> {
+    Ok(match ctx.view(value)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if Some(function) == ctx.registry().function(VECTOR) => Some(arguments),
+        _ => None,
+    })
+}
+
+type Components<'w> = (Cow<'w, [Expr]>, Vec<Expr>);
+
+/// Read a Vector's components, excluding points and covectors.
+pub(crate) fn vector_entries<'w>(
+    ctx: &Ctx<'w>,
+    value: Expr,
+) -> Result<Option<Components<'w>>, Error> {
+    if let Some(entries) = explicit_vector(ctx, value)? {
+        return Ok(Some((Cow::Borrowed(entries), Vec::new())));
     }
-    Err(invalid(
-        "frame",
-        "use Frame.world for standard-frame components",
-    ))
+    if geometry_kind(ctx, value)? != Some(VECTOR) {
+        return Ok(None);
+    }
+    entries(ctx, value, VECTOR).map(Some)
+}
+
+/// Materialize a vector as a column for an internal operation on expressions.
+pub(crate) fn vector_column(ctx: &Ctx<'_>, value: Expr) -> Result<Option<Expr>, Error> {
+    let Some((components, guards)) = vector_entries(ctx, value)? else {
+        return Ok(None);
+    };
+    let column = crate::matrix::build(ctx, components.len(), 1, &components)?;
+    Ok(Some(ctx.guarded(column, &guards)?))
 }
 
 fn construct(ctx: &Ctx<'_>, args: &[Value], name: &str) -> Result<Value, Error> {
-    let guards = frame_guards(ctx, args.get(1))?;
+    let frame = frames::argument(ctx, args.get(1))?;
     let Some(Value::List(args)) = args.first() else {
         return Err(invalid("components", "give the ordered scalar components"));
     };
     let values = (0..args.len())
         .map(|i| expression(name, args, i))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Value::Expr(
-        ctx.guarded(make(ctx, name, &values)?, &guards)?,
-    ))
+    Ok(Value::Expr(frames::in_world(
+        ctx,
+        frame,
+        make(ctx, name, &values)?,
+    )?))
 }
 
 fn head(ctx: &Ctx<'_>, e: Expr, name: &str) -> Result<bool, Error> {
@@ -258,11 +291,7 @@ fn component_facts(ctx: &Ctx<'_>, _: FunctionId, args: &[Expr]) -> Facts {
     f
 }
 
-fn entries<'w>(
-    ctx: &Ctx<'w>,
-    value: Expr,
-    name: &str,
-) -> Result<(Cow<'w, [Expr]>, Vec<Expr>), Error> {
+fn entries<'w>(ctx: &Ctx<'w>, value: Expr, name: &str) -> Result<Components<'w>, Error> {
     let (value, guards) = split_guards(ctx, ctx.force(value)?)?;
     let n = dimension(ctx, value, name)?;
     if let Some(entries) = explicit_entries(ctx, value)? {
@@ -289,8 +318,9 @@ fn entries<'w>(
 }
 
 fn components(ctx: &Ctx<'_>, args: &[Value], name: &str) -> Result<Value, Error> {
-    let (values, mut guards) = entries(ctx, expression(name, args, 0)?, name)?;
-    guards.extend(frame_guards(ctx, args.get(1))?);
+    let frame = frames::argument(ctx, args.get(1))?;
+    let value = frames::from_world(ctx, frame, expression(name, args, 0)?)?;
+    let (values, guards) = entries(ctx, value, name)?;
     Ok(Value::List(
         values
             .iter()
@@ -381,8 +411,9 @@ fn products(ctx: &Ctx<'_>, args: &[Value], cross: bool) -> Result<Value, Error> 
 
 fn norm(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let value = expression("norm", args, 0)?;
+    let frame = frames::argument(ctx, args.get(2))?;
+    let value = frames::from_world(ctx, frame, value)?;
     let (plain, mut guards) = split_guards(ctx, ctx.force(value)?)?;
-    guards.extend(frame_guards(ctx, args.get(2))?);
     let two = ctx.integer(Integer::from_i64(2))?;
     let p = match args.get(1) {
         Some(Value::Expr(p)) => {
@@ -463,6 +494,46 @@ pub enum GeometryArithmetic {
     Multiply,
     Divide,
     Power,
+}
+
+/// Left application and composition of rigid transforms.
+#[doc(hidden)]
+pub fn transform_binary(
+    ctx: &Ctx<'_>,
+    op: GeometryArithmetic,
+    a: Expr,
+    b: Expr,
+) -> Result<Option<Expr>, Error> {
+    let is_transform = |value| {
+        let (value, _) = split_guards(ctx, value)?;
+        Ok::<_, Error>((
+            affine::is_affine(ctx, value)?,
+            frames::is_rigid(ctx, value)? || rotations::parts(ctx, value)?.is_some(),
+        ))
+    };
+    let ((a_affine, a_orthogonal), (b_affine, b_orthogonal)) = (is_transform(a)?, is_transform(b)?);
+    let (left, right) = (a_affine || a_orthogonal, b_affine || b_orthogonal);
+    match (op, left, right) {
+        (_, false, false) => Ok(None),
+        (GeometryArithmetic::Multiply, true, true) if a_affine || b_affine => {
+            affine::compose(ctx, a, b).map(Some)
+        }
+        (GeometryArithmetic::Multiply, true, true) => frames::compose(ctx, a, b).map(Some),
+        (GeometryArithmetic::Multiply, true, false) if a_affine => {
+            affine::apply(ctx, a, b).map(Some)
+        }
+        (GeometryArithmetic::Multiply, true, false) => frames::apply(ctx, a, b).map(Some),
+        (GeometryArithmetic::Multiply, false, true) => Err(Error::new(
+            ErrorKind::InvalidArgument {
+                parameter: "operands".into(),
+            },
+            "Verin applies transforms on the left: write R * v. A row-vector chain v * A * B becomes B * A * v",
+        )),
+        _ => Err(invalid(
+            "operands",
+            "use multiplication to apply or compose transforms",
+        )),
+    }
 }
 
 /// Handles an explicit vector or point operand, or declines for ordinary values.

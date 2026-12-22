@@ -26,3 +26,69 @@ fn construct(step: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
     }
     Ok(RuleOutcome::Keep)
 }
+
+/// Preserve the exact normalization, not a rounded enclosure, at the origin.
+pub(super) fn airy_origin(c: &mut Construction<'_, '_>, bi: bool) -> Result<RuleOutcome, Error> {
+    let ctx = c.ctx();
+    let &[x] = c.arguments() else {
+        return Ok(RuleOutcome::Keep);
+    };
+    if !matches!(ctx.view(x)?, NodeView::Integer(n) if n.is_zero()) {
+        return Ok(RuleOutcome::Keep);
+    }
+    let fraction = |n, d| ctx.rational(verin_kernel::Rational::from_i128_ratio(n, d)?);
+    let f = ctx
+        .registry()
+        .function("gamma_function")
+        .expect("registered gamma");
+    let three = ctx.integer(Integer::from_i64(3))?;
+    let two_thirds = fraction(2, 3)?;
+    let denominator = ctx.multiply(
+        ctx.power(three, two_thirds)?,
+        ctx.construct(f, &[two_thirds])?,
+    )?;
+    let mut value = ctx.power(denominator, ctx.integer(Integer::from_i64(-1))?)?;
+    if bi {
+        value = ctx.multiply(ctx.power(three, fraction(1, 2)?)?, value)?;
+    }
+    c.cite(if bi {
+        "Verin.Rules.airyBiZero"
+    } else {
+        "Verin.Rules.airyAiZero"
+    });
+    Ok(RuleOutcome::Replace(value))
+}
+
+/// The approved cylindrical J head shares the legacy normalization at zero.
+pub(super) fn cylindrical_j(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
+    let ctx = c.ctx();
+    let &[x, order] = c.arguments() else {
+        return Ok(RuleOutcome::Keep);
+    };
+    let NodeView::Integer(n) = ctx.view(order)? else {
+        return Ok(RuleOutcome::Keep);
+    };
+    if matches!(ctx.view(x)?, NodeView::Integer(x) if x.is_zero()) {
+        let value = ctx.integer(if n.is_zero() {
+            Integer::ONE
+        } else {
+            Integer::ZERO
+        })?;
+        c.cite("Verin.Rules.besselJAtZero");
+        return Ok(RuleOutcome::Replace(value));
+    }
+    if n.is_negative() {
+        let odd = !n
+            .divide_floor(&Integer::from_i64(2), ctx.run())?
+            .1
+            .is_zero();
+        let positive = ctx.integer(n.negate())?;
+        let mut value = ctx.construct(c.function(), &[x, positive])?;
+        if odd {
+            value = ctx.multiply(ctx.integer(Integer::from_i64(-1))?, value)?;
+        }
+        c.cite("Verin.Rules.besselJNegativeOrder");
+        return Ok(RuleOutcome::Replace(value));
+    }
+    Ok(RuleOutcome::Keep)
+}

@@ -196,6 +196,7 @@ fn wide_dense_gcd_recovers_the_divisor_and_both_cofactors() {
         (16_400, 16_400, 127),
         (24_400, 24_400, 65_537),
         (26_000, 26_000, 65_537),
+        (34_000, 33_600, 65_537),
         (1_024, 50_000, 65_537),
     ] {
         assert_dense_gcd(degree, cofactor, 7, 257, prime);

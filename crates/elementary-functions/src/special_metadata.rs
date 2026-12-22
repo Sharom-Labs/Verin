@@ -82,19 +82,26 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
         "jacobi_polynomial" => polynomial!(Jacobi),
         "spherical_harmonic" => polynomial!(Harmonic),
         "bernoulli_polynomial" => polynomial!(Bernoulli),
-        "airy_ai" => entry!(airy_ai, None, TOTAL => PropertyValue::Flag(true)),
-        "airy_bi" => entry!(airy_bi, None, TOTAL => PropertyValue::Flag(true)),
+        "airy_ai" => {
+            entry!(airy_ai, Some(|c| crate::bessel::airy_origin(c, false)), TOTAL => PropertyValue::Flag(true))
+        }
+        "airy_bi" => {
+            entry!(airy_bi, Some(|c| crate::bessel::airy_origin(c, true)), TOTAL => PropertyValue::Flag(true))
+        }
         "hankel_first_kind" => entry!(hankel_first_kind, None),
         "hankel_second_kind" => entry!(hankel_second_kind, None),
         "spherical_bessel_first_kind" => entry!(spherical_bessel_first_kind, None),
         "spherical_bessel_second_kind" => entry!(spherical_bessel_second_kind, None),
-        "bessel_first_kind" => entry!(bessel_first_kind, None),
+        "bessel_first_kind" => entry!(bessel_first_kind, Some(crate::bessel::cylindrical_j)),
         "bessel_second_kind" => entry!(bessel_second_kind, None),
         "modified_bessel_first_kind" => entry!(modified_bessel_first_kind, None),
         "modified_bessel_second_kind" => entry!(modified_bessel_second_kind, None),
-        "beta_function" => entry!(beta_function, None),
-        "beta_incomplete" => entry!(beta_incomplete, None),
-        "beta_incomplete_regularized" => entry!(beta_incomplete_regularized, None),
+        "beta_function" => entry!(beta_function, Some(crate::beta_notation::complete)),
+        "beta_incomplete" => entry!(beta_incomplete, Some(crate::beta_notation::incomplete)),
+        "beta_incomplete_regularized" => entry!(
+            beta_incomplete_regularized,
+            Some(crate::beta_notation::regularized)
+        ),
         "hypergeometric" => grouped!(hypergeometric, construct_hypergeometric),
         "appell_f1" => grouped!(appell_f1, construct_appell),
         "complementary_error_function" => erf!(
@@ -173,7 +180,7 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
             Some(crate::elliptic_notation::construct_jacobi)
         ),
         "lerch_transcendent" => entry!(lerch_transcendent, None),
-        "polylog" => entry!(polylog, None),
+        "polylog" => entry!(polylog, Some(crate::polylog_notation::construct)),
         "zeta_function" => entry!(zeta_function, Some(crate::zeta_notation::construct)),
         "sine_integral" => entire!(
             sine_integral,

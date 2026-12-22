@@ -102,6 +102,6 @@ def test_symbols_that_may_be_infinite_get_no_field_laws():
         w = Symbol("w", domain=ExtendedComplexes)
         assert not (w + 1).equal_to(w).solve(w).is_complete
         # Left as built (e - e is undefined at ±∞), never 0.
-        assert str(Matrix([[e, 1], [e, 1]]).determinant()) != "0"
+        assert str(Matrix([[e, 1], [e, 1]]).det()) != "0"
         with pytest.raises(NotPolynomial):
             Matrix([[e]]).inverse()

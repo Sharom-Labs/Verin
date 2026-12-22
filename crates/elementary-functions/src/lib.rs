@@ -22,6 +22,7 @@
 
 mod angles;
 mod bessel;
+mod beta_notation;
 mod complex_parts;
 mod compositions;
 mod constants;
@@ -46,6 +47,7 @@ mod orthogonal_polynomials;
 mod notation;
 mod elliptic_notation;
 mod parity;
+mod polylog_notation;
 mod reciprocal;
 mod special_metadata;
 mod zeta_notation;

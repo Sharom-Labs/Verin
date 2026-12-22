@@ -24,7 +24,7 @@ mod operations;
 mod symbolic;
 
 #[doc(hidden)]
-pub use geometry::{GeometryArithmetic, geometry_binary};
+pub use geometry::{GeometryArithmetic, geometry_binary, transform_binary};
 pub use matrix::MATRIX;
 
 use verin_kernel::{Ctx, Error, Expr, RegistrationError, RegistryBuilder, Value};
@@ -50,6 +50,8 @@ pub const OPERATIONS: &[&str] = &[
     "zero_matrix",
     "shape",
     "entry",
+    "row",
+    "column",
     "transpose",
     "matrix_add",
     "matrix_multiply",
@@ -75,6 +77,55 @@ pub const OPERATIONS: &[&str] = &[
     "vector",
     "point",
     "frame.world",
+    "frame.tree",
+    "rotation.angle",
+    "rotation.axis",
+    "rotation.slerp",
+    "rotation.to_axis_angle",
+    "rotation.to_euler",
+    "rotation.to_quaternion",
+    "rotation.to_reflections",
+    "vector.slerp",
+    "affine_transform",
+    "affine_transform.inverse",
+    "affine_transform.linear",
+    "affine_transform.to_homogeneous_matrix",
+    "affine_transform.translation",
+    "affine_transform_apply",
+    "reflection",
+    "rigid_transform.linear",
+    "rigid_transform.to_homogeneous_matrix",
+    "rotation.to_homogeneous_matrix",
+    "rotation.translation",
+    "scaling",
+    "scaling.along",
+    "frame",
+    "frame.ancestors",
+    "frame.axis",
+    "frame.origin",
+    "frame.parent",
+    "frame.pose_in",
+    "frame.x_axis",
+    "frame.y_axis",
+    "frame.z_axis",
+    "rigid_transform",
+    "rigid_transform.identity",
+    "rigid_transform.inverse",
+    "rigid_transform.rotation",
+    "rigid_transform.translation",
+    "rigid_transform_apply",
+    "rotation.axis_angle",
+    "rotation.euler",
+    "rotation.from_reflections",
+    "rotation.from_to",
+    "rotation.identity",
+    "rotation.inverse",
+    "rotation.linear",
+    "rotation.matrix",
+    "rotation.planar",
+    "rotation.quaternion",
+    "rotation.to_matrix",
+    "rotation_apply",
     "vector.components",
     "point.coordinates",
     "vector.dimension",
@@ -124,6 +175,10 @@ pub const OPERATIONS: &[&str] = &[
 #[doc(hidden)]
 pub const STATIC_NOTATIONS: &[verin_kernel::StaticNotations] = &[
     geometry::NOTATIONS,
+    geometry::AFFINE_NOTATIONS,
+    geometry::FRAME_NOTATIONS,
+    geometry::ROTATION_NOTATIONS,
+    operations::construction::NOTATIONS,
     operations::inverse::NOTATIONS,
     operations::norm::NOTATIONS,
     operations::spectral::NOTATIONS,
@@ -188,6 +243,9 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         operations::pending::facts,
     )?;
     builder.operation("row_reduce", reduction::row_reduce_operation)?;
+    // Existing declared cache and checker policies require registry-local entries.
+    builder.operation("row_space", operations::spaces::row_space)?;
+    builder.operation("column_space", operations::spaces::column_space)?;
     builder.operation(
         "pivot_columns",
         strict!("pivot_columns", reduction::pivot_columns_operation),
@@ -211,14 +269,6 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         "echelon_form",
         strict!("echelon_form", echelon::echelon_form_operation),
         operations::pending::facts,
-    )?;
-    builder.operation(
-        "row_space",
-        strict!("row_space", echelon::row_space_operation),
-    )?;
-    builder.operation(
-        "column_space",
-        strict!("column_space", echelon::column_space_operation),
     )?;
     builder.operation(
         "cofactor",

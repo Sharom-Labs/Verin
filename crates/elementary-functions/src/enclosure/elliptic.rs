@@ -2,15 +2,17 @@
 
 use verin_arithmetic::{ArithmeticError, Dyadic};
 use verin_execution::Run;
-use verin_kernel::Error;
+use verin_kernel::{Error, ErrorKind};
 
 use super::{
     balls::{exact, scale},
     complex::{self, Complex},
     constants::pi_ball,
-    gamma::{add, real, scaled, widened},
+    gamma::{add, negate, power, real, scaled, widened},
     integrals::{integer, norm, product},
-    intervals::{is_exactly, is_real, lower, magnitude, quotient_up, root, upper},
+    intervals::{
+        is_exactly, is_real, lower, magnitude, negative, positive, quotient_up, root, upper,
+    },
 };
 
 #[derive(Clone, Copy)]
@@ -74,6 +76,28 @@ pub(super) fn enclose(
         ));
     }
     let w = bits + 36;
+    if phi.is_none()
+        && let Some(n) = characteristic
+        && is_real(m)
+        && is_exactly(&m.real, 0)
+    {
+        // With m=0, substituting tan(θ) gives π/(2√(1−n)) on the
+        // principal characteristic slit, by continuation from n<1.
+        let d = add(&real(1), &negate(n), w)?;
+        let half_pi = scale(&pi_ball(w, run)?, -1)?;
+        if is_real(&d) && positive(&d.real)? {
+            return Ok(Complex::real(half_pi.divide(
+                &root(&d.real, w, run)?,
+                w,
+                run,
+            )?));
+        }
+        if positive(&d.real)? || positive(&d.imaginary)? || negative(&d.imaginary)? {
+            let exponent = Complex::real(scale(&exact(Dyadic::ONE), -1)?.negate());
+            return scaled(&power(&d, &exponent, w, run)?, &half_pi, w, run);
+        }
+        return Err(ArithmeticError::NotDetermined.into());
+    }
     if phi.is_none() && characteristic.is_none() && is_real(m) && upper(&m.real)? <= integer(-1) {
         // Reverse θ on [0, π/2] to turn sin² into cos². Factoring
         // 1 - m from the radicand sends m to m/(m - 1) in (0, 1).
@@ -88,6 +112,34 @@ pub(super) fn enclose(
         };
         return scaled(&value, &factor, w, run);
     }
+    if let Some(phi) = phi {
+        if is_real(phi) && magnitude(&phi.real)? >= Dyadic::ONE {
+            match real_amplitude(kind, phi, m, characteristic, bits, run) {
+                Ok(Some(value)) => return Ok(value),
+                Ok(None) => {}
+                Err(error) if matches!(error.kind, ErrorKind::PrecisionNotReached) => {}
+                Err(error) => return Err(error),
+            }
+        }
+    } else if characteristic.is_none() && is_real(m) && upper(&m.real)? < Dyadic::ONE {
+        match complete_agm(kind, &m.real, bits, run) {
+            Ok(value) => return Ok(value),
+            Err(error) if matches!(error.kind, ErrorKind::PrecisionNotReached) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    central(kind, phi, m, characteristic, bits, run)
+}
+
+fn central(
+    kind: Kind,
+    phi: Option<&Complex>,
+    m: &Complex,
+    characteristic: Option<&Complex>,
+    bits: u64,
+    run: &Run,
+) -> Result<Complex, Error> {
+    let w = bits + 36;
     let half_pi = scale(&pi_ball(w, run)?, -1)?;
     let real_inputs = is_real(m) && phi.is_none_or(is_real) && characteristic.is_none_or(is_real);
     let exp = if matches!(kind, Kind::Second) { -1 } else { 1 };
@@ -180,6 +232,121 @@ pub(super) fn enclose(
         sum = add(&sum, &scaled(&coefficient, &moment, w, run)?, w)?;
     }
     Err(ArithmeticError::NotDetermined.into())
+}
+
+/// Real complete K and E from the arithmetic–geometric mean, for m<1.
+/// The geometric iterate bounds the mean below, the arithmetic iterate
+/// above. For E, include the positive correction tail instead of treating
+/// a fixed-length sum as the value.
+fn complete_agm(
+    kind: Kind,
+    m: &verin_arithmetic::Ball,
+    bits: u64,
+    run: &Run,
+) -> Result<Complex, Error> {
+    let w = bits + 36;
+    let one = exact(Dyadic::ONE);
+    let mut a = one.clone();
+    let mut b = root(&one.subtract(m, w)?, w, run)?;
+    if upper(m)? <= Dyadic::ZERO {
+        std::mem::swap(&mut a, &mut b);
+    }
+    let mut factor = one.subtract(&scale(m, -1)?, w)?;
+    let second = matches!(kind, Kind::Second);
+    for j in 0..24 {
+        run.check()?;
+        let c = scale(&a.subtract(&b, w)?, -1)?;
+        if magnitude(&c)? <= lower(&a)?.multiply_by_power_of_two(-(bits as i64) - 12)? {
+            let lo = lower(&a)?.min(lower(&b)?);
+            let hi = upper(&a)?.max(upper(&b)?);
+            let mean = super::intervals::hull(&exact(lo), &exact(hi))?;
+            let k = scale(&pi_ball(w, run)?, -1)?.divide(&mean, w, run)?;
+            if !second {
+                return Ok(Complex::real(k));
+            }
+            // c_next = c²/(2(a_next+b_next)) ≤ |c|/2, so the
+            // successive weighted squares decrease by at least half.
+            let error = upper(&scale(&super::intervals::square(&c, w, run)?, j + 1)?)?;
+            let factor = super::balls::widen(factor, &error)?;
+            return Ok(Complex::real(k.multiply(&factor, w, run)?));
+        }
+        if second {
+            factor = factor.subtract(&scale(&super::intervals::square(&c, w, run)?, j)?, w)?;
+        }
+        let next_a = scale(&a.add(&b, w)?, -1)?;
+        b = root(&a.multiply(&b, w, run)?, w, run)?;
+        a = next_a;
+    }
+    Err(ArithmeticError::NotDetermined.into())
+}
+
+/// Reduce a real amplitude by quadrants when both real integrands are
+/// regular on all of ℝ. The floating calculation only chooses a candidate;
+/// the residual bound is checked using the original outward-rounded balls.
+fn real_amplitude(
+    kind: Kind,
+    phi: &Complex,
+    m: &Complex,
+    characteristic: Option<&Complex>,
+    bits: u64,
+    run: &Run,
+) -> Result<Option<Complex>, Error> {
+    if !is_real(phi)
+        || !is_real(m)
+        || upper(&m.real)? >= Dyadic::ONE
+        || super::balls::top(phi.real.midpoint()) > 40
+    {
+        return Ok(None);
+    }
+    if let Some(n) = characteristic
+        && (!is_real(n) || upper(&n.real)? >= Dyadic::ONE)
+    {
+        return Ok(None);
+    }
+    let q = (super::fixed::approximate(phi.real.midpoint()) / std::f64::consts::FRAC_PI_2).round()
+        as i64;
+    if q == 0 {
+        return Ok(None);
+    }
+    let w = bits + 78;
+    let quadrant = exact(integer(q));
+    let half_pi = scale(&pi_ball(w + 42, run)?, -1)?;
+    let r = phi
+        .real
+        .subtract(&quadrant.multiply(&half_pi, w, run)?, w)?;
+    if magnitude(&r)? >= Dyadic::ONE {
+        return Ok(None);
+    }
+    let r = Complex::real(r);
+    let value = enclose(kind, None, m, characteristic, bits, run)?;
+    let correction = if q % 2 == 0 {
+        central(kind, Some(&r), m, characteristic, bits, run)?
+    } else {
+        let one = exact(Dyadic::ONE);
+        let d = one.subtract(&m.real, w)?;
+        let m = Complex::real(m.real.negate().divide(&d, w, run)?);
+        let s = root(&d, w, run)?;
+        let mut factor = if matches!(kind, Kind::Second) {
+            s
+        } else {
+            one.divide(&s, w, run)?
+        };
+        let n = match characteristic {
+            Some(n) => {
+                let d = one.subtract(&n.real, w)?;
+                factor = factor.divide(&d, w, run)?;
+                Some(Complex::real(n.real.negate().divide(&d, w, run)?))
+            }
+            None => None,
+        };
+        scaled(
+            &central(kind, Some(&r), &m, n.as_ref(), bits, run)?,
+            &factor,
+            w,
+            run,
+        )?
+    };
+    add(&scaled(&value, &quadrant, w, run)?, &correction, w).map(Some)
 }
 
 fn convolve(a: &[Complex], b: &[Complex], j: usize, w: u64, run: &Run) -> Result<Complex, Error> {

@@ -101,7 +101,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         name: c"jacobian",
         parameters: &[
             ParameterInfo { name: c"matrix", kind: c"expression", default: None },
-            ParameterInfo { name: c"variables", kind: c"list[expression]", default: None },
+            ParameterInfo { name: c"variables", kind: c"expression_or_tuple", default: None },
         ],
         result: c"expression",
     },
@@ -976,9 +976,9 @@ pub unsafe extern "C" fn verin_jacobian(
     unsafe {
         calls::expression(ctx, result, |ctx| {
             let matrix = Expr::from_bits(matrix);
-            let variables = required_from::<Vec<Expr>>(ctx, raw::object(variables), "variables")?;
+            let variables = required_from::<Value>(ctx, raw::object(variables), "variables")?;
             let options = jacobian_options(ctx, options)?;
-            ctx.jacobian(matrix, &variables, options)
+            ctx.jacobian(matrix, variables, options)
         })
     }
 }
@@ -1002,9 +1002,9 @@ pub unsafe extern "C" fn verin_jacobian_lazy(
     unsafe {
         calls::expression(ctx, result, |ctx| {
             let matrix = Expr::from_bits(matrix);
-            let variables = required_from::<Vec<Expr>>(ctx, raw::object(variables), "variables")?;
+            let variables = required_from::<Value>(ctx, raw::object(variables), "variables")?;
             let options = jacobian_options(ctx, options)?;
-            ctx.lazy().jacobian(matrix, &variables, options)
+            ctx.lazy().jacobian(matrix, variables, options)
         })
     }
 }

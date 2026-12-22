@@ -87,6 +87,34 @@ Returns the entry in this row and column, counted from 0.
 | `row` | `integer` | Required | The row, counted from 0. |
 | `column` | `integer` | Required | The column, counted from 0. |
 
+## `row`
+
+Returns the indexed row as a Vector.
+
+- Python: `value.row(…)`
+- Rust: `ctx.row(…)`
+- C: `verin_row(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `matrix` | `expression` | Required | An explicit matrix. |
+| `index` | `integer` | Required | The index, counted from 0. |
+
+## `column`
+
+Returns the indexed column as a Vector.
+
+- Python: `value.column(…)`
+- Rust: `ctx.column(…)`
+- C: `verin_column(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `matrix` | `expression` | Required | An explicit matrix. |
+| `index` | `integer` | Required | The index, counted from 0. |
+
 ## `transpose`
 
 Returns the matrix with rows and columns exchanged.
@@ -159,7 +187,7 @@ Returns the Frobenius norm by default or the indicated induced norm. The spectra
 
 Returns the determinant of a square matrix.
 
-- Python: `value.determinant(…)`
+- Python: `value.det(…)`
 - Rust: `ctx.determinant(…)`
 - C: `verin_determinant(…)`
 - Result: `expression`
@@ -332,33 +360,35 @@ Returns a row echelon form of a matrix, fraction-free where the entries allow; n
 
 ## `row_space`
 
-Returns a basis of the row space as row vectors: the nonzero rows of echelon_form.
+Returns the row subspace, including its basis and any parameter cases.
 
 - Python: `value.row_space(…)`
 - Rust: `ctx.row_space(…)`
 - C: `verin_row_space(…)`
-- Result: `list[expression]`
+- Result: `expression`
+- Lazy entry points: Python `.lazy(…)`, Rust `ctx.lazy().row_space(…)`, C `verin_row_space_lazy(…)`.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `matrix` | `expression` | Required | An explicit matrix. |
 
-**Claim:** The result is a basis of the row space of `matrix`, as `1 × n` matrices, wherever its vectors are defined.
+**Claim:** The result is a basis of the row space of `matrix`, wherever its vectors are defined.
 
 ## `column_space`
 
-Returns a basis of the column space as column vectors: the matrix's columns at its pivot columns.
+Returns the column subspace, including its basis and any parameter cases.
 
 - Python: `value.column_space(…)`
 - Rust: `ctx.column_space(…)`
 - C: `verin_column_space(…)`
-- Result: `list[expression]`
+- Result: `expression`
+- Lazy entry points: Python `.lazy(…)`, Rust `ctx.lazy().column_space(…)`, C `verin_column_space_lazy(…)`.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `matrix` | `expression` | Required | An explicit matrix. |
 
-**Claim:** The result is a basis of the column space of `matrix`, as `m × 1` matrices (its columns at the pivot columns), wherever its vectors are defined.
+**Claim:** The result is a basis of the column space of `matrix`, formed by its columns at the pivot columns, wherever its vectors are defined.
 
 ## `cofactor`
 
@@ -543,7 +573,7 @@ Returns the mathematical maximum of a sequence, independently of its current ord
 
 ## `contains`
 
-Returns the condition that the vector belongs to this eigenspace.
+Returns the condition that the vector belongs to this subspace or eigenspace.
 
 - Python: `value.contains(…)`
 - Rust: `ctx.contains(…)`
@@ -552,8 +582,8 @@ Returns the condition that the vector belongs to this eigenspace.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `space` | `expression` | Required | The eigenspace. |
-| `vector` | `expression` | Required | A column vector with the ambient dimension. |
+| `space` | `expression` | Required | The subspace. |
+| `vector` | `expression` | Required | A Vector with the ambient dimension (a legacy column matrix also works). |
 
 ## `decomposition.factor`
 
@@ -611,7 +641,7 @@ Returns the multiplicity of the eigenvalue in the characteristic polynomial.
 
 ## `basis`
 
-Returns the basis vectors as exact column matrices.
+Returns the exact basis vectors.
 
 - Python: `value.basis`
 - Rust: `ctx.basis(…)`
@@ -620,11 +650,11 @@ Returns the basis vectors as exact column matrices.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `space` | `expression` | Required | The eigenspace. |
+| `space` | `expression` | Required | The subspace. |
 
 ## `dimension`
 
-Returns the geometric multiplicity of the eigenvalue.
+Returns the dimension of the subspace (the geometric multiplicity for an eigenvalue).
 
 - Python: `value.dimension`
 - Rust: `ctx.dimension(…)`
@@ -633,7 +663,7 @@ Returns the geometric multiplicity of the eigenvalue.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `space` | `expression` | Required | The eigenspace. |
+| `space` | `expression` | Required | The subspace. |
 
 ## `eigenvector_matrix`
 
@@ -1080,3 +1110,668 @@ Applies the given scalar function to each component in the frame.
 | `f` | `function` | Required | The scalar function applied to each component. |
 | `frame` | `optional[expression]` | Absent | The frame; defaults to Frame.world. |
 | `with_index` | `bool` | `false` | Whether to pass the zero-based index as the second function argument. |
+
+## `rotation.identity`
+
+Returns the identity rotation.
+
+- Python: `Rotation.identity(…)`
+- Rust: `ctx.rotation_identity(…)`
+- C: `verin_rotation_identity(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `n` | `integer` | Required | A positive dimension. |
+
+## `rotation.planar`
+
+Returns a counterclockwise planar rotation.
+
+- Python: `Rotation.planar(…)`
+- Rust: `ctx.rotation_planar(…)`
+- C: `verin_rotation_planar(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `theta` | `expression` | Required | A real angle in radians. |
+
+## `rotation.axis_angle`
+
+Rotates about an axis by the right-hand rule.
+
+- Python: `Rotation.axis_angle(…)`
+- Rust: `ctx.rotation_axis_angle(…)`
+- C: `verin_rotation_axis_angle(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `axis` | `expression` | Required | A nonzero real axis. |
+| `angle` | `expression` | Required | A real angle in radians. |
+
+## `rotation.quaternion`
+
+Returns the rotation of a nonzero quaternion.
+
+- Python: `Rotation.quaternion(…)`
+- Rust: `ctx.rotation_quaternion(…)`
+- C: `verin_rotation_quaternion(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `w` | `expression` | Required | The real scalar component. |
+| `x` | `expression` | Required | The x component. |
+| `y` | `expression` | Required | The y component. |
+| `z` | `expression` | Required | The z component. |
+
+## `rotation.euler`
+
+Returns a rotation from successive Euler angles.
+
+- Python: `Rotation.euler(…)`
+- Rust: `ctx.rotation_euler(…)`
+- C: `verin_rotation_euler(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `sequence` | `text` | Required | The ordered sequence of axis letters. |
+| `angles` | `list[expression]` | Required | One angle per axis. |
+| `axes` | `choice[moving, fixed]` | Required | Whether axes move with earlier rotations. |
+
+## `rotation.from_to`
+
+Returns the shortest rotation between two directions.
+
+- Python: `Rotation.from_to(…)`
+- Rust: `ctx.rotation_from_to(…)`
+- C: `verin_rotation_from_to(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `u` | `expression` | Required | The initial direction. |
+| `v` | `expression` | Required | The final direction, not opposite to the initial one. |
+
+## `rotation.matrix`
+
+Validates and wraps a rotation matrix.
+
+- Python: `Rotation.matrix(…)`
+- Rust: `ctx.rotation_matrix(…)`
+- C: `verin_rotation_matrix(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `matrix` | `expression` | Required | An orthogonal real matrix of determinant one. |
+
+## `rotation.inverse`
+
+Reverses the rotation.
+
+- Python: `value.inverse(…)`
+- Rust: `ctx.rotation_inverse(…)`
+- C: `verin_rotation_inverse(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `rotation` | `expression` | Required | A rotation. |
+
+## `rotation.to_matrix`
+
+Returns the rotation matrix.
+
+- Python: `value.to_matrix(…)`
+- Rust: `ctx.rotation_to_matrix(…)`
+- C: `verin_rotation_to_matrix(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `rotation` | `expression` | Required | A rotation. |
+
+## `rotation.linear`
+
+The linear part of the rotation.
+
+- Python: `value.linear`
+- Rust: `ctx.rotation_linear(…)`
+- C: `verin_rotation_linear(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `rotation` | `expression` | Required | A rotation. |
+
+## `rotation_apply`
+
+Applies the rotation.
+
+- Python: `value(…)`
+- Rust: `ctx.rotation_apply(…)`
+- C: `verin_rotation_apply(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `rotation` | `expression` | Required | A rotation. |
+| `value` | `expression` | Required | A point, vector or covector. |
+
+## `rigid_transform`
+
+Constructs a rotation followed by a translation.
+
+- Python: `RigidTransform(…)`
+- Rust: `ctx.rigid_transform(…)`
+- C: `verin_rigid_transform(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `rotation` | `expression` | Required | The orientation. |
+| `translation` | `expression` | Required | The displacement after rotation. |
+
+## `rigid_transform.identity`
+
+Returns the identity rigid transform.
+
+- Python: `RigidTransform.identity(…)`
+- Rust: `ctx.rigid_transform_identity(…)`
+- C: `verin_rigid_transform_identity(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `n` | `integer` | Required | A positive dimension. |
+
+## `rigid_transform.inverse`
+
+Reverses the rigid transform.
+
+- Python: `value.inverse(…)`
+- Rust: `ctx.rigid_transform_inverse(…)`
+- C: `verin_rigid_transform_inverse(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `transform` | `expression` | Required | A rigid transform. |
+
+## `rigid_transform_apply`
+
+Applies the transform; only points receive the translation.
+
+- Python: `value(…)`
+- Rust: `ctx.rigid_transform_apply(…)`
+- C: `verin_rigid_transform_apply(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `transform` | `expression` | Required | A rigid transform. |
+| `value` | `expression` | Required | A point, vector or covector. |
+
+## `rigid_transform.rotation`
+
+The rotation of the transform.
+
+- Python: `value.rotation`
+- Rust: `ctx.rigid_transform_rotation(…)`
+- C: `verin_rigid_transform_rotation(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `transform` | `expression` | Required | A rigid transform. |
+
+## `rigid_transform.translation`
+
+The translation of the transform.
+
+- Python: `value.translation`
+- Rust: `ctx.rigid_transform_translation(…)`
+- C: `verin_rigid_transform_translation(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `transform` | `expression` | Required | A rigid transform. |
+
+## `frame`
+
+Constructs a named child frame.
+
+- Python: `Frame(…)`
+- Rust: `ctx.frame(…)`
+- C: `verin_frame(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | `text` | Required | The name of the child frame. |
+| `parent` | `optional[expression]` | Absent | The parent frame; defaults to Frame.world. |
+| `pose` | `optional[expression]` | Absent | The rigid pose mapping child coordinates into the parent. |
+
+## `frame.parent`
+
+The parent, or none for the world frame.
+
+- Python: `value.parent`
+- Rust: `ctx.frame_parent(…)`
+- C: `verin_frame_parent(…)`
+- Result: `optional[expression]`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `frame` | `expression` | Required | A coordinate frame. |
+
+## `frame.ancestors`
+
+Returns the parent chain, nearest first.
+
+- Python: `value.ancestors(…)`
+- Rust: `ctx.frame_ancestors(…)`
+- C: `verin_frame_ancestors(…)`
+- Result: `list[expression]`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `frame` | `expression` | Required | A coordinate frame. |
+
+## `frame.pose_in`
+
+Maps coordinates in this frame to coordinates in the destination frame.
+
+- Python: `value.pose_in(…)`
+- Rust: `ctx.frame_pose_in(…)`
+- C: `verin_frame_pose_in(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `frame` | `expression` | Required | A coordinate frame. |
+| `other` | `expression` | Required | The destination frame. |
+
+## `frame.origin`
+
+The origin of the frame.
+
+- Python: `value.origin`
+- Rust: `ctx.frame_origin(…)`
+- C: `verin_frame_origin(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `frame` | `expression` | Required | A coordinate frame. |
+
+## `frame.axis`
+
+Returns the indicated unit axis.
+
+- Python: `value.axis(…)`
+- Rust: `ctx.frame_axis(…)`
+- C: `verin_frame_axis(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `frame` | `expression` | Required | A coordinate frame. |
+| `i` | `integer` | Required | The zero-based axis index. |
+
+## `frame.x_axis`
+
+The frame's first unit axis.
+
+- Python: `value.x_axis`
+- Rust: `ctx.frame_x_axis(…)`
+- C: `verin_frame_x_axis(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `frame` | `expression` | Required | A coordinate frame. |
+
+## `frame.y_axis`
+
+The frame's second unit axis.
+
+- Python: `value.y_axis`
+- Rust: `ctx.frame_y_axis(…)`
+- C: `verin_frame_y_axis(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `frame` | `expression` | Required | A coordinate frame. |
+
+## `frame.z_axis`
+
+The frame's third unit axis.
+
+- Python: `value.z_axis`
+- Rust: `ctx.frame_z_axis(…)`
+- C: `verin_frame_z_axis(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `frame` | `expression` | Required | A coordinate frame. |
+
+## `rotation.from_reflections`
+
+Composes two reflections in three dimensions, first n1, then n2.
+
+- Python: `Rotation.from_reflections(…)`
+- Rust: `ctx.rotation_from_reflections(…)`
+- C: `verin_rotation_from_reflections(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `n1` | `expression` | Required | The normal of the first mirror. |
+| `n2` | `expression` | Required | The normal of the second mirror. |
+
+## `rotation.to_reflections`
+
+Returns the first and second mirrors. The canonical first normal is perpendicular to the axis and a coordinate direction.
+
+- Python: `value.to_reflections(…)`
+- Rust: `ctx.rotation_to_reflections(…)`
+- C: `verin_rotation_to_reflections(…)`
+- Result: `list[expression]`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `rotation` | `expression` | Required | A rotation. |
+| `first` | `optional[expression]` | Absent | An optional first reflection whose mirror contains the rotation axis. |
+
+## `rotation.angle`
+
+The principal angle of a two- or three-dimensional rotation.
+
+- Python: `value.angle`
+- Rust: `ctx.rotation_angle(…)`
+- C: `verin_rotation_angle(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `rotation` | `expression` | Required | A rotation. |
+
+## `rotation.axis`
+
+The unit axis of a nonidentity three-dimensional rotation.
+
+- Python: `value.axis`
+- Rust: `ctx.rotation_axis(…)`
+- C: `verin_rotation_axis(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `rotation` | `expression` | Required | A rotation. |
+
+## `rotation.to_quaternion`
+
+Returns the unit quaternion components in scalar-first order with nonnegative scalar part.
+
+- Python: `value.to_quaternion(…)`
+- Rust: `ctx.rotation_to_quaternion(…)`
+- C: `verin_rotation_to_quaternion(…)`
+- Result: `list[expression]`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `rotation` | `expression` | Required | A rotation. |
+
+## `rotation.to_axis_angle`
+
+Returns the unit axis and the principal angle. The identity has no unique axis.
+
+- Python: `value.to_axis_angle(…)`
+- Rust: `ctx.rotation_to_axis_angle(…)`
+- C: `verin_rotation_to_axis_angle(…)`
+- Result: `list[expression]`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `rotation` | `expression` | Required | A rotation. |
+
+## `rotation.to_euler`
+
+Returns three Euler angles. At gimbal lock the last fixed-axis angle (first moving-axis angle) is zero.
+
+- Python: `value.to_euler(…)`
+- Rust: `ctx.rotation_to_euler(…)`
+- C: `verin_rotation_to_euler(…)`
+- Result: `list[expression]`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `rotation` | `expression` | Required | A rotation. |
+| `seq` | `text` | Required | Three ordered axis letters, with distinct adjacent axes. |
+| `axes` | `choice[moving, fixed]` | Required | Whether the axes move with earlier rotations. |
+
+## `rotation.slerp`
+
+Interpolates along the shortest spherical path between two rotations.
+
+- Python: `value.slerp(…)`
+- Rust: `ctx.rotation_slerp(…)`
+- C: `verin_rotation_slerp(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `rotation` | `expression` | Required | A rotation. |
+| `other` | `expression` | Required | The destination rotation. |
+| `t` | `expression` | Required | The interpolation parameter; may extrapolate outside zero to one. |
+
+## `vector.slerp`
+
+Interpolates along the shortest spherical path between two real unit vectors.
+
+- Python: `value.slerp(…)`
+- Rust: `ctx.vector_slerp(…)`
+- C: `verin_vector_slerp(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `vector` | `expression` | Required | A vector. |
+| `other` | `expression` | Required | The second vector. |
+| `t` | `expression` | Required | The interpolation parameter; may extrapolate outside zero to one. |
+
+## `rotation.translation`
+
+The zero translation of a rotation.
+
+- Python: `value.translation`
+- Rust: `ctx.rotation_translation(…)`
+- C: `verin_rotation_translation(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `rotation` | `expression` | Required | A rotation. |
+
+## `rotation.to_homogeneous_matrix`
+
+Returns the homogeneous matrix of the rotation.
+
+- Python: `value.to_homogeneous_matrix(…)`
+- Rust: `ctx.rotation_to_homogeneous_matrix(…)`
+- C: `verin_rotation_to_homogeneous_matrix(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `rotation` | `expression` | Required | A rotation. |
+
+## `rigid_transform.linear`
+
+The linear part of the rigid transform.
+
+- Python: `value.linear`
+- Rust: `ctx.rigid_transform_linear(…)`
+- C: `verin_rigid_transform_linear(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `transform` | `expression` | Required | A rigid transform. |
+
+## `rigid_transform.to_homogeneous_matrix`
+
+Returns the homogeneous matrix of the rigid transform.
+
+- Python: `value.to_homogeneous_matrix(…)`
+- Rust: `ctx.rigid_transform_to_homogeneous_matrix(…)`
+- C: `verin_rigid_transform_to_homogeneous_matrix(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `transform` | `expression` | Required | A rigid transform. |
+
+## `affine_transform`
+
+Constructs an invertible affine map.
+
+- Python: `AffineTransform(…)`
+- Rust: `ctx.affine_transform(…)`
+- C: `verin_affine_transform(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `linear` | `expression` | Required | An invertible real square matrix. |
+| `translation` | `expression` | Required | The displacement after the linear part. |
+
+## `affine_transform.linear`
+
+The linear part of the affine transform.
+
+- Python: `value.linear`
+- Rust: `ctx.affine_transform_linear(…)`
+- C: `verin_affine_transform_linear(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `transform` | `expression` | Required | An affine transform. |
+
+## `affine_transform.translation`
+
+The translation of the affine transform.
+
+- Python: `value.translation`
+- Rust: `ctx.affine_transform_translation(…)`
+- C: `verin_affine_transform_translation(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `transform` | `expression` | Required | An affine transform. |
+
+## `affine_transform.to_homogeneous_matrix`
+
+Returns the homogeneous matrix of the affine transform.
+
+- Python: `value.to_homogeneous_matrix(…)`
+- Rust: `ctx.affine_transform_to_homogeneous_matrix(…)`
+- C: `verin_affine_transform_to_homogeneous_matrix(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `transform` | `expression` | Required | An affine transform. |
+
+## `affine_transform.inverse`
+
+Reverses the affine transform.
+
+- Python: `value.inverse(…)`
+- Rust: `ctx.affine_transform_inverse(…)`
+- C: `verin_affine_transform_inverse(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `transform` | `expression` | Required | An affine transform. |
+
+## `affine_transform_apply`
+
+Applies the map; a covector uses the inverse transpose.
+
+- Python: `value(…)`
+- Rust: `ctx.affine_transform_apply(…)`
+- C: `verin_affine_transform_apply(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `transform` | `expression` | Required | An affine transform. |
+| `value` | `expression` | Required | A point, vector or covector. |
+
+## `reflection`
+
+Reflects across the hyperplane perpendicular to the normal.
+
+- Python: `Reflection(…)`
+- Rust: `ctx.reflection(…)`
+- C: `verin_reflection(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `normal` | `expression` | Required | A nonzero real normal to the mirror through the origin. |
+
+## `scaling`
+
+Scales along the axes of the frame about a fixed point.
+
+- Python: `Scaling(…)`
+- Rust: `ctx.scaling(…)`
+- C: `verin_scaling(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `factors` | `expression_or_tuple` | Required | A uniform scale factor or per-axis factors. |
+| `frame` | `optional[expression]` | Absent | The frame; defaults to Frame.world. |
+| `about` | `optional[expression]` | Absent | The fixed point; defaults to the origin. |
+
+## `scaling.along`
+
+Scales one direction, leaving orthogonal directions unchanged.
+
+- Python: `Scaling.along(…)`
+- Rust: `ctx.scaling_along(…)`
+- C: `verin_scaling_along(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `direction` | `expression` | Required | A nonzero real direction. |
+| `k` | `expression` | Required | The nonzero factor along the direction. |
+| `about` | `optional[expression]` | Absent | The fixed point; defaults to the origin. |
+
+## `frame.tree`
+
+Collects an immutable tree of (frame, children) pairs rooted at Frame.world.
+
+- Python: `Frame.tree(…)`
+- Rust: `ctx.frame_tree(…)`
+- C: `verin_frame_tree(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `things` | `list[expression]` | Required | Frames and expressions containing frames. |

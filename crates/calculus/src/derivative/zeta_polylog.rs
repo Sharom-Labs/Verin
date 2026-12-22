@@ -53,26 +53,38 @@ impl Differentiator<'_, '_> {
         let minus_one = ctx.integer(Integer::from_i64(-1))?;
         if f == Named::Polylog {
             let [z, order] = [args[0], args[1]];
-            if self.mentions(order)? {
-                return Err(fixed("polylogarithm order"));
-            }
+            let ds = self.argument(order)?;
             let dz = self.argument(z)?;
-            if dz == self.zero {
-                return Ok(self.zero);
-            }
             let bits = ctx.facts(z)?.bits;
             if bits.contains(FactBits::ZERO) {
+                // Li_s(0) is identically zero in s and has slope one in z.
                 self.cite("Verin.Rules.derivativePolylogAtZero");
                 return Ok(dz);
+            }
+            let wrt_order = if ds == self.zero {
+                self.zero
+            } else {
+                let head = ctx
+                    .registry()
+                    .function("polylog")
+                    .ok_or_else(|| Error::new(ErrorKind::Internal, "polylog is not registered"))?;
+                let partial = verin_sets::derivative_of::build(ctx, ctx.function_value(head)?, 2)?;
+                self.multiply(&[ctx.apply(partial, args)?, ds])?
+            };
+            if dz == self.zero {
+                return Ok(wrt_order);
             }
             let slope = f.call(ctx, &[z, ctx.add(order, minus_one)?])?;
             let nonzero_branch = self.multiply(&[slope, ctx.power(z, minus_one)?, dz])?;
             self.cite("Verin.Rules.derivativePolylog");
-            if bits.contains(FactBits::NONZERO | FactBits::POSITIVE | FactBits::NEGATIVE) {
-                return Ok(nonzero_branch);
-            }
-            self.cite("Verin.Rules.derivativePolylogAtZero");
-            return self.removable(z, dz, nonzero_branch);
+            let wrt_argument =
+                if bits.contains(FactBits::NONZERO | FactBits::POSITIVE | FactBits::NEGATIVE) {
+                    nonzero_branch
+                } else {
+                    self.cite("Verin.Rules.derivativePolylogAtZero");
+                    self.removable(z, dz, nonzero_branch)?
+                };
+            return ctx.add(wrt_order, wrt_argument);
         }
 
         let s = args[0];
@@ -121,13 +133,4 @@ impl Differentiator<'_, '_> {
         self.ctx
             .construct_builtin(B::Piecewise, &[at_zero, cond, away, otherwise])
     }
-}
-
-fn fixed(parameter: &str) -> Error {
-    Error::new(
-        ErrorKind::InvalidArgument {
-            parameter: "expression".into(),
-        },
-        format!("this derivative rule requires a fixed {parameter}"),
-    )
 }

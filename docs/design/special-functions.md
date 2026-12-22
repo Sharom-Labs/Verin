@@ -130,10 +130,15 @@ so the continuous real endpoint is zero. This extension supplies a value,
 not a complex derivative at zero.
 
 For the exponential integral, bound the tail of the entire series in
-its definition separately from the logarithm. For the logarithmic
-integral, propagate the enclosure through the composition only after
-establishing the branch. The generalized function shares the upper
-incomplete gamma continuation; the integral on $[1,\infty)$ with integrand
+its definition separately from the logarithm. On the negative real ray,
+$\operatorname{Ei}(-x)=-\Gamma(0,x)$ for $x>0$. On the positive real
+ray, split $e^{-x}\operatorname{Ei}(x)$ at $x/2$, expand the resulting
+$1/(x-u)$ kernel on $0\le u\le x/2$, and bound the geometric remainder
+and the omitted exponential tails separately before multiplying by $e^x$.
+For the logarithmic integral, propagate the enclosure through the
+composition only after establishing the branch. The generalized function
+shares the upper incomplete gamma continuation; the integral on
+$[1,\infty)$ with integrand
 $t^{-n}e^{-zt}$ also gives the same branch for $\Re z>0$. Evaluate a
 real-axis value by its real convention, not by projecting an enclosure
 that straddles a discontinuity. If branch membership or the requested
@@ -154,9 +159,12 @@ On the negative real axis the value is the upper boundary value (the
 corresponding positive-axis value plus $i\pi$), not the real principal
 value used by Ei. The derivative along a real path therefore holds on
 both nonzero rays; the complex derivative is off the cut only. Both
-functions have a logarithmic singularity at zero. The enclosures bound
-all omitted terms by the Taylor majorant, and decline boxes meeting the
-cut that are not confined to the real axis.
+functions have a logarithmic singularity at zero. Local enclosures use
+Taylor majorants. Real tails of Si and Ci use integration by parts on
+$\int_x^\infty e^{it}/t\,dt$, and those of Shi and Chi use the difference
+and sum of the two real Ei tails, divided by two. On the negative ray
+Ci and Chi retain the $i\pi$ boundary term. Boxes meeting the cut that
+are not confined to the real axis fail closed.
 
 ## Generalized exponential integral evaluation
 
@@ -175,9 +183,12 @@ $\Re(n)>1$. This endpoint is separate from the slit-plane derivative.
 $\sin(\pi z^2/2)$ and $\cos(\pi z^2/2)$ with zero at zero. They have no
 branch guards. Substitution $t=u z$ in the defining segment integral
 makes each Taylor term of the sine or cosine of $v=\pi z^2/2$ pick up a
-factor $z/(2k+1)$, with $k$ the power of $v$. The enclosures bound the
-omitted terms by an exponential-series majorant; they decline if that
-bound cannot settle the requested precision within the work limit.
+factor $z/(2k+1)$, with $k$ the power of $v$. The local enclosures bound the omitted terms by an exponential-series
+majorant. On a large real ray, substitute $v=\pi t^2/2$ in the
+oscillatory tail and integrate by parts. After truncation, one further
+integration by parts bounds the remainder by twice the absolute weight
+at the lower endpoint. An enclosure declines when neither bound can
+settle the requested precision within the work limit.
 
 ## Incomplete gamma: shape and argument domains
 
@@ -322,8 +333,12 @@ both real parts are positive. Special parameters can remove a cut. The
 continuation in $a$ has possible poles at nonpositive integers (a
 vanishing series coefficient can remove a pole). Away from the cuts
 and parameter poles its $x$ derivative is $x^{a-1}(1-x)^{b-1}$.
-The guarded derivative rule covers positive real shapes and $0<x<1$;
-parameter derivatives are not silently dropped.
+The guarded derivative rules cover positive real shapes and $0<x<1$.
+The first shape derivative differentiates the locally uniformly convergent
+Gauss series, producing a factor of $\log x$ and squaring the term's
+$a+k$ denominator. The second shape derivative uses
+$B_x(a,b)=B(a,b)-B_{1-x}(b,a)$. The regularized derivatives also
+differentiate the normalization $B(a,b)$.
 
 `beta_incomplete_regularized(x, alpha=a, beta=b)` has the same principal
 convention and divides by $B(a,b)$, both for the function and its $x$
@@ -332,8 +347,12 @@ cancellations; the evaluator must certify the continuation or decline,
 not divide by zero. On positive real parameters it takes the endpoint
 values 0 and 1. The certified incomplete evaluator works first on
 positive real shapes and $0\le x\le1$, with bounded series near zero
-and the complementary identity near one. Unsupported inputs and
-uncertain poles fail closed. Symbolic calls preserve the full arguments.
+and the complementary identity near one. For complex boxes off both
+cuts, it also uses the Gauss series in a certified disk about zero or
+its reflection about one. The first chart requires $\Re a>0$; the
+reflected and regularized charts also require $\Re b>0$. Unsupported
+inputs and uncertain poles fail closed. Symbolic calls preserve the
+full arguments except at exact specializations.
 
 ## Zeta and polylogarithm: principal branches
 

@@ -52,6 +52,10 @@ from verin._verin import (
     Covector,
     Point,
     Frame,
+    Rotation,
+    RigidTransform,
+    Transform,
+    AffineTransform,
     PolynomialRing,
     Indeterminate,
     _RingElement,
@@ -105,7 +109,7 @@ from verin._reports import Evidence, Report, Step
 _interrupts.install()
 
 
-def _mix_in(target: type, mixins: tuple[type, ...], *, constructors=True) -> None:
+def _mix_in(target: type, mixins: tuple[type, ...], *, constructors=True, override_inherited=False) -> None:
     """Copies the generated methods onto the native class.
 
     The native class cannot have Python base classes, and native fast paths
@@ -118,7 +122,9 @@ def _mix_in(target: type, mixins: tuple[type, ...], *, constructors=True) -> Non
                 if constructors:
                     setattr(target, name, staticmethod(value))
                 continue
-            if (name.startswith("__") and name != "__getitem__") or hasattr(target, name):
+            if (name.startswith("__") and name not in {"__getitem__", "__call__"}) or (
+                name in vars(target) or (not override_inherited and hasattr(target, name))
+            ):
                 continue
             setattr(target, name, value)
 
@@ -137,9 +143,19 @@ _mix_in(ComplexInterval, COMPLEXINTERVAL_METHODS)
 _mix_in(NoLimit, NOLIMIT_METHODS)
 from verin._operations.calculus import SERIESEXPANSION_METHODS
 
-from verin._operations.linear_algebra import FRAME_METHODS, POINT_METHODS, VECTOR_METHODS
+from verin._operations.linear_algebra import (
+    AFFINETRANSFORM_METHODS, FRAME_METHODS, POINT_METHODS, RIGIDTRANSFORM_METHODS,
+    ROTATION_METHODS, SCALING_METHODS, VECTOR_METHODS, Reflection,
+)
+
+class Scaling(*SCALING_METHODS):
+    """Constructs an affine scaling, with an identity returned as a Rotation."""
+
 
 _mix_in(Frame, FRAME_METHODS)
+_mix_in(AffineTransform, AFFINETRANSFORM_METHODS, override_inherited=True)
+_mix_in(Rotation, ROTATION_METHODS, override_inherited=True)
+_mix_in(RigidTransform, RIGIDTRANSFORM_METHODS, override_inherited=True)
 _mix_in(Point, POINT_METHODS)
 _mix_in(Vector, VECTOR_METHODS)
 Covector.dot = Vector.dot
@@ -154,11 +170,13 @@ from verin._operations.linear_algebra import (
     EIGENSPACE_METHODS,
     MATHSEQUENCE_METHODS,
     MATRIX_METHODS,
+    SUBSPACE_METHODS,
 )
 from verin._spectral import install as _install_spectral, _install_decomposition
 
 _mix_in(Matrix, MATRIX_METHODS)
 _mix_in(MathSequence, MATHSEQUENCE_METHODS)
+_mix_in(Subspace, SUBSPACE_METHODS)
 _mix_in(Eigenspace, EIGENSPACE_METHODS)
 _mix_in(EigenDecomposition, EIGENDECOMPOSITION_METHODS)
 _install_spectral(MathSequence, Subspace, RowReduction, MatrixDecomposition, EigenDecomposition, JordanDecomposition)
@@ -354,6 +372,12 @@ __all__ = [
     "Covector",
     "Point",
     "Frame",
+    "Rotation",
+    "RigidTransform",
+    "Transform",
+    "AffineTransform",
+    "Reflection",
+    "Scaling",
     "Ring",
     "Field",
     "PolynomialRing",

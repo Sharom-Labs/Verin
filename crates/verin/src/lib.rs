@@ -43,20 +43,26 @@ pub fn matrix_binary(
 ) -> Result<Option<Expr>, Error> {
     use verin_linear_algebra::{GeometryArithmetic as G, geometry_binary};
     let (left, right) = (&ctx.facts(a)?.domain.shape, &ctx.facts(b)?.domain.shape);
+    let op = match operation {
+        Arithmetic::Add => G::Add,
+        Arithmetic::Subtract => G::Subtract,
+        Arithmetic::Multiply => G::Multiply,
+        Arithmetic::Divide => G::Divide,
+        Arithmetic::Power => G::Power,
+    };
+    if [left, right]
+        .into_iter()
+        .any(|s| s.as_ref().is_some_and(|s| s.0.len() == 2))
+        && let Some(value) = verin_linear_algebra::transform_binary(ctx, op, a, b)?
+    {
+        return Ok(Some(value));
+    }
     if [left, right]
         .into_iter()
         .any(|shape| shape.as_ref().is_some_and(|s| s.0.len() == 1))
+        && let Some(value) = geometry_binary(ctx, op, a, b)?
     {
-        let op = match operation {
-            Arithmetic::Add => G::Add,
-            Arithmetic::Subtract => G::Subtract,
-            Arithmetic::Multiply => G::Multiply,
-            Arithmetic::Divide => G::Divide,
-            Arithmetic::Power => G::Power,
-        };
-        if let Some(value) = geometry_binary(ctx, op, a, b)? {
-            return Ok(Some(value));
-        }
+        return Ok(Some(value));
     }
     if left.is_some() || right.is_some() {
         let value = match operation {

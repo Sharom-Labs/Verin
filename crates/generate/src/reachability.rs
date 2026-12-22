@@ -64,7 +64,7 @@ pub(crate) fn python_path(operation: &Operation) -> PythonPath {
                 let display = format!("{prefix}.{member}");
                 (owner, member, display)
             }
-            CallStyle::Method => {
+            CallStyle::Method | CallStyle::NamedMethod { .. } => {
                 let display = if let Some((base, "report")) = operation.name.rsplit_once('.') {
                     format!("value.{base}.report(…)")
                 } else {

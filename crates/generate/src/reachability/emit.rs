@@ -57,7 +57,11 @@ impl Call<'_> {
         let mut parameters = op.required();
         if matches!(
             path.style,
-            CallStyle::Method | CallStyle::Callable | CallStyle::Property | CallStyle::Index
+            CallStyle::Method
+                | CallStyle::NamedMethod { .. }
+                | CallStyle::Callable
+                | CallStyle::Property
+                | CallStyle::Index
         ) {
             receiver = Some(args.remove(0));
             parameters.next();
@@ -87,7 +91,9 @@ impl Call<'_> {
                 let base = op.name.split('.').next().unwrap();
                 format!("{r}.{base}.report({args})")
             }
-            (CallStyle::Method, Some(r)) => format!("{r}.{member}({args})"),
+            (CallStyle::Method | CallStyle::NamedMethod { .. }, Some(r)) => {
+                format!("{r}.{member}({args})")
+            }
             (CallStyle::Static { .. }, _) => format!("v.{}.{member}({args})", path.owner),
             (CallStyle::Constructor { .. }, _) => format!("v.{}({args})", path.owner),
             _ if path.owner == "verin.special" => format!("v.special.{member}({args})"),
@@ -361,6 +367,10 @@ fn rust_input(input: &Input, kind: Type, nested: bool) -> String {
                 Type::List(inner) => inputs
                     .iter()
                     .map(|item| rust_input(item, *inner, true))
+                    .collect::<Vec<_>>(),
+                Type::ExpressionOrTuple => inputs
+                    .iter()
+                    .map(|item| rust_input(item, Type::Expression, true))
                     .collect::<Vec<_>>(),
                 Type::Mapping(key, value) => inputs
                     .iter()

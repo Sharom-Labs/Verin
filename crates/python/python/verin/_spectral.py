@@ -77,9 +77,6 @@ def install(sequence, subspace, row_reduction, decomposition, eigen, jordan):
         result.condition = property(lambda self: _verin.call("matrix_condition", self))
         result.generic = property(lambda self: _verin.call("matrix_generic", self))
         result.when = _restrict_case
-    subspace.basis = property(lambda self: _verin.call("basis", self))
-    subspace.dimension = property(lambda self: _verin.call("dimension", self))
-    subspace.contains = lambda self, vector: _verin.call("contains", self, vector)
     subspace.__len__ = lambda self: len(self.basis)
     subspace.__iter__ = lambda self: iter(self.basis)
     subspace.__getitem__ = lambda self, index: self.basis[index]

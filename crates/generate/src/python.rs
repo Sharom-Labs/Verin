@@ -29,6 +29,7 @@ const RECEIVERS: &[&str] = &[
     "SeriesExpansion",
     "Matrix",
     "MathSequence",
+    "Subspace",
     "Eigenspace",
     "EigenDecomposition",
     "JordanDecomposition",
@@ -47,6 +48,10 @@ const RECEIVERS: &[&str] = &[
     "Vector",
     "Point",
     "Frame",
+    "Rotation",
+    "RigidTransform",
+    "AffineTransform",
+    "Scaling",
 ];
 
 // Preserve the existing wire representation for legacy predicates while
@@ -323,9 +328,11 @@ pub(crate) fn on(operation: &Operation) -> Option<&'static str> {
         _ => {}
     }
     match operation.style {
-        CallStyle::Method | CallStyle::Property | CallStyle::Callable | CallStyle::Index => {
-            Some(class_name(operation.parameters[0].kind))
-        }
+        CallStyle::Method
+        | CallStyle::NamedMethod { .. }
+        | CallStyle::Property
+        | CallStyle::Callable
+        | CallStyle::Index => Some(class_name(operation.parameters[0].kind)),
         CallStyle::Static { on }
         | CallStyle::Constructor { on }
         | CallStyle::ClassConstant { on, .. } => Some(class_name(on)),
@@ -345,6 +352,10 @@ fn class_name(kind: Type) -> &'static str {
         Type::Covector => "Covector",
         Type::Point => "Point",
         Type::Frame => "Frame",
+        Type::Rotation => "Rotation",
+        Type::RigidTransform => "RigidTransform",
+        Type::AffineTransform => "AffineTransform",
+        Type::Scaling => "Scaling",
         Type::Solution => "Solution",
         Type::SetExpression => "SetExpression",
         Type::Interval => "Interval",
@@ -561,6 +572,10 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         | Type::Covector
         | Type::Point
         | Type::Frame
+        | Type::Rotation
+        | Type::RigidTransform
+        | Type::AffineTransform
+        | Type::Scaling
         | Type::Solution
         | Type::SetExpression
         | Type::Interval
@@ -667,6 +682,9 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
             }
         } else if operation.name == "vector.norm" && parameter.name == "p" {
             "Expression | int | None".to_owned()
+        } else if matches!(operation.name, "jacobian" | "hessian") && parameter.name == "variables"
+        {
+            "Expression | list[Expression] | tuple[Expression, ...]".to_owned()
         } else if operation.name == "function.from_table" {
             "dict[tuple[_ExactOperand, ...], _ExactOperand]".to_owned()
         } else if operation.name == "norm" && parameter.name == "p" {
@@ -723,7 +741,8 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
 /// The actual Python member in the standard binding (before any adapters
 /// for a public overload or for display of the constructor as a class).
 pub(crate) fn member(operation: &Operation) -> String {
-    if let CallStyle::NamedFunction { python } = operation.style {
+    if let CallStyle::NamedFunction { python } | CallStyle::NamedMethod { python } = operation.style
+    {
         python.to_owned()
     } else if matches!(operation.style, CallStyle::Constructor { .. }) {
         "__new__".to_owned()
@@ -731,8 +750,19 @@ pub(crate) fn member(operation: &Operation) -> String {
         "__call__".to_owned()
     } else if operation.style == CallStyle::Index {
         "__getitem__".to_owned()
-    } else if matches!(on(operation), Some("Vector" | "Point")) {
+    } else if matches!(
+        on(operation),
+        Some("Vector" | "Point" | "Frame" | "Rotation" | "Scaling")
+    ) {
         identifier(operation).split_once('_').unwrap().1.to_owned()
+    } else if on(operation) == Some("AffineTransform") {
+        identifier(operation)
+            .trim_start_matches("affine_transform_")
+            .to_owned()
+    } else if on(operation) == Some("RigidTransform") {
+        identifier(operation)
+            .trim_start_matches("rigid_transform_")
+            .to_owned()
     } else if operation.name == "function.from_table" {
         "from_table".to_owned()
     } else if on(operation) == Some("Float") {
@@ -997,6 +1027,10 @@ fn hint(kind: Type) -> String {
         | Type::Covector
         | Type::Point
         | Type::Frame
+        | Type::Rotation
+        | Type::RigidTransform
+        | Type::AffineTransform
+        | Type::Scaling
         | Type::Solution
         | Type::SetExpression
         | Type::Interval

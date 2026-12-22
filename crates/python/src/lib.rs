@@ -94,6 +94,10 @@ fn _verin(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<classes::Covector>()?;
     module.add_class::<classes::Point>()?;
     module.add_class::<classes::Frame>()?;
+    module.add_class::<classes::Transform>()?;
+    module.add_class::<classes::AffineTransform>()?;
+    module.add_class::<classes::Rotation>()?;
+    module.add_class::<classes::RigidTransform>()?;
     module.add_class::<classes::PolynomialRing>()?;
     module.add_class::<classes::RingElement>()?;
     module.add_class::<classes::Indeterminate>()?;

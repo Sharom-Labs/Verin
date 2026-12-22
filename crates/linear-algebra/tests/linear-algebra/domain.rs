@@ -405,7 +405,11 @@ fn row_reductions_rebuild_their_matrices() {
                     }
                 }
                 for vector in null_space(ctx, m)? {
-                    let values = entries(ctx, vector)?;
+                    let values: Vec<_> = ctx
+                        .vector_components(vector, Default::default())?
+                        .into_iter()
+                        .map(|entry| vec![entry])
+                        .collect();
                     for row in times(ctx, &rows, &values)? {
                         assert_eq!(residual(ctx, row[0], integer(ctx, 0))?, "0");
                     }

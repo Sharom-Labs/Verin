@@ -2,7 +2,7 @@
 
 use verin_arithmetic::{ArithmeticError, Dyadic};
 use verin_execution::Run;
-use verin_kernel::{Ctx, Error, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, Value};
 
 use super::{
     complex::Complex,
@@ -44,6 +44,13 @@ fn enclose(z: &Complex, s: &Complex, bits: u64, run: &Run) -> Result<Complex, Er
     }
     if is_real(s) && is_exactly(&s.real, 1) {
         return Ok(negate(&slit_log(&one_minus_z, w, run)?));
+    }
+    if is_real(s) && is_exactly(&s.real, 2) && norm(z)? >= Dyadic::power_of_two(-1) {
+        match super::dilogarithm::enclose(z, bits, run) {
+            Ok(value) => return Ok(value),
+            Err(error) if error.kind == ErrorKind::PrecisionNotReached => {}
+            Err(error) => return Err(error),
+        }
     }
     if is_real(z) && is_exactly(&z.real, -1) {
         // Li_s(-1) = (2^(1-s) - 1) ζ(s), with the pole at s=1 removable.

@@ -25,7 +25,7 @@ mod elliptic;
 mod hypergeometric;
 mod integrals;
 mod jacobi_elliptic;
-mod lambert_lerch;
+pub(crate) mod lambert_lerch;
 pub(crate) mod named;
 mod named_rules;
 mod parameterized_integrals;
@@ -118,8 +118,11 @@ impl<'c, 'w> Differentiator<'c, 'w> {
                 self.cite("Verin.Rules.derivativeVariable");
                 self.one
             }
-            // A call variable such as `q(t)`, an independent variable.
-            NodeView::Apply { .. } if e == self.dependence.variable(self.variable) => {
+            // A call variable such as `q(t)` or a coordinate of a vector
+            // symbol, each taken as independent in the current variable list.
+            NodeView::Apply { .. } | NodeView::Call { .. }
+                if e == self.dependence.variable(self.variable) =>
+            {
                 self.cite("Verin.Rules.derivativeVariable");
                 self.one
             }

@@ -140,6 +140,8 @@ pub const OPERATIONS: &[Operation] = &[
         },
         documentation: "Returns the entry in this row and column, counted from 0.",
     },
+    axis("row", "Returns the indexed row as a Vector."),
+    axis("column", "Returns the indexed column as a Vector."),
     Operation {
         name: "transpose",
         area: Area::LinearAlgebra,
@@ -239,7 +241,7 @@ pub const OPERATIONS: &[Operation] = &[
     Operation {
         name: "determinant",
         area: Area::LinearAlgebra,
-        style: CallStyle::Method,
+        style: CallStyle::NamedMethod { python: "det" },
         parameters: &[MATRIX],
         result: Type::Expression,
         lazy: LazyForm::DeferredByDefault,
@@ -458,36 +460,36 @@ pub const OPERATIONS: &[Operation] = &[
         area: Area::LinearAlgebra,
         style: CallStyle::Method,
         parameters: &[MATRIX],
-        result: Type::List(&Type::Expression),
-        lazy: LazyForm::No,
+        result: Type::Subspace,
+        lazy: LazyForm::Yes,
         cacheable: true,
         claim: Claim::Kind {
             kind: "row_space",
-            statement: "The result is a basis of the row space of `matrix`, as `1 × n` matrices, wherever its vectors are defined.",
+            statement: "The result is a basis of the row space of `matrix`, wherever its vectors are defined.",
         },
         certificate: Certification::Kind {
             kind: "row_space",
             checker: AT_POINTS,
         },
-        documentation: "Returns a basis of the row space as row vectors: the nonzero rows of echelon_form.",
+        documentation: "Returns the row subspace, including its basis and any parameter cases.",
     },
     Operation {
         name: "column_space",
         area: Area::LinearAlgebra,
         style: CallStyle::Method,
         parameters: &[MATRIX],
-        result: Type::List(&Type::Expression),
-        lazy: LazyForm::No,
+        result: Type::Subspace,
+        lazy: LazyForm::Yes,
         cacheable: true,
         claim: Claim::Kind {
             kind: "column_space",
-            statement: "The result is a basis of the column space of `matrix`, as `m × 1` matrices (its columns at the pivot columns), wherever its vectors are defined.",
+            statement: "The result is a basis of the column space of `matrix`, formed by its columns at the pivot columns, wherever its vectors are defined.",
         },
         certificate: Certification::Kind {
             kind: "column_space",
             checker: AT_POINTS,
         },
-        documentation: "Returns a basis of the column space as column vectors: the matrix's columns at its pivot columns.",
+        documentation: "Returns the column subspace, including its basis and any parameter cases.",
     },
     Operation {
         name: "cofactor",
@@ -650,15 +652,15 @@ pub const OPERATIONS: &[Operation] = &[
     operation_spectrum(
         "contains",
         &[
-            SPACE,
+            SUBSPACE,
             Parameter::required(
                 "vector",
-                Type::Matrix,
-                "A column vector with the ambient dimension.",
+                Type::Vector,
+                "A Vector with the ambient dimension (a legacy column matrix also works).",
             ),
         ],
         Type::Condition,
-        "Returns the condition that the vector belongs to this eigenspace.",
+        "Returns the condition that the vector belongs to this subspace or eigenspace.",
     ),
     spectral_protocol(
         "decomposition.factor",
@@ -702,15 +704,15 @@ pub const OPERATIONS: &[Operation] = &[
     ),
     spectral_property(
         "basis",
-        SPACE,
-        Type::List(&Type::Matrix),
-        "Returns the basis vectors as exact column matrices.",
+        SUBSPACE,
+        Type::List(&Type::Vector),
+        "Returns the exact basis vectors.",
     ),
     spectral_property(
         "dimension",
-        SPACE,
+        SUBSPACE,
         Type::Expression,
-        "Returns the geometric multiplicity of the eigenvalue.",
+        "Returns the dimension of the subspace (the geometric multiplicity for an eigenvalue).",
     ),
     spectral_property(
         "eigenvector_matrix",
@@ -793,6 +795,7 @@ const CASE_RESULT: Parameter =
     Parameter::required("answer", Type::Expression, "A structured matrix answer.");
 const SEQUENCE: Parameter =
     Parameter::required("sequence", Type::MathSequence, "The mathematical sequence.");
+const SUBSPACE: Parameter = Parameter::required("space", Type::Subspace, "The subspace.");
 const SPACE: Parameter = Parameter::required("space", Type::Eigenspace, "The eigenspace.");
 const EIGEN: Parameter = Parameter::required(
     "decomposition",
@@ -897,6 +900,7 @@ const fn spectral_property(
     documentation: &'static str,
 ) -> Operation {
     let parameters = match parameter.kind {
+        Type::Subspace => &[SUBSPACE],
         Type::Eigenspace => &[SPACE] as &'static [Parameter],
         Type::EigenDecomposition => &[EIGEN],
         _ => panic!("invalid spectral property receiver"),
@@ -917,5 +921,25 @@ const fn spectral_protocol(
     Operation {
         style: CallStyle::Protocol { python },
         ..operation_spectrum(name, parameters, result, documentation)
+    }
+}
+
+const AXIS_PARAMETERS: &[Parameter] = &[
+    MATRIX,
+    Parameter::required("index", Type::Integer, "The index, counted from 0."),
+];
+
+const fn axis(name: &'static str, documentation: &'static str) -> Operation {
+    Operation {
+        name,
+        area: Area::LinearAlgebra,
+        style: CallStyle::Method,
+        parameters: AXIS_PARAMETERS,
+        result: Type::Vector,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None { reason: STRUCTURAL },
+        certificate: Certification::None { reason: STRUCTURAL },
+        documentation,
     }
 }
