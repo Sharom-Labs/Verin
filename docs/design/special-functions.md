@@ -320,6 +320,45 @@ reciprocal of $(1-n\sin^2\phi)\sqrt{1-m\sin^2\phi}$. The enclosure
 majorant includes the geometric series of this extra factor, and the
 complete evaluator rejects the singular endpoint $n=1$.
 
+## Jacobi elliptic functions and amplitude
+
+All four functions take `x` and exactly one of `parameter=m` and
+`modulus=k` (with $m=k^2$). At real $0\le m<1$, define
+$A=\operatorname{am}(x\mid m)$ as the increasing real inverse of
+$\int_0^A(1-m\sin^2 t)^{-1/2}\,dt$, with $A(0)=0$. Do not reduce
+amplitude into a principal `arcsin` range: it is unwrapped on the real
+line. Then $\operatorname{sn}=\sin A$, $\operatorname{cn}=\cos A$, and
+$\operatorname{dn}=\sqrt{1-m\sin^2 A}$, positive there. At $m=0$ these
+are $\sin x,\cos x,1,x$; at $m=1$ the real limits are
+$\tanh x,\operatorname{sech}x,\operatorname{sech}x,\arcsin(\tanh x)$.
+
+The complex argument functions sn, cn and dn continue meromorphically
+from zero; do not certify across poles. The amplitude is the analytic
+continuation of the local inverse at zero, with the square-root branch
+fixed by $A'(0)=1$. It is not a single-valued inverse globally. This
+implementation certifies the real branch only, on $0\le m\le1$; it does
+not choose a complex continuation across a cut in the argument or
+parameter. Neither real parameter endpoint is a pole of the four functions
+at finite real $x$. Other parameter regions and ambiguous boxes fail closed.
+
+On that real branch with fixed parameter,
+$\operatorname{sn}'=\operatorname{cn}\operatorname{dn}$,
+$\operatorname{cn}'=-\operatorname{sn}\operatorname{dn}$,
+$\operatorname{dn}'=-m\operatorname{sn}\operatorname{cn}$, and
+$A'=\operatorname{dn}$. Differentiation retains the real-argument and
+parameter guards; it does not silently discard a varying parameter.
+
+For $0<m<1$ the real descending Landen transformation uses the
+arithmetic/geometric mean iteration. From $a_0=1$, $b_0=\sqrt{1-m}$,
+set $a_j=(a_{j-1}+b_{j-1})/2$, $b_j=\sqrt{a_{j-1}b_{j-1}}$, and
+$k_j=(a_{j-1}-b_{j-1})/(2a_j)$. Starting at the amplitude for
+argument $2^j a_j x$ and parameter $k_j^2$, recover the preceding phase
+by halving the sum of the current phase and $\arcsin(k_j\sin(\text{phase}))$.
+For the terminal phase approximation $u=2^j a_j x$, the error is at most
+$|u|k_j^2$: the derivative of the terminal amplitude is between
+$\sqrt{1-k_j^2}$ and 1, and $1-\sqrt{1-k_j^2}\le k_j^2$. Widen before
+descending and leave all arithmetic rounded outward.
+
 ## Cylindrical Bessel, Airy, Hankel and spherical Bessel functions
 
 The cylindrical functions take a required `order=`. `bessel_first_kind`
