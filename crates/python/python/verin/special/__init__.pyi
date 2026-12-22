@@ -51,3 +51,9 @@ def gamma_lower(x: _ExactOperand, *, s: _ExactOperand, budget: timedelta | dict[
 
 
 def gamma_upper(x: _ExactOperand, *, s: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+
+
+def polylog(z: _ExactOperand, *, order: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+
+
+def zeta_function(s: _ExactOperand, *, a: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...

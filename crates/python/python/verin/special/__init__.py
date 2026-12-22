@@ -178,4 +178,26 @@ def gamma_upper(x: _ExactOperand, *, s: _ExactOperand, budget: timedelta | dict[
     """
     return _verin.call("gamma_upper", x, s, budget=budget)
 
-__all__ = ["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper"]
+
+def polylog(z: _ExactOperand, *, order: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The polylogarithm of the required order, on the principal branch.
+
+    Args:
+        z: A real or complex scalar.
+        order: The order of the polylogarithm.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("polylog", z, order, budget=budget)
+
+
+def zeta_function(s: _ExactOperand, *, a: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Riemann zeta, or Hurwitz zeta with the supplied shift, continued away from the pole at one.
+
+    Args:
+        s: The complex argument of zeta.
+        a: The Hurwitz shift, with positive real part. Omit it for Riemann zeta.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("zeta_function", s, a, budget=budget)
+
+__all__ = ["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "polylog", "zeta_function"]

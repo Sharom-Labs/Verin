@@ -21,6 +21,8 @@ import verin as v
     ("verin.special", "log_gamma", "call"),
     ("verin.special", "gamma_lower", "call"),
     ("verin.special", "gamma_upper", "call"),
+    ("verin.special", "polylog", "call"),
+    ("verin.special", "zeta_function", "call"),
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
@@ -88,3 +90,11 @@ def test_call_gamma_lower():
 
 def test_call_gamma_upper():
     v.special.gamma_upper(v.Expression.parse("1/2"), s=v.Expression.parse("1/2"))
+
+
+def test_call_polylog():
+    v.special.polylog(v.Expression.parse("1/2"), order=v.Expression.parse("1/2"))
+
+
+def test_call_zeta_function():
+    v.special.zeta_function(v.Expression.parse("1/2"))

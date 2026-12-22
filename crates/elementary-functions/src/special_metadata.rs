@@ -78,6 +78,8 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
             logarithmic_integral,
             Some(|c| integrals::zero(c, "Verin.Rules.logarithmicIntegralZero"))
         ),
+        "polylog" => entry!(polylog, None),
+        "zeta_function" => entry!(zeta_function, Some(crate::zeta_notation::construct)),
         "sine_integral" => entire!(
             sine_integral,
             Some(|c| integrals::zero(c, "Verin.Rules.sineIntegralZero"))

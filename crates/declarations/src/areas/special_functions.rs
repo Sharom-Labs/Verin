@@ -43,6 +43,21 @@ const INCOMPLETE_GAMMA: &[Parameter] = &[
     ),
 ];
 
+const POLYLOG: &[Parameter] = &[
+    SCALAR[0],
+    Parameter::required_keyword("order", Type::Expression, "The order of the polylogarithm."),
+];
+
+const ZETA: &[Parameter] = &[
+    Parameter::required("s", Type::Expression, "The complex argument of zeta."),
+    Parameter::keyword(
+        "a",
+        Type::Optional(&Type::Expression),
+        DefaultValue::Nothing,
+        "The Hurwitz shift, with positive real part. Omit it for Riemann zeta.",
+    ),
+];
+
 const fn parameterized(
     name: &'static str,
     parameters: &'static [Parameter],
@@ -121,5 +136,15 @@ pub const OPERATIONS: &[Operation] = &[
         "gamma_upper",
         INCOMPLETE_GAMMA,
         "The upper incomplete gamma function on its principal branch.",
+    ),
+    parameterized(
+        "polylog",
+        POLYLOG,
+        "The polylogarithm of the required order, on the principal branch.",
+    ),
+    parameterized(
+        "zeta_function",
+        ZETA,
+        "Riemann zeta, or Hurwitz zeta with the supplied shift, continued away from the pole at one.",
     ),
 ];

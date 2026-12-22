@@ -21,7 +21,7 @@ pub struct NotationMetadata {
 pub struct StaticNotation {
     pub(super) name: &'static str,
     pub(super) operation: OperationEntry,
-    arity: u32,
+    arity: Option<u32>,
     metadata: fn(&str) -> NotationMetadata,
     descriptor: OnceLock<FunctionEntry>,
 }
@@ -43,10 +43,16 @@ impl StaticNotation {
                 pending_facts: None,
                 structural_prefix: 0,
             },
-            arity,
+            arity: Some(arity),
             metadata,
             descriptor: OnceLock::new(),
         }
+    }
+
+    /// Let the construction rule validate arity for an overloaded head.
+    pub const fn with_variable_arity(mut self) -> Self {
+        self.arity = None;
+        self
     }
 
     pub(super) fn entry(&self) -> &FunctionEntry {
@@ -57,7 +63,7 @@ impl StaticNotation {
             entry(FunctionDescriptor {
                 name: self.name.into(),
                 decorations: Default::default(),
-                arity: Some(self.arity),
+                arity: self.arity,
                 properties: Default::default(),
                 construct,
                 facts,

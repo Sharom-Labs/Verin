@@ -45,6 +45,7 @@ mod notation;
 mod parity;
 mod reciprocal;
 mod special_metadata;
+mod zeta_notation;
 
 mod roots;
 mod special;

@@ -196,6 +196,9 @@ impl Walk<'_> {
                 arguments[1],
                 found,
             ),
+            Some(named @ (Named::Polylog | Named::ZetaFunction)) => {
+                super::zeta_polylog::conditions(ctx, named, arguments, found)
+            }
             Some(Named::LogarithmicIntegral) => {
                 let u = arguments[0];
                 if !ctx.facts(u)?.bits.contains(FactBits::POSITIVE) {

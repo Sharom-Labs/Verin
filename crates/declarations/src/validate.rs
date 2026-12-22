@@ -126,12 +126,19 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
         CallStyle::MathFunction => {
             if operation.parameters.is_empty()
                 || !operation.parameters.iter().all(|parameter| {
-                    parameter.kind == Type::Expression && parameter.default.is_none()
+                    matches!(
+                        (parameter.kind, parameter.default),
+                        (Type::Expression, None)
+                            | (
+                                Type::Optional(Type::Expression),
+                                Some(DefaultValue::Nothing)
+                            )
+                    )
                 })
                 || operation.result != Type::Expression
             {
                 report(
-                    "a mathematical function takes required expressions and returns an expression"
+                    "a mathematical function takes required or optional expressions and returns an expression"
                         .to_owned(),
                 );
             }

@@ -32,6 +32,8 @@ pub(crate) enum Named {
     HyperbolicCosineIntegral,
     FresnelSine,
     FresnelCosine,
+    Polylog,
+    ZetaFunction,
 }
 
 const NAMES: &[(&str, Named)] = &[
@@ -68,6 +70,8 @@ const NAMES: &[(&str, Named)] = &[
     ),
     ("fresnel_sine", Named::FresnelSine),
     ("fresnel_cosine", Named::FresnelCosine),
+    ("polylog", Named::Polylog),
+    ("zeta_function", Named::ZetaFunction),
 ];
 
 impl Named {

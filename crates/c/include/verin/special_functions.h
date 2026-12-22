@@ -237,6 +237,36 @@ typedef struct verin_gamma_upper_options {
 void verin_gamma_upper_options_init(verin_gamma_upper_options* options);
 verin_status verin_gamma_upper(verin_context* ctx, verin_expression x, verin_expression s, const verin_gamma_upper_options* options, verin_expression* result);
 
+/*
+ * polylog: The polylogarithm of the required order, on the principal branch.
+ *   z (expression): A real or complex scalar.
+ *   order (expression): The order of the polylogarithm.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_polylog_options {
+    size_t size; /* sizeof(verin_polylog_options), set by verin_polylog_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_polylog_options;
+void verin_polylog_options_init(verin_polylog_options* options);
+verin_status verin_polylog(verin_context* ctx, verin_expression z, verin_expression order, const verin_polylog_options* options, verin_expression* result);
+
+/*
+ * zeta_function: Riemann zeta, or Hurwitz zeta with the supplied shift, continued away from the pole at one.
+ *   s (expression): The complex argument of zeta.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_zeta_function_options {
+    size_t size; /* sizeof(verin_zeta_function_options), set by verin_zeta_function_options_init */
+    verin_expression a; /* The Hurwitz shift, with positive real part. Omit it for Riemann zeta. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_zeta_function_options;
+void verin_zeta_function_options_init(verin_zeta_function_options* options);
+verin_status verin_zeta_function(verin_context* ctx, verin_expression s, const verin_zeta_function_options* options, verin_expression* result);
+
 #ifdef __cplusplus
 }
 #endif

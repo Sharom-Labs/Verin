@@ -31,6 +31,10 @@ CHECK_C_SYMBOL(verin_gamma_lower);
 CHECK_C_SYMBOL(verin_gamma_lower_options_init);
 CHECK_C_SYMBOL(verin_gamma_upper);
 CHECK_C_SYMBOL(verin_gamma_upper_options_init);
+CHECK_C_SYMBOL(verin_polylog);
+CHECK_C_SYMBOL(verin_polylog_options_init);
+CHECK_C_SYMBOL(verin_zeta_function);
+CHECK_C_SYMBOL(verin_zeta_function_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_error_function(ctx, parse(ctx, "1/2"), NULL, &result), "verin_error_function");
@@ -94,4 +98,12 @@ CHECK_C_SYMBOL(verin_gamma_upper_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_gamma_upper(ctx, parse(ctx, "1/2"), parse(ctx, "1/2"), NULL, &result), "verin_gamma_upper");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_polylog(ctx, parse(ctx, "1/2"), parse(ctx, "1/2"), NULL, &result), "verin_polylog");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_zeta_function(ctx, parse(ctx, "1/2"), NULL, &result), "verin_zeta_function");
 }

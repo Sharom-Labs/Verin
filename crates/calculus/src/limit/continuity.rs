@@ -163,7 +163,9 @@ impl Walk<'_, '_> {
                     | Named::ExponentialIntegral
                     | Named::LogarithmicIntegral
                     | Named::CosineIntegral
-                    | Named::HyperbolicCosineIntegral => Ok(false),
+                    | Named::HyperbolicCosineIntegral
+                    | Named::Polylog
+                    | Named::ZetaFunction => Ok(false),
                 }
             }
             _ => Ok(false),

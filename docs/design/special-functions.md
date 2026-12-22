@@ -211,3 +211,32 @@ periodic Bernoulli remainder bound. Shift back by subtracting principal
 logarithms for `log_gamma`; for `gamma_function`, exponentiate first and
 shift back by dividing by the product of the intervening arguments, so
 negative real nonintegers are handled without crossing a logarithmic cut.
+
+## Zeta and polylogarithm: principal branches
+
+`zeta_function(s)` is the meromorphic continuation of the Riemann zeta
+series, with a simple pole at one and no cut in `s`. `zeta_function(s, a=a)`
+is the Hurwitz continuation in `s` of the series of principal powers
+$(n+a)^{-s}$, $n=0,1,\ldots$, on $\Re a>0$, the branch supported by OSR.
+At `a=1` the definitions agree. The closed left half-plane is not assigned
+Hurwitz values by this contract. The fixed-`s` partial derivative in `a` is
+$-s\,\zeta(s+1,a)$ for $s\ne0,1$, and $-1$ at zero, since
+$\zeta(0,a)=1/2-a$. In particular, multiplying zero by a call at the pole
+would not implement that derivative. The `s` derivative differentiates the
+meromorphic continuation (equivalently differentiates the Dirichlet
+series on $\Re s>1$), and keeps the pole guard.
+
+`polylog(z, order=s)` continues $\sum_{n\ge1}z^n n^{-s}$ from the unit disk
+on the complex plane slit along $[1,\infty)$, with value zero at zero.
+At $z=1$ the convergent endpoint equals $\zeta(s)$ for $\Re s>1$;
+this extension does not certify a derivative on the cut. For fixed order,
+its derivative in `z` is $\operatorname{Li}_{s-1}(z)/z$, with the removable
+value one at zero. The fixed-order rule never drops a varying order.
+
+Hurwitz evaluation uses a finite sum followed by an Euler–Maclaurin
+correction with a periodic Bernoulli remainder bound, uniform on a
+certified box. Polylogarithm's defining series is enclosed by bounding the
+ratio of absolute terms uniformly beyond a chosen index. The exact orders
+zero and one also have elementary enclosures off the cut; at the endpoint
+one use the zeta enclosure. Both evaluators decline when they cannot prove
+branch membership and enclose the requested precision within their limits.

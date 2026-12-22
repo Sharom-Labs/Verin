@@ -38,6 +38,7 @@ mod logarithm;
 mod near_zero;
 pub(crate) mod parts;
 mod point_angle;
+mod polylog;
 mod seeded_constants;
 mod series_multiply;
 mod short_fixed;
@@ -45,6 +46,10 @@ mod short_series;
 pub(crate) mod small_root;
 mod square_root;
 mod trigonometric;
+mod zeta;
+
+pub(crate) use polylog::polylog;
+pub(crate) use zeta::zeta_function;
 
 use std::sync::Mutex;
 

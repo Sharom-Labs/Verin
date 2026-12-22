@@ -24,6 +24,7 @@ mod parameterized_integrals;
 mod piecewise;
 mod rules;
 mod trigonometric_integrals;
+mod zeta_polylog;
 
 use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, Integer, NodeView, Value};
 

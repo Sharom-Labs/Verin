@@ -214,3 +214,31 @@ The upper incomplete gamma function on its principal branch.
 | --- | --- | --- | --- |
 | `x` | `expression` | Required | A real or complex scalar argument. |
 | `s` | `expression` | Required | The shape s of the incomplete gamma function. |
+
+## `polylog`
+
+The polylogarithm of the required order, on the principal branch.
+
+- Python: `special.polylog(…)`
+- Rust: `ctx.polylog(…)`
+- C: `verin_polylog(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+| `order` | `expression` | Required | The order of the polylogarithm. |
+
+## `zeta_function`
+
+Riemann zeta, or Hurwitz zeta with the supplied shift, continued away from the pole at one.
+
+- Python: `special.zeta_function(…)`
+- Rust: `ctx.zeta_function(…)`
+- C: `verin_zeta_function(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `s` | `expression` | Required | The complex argument of zeta. |
+| `a` | `optional[expression]` | Absent | The Hurwitz shift, with positive real part. Omit it for Riemann zeta. |
