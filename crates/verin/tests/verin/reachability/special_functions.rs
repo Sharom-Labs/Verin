@@ -227,6 +227,36 @@ fn polygamma_reaches_the_public_rust_api() {
 
 #[test]
 #[rustfmt::skip]
+fn hypergeometric_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.hypergeometric(
+            ctx.parse("1/2", Default::default())?,
+            &[ctx.parse("1", Default::default())?],
+            &[ctx.parse("1", Default::default())?],
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn appell_f1_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.appell_f1(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            &[ctx.parse("1", Default::default())?, ctx.parse("2", Default::default())?],
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn polylog_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.polylog(

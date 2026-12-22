@@ -8,6 +8,7 @@
 
 pub(crate) mod name;
 pub(crate) mod script;
+mod special;
 
 use verin_kernel::{
     BuiltinFunction, Ctx, Error, Expr, FunctionId, IdSet, Integer, NodeView, SymbolId,
@@ -512,6 +513,9 @@ impl<'w> Printer<'_, 'w> {
                     self.out.push_str(", y=");
                     self.expression(*y, level::OR)?;
                     self.out.push(')');
+                    return Ok(());
+                }
+                if descriptor.decorations.is_empty() && self.special(&descriptor.name, arguments)? {
                     return Ok(());
                 }
                 if let [operands @ .., m] = arguments

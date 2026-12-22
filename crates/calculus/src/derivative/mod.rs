@@ -19,6 +19,7 @@ mod cuts;
 mod definedness;
 pub(crate) mod dependence;
 mod elliptic;
+mod hypergeometric;
 mod integrals;
 pub(crate) mod named;
 mod named_rules;

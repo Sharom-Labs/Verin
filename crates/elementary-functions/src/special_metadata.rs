@@ -42,7 +42,22 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
             }
         }};
     }
+    macro_rules! grouped {
+        ($enclosure:ident, $construct:ident) => {{
+            static PROPERTIES: &[(&str, PropertyValue)] = &[(
+                crate::GROUPED_ENCLOSURE,
+                PropertyValue::Native(enclosure::$enclosure),
+            )];
+            NotationMetadata {
+                construct: Some(crate::hypergeometric_notation::$construct),
+                facts: None,
+                properties: PROPERTIES,
+            }
+        }};
+    }
     match name {
+        "hypergeometric" => grouped!(hypergeometric, construct_hypergeometric),
+        "appell_f1" => grouped!(appell_f1, construct_appell),
         "complementary_error_function" => erf!(
             complementary_error_function,
             true,

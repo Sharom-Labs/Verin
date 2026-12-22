@@ -131,6 +131,7 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
                     matches!(
                         (parameter.kind, parameter.default),
                         (Type::Expression, None)
+                            | (Type::List(Type::Expression), None)
                             | (
                                 Type::Optional(Type::Expression),
                                 Some(DefaultValue::Nothing)
@@ -140,7 +141,7 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
                 || operation.result != Type::Expression
             {
                 report(
-                    "a mathematical function takes required or optional expressions and returns an expression"
+                    "a mathematical function takes scalar expressions or lists of them and returns an expression"
                         .to_owned(),
                 );
             }

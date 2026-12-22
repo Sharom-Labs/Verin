@@ -25,6 +25,8 @@ import verin as v
     ("verin.special", "elliptic_integral_third_kind", "call"),
     ("verin.special", "elliptic_integral_second_kind", "call"),
     ("verin.special", "polygamma", "call"),
+    ("verin.special", "hypergeometric", "call"),
+    ("verin.special", "appell_f1", "call"),
     ("verin.special", "polylog", "call"),
     ("verin.special", "zeta_function", "call"),
 ])
@@ -110,6 +112,14 @@ def test_call_elliptic_integral_second_kind():
 
 def test_call_polygamma():
     v.special.polygamma(v.Expression.parse("1/2"), order=v.Expression.parse("1/2"))
+
+
+def test_call_hypergeometric():
+    v.special.hypergeometric(v.Expression.parse("1/2"), upper=[v.Expression.parse("1")], lower=[v.Expression.parse("1")])
+
+
+def test_call_appell_f1():
+    v.special.appell_f1(v.Expression.parse("1/2"), v.Expression.parse("1/2"), upper=v.Expression.parse("1/2"), upper_per_variable=[v.Expression.parse("1"), v.Expression.parse("2")], lower=v.Expression.parse("1/2"))
 
 
 def test_call_polylog():

@@ -284,3 +284,32 @@ The fixed-characteristic, fixed-parameter amplitude derivative is the
 reciprocal of $(1-n\sin^2\phi)\sqrt{1-m\sin^2\phi}$. The enclosure
 majorant includes the geometric series of this extra factor, and the
 complete evaluator rejects the singular endpoint $n=1$.
+
+## Hypergeometric series: parameter poles and the principal branches
+
+`hypergeometric(z, upper=[...], lower=[...])` takes both lists, including
+empty lists. For $p\le q$ the defining series is entire in $z$. For
+$p=q+1$ the principal continuation from zero has its conventional cut
+$[1,\infty)$; the numerical series does not evaluate on that cut. For
+$p>q+1$ only terminating series are evaluated. Lower parameters at
+nonpositive integers are singular unless the finite series ends before
+the first zero denominator. The derivative on the analytic series domain
+multiplies by the ratio of the products of the upper and lower
+parameters and increments both lists. The lower-parameter guard excludes
+singular cases from this derivative formula.
+
+`appell_f1(x, y, upper=a, upper_per_variable=(b1, b2), lower=c)` requires
+exactly two per-variable upper parameters. The principal branch continues
+the bidisk series with the usual slits $[1,\infty)$ in each variable. A
+nonpositive integer lower parameter is singular unless termination
+precedes the first zero denominator. The two partials multiply by
+$a b_1/c$ and $a b_2/c$, respectively, incrementing $a$, $c$ and only the
+corresponding $b_i$. No rule drops a parameter derivative.
+
+The enclosures sum the defining terms or total-degree shells, then use a
+uniform bound below one for the ratios of an absolute majorant. Appell's
+shell bound uses the binomial convolution of the two per-variable
+majorants. Outside the certified series region or when the requested
+accuracy exceeds its limits, evaluation fails closed. The Lean series
+proofs justify the shifts and termwise derivatives under summable
+majorants. Neither function is produced by integration rules.

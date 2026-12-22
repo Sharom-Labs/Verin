@@ -169,6 +169,26 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
     OperationInfo {
+        name: c"hypergeometric",
+        parameters: &[
+            ParameterInfo { name: c"z", kind: c"expression", default: None },
+            ParameterInfo { name: c"upper", kind: c"list[expression]", default: None },
+            ParameterInfo { name: c"lower", kind: c"list[expression]", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"appell_f1",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"y", kind: c"expression", default: None },
+            ParameterInfo { name: c"upper", kind: c"expression", default: None },
+            ParameterInfo { name: c"upper_per_variable", kind: c"list[expression]", default: None },
+            ParameterInfo { name: c"lower", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"polylog",
         parameters: &[
             ParameterInfo { name: c"z", kind: c"expression", default: None },
@@ -1482,6 +1502,144 @@ pub unsafe extern "C" fn verin_polygamma(
             let order = Expr::from_bits(order);
             let options = polygamma_options(ctx, options)?;
             ctx.polygamma(x, order, options)
+        })
+    }
+}
+
+/// Options for `hypergeometric`. Start from `verin_hypergeometric_options_init`.
+#[repr(C)]
+pub struct verin_hypergeometric_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_hypergeometric_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_hypergeometric_options_init(options: *mut verin_hypergeometric_options) {
+    let defaults = verin_hypergeometric_options {
+        size: size_of::<verin_hypergeometric_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_hypergeometric_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_hypergeometric_options` of at least its `size` bytes.
+unsafe fn hypergeometric_options(ctx: &Ctx<'_>, options: *const verin_hypergeometric_options) -> Result<HypergeometricOptions, Error> {
+    let mut chosen = HypergeometricOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_hypergeometric_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The generalized hypergeometric function with the supplied upper and lower lists.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_hypergeometric(
+    ctx: *const Context,
+    z: u64,
+    upper: *const Value,
+    lower: *const Value,
+    options: *const verin_hypergeometric_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let z = Expr::from_bits(z);
+            let upper = required_from::<Vec<Expr>>(ctx, raw::object(upper), "upper")?;
+            let lower = required_from::<Vec<Expr>>(ctx, raw::object(lower), "lower")?;
+            let options = hypergeometric_options(ctx, options)?;
+            ctx.hypergeometric(z, &upper, &lower, options)
+        })
+    }
+}
+
+/// Options for `appell_f1`. Start from `verin_appell_f1_options_init`.
+#[repr(C)]
+pub struct verin_appell_f1_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_appell_f1_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_appell_f1_options_init(options: *mut verin_appell_f1_options) {
+    let defaults = verin_appell_f1_options {
+        size: size_of::<verin_appell_f1_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_appell_f1_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_appell_f1_options` of at least its `size` bytes.
+unsafe fn appell_f1_options(ctx: &Ctx<'_>, options: *const verin_appell_f1_options) -> Result<AppellF1Options, Error> {
+    let mut chosen = AppellF1Options::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_appell_f1_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The first Appell hypergeometric function of two variables.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_appell_f1(
+    ctx: *const Context,
+    x: u64,
+    y: u64,
+    upper: u64,
+    upper_per_variable: *const Value,
+    lower: u64,
+    options: *const verin_appell_f1_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let y = Expr::from_bits(y);
+            let upper = Expr::from_bits(upper);
+            let upper_per_variable = required_from::<Vec<Expr>>(ctx, raw::object(upper_per_variable), "upper_per_variable")?;
+            let lower = Expr::from_bits(lower);
+            let options = appell_f1_options(ctx, options)?;
+            ctx.appell_f1(x, y, upper, &upper_per_variable, lower, options)
         })
     }
 }

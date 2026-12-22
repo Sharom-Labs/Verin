@@ -17,6 +17,7 @@ def test_special_functions_use_only_the_approved_full_word_names():
         "fresnel_sine", "fresnel_cosine",
         "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "polygamma",
         "polylog", "zeta_function",
+        "hypergeometric", "appell_f1",
         "elliptic_integral_first_kind", "elliptic_integral_second_kind", "elliptic_integral_third_kind",
     }
     assert set(special.__all__) == names

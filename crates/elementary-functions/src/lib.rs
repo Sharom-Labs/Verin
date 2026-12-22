@@ -32,6 +32,7 @@ mod facts;
 mod gamma;
 mod guards;
 mod hyperbolic;
+mod hypergeometric_notation;
 mod infinite;
 mod integrals;
 mod inverse;
@@ -83,6 +84,7 @@ pub const ENCLOSURE: &str = "enclosure";
 // result is the usual box or, for a real point, an odd word `m` whose
 // interval is [(m-1) * 2^-61, (m+1) * 2^-61].
 const POINT_ENCLOSURE: &str = "point_enclosure";
+const GROUPED_ENCLOSURE: &str = "grouped_enclosure";
 
 /// The per-function property `Flag(true)` of a total function: a call is
 /// a finite complex value wherever its arguments are defined. The core
@@ -143,6 +145,7 @@ fn construct_notation(
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     let key = builder.property_key(ENCLOSURE);
     let point = builder.property_key(POINT_ENCLOSURE);
+    builder.property_key(GROUPED_ENCLOSURE);
     let rational_power = builder.property_key("rational_power_enclosure");
     builder.function_property(
         BuiltinFunction::Power.id(),

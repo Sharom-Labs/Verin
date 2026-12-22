@@ -275,6 +275,38 @@ The order-n derivative of digamma, defined off the nonpositive integers.
 | `x` | `expression` | Required | A real or complex scalar argument. |
 | `order` | `expression` | Required | A nonnegative integer; zero is digamma. |
 
+## `hypergeometric`
+
+The generalized hypergeometric function with the supplied upper and lower lists.
+
+- Python: `special.hypergeometric(…)`
+- Rust: `ctx.hypergeometric(…)`
+- C: `verin_hypergeometric(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+| `upper` | `list[expression]` | Required | The upper parameters of pFq. |
+| `lower` | `list[expression]` | Required | The lower parameters of pFq. |
+
+## `appell_f1`
+
+The first Appell hypergeometric function of two variables.
+
+- Python: `special.appell_f1(…)`
+- Rust: `ctx.appell_f1(…)`
+- C: `verin_appell_f1(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `x` | `expression` | Required | The first scalar argument. |
+| `y` | `expression` | Required | The second scalar argument. |
+| `upper` | `expression` | Required | The common upper parameter a. |
+| `upper_per_variable` | `list[expression]` | Required | The pair (b₁, b₂) of upper parameters. |
+| `lower` | `expression` | Required | The common lower parameter c. |
+
 ## `polylog`
 
 The polylogarithm of the required order, on the principal branch.

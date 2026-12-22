@@ -53,6 +53,9 @@ impl Differentiator<'_, '_> {
             Named::GammaFunction | Named::LogGamma | Named::Polygamma => {
                 return self.complete_gamma(function, arguments);
             }
+            Named::Hypergeometric | Named::AppellF1 => {
+                return self.hypergeometric(function, arguments);
+            }
             Named::Polylog | Named::ZetaFunction => {
                 return self.zeta_or_polylog(function, arguments);
             }
@@ -179,6 +182,8 @@ impl Differentiator<'_, '_> {
             | Named::GammaFunction
             | Named::LogGamma
             | Named::Polygamma
+            | Named::Hypergeometric
+            | Named::AppellF1
             | Named::Polylog
             | Named::ZetaFunction
             | Named::HyperbolicCosineIntegral => {
