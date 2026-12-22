@@ -15,6 +15,8 @@ use crate::{ModularPolynomial, PolynomialError};
 pub(super) type Gcd = (IntegerPolynomial, IntegerPolynomial, IntegerPolynomial);
 
 const TRANSFORM_CROSSOVER: usize = 27 * 1024;
+// The narrow rows stay competitive past the original packed crossover.
+const NARROW_CROSSOVER: usize = 33 * 1024;
 
 pub(super) fn try_gcd(
     a: &IntegerPolynomial,
@@ -42,8 +44,18 @@ pub(super) fn try_gcd(
     let leading_b = b.leading_coefficient();
     let packed_limit = if long <= 50_000 { 1_000_000 } else { 260_000 };
     let fits_packed = long.saturating_mul(bits) <= packed_limit;
-    // Below the measured crossover, the fused small-prime image and
-    // packed exact division avoid the half-GCD transform setup. Above
+    // A balanced image modulo 127 fits a whole fused row in i16. Try
+    // it only on large, low-height inputs, where the cheaper rows can
+    // pay for a failed lift. A nonconstant lift must pass exact division.
+    if fits_packed
+        && long <= NARROW_CROSSOVER
+        && short >= 2_048
+        && height <= 16
+        && let Some(gcd) = try_packed_image::<i16>(a, b, bits, height as usize, run)?
+    {
+        return Ok(Some(gcd));
+    }
+    // With no certified narrow lift, keep the original crossover. Above
     // it, the last half-GCD row can supply both cofactors directly.
     if long > TRANSFORM_CROSSOVER
         && fits_packed
@@ -73,17 +85,6 @@ pub(super) fn try_gcd(
         if let Some(result) = packed_quotients(a, b, g, bits, height as usize, run)? {
             return Ok(Some(result));
         }
-    }
-    // A balanced image modulo 127 fits a whole fused row in i16. Try
-    // it only on large, low-height inputs, where the cheaper rows can
-    // pay for a failed lift. A nonconstant lift must pass exact division.
-    if fits_packed
-        && long <= TRANSFORM_CROSSOVER
-        && short >= 2_048
-        && height <= 16
-        && let Some(gcd) = try_packed_image::<i16>(a, b, bits, height as usize, run)?
-    {
-        return Ok(Some(gcd));
     }
     if !fits_packed {
         let prime = i32::PRIME;

@@ -190,18 +190,20 @@ fn large_dense_products_return_exact_cofactors() {
 #[ignore = "slow: GCD of wide dense products"]
 fn wide_dense_gcd_recovers_the_divisor_and_both_cofactors() {
     let _test = verin_test_support::start();
-    for n in [16_400, 24_400] {
-        assert_dense_gcd(n, 7, 257);
+    // An unlucky narrow image at 16,400 must still reach the previous
+    // transform path. At 24,400 the transform's own prime can be unlucky.
+    for (n, prime) in [(16_400, 127), (24_400, 65_537)] {
+        assert_dense_gcd(n, 7, 257, prime);
     }
 }
 
 #[test]
 fn dense_gcd_with_coefficients_across_the_balanced_residue_boundary() {
     let _test = verin_test_support::start();
-    assert_dense_gcd(120, 4_100, 29);
+    assert_dense_gcd(120, 4_100, 29, 65_537);
 }
 
-fn assert_dense_gcd(n: usize, bound: i64, difference: usize) {
+fn assert_dense_gcd(n: usize, bound: i64, difference: usize, prime: i64) {
     let run = run();
     let mut generator = Generator::new(320);
     let common = generator
@@ -236,9 +238,9 @@ fn assert_dense_gcd(n: usize, bound: i64, difference: usize) {
     );
     let shorter = monic(b.coefficients()[..n - difference].to_vec());
     let left = common.multiply(&a, &run).unwrap();
-    // The last pair is coprime over Q but has identical images modulo
-    // 65537. A modular factor is not evidence of exact divisibility.
-    for b in [b, shorter, a.add(&polynomial(&[65_537]))] {
+    // The last pair is coprime over Q but has identical prime images.
+    // A modular factor is not evidence of exact divisibility.
+    for b in [b, shorter, a.add(&polynomial(&[prime]))] {
         let right = common.multiply(&b, &run).unwrap();
         assert_eq!(
             left.gcd(&right, &run).unwrap(),
