@@ -141,7 +141,7 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
             ..unary!(gamma_function, Some(crate::gamma::construct))
         },
         "log_gamma" => unary!(log_gamma, Some(crate::gamma::log_construct)),
-        "polygamma" => entry!(polygamma, None),
+        "polygamma" => entry!(polygamma, Some(crate::gamma::polygamma_construct)),
         "gamma_lower" => entry!(
             gamma_lower,
             Some(|c| crate::gamma::incomplete_at_zero(c, false))

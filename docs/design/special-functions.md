@@ -236,10 +236,16 @@ corresponding factorial, and local series use the finite exponential
 polynomial for the upper function and its complement for the lower one.
 For rational nonintegral shape and a one-sided approach through positive
 arguments, the same convergent lower series gives a Puiseux expansion; the
-upper expansion subtracts it from the complete value.
+upper expansion subtracts it from the complete value. For nonpositive
+integer upper shapes, $\Gamma(n,x)=x^n E_{1-n}(x)$ gives the logarithmic
+and polar terms as $x$ approaches zero through positive reals; it does
+not supply a lower-gamma value at a shape pole.
 Along the positive real tail, the upper value tends to zero for any fixed
 finite shape. The lower value tends to complete gamma when the shape is
-not a pole. Other endpoints or a box whose
+not a pole. At finite points, substitution gives the limit jointly in
+shape and argument off the argument slit (and away from lower shape
+poles); a fixed positive integer shape is continuous even across the
+argument slit. Other endpoints or a box whose
 branch, shape pole, or accuracy cannot be resolved may be declined rather
 than assigned a value by totalization. The generalized exponential integral
 uses the same upper enclosure and a principal power, with the convergent
@@ -310,6 +316,11 @@ The numeric evaluator currently caps the order at 64 and fails closed
 when it cannot enclose the requested result. For fixed order the
 symbolic series uses higher orders as Taylor coefficients and the
 differentiated recurrence for Laurent terms at supported poles.
+At bounded integer and half-integer points, digamma shifts to its value
+at one (using $\psi(1/2)=\psi(1)-2\log 2$ for the half-integers). For
+positive integer $m$ and positive order $n$, the exact reduction is
+$(-1)^{n+1}n!\,[\zeta(n+1)-\sum_{k=1}^{m-1} k^{-n-1}]$; bounded
+orders and shifts use it without computing an enclosure.
 
 ## Beta functions: principal branches and parameter poles
 
