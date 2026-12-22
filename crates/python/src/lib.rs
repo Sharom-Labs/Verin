@@ -47,6 +47,10 @@ fn _verin(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<classes::_LazyMatrix>()?;
     module.add_class::<classes::_LazySolution>()?;
     module.add_class::<classes::SeriesExpansion>()?;
+    module.add_class::<classes::MathSequence>()?;
+    module.add_class::<classes::Eigenspace>()?;
+    module.add_class::<classes::EigenDecomposition>()?;
+    module.add_class::<classes::JordanDecomposition>()?;
     module.add_class::<classes::_LazySeriesExpansion>()?;
     module.add_class::<computation::StepIterator>()?;
     module.add_class::<classes::Number>()?;

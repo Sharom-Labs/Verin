@@ -63,6 +63,10 @@ pub(crate) enum Kind {
     Interval,
     FiniteSet,
     ImageSet,
+    MathSequence,
+    Eigenspace,
+    EigenDecomposition,
+    JordanDecomposition,
     SeriesExpansion,
     Matrix,
     Solution,
@@ -260,6 +264,18 @@ pub(crate) struct Solution {}
 #[pyclass(module = "verin", name = "_OffsetScale", extends = Expression, frozen)]
 pub(crate) struct OffsetScale {}
 
+#[pyclass(module = "verin", extends = Expression, subclass, frozen)]
+pub(crate) struct MathSequence {}
+
+#[pyclass(module = "verin", extends = Expression, subclass, frozen)]
+pub(crate) struct Eigenspace {}
+
+#[pyclass(module = "verin", extends = Expression, subclass, frozen)]
+pub(crate) struct EigenDecomposition {}
+
+#[pyclass(module = "verin", extends = Expression, subclass, frozen)]
+pub(crate) struct JordanDecomposition {}
+
 /// A result handle with its class, decided inside the engine call.
 pub(crate) struct Described {
     handle: Expr,
@@ -418,6 +434,10 @@ fn wrap_class(py: Python<'_>, expression: Expression, kind: Kind) -> PyResult<Py
             base.add_subclass(SetExpression { kind })
                 .add_subclass(ImageSet {}),
         )),
+        Kind::MathSequence => any(Py::new(py, base.add_subclass(MathSequence {}))),
+        Kind::Eigenspace => any(Py::new(py, base.add_subclass(Eigenspace {}))),
+        Kind::EigenDecomposition => any(Py::new(py, base.add_subclass(EigenDecomposition {}))),
+        Kind::JordanDecomposition => any(Py::new(py, base.add_subclass(JordanDecomposition {}))),
         Kind::Matrix => any(Py::new(py, base.add_subclass(Matrix {}))),
         Kind::Solution => any(Py::new(py, base.add_subclass(Solution {}))),
         Kind::OffsetScale => any(Py::new(py, base.add_subclass(OffsetScale {}))),
@@ -485,6 +505,10 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
                 "matrix_in_ring" | "matrix_add" | "matrix_multiply" | "matrix_exp" | "matrix_power"
                 | "inverse" | "transpose" | "linear_solve",
             ) => Kind::Matrix,
+            Some("math_sequence") => Kind::MathSequence,
+            Some("eigenspace") => Kind::Eigenspace,
+            Some("eigen_decomposition") => Kind::EigenDecomposition,
+            Some("jordan_decomposition") => Kind::JordanDecomposition,
             Some("truncated_series") => Kind::SeriesExpansion,
             Some("PolynomialRing") => Kind::PolynomialRing,
             Some("Indeterminate") => Kind::Indeterminate,
@@ -531,6 +555,7 @@ fn pending_class(class: verin::PendingClass) -> Kind {
         verin::PendingClass::Matrix => Kind::LazyMatrix,
         verin::PendingClass::Solution => Kind::LazySolution,
         verin::PendingClass::SeriesExpansion => Kind::LazySeriesExpansion,
+        verin::PendingClass::MathSequence => Kind::MathSequence,
         verin::PendingClass::Expression => Kind::LazyExpression,
     }
 }

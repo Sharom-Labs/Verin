@@ -27,6 +27,7 @@ pub(super) fn table(operations: &[&Operation]) -> String {
                 Type::Matrix => "crate::PendingClass::Matrix",
                 Type::Solution => "crate::PendingClass::Solution",
                     Type::SeriesExpansion => "crate::PendingClass::SeriesExpansion",
+                    Type::MathSequence => "crate::PendingClass::MathSequence",
                 _ => "crate::PendingClass::Expression",
             },
             result_kind(operation.result),
@@ -58,6 +59,10 @@ fn parameter_type(kind: Type) -> String {
         | Type::FiniteSet
         | Type::ImageSet
         | Type::SeriesExpansion
+        | Type::MathSequence
+        | Type::Eigenspace
+        | Type::EigenDecomposition
+        | Type::JordanDecomposition
         | Type::Operator
         | Type::Float
         | Type::Approximation

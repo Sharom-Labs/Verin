@@ -253,3 +253,44 @@ def test_matrix_exponential_propagates_on_an_invariant_plane(sign, k):
     expected = Matrix([[(cos if sign < 0 else cosh)(k)], [(sin if sign < 0 else sinh)(k)], [0]])
     assert exponential * b == expected
     assert exponential.is_deferred
+
+
+def test_exact_matrix_spectrum_order_and_multiplicity():
+    from verin import MathSequence, Rational
+
+    a = Matrix([[-3, 0, 0], [0, Rational(1, 2), 1], [0, 0, Rational(1, 2)]])
+    levels = a.eigenvalues(ordered="descending")
+    assert isinstance(levels, MathSequence)
+    assert levels[:2] == [Rational(1, 2), Rational(1, 2)]
+    assert levels[-1] == -3
+    assert levels.minimum() == -3
+    assert levels.maximum() == Rational(1, 2)
+    assert a.eigenvalues(nearest=0)[:3] == [Rational(1, 2), Rational(1, 2), -3]
+    with pytest.raises(ValueError, match="nearest"):
+        a.eigenvalues(by="value", nearest=0)
+
+
+def test_diagonalization_and_jordan_for_exact_rational_matrices():
+    from verin import Eigenspace, NotDiagonalizable
+
+    a = Matrix([[2, 1], [0, 3]])
+    assert bool(a.is_diagonalizable())
+    v, d = a.diagonalize()
+    assert a * v == v * d
+    assert v.rank() == 2
+
+    a = Matrix([[2, 1], [0, 2]])
+    assert not bool(a.is_diagonalizable())
+    spaces = a.eigenvectors()
+    assert len(spaces) == 1
+    space = spaces[0]
+    assert isinstance(space, Eigenspace)
+    assert space.eigenvalue == 2
+    assert space.algebraic_multiplicity == 2
+    assert space.dimension == 1
+    assert a * space.basis[0] == 2 * space.basis[0]
+    with pytest.raises(NotDiagonalizable):
+        a.diagonalize()
+    p, j = a.jordan_form()
+    assert a * p == p * j
+    assert p.rank() == 2

@@ -17,6 +17,10 @@ pub(super) fn result_helpers(kind: Type, names: &mut BTreeSet<&'static str>) {
         | Type::FiniteSet
         | Type::ImageSet
         | Type::SeriesExpansion
+        | Type::MathSequence
+        | Type::Eigenspace
+        | Type::EigenDecomposition
+        | Type::JordanDecomposition
         | Type::Condition
         | Type::Operator
         | Type::Float
@@ -137,6 +141,10 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
         | Type::FiniteSet
         | Type::ImageSet
         | Type::SeriesExpansion
+        | Type::MathSequence
+        | Type::Eigenspace
+        | Type::EigenDecomposition
+        | Type::JordanDecomposition
         | Type::Condition
         | Type::Operator
         | Type::Float
@@ -220,6 +228,10 @@ pub(super) fn from_value(operation: &Operation, kind: Type, expression: &str) ->
         | Type::FiniteSet
         | Type::ImageSet
         | Type::SeriesExpansion
+        | Type::MathSequence
+        | Type::Eigenspace
+        | Type::EigenDecomposition
+        | Type::JordanDecomposition
         | Type::Condition
         | Type::Operator
         | Type::Float

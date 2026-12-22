@@ -12,6 +12,7 @@ pub(crate) mod pending;
 pub(crate) mod power;
 pub(crate) mod reduction;
 pub(crate) mod solve;
+pub(crate) mod spectral;
 
 use verin_kernel::{Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational, Value};
 

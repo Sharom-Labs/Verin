@@ -55,6 +55,23 @@ pub const OPERATIONS: &[&str] = &[
     "cofactor_matrix",
     "adjugate",
     "is_nilpotent",
+    "eigenvalues",
+    "eigenvectors",
+    "is_diagonalizable",
+    "diagonalize",
+    "jordan_form",
+    "math_sequence_prefix",
+    "math_sequence_length",
+    "minimum",
+    "maximum",
+    "eigenvalue",
+    "algebraic_multiplicity",
+    "basis",
+    "dimension",
+    "eigenvector_matrix",
+    "diagonal_matrix",
+    "jordan_p",
+    "jordan_j",
 ];
 
 /// Registers the `matrix` function and this area's operations.
@@ -69,6 +86,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         };
     }
     matrix::register(builder)?;
+    spectral::register(builder)?;
     builder.operation_with_pending_facts(
         "exp",
         strict!("exp", deferred::exp),

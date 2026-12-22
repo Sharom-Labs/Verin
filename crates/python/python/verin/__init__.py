@@ -29,6 +29,10 @@ from verin._verin import (
     FiniteSet,
     ImageSet,
     Integer,
+    MathSequence,
+    Eigenspace,
+    EigenDecomposition,
+    JordanDecomposition,
     Matrix,
     PolynomialRing,
     Indeterminate,
@@ -117,6 +121,21 @@ from verin._operations.calculus import SERIESEXPANSION_METHODS
 _mix_in(SeriesExpansion, SERIESEXPANSION_METHODS)
 SeriesExpansion.__add__ = SeriesExpansion.__radd__ = SeriesExpansion.series_add
 SeriesExpansion.__mul__ = SeriesExpansion.__rmul__ = SeriesExpansion.series_multiply
+from verin._operations.linear_algebra import (
+    EIGENDECOMPOSITION_METHODS,
+    EIGENSPACE_METHODS,
+    JORDANDECOMPOSITION_METHODS,
+    MATHSEQUENCE_METHODS,
+    MATRIX_METHODS,
+)
+from verin._spectral import install as _install_spectral
+
+_mix_in(Matrix, MATRIX_METHODS)
+_mix_in(MathSequence, MATHSEQUENCE_METHODS)
+_mix_in(Eigenspace, EIGENSPACE_METHODS)
+_mix_in(EigenDecomposition, EIGENDECOMPOSITION_METHODS)
+_mix_in(JordanDecomposition, JORDANDECOMPOSITION_METHODS)
+_install_spectral(MathSequence, EigenDecomposition, JordanDecomposition)
 _mix_in(Rule, RULE_METHODS)
 from verin._operations.rewriting import FUNCTION_METHODS, SEQUENCEPATTERNVARIABLE_METHODS
 
@@ -273,6 +292,10 @@ __all__ = [
     "Integer",
     "LazyExpression",
     "Unknown",
+    "MathSequence",
+    "Eigenspace",
+    "EigenDecomposition",
+    "JordanDecomposition",
     "Matrix",
     "Ring",
     "Field",

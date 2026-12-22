@@ -238,6 +238,7 @@ pub enum PendingClass {
     Matrix,
     Solution,
     SeriesExpansion,
+    MathSequence,
 }
 
 /// The declared signature of the operation `name`, if it is declared.

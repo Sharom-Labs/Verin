@@ -25,6 +25,10 @@ pub enum Type {
     FiniteSet,
     ImageSet,
     SeriesExpansion,
+    MathSequence,
+    Eigenspace,
+    EigenDecomposition,
+    JordanDecomposition,
     Float,
     Approximation,
     NamedConstant,
@@ -132,6 +136,10 @@ impl Type {
                 | Type::FiniteSet
                 | Type::ImageSet
                 | Type::SeriesExpansion
+                | Type::MathSequence
+                | Type::Eigenspace
+                | Type::EigenDecomposition
+                | Type::JordanDecomposition
                 | Type::Float
                 | Type::Approximation
                 | Type::NamedConstant

@@ -131,7 +131,35 @@ class ImageSet(SetExpression, SetsImageSetMethods): ...
 
 class InfiniteValue(Expression): ...
 
-class Matrix(Expression):
+from verin._operations.linear_algebra import (
+    LinearAlgebraEigenDecompositionMethods,
+    LinearAlgebraEigenspaceMethods,
+    LinearAlgebraJordanDecompositionMethods,
+    LinearAlgebraMathSequenceMethods,
+    LinearAlgebraMatrixMethods,
+)
+
+class MathSequence(Expression, LinearAlgebraMathSequenceMethods):
+    def __len__(self) -> int: ...
+    @overload
+    def __getitem__(self, index: int) -> Expression: ...
+    @overload
+    def __getitem__(self, index: slice) -> list[Expression]: ...
+    def __iter__(self) -> Iterator[Expression]: ...
+
+class Eigenspace(Expression, LinearAlgebraEigenspaceMethods): ...
+
+class EigenDecomposition(Expression, LinearAlgebraEigenDecompositionMethods):
+    V: Matrix
+    D: Matrix
+    def __iter__(self) -> Iterator[Matrix]: ...
+
+class JordanDecomposition(Expression, LinearAlgebraJordanDecompositionMethods):
+    P: Matrix
+    J: Matrix
+    def __iter__(self) -> Iterator[Matrix]: ...
+
+class Matrix(Expression, LinearAlgebraMatrixMethods):
     def __new__(
         cls,
         rows: Matrix | Sequence[Sequence[Expression | int]],

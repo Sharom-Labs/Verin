@@ -89,6 +89,14 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
             Type::Condition => COND,
             Type::SetExpression => E("FiniteSet(1, 2)"),
             Type::SeriesExpansion => SERIES,
+            Type::MathSequence => E("math_sequence((1, 2))"),
+            Type::Eigenspace => E("eigenspace(2, 1, (matrix((1,), (0,)),))"),
+            Type::EigenDecomposition => {
+                E("eigen_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))")
+            }
+            Type::JordanDecomposition => {
+                E("jordan_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))")
+            }
             Type::Matrix | Type::MatrixInput => MATRIX,
             Type::Float => E("Float(1/8,bits=53)"),
             Type::Approximation => E("numeric(1/3,bits=53)"),

@@ -316,6 +316,10 @@ fn class_name(kind: Type) -> &'static str {
         Type::FiniteSet => "FiniteSet",
         Type::ImageSet => "ImageSet",
         Type::SeriesExpansion => "SeriesExpansion",
+        Type::MathSequence => "MathSequence",
+        Type::Eigenspace => "Eigenspace",
+        Type::EigenDecomposition => "EigenDecomposition",
+        Type::JordanDecomposition => "JordanDecomposition",
         Type::Operator => "Operator",
         Type::OffsetScale => "OffsetScale",
         Type::Float => "Float",
@@ -477,6 +481,10 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         | Type::FiniteSet
         | Type::ImageSet
         | Type::SeriesExpansion
+        | Type::MathSequence
+        | Type::Eigenspace
+        | Type::EigenDecomposition
+        | Type::JordanDecomposition
         | Type::NoLimit
         | Type::SequencePatternVariable
         | Type::Function
@@ -832,6 +840,10 @@ fn hint(kind: Type) -> String {
         Type::ExpressionOrTuple => "Expression | tuple[Expression | int, ...]".to_owned(),
         Type::ComplexInterval => "ComplexInterval".to_owned(),
         Type::SeriesExpansion => "SeriesExpansion".to_owned(),
+        Type::MathSequence => "MathSequence".to_owned(),
+        Type::Eigenspace => "Eigenspace".to_owned(),
+        Type::EigenDecomposition => "EigenDecomposition".to_owned(),
+        Type::JordanDecomposition => "JordanDecomposition".to_owned(),
         Type::Float
         | Type::Approximation
         | Type::NamedConstant

@@ -519,4 +519,206 @@ pub const OPERATIONS: &[Operation] = &[
         },
         documentation: "Returns the condition that a square matrix is nilpotent: `True` or `False` for numbers, otherwise the vanishing of its characteristic coefficients.",
     },
+    operation_spectrum(
+        "eigenvalues",
+        &[SPECTRAL_MATRIX, OVER, BY, ORDERED, NEAREST, WITHIN],
+        Type::MathSequence,
+        "Returns the lazy exact eigenvalue sequence, counted with multiplicity.",
+    ),
+    operation_spectrum(
+        "eigenvectors",
+        &[SPECTRAL_MATRIX],
+        Type::List(&Type::Eigenspace),
+        "Returns an eigenspace for each distinct eigenvalue of an exact rational matrix.",
+    ),
+    operation_spectrum(
+        "is_diagonalizable",
+        &[SPECTRAL_MATRIX],
+        Type::Truth,
+        "Decides whether an exact rational matrix has an eigenvector basis over the complex numbers.",
+    ),
+    operation_spectrum(
+        "diagonalize",
+        &[SPECTRAL_MATRIX],
+        Type::EigenDecomposition,
+        "Returns the exact eigenvector and diagonal matrices of a diagonalizable rational matrix.",
+    ),
+    operation_spectrum(
+        "jordan_form",
+        &[SPECTRAL_MATRIX],
+        Type::JordanDecomposition,
+        "Returns the exact change of basis and Jordan form of a rational matrix.",
+    ),
+    operation_spectrum(
+        "math_sequence_prefix",
+        &[
+            SEQUENCE,
+            Parameter::required(
+                "count",
+                Type::Integer,
+                "The largest number of terms requested.",
+            ),
+        ],
+        Type::List(&Type::Expression),
+        "Observes at most the requested number of terms of a mathematical sequence.",
+    ),
+    operation_spectrum(
+        "math_sequence_length",
+        &[SEQUENCE],
+        Type::Integer,
+        "Returns the exact length of this finite mathematical sequence.",
+    ),
+    operation_spectrum(
+        "minimum",
+        &[SEQUENCE, BY],
+        Type::Expression,
+        "Returns the mathematical minimum of a sequence, independently of its current ordering.",
+    ),
+    operation_spectrum(
+        "maximum",
+        &[SEQUENCE, BY],
+        Type::Expression,
+        "Returns the mathematical maximum of a sequence, independently of its current ordering.",
+    ),
+    spectral_property(
+        "eigenvalue",
+        SPACE,
+        Type::Expression,
+        "Returns the eigenvalue of this eigenspace.",
+    ),
+    spectral_property(
+        "algebraic_multiplicity",
+        SPACE,
+        Type::Expression,
+        "Returns the multiplicity of the eigenvalue in the characteristic polynomial.",
+    ),
+    spectral_property(
+        "basis",
+        SPACE,
+        Type::List(&Type::Matrix),
+        "Returns the basis vectors as exact column matrices.",
+    ),
+    spectral_property(
+        "dimension",
+        SPACE,
+        Type::Expression,
+        "Returns the geometric multiplicity of the eigenvalue.",
+    ),
+    spectral_property(
+        "eigenvector_matrix",
+        EIGEN,
+        Type::Matrix,
+        "Returns the invertible eigenvector matrix V.",
+    ),
+    spectral_property(
+        "diagonal_matrix",
+        EIGEN,
+        Type::Matrix,
+        "Returns the diagonal matrix D in A·V = V·D.",
+    ),
+    spectral_property(
+        "jordan_p",
+        JORDAN,
+        Type::Matrix,
+        "Returns the change of basis P.",
+    ),
+    spectral_property(
+        "jordan_j",
+        JORDAN,
+        Type::Matrix,
+        "Returns the Jordan matrix J in A·P = P·J.",
+    ),
 ];
+
+const SPECTRAL_MATRIX: Parameter =
+    Parameter::required("matrix", Type::Matrix, "A square exact rational matrix.");
+const SEQUENCE: Parameter =
+    Parameter::required("sequence", Type::MathSequence, "The mathematical sequence.");
+const SPACE: Parameter = Parameter::required("space", Type::Eigenspace, "The eigenspace.");
+const EIGEN: Parameter = Parameter::required(
+    "decomposition",
+    Type::EigenDecomposition,
+    "The eigen decomposition.",
+);
+const JORDAN: Parameter = Parameter::required(
+    "decomposition",
+    Type::JordanDecomposition,
+    "The Jordan decomposition.",
+);
+const OVER: Parameter = Parameter::keyword(
+    "over",
+    Type::Optional(&Type::SetExpression),
+    DefaultValue::Nothing,
+    "Use Complexes for all eigenvalues or Reals for the real ones.",
+);
+const BY: Parameter = Parameter::keyword(
+    "by",
+    Type::Optional(&Type::Choice(&[
+        "value",
+        "magnitude",
+        "real_part",
+        "imaginary_part",
+    ])),
+    DefaultValue::Nothing,
+    "Order by value (only for real values), magnitude, real part, or imaginary part.",
+);
+const ORDERED: Parameter = Parameter::keyword(
+    "ordered",
+    Type::Optional(&Type::Choice(&["ascending", "descending"])),
+    DefaultValue::Nothing,
+    "Ascending by default; use descending to reverse the order.",
+);
+const NEAREST: Parameter = Parameter::keyword(
+    "nearest",
+    Type::Optional(&Type::Expression),
+    DefaultValue::Nothing,
+    "Order by distance to this point, without by or ordered.",
+);
+const WITHIN: Parameter = Parameter::keyword(
+    "within",
+    Type::Optional(&Type::SetExpression),
+    DefaultValue::Nothing,
+    "Retain only eigenvalues in this region.",
+);
+
+const fn operation_spectrum(
+    name: &'static str,
+    parameters: &'static [Parameter],
+    result: Type,
+    documentation: &'static str,
+) -> Operation {
+    Operation {
+        name,
+        parameters,
+        result,
+        documentation,
+        area: Area::LinearAlgebra,
+        style: CallStyle::Method,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.",
+        },
+        certificate: Certification::None {
+            reason: "Spectral claim checking is not yet registered.",
+        },
+    }
+}
+
+const fn spectral_property(
+    name: &'static str,
+    parameter: Parameter,
+    result: Type,
+    documentation: &'static str,
+) -> Operation {
+    let parameters = match parameter.kind {
+        Type::Eigenspace => &[SPACE] as &'static [Parameter],
+        Type::EigenDecomposition => &[EIGEN],
+        Type::JordanDecomposition => &[JORDAN],
+        _ => panic!("invalid spectral property receiver"),
+    };
+    Operation {
+        style: CallStyle::Property,
+        ..operation_spectrum(name, parameters, result, documentation)
+    }
+}
