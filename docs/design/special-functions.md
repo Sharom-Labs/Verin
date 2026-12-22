@@ -333,8 +333,9 @@ not a pole. At zero, use the series limit when finite, not a totalized
 power.
 
 `bessel_second_kind` and `modified_bessel_second_kind` are the principal
-$Y_\nu$ and $K_\nu$ on the same slit plane, singular at the origin for
-real orders. At noninteger order they are the connection formulas
+$Y_\nu$ and $K_\nu$ on the same slit plane. The origin is excluded:
+$K_\nu$ is singular there for real orders, while $Y_\nu$ can have a
+finite limit (for example a negative half-integer order). At noninteger order they are the connection formulas
 $Y_\nu=(\cos(\pi\nu)J_\nu-J_{-\nu})/\sin(\pi\nu)$ and
 $K_\nu=\pi(I_{-\nu}-I_\nu)/(2\sin(\pi\nu))$. Integer order is a
 removable parameter singularity, with a logarithmic-series limit; never
@@ -359,7 +360,9 @@ slit plane; the factor $(x/2)^{\nu+1/2}$ combines with the square root
 on that sheet. At nonnegative integer degree the first kind extends to
 an entire function, and the second kind is meromorphic in $x$ with a
 pole at zero. At regular nonzero arguments either derivative is
-$\nu F_\nu/x-F_{\nu+1}$; the guard excludes use of this quotient at zero.
+$\nu F_\nu/x-F_{\nu+1}$, equivalently
+$(F_{\nu-1}-F_{\nu+1}-F_\nu/x)/2$. The composition rule is
+guarded on the principal slit plane and excludes the quotient at zero.
 
 Certified evaluation starts with bounded power series and connection
 formulas whose denominators are certified nonzero, using integer-order
