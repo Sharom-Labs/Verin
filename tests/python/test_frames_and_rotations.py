@@ -178,12 +178,17 @@ def test_vectors_cannot_apply_transforms_on_the_right():
         Vector(1, 2, 3) * Rotation.identity(3)
 
 
-def test_frame_tree_rejects_two_placements_with_the_same_name():
-    a = Frame("duplicate_tree_frame")
-    displacement = Vector(1, 0, 0)
+@pytest.mark.parametrize("step", [0, 1])
+def test_pure_translation_keeps_its_displacement(step):
+    displacement = Vector(step, 0, 0)
     translation = RigidTransform.translation(displacement)
     assert translation.translation == displacement
-    b = Frame("duplicate_tree_frame", pose=translation)
+    assert translation * Point(2, 3, 4) == Point(2 + step, 3, 4)
+
+
+def test_frame_tree_rejects_two_placements_with_the_same_name():
+    a = Frame("duplicate_tree_frame")
+    b = Frame("duplicate_tree_frame", pose=RigidTransform.translation(Vector(1, 0, 0)))
     with pytest.raises(InvalidArgument, match="one frame per name"):
         Frame.tree(a, b)
 

@@ -408,7 +408,7 @@ fn translation_only(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let (values, _) = entries(ctx, shift, VECTOR)?;
     let n = ctx.integer(Integer::from_u64(values.len() as u64))?;
     let rotation = make(ctx, "rotation_identity", &[n])?;
-    Ok(Value::Expr(with_translation(ctx, rotation, shift)?))
+    Ok(Value::Expr(make(ctx, RIGID, &[rotation, shift])?))
 }
 
 fn with_translation(ctx: &Ctx<'_>, r: Expr, t: Expr) -> Result<Expr, Error> {
