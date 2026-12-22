@@ -958,3 +958,22 @@ fn matrix_norm_uses_frobenius_by_default_and_accepts_an_induced_order() {
         assert_eq!(value, session.integer(7));
     }
 }
+
+#[test]
+fn the_minimal_polynomial_call_accepts_a_matrix_as_well_as_a_scalar() {
+    let session = Session::new();
+    let x = session.symbol("x");
+    let mut result = 0;
+    for (value, expected) in [("matrix((2,0),(0,2))", "x - 2"), ("2^(1/2)", "x^2 - 2")] {
+        let value = session.parse(value);
+        assert_eq!(
+            unsafe {
+                verin_minimal_polynomial(session.ctx, value, x, std::ptr::null(), &mut result)
+            },
+            OK,
+            "{}",
+            session.message()
+        );
+        assert_eq!(result, session.parse(expected));
+    }
+}

@@ -12,8 +12,8 @@ use verin_checking::checkers::roots::{
     witness::witness,
 };
 use verin_kernel::{
-    BuiltinFunction, Certificate, Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational,
-    RuleTheorem, Step, Value,
+    BuiltinFunction, Certificate, Ctx, Error, ErrorKind, Expr, Integer, NodeView, PropertyValue,
+    Rational, RuleTheorem, Step, Value,
 };
 use verin_polynomials::{ComplexBox, IntegerPolynomial as Poly, RootLocation};
 
@@ -23,6 +23,24 @@ pub(crate) fn polynomial(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> 
         return Err(invalid(
             "variable",
             "the polynomial variable must be a symbol",
+        ));
+    }
+    let receiver = expression(args, 0, "expression")?;
+    if ctx.facts(receiver)?.domain.shape.is_some() {
+        let value = ctx.force(receiver)?;
+        let bare = match ctx.view(value)? {
+            NodeView::Guarded { value, .. } => value,
+            _ => value,
+        };
+        if let NodeView::Call { function, .. } = ctx.view(bare)?
+            && let Some(key) = ctx.registry().property_key(crate::MINIMAL_POLYNOMIAL_HOOK)
+            && let Some(PropertyValue::Native(compute)) = ctx.registry().property(function, key)
+        {
+            return compute(ctx, &[Value::Expr(value), Value::Expr(x)]);
+        }
+        return Err(invalid(
+            "expression",
+            "minimal_polynomial needs an algebraic scalar or an explicit rational matrix",
         ));
     }
     compose(ctx, args, Some(x))

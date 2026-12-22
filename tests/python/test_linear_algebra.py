@@ -829,3 +829,11 @@ def test_frobenius_norm_uses_complex_magnitudes():
     from verin import I
 
     assert Matrix([[3, 4 * I]]).norm() == Integer(5)
+
+
+def test_matrix_minimal_polynomial_uses_the_biggest_jordan_block():
+    x = Symbol("matrix_minpoly_x")
+    a = Matrix([[2, 1, 0], [0, 2, 0], [0, 0, 2]])
+    assert a.minimal_polynomial(x) == (x**2 - 4*x + 4)
+    with pytest.raises(ShapeMismatch):
+        Matrix([[1, 2]]).minimal_polynomial(x)

@@ -219,3 +219,31 @@ fn eigenspaces_expose_eigenvalue_collisions_and_geometric_multiplicity() {
         Ok(())
     });
 }
+
+#[test]
+fn minimal_polynomial_uses_the_largest_block_at_each_irreducible_factor() {
+    use crate::support::parse;
+
+    with_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        let minimal = |a| ctx.minimal_polynomial(a, x, MinimalPolynomialOptions::default());
+        // Same characteristic polynomial in both cases. The upper right
+        // identity joins the two rotation blocks into a longer chain.
+        let a = |coupling| {
+            integers(
+                ctx,
+                &[
+                    &[0, -1, coupling, 0],
+                    &[1, 0, 0, coupling],
+                    &[0, 0, 0, -1],
+                    &[0, 0, 1, 0],
+                ],
+            )
+        };
+        assert_eq!(minimal(a(0))?, parse(ctx, "x^2 + 1"));
+        assert_eq!(minimal(a(1))?, parse(ctx, "x^4 + 2*x^2 + 1"));
+        assert_eq!(minimal(matrix(ctx, &[&["1/2"]]))?, parse(ctx, "x - 1/2"));
+        assert_eq!(minimal(integers(ctx, &[]))?, parse(ctx, "1"));
+        Ok(())
+    });
+}
