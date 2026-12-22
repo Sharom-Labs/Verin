@@ -109,9 +109,23 @@ def decomposition_case(n, kind):
         a[i][i] += shift
     m, setup = matrix_setup(a)
     setup += 'expected = {' + ','.join(str(r + shift) for r in roots) + '};'
+    # The built-in Hessenberg and Schur routines are numerical on these
+    # rational inputs. Use exact Wolfram Language constructions instead.
+    # The symmetric Hessenberg reduction uses an exact Krylov basis;
+    # check its dimension and the factor equations independently below.
     kinds = {
-        'hessenberg': 'HessenbergDecomposition[m]',
-        'schur': 'SchurDecomposition[m]',
+        'hessenberg': (
+            'Module[{k, b, q, image, lengths, n = Length[m]}, '
+            'k = NestList[m . # &, UnitVector[n,1], n-1]; '
+            'b = Fold[Function[{basis,v}, Append[basis, Fold[Function[{w,u}, '
+            'w - (w . u)/(u . u) u], v, basis]]], {}, k]; '
+            'lengths = Sqrt[# . #] & /@ b; '
+            'If[MemberQ[lengths,0], Return[$Failed]]; '
+            'q = MapThread[#1/#2 &, {b,lengths}]; image = m . Transpose[b]; '
+            '{Transpose[q], Table[(b[[i]] . image[[All,j]])/(lengths[[i]] lengths[[j]]), '
+            '{i,n},{j,n}]}]'),
+        'schur': ('With[{e = Eigensystem[m]}, '
+                  '{Transpose[Normalize /@ e[[2]]], DiagonalMatrix[e[[1]]]}]'),
         'svd': 'SingularValueDecomposition[m]',
         'polar': ('With[{d = SingularValueDecomposition[m]}, '
                   '{d[[1]] . ConjugateTranspose[d[[3]]], d[[3]] . d[[2]] . ConjugateTranspose[d[[3]]]}]'),
