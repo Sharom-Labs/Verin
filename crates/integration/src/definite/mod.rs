@@ -396,6 +396,9 @@ pub fn integrate_on_closed_path(
     endpoints: [Expr; 2],
     conditions: &[Expr],
 ) -> Result<Expr, Error> {
+    if ctx.registry().function(crate::INTEGRAL).is_none() {
+        return Err(crate::internal("definite integration is not registered"));
+    }
     let integrand = ctx.guarded(integrand, conditions)?;
     let over = ctx.construct_builtin(B::Tuple, &endpoints)?;
     let [a, b] = endpoints;
