@@ -300,6 +300,11 @@ impl Walk<'_, '_> {
         if !self.real_variable || !super::outcome::is_real(ctx, z)? {
             return Ok(false);
         }
+        let z = match super::outcome::attempt(self.at_point(z)) {
+            Ok(Some(z)) => z,
+            Err(super::outcome::Stop::Error(error)) => return Err(error),
+            _ => return Ok(false),
+        };
         let zero = ctx.integer(Integer::ZERO)?;
         let minus = ctx.integer(Integer::from_i64(-1))?;
         let euler = ctx

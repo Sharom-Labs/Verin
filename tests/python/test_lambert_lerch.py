@@ -73,7 +73,8 @@ def test_lambert_branches_split_as_opposite_square_roots(branch, sign):
     t = Symbol("lambert_branch_point_t")
     z = (t**2/2 - 1) / E
     germ = lambert_w(z, branch=branch).series_expansion(t, up_to=1, side="right")
-    assert germ.coefficient_of(power=t) == Rational(sign, 1)
+    leading = germ.coefficient_of(power=t).numeric(bits=14).enclosure
+    assert Rational(sign, 1).element_of(leading).always()
 
 
 def test_lerch_origin_jet_includes_the_initial_term():
@@ -102,6 +103,13 @@ def test_lambert_real_lower_branch_is_continuous_inside_its_interval():
     q = Rational(-1, 4)
     value = lambert_w(x, branch=-1)
     assert value.limit(x, to=q) == lambert_w(q, branch=-1)
+
+
+def test_lambert_lower_branch_diverges_at_the_left_side_of_zero():
+    from verin import infinity
+
+    x = Symbol("lambert_lower_origin_limit_x", domain=Reals)
+    assert lambert_w(x, branch=-1).limit(x, to=0, side="left") == -infinity
 
 
 def test_lerch_is_continuous_in_the_disk_at_a_positive_shift():

@@ -35,8 +35,12 @@ impl Expander<'_, '_> {
                 .function("E")
                 .expect("registered Euler constant");
             let euler = ctx.construct(euler, &[])?;
-            let displacement = ctx.add(int(1)?, ctx.multiply(euler, z)?)?;
-            let d = self.with_valuation(displacement, Bound::new(0, 1))?;
+            let inv_e = ctx.power(euler, int(-1)?)?;
+            // Cancel the branch point in the series ring before scaling.
+            // Multiplying first would ask a structural simplifier to prove
+            // that E*exp(-1) is exactly one.
+            let offset = ctx.add(z, inv_e)?;
+            let d = self.with_valuation(offset, Bound::new(0, 1))?;
             if !self.place.one_sided()
                 || d.valuation().is_none_or(|k| k <= 0)
                 || !self.arithmetic.is_positive(&d.coefficients[0])?
@@ -44,7 +48,7 @@ impl Expander<'_, '_> {
                 return Err(self.no_rule(e));
             }
             let p = ctx.power(
-                ctx.multiply(int(2)?, displacement)?,
+                ctx.multiply(ctx.multiply(int(2)?, euler)?, offset)?,
                 ctx.rational(rat(1, 2)?)?,
             )?;
             let p = if branch == -1 {
