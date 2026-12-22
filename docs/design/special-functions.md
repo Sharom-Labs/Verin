@@ -320,6 +320,47 @@ reciprocal of $(1-n\sin^2\phi)\sqrt{1-m\sin^2\phi}$. The enclosure
 majorant includes the geometric series of this extra factor, and the
 complete evaluator rejects the singular endpoint $n=1$.
 
+## Exact orthogonal polynomials and spherical harmonics
+
+Degrees are nonnegative exact integers for the polynomial constructions.
+An unresolved, noninteger, or negative degree stays a named call; no
+analytic continuation in the degree is implied. Chebyshev first and
+second kind use $T_0=U_0=1$, $T_1=x$, $U_1=2x$; physicists' and
+probabilists' Hermite use $H_1=2x$ and $He_1=x$ respectively. Legendre
+uses $P_0=1$, $P_1=x$; generalized Laguerre, Gegenbauer and Jacobi take
+the normalization of their standard polynomial recurrences. Their
+coefficients are polynomial in the shape parameters: apparent poles
+from hypergeometric quotients or a degenerate three-term recurrence
+(e.g. at special Jacobi $\alpha+\beta$) must not turn into parameter
+poles. The Bernoulli polynomial uses the generating series
+$t e^{xt}/(e^t-1)$, hence $B_1(x)=x-1/2$.
+
+`associated_legendre` requires the phase keyword explicitly. At
+nonnegative integer degree and integer $0\le m\le l$, the Ferrers
+normalization is $(1-x^2)^{m/2}P_l^{(m)}(x)$ multiplied by $(-1)^m$
+when `condon_shortley_phase=True`. The polynomial factor is exact; for
+odd $m$ the principal square root is unavoidable outside a purely
+polynomial representation. Off the real Ferrers interval this choice
+has cuts where $1-x^2$ is nonpositive real; endpoint values are evaluated
+as finite limits. Negative order, when $|m|\le l$, has the standard
+factorial normalization, with the sign following the selected phase.
+Out-of-range degree or order stays unevaluated rather than inventing a
+factorial at a negative argument.
+
+`spherical_harmonic` uses $\theta=$ `polar`, $\phi=$ `azimuth`, with
+$Y_l^m(\theta,\phi)=$ $( (2l+1)/(4\pi)\cdot(l-m)!/(l+m)!)^{1/2}$
+$P_l^m(\cos\theta)e^{im\phi}$ on the angular domain with the
+Condon–Shortley phase. The angular formula uses $\sin^{|m|}\theta$
+for the same real polar range $[0,\pi]$, avoiding an accidental
+principal-root sign when extending the trigonometric formula. No
+parameter pole is added for an unsupported order. `degree` and `order`
+remain exact and discrete.
+
+Exact construction exposes derivatives through the resulting polynomial
+or guarded angular expression. A retained call is not silently
+differentiated as a polynomial or evaluated numerically. No integration
+rules or compiled-expression operations are added.
+
 ## Lambert W and Lerch transcendent
 
 `lambert_w(z, branch=0)` follows the branch and integer-selection contract
