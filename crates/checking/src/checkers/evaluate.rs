@@ -15,6 +15,8 @@ use super::enclosures::{Enclosures, classify};
 use super::gaussian::{Gaussian, PowerResult};
 use super::undefined::{Term, sample};
 
+mod grouped;
+
 /// A product of one enclosure and any number of exact signed binary
 /// powers on the real and imaginary axes is a scaling and a quarter-turn.
 /// Combine those factors before touching the enclosure: `i*x/2` need not
@@ -248,6 +250,11 @@ impl<'c, 'w> Evaluator<'c, 'w> {
     ) -> Result<Evaluation, Error> {
         if function == BuiltinFunction::Piecewise.id() {
             return self.piecewise(arguments);
+        }
+        if arguments.len() >= 3
+            && let Some(hook) = self.enclosures.grouped_hook(function)
+        {
+            return self.call_grouped(hook, arguments);
         }
         match arguments {
             [] => return self.apply(function, &[]),

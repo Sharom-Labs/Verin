@@ -163,7 +163,17 @@ impl Walk<'_, '_> {
                     | Named::ExponentialIntegral
                     | Named::LogarithmicIntegral
                     | Named::CosineIntegral
-                    | Named::HyperbolicCosineIntegral => Ok(false),
+                    | Named::HyperbolicCosineIntegral
+                    | Named::EllipticFirst
+                    | Named::EllipticSecond
+                    | Named::EllipticThird
+                    | Named::GammaFunction
+                    | Named::LogGamma
+                    | Named::Polygamma
+                    | Named::Hypergeometric
+                    | Named::AppellF1
+                    | Named::Polylog
+                    | Named::ZetaFunction => Ok(false),
                 }
             }
             _ => Ok(false),
