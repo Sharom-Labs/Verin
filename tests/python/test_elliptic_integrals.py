@@ -35,6 +35,23 @@ def test_incomplete_elliptic_derivative_at_zero_amplitude_is_one(fn):
     assert exact("1").element_of(slope).always()
 
 
+@pytest.mark.parametrize("fn,real,imaginary", [
+    (special.elliptic_integral_first_kind,
+     "1.33623743099393810128584716371340844843165874303640282084231998",
+     "1.08023691166775407906610903918885370221612848375025868882177934"),
+    (special.elliptic_integral_second_kind,
+     "0.81578769155080135919667924847531023756661283414865101739046842",
+     "-0.70302019310627958547097644160571323751894375363806104224196289"),
+])
+def test_complete_elliptic_encloses_the_principal_complex_branch_outside_the_disk(fn, real, imaginary):
+    from verin import I
+
+    # mpmath at 90 decimal digits; m=2+i/2 lies outside the moment disk.
+    value = fn(parameter=2 + I / 2).numeric(bits=24).enclosure
+    assert exact(real).element_of(value.real).always()
+    assert exact(imaginary).element_of(value.imaginary).always()
+
+
 def test_complete_first_kind_continues_to_real_negative_parameters():
     enclosure = special.elliptic_integral_first_kind(parameter=-1).numeric(bits=36).enclosure
     assert exact("1.311028777146059905232419794945559706841377").element_of(enclosure).always()
@@ -106,14 +123,23 @@ def test_incomplete_elliptic_integrals_keep_the_oriented_real_amplitude(fn, expe
     assert exact(expected).element_of(ball).always()
 
 
-def test_complete_elliptic_enclosures_satisfy_legendre_relation():
+@pytest.mark.parametrize("complex_parameter", [False, True], ids=["real", "complex"])
+def test_complete_elliptic_enclosures_satisfy_legendre_relation(complex_parameter):
+    from verin import I
+
     k, e = special.elliptic_integral_first_kind, special.elliptic_integral_second_kind
-    m, complementary = exact("0.25"), exact("0.75")
+    m = (1 + I) / 4 if complex_parameter else exact("0.25")
+    complementary = 1 - m
     k_m, k_c = k(parameter=m), k(parameter=complementary)
     e_m, e_c = e(parameter=m), e(parameter=complementary)
     relation = k_m * e_c + e_m * k_c - k_m * k_c
     half_pi = exact("1.57079632679489661923132169163975")
-    assert half_pi.element_of(relation.numeric(bits=24).enclosure).always()
+    enclosure = relation.numeric(bits=24).enclosure
+    if complex_parameter:
+        assert half_pi.element_of(enclosure.real).always()
+        assert exact("0").element_of(enclosure.imaginary).always()
+    else:
+        assert half_pi.element_of(enclosure).always()
 
 
 def test_third_kind_real_amplitude_continues_across_its_first_quadrant():

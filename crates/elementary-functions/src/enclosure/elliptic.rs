@@ -15,6 +15,8 @@ use super::{
     },
 };
 
+mod complex_agm;
+
 #[derive(Clone, Copy)]
 pub(super) enum Kind {
     First,
@@ -123,6 +125,12 @@ pub(super) fn enclose(
         }
     } else if characteristic.is_none() && is_real(m) && upper(&m.real)? < Dyadic::ONE {
         match complete_agm(kind, &m.real, bits, run) {
+            Ok(value) => return Ok(value),
+            Err(error) if matches!(error.kind, ErrorKind::PrecisionNotReached) => {}
+            Err(error) => return Err(error),
+        }
+    } else if characteristic.is_none() && !is_real(m) {
+        match complex_agm::enclose(kind, m, bits, run) {
             Ok(value) => return Ok(value),
             Err(error) if matches!(error.kind, ErrorKind::PrecisionNotReached) => {}
             Err(error) => return Err(error),

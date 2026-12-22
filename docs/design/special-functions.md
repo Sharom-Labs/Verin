@@ -411,7 +411,13 @@ $(1-m\sin^2\theta)^{\mp 1/2}$. Certified enclosures restrict the
 binomial-series paths to boxes strictly inside their convergence disks;
 an unsupported box is not assigned a value.
 For complete real values with $m\le -1$, reversing the sine moment factors
-out $1-m$ and evaluates at $m/(m-1)$. The complete parameter derivative
+out $1-m$ and evaluates at $m/(m-1)$. For complete complex $K$ and $E$
+off $[1,\infty)$, the arithmetic–geometric iteration starts with
+$1,\sqrt{1-m}$ in the right half-plane and keeps both iterates there.
+Once their half-difference is small relative to a positive lower bound
+on their real parts, its quadratic recurrence bounds the remaining
+changes to the mean and the remaining weighted squares in $E$. Neither
+bound crosses the parameter slit. The complete parameter derivative
 rules use the disk $|m|<1$; the quotient formulas have removable values
 $\pi/8$ and $-\pi/8$ at zero. The incomplete rules differentiate the
 amplitude at fixed parameter on the central strip.
