@@ -189,3 +189,19 @@ def test_polylog_regular_finite_limit_is_the_principal_value():
     x = Symbol("polylog_regular_limit_x")
     q = exact("-2.5")
     assert special.polylog(x, order=2).limit(x, to=q) == special.polylog(q, order=2)
+
+
+def test_hurwitz_origin_jet_at_half_shift_has_the_lerch_slope():
+    x = Symbol("hurwitz_lerch_slope_x")
+    germ = special.zeta_function(x, a=exact("0.5")).series_expansion(x, up_to=1)
+    # ζ(s, 1/2) = (2^s - 1)ζ(s), so ζ'(0, 1/2) = -log(2)/2.
+    slope = germ.coefficient_of(power=x)
+    assert exact("-0.34657359027997265470861606072909").element_of(slope.numeric(bits=20).enclosure).always()
+
+
+def test_hurwitz_laurent_constant_retains_the_shift():
+    x = Symbol("hurwitz_laurent_shift_x")
+    germ = special.zeta_function(x, a=2).series_expansion(x, at=1, up_to=0)
+    # ζ(s,2) = ζ(s) - 1, giving the Laurent constant γ - 1.
+    c = germ.coefficient_of(power=x**0)
+    assert exact("-0.42278433509846713939348790991759").element_of(c.numeric(bits=20).enclosure).always()

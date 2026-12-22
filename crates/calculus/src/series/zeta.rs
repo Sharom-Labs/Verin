@@ -1,4 +1,4 @@
-//! Riemann zeta germs at regular centers and at the simple pole.
+//! Riemann and Hurwitz zeta germs at regular centers and at the simple pole.
 
 use verin_kernel::{BuiltinFunction, Error, Expr, Integer, Rational};
 
@@ -18,18 +18,20 @@ impl Expander<'_, '_> {
     ) -> Result<Series, Error> {
         let ctx = self.ctx;
         let order = args[0];
-        if args.len() != 1 {
-            return Err(self.no_rule(e));
-        }
+        let shift = if let [_, a] = args {
+            if self.mentions(*a)? || !self.arithmetic.is_positive(&self.arithmetic.read(*a)?)? {
+                return Err(self.no_rule(e));
+            }
+            Some(*a)
+        } else {
+            None
+        };
         let inner = self.expand(order, Bound::new(0, 1))?;
         let Coefficient::Rational(center) = self.constant_part(&inner, "zeta_function")? else {
             return Err(self.no_rule(e));
         };
         let int = |n| ctx.integer(Integer::from_i64(n));
         if center == Rational::ONE {
-            if bound.numerator >= bound.denominator {
-                return Err(self.no_rule(e));
-            }
             let offset = ctx.add(order, int(-1)?)?;
             let probe = self.with_valuation(offset, bound)?;
             let v = probe
@@ -37,8 +39,8 @@ impl Expander<'_, '_> {
                 .filter(|v| *v > 0)
                 .ok_or_else(|| self.no_rule(e))?;
             let singular = self.expand(ctx.power(offset, int(-1)?)?, bound)?;
-            let constant =
-                ctx.multiply(int(-1)?, Named::Polygamma.call(ctx, &[int(1)?, int(0)?])?)?;
+            let a = shift.unwrap_or(int(1)?);
+            let constant = ctx.multiply(int(-1)?, Named::Polygamma.call(ctx, &[a, int(0)?])?)?;
             let germ = Series {
                 denominator: probe.denominator,
                 start: 0,
@@ -50,7 +52,9 @@ impl Expander<'_, '_> {
             if v < bound.units(probe.denominator) {
                 return Err(self.no_rule(e));
             }
-            self.cite("Verin.Rules.zetaLaurentConstantAtOne");
+            if shift.is_none() {
+                self.cite("Verin.Rules.zetaLaurentConstantAtOne");
+            }
             return Ok(Series::add(&self.arithmetic, &singular, &germ)?.truncated_to(bound));
         }
         let inner = self.expand(
@@ -75,7 +79,8 @@ impl Expander<'_, '_> {
         };
         let at_zero = center.is_zero();
         let at = ctx.rational(center)?;
-        let values = [at];
+        let mut values = vec![at];
+        values.extend(shift);
         let function = ctx
             .registry()
             .function("zeta_function")
@@ -90,11 +95,16 @@ impl Expander<'_, '_> {
             let derivative = if k == 1 && at_zero {
                 let pi = ctx.registry().function("pi").expect("registered pi");
                 let two_pi = ctx.multiply(int(2)?, ctx.construct(pi, &[])?)?;
-                self.cite("Verin.Rules.zetaSlopeAtZero");
-                ctx.multiply(
+                let normalization = ctx.multiply(
                     ctx.rational(Rational::from_i128_ratio(-1, 2)?)?,
                     ctx.construct_builtin(BuiltinFunction::Log, &[two_pi])?,
-                )?
+                )?;
+                if let Some(a) = shift {
+                    ctx.add(Named::LogGamma.call(ctx, &[a])?, normalization)?
+                } else {
+                    self.cite("Verin.Rules.zetaSlopeAtZero");
+                    normalization
+                }
             } else {
                 ctx.apply(formal, &values)?
             };
@@ -104,7 +114,9 @@ impl Expander<'_, '_> {
                 &Coefficient::Rational(scale),
             )?);
         }
-        self.cite("Verin.Rules.derivativeRiemannZeta");
+        if shift.is_none() {
+            self.cite("Verin.Rules.derivativeRiemannZeta");
+        }
         let a = &self.arithmetic;
         let mut series = Series::constant(Coefficient::zero());
         for coefficient in coefficients.into_iter().rev() {
