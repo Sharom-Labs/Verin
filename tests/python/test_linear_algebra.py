@@ -864,3 +864,14 @@ def test_spectral_factor_solve_preserves_free_variables_and_rejects_inconsistenc
     inconsistent = Matrix([[1], [2]]) if wide else Matrix([[2], [3], [0]])
     with pytest.raises(Undefined):
         d.solve(inconsistent)
+
+
+def test_symbolic_diagonalizability_uses_proved_structure():
+    from verin import Reals, Unknown
+
+    x = Symbol("spectral_structural_x", domain=Reals)
+    assert Matrix([[x, 0], [0, x]]).is_diagonalizable() is True
+    assert Matrix([[x, 1], [1, x]]).is_diagonalizable() is True
+    assert Matrix([[x, 1], [0, x + 1]]).is_diagonalizable() is True
+    assert Matrix([[x, 1], [0, x]]).is_diagonalizable() is False
+    assert Matrix([[x, x], [0, x]]).is_diagonalizable() is Unknown

@@ -577,7 +577,7 @@ pub const OPERATIONS: &[Operation] = &[
         "is_diagonalizable",
         &[SPECTRAL_MATRIX],
         Type::Truth,
-        "Decides whether an exact rational matrix has an eigenvector basis over the complex numbers.",
+        "Decides whether a square matrix has an eigenvector basis over the complex numbers. Returns unknown if the available facts and exact algorithms do not decide it.",
     ),
     operation_spectrum(
         "decomposition",

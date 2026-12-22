@@ -249,8 +249,11 @@ pub(crate) fn is_diagonalizable(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, 
     let name = "is_diagonalizable";
     let (matrix, guards) = source(ctx, name, args)?;
     let dense = matrix::read_dense(ctx, name, matrix)?;
-    if !guards.is_empty() || rational_matrix(ctx, &dense)?.is_none() {
+    if !guards.is_empty() {
         return Ok(Value::Truth(Truth::Unknown));
+    }
+    if rational_matrix(ctx, &dense)?.is_none() {
+        return Ok(Value::Truth(parameters::diagonalizable(ctx, &dense)?));
     }
     with_spectrum(ctx, matrix, name, |ctx, spectrum| {
         for factor in &spectrum.factors {
