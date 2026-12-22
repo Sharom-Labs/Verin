@@ -15,6 +15,8 @@ pub(super) fn result_helpers(kind: Type, names: &mut BTreeSet<&'static str>) {
         | Type::Covector
         | Type::Point
         | Type::Frame
+        | Type::Rotation
+        | Type::RigidTransform
         | Type::Solution
         | Type::SetExpression
         | Type::Interval
@@ -146,6 +148,8 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
         | Type::Covector
         | Type::Point
         | Type::Frame
+        | Type::Rotation
+        | Type::RigidTransform
         | Type::Solution
         | Type::SetExpression
         | Type::Interval
@@ -240,6 +244,8 @@ pub(super) fn from_value(operation: &Operation, kind: Type, expression: &str) ->
         | Type::Covector
         | Type::Point
         | Type::Frame
+        | Type::Rotation
+        | Type::RigidTransform
         | Type::Solution
         | Type::SetExpression
         | Type::Interval

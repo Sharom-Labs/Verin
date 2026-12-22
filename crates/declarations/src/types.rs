@@ -22,6 +22,8 @@ pub enum Type {
     Covector,
     Point,
     Frame,
+    Rotation,
+    RigidTransform,
     /// A solution set with coverage and cases, represented by `Value::Expr`.
     Solution,
     /// Sets are expression handles, with more specific classes for their constructors.
@@ -142,6 +144,8 @@ impl Type {
                 | Type::Covector
                 | Type::Point
                 | Type::Frame
+                | Type::Rotation
+                | Type::RigidTransform
                 | Type::Solution
                 | Type::SetExpression
                 | Type::Interval

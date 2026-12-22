@@ -1186,6 +1186,387 @@ typedef struct verin_vector_apply_each_options {
 void verin_vector_apply_each_options_init(verin_vector_apply_each_options* options);
 verin_status verin_vector_apply_each(verin_context* ctx, verin_expression vector, verin_expression f, const verin_vector_apply_each_options* options, verin_expression* result);
 
+/*
+ * rotation.identity: Returns the identity rotation.
+ *   n (integer): A positive dimension.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_rotation_identity_options {
+    size_t size; /* sizeof(verin_rotation_identity_options), set by verin_rotation_identity_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_rotation_identity_options;
+void verin_rotation_identity_options_init(verin_rotation_identity_options* options);
+verin_status verin_rotation_identity(verin_context* ctx, int64_t n, const verin_rotation_identity_options* options, verin_expression* result);
+
+/*
+ * rotation.planar: Returns a counterclockwise planar rotation.
+ *   theta (expression): A real angle in radians.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_rotation_planar_options {
+    size_t size; /* sizeof(verin_rotation_planar_options), set by verin_rotation_planar_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_rotation_planar_options;
+void verin_rotation_planar_options_init(verin_rotation_planar_options* options);
+verin_status verin_rotation_planar(verin_context* ctx, verin_expression theta, const verin_rotation_planar_options* options, verin_expression* result);
+
+/*
+ * rotation.axis_angle: Rotates about an axis by the right-hand rule.
+ *   axis (expression): A nonzero real axis.
+ *   angle (expression): A real angle in radians.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_rotation_axis_angle_options {
+    size_t size; /* sizeof(verin_rotation_axis_angle_options), set by verin_rotation_axis_angle_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_rotation_axis_angle_options;
+void verin_rotation_axis_angle_options_init(verin_rotation_axis_angle_options* options);
+verin_status verin_rotation_axis_angle(verin_context* ctx, verin_expression axis, verin_expression angle, const verin_rotation_axis_angle_options* options, verin_expression* result);
+
+/*
+ * rotation.quaternion: Returns the rotation of a nonzero quaternion.
+ *   w (expression): The real scalar component.
+ *   x (expression): The x component.
+ *   y (expression): The y component.
+ *   z (expression): The z component.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_rotation_quaternion_options {
+    size_t size; /* sizeof(verin_rotation_quaternion_options), set by verin_rotation_quaternion_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_rotation_quaternion_options;
+void verin_rotation_quaternion_options_init(verin_rotation_quaternion_options* options);
+verin_status verin_rotation_quaternion(verin_context* ctx, verin_expression w, verin_expression x, verin_expression y, verin_expression z, const verin_rotation_quaternion_options* options, verin_expression* result);
+
+/*
+ * rotation.euler: Returns a rotation from successive Euler angles.
+ *   sequence (text): The ordered sequence of axis letters.
+ *   angles (list[expression]): One angle per axis.
+ *   axes (choice[moving, fixed]): Whether axes move with earlier rotations.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef int32_t verin_rotation_euler_axes;
+#define VERIN_ROTATION_EULER_AXES_MOVING 1
+#define VERIN_ROTATION_EULER_AXES_FIXED 2
+typedef struct verin_rotation_euler_options {
+    size_t size; /* sizeof(verin_rotation_euler_options), set by verin_rotation_euler_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_rotation_euler_options;
+void verin_rotation_euler_options_init(verin_rotation_euler_options* options);
+verin_status verin_rotation_euler(verin_context* ctx, const char* sequence, size_t sequence_length, const verin_value* angles, verin_rotation_euler_axes axes, const verin_rotation_euler_options* options, verin_expression* result);
+
+/*
+ * rotation.from_to: Returns the shortest rotation between two directions.
+ *   u (expression): The initial direction.
+ *   v (expression): The final direction, not opposite to the initial one.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_rotation_from_to_options {
+    size_t size; /* sizeof(verin_rotation_from_to_options), set by verin_rotation_from_to_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_rotation_from_to_options;
+void verin_rotation_from_to_options_init(verin_rotation_from_to_options* options);
+verin_status verin_rotation_from_to(verin_context* ctx, verin_expression u, verin_expression v, const verin_rotation_from_to_options* options, verin_expression* result);
+
+/*
+ * rotation.matrix: Validates and wraps a rotation matrix.
+ *   matrix (expression): An orthogonal real matrix of determinant one.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_rotation_matrix_options {
+    size_t size; /* sizeof(verin_rotation_matrix_options), set by verin_rotation_matrix_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_rotation_matrix_options;
+void verin_rotation_matrix_options_init(verin_rotation_matrix_options* options);
+verin_status verin_rotation_matrix(verin_context* ctx, verin_expression matrix, const verin_rotation_matrix_options* options, verin_expression* result);
+
+/*
+ * rotation.inverse: Reverses the rotation.
+ *   rotation (expression): A rotation.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_rotation_inverse_options {
+    size_t size; /* sizeof(verin_rotation_inverse_options), set by verin_rotation_inverse_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_rotation_inverse_options;
+void verin_rotation_inverse_options_init(verin_rotation_inverse_options* options);
+verin_status verin_rotation_inverse(verin_context* ctx, verin_expression rotation, const verin_rotation_inverse_options* options, verin_expression* result);
+
+/*
+ * rotation.to_matrix: Returns the rotation matrix.
+ *   rotation (expression): A rotation.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_rotation_to_matrix_options {
+    size_t size; /* sizeof(verin_rotation_to_matrix_options), set by verin_rotation_to_matrix_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_rotation_to_matrix_options;
+void verin_rotation_to_matrix_options_init(verin_rotation_to_matrix_options* options);
+verin_status verin_rotation_to_matrix(verin_context* ctx, verin_expression rotation, const verin_rotation_to_matrix_options* options, verin_expression* result);
+
+/*
+ * rotation.linear: The linear part of the rotation.
+ *   rotation (expression): A rotation.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_rotation_linear_options {
+    size_t size; /* sizeof(verin_rotation_linear_options), set by verin_rotation_linear_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_rotation_linear_options;
+void verin_rotation_linear_options_init(verin_rotation_linear_options* options);
+verin_status verin_rotation_linear(verin_context* ctx, verin_expression rotation, const verin_rotation_linear_options* options, verin_expression* result);
+
+/*
+ * rotation_apply: Applies the rotation.
+ *   rotation (expression): A rotation.
+ *   value (expression): A point, vector or covector.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_rotation_apply_options {
+    size_t size; /* sizeof(verin_rotation_apply_options), set by verin_rotation_apply_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_rotation_apply_options;
+void verin_rotation_apply_options_init(verin_rotation_apply_options* options);
+verin_status verin_rotation_apply(verin_context* ctx, verin_expression rotation, verin_expression value, const verin_rotation_apply_options* options, verin_expression* result);
+
+/*
+ * rigid_transform: Constructs a rotation followed by a translation.
+ *   rotation (expression): The orientation.
+ *   translation (expression): The displacement after rotation.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_rigid_transform_options {
+    size_t size; /* sizeof(verin_rigid_transform_options), set by verin_rigid_transform_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_rigid_transform_options;
+void verin_rigid_transform_options_init(verin_rigid_transform_options* options);
+verin_status verin_rigid_transform(verin_context* ctx, verin_expression rotation, verin_expression translation, const verin_rigid_transform_options* options, verin_expression* result);
+
+/*
+ * rigid_transform.identity: Returns the identity rigid transform.
+ *   n (integer): A positive dimension.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_rigid_transform_identity_options {
+    size_t size; /* sizeof(verin_rigid_transform_identity_options), set by verin_rigid_transform_identity_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_rigid_transform_identity_options;
+void verin_rigid_transform_identity_options_init(verin_rigid_transform_identity_options* options);
+verin_status verin_rigid_transform_identity(verin_context* ctx, int64_t n, const verin_rigid_transform_identity_options* options, verin_expression* result);
+
+/*
+ * rigid_transform.inverse: Reverses the rigid transform.
+ *   transform (expression): A rigid transform.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_rigid_transform_inverse_options {
+    size_t size; /* sizeof(verin_rigid_transform_inverse_options), set by verin_rigid_transform_inverse_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_rigid_transform_inverse_options;
+void verin_rigid_transform_inverse_options_init(verin_rigid_transform_inverse_options* options);
+verin_status verin_rigid_transform_inverse(verin_context* ctx, verin_expression transform, const verin_rigid_transform_inverse_options* options, verin_expression* result);
+
+/*
+ * rigid_transform_apply: Applies the transform; only points receive the translation.
+ *   transform (expression): A rigid transform.
+ *   value (expression): A point, vector or covector.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_rigid_transform_apply_options {
+    size_t size; /* sizeof(verin_rigid_transform_apply_options), set by verin_rigid_transform_apply_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_rigid_transform_apply_options;
+void verin_rigid_transform_apply_options_init(verin_rigid_transform_apply_options* options);
+verin_status verin_rigid_transform_apply(verin_context* ctx, verin_expression transform, verin_expression value, const verin_rigid_transform_apply_options* options, verin_expression* result);
+
+/*
+ * rigid_transform.rotation: The rotation of the transform.
+ *   transform (expression): A rigid transform.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_rigid_transform_rotation_options {
+    size_t size; /* sizeof(verin_rigid_transform_rotation_options), set by verin_rigid_transform_rotation_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_rigid_transform_rotation_options;
+void verin_rigid_transform_rotation_options_init(verin_rigid_transform_rotation_options* options);
+verin_status verin_rigid_transform_rotation(verin_context* ctx, verin_expression transform, const verin_rigid_transform_rotation_options* options, verin_expression* result);
+
+/*
+ * rigid_transform.translation: The translation of the transform.
+ *   transform (expression): A rigid transform.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_rigid_transform_translation_options {
+    size_t size; /* sizeof(verin_rigid_transform_translation_options), set by verin_rigid_transform_translation_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_rigid_transform_translation_options;
+void verin_rigid_transform_translation_options_init(verin_rigid_transform_translation_options* options);
+verin_status verin_rigid_transform_translation(verin_context* ctx, verin_expression transform, const verin_rigid_transform_translation_options* options, verin_expression* result);
+
+/*
+ * frame: Constructs a named child frame.
+ *   name (text): The name of the child frame.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_frame_options {
+    size_t size; /* sizeof(verin_frame_options), set by verin_frame_options_init */
+    verin_expression parent; /* The parent frame; defaults to Frame.world. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    verin_expression pose; /* The rigid pose mapping child coordinates into the parent. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_frame_options;
+void verin_frame_options_init(verin_frame_options* options);
+verin_status verin_frame(verin_context* ctx, const char* name, size_t name_length, const verin_frame_options* options, verin_expression* result);
+
+/*
+ * frame.parent: The parent, or none for the world frame.
+ *   frame (expression): A coordinate frame.
+ * Result (optional[expression]): an expression; VERIN_NO_EXPRESSION when absent.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_frame_parent_options {
+    size_t size; /* sizeof(verin_frame_parent_options), set by verin_frame_parent_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_frame_parent_options;
+void verin_frame_parent_options_init(verin_frame_parent_options* options);
+verin_status verin_frame_parent(verin_context* ctx, verin_expression frame, const verin_frame_parent_options* options, verin_expression* result);
+
+/*
+ * frame.ancestors: Returns the parent chain, nearest first.
+ *   frame (expression): A coordinate frame.
+ * Result (list[expression]): a verin_value, freed with verin_value_free.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_frame_ancestors_options {
+    size_t size; /* sizeof(verin_frame_ancestors_options), set by verin_frame_ancestors_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_frame_ancestors_options;
+void verin_frame_ancestors_options_init(verin_frame_ancestors_options* options);
+verin_status verin_frame_ancestors(verin_context* ctx, verin_expression frame, const verin_frame_ancestors_options* options, verin_value** result);
+
+/*
+ * frame.pose_in: Maps coordinates in this frame to coordinates in the destination frame.
+ *   frame (expression): A coordinate frame.
+ *   other (expression): The destination frame.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_frame_pose_in_options {
+    size_t size; /* sizeof(verin_frame_pose_in_options), set by verin_frame_pose_in_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_frame_pose_in_options;
+void verin_frame_pose_in_options_init(verin_frame_pose_in_options* options);
+verin_status verin_frame_pose_in(verin_context* ctx, verin_expression frame, verin_expression other, const verin_frame_pose_in_options* options, verin_expression* result);
+
+/*
+ * frame.origin: The origin of the frame.
+ *   frame (expression): A coordinate frame.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_frame_origin_options {
+    size_t size; /* sizeof(verin_frame_origin_options), set by verin_frame_origin_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_frame_origin_options;
+void verin_frame_origin_options_init(verin_frame_origin_options* options);
+verin_status verin_frame_origin(verin_context* ctx, verin_expression frame, const verin_frame_origin_options* options, verin_expression* result);
+
+/*
+ * frame.axis: Returns the indicated unit axis.
+ *   frame (expression): A coordinate frame.
+ *   i (integer): The zero-based axis index.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_frame_axis_options {
+    size_t size; /* sizeof(verin_frame_axis_options), set by verin_frame_axis_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_frame_axis_options;
+void verin_frame_axis_options_init(verin_frame_axis_options* options);
+verin_status verin_frame_axis(verin_context* ctx, verin_expression frame, int64_t i, const verin_frame_axis_options* options, verin_expression* result);
+
+/*
+ * frame.x_axis: The frame's first unit axis.
+ *   frame (expression): A coordinate frame.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_frame_x_axis_options {
+    size_t size; /* sizeof(verin_frame_x_axis_options), set by verin_frame_x_axis_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_frame_x_axis_options;
+void verin_frame_x_axis_options_init(verin_frame_x_axis_options* options);
+verin_status verin_frame_x_axis(verin_context* ctx, verin_expression frame, const verin_frame_x_axis_options* options, verin_expression* result);
+
+/*
+ * frame.y_axis: The frame's second unit axis.
+ *   frame (expression): A coordinate frame.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_frame_y_axis_options {
+    size_t size; /* sizeof(verin_frame_y_axis_options), set by verin_frame_y_axis_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_frame_y_axis_options;
+void verin_frame_y_axis_options_init(verin_frame_y_axis_options* options);
+verin_status verin_frame_y_axis(verin_context* ctx, verin_expression frame, const verin_frame_y_axis_options* options, verin_expression* result);
+
+/*
+ * frame.z_axis: The frame's third unit axis.
+ *   frame (expression): A coordinate frame.
+ * Result (expression): an expression.
+ * No claim: The result is built directly from the input components.
+ * No certificate: The result is built directly from the input components.
+ */
+typedef struct verin_frame_z_axis_options {
+    size_t size; /* sizeof(verin_frame_z_axis_options), set by verin_frame_z_axis_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_frame_z_axis_options;
+void verin_frame_z_axis_options_init(verin_frame_z_axis_options* options);
+verin_status verin_frame_z_axis(verin_context* ctx, verin_expression frame, const verin_frame_z_axis_options* options, verin_expression* result);
+
 #ifdef __cplusplus
 }
 #endif

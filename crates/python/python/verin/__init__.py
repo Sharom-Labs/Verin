@@ -52,6 +52,8 @@ from verin._verin import (
     Covector,
     Point,
     Frame,
+    Rotation,
+    RigidTransform,
     PolynomialRing,
     Indeterminate,
     _RingElement,
@@ -105,7 +107,7 @@ from verin._reports import Evidence, Report, Step
 _interrupts.install()
 
 
-def _mix_in(target: type, mixins: tuple[type, ...], *, constructors=True) -> None:
+def _mix_in(target: type, mixins: tuple[type, ...], *, constructors=True, override_inherited=False) -> None:
     """Copies the generated methods onto the native class.
 
     The native class cannot have Python base classes, and native fast paths
@@ -118,7 +120,9 @@ def _mix_in(target: type, mixins: tuple[type, ...], *, constructors=True) -> Non
                 if constructors:
                     setattr(target, name, staticmethod(value))
                 continue
-            if (name.startswith("__") and name != "__getitem__") or hasattr(target, name):
+            if (name.startswith("__") and name not in {"__getitem__", "__call__"}) or (
+                name in vars(target) or (not override_inherited and hasattr(target, name))
+            ):
                 continue
             setattr(target, name, value)
 
@@ -137,9 +141,13 @@ _mix_in(ComplexInterval, COMPLEXINTERVAL_METHODS)
 _mix_in(NoLimit, NOLIMIT_METHODS)
 from verin._operations.calculus import SERIESEXPANSION_METHODS
 
-from verin._operations.linear_algebra import FRAME_METHODS, POINT_METHODS, VECTOR_METHODS
+from verin._operations.linear_algebra import (
+    FRAME_METHODS, POINT_METHODS, RIGIDTRANSFORM_METHODS, ROTATION_METHODS, VECTOR_METHODS,
+)
 
 _mix_in(Frame, FRAME_METHODS)
+_mix_in(Rotation, ROTATION_METHODS, override_inherited=True)
+_mix_in(RigidTransform, RIGIDTRANSFORM_METHODS, override_inherited=True)
 _mix_in(Point, POINT_METHODS)
 _mix_in(Vector, VECTOR_METHODS)
 Covector.dot = Vector.dot
@@ -354,6 +362,8 @@ __all__ = [
     "Covector",
     "Point",
     "Frame",
+    "Rotation",
+    "RigidTransform",
     "Ring",
     "Field",
     "PolynomialRing",
