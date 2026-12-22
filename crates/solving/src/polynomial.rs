@@ -183,14 +183,18 @@ pub(crate) fn expression(ctx: &Ctx<'_>, p: &Polynomial, unknowns: &[Expr]) -> Re
     build::add(ctx, &terms)
 }
 
-/// `e` as `numerator / denominator` with the denominator's factors those
-/// with negative integer exponents, after `together` when `e` is not a
-/// polynomial in `unknowns`.
-pub(crate) fn fraction(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Expr), Error> {
+/// Common fraction and any extra conditions (e.g. on poles moved upstairs).
+pub(crate) struct Fraction {
+    pub(crate) numerator: Expr,
+    pub(crate) denominator: Expr,
+    pub(crate) guards: Vec<Expr>,
+}
+
+pub(crate) fn fraction(ctx: &Ctx<'_>, e: Expr) -> Result<Fraction, Error> {
     let together = build::operation(ctx, "together", &[verin_kernel::Value::Expr(e)])?;
-    let together = match ctx.view(together)? {
-        NodeView::Guarded { value, .. } => value,
-        _ => together,
+    let (together, guards) = match ctx.view(together)? {
+        NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
+        _ => (together, Vec::new()),
     };
     let factors = match builtin_arguments(ctx, together, BuiltinFunction::Multiply)? {
         Some(factors) => factors.to_vec(),
@@ -209,8 +213,9 @@ pub(crate) fn fraction(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Expr), Error> {
             numerator.push(factor);
         }
     }
-    Ok((
-        build::multiply(ctx, &numerator)?,
-        build::multiply(ctx, &denominator)?,
-    ))
+    Ok(Fraction {
+        numerator: build::multiply(ctx, &numerator)?,
+        denominator: build::multiply(ctx, &denominator)?,
+        guards,
+    })
 }

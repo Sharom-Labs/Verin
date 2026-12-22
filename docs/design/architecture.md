@@ -224,7 +224,7 @@ is generated from the declarations used by its Python wrappers and stubs.
   The Rust crates, the C library built from source, and WebAssembly default to
   the pure-Rust kernels, which stay reasonably competitive. Gates run the shared
   tests on both backends, and results must be identical. See
-  [Optional GMP arithmetic](gmp-backend.md).
+  [GMP arithmetic and redistribution](gmp-backend.md).
 
 ## Repository (approved 2026-12-16)
 

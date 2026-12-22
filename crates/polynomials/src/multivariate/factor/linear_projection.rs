@@ -195,6 +195,23 @@ impl Substitution {
         let count = self.powers.len();
         let mut terms = Vec::new();
         let mut exponents = vec![0; count];
+        if self.order == crate::MonomialOrder::Lexicographic
+            && count >= 3
+            && let Some(degree) = p.degree().filter(|&degree| degree >= 16)
+        {
+            let tails = self.tails(p, degree, run)?;
+            self.emit_lex(
+                &tails,
+                (0, 0),
+                &Integer::ONE,
+                &mut exponents,
+                &mut terms,
+                run,
+            )?;
+            return Ok(MultivariateIntegerPolynomial::from_sorted_terms(
+                count, self.order, terms,
+            ));
+        }
         for (degree, coefficient) in p.coefficients().iter().enumerate() {
             if !coefficient.is_zero() {
                 self.emit(degree, 0, coefficient, &mut exponents, &mut terms, run)?;
@@ -205,6 +222,64 @@ impl Substitution {
         Ok(MultivariateIntegerPolynomial::from_sorted_terms(
             count, self.order, terms,
         ))
+    }
+
+    /// At prefix degree k, a term of total degree d has the remaining
+    /// coefficient a_d * binomial(d,k) * w_last^(d-k), before the
+    /// prefix's multinomial coefficient and weights are applied.
+    fn tails(
+        &self,
+        p: &IntegerPolynomial,
+        degree: usize,
+        run: &Run,
+    ) -> Result<Vec<Vec<(u32, Integer)>>, PolynomialError> {
+        let last = self.powers.last().expect("nonempty linear form");
+        let mut tails = vec![Vec::new(); degree + 1];
+        for (d, a) in p.coefficients().iter().enumerate().rev() {
+            if !a.is_zero() {
+                run.check()?;
+                for (k, tail) in tails[..=d].iter_mut().enumerate() {
+                    let c = a
+                        .multiply(&self.binomial[d][k], run)?
+                        .multiply(&last[d - k], run)?;
+                    tail.push(((d - k) as u32, c));
+                }
+            }
+        }
+        Ok(tails)
+    }
+
+    /// Emit exponent vectors in decreasing lexicographic order. Each
+    /// prefix is shared by all the nonzero total degrees that extend it.
+    fn emit_lex(
+        &self,
+        tails: &[Vec<(u32, Integer)>],
+        prefix: (usize, usize),
+        scale: &Integer,
+        exponents: &mut [u32],
+        terms: &mut Vec<(Monomial, Integer)>,
+        run: &Run,
+    ) -> Result<(), PolynomialError> {
+        let (var, k) = prefix;
+        if var + 1 == exponents.len() {
+            for (last, term) in &tails[k] {
+                if terms.len().is_multiple_of(128) {
+                    run.check()?;
+                }
+                exponents[var] = *last;
+                terms.push((Monomial::from_slice(exponents), scale.multiply(term, run)?));
+            }
+        } else {
+            for exponent in (0..tails.len() - k).rev() {
+                exponents[var] = exponent as u32;
+                let d = k + exponent;
+                let scale = scale
+                    .multiply(&self.binomial[d][k], run)?
+                    .multiply(&self.powers[var][exponent], run)?;
+                self.emit_lex(tails, (var + 1, d), &scale, exponents, terms, run)?;
+            }
+        }
+        Ok(())
     }
 
     fn emit(

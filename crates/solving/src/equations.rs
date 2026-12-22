@@ -4,6 +4,7 @@
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
 
 use crate::build::{self, builtin_arguments, is_builtin};
+use crate::magnitude::Comparison;
 
 /// The equations as given and as expressions equal to zero, with the
 /// guards the input carried.
@@ -11,6 +12,8 @@ pub(crate) struct Equations {
     pub(crate) equations: Vec<Expr>,
     pub(crate) forms: Vec<Expr>,
     pub(crate) local: Vec<(Expr, Expr)>,
+    /// Comparisons tied to the original equality form at this index.
+    pub(crate) magnitudes: Vec<(usize, Comparison)>,
     pub(crate) constraints: Vec<Expr>,
     pub(crate) guards: Vec<Expr>,
 }
@@ -22,9 +25,24 @@ pub(crate) fn read(ctx: &Ctx<'_>, e: Expr) -> Result<Equations, Error> {
         guards: Vec::new(),
         constraints: Vec::new(),
         local: vec![],
+        magnitudes: vec![],
     };
     gather(ctx, e, &mut result)?;
     Ok(result)
+}
+
+pub(crate) fn lower_magnitudes(
+    ctx: &Ctx<'_>,
+    forms: &mut [Expr],
+    magnitudes: &[(usize, Comparison)],
+    local: &[(Expr, Expr)],
+) -> Result<(), Error> {
+    for &(index, comparison) in magnitudes {
+        if let Some((left, right)) = comparison.squares(ctx, local)? {
+            forms[index] = build::subtract(ctx, left, right)?;
+        }
+    }
+    Ok(())
 }
 
 fn gather(ctx: &Ctx<'_>, e: Expr, result: &mut Equations) -> Result<(), Error> {
@@ -49,6 +67,9 @@ fn gather(ctx: &Ctx<'_>, e: Expr, result: &mut Equations) -> Result<(), Error> {
     }
     if let Some(&[left, right]) = builtin_arguments(ctx, e, BuiltinFunction::Equal)? {
         result.equations.push(e);
+        if let Some(comparison) = Comparison::equation(ctx, left, right)? {
+            result.magnitudes.push((result.forms.len(), comparison));
+        }
         result.forms.push(if build::is_zero(ctx, right)? {
             left
         } else {

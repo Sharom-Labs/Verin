@@ -5,6 +5,7 @@ build-backend = "maturin"
 [project]
 name = "verin"
 description = "A computer algebra system"
+readme = {text = "Verin is a computer algebra system with a Rust core, Python and C interfaces, and Lean certificates for supported operations.", content-type = "text/markdown"}
 requires-python = ">=3.11"
 license = "MIT OR Apache-2.0 OR BSD-3-Clause"
 dynamic = ["version"]
@@ -12,4 +13,7 @@ dynamic = ["version"]
 [tool.maturin]
 python-source = "python"
 module-name = "verin._verin"
+# Local bytecode caches may contain absolute checkout paths.
+exclude = ["**/__pycache__/**", "**/*.pyc", "**/*.pyo"]
+# Only the published Linux/macOS wheel recipe adds the `gmp` feature.
 features = ["pyo3/extension-module"]

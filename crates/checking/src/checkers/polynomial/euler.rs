@@ -3,6 +3,7 @@
 
 pub(in crate::checkers) mod derivative;
 mod morrie;
+mod phase;
 mod zero;
 
 use verin_arithmetic::{ArithmeticError, Rational};
@@ -503,6 +504,11 @@ impl Coordinates {
                     }
                     return Ok(None);
                 };
+                if self.quadratics.is_some()
+                    && let Some(translated) = phase::translate(self, ctx, &w, arg, depth + 1)?
+                {
+                    return Ok(Some(translated));
+                }
                 // Composite total angles are coordinate substitutions in
                 // circular equality and in the syntactic zero shortcut. Keep
                 // general exponential and derivative checks affine.

@@ -17,3 +17,33 @@ fn a_solution_away_from_the_denominator_is_kept() {
 fn a_parameter_denominator_is_definedness() {
     assert_eq!(solved("(x + 1)/y", "x"), "FiniteSet(-1)  [y ≠ 0]");
 }
+
+#[test]
+fn a_quadratic_root_away_from_an_algebraic_denominator_is_kept() {
+    use crate::engine::*;
+    with_ctx(|ctx| {
+        let result = solve_with(ctx, "x = 1/(1 + x)", "x", "auto")?;
+        let values = ctx.solution_values(result, Default::default())?;
+        // These are the two roots of x² + x = 1 by the quadratic formula.
+        // Neither can be -1, which is not a root of that polynomial.
+        let expected = [
+            parse(ctx, "(-1 - sqrt(5))/2"),
+            parse(ctx, "(-1 + sqrt(5))/2"),
+        ];
+        assert_eq!(values.len(), 2);
+        let actual = values
+            .into_iter()
+            .map(|v| ctx.force(ctx.to_root(v[0], Default::default())?))
+            .collect::<Result<Vec<_>, _>>()?;
+        for root in expected {
+            let root = ctx.force(ctx.to_root(root, Default::default())?)?;
+            assert!(actual.contains(&root));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn a_pole_moved_into_the_numerator_is_not_a_solution() {
+    assert_eq!(solved("1/(1 + 1/(x - 1))", "x"), "FiniteSet()");
+}
