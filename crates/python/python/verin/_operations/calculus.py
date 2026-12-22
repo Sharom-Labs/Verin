@@ -390,7 +390,7 @@ class CalculusCurveMethods:
     __slots__ = ()
 
     @staticmethod
-    def parametric(parameter: Expression, components: list[Expression], *, over: list[Expression], budget: timedelta | dict[str, int | timedelta] | None = None) -> Curve | Expression:
+    def parametric(parameter: Expression, components: tuple[Expression | int, ...], *, over: tuple[Expression | int, Expression | int], budget: timedelta | dict[str, int | timedelta] | None = None) -> Curve | Expression:
         """Creates a parametric curve in the direction of increasing parameter.
 
         Args:
