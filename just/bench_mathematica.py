@@ -89,7 +89,8 @@ def run_size(name: str, n, sizes: list, plan: dict, options, session) -> dict:
     build, _, _ = SWEEPS[name]
     item = build(n)
     warm = build(sizes[0]) if sizes and n == sizes[0] else None
-    return {"n": n, **run_pair(item, warm, plan, options, session)}
+    return {"n": n, **run_pair(item, warm, plan, options, session,
+                               executable=options.executable)}
 
 
 def run_pair(item, warm, plan, options, session, *, executable=None) -> dict:
@@ -225,17 +226,19 @@ def retry_points(options, run_key, record):
             print("  ", json.dumps(row), flush=True)
 
 
-def comparison_setup(command):
+def comparison_setup(command, revision=None):
     # Do not let a new comparison build or start a kernel during a sample.
     with kernel.measurement():
-        verin.build()
+        if revision is None:
+            verin.build()
+            revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
         version = kernel.kernel_version()
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H%M%S.%fZ")
-    return f"{command}-{stamp}", run_record(version)
+    return f"{command}-{stamp}", {**run_record(version), "verin_commit": revision}
 
 
 def sweeps(options) -> None:
-    run_key, record = comparison_setup("retry" if options.point else "sweeps")
+    run_key, record = comparison_setup("retry" if options.point else "sweeps", options.revision)
     if options.point:
         retry_points(options, run_key, record)
         return
@@ -333,6 +336,8 @@ def main() -> None:
     sweep.add_argument("--verin-timeout", type=float, help="override the Verin process timeout in seconds")
     sweep.add_argument("--sizes", type=int, default=None, help="only the first N sizes of each sweep")
     sweep.add_argument("--script-kernel", action="store_true", help="use a fresh script-mode kernel each round")
+    sweep.add_argument("--executable", type=Path, help="use this prebuilt release sweep binary")
+    sweep.add_argument("--revision", help="revision of the prebuilt sweep binary")
     sweep.add_argument("--store", type=Path, default=None, help="write here instead (trial runs)")
     sweep.add_argument("--no-wait", action="store_true", help="ignore load (still wait for gates)")
     table = commands.add_parser("workloads", help="the benchmark workloads that translate")
@@ -395,6 +400,10 @@ def main() -> None:
         command.add_argument("--store", type=Path, help="use this results file instead of the default")
     options = parser.parse_args()
     if options.command == "sweeps":
+        if bool(options.executable) != bool(options.revision):
+            parser.error("--executable and --revision are required together")
+        if options.executable:
+            options.executable = options.executable.resolve(strict=True)
         if options.point and (options.only or options.sizes is not None):
             parser.error("--point cannot be combined with --only or --sizes")
         if options.verin_timeout is not None and not 0 < options.verin_timeout < float("inf"):
