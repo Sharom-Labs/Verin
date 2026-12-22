@@ -2,7 +2,11 @@
 //! calling convention: a precision and complex boxes as integers in, one
 //! complex box as integers out.
 
+mod airy;
 mod balls;
+mod bessel;
+mod bessel_composed;
+mod beta;
 mod chudnovsky;
 mod complete_gamma;
 mod complex;
@@ -58,6 +62,15 @@ use std::sync::Mutex;
 use verin_arithmetic::{Ball, Dyadic, Integer};
 use verin_kernel::{Ctx, Error, ErrorKind, Value};
 
+pub(crate) use airy::{airy_ai, airy_bi};
+pub(crate) use bessel::{
+    bessel_first_kind, bessel_second_kind, modified_bessel_first_kind, modified_bessel_second_kind,
+};
+pub(crate) use bessel_composed::{
+    hankel_first_kind, hankel_second_kind, spherical_bessel_first_kind,
+    spherical_bessel_second_kind,
+};
+pub(crate) use beta::{beta_function, beta_incomplete, beta_incomplete_regularized};
 pub(crate) use complete_gamma::{gamma_function, log_gamma, polygamma};
 use complex::Complex;
 pub(crate) use elliptic::{

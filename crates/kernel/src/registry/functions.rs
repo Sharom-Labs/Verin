@@ -30,11 +30,12 @@ impl Functions {
         self.builtins.iter().flatten().chain(&self.assigned)
     }
 
-    pub(crate) fn find(&self, name: &str, decorations: &Decorations) -> Option<FunctionId> {
-        self.find_hashed(text_hash(name), name, decorations)
-    }
-
-    fn find_hashed(&self, hash: u64, name: &str, decorations: &Decorations) -> Option<FunctionId> {
+    pub(super) fn find_hashed(
+        &self,
+        hash: u64,
+        name: &str,
+        decorations: &Decorations,
+    ) -> Option<FunctionId> {
         self.index
             .find(hash, |id| {
                 self.entry(FunctionId(id)).is_some_and(|entry| {

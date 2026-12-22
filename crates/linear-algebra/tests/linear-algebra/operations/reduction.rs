@@ -32,41 +32,67 @@ fn full_rank_is_found_modulo_a_prime() {
 }
 
 #[test]
-fn symbolic_reduction_is_guarded_by_its_pivots() {
+fn symbolic_reduction_selects_earliest_pivot_in_each_case() {
     with_ctx(|ctx| {
-        // Square with a nonzero determinant: the identity, where it is nonzero.
-        let s = matrix(ctx, &[&["a", "b"], &["c", "d"]]);
-        assert_eq!(
-            text(ctx, row_reduce(ctx, s)?),
-            "matrix((1, 0), (0, 1))  (-b·c + a·d ≠ 0)"
-        );
-        let wide = matrix(ctx, &[&["a", "b", "1"]]);
-        assert_eq!(
-            text(ctx, row_reduce(ctx, wide)?),
-            "matrix((1, b/a, 1/a))  (a ≠ 0)"
-        );
+        let wide = matrix(ctx, &[&["x", "1"]]);
+        let reduction = ctx.row_reduce(wide, Default::default())?;
+        assert!(matches!(
+            ctx.row_reduction_matrix(reduction, Default::default())
+                .unwrap_err()
+                .kind,
+            ErrorKind::ShapeMismatch
+        ));
+        for (condition, pivot) in [("x = 2", 0), ("x = 0", 1)] {
+            let case = ctx.matrix_when(reduction, parse(ctx, condition), Default::default())?;
+            assert_eq!(
+                ctx.row_reduction_pivot_columns(case, Default::default())?,
+                [Integer::from_i64(pivot)]
+            );
+        }
         Ok(())
     });
 }
 
 #[test]
-fn symbolic_rank_is_generic() {
+fn symbolic_rank_includes_exceptional_parameter_values() {
     with_ctx(|ctx| {
-        // The rank for all values outside a proper algebraic subset.
-        let s = matrix(ctx, &[&["a", "b"], &["c", "d"]]);
-        assert_eq!(rank(ctx, s)?, 2);
+        let m = matrix(ctx, &[&["1", "x"], &["x", "1"]]);
+        let rank = ctx.rank(m, RankOptions::default())?;
+        for (condition, expected) in [("x = 1", "1"), ("x = -1", "1"), ("x = 0", "2")] {
+            let observed = ctx.assume(
+                rank,
+                parse(ctx, condition),
+                AssumeOptions {
+                    refine: true,
+                    ..Default::default()
+                },
+            )?;
+            assert_eq!(
+                text(ctx, observed).split_whitespace().next(),
+                Some(expected)
+            );
+        }
         Ok(())
     });
 }
 
 #[test]
-fn symbolic_null_spaces_are_guarded() {
+fn symbolic_null_space_selects_the_basis_for_each_rank() {
     with_ctx(|ctx| {
-        let dependent = matrix(ctx, &[&["x", "1"], &["x**2", "x"]]);
-        assert_eq!(
-            shown(ctx, &null_space(ctx, dependent)?),
-            ["matrix((-1/x,), (1,))  (x ≠ 0)"]
-        );
+        let a = matrix(ctx, &[&["x", "0"]]);
+        let space = ctx.null_space(a, NullSpaceOptions::default())?;
+        let cases = ctx.matrix_cases(space, Default::default())?;
+        assert_eq!(cases.len(), 2);
+        assert!(matches!(
+            ctx.basis(space, Default::default()).unwrap_err().kind,
+            ErrorKind::ShapeMismatch
+        ));
+        let generic = ctx.matrix_generic(space, Default::default())?;
+        assert_eq!(ctx.basis(generic, Default::default())?.len(), 1);
+        let exceptional = ctx.matrix_when(space, parse(ctx, "x = 0"), Default::default())?;
+        let basis = ctx.basis(exceptional, Default::default())?;
+        assert_eq!(basis.len(), 2);
+        assert!(shown(ctx, &basis).iter().all(|e| e.contains("x = 0")));
         Ok(())
     });
 }

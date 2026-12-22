@@ -16,6 +16,7 @@
 
 pub(crate) mod berkowitz;
 pub(crate) mod elimination;
+pub(crate) mod reduction_cases;
 
 use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeView, Value};
 

@@ -119,8 +119,12 @@ fn every_declared_operation_is_described() {
     assert_eq!(verin_declared_operation_count(), declared.len());
     for (index, name) in declared.iter().enumerate() {
         let mut length = 0;
-        let found = borrowed(unsafe { verin_declared_operation_name(index, &mut length) });
-        assert_eq!(&found, name);
+        let found = unsafe { verin_declared_operation_name(index, &mut length) };
+        assert!(!found.is_null());
+        // A declared name is a static, NUL-terminated C string. Compare it
+        // in place so the test does not charge a String copy to each query.
+        let found = unsafe { std::ffi::CStr::from_ptr(found) };
+        assert_eq!(found.to_bytes(), name.as_bytes());
         assert_eq!(length, name.len());
     }
     assert!(

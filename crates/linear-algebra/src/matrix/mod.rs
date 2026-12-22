@@ -7,7 +7,7 @@
 //! the kernel's build-time facts have a shape slot (`DomainFact::shape`)
 //! and a `SCALAR` bit that matrices leave off, so `Multiply` never reorders
 //! them. Rows as tuples print and parse as nested lists. The only shape a
-//! row list cannot spell is `0 × n` with `n > 0`; construction refuses it.
+//! row list cannot spell is `0 × n` with `n > 0`, encoded as `matrix(n)`.
 //!
 //! Construction checks the rows (each a tuple, all of one length, entries
 //! scalars). The facts rule gives the shape `[rows, columns]` and the
@@ -58,8 +58,34 @@ pub(crate) fn row_entries<'w>(ctx: &Ctx<'w>, row: Expr) -> Result<Option<&'w [Ex
     })
 }
 
+// A positive integer instead of a row tuple encodes the column count
+// when there are no rows to carry it.
+fn empty_width(ctx: &Ctx<'_>, args: &[Expr]) -> Result<Option<usize>, Error> {
+    if let &[width] = args
+        && let NodeView::Integer(n) = ctx.view(width)?
+    {
+        return n
+            .to_i64()
+            .and_then(|n| u32::try_from(n).ok())
+            .filter(|&n| n > 0)
+            .map(|n| Some(n as usize))
+            .ok_or_else(|| {
+                Error::new(
+                    ErrorKind::InvalidArgument {
+                        parameter: "columns".into(),
+                    },
+                    "the column count of an empty matrix must be a positive integer",
+                )
+            });
+    }
+    Ok(None)
+}
+
 fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
     let ctx = construction.ctx();
+    if empty_width(ctx, construction.arguments())?.is_some() {
+        return Ok(RuleOutcome::Keep);
+    }
     let mut width: Option<usize> = None;
     for &row in construction.arguments() {
         let Some(entries) = row_entries(ctx, row)? else {
@@ -98,7 +124,9 @@ fn facts(ctx: &Ctx<'_>, _: FunctionId, rows: &[Expr]) -> Facts {
 }
 
 fn infer(ctx: &Ctx<'_>, rows: &[Expr]) -> Result<Facts, Error> {
-    let mut columns = 0;
+    let empty = empty_width(ctx, rows)?;
+    let rows = if empty.is_some() { &[] } else { rows };
+    let mut columns = empty.unwrap_or(0);
     let mut common = u16::MAX;
     for &row in rows {
         let entries = row_entries(ctx, row)?.unwrap_or(&[]);
@@ -154,12 +182,8 @@ pub(crate) fn build(
     entries: &[Expr],
 ) -> Result<Expr, Error> {
     if rows == 0 && columns > 0 {
-        return Err(Error::new(
-            ErrorKind::InvalidArgument {
-                parameter: "rows".into(),
-            },
-            "a matrix with no rows and some columns cannot be written yet",
-        ));
+        let width = ctx.integer(Integer::from_u64(columns as u64))?;
+        return ctx.construct(matrix_function(ctx)?, &[width]);
     }
     let mut row_tuples = Vec::with_capacity(rows);
     for row in 0..rows {

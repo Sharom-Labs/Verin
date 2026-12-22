@@ -9,7 +9,8 @@
 //! | `inverse` | `matrix · result = I` |
 //! | `linear_solve` | `matrix · result = right_side` (parameters sampled too) |
 //! | `row_reduce` | equals the reduced row echelon form at the point |
-//! | `rank`, `pivot_columns` | agree at the point (a lower rank there is a special point, skipped; a higher one refutes) |
+//! | `rank` | equals the rank at the point |
+//! | `pivot_columns` | agree at the point (special rank drops are skipped) |
 //! | `null_space` | `matrix · v = 0` for each vector, and the vectors are independent |
 //! | `characteristic_polynomial` | equals `det(t·I − matrix)` at the sampled `t` |
 //! | `matrix_power` | equals the input multiplied out (inverted for a negative exponent) |
@@ -400,12 +401,24 @@ fn check_row_reduce(
     inputs: &[Value],
     output: &Value,
 ) -> Result<EvidenceLevel, Error> {
-    let Some((found, result)) = expressions(inputs, output) else {
+    let (Some(Value::Expr(matrix)), Value::Expr(answer)) = (inputs.first(), output) else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    let &[matrix] = found.as_slice() else {
+    let (answer, guards): (Expr, &[Expr]) = match ctx.view(*answer)? {
+        NodeView::Guarded { value, conditions } => (value, conditions),
+        _ => (*answer, &[]),
+    };
+    let NodeView::Call {
+        function,
+        arguments: [result, _],
+    } = ctx.view(answer)?
+    else {
         return Ok(EvidenceLevel::Unsupported);
     };
+    if Some(function) != ctx.registry().function("row_reduction") {
+        return Ok(EvidenceLevel::Unsupported);
+    }
+    let (matrix, result) = (*matrix, ctx.guarded(*result, guards)?);
     run_check(
         ctx,
         "row_reduce",
@@ -421,28 +434,22 @@ fn check_row_reduce(
     )
 }
 
-/// The rank's claim is generic: a lower rank at a point is a special
-/// point, a higher one refutes.
+/// An integer answer must hold at every point where both sides are defined.
+/// Piecewise evaluation is not covered by this checker; fail closed.
 fn check_rank(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<EvidenceLevel, Error> {
-    let (Some(Value::Expr(matrix)), Value::Integer(rank)) = (inputs.first(), output) else {
+    let (Some(Value::Expr(matrix)), Value::Expr(rank)) = (inputs.first(), output) else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    let (matrix, claimed) = (*matrix, rank.to_i64().unwrap_or(-1));
-    let rank_claim = || -> Result<Expr, Error> {
-        let rank = ctx.integer(rank.clone())?;
-        ctx.claim_call(BuiltinFunction::Tuple, &[matrix, rank])
-    };
-    let outcome = check_at_points(ctx, &[matrix], |evaluator| {
+    let (matrix, rank) = (*matrix, *rank);
+    let rank_claim = || ctx.claim_call(BuiltinFunction::Tuple, &[matrix, rank]);
+    let outcome = check_at_points(ctx, &[matrix, rank], |evaluator| {
         let run = evaluator.ctx.run();
         let a = take!(input_at(evaluator, matrix));
-        let at_point = row_reduce(&a, run)?.pivots.len() as i64;
-        Ok(match at_point.cmp(&claimed) {
-            std::cmp::Ordering::Equal => Verdict::Holds,
-            std::cmp::Ordering::Greater => Verdict::Fails,
-            std::cmp::Ordering::Less => Verdict::Skip,
-        })
+        let value = take!(scalar_at(evaluator, rank));
+        let actual = Gaussian::from_i64(row_reduce(&a, run)?.pivots.len() as i64);
+        Ok(holds(value == actual))
     })?;
-    super::finish(ctx, outcome, &[matrix], rank_claim, "a rank")
+    super::finish(ctx, outcome, &[matrix, rank], rank_claim, "a rank")
 }
 
 fn check_pivot_columns(
@@ -485,25 +492,47 @@ fn check_null_space(
     inputs: &[Value],
     output: &Value,
 ) -> Result<EvidenceLevel, Error> {
-    let (Some(Value::Expr(matrix)), Value::List(items)) = (inputs.first(), output) else {
+    let (Some(Value::Expr(matrix)), Value::Expr(space)) = (inputs.first(), output) else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    let mut vectors = Vec::with_capacity(items.len());
-    for item in items {
-        let Value::Expr(vector) = item else {
-            return Ok(EvidenceLevel::Unsupported);
-        };
-        vectors.push(*vector);
+    let (space, guards): (Expr, &[Expr]) = match ctx.view(*space)? {
+        NodeView::Guarded { value, conditions } => (value, conditions),
+        _ => (*space, &[]),
+    };
+    let NodeView::Call {
+        function,
+        arguments: [basis, _],
+    } = ctx.view(space)?
+    else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    if Some(function) != ctx.registry().function("subspace") {
+        return Ok(EvidenceLevel::Unsupported);
     }
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(*basis)?
+    else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    if function != BuiltinFunction::Tuple.id() {
+        return Ok(EvidenceLevel::Unsupported);
+    }
+    let vectors = arguments;
     let matrix = *matrix;
     let mut roots = vec![matrix];
-    roots.extend_from_slice(&vectors);
+    roots.extend_from_slice(vectors);
+    roots.extend_from_slice(guards);
     let null_claim = || ctx.claim_call(BuiltinFunction::Tuple, &roots);
     let outcome = check_at_points(ctx, &roots, |evaluator| {
         let run = evaluator.ctx.run();
+        if evaluator.all(guards)? != Truth::True {
+            return Ok(Verdict::Skip);
+        }
         let a = take!(input_at(evaluator, matrix));
         let mut columns = Vec::with_capacity(vectors.len());
-        for &vector in &vectors {
+        for &vector in vectors {
             let v = take!(output_at(evaluator, vector));
             if v.columns != 1 || v.rows != a.columns {
                 return Ok(Verdict::Fails);
@@ -513,8 +542,7 @@ fn check_null_space(
             }
             columns.push(v);
         }
-        // Independence: the vectors as rows have full rank. Together with
-        // rank-nullity at a generic point, they span the null space.
+        // The claimed basis spans at every tested point satisfying its guards.
         let stacked = PointMatrix {
             rows: columns.len(),
             columns: a.columns,
@@ -523,7 +551,7 @@ fn check_null_space(
         Ok(if crate::core::matrix::kernel_size(a, stacked, run)? {
             Verdict::Holds
         } else {
-            Verdict::Skip
+            Verdict::Fails
         })
     })?;
     super::finish(ctx, outcome, &roots, null_claim, "a null space basis")

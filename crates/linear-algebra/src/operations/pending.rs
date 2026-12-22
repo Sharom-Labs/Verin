@@ -44,7 +44,7 @@ pub(crate) fn facts(ctx: &Ctx<'_>, operation: &str, arguments: &[Value]) -> Resu
         return Ok(Facts::default());
     };
     let result = match operation {
-        "row_reduce" | "echelon_form" => Some([rows, columns]),
+        "echelon_form" => Some([rows, columns]),
         "linear_solve" => {
             let Some([right_rows, right_columns]) =
                 shape(ctx, expression(operation, arguments, 1)?)?

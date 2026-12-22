@@ -263,7 +263,9 @@ fn row_reduce(session: &Session<'_, '_>, letter: char) -> Result<String, Error> 
     let m = six(ctx, letter)?;
     let (reduced, pivots) = session.measure(|| -> Result<_, Error> {
         let reduced = ctx.row_reduce(m, RowReduceOptions::default())?;
-        let pivots = ctx.pivot_columns(m, PivotColumnsOptions::default())?;
+        let reduced = ctx.matrix_generic(reduced, Default::default())?;
+        let pivots = ctx.row_reduction_pivot_columns(reduced, Default::default())?;
+        let reduced = ctx.row_reduction_matrix(reduced, Default::default())?;
         Ok((reduced, pivots))
     })?;
     let pivots: Vec<String> = pivots.iter().map(Integer::to_decimal).collect();
@@ -278,13 +280,16 @@ fn rank(session: &Session<'_, '_>, letter: char) -> Result<String, Error> {
     let ctx = session.ctx();
     let m = six(ctx, letter)?;
     let result = session.measure(|| ctx.rank(m, RankOptions::default()))?;
-    Ok(result.to_decimal())
+    text(ctx, result)
 }
 
 fn null_space(session: &Session<'_, '_>, letter: char) -> Result<String, Error> {
     let ctx = session.ctx();
     let m = six(ctx, letter)?;
-    let result = session.measure(|| ctx.null_space(m, NullSpaceOptions::default()))?;
+    let result = session.measure(|| {
+        let space = ctx.null_space(m, NullSpaceOptions::default())?;
+        ctx.basis(space, Default::default())
+    })?;
     texts(ctx, &result)
 }
 

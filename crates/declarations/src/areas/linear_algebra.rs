@@ -276,7 +276,7 @@ pub const OPERATIONS: &[Operation] = &[
         area: Area::LinearAlgebra,
         style: CallStyle::Method,
         parameters: &[MATRIX],
-        result: Type::Matrix,
+        result: Type::RowReduction,
         lazy: LazyForm::Yes,
         cacheable: true,
         claim: Claim::Kind {
@@ -287,7 +287,7 @@ pub const OPERATIONS: &[Operation] = &[
             kind: "row_reduction",
             checker: AT_POINTS,
         },
-        documentation: "Returns the reduced row echelon form of a matrix.",
+        documentation: "Returns the reduced row echelon form and pivot columns, including parameter cases.",
     },
     Operation {
         name: "pivot_columns",
@@ -312,26 +312,26 @@ pub const OPERATIONS: &[Operation] = &[
         area: Area::LinearAlgebra,
         style: CallStyle::Method,
         parameters: &[MATRIX],
-        result: Type::Integer,
-        lazy: LazyForm::No,
+        result: Type::Expression,
+        lazy: LazyForm::Yes,
         cacheable: true,
         claim: Claim::Kind {
             kind: "rank",
-            statement: "The result is the rank of `matrix` over the field of its entries (for symbolic entries, the rank for all values outside a proper algebraic subset).",
+            statement: "At every parameter value where `matrix` is defined, the result is its rank.",
         },
         certificate: Certification::Kind {
             kind: "row_reduction",
             checker: AT_POINTS,
         },
-        documentation: "Returns the rank of a matrix.",
+        documentation: "Returns the rank, as an integer or a piecewise expression when it depends on parameters.",
     },
     Operation {
         name: "null_space",
         area: Area::LinearAlgebra,
         style: CallStyle::Method,
         parameters: &[MATRIX],
-        result: Type::List(&Type::Expression),
-        lazy: LazyForm::No,
+        result: Type::Subspace,
+        lazy: LazyForm::Yes,
         cacheable: true,
         claim: Claim::Kind {
             kind: "kernel_vectors",
@@ -341,7 +341,7 @@ pub const OPERATIONS: &[Operation] = &[
             kind: "kernel_vectors",
             checker: AT_POINTS,
         },
-        documentation: "Returns a basis of the null space as column vectors.",
+        documentation: "Returns the null subspace, including its basis and any parameter cases.",
     },
     Operation {
         name: "characteristic_polynomial",
@@ -519,4 +519,357 @@ pub const OPERATIONS: &[Operation] = &[
         },
         documentation: "Returns the condition that a square matrix is nilpotent: `True` or `False` for numbers, otherwise the vanishing of its characteristic coefficients.",
     },
+    operation_spectrum(
+        "eigenvalues",
+        &[SPECTRAL_MATRIX, OVER, BY, ORDERED, NEAREST, WITHIN],
+        Type::MathSequence,
+        "Returns the lazy exact eigenvalue sequence, counted with multiplicity.",
+    ),
+    operation_spectrum(
+        "eigenvectors",
+        &[SPECTRAL_MATRIX],
+        Type::MathSequence,
+        "Returns one eigenspace per distinct eigenvalue, with cases when multiplicities or bases depend on parameters.",
+    ),
+    operation_spectrum(
+        "is_diagonalizable",
+        &[SPECTRAL_MATRIX],
+        Type::Truth,
+        "Decides whether an exact rational matrix has an eigenvector basis over the complex numbers.",
+    ),
+    operation_spectrum(
+        "decomposition",
+        &[
+            SPECTRAL_MATRIX,
+            Parameter::required(
+                "kind",
+                Type::Choice(&[
+                    "eigen",
+                    "jordan",
+                    "lu",
+                    "ldl",
+                    "rank",
+                    "qr",
+                    "cholesky",
+                    "smith",
+                    "hermite",
+                    "hessenberg",
+                    "schur",
+                    "polar",
+                    "svd",
+                ]),
+                "The decomposition kind.",
+            ),
+            OVER,
+            PIVOTING,
+            FULL,
+            POLAR_SIDE,
+        ],
+        Type::MatrixDecomposition,
+        "Returns the requested exact decomposition of a rational matrix (integer entries for Smith and Hermite).",
+    ),
+    spectral_protocol(
+        "sequence.prefix",
+        "sequence[:count]",
+        &[
+            SEQUENCE,
+            Parameter::required(
+                "count",
+                Type::Integer,
+                "The largest number of terms requested.",
+            ),
+        ],
+        Type::List(&Type::Expression),
+        "Observes at most the requested number of terms of a mathematical sequence.",
+    ),
+    spectral_protocol(
+        "sequence.len",
+        "len(sequence)",
+        &[SEQUENCE],
+        Type::Integer,
+        "Returns the exact length of this finite mathematical sequence.",
+    ),
+    operation_spectrum(
+        "minimum",
+        &[SEQUENCE, BY],
+        Type::Expression,
+        "Returns the mathematical minimum of a sequence, independently of its current ordering.",
+    ),
+    operation_spectrum(
+        "maximum",
+        &[SEQUENCE, BY],
+        Type::Expression,
+        "Returns the mathematical maximum of a sequence, independently of its current ordering.",
+    ),
+    operation_spectrum(
+        "contains",
+        &[
+            SPACE,
+            Parameter::required(
+                "vector",
+                Type::Matrix,
+                "A column vector with the ambient dimension.",
+            ),
+        ],
+        Type::Condition,
+        "Returns the condition that the vector belongs to this eigenspace.",
+    ),
+    spectral_protocol(
+        "decomposition.factor",
+        "decomposition.<factor>",
+        &[
+            DECOMPOSITION,
+            Parameter::required(
+                "factor",
+                Type::Text,
+                "The case-sensitive textbook factor letter.",
+            ),
+        ],
+        Type::Matrix,
+        "Returns the named factor of the decomposition.",
+    ),
+    spectral_protocol(
+        "decomposition.solve",
+        "decomposition.solve(b)",
+        &[
+            DECOMPOSITION,
+            Parameter::required(
+                "right_side",
+                Type::Matrix,
+                "The right side of the original linear system.",
+            ),
+        ],
+        Type::Matrix,
+        "Solves the original system using the existing factors.",
+    ),
+    spectral_property(
+        "eigenvalue",
+        SPACE,
+        Type::Expression,
+        "Returns the eigenvalue of this eigenspace.",
+    ),
+    spectral_property(
+        "algebraic_multiplicity",
+        SPACE,
+        Type::Expression,
+        "Returns the multiplicity of the eigenvalue in the characteristic polynomial.",
+    ),
+    spectral_property(
+        "basis",
+        SPACE,
+        Type::List(&Type::Matrix),
+        "Returns the basis vectors as exact column matrices.",
+    ),
+    spectral_property(
+        "dimension",
+        SPACE,
+        Type::Expression,
+        "Returns the geometric multiplicity of the eigenvalue.",
+    ),
+    spectral_property(
+        "eigenvector_matrix",
+        EIGEN,
+        Type::Matrix,
+        "Returns the invertible eigenvector matrix V.",
+    ),
+    spectral_property(
+        "diagonal_matrix",
+        EIGEN,
+        Type::Matrix,
+        "Returns the diagonal matrix D in A·V = V·D.",
+    ),
+    spectral_protocol(
+        "matrix_cases",
+        "result.cases",
+        &[CASE_RESULT],
+        Type::List(&Type::Expression),
+        "Returns the disjoint cases of a structured matrix answer.",
+    ),
+    spectral_protocol(
+        "matrix_condition",
+        "result.condition",
+        &[CASE_RESULT],
+        Type::Condition,
+        "Returns the condition carried by a selected matrix answer.",
+    ),
+    spectral_protocol(
+        "matrix_generic",
+        "result.generic",
+        &[CASE_RESULT],
+        Type::Expression,
+        "Returns the generic case with its conditions.",
+    ),
+    spectral_protocol(
+        "matrix_when",
+        "result.when(condition)",
+        &[
+            CASE_RESULT,
+            Parameter::required("condition", Type::Condition, "The selecting condition."),
+        ],
+        Type::Expression,
+        "Restricts a structured matrix answer to a condition.",
+    ),
+    spectral_protocol(
+        "row_reduction.matrix",
+        "result.matrix",
+        &[ROW_REDUCTION],
+        Type::Matrix,
+        "Returns the reduced matrix after selecting a case.",
+    ),
+    spectral_protocol(
+        "row_reduction.pivot_columns",
+        "result.pivot_columns",
+        &[ROW_REDUCTION],
+        Type::List(&Type::Integer),
+        "Returns the zero-based pivot columns after selecting a case.",
+    ),
+    spectral_protocol(
+        "jordan.p",
+        "decomposition.P",
+        &[JORDAN],
+        Type::Matrix,
+        "Returns the change of basis P.",
+    ),
+    spectral_protocol(
+        "jordan.j",
+        "decomposition.J",
+        &[JORDAN],
+        Type::Matrix,
+        "Returns the Jordan matrix J in A·P = P·J.",
+    ),
 ];
+
+const SPECTRAL_MATRIX: Parameter =
+    Parameter::required("matrix", Type::Matrix, "A square exact rational matrix.");
+const ROW_REDUCTION: Parameter =
+    Parameter::required("answer", Type::RowReduction, "A row reduction.");
+const CASE_RESULT: Parameter =
+    Parameter::required("answer", Type::Expression, "A structured matrix answer.");
+const SEQUENCE: Parameter =
+    Parameter::required("sequence", Type::MathSequence, "The mathematical sequence.");
+const SPACE: Parameter = Parameter::required("space", Type::Eigenspace, "The eigenspace.");
+const EIGEN: Parameter = Parameter::required(
+    "decomposition",
+    Type::EigenDecomposition,
+    "The eigen decomposition.",
+);
+const JORDAN: Parameter = Parameter::required(
+    "decomposition",
+    Type::JordanDecomposition,
+    "The Jordan decomposition.",
+);
+const DECOMPOSITION: Parameter = Parameter::required(
+    "decomposition",
+    Type::MatrixDecomposition,
+    "A matrix decomposition.",
+);
+const PIVOTING: Parameter = Parameter::keyword(
+    "pivoting",
+    Type::Optional(&Type::Choice(&[
+        "none", "partial", "full", "rook", "column",
+    ])),
+    DefaultValue::Nothing,
+    "Selects the pivot strategy for the requested kind.",
+);
+const FULL: Parameter = Parameter::keyword(
+    "full",
+    Type::Optional(&Type::Bool),
+    DefaultValue::Nothing,
+    "Use full orthogonal bases for QR or SVD; the default is reduced.",
+);
+const POLAR_SIDE: Parameter = Parameter::keyword(
+    "side",
+    Type::Optional(&Type::Choice(&["right", "left"])),
+    DefaultValue::Nothing,
+    "For polar decomposition, use A = U·P (right, default) or A = P·U (left).",
+)
+.append_after_c_budget();
+const OVER: Parameter = Parameter::keyword(
+    "over",
+    Type::Optional(&Type::SetExpression),
+    DefaultValue::Nothing,
+    "Use Complexes for all eigenvalues or Reals for the real ones.",
+);
+const BY: Parameter = Parameter::keyword(
+    "by",
+    Type::Optional(&Type::Choice(&[
+        "value",
+        "magnitude",
+        "real_part",
+        "imaginary_part",
+    ])),
+    DefaultValue::Nothing,
+    "Order by value (only for real values), magnitude, real part, or imaginary part.",
+);
+const ORDERED: Parameter = Parameter::keyword(
+    "ordered",
+    Type::Optional(&Type::Choice(&["ascending", "descending"])),
+    DefaultValue::Nothing,
+    "Ascending by default; use descending to reverse the order.",
+);
+const NEAREST: Parameter = Parameter::keyword(
+    "nearest",
+    Type::Optional(&Type::Expression),
+    DefaultValue::Nothing,
+    "Order by distance to this point, without by or ordered.",
+);
+const WITHIN: Parameter = Parameter::keyword(
+    "within",
+    Type::Optional(&Type::Expression),
+    DefaultValue::Nothing,
+    "Retain only eigenvalues in this region, such as a real interval or a ComplexInterval rectangle.",
+);
+
+const fn operation_spectrum(
+    name: &'static str,
+    parameters: &'static [Parameter],
+    result: Type,
+    documentation: &'static str,
+) -> Operation {
+    Operation {
+        name,
+        parameters,
+        result,
+        documentation,
+        area: Area::LinearAlgebra,
+        style: CallStyle::Method,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.",
+        },
+        certificate: Certification::None {
+            reason: "Spectral claim checking is not yet registered.",
+        },
+    }
+}
+
+const fn spectral_property(
+    name: &'static str,
+    parameter: Parameter,
+    result: Type,
+    documentation: &'static str,
+) -> Operation {
+    let parameters = match parameter.kind {
+        Type::Eigenspace => &[SPACE] as &'static [Parameter],
+        Type::EigenDecomposition => &[EIGEN],
+        _ => panic!("invalid spectral property receiver"),
+    };
+    Operation {
+        style: CallStyle::Property,
+        ..operation_spectrum(name, parameters, result, documentation)
+    }
+}
+
+const fn spectral_protocol(
+    name: &'static str,
+    python: &'static str,
+    parameters: &'static [Parameter],
+    result: Type,
+    documentation: &'static str,
+) -> Operation {
+    Operation {
+        style: CallStyle::Protocol { python },
+        ..operation_spectrum(name, parameters, result, documentation)
+    }
+}

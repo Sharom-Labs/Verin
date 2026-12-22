@@ -5,6 +5,19 @@ import verin as v
 
 
 @pytest.mark.parametrize("owner, member, mode", [
+    ("verin.special", "hankel_first_kind", "call"),
+    ("verin.special", "hankel_second_kind", "call"),
+    ("verin.special", "spherical_bessel_first_kind", "call"),
+    ("verin.special", "spherical_bessel_second_kind", "call"),
+    ("verin.special", "airy_ai", "call"),
+    ("verin.special", "airy_bi", "call"),
+    ("verin.special", "bessel_first_kind", "call"),
+    ("verin.special", "bessel_second_kind", "call"),
+    ("verin.special", "modified_bessel_first_kind", "call"),
+    ("verin.special", "modified_bessel_second_kind", "call"),
+    ("verin.special", "beta_function", "call"),
+    ("verin.special", "beta_incomplete", "call"),
+    ("verin.special", "beta_incomplete_regularized", "call"),
     ("verin.special", "error_function", "call"),
     ("verin.special", "complementary_error_function", "call"),
     ("verin.special", "imaginary_error_function", "call"),
@@ -32,6 +45,58 @@ import verin as v
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
+
+
+def test_call_hankel_first_kind():
+    v.special.hankel_first_kind(v.Expression.parse("1/2"), order=v.Expression.parse("1/2"))
+
+
+def test_call_hankel_second_kind():
+    v.special.hankel_second_kind(v.Expression.parse("1/2"), order=v.Expression.parse("1/2"))
+
+
+def test_call_spherical_bessel_first_kind():
+    v.special.spherical_bessel_first_kind(v.Expression.parse("1/2"), order=v.Expression.parse("1/2"))
+
+
+def test_call_spherical_bessel_second_kind():
+    v.special.spherical_bessel_second_kind(v.Expression.parse("1/2"), order=v.Expression.parse("1/2"))
+
+
+def test_call_airy_ai():
+    v.special.airy_ai(v.Expression.parse("1/2"))
+
+
+def test_call_airy_bi():
+    v.special.airy_bi(v.Expression.parse("1/2"))
+
+
+def test_call_bessel_first_kind():
+    v.special.bessel_first_kind(v.Expression.parse("1/2"), order=v.Expression.parse("1/2"))
+
+
+def test_call_bessel_second_kind():
+    v.special.bessel_second_kind(v.Expression.parse("1/2"), order=v.Expression.parse("1/2"))
+
+
+def test_call_modified_bessel_first_kind():
+    v.special.modified_bessel_first_kind(v.Expression.parse("1/2"), order=v.Expression.parse("1/2"))
+
+
+def test_call_modified_bessel_second_kind():
+    v.special.modified_bessel_second_kind(v.Expression.parse("1/2"), order=v.Expression.parse("1/2"))
+
+
+def test_call_beta_function():
+    v.special.beta_function(v.Expression.parse("1/2"), v.Expression.parse("1/2"))
+
+
+def test_call_beta_incomplete():
+    v.special.beta_incomplete(v.Expression.parse("1/2"), alpha=v.Expression.parse("1/2"), beta=v.Expression.parse("1/2"))
+
+
+def test_call_beta_incomplete_regularized():
+    v.special.beta_incomplete_regularized(v.Expression.parse("1/2"), alpha=v.Expression.parse("1/2"), beta=v.Expression.parse("1/2"))
 
 
 def test_call_error_function():

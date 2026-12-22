@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Literal, TYPE_CHECKING
 
 from datetime import timedelta
 
@@ -14,7 +14,8 @@ from verin import _verin
 from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
-    from verin import Condition, Expression, LazyExpression, Matrix
+    from verin import Condition, EigenDecomposition, Eigenspace, Expression, JordanDecomposition, LazyExpression, MathSequence, Matrix, MatrixDecomposition, RowReduction, SetExpression, Subspace
+from verin._predicates import _Unknown, _decision
 
 
 class LinearAlgebraMethods:
@@ -148,8 +149,8 @@ class LinearAlgebraMethods:
         return _verin._defer("linear_solve", self, right_side, budget=budget)
 
     @_WithLazy
-    def row_reduce(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix | Expression:
-        """Returns the reduced row echelon form of a matrix.
+    def row_reduce(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> RowReduction | Expression:
+        """Returns the reduced row echelon form and pivot columns, including parameter cases.
 
         Args:
             budget: Time and/or process memory caps for this call.
@@ -157,9 +158,9 @@ class LinearAlgebraMethods:
         return _verin.call("row_reduce", self, budget=budget)
 
     @row_reduce._deferred
-    def row_reduce(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix | Expression]:
+    def row_reduce(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[RowReduction | Expression]:
         """[deferred] Deferred: computed when observed.
-        Returns the reduced row echelon form of a matrix.
+        Returns the reduced row echelon form and pivot columns, including parameter cases.
 
         Args:
             budget: Time and/or process memory caps for this call.
@@ -174,21 +175,43 @@ class LinearAlgebraMethods:
         """
         return _verin.call("pivot_columns", self, budget=budget)
 
-    def rank(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> int | Expression:
-        """Returns the rank of a matrix.
+    @_WithLazy
+    def rank(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the rank, as an integer or a piecewise expression when it depends on parameters.
 
         Args:
             budget: Time and/or process memory caps for this call.
         """
         return _verin.call("rank", self, budget=budget)
 
-    def null_space(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
-        """Returns a basis of the null space as column vectors.
+    @rank._deferred
+    def rank(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns the rank, as an integer or a piecewise expression when it depends on parameters.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin._defer_unary("rank", self, budget=budget)
+
+    @_WithLazy
+    def null_space(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Subspace | Expression:
+        """Returns the null subspace, including its basis and any parameter cases.
 
         Args:
             budget: Time and/or process memory caps for this call.
         """
         return _verin.call("null_space", self, budget=budget)
+
+    @null_space._deferred
+    def null_space(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Subspace | Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns the null subspace, including its basis and any parameter cases.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin._defer_unary("null_space", self, budget=budget)
 
     @_WithLazy
     def characteristic_polynomial(self, variable: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
@@ -301,6 +324,141 @@ EXPRESSION_METHODS = (LinearAlgebraMethods,)
 CONDITION_METHODS = ()
 
 
+class LinearAlgebraMatrixMethods:
+    """`Matrix` methods owned by `verin-linear-algebra`."""
+
+    __slots__ = ()
+
+    def eigenvalues(self, *, over: SetExpression | None = None, by: Literal["value", "magnitude", "real_part", "imaginary_part"] | None = None, ordered: Literal["ascending", "descending"] | None = None, nearest: Expression | None = None, within: Expression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> MathSequence | Expression:
+        """Returns the lazy exact eigenvalue sequence, counted with multiplicity.
+
+        Args:
+            over: Use Complexes for all eigenvalues or Reals for the real ones.
+            by: Order by value (only for real values), magnitude, real part, or imaginary part.
+            ordered: Ascending by default; use descending to reverse the order.
+            nearest: Order by distance to this point, without by or ordered.
+            within: Retain only eigenvalues in this region, such as a real interval or a ComplexInterval rectangle.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("eigenvalues", self, over, by, ordered, nearest, within, budget=budget)
+
+    def eigenvectors(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> MathSequence | Expression:
+        """Returns one eigenspace per distinct eigenvalue, with cases when multiplicities or bases depend on parameters.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("eigenvectors", self, budget=budget)
+
+    def is_diagonalizable(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> bool | _Unknown | Expression:
+        """Decides whether an exact rational matrix has an eigenvector basis over the complex numbers.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _decision(_verin.call("is_diagonalizable", self, budget=budget))
+
+    def decomposition(self, kind: Literal["eigen", "jordan", "lu", "ldl", "rank", "qr", "cholesky", "smith", "hermite", "hessenberg", "schur", "polar", "svd"], *, over: SetExpression | None = None, pivoting: Literal["none", "partial", "full", "rook", "column"] | None = None, full: bool | None = None, side: Literal["right", "left"] | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> MatrixDecomposition | Expression:
+        """Returns the requested exact decomposition of a rational matrix (integer entries for Smith and Hermite).
+
+        Args:
+            kind: The decomposition kind.
+            over: Use Complexes for all eigenvalues or Reals for the real ones.
+            pivoting: Selects the pivot strategy for the requested kind.
+            full: Use full orthogonal bases for QR or SVD; the default is reduced.
+            side: For polar decomposition, use A = U·P (right, default) or A = P·U (left).
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("decomposition", self, kind, over, pivoting, full, side, budget=budget)
+
+
+MATRIX_METHODS = (LinearAlgebraMatrixMethods,)
+
+
+class LinearAlgebraMathSequenceMethods:
+    """`MathSequence` methods owned by `verin-linear-algebra`."""
+
+    __slots__ = ()
+
+    def minimum(self, *, by: Literal["value", "magnitude", "real_part", "imaginary_part"] | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the mathematical minimum of a sequence, independently of its current ordering.
+
+        Args:
+            by: Order by value (only for real values), magnitude, real part, or imaginary part.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("minimum", self, by, budget=budget)
+
+    def maximum(self, *, by: Literal["value", "magnitude", "real_part", "imaginary_part"] | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the mathematical maximum of a sequence, independently of its current ordering.
+
+        Args:
+            by: Order by value (only for real values), magnitude, real part, or imaginary part.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("maximum", self, by, budget=budget)
+
+
+MATHSEQUENCE_METHODS = (LinearAlgebraMathSequenceMethods,)
+
+
+class LinearAlgebraEigenspaceMethods:
+    """`Eigenspace` methods owned by `verin-linear-algebra`."""
+
+    __slots__ = ()
+
+    def contains(self, vector: Matrix, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition | Expression:
+        """Returns the condition that the vector belongs to this eigenspace.
+
+        Args:
+            vector: A column vector with the ambient dimension.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("contains", self, vector, budget=budget)
+
+    @property
+    def eigenvalue(self) -> Expression:
+        """Returns the eigenvalue of this eigenspace."""
+        return _verin.call("eigenvalue", self)
+
+    @property
+    def algebraic_multiplicity(self) -> Expression:
+        """Returns the multiplicity of the eigenvalue in the characteristic polynomial."""
+        return _verin.call("algebraic_multiplicity", self)
+
+    @property
+    def basis(self) -> list[Matrix] | Expression:
+        """Returns the basis vectors as exact column matrices."""
+        return _verin.call("basis", self)
+
+    @property
+    def dimension(self) -> Expression:
+        """Returns the geometric multiplicity of the eigenvalue."""
+        return _verin.call("dimension", self)
+
+
+EIGENSPACE_METHODS = (LinearAlgebraEigenspaceMethods,)
+
+
+class LinearAlgebraEigenDecompositionMethods:
+    """`EigenDecomposition` methods owned by `verin-linear-algebra`."""
+
+    __slots__ = ()
+
+    @property
+    def eigenvector_matrix(self) -> Matrix | Expression:
+        """Returns the invertible eigenvector matrix V."""
+        return _verin.call("eigenvector_matrix", self)
+
+    @property
+    def diagonal_matrix(self) -> Matrix | Expression:
+        """Returns the diagonal matrix D in A·V = V·D."""
+        return _verin.call("diagonal_matrix", self)
+
+
+EIGENDECOMPOSITION_METHODS = (LinearAlgebraEigenDecompositionMethods,)
+
+
 @_WithLazy.deferred_by_default
 def exp(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
     """[deferred] Deferred: computed when observed.
@@ -312,4 +470,4 @@ def exp(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timede
     """
     return _verin._defer("exp", expression, budget=budget)
 
-__all__ = ["LinearAlgebraMethods", "exp"]
+__all__ = ["LinearAlgebraMethods", "LinearAlgebraMatrixMethods", "LinearAlgebraMathSequenceMethods", "LinearAlgebraEigenspaceMethods", "LinearAlgebraEigenDecompositionMethods", "exp"]
