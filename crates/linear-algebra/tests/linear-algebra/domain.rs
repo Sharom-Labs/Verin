@@ -559,6 +559,9 @@ fn many_variable_determinants_commute_with_specialization() {
                             // neither of which defines the determinant sign.
                             let name = if separated_rows {
                                 format!("d{}_{}", n - i, (3 * j) % n)
+                            } else if row_factor {
+                                // These ranks interleave both rows and columns.
+                                format!("d{:02}", (13 * (i * n + j)) % (n * n))
                             } else {
                                 format!("d{j}_{}", n - i)
                             };
