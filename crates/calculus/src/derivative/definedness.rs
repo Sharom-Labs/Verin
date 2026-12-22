@@ -9,7 +9,8 @@
 //! `1 + u² ≠ 0` for `arctan(u)`, `1 - u² ≠ 0` for `artanh(u)`,
 //! `cosh(u) ≠ 0` for `tanh(u)`, `x² + y² ≠ 0`, `y ∈ ℝ`, and `x ∈ ℝ` for
 //! `arctan(x=x, y=y)`, and the guards of guarded parts; omitted where the facts
-//! prove them. The other named functions are total. A power
+//! prove them. Ei, Ci and Chi also require `u ≠ 0`, and li requires the logarithm slit plane and
+//! `u ≠ 1`. The other named functions are total. A power
 //! whose exponent's sign is unknown adds nothing (`0^w` is defined for
 //! some `w`), so such a result may be defined at a few points where the
 //! input is not.
@@ -179,6 +180,38 @@ impl Walk<'_> {
             return require_nonzero(ctx, cosine, found);
         }
         match self.named.of(ctx, function) {
+            Some(
+                Named::ExponentialIntegral
+                | Named::CosineIntegral
+                | Named::HyperbolicCosineIntegral,
+            ) => require_nonzero(ctx, arguments[0], found),
+            Some(
+                named @ (Named::GeneralizedExponentialIntegral
+                | Named::GammaLower
+                | Named::GammaUpper),
+            ) => super::parameterized_integrals::conditions(
+                ctx,
+                named,
+                arguments[0],
+                arguments[1],
+                found,
+            ),
+            Some(Named::LogarithmicIntegral) => {
+                let u = arguments[0];
+                if !ctx.facts(u)?.bits.contains(FactBits::POSITIVE) {
+                    let set = ctx.registry().function("NonpositiveReals").ok_or_else(|| {
+                        Error::new(
+                            verin_kernel::ErrorKind::Internal,
+                            "NonpositiveReals is not registered",
+                        )
+                    })?;
+                    let set = ctx.construct(set, &[])?;
+                    let member = ctx.construct_builtin(BuiltinFunction::Element, &[u, set])?;
+                    found.push(ctx.construct_builtin(BuiltinFunction::Not, &[member])?);
+                }
+                let minus_one = ctx.integer(Integer::from_i64(-1))?;
+                require_nonzero(ctx, ctx.add(u, minus_one)?, found)
+            }
             Some(Named::Arctan) => {
                 require_nonzero(ctx, one_plus_square(ctx, arguments[0], 1)?, found)
             }

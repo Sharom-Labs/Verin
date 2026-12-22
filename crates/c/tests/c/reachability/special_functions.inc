@@ -5,6 +5,32 @@ CHECK_C_SYMBOL(verin_complementary_error_function);
 CHECK_C_SYMBOL(verin_complementary_error_function_options_init);
 CHECK_C_SYMBOL(verin_imaginary_error_function);
 CHECK_C_SYMBOL(verin_imaginary_error_function_options_init);
+CHECK_C_SYMBOL(verin_exponential_integral);
+CHECK_C_SYMBOL(verin_exponential_integral_options_init);
+CHECK_C_SYMBOL(verin_generalized_exponential_integral);
+CHECK_C_SYMBOL(verin_generalized_exponential_integral_options_init);
+CHECK_C_SYMBOL(verin_logarithmic_integral);
+CHECK_C_SYMBOL(verin_logarithmic_integral_options_init);
+CHECK_C_SYMBOL(verin_sine_integral);
+CHECK_C_SYMBOL(verin_sine_integral_options_init);
+CHECK_C_SYMBOL(verin_cosine_integral);
+CHECK_C_SYMBOL(verin_cosine_integral_options_init);
+CHECK_C_SYMBOL(verin_hyperbolic_sine_integral);
+CHECK_C_SYMBOL(verin_hyperbolic_sine_integral_options_init);
+CHECK_C_SYMBOL(verin_hyperbolic_cosine_integral);
+CHECK_C_SYMBOL(verin_hyperbolic_cosine_integral_options_init);
+CHECK_C_SYMBOL(verin_fresnel_sine);
+CHECK_C_SYMBOL(verin_fresnel_sine_options_init);
+CHECK_C_SYMBOL(verin_fresnel_cosine);
+CHECK_C_SYMBOL(verin_fresnel_cosine_options_init);
+CHECK_C_SYMBOL(verin_gamma_function);
+CHECK_C_SYMBOL(verin_gamma_function_options_init);
+CHECK_C_SYMBOL(verin_log_gamma);
+CHECK_C_SYMBOL(verin_log_gamma_options_init);
+CHECK_C_SYMBOL(verin_gamma_lower);
+CHECK_C_SYMBOL(verin_gamma_lower_options_init);
+CHECK_C_SYMBOL(verin_gamma_upper);
+CHECK_C_SYMBOL(verin_gamma_upper_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_error_function(ctx, parse(ctx, "1/2"), NULL, &result), "verin_error_function");
@@ -16,4 +42,56 @@ CHECK_C_SYMBOL(verin_imaginary_error_function_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_imaginary_error_function(ctx, parse(ctx, "1/2"), NULL, &result), "verin_imaginary_error_function");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_exponential_integral(ctx, parse(ctx, "1/2"), NULL, &result), "verin_exponential_integral");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_generalized_exponential_integral(ctx, parse(ctx, "1/2"), parse(ctx, "1/2"), NULL, &result), "verin_generalized_exponential_integral");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_logarithmic_integral(ctx, parse(ctx, "1/2"), NULL, &result), "verin_logarithmic_integral");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_sine_integral(ctx, parse(ctx, "1/2"), NULL, &result), "verin_sine_integral");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_cosine_integral(ctx, parse(ctx, "1/2"), NULL, &result), "verin_cosine_integral");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_hyperbolic_sine_integral(ctx, parse(ctx, "1/2"), NULL, &result), "verin_hyperbolic_sine_integral");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_hyperbolic_cosine_integral(ctx, parse(ctx, "1/2"), NULL, &result), "verin_hyperbolic_cosine_integral");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_fresnel_sine(ctx, parse(ctx, "1/2"), NULL, &result), "verin_fresnel_sine");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_fresnel_cosine(ctx, parse(ctx, "1/2"), NULL, &result), "verin_fresnel_cosine");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_gamma_function(ctx, parse(ctx, "1/2"), NULL, &result), "verin_gamma_function");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_log_gamma(ctx, parse(ctx, "1/2"), NULL, &result), "verin_log_gamma");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_gamma_lower(ctx, parse(ctx, "1/2"), parse(ctx, "1/2"), NULL, &result), "verin_gamma_lower");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_gamma_upper(ctx, parse(ctx, "1/2"), parse(ctx, "1/2"), NULL, &result), "verin_gamma_upper");
 }

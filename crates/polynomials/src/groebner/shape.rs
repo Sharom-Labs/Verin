@@ -15,6 +15,9 @@ use super::coefficients::{Coefficients, Integers};
 use super::fglm::{Basis, NormalForms};
 use super::sparse::Sparse;
 
+// Cap the size of the exact Krylov certificate used by the weighted lift.
+pub(super) const WIDE_LIMIT: usize = 128;
+
 struct Column {
     numerators: Vec<Integer>,
     denominator: Integer,
@@ -44,6 +47,7 @@ pub(super) fn basis(
     staircase: &[Vec<u32>],
     source: &[super::reduction::Element<Integer>],
     width: usize,
+    allow_exact: bool,
     run: &Run,
 ) -> Result<Option<Basis>, PolynomialError> {
     let n = staircase.len();
@@ -71,6 +75,17 @@ pub(super) fn basis(
         for x in &mut col.numerators {
             *x = x.multiply(&factor, run)?;
         }
+    }
+    // A large quotient with a singular Krylov image may still have a
+    // small exact change of order. Keep the quotient action but leave the
+    // monomial traversal to decide its own pivots over the rationals.
+    if allow_exact && n >= 96 && modular::wide::likely_singular(&columns, &denominator, run)? {
+        forms.remember_last_axis(
+            std::iter::empty(),
+            columns.into_iter().map(|column| column.numerators),
+            denominator,
+        );
+        return Ok(None);
     }
     let mut powers = Vec::with_capacity(n + 1);
     let mut one = vec![Integer::ZERO; n];
@@ -121,7 +136,9 @@ pub(super) fn basis(
     // Krylov matrices: the exact solver skips zero elimination entries.
     // Leave matrices averaging at most two entries per column on that
     // path rather than paying for modular images and certification.
-    let solutions = if width >= 5
+    let solutions = if width >= 5 && (65..=WIDE_LIMIT).contains(&n) && !allow_exact {
+        modular::wide::solve(&powers, &columns, &denominator, staircase, source, run)?
+    } else if width >= 5
         && (32..=64).contains(&n)
         && powers[..n]
             .iter()
@@ -136,12 +153,23 @@ pub(super) fn basis(
     };
     let solutions = if let Some(rows) = solutions {
         rows
-    } else {
+    } else if allow_exact {
         let Some(Solution {
             denominator,
             numerators,
         }) = solve(&powers, n, run)?
         else {
+            // Failure to span does not invalidate the exact images of the
+            // powers. The general traversal can reuse them when reducing
+            // pure powers or mixed monomials with pure powers in their tails.
+            forms.remember_last_axis(
+                powers
+                    .into_iter()
+                    .take(n + 1)
+                    .map(|column| (column.numerators, column.denominator)),
+                columns.into_iter().map(|column| column.numerators),
+                denominator,
+            );
             return Ok(None);
         };
         numerators
@@ -160,6 +188,8 @@ pub(super) fn basis(
                 })
             })
             .collect::<Result<Vec<_>, PolynomialError>>()?
+    } else {
+        return Ok(None);
     };
     let ring = Integers { run };
     let mut result = Vec::with_capacity(width - 1);

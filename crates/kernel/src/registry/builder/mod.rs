@@ -26,6 +26,7 @@ const FIRST_OPERATIONS: usize = 32;
 #[derive(Default)]
 pub struct RegistryBuilder {
     functions: Functions,
+    static_notations: super::StaticNotations,
     /// Implemented operations in registration order, numbered by
     /// `operation_names`.
     operation_names: Names,
@@ -91,6 +92,19 @@ impl RegistryBuilder {
         descriptor: FunctionDescriptor,
     ) -> Result<FunctionId, RegistrationError> {
         self.functions.add(descriptor)
+    }
+
+    /// Adds the generated, immutable catalogue of plain notation functions.
+    /// Names must be disjoint from dynamic, undecorated functions and operations.
+    pub fn static_notations(
+        &mut self,
+        notations: super::StaticNotations,
+    ) -> Result<(), RegistrationError> {
+        if !self.static_notations.rows().is_empty() {
+            return Err(RegistrationError::DuplicateStaticNotations);
+        }
+        self.static_notations = notations;
+        Ok(())
     }
 
     /// Registers the implementation of a declared operation, by exact name.

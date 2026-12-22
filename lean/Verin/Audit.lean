@@ -8,6 +8,8 @@ import all Verin.Extracted.Checking.Loop
 import all Verin.Extracted.Elementary.Model
 import all Verin.Extracted.Polynomials.Model
 import all Verin.Extracted.Translation.Model
+import all Verin.GammaBranch
+import all Verin.GammaSegment
 import all Verin.MustFail
 import all Verin.MustFail.ComplexParts
 import all Verin.MustFail.CutDerivatives
@@ -31,6 +33,7 @@ import all Verin.Replay.Series
 import all Verin.Rules.AlgebraicNumbers
 import all Verin.Rules.Arithmetic
 import all Verin.Rules.Assumptions
+import all Verin.Rules.CompleteGamma
 import all Verin.Rules.ComplexParts
 import all Verin.Rules.ComponentDerivatives
 import all Verin.Rules.CutDerivatives
@@ -38,10 +41,14 @@ import all Verin.Rules.Derivatives
 import all Verin.Rules.Domains
 import all Verin.Rules.Elementary
 import all Verin.Rules.ErrorFunctions
+import all Verin.Rules.ExponentialIntegrals
 import all Verin.Rules.Facts
+import all Verin.Rules.FresnelIntegrals
 import all Verin.Rules.FunctionDerivatives
+import all Verin.Rules.GeneralizedExponentialIntegral
 import all Verin.Rules.Groebner
 import all Verin.Rules.Hyperbolic
+import all Verin.Rules.IncompleteGamma
 import all Verin.Rules.InfiniteFunctions
 import all Verin.Rules.Infinities
 import all Verin.Rules.Integration
@@ -63,6 +70,7 @@ import all Verin.Rules.SeriesBranches
 import all Verin.Rules.SeriesRemainders
 import all Verin.Rules.SeriesValuation
 import all Verin.Rules.Simplification
+import all Verin.Rules.TrigonometricIntegrals
 import all Verin.Rules.Winding
 import all Verin.Theory.ArgumentPrinciple
 import all Verin.Theory.Buchberger

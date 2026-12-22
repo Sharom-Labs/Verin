@@ -45,4 +45,137 @@ def imaginary_error_function(z: _ExactOperand, *, budget: timedelta | dict[str, 
     """
     return _verin.call("imaginary_error_function", z, budget=budget)
 
-__all__ = ["error_function", "complementary_error_function", "imaginary_error_function"]
+
+def exponential_integral(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The exponential integral Ei, with a real principal value on the negative axis.
+
+    Args:
+        z: A real or complex scalar.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("exponential_integral", z, budget=budget)
+
+
+def generalized_exponential_integral(z: _ExactOperand, *, order: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The generalized exponential integral of the required order on its principal branch.
+
+    Args:
+        z: A real or complex scalar.
+        order: The order n of the exponential integral Eₙ.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("generalized_exponential_integral", z, order, budget=budget)
+
+
+def logarithmic_integral(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The logarithmic integral li, with a real principal value for positive real arguments other than one.
+
+    Args:
+        z: A real or complex scalar.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("logarithmic_integral", z, budget=budget)
+
+
+def sine_integral(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The entire sine integral, normalized to zero at zero.
+
+    Args:
+        z: A real or complex scalar.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("sine_integral", z, budget=budget)
+
+
+def cosine_integral(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The cosine integral with the principal logarithm.
+
+    Args:
+        z: A real or complex scalar.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("cosine_integral", z, budget=budget)
+
+
+def hyperbolic_sine_integral(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The entire hyperbolic sine integral, normalized to zero at zero.
+
+    Args:
+        z: A real or complex scalar.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("hyperbolic_sine_integral", z, budget=budget)
+
+
+def hyperbolic_cosine_integral(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The hyperbolic cosine integral with the principal logarithm.
+
+    Args:
+        z: A real or complex scalar.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("hyperbolic_cosine_integral", z, budget=budget)
+
+
+def fresnel_sine(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The Fresnel integral of sine with phase πz²/2.
+
+    Args:
+        z: A real or complex scalar.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("fresnel_sine", z, budget=budget)
+
+
+def fresnel_cosine(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The Fresnel integral of cosine with phase πz²/2.
+
+    Args:
+        z: A real or complex scalar.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("fresnel_cosine", z, budget=budget)
+
+
+def gamma_function(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The meromorphic complete gamma function, with poles at nonpositive integers.
+
+    Args:
+        z: A real or complex scalar.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("gamma_function", z, budget=budget)
+
+
+def log_gamma(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The analytic logarithm of gamma on the nonpositive-real slit, normalized at one.
+
+    Args:
+        z: A real or complex scalar.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("log_gamma", z, budget=budget)
+
+
+def gamma_lower(x: _ExactOperand, *, s: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The lower incomplete gamma function on its principal branch.
+
+    Args:
+        x: A real or complex scalar argument.
+        s: The shape s of the incomplete gamma function.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("gamma_lower", x, s, budget=budget)
+
+
+def gamma_upper(x: _ExactOperand, *, s: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The upper incomplete gamma function on its principal branch.
+
+    Args:
+        x: A real or complex scalar argument.
+        s: The shape s of the incomplete gamma function.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("gamma_upper", x, s, budget=budget)
+
+__all__ = ["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper"]
