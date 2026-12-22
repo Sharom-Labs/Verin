@@ -62,3 +62,73 @@ def test_riemann_zeta_derivative_applies_chain_rule_and_preserves_pole():
     assert composite.substitute({t: 2}) == 2 * slope.substitute({t: 4})
     with pytest.raises(Undefined):
         slope.substitute({t: 1})
+
+
+@pytest.mark.parametrize("argument,expected", [(-90, "0"), (-3, "1/120"), (0, "-1/2"), (4, "pi^4/90")])
+def test_zeta_exact_values(argument, expected):
+    from verin import Expression
+
+    assert special.zeta_function(argument) == Expression.parse(expected)
+
+
+def test_zeta_far_left_complex_enclosure_uses_continuation():
+    # mpmath at 90 digits; this lies beyond the direct Euler–Maclaurin route.
+    z = exact("-79.125") + I / 4
+    rect = special.zeta_function(z).numeric(bits=24).enclosure
+    assert exact("308450885967062668455884526326432772323911123667641327.5882380847711224").element_of(rect.real).always()
+    assert exact("-193671471966127992083011388704023753405226208125744011.2029220382473471").element_of(rect.imaginary).always()
+
+
+def test_zeta_origin_series_has_exact_value_and_slope():
+    from verin import Expression
+
+    x = Symbol("riemann_zeta_origin_series_x")
+    series = special.zeta_function(x).series_expansion(x, up_to=1)
+    assert series.coefficient_of(power=x) == Expression.parse("-log(2*pi)/2")
+    assert series.without_big_o() == Expression.parse("-1/2-riemann_zeta_origin_series_x*log(2*pi)/2")
+
+
+def test_zeta_laurent_pole_and_constant():
+    x = Symbol("riemann_zeta_laurent_x")
+    series = special.zeta_function(x).series_expansion(x, at=1, up_to=0)
+    assert series.coefficient_of(power=1/(x-1)) == exact("1")
+    assert series.without_big_o() == 1/(x-1) - special.polygamma(1, order=0)
+
+
+@pytest.mark.parametrize("side,sign", [("left", -1), ("right", 1)])
+def test_zeta_signed_real_limits_at_its_pole(side, sign):
+    from verin import infinity
+
+    x = Symbol("riemann_zeta_pole_limit_x")
+    assert special.zeta_function(x).limit(x, to=1, side=side) == sign * infinity
+
+
+def test_hurwitz_shift_agrees_with_riemann_at_noninteger_order():
+    # ζ(s,2) = ζ(s,1) - 1; compare independent certified routes.
+    s = exact("2.5")
+    a = special.zeta_function(s, a=2).numeric(bits=28).enclosure
+    b = (special.zeta_function(s) - 1).numeric(bits=28).enclosure
+    reference = exact("0.3414872572509171797567696933486121366230376")
+    assert reference.element_of(a).always()
+    assert reference.element_of(b).always()
+
+
+def test_hurwitz_printed_keyword_call_round_trips():
+    from verin import Expression
+
+    expr = special.zeta_function(exact("1.5"), a=exact("1.25"))
+    assert Expression.parse(str(expr)) == expr
+
+
+def test_zeta_tends_to_one_along_the_positive_real_ray():
+    from verin import infinity
+
+    x = Symbol("riemann_zeta_limit_x")
+    assert special.zeta_function(2 * x + 1).limit(x, to=infinity) == exact("1")
+
+
+def test_zeta_regular_finite_limit_is_its_value():
+    from verin import pi
+
+    x = Symbol("riemann_zeta_regular_limit")
+    assert special.zeta_function(x).limit(x, to=pi) == special.zeta_function(pi)

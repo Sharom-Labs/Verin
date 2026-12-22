@@ -1,3 +1,34 @@
+## Next hand-in — zeta family
+
+- Branch: `lane-b-zeta-coverage`
+- Code commit: `f2e36b98` (includes `main` at `cb8a86f4`)
+- Scope: Riemann continuation, exact values, finite and ray limits, and
+  local Taylor and Laurent series; Hurwitz order-zero and shift-identity
+  coverage. No new public names or catalogue rows.
+- Verification: the full Python suite passed (2,102 passed, one skipped).
+  All 19 cases in the zeta/polylog file were below 1 ms on the repeat
+  timing run (slowest 0.717 ms; 5 s cap); two old cases took more than
+  1 ms in the first run. Scoped Rust and C tests passed after merging
+  main; the tracked zeta Lean checks passed with warnings denied.
+- Remaining: numerical evaluation of the order derivative, higher Laurent
+  coefficients, and general Hurwitz expansions. See the zeta rows below.
+
+## Previous hand-in — error-function family
+
+- Branch: `lane-b-erf-coverage`
+- Code commit: `d8e906a7` (includes `main` at `cb8a86f4`)
+- Scope: certified large-argument paths for `erf`, `erfc`, and `erfi`;
+  real-ray limits, finite Taylor jets, reflection, and imaginary-argument
+  connections. No new public names or catalogue rows.
+- Verification: the full suite on the merged code passed (2,089 passed,
+  one skipped). All 35 calls were below 1 ms on the precise timing run
+  (slowest 0.892 ms; run capped at 5 s). An earlier run had four
+  calls at or above 1 ms. Scoped Rust and C tests and warnings-denied
+  Lean checks passed on the original family commit.
+- Remaining: fail closed if an input box or precision request exceeds the
+  certified routes. Complex infinity depends on direction and is not a
+  single limit. See the coverage table and family note below.
+
 ## Special-function coverage audit — baseline
 
 Baseline: `72c4a667`, against `docs/design/special-functions.md` and the delegated Lambert W contract. Audit covers every name in `verin.special`, plus Lambert W; excluded proposals are listed separately. The legacy internal `gamma` head is not an additional `verin.special` export: its exact constructor is not wired to `gamma_function` at this baseline. Ordinary elementary functions listed only to distinguish the namespace are not special-function entries.
@@ -105,3 +136,29 @@ passed, 1 skipped); all 63 gamma-family Python cases ran in under 1 ms
 apiece with the timing run capped at 5 s. Scoped Rust and C tests,
 warnings-denied Clippy, and both gamma rule modules in Lean also passed.
 This checkpoint does not close the gaps in the last column.
+
+### Error-function family follow-up
+
+| Heads | Added after baseline | Remaining boundary |
+|---|---|---|
+| `error_function`, `complementary_error_function`, `imaginary_error_function` | Certified large arguments along horizontal and nearly vertical rays; reflection and imaginary-argument connections; finite Taylor jets including at zero; signed limits on both real rays | Entire at all finite points, so no finite pole or branch series. Direction-dependent behavior at infinity is not a global complex limit. Very high work requests and boxes too wide for either enclosure method still decline. |
+
+The extreme-value regressions use 130-bit dyadic references computed
+independently at 100 decimal digits. This keeps the input reference exact
+without making the tests spend time materializing very large powers of ten.
+The whole Python suite passed (1,990 passed, 1 skipped). The special-function
+file passed its capped timing run with no case reaching 1 ms. The Lean
+normalizations, rotations and limits passed warnings-denied checking.
+
+
+### Zeta follow-up
+
+| Head | Added after baseline | Still uncovered |
+|---|---|---|
+| `zeta_function(s)` | Exact negative even zeros, bounded integer Bernoulli values, certified functional equation on the far left, regular Taylor jets including the exact slope at zero, pole residue and Laurent constant with signed real limits, and the positive-real infinity limit | The `s` derivatives other than the exact zero slope remain formal; Laurent coefficients above the constant and boxes that outgrow the enclosure budgets remain uncovered |
+| `zeta_function(s, a=)` | Exact order-zero on the positive real shift, Riemann specialization at one, certified shift-identity and text round-trip regressions | Only `Re(a)>0` is in the contract; Euler–Maclaurin work limits remain on that half-plane. The `s` partial is formal, and general Hurwitz Taylor and Laurent jets and explicit symbolic shift reductions remain uncovered |
+
+Far-left enclosures multiply the analytic functional-equation factors,
+without dividing by a trigonometric factor at its zeros. The right-tail
+shortcut uses an integral test for the omitted Dirichlet series, not a
+comparison to an unproved approximation.
