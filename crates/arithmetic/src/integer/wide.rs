@@ -98,12 +98,30 @@ fn wide_product(
 ) -> Result<Vec<u64>, Interrupt> {
     let long = big.len();
     let short = small.len();
-    if short >= if square { 500 } else { 720 }
-        && long <= short * 3 / 2
+    if cfg!(any(target_arch = "aarch64", target_feature = "fma"))
+        && short >= 720
+        && long <= short + short / 2
         && let Some(layout) = fft::layout(long, short)
-        && let Some(result) = fft::multiply(big, small, square, layout, run)?
     {
-        return Ok(result);
+        // Padding to the next order is close to a doubling in cost.
+        // The lower thresholds for products account for the small,
+        // specialized squaring routines used by the fallback.
+        let minimum = match (layout.order, square) {
+            (4096, _) => 720,
+            (8192, false) => 1080,
+            (8192, true) => 1152,
+            (16384, false) => 2000,
+            (16384, true) => 2100,
+            (32768, _) => 3550,
+            (65536, _) => 6500,
+            (131072, _) => 12500,
+            (_, _) => 26_000,
+        };
+        if short >= minimum
+            && let Some(result) = fft::multiply(big, small, square, layout, run)?
+        {
+            return Ok(result);
+        }
     }
     if short >= 2800
         && long <= short * 4 / 3

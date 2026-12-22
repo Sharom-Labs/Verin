@@ -103,18 +103,15 @@ fn points([a, b, c, d]: &[Integer; 4]) -> [Integer; 5] {
     let odd1 = b.add(d);
     let even2 = a.add(&c.shift_left(2));
     let odd2 = b.add(&d.shift_left(2)).shift_left(1);
-    // Reverse the coefficients to evaluate at 1/2 without fractions.
-    let half = a
-        .shift_left(3)
-        .add(&b.shift_left(2))
-        .add(&c.shift_left(1))
-        .add(d);
+    let at3 = a.add(&times_small::<3>(
+        &b.add(&times_small::<3>(&c.add(&times_small::<3>(d)))),
+    ));
     [
         even1.add(&odd1),
         even1.subtract(&odd1),
         even2.add(&odd2),
         even2.subtract(&odd2),
-        half,
+        at3,
     ]
 }
 
@@ -146,7 +143,7 @@ pub(super) fn four_by_four(
     let m1 = multiply(&x[1], &y[1], run)?;
     let p2 = multiply(&x[2], &y[2], run)?;
     let m2 = multiply(&x[3], &y[3], run)?;
-    let phalf = multiply(&x[4], &y[4], run)?;
+    let p3 = multiply(&x[4], &y[4], run)?;
 
     // The even parts at ±1 and ±2 give c2+c4 and c2+4*c4.
     let e1 = shr(&p1.add(&m1), 1).subtract(&c0).subtract(&c6);
@@ -159,22 +156,19 @@ pub(super) fn four_by_four(
     let c4 = divide_by_odd::<3>(&e2.subtract(&e1));
     let c2 = e1.subtract(&c4);
 
-    // After removing the even part and factoring out x, the odd
-    // part is c1 + c3*x^2 + c5*x^4. The scaled half evaluation
-    // gives 16*c1 + 4*c3 + c5 without a division by a large power.
+    // After removing the even parts and factoring out x, the odd
+    // part is the quadratic c1 + c3*x^2 + c5*x^4 at x^2 = 1,4,9.
     let o1 = shr(&p1.subtract(&m1), 1);
     let o2 = shr(&p2.subtract(&m2), 2);
-    let r = shr(
-        &phalf
-            .subtract(&c0.shift_left(6))
-            .subtract(&c2.shift_left(4))
-            .subtract(&c4.shift_left(2))
-            .subtract(&c6),
-        1,
+    let o3 = divide_by_odd::<3>(
+        &p3.subtract(&c0)
+            .subtract(&times_small::<9>(&c2))
+            .subtract(&times_small::<81>(&c4))
+            .subtract(&times_small::<729>(&c6)),
     );
     let d21 = divide_by_odd::<3>(&o2.subtract(&o1));
-    let d1h = divide_by_odd::<3>(&o1.shift_left(4).subtract(&r));
-    let c5 = divide_by_odd::<15>(&d21.shift_left(2).subtract(&d1h));
+    let d31 = shr(&o3.subtract(&o1), 3);
+    let c5 = divide_by_odd::<5>(&d31.subtract(&d21));
     let c3 = d21.subtract(&times_small::<5>(&c5));
     let c1 = o1.subtract(&c3).subtract(&c5);
     Ok(assemble(
