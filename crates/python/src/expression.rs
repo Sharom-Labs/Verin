@@ -18,17 +18,16 @@ use verin::{
 
 use crate::conversion;
 use crate::workspaces::Workspace;
-use crate::{engine, errors};
+use crate::{engine, errors, numeric_comparison};
 
-/// Every mathematical object. Values are immutable and interned, so `==`
-/// is structural and cheap. Each keeps its workspace alive.
+/// Every mathematical object. Expressions are immutable and interned, so
+/// comparing two expressions is structural. Each keeps its workspace alive.
 #[pyclass(module = "verin", name = "Expression", subclass, frozen)]
 pub(crate) struct Expression {
     pub(crate) handle: Expr,
     pub(crate) workspace: Arc<Workspace>,
-    /// Python's hash, folded from the content hash on first use (0 until
-    /// then), so making an object costs no extra lookup and `hash` no
-    /// engine call.
+    /// Cached Python hash (zero means uncached). Only explicit native
+    /// numbers use the host's numeric hash instead of a structural hash.
     hash: AtomicU64,
 }
 
@@ -348,9 +347,9 @@ impl Expression {
         Ok(slf)
     }
 
-    /// `==` and `!=` are structural: handles are interned, so equal
-    /// structure is an equal handle (equations are `a.equal_to(b)`). `<`,
-    /// `<=`, `>`, and `>=` build conditions, as `less_than` and the rest do.
+    /// Between expressions `==` and `!=` are structural. Plain numbers
+    /// compare by exact value, or raise if that cannot be decided. Ordering
+    /// builds conditions, as `less_than` and the other relation methods do.
     fn __richcmp__(
         &self,
         py: Python<'_>,
@@ -359,10 +358,17 @@ impl Expression {
     ) -> PyResult<Py<PyAny>> {
         let relation = match op {
             CompareOp::Eq | CompareOp::Ne => {
-                let Ok(other) = other.cast::<Expression>() else {
+                let equal = if let Ok(other) = other.cast::<Expression>() {
+                    self.identity(py)? == other.get().identity(py)?
+                } else if let Some(host) = numeric_comparison::HostNumber::read(other)? {
+                    let e = self.observed(py)?;
+                    engine::run_attached(py, &self.workspace, move |ctx| {
+                        numeric_comparison::compare(ctx, e, host)
+                    })?
+                    .map_or_else(|| Err(errors::undecidable_comparison(py)?), Ok)?
+                } else {
                     return Ok(py.NotImplemented());
                 };
-                let equal = self.identity(py)? == other.get().identity(py)?;
                 return (equal == matches!(op, CompareOp::Eq)).into_py_any(py);
             }
             CompareOp::Lt => BuiltinFunction::Less,
@@ -373,20 +379,24 @@ impl Expression {
         self.ordering(py, other, relation)
     }
 
-    /// From the content hash: the same on every run for the same build.
-    fn __hash__(&self, py: Python<'_>) -> PyResult<u64> {
-        let e = self.identity(py)?;
+    /// Explicit numbers hash like Python numbers of the same exact value.
+    fn __hash__(&self, py: Python<'_>) -> PyResult<isize> {
+        let e = self.observed(py)?;
         let stored = self.hash.load(Ordering::Relaxed);
         if stored != 0 {
-            return Ok(stored);
+            return Ok(stored as isize);
         }
-        let hash = self
-            .workspace
-            .read()
-            .content_hash(e)
-            .map_err(|error| errors::to_python(py, error))?;
-        let hash = ((hash as u64) ^ ((hash >> 64) as u64)).max(1);
-        self.hash.store(hash, Ordering::Relaxed);
+        let (number, structural) = engine::run_attached(py, &self.workspace, move |ctx| {
+            let e = verin::binder::names(ctx, e)?.map_or(e, |(value, _)| value);
+            Ok((
+                numeric_comparison::Number::read(ctx, e)?,
+                ctx.content_hash(e),
+            ))
+        })?;
+        let numeric = number.map(|n| n.hash(py)).transpose()?.flatten();
+        let hash = numeric.unwrap_or(((structural as u64) ^ ((structural >> 64) as u64)) as isize);
+        let hash = if hash == -1 { -2 } else { hash };
+        self.hash.store(hash as u64, Ordering::Relaxed);
         Ok(hash)
     }
 

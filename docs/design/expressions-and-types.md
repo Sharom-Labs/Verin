@@ -89,8 +89,9 @@ result costs one node read (about 100 instructions on `x + y`).
 set membership, `&`, `|`, `~`, implies, the quantifiers "for all" and "there
 exists" (needed for `rule.as_equation()`), and the constants `Condition.true`
 and `Condition.false` (printed lowercase). Equations are written
-`lhs.equal_to(rhs)`; `==` stays Python's structural comparison. See
-[construction and conditions](construction-and-conditions.md).
+`lhs.equal_to(rhs)`. Between expressions, `==` is structural; when one
+operand is a plain Python number, see [comparing with Python numbers](numbers.md#comparing-with-python-numbers).
+See also [construction and conditions](construction-and-conditions.md).
 
 **Status (2026-12-18):** `Condition.always()` and `Condition.sometimes()`
 return Python booleans or `Unknown`, as does `Expression.allows(condition)`.
