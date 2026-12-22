@@ -4,6 +4,62 @@
 
 [All areas](index.md) · Implemented by `verin-calculus`.
 
+## `gradient`
+
+Returns the covector of Cartesian partial derivatives of a scalar field.
+
+- Python: `value.gradient(…)`
+- Rust: `ctx.gradient(…)`
+- C: `verin_gradient(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `expression` | `expression` | Required | The field to differentiate. |
+| `variables` | `optional[list[expression]]` | Absent | The ordered Cartesian variables; required when a coordinate system cannot be inferred. |
+
+## `divergence`
+
+Returns the sum of diagonal Cartesian partial derivatives of a vector field.
+
+- Python: `value.divergence(…)`
+- Rust: `ctx.divergence(…)`
+- C: `verin_divergence(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `expression` | `expression` | Required | The field to differentiate. |
+| `variables` | `optional[list[expression]]` | Absent | The ordered Cartesian variables; required when a coordinate system cannot be inferred. |
+
+## `curl`
+
+Returns the Cartesian curl: a scalar in 2D or a vector in 3D.
+
+- Python: `value.curl(…)`
+- Rust: `ctx.curl(…)`
+- C: `verin_curl(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `expression` | `expression` | Required | The field to differentiate. |
+| `variables` | `optional[list[expression]]` | Absent | The ordered Cartesian variables; required when a coordinate system cannot be inferred. |
+
+## `laplacian`
+
+Returns the Cartesian Laplacian of a scalar or vector field.
+
+- Python: `value.laplacian(…)`
+- Rust: `ctx.laplacian(…)`
+- C: `verin_laplacian(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `expression` | `expression` | Required | The field to differentiate. |
+| `variables` | `optional[list[expression]]` | Absent | The ordered Cartesian variables; required when a coordinate system cannot be inferred. |
+
 ## `sum`
 
 Sums this expression over a countable set or inclusive integer range.

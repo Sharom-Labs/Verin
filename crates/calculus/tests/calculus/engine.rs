@@ -31,6 +31,7 @@ const STATIC_AREAS: &[&[StaticNotations]] = &[
     verin_elementary_functions::STATIC_NOTATIONS,
     verin_sets::STATIC_HEAD_NOTATIONS,
     verin_linear_algebra::STATIC_NOTATIONS,
+    verin_calculus::STATIC_NOTATIONS,
 ];
 const STATIC_ROWS: usize = static_row_count(STATIC_AREAS);
 static STATIC_INDEX: StaticCatalogueIndex<STATIC_ROWS, { (4 * STATIC_ROWS).next_power_of_two() }> =

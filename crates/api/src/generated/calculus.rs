@@ -7,13 +7,17 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_list, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["sum", "product", "no_limit.left", "no_limit.right", "no_limit.bounds", "derivative", "jacobian", "series_expansion", "without_big_o", "big_o", "up_to", "general_term", "series_add", "series_multiply", "coefficient_of", "limit"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["gradient", "divergence", "curl", "laplacian", "sum", "product", "no_limit.left", "no_limit.right", "no_limit.bounds", "derivative", "jacobian", "series_expansion", "without_big_o", "big_o", "up_to", "general_term", "series_add", "series_multiply", "coefficient_of", "limit"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["derivative", "jacobian", "series_expansion", "limit"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
+    crate::OperationSignature { name: "gradient", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Expression))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "divergence", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Expression))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "curl", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Expression))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "laplacian", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Expression))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "sum", parameters: &[crate::ParameterType::Expression, crate::ParameterType::ExpressionOrTuple, crate::ParameterType::ExpressionOrTuple], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "product", parameters: &[crate::ParameterType::Expression, crate::ParameterType::ExpressionOrTuple, crate::ParameterType::ExpressionOrTuple], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "no_limit.left", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
@@ -31,6 +35,14 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "coefficient_of", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "limit", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["both", "left", "right"])], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
+
+static GRADIENT: OperationCache = OperationCache::new("gradient");
+
+static DIVERGENCE: OperationCache = OperationCache::new("divergence");
+
+static CURL: OperationCache = OperationCache::new("curl");
+
+static LAPLACIAN: OperationCache = OperationCache::new("laplacian");
 
 static SUM: OperationCache = OperationCache::new("sum");
 
@@ -63,6 +75,78 @@ static SERIES_MULTIPLY: OperationCache = OperationCache::new("series_multiply");
 static COEFFICIENT_OF: OperationCache = OperationCache::new("coefficient_of");
 
 static LIMIT: OperationCache = OperationCache::new("limit");
+
+/// Options for `gradient`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GradientOptions {
+    /// The ordered Cartesian variables; required when a coordinate system cannot be inferred.
+    pub variables: Option<Vec<Expr>>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for GradientOptions {
+    fn default() -> GradientOptions {
+        GradientOptions {
+            variables: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `divergence`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DivergenceOptions {
+    /// The ordered Cartesian variables; required when a coordinate system cannot be inferred.
+    pub variables: Option<Vec<Expr>>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for DivergenceOptions {
+    fn default() -> DivergenceOptions {
+        DivergenceOptions {
+            variables: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `curl`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CurlOptions {
+    /// The ordered Cartesian variables; required when a coordinate system cannot be inferred.
+    pub variables: Option<Vec<Expr>>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for CurlOptions {
+    fn default() -> CurlOptions {
+        CurlOptions {
+            variables: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `laplacian`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LaplacianOptions {
+    /// The ordered Cartesian variables; required when a coordinate system cannot be inferred.
+    pub variables: Option<Vec<Expr>>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for LaplacianOptions {
+    fn default() -> LaplacianOptions {
+        LaplacianOptions {
+            variables: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
 
 /// Options for `sum`.
 #[derive(Clone, Debug, PartialEq)]
@@ -382,6 +466,38 @@ impl Default for LimitOptions {
 
 /// Operations owned by `verin-calculus`, as methods on [`Ctx`].
 pub trait CalculusOperations {
+    /// Returns the covector of Cartesian partial derivatives of a scalar field.
+    ///
+    /// - `expression`: The field to differentiate.
+    ///
+    /// No claim: Combines scalar partial derivatives in the standard frame.
+    /// No certificate: There is no separate checker for the combined result.
+    fn gradient(&self, expression: Expr, options: GradientOptions) -> Result<Expr, Error>;
+
+    /// Returns the sum of diagonal Cartesian partial derivatives of a vector field.
+    ///
+    /// - `expression`: The field to differentiate.
+    ///
+    /// No claim: Combines scalar partial derivatives in the standard frame.
+    /// No certificate: There is no separate checker for the combined result.
+    fn divergence(&self, expression: Expr, options: DivergenceOptions) -> Result<Expr, Error>;
+
+    /// Returns the Cartesian curl: a scalar in 2D or a vector in 3D.
+    ///
+    /// - `expression`: The field to differentiate.
+    ///
+    /// No claim: Combines scalar partial derivatives in the standard frame.
+    /// No certificate: There is no separate checker for the combined result.
+    fn curl(&self, expression: Expr, options: CurlOptions) -> Result<Expr, Error>;
+
+    /// Returns the Cartesian Laplacian of a scalar or vector field.
+    ///
+    /// - `expression`: The field to differentiate.
+    ///
+    /// No claim: Combines scalar partial derivatives in the standard frame.
+    /// No certificate: There is no separate checker for the combined result.
+    fn laplacian(&self, expression: Expr, options: LaplacianOptions) -> Result<Expr, Error>;
+
     /// Sums this expression over a countable set or inclusive integer range.
     ///
     /// - `expression`: The summand or factor.
@@ -525,6 +641,42 @@ pub trait CalculusOperations {
 }
 
 macro_rules! methods { () => {
+    fn gradient(&self, expression: Expr, options: GradientOptions) -> Result<Expr, Error> {
+        let GradientOptions { variables, budget } = options;
+        let result = self.typed_call(&GRADIENT, &[
+            Value::Expr(expression),
+            match variables { Some(value) => Value::List(value.into_iter().map(|item| Value::Expr(item)).collect()), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("gradient", result)
+    }
+
+    fn divergence(&self, expression: Expr, options: DivergenceOptions) -> Result<Expr, Error> {
+        let DivergenceOptions { variables, budget } = options;
+        let result = self.typed_call(&DIVERGENCE, &[
+            Value::Expr(expression),
+            match variables { Some(value) => Value::List(value.into_iter().map(|item| Value::Expr(item)).collect()), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("divergence", result)
+    }
+
+    fn curl(&self, expression: Expr, options: CurlOptions) -> Result<Expr, Error> {
+        let CurlOptions { variables, budget } = options;
+        let result = self.typed_call(&CURL, &[
+            Value::Expr(expression),
+            match variables { Some(value) => Value::List(value.into_iter().map(|item| Value::Expr(item)).collect()), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("curl", result)
+    }
+
+    fn laplacian(&self, expression: Expr, options: LaplacianOptions) -> Result<Expr, Error> {
+        let LaplacianOptions { variables, budget } = options;
+        let result = self.typed_call(&LAPLACIAN, &[
+            Value::Expr(expression),
+            match variables { Some(value) => Value::List(value.into_iter().map(|item| Value::Expr(item)).collect()), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("laplacian", result)
+    }
+
     fn sum(&self, expression: Expr, variables: impl crate::ExpressionOrTuple, over: impl crate::ExpressionOrTuple, options: SumOptions) -> Result<Expr, Error> {
         let SumOptions { budget } = options;
         lazy_call(self, &SUM, &[

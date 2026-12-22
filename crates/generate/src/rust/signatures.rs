@@ -83,6 +83,7 @@ fn parameter_type(kind: Type) -> String {
         Type::Expression
         | Type::Matrix
         | Type::Vector
+        | Type::Covector
         | Type::Point
         | Type::Frame
         | Type::Solution
