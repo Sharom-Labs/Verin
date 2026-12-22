@@ -329,6 +329,8 @@ pub const KNOWN_THEOREMS: &[&str] = &[
     "Verin.Rules.logOne",
     "Verin.Rules.logPositive",
     "Verin.Rules.logReal",
+    "Verin.Rules.logarithmicIntegralTendstoZero",
+    "Verin.Rules.logarithmicIntegralZero",
     "Verin.Rules.magnitudeInfinity",
     "Verin.Rules.markerUnion",
     "Verin.Rules.memberFact",

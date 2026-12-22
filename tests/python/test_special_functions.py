@@ -112,3 +112,7 @@ def test_exponential_and_logarithmic_integral_complex_principal_branch(fun, re, 
     rect = fun(1 + I).numeric(bits=36).enclosure
     assert exact(re).element_of(rect.real).always()
     assert exact(im).element_of(rect.imaginary).always()
+
+
+def test_logarithmic_integral_has_a_continuous_real_endpoint_at_zero():
+    assert special.logarithmic_integral(0) == Expression.parse("0")

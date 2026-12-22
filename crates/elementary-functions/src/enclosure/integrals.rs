@@ -149,6 +149,9 @@ fn ei(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
 fn li(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
     check(&z.real)?;
     check(&z.imaginary)?;
+    if is_real(z) && is_zero(&z.real) {
+        return Ok(Complex::real(zero()));
+    }
     if is_real(z) && super::intervals::is_exactly(&z.real, 1) {
         return Err(undefined("the logarithmic integral is singular at one"));
     }

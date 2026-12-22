@@ -19,7 +19,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         (
             "logarithmic_integral",
             enclosure::logarithmic_integral,
-            None,
+            Some(|c| zero(c, "Verin.Rules.logarithmicIntegralZero")),
         ),
         (
             "sine_integral",
@@ -43,7 +43,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         for key in [box_key, point] {
             builder.function_property(id, key, PropertyValue::Native(implementation))?;
         }
-        if at_zero.is_some() {
+        if at_zero.is_some() && name != "logarithmic_integral" {
             // These are normalized entire primitives.
             builder.function_property(id, total, PropertyValue::Flag(true))?;
         }

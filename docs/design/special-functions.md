@@ -85,7 +85,7 @@ with order one is not `exponential_integral(z)`.
 | Function | Complex analytic domain | Real convention |
 |---|---|---|
 | `exponential_integral(z)` | Off $(-\infty,0]$, use $\gamma+\operatorname{Log}z+\sum_{k\ge1}z^k/(k\,k!)$, with the principal logarithm and Euler's constant $\gamma$. | At nonzero real $x$, use the principal value, replacing $\operatorname{Log}x$ in this formula by $\log|x|$. On the negative axis the real value is the mean of the two complex boundary values, which differ from it by $+i\pi$ above and $-i\pi$ below. |
-| `logarithmic_integral(z)` | Off $(-\infty,1]$, compose the complex exponential integral with the principal logarithm. | For $x>0$, $x\ne1$, use the real exponential integral of $\log x$. On $0<x<1$ the exact real input takes the principal value, not either complex boundary value. |
+| `logarithmic_integral(z)` | Off $(-\infty,1]$, compose the complex exponential integral with the principal logarithm. | For $x>0$, $x\ne1$, use the real exponential integral of $\log x$. On $0<x<1$ the exact real input takes the principal value, not either complex boundary value. The continuous real endpoint at zero is zero. |
 | `generalized_exponential_integral(z, order=n)` | Off $(-\infty,0]$, use $z^{n-1}\Gamma(1-n,z)$ with principal power and upper incomplete gamma. For $n=0,-1,-2,\ldots$ this continues across the cut at every $z\ne0$. | For real $n$, the real branch is defined for $x>0$ and also for $x<0$ at nonpositive integer orders. Do not assign real values on the cut at other orders. |
 
 `exponential_integral(0)` and `logarithmic_integral(1)` are logarithmic
@@ -103,6 +103,12 @@ the chain rule on the domain of the corresponding real or complex
 derivative. In particular, the real derivative on a principal-value
 segment does not certify a complex derivative there. Do not drop the
 order derivative when the order depends on the differentiation variable.
+
+The real value at zero follows from the negative Ei tail, not from a
+value of the logarithm at zero. For $0<x\le e^{-1}$ put $T=-\log x\ge1$.
+Then $|\operatorname{li}(x)|=\int_T^\infty e^{-t}/t\,dt\le e^{-T}/T\le x$,
+so the continuous real endpoint is zero. This extension supplies a value,
+not a complex derivative at zero.
 
 For the exponential integral, bound the tail of the entire series in
 its definition separately from the logarithm. For the logarithmic

@@ -5,6 +5,7 @@ public import Mathlib.Analysis.Complex.RemovableSingularity
 public import Mathlib.Analysis.SpecialFunctions.Complex.LogDeriv
 public import Mathlib.Analysis.SpecialFunctions.ExpDeriv
 public import Mathlib.NumberTheory.Harmonic.EulerMascheroni
+public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
 
 /-! The analytic branches and real principal values of Ei and li. The
 normalization is the primitive of the entire, removable slope of exp,
@@ -53,6 +54,35 @@ private theorem exponentialIntegralRealDeriv {x : ℝ} (hx : x ≠ 0) :
     (by simpa only [Complex.ofReal_re] using hd.real_of_complex)).congr_deriv ?_
   field_simp
   ring
+
+open Filter Set
+open scoped Topology
+
+private theorem logarithmicIntegralNearZero {x : ℝ} (hx : 0 < x)
+    (hle : x ≤ Real.exp (-1)) : ‖∫ t : ℝ in 0..x, (Real.log t)⁻¹‖ ≤ x := by
+  calc
+    _ ≤ 1 * |x - 0| := intervalIntegral.norm_integral_le_of_norm_le_const (fun t ht => by
+      rw [uIoc_of_le hx.le] at ht
+      have hlog : Real.log t ≤ -1 := (Real.log_le_iff_le_exp ht.1).2 (ht.2.trans hle)
+      rw [Real.norm_eq_abs, abs_inv, abs_of_nonpos (by linarith : Real.log t ≤ 0)]
+      exact (inv_le_one₀ (by linarith : 0 < -Real.log t)).2 (by linarith))
+    _ = x := by simp [abs_of_pos hx]
+
+/-- The positive real integral for li tends to zero at its continuous left endpoint. -/
+theorem logarithmicIntegralTendstoZero : Tendsto
+    (fun x : ℝ => ∫ t : ℝ in 0..x, (Real.log t)⁻¹) (𝓝[>] 0) (𝓝 0) := by
+  rw [Metric.tendsto_nhdsWithin_nhds]
+  intro ε he
+  refine ⟨min ε (Real.exp (-1)), lt_min he (Real.exp_pos _), ?_⟩
+  intro x hx hd
+  have hp : 0 < x := hx
+  rw [Real.dist_eq, sub_zero, abs_of_pos hp, lt_min_iff] at hd
+  rw [Real.dist_eq, sub_zero, ← Real.norm_eq_abs]
+  exact (logarithmicIntegralNearZero hp hd.2.le).trans_lt hd.1
+
+/-- The integral definition at its continuous real endpoint. -/
+theorem logarithmicIntegralZero : (∫ t : ℝ in 0..0, (Real.log t)⁻¹) = 0 := by
+  simp
 
 variable {f : ℂ → ℂ} {z df : ℂ} {g : ℝ → ℝ} {x dg : ℝ}
 
