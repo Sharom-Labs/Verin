@@ -16,6 +16,7 @@ pub(super) fn result_helpers(kind: Type, names: &mut BTreeSet<&'static str>) {
         | Type::Point
         | Type::Frame
         | Type::Coordinates
+        | Type::Curve
         | Type::Rotation
         | Type::RigidTransform
         | Type::AffineTransform
@@ -152,6 +153,7 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
         | Type::Point
         | Type::Frame
         | Type::Coordinates
+        | Type::Curve
         | Type::Rotation
         | Type::RigidTransform
         | Type::AffineTransform
@@ -251,6 +253,7 @@ pub(super) fn from_value(operation: &Operation, kind: Type, expression: &str) ->
         | Type::Point
         | Type::Frame
         | Type::Coordinates
+        | Type::Curve
         | Type::Rotation
         | Type::RigidTransform
         | Type::AffineTransform

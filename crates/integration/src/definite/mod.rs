@@ -384,3 +384,37 @@ pub fn numeric_path(ctx: &Ctx<'_>, e: Expr) -> Result<Option<NumericPath>, Error
         reversed,
     }))
 }
+
+/// A geometric pullback requires its original guards throughout the closed
+/// path. Use the existing continuity certificate to discharge those guards;
+/// the ordinary improper integrator must not fill holes in a geometric path.
+#[doc(hidden)]
+pub fn integrate_on_closed_path(
+    ctx: &Ctx<'_>,
+    integrand: Expr,
+    variable: Expr,
+    endpoints: [Expr; 2],
+    conditions: &[Expr],
+) -> Result<Expr, Error> {
+    if ctx.registry().function(crate::INTEGRAL).is_none() {
+        return Err(crate::internal("definite integration is not registered"));
+    }
+    let integrand = ctx.guarded(integrand, conditions)?;
+    let over = ctx.construct_builtin(B::Tuple, &endpoints)?;
+    let [a, b] = endpoints;
+    let (a, b) = if path::proved(ctx, B::Greater, a, b)? {
+        (b, a)
+    } else {
+        (a, b)
+    };
+    let path = path::Path { a, b, set: false };
+    if let NodeView::Guarded { conditions, .. } = ctx.view(integrand)? {
+        let zero = ctx.integer(verin_kernel::Integer::ZERO)?;
+        let condition = ctx.guarded(zero, conditions)?;
+        let lambda = binder::abstract_body(ctx, condition, &[variable])?;
+        if !continuity::continuous(ctx, continuity::body(ctx, lambda)?, path, false)? {
+            return named_node(ctx, integrand, variable, over);
+        }
+    }
+    integrate(ctx, integrand, variable, "auto", &Value::Expr(over))
+}

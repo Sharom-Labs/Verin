@@ -179,6 +179,10 @@ COORDINATES_METHODS = (
     *calculus.COORDINATES_METHODS,
 )
 
+CURVE_METHODS = (
+    *calculus.CURVE_METHODS,
+)
+
 ROTATION_METHODS = (
     *linear_algebra.ROTATION_METHODS,
 )

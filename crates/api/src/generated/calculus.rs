@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Truth, Value};
 use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_list, into_truth, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["hessian", "gradient", "divergence", "curl", "laplacian", "sum", "product", "no_limit.left", "no_limit.right", "no_limit.bounds", "derivative", "jacobian", "series_expansion", "without_big_o", "big_o", "up_to", "general_term", "series_add", "series_multiply", "coefficient_of", "limit", "vector.is_conservative", "vector.potential", "coordinate_jacobian", "coordinates.cartesian", "coordinates.polar", "coordinates.cylindrical", "coordinates.spherical", "coordinates_unpack", "coordinate_vector", "vector.in_coordinates"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["hessian", "gradient", "divergence", "curl", "laplacian", "sum", "product", "no_limit.left", "no_limit.right", "no_limit.bounds", "derivative", "jacobian", "series_expansion", "without_big_o", "big_o", "up_to", "general_term", "series_add", "series_multiply", "coefficient_of", "limit", "vector.is_conservative", "vector.potential", "coordinate_jacobian", "coordinates.cartesian", "coordinates.polar", "coordinates.cylindrical", "coordinates.spherical", "coordinates_unpack", "coordinate_vector", "vector.in_coordinates", "curve.parametric", "curve.reversed", "vector.line_integral"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["derivative", "jacobian", "series_expansion", "limit"];
@@ -45,6 +45,9 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "coordinates_unpack", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "coordinate_vector", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "vector.in_coordinates", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "curve.parametric", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::List(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "curve.reversed", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "vector.line_integral", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
 
 static HESSIAN: OperationCache = OperationCache::new("hessian");
@@ -108,6 +111,12 @@ static COORDINATES_UNPACK: OperationCache = OperationCache::new("coordinates_unp
 static COORDINATE_VECTOR: OperationCache = OperationCache::new("coordinate_vector");
 
 static VECTOR_IN_COORDINATES: OperationCache = OperationCache::new("vector.in_coordinates");
+
+static CURVE_PARAMETRIC: OperationCache = OperationCache::new("curve.parametric");
+
+static CURVE_REVERSED: OperationCache = OperationCache::new("curve.reversed");
+
+static VECTOR_LINE_INTEGRAL: OperationCache = OperationCache::new("vector.line_integral");
 
 /// Options for `hessian`.
 #[derive(Clone, Debug, PartialEq)]
@@ -680,6 +689,51 @@ impl Default for VectorInCoordinatesOptions {
     }
 }
 
+/// Options for `curve.parametric`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CurveParametricOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for CurveParametricOptions {
+    fn default() -> CurveParametricOptions {
+        CurveParametricOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `curve.reversed`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CurveReversedOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for CurveReversedOptions {
+    fn default() -> CurveReversedOptions {
+        CurveReversedOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `vector.line_integral`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VectorLineIntegralOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for VectorLineIntegralOptions {
+    fn default() -> VectorLineIntegralOptions {
+        VectorLineIntegralOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
 /// Operations owned by `verin-calculus`, as methods on [`Ctx`].
 pub trait CalculusOperations {
     /// Returns the Euclidean Hessian of a scalar field as a matrix in the orthonormal chart basis.
@@ -948,6 +1002,33 @@ pub trait CalculusOperations {
     /// No claim: The result is obtained by construction from the chart or the field's components.
     /// No certificate: The result is obtained by construction from the chart or the field's components.
     fn vector_in_coordinates(&self, vector: Expr, coordinates: Expr, options: VectorInCoordinatesOptions) -> Result<Expr, Error>;
+
+    /// Creates a parametric curve in the direction of increasing parameter.
+    ///
+    /// - `parameter`: The real curve parameter, bound only in the components.
+    /// - `components`: The Cartesian world-frame components of the curve.
+    /// - `over`: Two finite real endpoints ordered from start to finish.
+    ///
+    /// No claim: Constructs an oriented geometry value or delegates its pullback to definite integration.
+    /// No certificate: Constructs an oriented geometry value or delegates its pullback to definite integration.
+    fn curve_parametric(&self, parameter: Expr, components: &[Expr], over: &[Expr], options: CurveParametricOptions) -> Result<Expr, Error>;
+
+    /// Traverses the same curve in the opposite direction.
+    ///
+    /// - `curve`: An oriented curve.
+    ///
+    /// No claim: Constructs an oriented geometry value or delegates its pullback to definite integration.
+    /// No certificate: Constructs an oriented geometry value or delegates its pullback to definite integration.
+    fn curve_reversed(&self, curve: Expr, options: CurveReversedOptions) -> Result<Expr, Error>;
+
+    /// Integrates the tangential pullback of the vector field. An unproved path condition leaves the integral unevaluated.
+    ///
+    /// - `vector`: A constant vector or a Cartesian vector field.
+    /// - `along`: The oriented integration path.
+    ///
+    /// No claim: Constructs an oriented geometry value or delegates its pullback to definite integration.
+    /// No certificate: Constructs an oriented geometry value or delegates its pullback to definite integration.
+    fn vector_line_integral(&self, vector: Expr, along: Expr, options: VectorLineIntegralOptions) -> Result<Expr, Error>;
 }
 
 macro_rules! methods { () => {
@@ -1209,6 +1290,31 @@ macro_rules! methods { () => {
             Value::Expr(coordinates),
         ], budget, crate::CallResultKind::Expression)?;
         into_expression("vector.in_coordinates", result)
+    }
+
+    fn curve_parametric(&self, parameter: Expr, components: &[Expr], over: &[Expr], options: CurveParametricOptions) -> Result<Expr, Error> {
+        let CurveParametricOptions { budget } = options;
+        let result = self.typed_call(&CURVE_PARAMETRIC, &[
+            Value::Expr(parameter),
+            Value::List(components.iter().map(|item| Value::Expr(*item)).collect()),
+            Value::List(over.iter().map(|item| Value::Expr(*item)).collect()),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("curve.parametric", result)
+    }
+
+    fn curve_reversed(&self, curve: Expr, options: CurveReversedOptions) -> Result<Expr, Error> {
+        let CurveReversedOptions { budget } = options;
+        let result = self.typed_call(&CURVE_REVERSED, &[Value::Expr(curve)], budget, crate::CallResultKind::Expression)?;
+        into_expression("curve.reversed", result)
+    }
+
+    fn vector_line_integral(&self, vector: Expr, along: Expr, options: VectorLineIntegralOptions) -> Result<Expr, Error> {
+        let VectorLineIntegralOptions { budget } = options;
+        let result = self.typed_call(&VECTOR_LINE_INTEGRAL, &[
+            Value::Expr(vector),
+            Value::Expr(along),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("vector.line_integral", result)
     }
 } }
 
