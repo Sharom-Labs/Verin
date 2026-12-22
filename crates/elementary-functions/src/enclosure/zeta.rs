@@ -9,7 +9,7 @@ use super::{
     complex::{self, Complex},
     constants::pi_ball,
     euler_maclaurin::even_coefficients,
-    gamma::{add, binary, negate, power, quotient, real, scaled, widened},
+    gamma::{add, binary, negate, power, quotient, real, scaled, small_integer, widened},
     integrals::{integer, norm, product, undefined},
     intervals::{check, is_exactly, is_real, lower, magnitude, upper},
     unary,
@@ -193,21 +193,32 @@ fn enclose_order_partial(s: &Complex, a: &Complex, bits: u64, run: &Run) -> Resu
     if lower(&a.real)?.signum() <= 0 || sr < integer(-64) || bits > 512 {
         return Err(ArithmeticError::NotDetermined.into());
     }
-    let w = bits + 44;
+    let compact = norm(s)? <= integer(4) && norm(a)? <= integer(4);
+    let w = bits + if compact { 32 } else { 44 };
     let p = (bits.div_ceil(5) + 4) as i64 + (0..=64).find(|k| sr >= integer(-k)).unwrap() / 2;
-    let n = 2 * p + 8;
+    // On the compact chart fewer prefix terms still give a small
+    // remainder. The same outward bound certifies either choice.
+    let n = if compact { p + 4 } else { 2 * p + 8 };
     let terminal = add(a, &real(n), w)?;
     let minus_s = negate(s);
+    let integer_order = small_integer(s).is_some();
+    let powered = |base, log| {
+        if integer_order {
+            power(base, &minus_s, w, run)
+        } else {
+            super::hooks::exp(&product(&minus_s, log, w, run)?, w, run)
+        }
+    };
     let mut sum = real(0);
     for k in 0..n {
         run.check()?;
         let base = add(a, &real(k), w)?;
         let log = super::hooks::log(&base, w, run)?;
-        let term = super::hooks::exp(&product(&minus_s, &log, w, run)?, w, run)?;
+        let term = powered(&base, &log)?;
         sum = add(&sum, &negate(&product(&log, &term, w, run)?), w)?;
     }
     let terminal_log = super::hooks::log(&terminal, w, run)?;
-    let terminal_power = super::hooks::exp(&product(&minus_s, &terminal_log, w, run)?, w, run)?;
+    let terminal_power = powered(&terminal, &terminal_log)?;
     let reciprocal_pole = quotient(&real(1), &add(s, &real(-1), w)?, w, run)?;
     let integral = product(
         &product(&terminal, &terminal_power, w, run)?,
