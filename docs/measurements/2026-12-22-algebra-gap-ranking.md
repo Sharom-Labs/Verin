@@ -197,3 +197,72 @@ versus 3.807B instructions. One other pair was suspended. The matching
 panel does not supply a post-change slope. The widest univariate GCD
 remains the first target; the separate 15,200 repeat did not show a
 comparable stable gap.
+
+### After multi-block native convolution
+
+[Multi-block native convolution](2026-12-22-multi-block-native-gcd.md)
+removes the observed upper-size GCD deficit. Seven checked pairs at
+40,000 give a median paired wall ratio of 0.844, down from 1.21 in the
+previous split-spectrum panel. Three checked pairs at 48,000 extend
+the matching frontier and give 0.712. At 30,000, 32,700, 34,000,
+40,000 and 48,000 the fitted slopes are 0.13 versus 0.45 for wall and
+0.89 versus 1.09 for instructions. The wall fit is especially noisy:
+there are only three pairs at 48,000, and the wall median at 48,000 is
+below that at 40,000 even though both instruction counts rise. This
+fit describes the checked panel, not an asymptotic scaling law.
+
+| Size | Exact pairs | Verin / Mathematica (s) | Median paired wall ratio | Verin / Mathematica (M instructions) |
+|---:|---:|---:|---:|---:|
+| 15,200 | 4 | 0.350 / 0.352 | 1.041 | 878 / 1,302 |
+| 19,200 | 4 | 0.562 / 0.514 | 1.083 | 1,410 / 1,679 |
+| 30,000 | 5 | 0.751 / 0.889 | 0.841 | 1,908 / 2,785 |
+| 32,700 | 5 | 0.786 / 0.984 | 0.817 | 2,058 / 3,049 |
+| 34,000 | 5 | 0.898 / 1.019 | 0.881 | 2,343 / 3,179 |
+| 40,000 | 7 | 0.988 / 1.180 | 0.844 | 2,535 / 3,790 |
+| 48,000 | 3 | 0.776 / 1.092 | 0.712 | 2,938 / 4,648 |
+
+The highest observed ratio is now the interior GCD rung at 19,200.
+The partial-fraction wall-slope warning did not get stronger evidence:
+a retry gave 0.028 / 2.739 s at 972 and 0.036 / 4.231 s at 1,296,
+with one exact pair each, but all five middle-size reference timings
+were suspended. These points do not replace the existing fit.
+
+### After centered short division
+
+[Centered short division](2026-12-22-balanced-short-gcd-division.md)
+cut public instructions by 6% at 19,200 and 10% at 24,900, without
+materially changing the 9,600 and 15,200 controls. The median paired
+wall ratio at 19,200 fell from 1.083 to 0.958 in fresh, exact pairs.
+
+| Size | Exact pairs | Verin / Mathematica (s) | Median paired wall ratio | Verin / Mathematica (M instructions) |
+|---:|---:|---:|---:|---:|
+| 15,200 | 3 | 0.403 / 0.391 | 1.029 | 866 / 1,298 |
+| 19,200 | 3 | 0.547 / 0.573 | 0.958 | 1,323 / 1,681 |
+| 40,000 | 4 | 0.985 / 1.239 | 0.787 | 2,340 / 3,808 |
+| 48,000 | 5 | 1.117 / 1.549 | 0.754 | 2,655 / 4,646 |
+
+The latest four-rung fit uses the points in this table: wall slopes
+0.86 versus 1.16 and instruction slopes 0.92 versus 1.11. At 40,000,
+three separate candidate/reference pairs had pointed in both directions
+(paired median 1.17). Reference times were 0.642–0.806 s in those pairs,
+despite nearly unchanged reference counts (about 3.81B instructions).
+The table uses a tighter follow-up: the pre-division build and centered
+build bracketed the same Mathematica call, with the order alternated,
+all under the five-second cap. Four of eight triples checked every
+coefficient on all three sides. The within-triple median ratios to the
+reference were 0.846 before and 0.787 after; the centered/control wall
+ratio was 0.966. The large swing in wall time is not a corresponding
+change in instruction count. Suspended or startup-failed triples do
+not enter the fit.
+
+A further experiment sharing operand block spectra across wide matrix
+rows saved about 4% and 6% isolated polynomial instructions at 40,000
+and 48,000, respectively, with all exact coefficients matching. It was
+not needed to resolve the measured wall deficit, and this isolated
+result does not establish a public elapsed gain.
+
+The closest remaining measurement is 15,200: the latest paired ratio
+of 1.029 is not distinguishable from prior repeat variability. The
+[ranked summary](../design/mathematica-comparison.md#size-scaling-and-the-one-second-comparison)
+keeps the partial-fraction and multivariate-factor slope signals visible
+without treating extrapolations or censored reference calls as losses.
