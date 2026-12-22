@@ -7,7 +7,7 @@ pub(super) mod word;
 
 use verin_arithmetic::Integer;
 use verin_execution::Run;
-use verin_number_theory::{Modulus, remainder_u64};
+use verin_number_theory::Modulus;
 
 use crate::PolynomialError;
 
@@ -21,13 +21,16 @@ pub(super) fn accumulate(
     run: &Run,
 ) -> Result<(), PolynomialError> {
     let p = field.value();
+    // Residues of the growing lifts dominate for long lifts: reduce limbs
+    // by a precomputed reciprocal instead of 128-bit division.
+    let word = word::Field::new(p);
     let inverse = field
-        .inverse(remainder_u64(combined, p))
+        .inverse(word.residue(combined))
         .expect("distinct primes");
     for (r, &a) in lifted.iter_mut().zip(image) {
-        let delta = field.subtract(a, remainder_u64(r, p));
+        let delta = field.subtract(a, word.residue(r));
         if delta != 0 {
-            let digit = field.multiply(delta, inverse);
+            let digit = word.reduce(delta * inverse);
             *r = r.add(&combined.multiply(&Integer::from_u64(digit), run)?);
         }
     }

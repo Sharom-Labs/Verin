@@ -13,6 +13,7 @@ use crate::PolynomialError;
 
 use super::super::super::reduction::Element;
 use super::super::super::sparse::{divides, product_into, quotient_into};
+use super::super::super::lifting::word::Field;
 use super::super::{DEPTH_LIMIT, NORMAL_FORM_LIMIT};
 
 #[derive(Clone, Copy)]
@@ -102,6 +103,7 @@ impl Program {
         run: &Run,
     ) -> Result<Option<Vec<u64>>, PolynomialError> {
         let p = modulus.value();
+        let field = Field::new(p);
         let d = self.dimension;
         // Each rule made monic and negated: x^lead = Σ rules[i] x^tail_i.
         let rules: Vec<Vec<u64>> = source
@@ -136,7 +138,7 @@ impl Program {
             }
             let out = &mut values[index * d..(index + 1) * d];
             for (o, &a) in out.iter_mut().zip(&accumulator) {
-                *o = (a % u128::from(p)) as u64;
+                *o = field.reduce_wide(a);
             }
         }
         let column = |target: Target, out: &mut Vec<u64>| {
@@ -181,7 +183,7 @@ impl Program {
                 }
             }
             for (o, &a) in power.iter_mut().zip(&next) {
-                *o = (a % u128::from(p)) as u64;
+                *o = field.reduce_wide(a);
             }
         }
         let mut buffer = Vec::with_capacity(d);
@@ -215,6 +217,7 @@ fn solve(
     run: &Run,
 ) -> Result<bool, PolynomialError> {
     let p = modulus.value();
+    let field = Field::new(p);
     for k in 0..d {
         run.check()?;
         let Some(pivot) = (k..d).find(|&r| matrix[r * columns + k] != 0) else {
@@ -245,7 +248,7 @@ fn solve(
             }
             let factor = p - factor;
             for (out, &v) in other[k..].iter_mut().zip(row) {
-                *out = (*out + factor * v) % p;
+                *out = field.reduce(*out + factor * v);
             }
         }
     }

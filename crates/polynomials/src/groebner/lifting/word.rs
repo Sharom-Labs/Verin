@@ -23,6 +23,18 @@ impl Field {
         if r < p { r } else { r - p }
     }
 
+    /// `value mod p` for sums of products of residues. `reduce` needs
+    /// inputs below 2^63 for its single correction; fold the high word
+    /// first, then the low word in two 32-bit steps.
+    #[inline]
+    pub(in crate::groebner) fn reduce_wide(&self, value: u128) -> u64 {
+        debug_assert!(value >> 127 == 0);
+        let low = value as u64;
+        let mut r = self.reduce((value >> 64) as u64);
+        r = self.reduce((r << 32) | (low >> 32));
+        self.reduce((r << 32) | (low & u64::from(u32::MAX)))
+    }
+
     pub(in crate::groebner) fn residue(&self, value: &Integer) -> u64 {
         let m = self.modulus;
         if let Some(x) = value.to_i64() {
