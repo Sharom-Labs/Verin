@@ -1,0 +1,20 @@
+[
+  {"id":"addition-sine","source":"NIST DLMF §4.21(i), sine addition formula","expression":"sin(x)*cos(y)+cos(x)*sin(y)","families":["trigonometric"]},
+  {"id":"addition-cosine","source":"NIST DLMF §4.21(i), cosine addition formula","expression":"cos(x)*cos(y)-sin(x)*sin(y)","families":["trigonometric"]},
+  {"id":"product-to-sum","source":"NIST DLMF §4.21(ii), products of trigonometric functions","expression":"2*cos(x)*cos(y)","families":["trigonometric"]},
+  {"id":"cosine-double","source":"NIST DLMF §4.21(iii), double angles","expression":"2*cos(x)**2-1","families":["trigonometric"]},
+  {"id":"sine-cubic","source":"NIST DLMF §4.21(iii), triple angles","expression":"3*sin(x)-4*sin(x)**3","families":["trigonometric"]},
+  {"id":"cosh-addition","source":"NIST DLMF §4.35, hyperbolic addition formulas","expression":"cosh(x)*cosh(y)+sinh(x)*sinh(y)","families":["hyperbolic"]},
+  {"id":"sinh-addition","source":"NIST DLMF §4.35, hyperbolic addition formulas","expression":"sinh(x)*cosh(y)+cosh(x)*sinh(y)","families":["hyperbolic"]},
+  {"id":"cosh-square","source":"NIST DLMF §4.35, hyperbolic identities","expression":"cosh(x)**2-sinh(x)**2","families":["hyperbolic"]},
+  {"id":"sinh-definition","source":"NIST DLMF §4.28, definition of hyperbolic sine","expression":"(exp(x)-exp(-x))/2","families":["hyperbolic","log-exp"]},
+  {"id":"cosh-definition","source":"NIST DLMF §4.28, definition of hyperbolic cosine","expression":"(exp(x)+exp(-x))/2","families":["hyperbolic","log-exp"]},
+  {"id":"log-product","source":"NIST DLMF §4.8, logarithmic identities","expression":"log(x)+log(y)","domains":{"x":"PositiveReals","y":"PositiveReals"},"families":["log-exp"]},
+  {"id":"log-ratio","source":"NIST DLMF §4.8, logarithmic identities","expression":"log(x)-log(y)","domains":{"x":"PositiveReals","y":"PositiveReals"},"families":["log-exp"]},
+  {"id":"principal-root-square","source":"OpenStax Algebra and Trigonometry 2e §1.3, radicals and rational exponents","expression":"sqrt(x**2)","domains":{"x":"Reals"},"families":["radical"]},
+  {"id":"conjugate-norm","source":"NIST DLMF §1.9, complex modulus and conjugation","expression":"sqrt(z*conjugate(z))","domains":{"z":"Complexes"},"families":["complex","radical"]},
+  {"id":"complex-unit-circle","source":"NIST DLMF §4.14, Euler form of sine and cosine","expression":"cos(x)+I*sin(x)","domains":{"x":"Reals"},"families":["complex","trigonometric"]},
+  {"id":"absolute-by-cases","source":"OpenStax Algebra and Trigonometry 2e §3.6, absolute value functions","expression":"Piecewise((x,x>=0),otherwise=-x)","wolfram":"Piecewise[{{x,x>=0}},-x]","domains":{"x":"Reals"},"families":["piecewise"]},
+  {"id":"piecewise-zip-ordered","source":"tests/python/test_simplify.py::test_piecewise_zip_keeps_the_order_and_the_definedness (addition)","expression":"Piecewise((x,x>1),(2,1/x>0),otherwise=3)+Piecewise((3,x>1),(4,1/x>0),otherwise=2)","wolfram":"Piecewise[{{x,x>1},{2,1/x>0}},3]+Piecewise[{{3,x>1},{4,1/x>0}},2]","domains":{"x":"Reals"},"families":["piecewise"],"probes":[{"x":"0"},{"x":"1"},{"x":"2"}]},
+  {"id":"piecewise-zip-under-product","source":"tests/python/test_simplify.py::test_piecewise_search_can_zip_a_locally_tied_child","expression":"2*(Piecewise((x,x>1),otherwise=3)+Piecewise((3,x>1),otherwise=2))","wolfram":"2*(Piecewise[{{x,x>1}},3]+Piecewise[{{3,x>1}},2])","domains":{"x":"Reals"},"families":["piecewise"],"probes":[{"x":"1"},{"x":"2"}]}
+]
