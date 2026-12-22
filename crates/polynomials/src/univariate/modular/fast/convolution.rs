@@ -151,9 +151,23 @@ fn split_transform_product(
     }
     let split = CAPACITY + 1 - short.len();
     let (low, high) = long.split_at(split);
-    let mut product = convolve::<GCD_TRANSFORM_PRIME>(low, short, CAPACITY, run)?;
     let tail_len = len - split;
-    let tail = convolve::<GCD_TRANSFORM_PRIME>(high, short, tail_len.next_power_of_two(), run)?;
+    let short = native_forward(short, CAPACITY, run)?;
+    // In the bit-reversed spectrum the prefix contains exactly the
+    // frequencies for the shorter transform. The short operand fits
+    // both lengths, so its forward transform is shared by both blocks.
+    let block = |input, output: usize| {
+        let size = output.next_power_of_two();
+        let mut values = native_forward(input, size, run)?;
+        for (value, &s) in values.iter_mut().zip(&short) {
+            *value = native_mul(*value, s);
+        }
+        transform_reversed::<true>(&mut values, run)?;
+        let norm = pow::<GCD_TRANSFORM_PRIME>(size as u64, GCD_TRANSFORM_PRIME - 2);
+        Ok::<_, Interrupt>(native_normalize(&values[..output], norm as i32))
+    };
+    let mut product = block(low, CAPACITY)?;
+    let tail = block(high, tail_len)?;
     product.resize(len, 0);
     for (coefficient, term) in product[split..].iter_mut().zip(tail) {
         let sum = *coefficient + term;
