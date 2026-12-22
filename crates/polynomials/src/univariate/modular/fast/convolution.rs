@@ -66,6 +66,11 @@ pub(super) fn multiply(
     {
         return Ok(Some(product));
     }
+    if modulus == GCD_TRANSFORM_PRIME
+        && let Some(product) = multi_block_product(a, b, len, run)?
+    {
+        return Ok(Some(product));
+    }
     let m = u128::from(modulus - 1);
     let bound = (m * m).saturating_mul(a.len().min(b.len()) as u128);
     if bound >= u128::from(P * Q) {
@@ -174,6 +179,71 @@ fn split_transform_product(
         *coefficient = sum.min(sum.wrapping_sub(GCD_TRANSFORM_PRIME));
     }
     Ok(Some(product))
+}
+
+/// Exact overlap-add for products beyond the two-block native path.
+/// Each operand block is transformed once. Products at the same block
+/// offset are added in the spectrum before a single inverse.
+fn multi_block_product(
+    a: &[u64],
+    b: &[u64],
+    len: usize,
+    run: &Run,
+) -> Result<Option<Vec<u64>>, Interrupt> {
+    const SIZE: usize = 1 << 16;
+    const BLOCK: usize = SIZE / 2;
+    const MAX: usize = 4 * BLOCK;
+    let long = a.len().max(b.len());
+    let short = a.len().min(b.len());
+    // Prefer the existing paths for products within one operand width
+    // and avoid full-block padding for very short inputs.
+    if long <= SIZE || short < BLOCK / 4 || long > MAX {
+        return Ok(None);
+    }
+    let prepare = |coeffs: &[u64]| -> Result<Vec<_>, Interrupt> {
+        coeffs
+            .chunks(BLOCK)
+            .map(|c| Ok((c.len(), native_forward(c, SIZE, run)?)))
+            .collect()
+    };
+    let a = prepare(a)?;
+    let b = prepare(b)?;
+    let mut output = vec![0; len];
+    for k in 0..a.len() + b.len() - 1 {
+        let start = (k + 1).saturating_sub(b.len());
+        let end = (k + 1).min(a.len());
+        let pairs = a[start..end]
+            .iter()
+            .zip(b[k + 1 - end..k + 1 - start].iter().rev());
+        // A shorter convolution uses the prefix of each bit-reversed
+        // spectrum. Choose the smallest length valid for the diagonal.
+        let output_len = pairs
+            .clone()
+            .map(|((p, _), (q, _))| p + q - 1)
+            .max()
+            .expect("a block diagonal is nonempty");
+        let size = output_len.next_power_of_two();
+        let mut values = vec![0; size];
+        for ((_, x), (_, y)) in pairs {
+            for (out, (&x, &y)) in values.iter_mut().zip(x.iter().zip(y)) {
+                *out += native_mul(x, y);
+            }
+        }
+        // At most four balanced values were added per frequency.
+        if end - start > 1 {
+            for value in &mut values {
+                *value = fold_native(*value);
+            }
+        }
+        transform_reversed::<true>(&mut values, run)?;
+        let norm = center(pow::<GCD_TRANSFORM_PRIME>(size as u64, GCD_TRANSFORM_PRIME - 2) as i32);
+        for (out, value) in output[k * BLOCK..].iter_mut().zip(&values[..output_len]) {
+            let signed = native_mul(*value, norm);
+            let sum = *out + (signed + i32::from(signed < 0) * NATIVE) as u64;
+            *out = sum.min(sum.wrapping_sub(GCD_TRANSFORM_PRIME));
+        }
+    }
+    Ok(Some(output))
 }
 
 fn convolve<const M: u64>(
