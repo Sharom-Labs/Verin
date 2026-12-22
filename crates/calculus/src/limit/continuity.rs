@@ -159,10 +159,7 @@ impl Walk<'_, '_> {
                     Named::GammaFunction | Named::Polygamma | Named::LogGamma => {
                         self.complete_gamma(named, &arguments)
                     }
-                    Named::ZetaFunction if arguments.len() == 1 => {
-                        let offset = self.ctx.integer(Integer::from_i64(-1))?;
-                        self.nonzero(self.ctx.add(u, offset)?)
-                    }
+                    Named::ZetaFunction if arguments.len() == 1 => self.zeta_regular(u),
                     Named::GeneralizedExponentialIntegral
                     | Named::GammaLower
                     | Named::GammaUpper
@@ -201,6 +198,26 @@ impl Walk<'_, '_> {
             }
             _ => Ok(false),
         }
+    }
+
+    /// Riemann zeta is continuous away from one. A certified enclosure
+    /// can exclude the pole even at a non-rational point such as π.
+    fn zeta_regular(&mut self, order: Expr) -> Result<bool, Error> {
+        let offset = self.ctx.integer(Integer::from_i64(-1))?;
+        let from_pole = self.ctx.add(order, offset)?;
+        if let Ok(Some(value)) = super::outcome::attempt(self.at_point(from_pole))
+            && !matches!(
+                self.ctx.view(value)?,
+                NodeView::Integer(_) | NodeView::Rational(_)
+            )
+        {
+            match super::outcome::attempt(super::enclosure::enclosed_sign(self.ctx, value)) {
+                Ok(Some(Some(_))) => return Ok(true),
+                Err(super::outcome::Stop::Error(error)) => return Err(error),
+                _ => {}
+            }
+        }
+        self.nonzero(from_pole)
     }
 
     /// Gamma and its logarithmic derivatives are continuous off their
