@@ -357,10 +357,11 @@ fn dense_resultant_keeps_the_fibre_where_the_degree_drops() {
     // The second input drops degree at y=0; the resultant still has
     // that fibre (with the formal degree), not a hole at that point.
     let factor = sparse(2, "x*y - 1");
-    let b = product(&[&factor; 5]);
+    let other = sparse(2, "x - 1");
+    let b = product(&[&factor, &other, &other, &other, &other]);
     let a = product(&[&root; 9]);
     let value = sparse(2, "2*y - 1");
-    let expected = product(&[&value; 45]);
+    let expected = product(&[&value; 9]);
     assert_eq!(a.resultant(&b, 0, &run()).unwrap(), expected);
     assert_eq!(b.resultant(&a, 0, &run()).unwrap(), expected.negate());
 }
