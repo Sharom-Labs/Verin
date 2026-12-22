@@ -7,8 +7,8 @@
 //! when cancelling each entry. Nonsingularity does not exclude input poles.
 
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, RegistrationError, RegistryBuilder,
-    StaticNotation, StaticNotations, Truth, Value,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, StaticNotation, StaticNotations, Truth,
+    Value,
 };
 
 use super::{from_rational, matrix_argument, not_square, rational_matrix};

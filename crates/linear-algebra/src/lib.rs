@@ -54,6 +54,7 @@ pub const OPERATIONS: &[&str] = &[
     "matrix_add",
     "matrix_multiply",
     "trace",
+    "norm",
     "determinant",
     "inverse",
     "is_invertible",
@@ -124,6 +125,7 @@ pub const OPERATIONS: &[&str] = &[
 pub const STATIC_NOTATIONS: &[verin_kernel::StaticNotations] = &[
     geometry::NOTATIONS,
     operations::inverse::NOTATIONS,
+    operations::norm::NOTATIONS,
     operations::spectral::NOTATIONS,
     operations::parameter_cases::NOTATIONS,
     operations::decomposition::NOTATIONS,

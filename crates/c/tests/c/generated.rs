@@ -931,3 +931,30 @@ fn matrix_invertibility_exposes_all_three_truth_values() {
         assert_eq!(truth, expected);
     }
 }
+
+#[test]
+fn matrix_norm_uses_frobenius_by_default_and_accepts_an_induced_order() {
+    let session = Session::new();
+    let a = session.parse("matrix((3,), (-4,))");
+    let mut value = 0;
+    unsafe {
+        assert_eq!(
+            verin_norm(session.ctx, a, std::ptr::null(), &mut value),
+            OK,
+            "{}",
+            session.message()
+        );
+        assert_eq!(value, session.integer(5));
+        let mut options = MaybeUninit::<verin_norm_options>::uninit();
+        verin_norm_options_init(options.as_mut_ptr());
+        let mut options = options.assume_init();
+        options.p = session.integer(1);
+        assert_eq!(
+            verin_norm(session.ctx, a, &options, &mut value),
+            OK,
+            "{}",
+            session.message()
+        );
+        assert_eq!(value, session.integer(7));
+    }
+}
