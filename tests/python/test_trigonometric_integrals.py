@@ -22,3 +22,20 @@ def test_sine_integral_derivative_is_defined_at_the_removable_origin(fun):
     z = Symbol("z")
     assert fun(0) == Expression.parse("0")
     assert fun(3 * z).derivative(z).substitute({z: 0}) == Expression.parse("3")
+
+
+@pytest.mark.parametrize("fun, numerator", [
+    (special.cosine_integral, "cos"),
+    (special.hyperbolic_cosine_integral, "cosh"),
+])
+def test_cosine_integrals_distinguish_real_paths_from_complex_derivatives(fun, numerator):
+    from verin import NonpositiveReals, Reals
+
+    z = Symbol("z")
+    assert fun(z).derivative(z) == Expression.parse(f"{numerator}(z)/z").assume(
+        ~z.element_of(NonpositiveReals)
+    )
+    x = Symbol("x", domain=Reals)
+    derivative = fun(x).derivative(x)
+    assert derivative.allows(x.equal_to(-1)) is True
+    assert derivative.allows(x.equal_to(0)) is False
