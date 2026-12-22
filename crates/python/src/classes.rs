@@ -646,8 +646,16 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
             Some("row_reduction" | "row_reduction_cases") => Kind::RowReduction,
             Some("subspace" | "subspace_cases") => Kind::Subspace,
             Some("eigenspace") => Kind::Eigenspace,
-            Some("eigen_decomposition") => Kind::EigenDecomposition,
-            Some("jordan_decomposition") => Kind::JordanDecomposition,
+            Some(
+                "eigen_decomposition"
+                | "eigen_decomposition_cases"
+                | "eigen_decomposition_deferred",
+            ) => Kind::EigenDecomposition,
+            Some(
+                "jordan_decomposition"
+                | "jordan_decomposition_cases"
+                | "jordan_decomposition_deferred",
+            ) => Kind::JordanDecomposition,
             Some(
                 "lu_decomposition"
                 | "pluq_decomposition"
@@ -663,19 +671,47 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
             Some(
                 "rank_decomposition" | "rank_decomposition_cases" | "rank_decomposition_deferred",
             ) => Kind::RankDecomposition,
-            Some("qr_decomposition" | "qrp_decomposition" | "qr_decomposition_cases" | "qr_decomposition_deferred") => Kind::QRDecomposition,
+            Some(
+                "qr_decomposition"
+                | "qrp_decomposition"
+                | "qr_decomposition_cases"
+                | "qr_decomposition_deferred",
+            ) => Kind::QRDecomposition,
             Some(
                 "cholesky_decomposition"
                 | "p_cholesky_decomposition"
                 | "cholesky_decomposition_cases"
                 | "cholesky_decomposition_deferred",
             ) => Kind::CholeskyDecomposition,
-            Some("smith_decomposition") => Kind::SmithDecomposition,
-            Some("hermite_decomposition") => Kind::HermiteDecomposition,
-            Some("hessenberg_decomposition" | "hessenberg_decomposition_cases" | "hessenberg_decomposition_deferred") => Kind::HessenbergDecomposition,
-            Some("schur_decomposition") => Kind::SchurDecomposition,
-            Some("polar_decomposition" | "left_polar_decomposition") => Kind::PolarDecomposition,
-            Some("svd_decomposition") => Kind::SVDDecomposition,
+            Some(
+                "smith_decomposition"
+                | "smith_decomposition_cases"
+                | "smith_decomposition_deferred",
+            ) => Kind::SmithDecomposition,
+            Some(
+                "hermite_decomposition"
+                | "hermite_decomposition_cases"
+                | "hermite_decomposition_deferred",
+            ) => Kind::HermiteDecomposition,
+            Some(
+                "hessenberg_decomposition"
+                | "hessenberg_decomposition_cases"
+                | "hessenberg_decomposition_deferred",
+            ) => Kind::HessenbergDecomposition,
+            Some(
+                "schur_decomposition"
+                | "schur_decomposition_cases"
+                | "schur_decomposition_deferred",
+            ) => Kind::SchurDecomposition,
+            Some(
+                "polar_decomposition"
+                | "left_polar_decomposition"
+                | "polar_decomposition_cases"
+                | "polar_decomposition_deferred",
+            ) => Kind::PolarDecomposition,
+            Some(
+                "svd_decomposition" | "svd_decomposition_cases" | "svd_decomposition_deferred",
+            ) => Kind::SVDDecomposition,
             Some("truncated_series") => Kind::SeriesExpansion,
             Some("PolynomialRing") => Kind::PolynomialRing,
             Some("Indeterminate") => Kind::Indeterminate,

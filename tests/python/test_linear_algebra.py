@@ -140,6 +140,8 @@ def test_symbolic_orthogonal_decomposition_selects_restarts(kind):
 
 
 def test_symbolic_eigenspaces_observe_the_colliding_root_case():
+    from verin import NotDiagonalizableError
+
     x = Symbol("eigenspace_parameter_x")
     a = Matrix([[x, 1], [0, 0]])
     spaces = a.eigenvectors()
@@ -151,6 +153,48 @@ def test_symbolic_eigenspaces_observe_the_colliding_root_case():
     assert repeated.eigenvalue.equal_to(0).always() is True
     assert repeated.algebraic_multiplicity.equal_to(2).always() is True
     assert repeated.dimension.equal_to(1).always() is True
+
+    eigen = a.decomposition("eigen")
+    assert eigen.generic.condition.substitute({x: 0}).always() is False
+    with pytest.raises(NotDiagonalizableError):
+        eigen.when(x.equal_to(0))
+    jordan = a.decomposition("jordan")
+    assert len(jordan.cases) == 2
+    for value in (0, 2):
+        p, j = (f.substitute({x: value}) for f in jordan.when(x.equal_to(value)))
+        assert a.substitute({x: value}) * p == p * j
+        assert p.rank() == Integer(2)
+        assert j[0, 1] == Integer(int(value == 0))
+
+
+def test_symbolic_diagonal_singular_factors_keep_the_zero_case():
+    from verin import Reals
+
+    x = Symbol("singular_parameter_x", domain=Reals)
+    a = Matrix([[x, 0], [0, 1]])
+    svd = a.decomposition("svd")
+    polar = a.decomposition("polar")
+    assert len(svd.cases) == 3
+    assert len(polar.cases) == 2
+    for value in (0, -2):
+        condition = x.equal_to(value)
+        selected = {x: value}
+        u, s, v = (f.substitute(selected) for f in svd.when(condition))
+        assert u * s * v.transpose() == a.substitute(selected)
+        assert s[0, 0] == Integer(max(abs(value), 1))
+        u, p = (f.substitute(selected) for f in polar.when(condition))
+        assert u * p == a.substitute(selected)
+        assert u[0, 0] == Integer(0 if value == 0 else -1)
+
+
+def test_symbolic_integer_form_can_be_observed_at_an_exact_specialization():
+    x = Symbol("smith_parameter_x")
+    a = Matrix([[x, 0], [0, 6]])
+    d = a.decomposition("smith")
+    condition = x.equal_to(4)
+    u, s, v = (f.substitute({x: 4}) for f in d.when(condition))
+    assert u * a.substitute({x: 4}) * v == s
+    assert s == Matrix([[2, 0], [0, 12]])
 
 
 def test_symbolic_cholesky_only_answers_where_positive_definite():

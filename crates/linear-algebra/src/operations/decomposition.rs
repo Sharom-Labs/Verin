@@ -90,7 +90,26 @@ fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
                 "this decomposition does not use pivoting",
             ));
         }
-        return spectral::decompose(ctx, matrix, over, kind == "jordan");
+        let (dense, _) = matrix_argument(ctx, "decomposition", args, 0)?;
+        if !dense.is_square() {
+            return Err(not_square(kind, &dense));
+        }
+        let jordan = kind == "jordan";
+        if !dense.entries.iter().all(|&e| {
+            matches!(
+                ctx.view(e),
+                Ok(NodeView::Integer(_) | NodeView::Rational(_))
+            )
+        }) {
+            spectral::real_domain(ctx, over)?;
+            let deferred = if jordan {
+                "jordan_decomposition_deferred"
+            } else {
+                "eigen_decomposition_deferred"
+            };
+            return defer_cases(ctx, args, deferred);
+        }
+        return spectral::decompose(ctx, matrix, over, jordan);
     }
     if kind != "schur" && !matches!(over, Value::Nothing) {
         return Err(invalid("over", "this decomposition does not use over"));
@@ -113,11 +132,11 @@ fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         }
         let real = kind == "schur" && spectral::real_domain(ctx, over)?;
         let Some(a) = rational_matrix(ctx, &dense)? else {
-            return if kind == "hessenberg" {
-                defer_cases(ctx, args, "hessenberg_decomposition_deferred")
-            } else {
-                unevaluated(ctx, args)
-            };
+            let (_, _, deferred) = symbolic::KINDS
+                .iter()
+                .find(|row| row.0 == kind)
+                .ok_or_else(|| internal("missing symbolic decomposition kind"))?;
+            return defer_cases(ctx, args, deferred);
         };
         let result = match kind.as_str() {
             "hessenberg" => hessenberg(ctx, &a, &guards),
@@ -146,7 +165,7 @@ fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         if let Some((name, _, deferred)) = symbolic::KINDS.iter().find(|row| row.0 == kind.as_str())
         {
             let supported = match *name {
-                "rank" => pivoting.is_none(),
+                "rank" | "smith" | "hermite" => pivoting.is_none(),
                 "qr" => matches!(pivoting, None | Some("none" | "column")),
                 "lu" => matches!(pivoting, None | Some("none" | "partial" | "full" | "rook")),
                 _ => matches!(pivoting, None | Some("none" | "full")),

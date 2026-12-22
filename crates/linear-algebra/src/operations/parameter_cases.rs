@@ -17,12 +17,18 @@ const ROW: &str = "row_reduction";
 pub(crate) fn register(
     builder: &mut RegistryBuilder,
 ) -> Result<(), verin_kernel::RegistrationError> {
-    static ROWS: [N; 23] = [
+    static ROWS: [N; 37] = [
         N::head("cholesky_decomposition_cases", 1),
         N::head("cholesky_decomposition_deferred", 1),
+        N::head("eigen_decomposition_cases", 1),
+        N::head("eigen_decomposition_deferred", 1),
         N::head(EIGENSPACE_CASES, 1),
+        N::head("hermite_decomposition_cases", 1),
+        N::head("hermite_decomposition_deferred", 1),
         N::head("hessenberg_decomposition_cases", 1),
         N::head("hessenberg_decomposition_deferred", 1),
+        N::head("jordan_decomposition_cases", 1),
+        N::head("jordan_decomposition_deferred", 1),
         N::head("ldl_decomposition_cases", 1),
         N::head("ldl_decomposition_deferred", 1),
         N::head("lu_decomposition_cases", 1),
@@ -31,6 +37,8 @@ pub(crate) fn register(
         N::operation("matrix_condition", condition_operation, 1),
         N::operation("matrix_generic", generic_operation, 1),
         N::operation("matrix_when", when_operation, 1),
+        N::head("polar_decomposition_cases", 1),
+        N::head("polar_decomposition_deferred", 1),
         N::head("qr_decomposition_cases", 1),
         N::head("qr_decomposition_deferred", 1),
         N::head("rank_decomposition_cases", 1),
@@ -39,8 +47,14 @@ pub(crate) fn register(
         N::operation("row_reduction.matrix", reduced_matrix, 1),
         N::operation("row_reduction.pivot_columns", reduced_pivots, 1),
         N::head(ROW_CASES, 1),
+        N::head("schur_decomposition_cases", 1),
+        N::head("schur_decomposition_deferred", 1),
+        N::head("smith_decomposition_cases", 1),
+        N::head("smith_decomposition_deferred", 1),
         N::head(SUBSPACE, 2),
         N::head(CASES, 1),
+        N::head("svd_decomposition_cases", 1),
+        N::head("svd_decomposition_deferred", 1),
     ];
     builder.static_notations(StaticNotations::new(&ROWS))
 }
@@ -294,7 +308,7 @@ fn case_head(ctx: &Ctx<'_>, body: Expr) -> Result<Option<&'static str>, Error> {
         .find(|&head| descriptor.name == head))
 }
 
-fn cases(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<Expr>, Error> {
+pub(super) fn cases(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<Expr>, Error> {
     if ctx
         .pending_operation(e)?
         .is_some_and(|operation| ctx.registry().operation_name(operation) == "eigenvalues")

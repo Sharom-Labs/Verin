@@ -354,7 +354,11 @@ fn result_head(ctx: &Ctx<'_>, name: &str) -> Result<verin_kernel::FunctionId, Er
         .ok_or_else(|| internal("missing spectral result function"))
 }
 
-fn fields<'a>(ctx: &Ctx<'a>, object: Expr, head: &str) -> Result<(&'a [Expr], Vec<Expr>), Error> {
+pub(super) fn fields<'a>(
+    ctx: &Ctx<'a>,
+    object: Expr,
+    head: &str,
+) -> Result<(&'a [Expr], Vec<Expr>), Error> {
     let (object, guards) = split_guards(ctx, object)?;
     if let NodeView::Call {
         function,
@@ -465,7 +469,7 @@ fn receiver(args: &[Value]) -> Result<Expr, Error> {
     Err(invalid("receiver", "expected an expression receiver"))
 }
 
-fn tuple<'a>(ctx: &Ctx<'a>, e: Expr) -> Result<&'a [Expr], Error> {
+pub(super) fn tuple<'a>(ctx: &Ctx<'a>, e: Expr) -> Result<&'a [Expr], Error> {
     if let NodeView::Call {
         function,
         arguments,

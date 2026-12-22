@@ -20,11 +20,18 @@ pivot takes priority over a split in row reduction.
 Rank, LU, LDL, Cholesky, QR, and Hessenberg have symbolic elimination paths.
 Cholesky retains positive definiteness as a requirement, not an extra
 factorization. Symbolic orthogonal factorizations use the adjoint; their
-normalization leaves exact square roots outside the elimination. Some other
-kinds require an exact rational representation and cannot currently publish
-symbolic cases. Symbolic eigenspaces are available for triangular and
-quadratic-characteristic matrices: eigenvalue collisions and changes in the
-dimension of an eigenspace are tested separately.
+normalization leaves exact square roots outside the elimination. Symbolic
+Schur handles upper triangular input; symbolic SVD and polar handle
+rectangular diagonal input, including zero entries and changes in singular
+value order.
+
+Symbolic eigenspaces are available for triangular and quadratic-characteristic
+matrices: eigenvalue collisions and changes in eigenspace dimension are tested
+separately. Eigen decompositions use their basis where it spans the matrix;
+Jordan also constructs a chain for a defective two-by-two matrix. If no
+supported exact representation covers the requested cases, the factorization
+stays deferred instead of silently giving a generic one. Use `.when(condition)`
+to specialize it, for example to integer entries for Smith or Hermite forms.
 
 ## LU
 

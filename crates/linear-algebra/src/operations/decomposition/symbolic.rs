@@ -2,6 +2,8 @@
 //! records a comparison, then replays only the selected path. Domain
 //! requirements (for example a positive Cholesky pivot) are not alternatives.
 
+mod diagonal;
+mod eigen;
 mod orthogonal;
 
 use verin_kernel::{BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, Value};
@@ -24,9 +26,19 @@ pub(crate) const KINDS: &[(&str, &str, &str)] = &[
         "cholesky_decomposition_deferred",
     ),
     (
+        "eigen",
+        "eigen_decomposition_cases",
+        "eigen_decomposition_deferred",
+    ),
+    (
         "hessenberg",
         "hessenberg_decomposition_cases",
         "hessenberg_decomposition_deferred",
+    ),
+    (
+        "jordan",
+        "jordan_decomposition_cases",
+        "jordan_decomposition_deferred",
     ),
     (
         "ldl",
@@ -34,11 +46,36 @@ pub(crate) const KINDS: &[(&str, &str, &str)] = &[
         "ldl_decomposition_deferred",
     ),
     ("lu", "lu_decomposition_cases", "lu_decomposition_deferred"),
+    (
+        "polar",
+        "polar_decomposition_cases",
+        "polar_decomposition_deferred",
+    ),
     ("qr", "qr_decomposition_cases", "qr_decomposition_deferred"),
     (
         "rank",
         "rank_decomposition_cases",
         "rank_decomposition_deferred",
+    ),
+    (
+        "schur",
+        "schur_decomposition_cases",
+        "schur_decomposition_deferred",
+    ),
+    (
+        "svd",
+        "svd_decomposition_cases",
+        "svd_decomposition_deferred",
+    ),
+    (
+        "smith",
+        "smith_decomposition_cases",
+        "smith_decomposition_deferred",
+    ),
+    (
+        "hermite",
+        "hermite_decomposition_cases",
+        "hermite_decomposition_deferred",
     ),
 ];
 
@@ -456,7 +493,7 @@ pub(crate) fn cases(
     args: &[Value],
     take: usize,
 ) -> std::result::Result<Expr, Error> {
-    let [_, Value::Text(kind), _, pivoting, full, _] = args else {
+    let [_, Value::Text(kind), over, pivoting, full, side] = args else {
         return Err(invalid("kind", "expected a symbolic decomposition kind"));
     };
     if kind == "rank" {
@@ -474,6 +511,20 @@ pub(crate) fn cases(
         _ => "none",
     };
     let (dense, guards) = matrix_argument(ctx, "decomposition", args, 0)?;
+    if super::rational_matrix(ctx, &dense)?.is_some() {
+        if let Value::Expr(value) = super::decompose(ctx, args)?
+            && ctx.pending_operation(value)?.is_none()
+        {
+            return Ok(value);
+        }
+        return Err(Error::new(
+            ErrorKind::PrecisionNotReached,
+            "the specialized matrix has no supported exact decomposition",
+        ));
+    }
+    if matches!(kind.as_str(), "eigen" | "jordan") {
+        return eigen::cases(ctx, args, &dense, head, kind == "jordan", take);
+    }
     if matches!(kind.as_str(), "cholesky" | "ldl" | "hessenberg") && !dense.is_square() {
         return Err(not_square(kind, &dense));
     }
@@ -487,9 +538,31 @@ pub(crate) fn cases(
         let mut branch = Branch::new(ctx, guards)?;
         let result = match kind.as_str() {
             "lu" => lu(&mut branch, dense.clone(), style),
-            "qr" => orthogonal::qr(&mut branch, &dense, matches!(full, Value::Bool(true)), style == "column"),
+            "qr" => orthogonal::qr(
+                &mut branch,
+                &dense,
+                matches!(full, Value::Bool(true)),
+                style == "column",
+            ),
             "hessenberg" => orthogonal::hessenberg(&mut branch, &dense),
-            _ => ldl(&mut branch, dense.clone(), style == "full", kind == "cholesky"),
+            "polar" => diagonal::polar(
+                &mut branch,
+                &dense,
+                matches!(side, Value::Text(side) if side == "left"),
+            ),
+            "schur" => diagonal::schur(&mut branch, &dense, over),
+            "svd" => diagonal::svd(&mut branch, &dense, matches!(full, Value::Bool(true))),
+            "hermite" | "smith" => Err(Error::new(
+                ErrorKind::PrecisionNotReached,
+                "integer normal forms require exact integer entries; select a specialization first",
+            )
+            .into()),
+            _ => ldl(
+                &mut branch,
+                dense.clone(),
+                style == "full",
+                kind == "cholesky",
+            ),
         };
         match result {
             Ok(answer) => {

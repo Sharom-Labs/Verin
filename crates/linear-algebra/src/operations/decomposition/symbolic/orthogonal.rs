@@ -16,15 +16,14 @@ struct Basis {
 
 impl Basis {
     fn new(rows: usize) -> Self {
-        Self { columns: Vec::new(), norms: Vec::new(), rows }
+        Self {
+            columns: Vec::new(),
+            norms: Vec::new(),
+            rows,
+        }
     }
 
-    fn remove(
-        branch: &mut Branch<'_, '_>,
-        v: &mut [Expr],
-        u: &[Expr],
-        norm: Expr,
-    ) -> Result<Expr> {
+    fn remove(branch: &mut Branch<'_, '_>, v: &mut [Expr], u: &[Expr], norm: Expr) -> Result<Expr> {
         let dot = dot(branch, u, v)?;
         let projection = branch.ratio(dot, norm)?;
         for (v, &u) in v.iter_mut().zip(u) {
@@ -58,7 +57,11 @@ impl Basis {
 
     fn normalized(&self, branch: &Branch<'_, '_>) -> Result<(Dense, Vec<Expr>)> {
         let n = self.columns.len();
-        let scales = self.norms.iter().map(|&d| root(branch.ctx, d)).collect::<std::result::Result<Vec<_>, _>>()?;
+        let scales = self
+            .norms
+            .iter()
+            .map(|&d| root(branch.ctx, d))
+            .collect::<std::result::Result<Vec<_>, _>>()?;
         let mut q = filled(self.rows, n, branch.zero);
         for (j, u) in self.columns.iter().enumerate() {
             branch.check()?;
@@ -72,7 +75,11 @@ impl Basis {
 }
 
 fn filled(rows: usize, columns: usize, e: Expr) -> Dense {
-    Dense { rows, columns, entries: vec![e; rows * columns] }
+    Dense {
+        rows,
+        columns,
+        entries: vec![e; rows * columns],
+    }
 }
 
 fn dot(branch: &mut Branch<'_, '_>, a: &[Expr], b: &[Expr]) -> Result<Expr> {
@@ -85,13 +92,15 @@ fn dot(branch: &mut Branch<'_, '_>, a: &[Expr], b: &[Expr]) -> Result<Expr> {
 }
 
 /// Prefer an entry already proved nonzero to splitting on an earlier one.
-fn nonzero(branch: &Branch<'_, '_>, v: &[Expr]) -> Result<bool> {
+pub(super) fn nonzero(branch: &Branch<'_, '_>, v: &[Expr]) -> Result<bool> {
     let mut undecided = None;
     for &entry in v {
         match branch.nonzero(entry) {
             Ok(true) => return Ok(true),
-            Ok(false) => {},
-            Err(split @ Stop::Split(..)) => { undecided.get_or_insert(split); },
+            Ok(false) => {}
+            Err(split @ Stop::Split(..)) => {
+                undecided.get_or_insert(split);
+            }
             Err(other) => return Err(other),
         }
     }
@@ -101,7 +110,9 @@ fn nonzero(branch: &Branch<'_, '_>, v: &[Expr]) -> Result<bool> {
 pub(super) fn qr(branch: &mut Branch<'_, '_>, a: &Dense, full: bool, pivot: bool) -> Result<Expr> {
     let (m, n) = (a.rows, a.columns);
     let count = if full { m } else { m.min(n) };
-    let mut residual: Vec<Vec<_>> = (0..n).map(|j| (0..m).map(|i| a.entry(i, j)).collect()).collect();
+    let mut residual: Vec<Vec<_>> = (0..n)
+        .map(|j| (0..m).map(|i| a.entry(i, j)).collect())
+        .collect();
     let mut r = filled(count, n, branch.zero);
     let mut order: Vec<_> = (0..n).collect();
     let mut basis = Basis::new(m);
