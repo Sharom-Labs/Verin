@@ -64,5 +64,7 @@ def test_substituting_shape_resolves_the_argument_cut():
     shape = Symbol("gamma_shape")
     derivative = special.gamma_upper(x, s=shape).derivative(x)
     assert derivative.substitute({x: -1, shape: 2}) == Expression.parse("exp(1)")
-    fractional = derivative.substitute({shape: exact("0.5")})
-    assert fractional.allows(x.equal_to(-1)) is False
+    half = exact("0.5")
+    assert derivative.substitute({x: 1, shape: half}) == Expression.parse("-exp(-1)")
+    with pytest.raises(Undefined):
+        derivative.substitute({x: -1, shape: half})
