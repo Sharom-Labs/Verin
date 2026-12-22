@@ -139,6 +139,38 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Er
         return Err(crate::invalid("expression", "invalid solve options"));
     };
     let selection = selection(method, exclude)?;
+    if let [Value::Expr(unknown)] = vars.as_slice()
+        && matches!(ctx.view(*unknown)?, NodeView::Symbol(_))
+        && ctx
+            .facts(*unknown)?
+            .domain
+            .shape
+            .as_ref()
+            .is_some_and(|shape| shape.0.len() == 1)
+    {
+        for (name, option) in [
+            ("domain", domain),
+            ("given", given),
+            ("over", over),
+            ("modulus", modulus),
+            ("for_all", for_all),
+        ] {
+            if !matches!(option, Value::Nothing) {
+                return Err(crate::invalid(
+                    name,
+                    "this option is not supported for a vector unknown",
+                ));
+            }
+        }
+        let solver = Solver {
+            ctx,
+            selection,
+            ordinary: true,
+            definedness: RefCell::new(Vec::new()),
+            next_integer_parameter: Cell::new(2),
+        };
+        return crate::vector::solve(&solver, *expression, *unknown).map(Value::Expr);
+    }
     let mut input = equations::read(ctx, *expression)?;
     let unknowns = unknown_arguments(ctx, vars, &input.equations, for_all)?;
     let ordinary = matches!((modulus, for_all), (Value::Nothing, Value::Nothing));
