@@ -189,3 +189,43 @@ def test_polylog_regular_finite_limit_is_the_principal_value():
     x = Symbol("polylog_regular_limit_x")
     q = exact("-2.5")
     assert special.polylog(x, order=2).limit(x, to=q) == special.polylog(q, order=2)
+
+
+def test_hurwitz_origin_jet_at_half_shift_has_the_lerch_slope():
+    x = Symbol("hurwitz_lerch_slope_x")
+    germ = special.zeta_function(x, a=exact("0.5")).series_expansion(x, up_to=1)
+    # ζ(s, 1/2) = (2^s - 1)ζ(s), so ζ'(0, 1/2) = -log(2)/2.
+    slope = germ.coefficient_of(power=x)
+    enclosed = exact("-0.34657359027997265470861606072909").element_of(slope.numeric(bits=20).enclosure).always()
+    assert enclosed
+
+
+def test_hurwitz_laurent_constant_retains_the_shift():
+    x = Symbol("hurwitz_laurent_shift_x")
+    germ = special.zeta_function(x, a=2).series_expansion(x, at=1, up_to=0)
+    # ζ(s,2) = ζ(s) - 1, giving the Laurent constant γ - 1.
+    c = germ.coefficient_of(power=x**0)
+    enclosed = exact("-0.42278433509846713939348790991759").element_of(c.numeric(bits=20).enclosure).always()
+    assert enclosed
+
+
+@pytest.mark.parametrize("point,shift,real,imaginary", [
+    (exact("1.5"), exact("1.25"),
+     "-4.03030406990943222877334983242584597607584092766832314141791613", None),
+    (exact("-0.75") + I / 4, exact("0.875") + I / 8,
+     "-0.154147596788797525484664173380682943661531429030028008170480378",
+     "-0.152905530932603043177842554166853053059498044850330275613165315"),
+    (-2, None, "-0.0304484570583932707802515304711547766470004835449739362529718899", None),
+    (-80, None, "5003895808312092568731330230140524756596344722755294946.8576998213", None),
+    (exact("-65.5") + I / 4, None,
+     "1242281935958435383797227470631174559641.90866569099658708220901657667564",
+     "664969842080301771078732152611733653373.26743216283229694122310915310341"),
+], ids=["real-hurwitz", "complex-hurwitz", "riemann-trivial-zero", "reflected-zero", "reflected-complex"])
+def test_zeta_order_derivative_encloses_the_continued_value(point, shift, real, imaginary):
+    s = Symbol("zeta_partial_s")
+    zeta = special.zeta_function(s) if shift is None else special.zeta_function(s, a=shift)
+    value = zeta.derivative(s).substitute({s: point}).numeric(bits=18).enclosure
+    # mpmath 1.4.1 at 80 decimal digits, differentiating in order.
+    enclosed_real = exact(real).element_of(value if imaginary is None else value.real).always()
+    enclosed_imaginary = imaginary is None or exact(imaginary).element_of(value.imaginary).always()
+    assert enclosed_real and enclosed_imaginary

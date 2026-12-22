@@ -60,7 +60,7 @@ mod trigonometric;
 mod zeta;
 
 pub(crate) use polylog::polylog;
-pub(crate) use zeta::zeta_function;
+pub(crate) use zeta::{order_partial as zeta_order_partial, zeta_function};
 
 use std::sync::Mutex;
 

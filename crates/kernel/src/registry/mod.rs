@@ -333,6 +333,14 @@ impl Registry {
         self.certificate_kinds.items().get(id.0 as usize)
     }
 
+    /// Rank close spellings among an operation's exact text choices.
+    pub fn suggest_choices<'a>(
+        name: &str,
+        choices: impl IntoIterator<Item = &'a str>,
+    ) -> Vec<String> {
+        suggest::suggestions(name, choices.into_iter())
+    }
+
     /// Exact function names close to `name`, for "did you mean" messages.
     pub fn suggest_function(&self, name: &str) -> Vec<String> {
         suggest::suggestions(

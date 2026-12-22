@@ -11,7 +11,7 @@ from verin import _verin
 from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
-    from verin import Covector, Expression, LazyExpression, Matrix, NoLimit, SeriesExpansion
+    from verin import Coordinates, Covector, Expression, Frame, LazyExpression, Matrix, NoLimit, SeriesExpansion, Truth, Vector
 
 
 class CalculusMethods:
@@ -19,38 +19,47 @@ class CalculusMethods:
 
     __slots__ = ()
 
-    def gradient(self, variables: list[Expression] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Covector | Expression:
-        """Returns the covector of Cartesian partial derivatives of a scalar field.
+    def hessian(self, variables: Expression | list[Expression] | tuple[Expression, ...] = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix | Expression:
+        """Returns the Euclidean Hessian of a scalar field as a matrix in the orthonormal chart basis.
 
         Args:
-            variables: The ordered Cartesian variables; required when a coordinate system cannot be inferred.
+            variables: A coordinate system or ordered Cartesian variables; omitted when the system can be inferred.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("hessian", self, variables, budget=budget)
+
+    def gradient(self, variables: Expression | tuple[Expression | int, ...] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Covector | Expression:
+        """Returns the differential of a scalar field in the orthonormal chart basis.
+
+        Args:
+            variables: A coordinate system or ordered Cartesian variables; omitted when the system can be inferred.
             budget: Time and/or process memory caps for this call.
         """
         return _verin.call("gradient", self, variables, budget=budget)
 
-    def divergence(self, variables: list[Expression] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
-        """Returns the sum of diagonal Cartesian partial derivatives of a vector field.
+    def divergence(self, variables: Expression | tuple[Expression | int, ...] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the divergence of a vector field in an orthogonal chart.
 
         Args:
-            variables: The ordered Cartesian variables; required when a coordinate system cannot be inferred.
+            variables: A coordinate system or ordered Cartesian variables; omitted when the system can be inferred.
             budget: Time and/or process memory caps for this call.
         """
         return _verin.call("divergence", self, variables, budget=budget)
 
-    def curl(self, variables: list[Expression] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
-        """Returns the Cartesian curl: a scalar in 2D or a vector in 3D.
+    def curl(self, variables: Expression | tuple[Expression | int, ...] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the curl: a scalar in 2D or a vector in 3D.
 
         Args:
-            variables: The ordered Cartesian variables; required when a coordinate system cannot be inferred.
+            variables: A coordinate system or ordered Cartesian variables; omitted when the system can be inferred.
             budget: Time and/or process memory caps for this call.
         """
         return _verin.call("curl", self, variables, budget=budget)
 
-    def laplacian(self, variables: list[Expression] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
-        """Returns the Cartesian Laplacian of a scalar or vector field.
+    def laplacian(self, variables: Expression | tuple[Expression | int, ...] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the Euclidean Laplacian of a scalar or vector field.
 
         Args:
-            variables: The ordered Cartesian variables; required when a coordinate system cannot be inferred.
+            variables: A coordinate system or ordered Cartesian variables; omitted when the system can be inferred.
             budget: Time and/or process memory caps for this call.
         """
         return _verin.call("laplacian", self, variables, budget=budget)
@@ -274,4 +283,95 @@ class CalculusNoLimitMethods:
 
 NOLIMIT_METHODS = (CalculusNoLimitMethods,)
 
-__all__ = ["CalculusMethods", "CalculusSeriesExpansionMethods", "CalculusNoLimitMethods"]
+
+class CalculusVectorMethods:
+    """`Vector` methods owned by `verin-calculus`."""
+
+    __slots__ = ()
+
+    def is_conservative(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Truth | Expression:
+        """Decides conservativity when an exact potential or a nonconservative witness is found; otherwise returns Unknown.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("vector.is_conservative", self, budget=budget)
+
+    def potential(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns a verified polynomial potential and a fresh additive constant; raises if no potential is established.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("vector.potential", self, budget=budget)
+
+    def in_coordinates(self, coordinates: Coordinates, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Vector | Expression:
+        """Changes both variable names and the orthonormal basis of a vector field.
+
+        Args:
+            coordinates: A coordinate system.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("vector.in_coordinates", self, coordinates, budget=budget)
+
+
+VECTOR_METHODS = (CalculusVectorMethods,)
+
+
+class CalculusCoordinatesMethods:
+    """`Coordinates` methods owned by `verin-calculus`."""
+
+    __slots__ = ()
+
+    @staticmethod
+    def cartesian(*names: str, frame: Frame | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Coordinates | Expression:
+        """Returns the Cartesian chart of the given axes.
+
+        Args:
+            names: One name per Cartesian axis.
+            frame: The frame; defaults to Frame.world.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("coordinates.cartesian", list(names), frame, budget=budget)
+
+    @staticmethod
+    def polar(*, radius: str, azimuth: str, frame: Frame | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Coordinates | Expression:
+        """Returns a planar polar chart, regular away from the origin and angular seam.
+
+        Args:
+            radius: The name of the radial coordinate.
+            azimuth: The name of the angle from positive x toward positive y.
+            frame: The frame; defaults to Frame.world.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("coordinates.polar", radius, azimuth, frame, budget=budget)
+
+    @staticmethod
+    def cylindrical(*, radius: str, azimuth: str, frame: Frame | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Coordinates | Expression:
+        """Returns a cylindrical chart with axial coordinate z.
+
+        Args:
+            radius: The name of the radial coordinate.
+            azimuth: The name of the angle from positive x toward positive y.
+            frame: The frame; defaults to Frame.world.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("coordinates.cylindrical", radius, azimuth, frame, budget=budget)
+
+    @staticmethod
+    def spherical(*, radius: str, polar: str, azimuth: str, frame: Frame | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Coordinates | Expression:
+        """Returns a spherical chart, regular away from the origin, the poles and the angular seam.
+
+        Args:
+            radius: The name of the radial coordinate.
+            polar: The name of the polar angle measured from positive z.
+            azimuth: The name of the angle from positive x toward positive y.
+            frame: The frame; defaults to Frame.world.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("coordinates.spherical", radius, polar, azimuth, frame, budget=budget)
+
+
+COORDINATES_METHODS = (CalculusCoordinatesMethods,)
+
+__all__ = ["CalculusMethods", "CalculusSeriesExpansionMethods", "CalculusNoLimitMethods", "CalculusVectorMethods", "CalculusCoordinatesMethods"]
