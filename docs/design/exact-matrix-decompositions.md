@@ -121,7 +121,9 @@ complex Schur: `Q` is unitary and `T` upper triangular. With `over=Reals`,
 real eigenvalue blocks and two-by-two real blocks for conjugate pairs.
 The basis follows the exact generalized eigenvector flag, taking real and
 imaginary parts together in the real form. Positive lengths normalize its
-orthogonal residuals. Already upper triangular input has `Q = I`. No
+orthogonal residuals. Already upper triangular input has `Q = I`.
+For a symmetric matrix, distinct eigenspaces are orthogonal already;
+only each eigenspace needs orthonormalizing, and `T` is diagonal. No
 numerical Schur iteration or rounding is used.
 
 ## Singular value and polar decompositions
@@ -130,8 +132,11 @@ numerical Schur iteration or rounding is used.
 singular values on `S` in descending order and orthonormal columns of `U`
 and `V`. For m×n input and k=min(m,n), the reduced factors have shapes
 m×k, k×k, and n×k. With `full=True` they have shapes m×m, m×n, and n×n.
-The positive singular vectors start from eigenspaces of the smaller Gram
-matrix. Repeated eigenspaces are orthogonalized in the corresponding
+In general the positive singular vectors start from eigenspaces of the
+smaller Gram matrix. If an exact LDL decomposition proves that `A` is
+positive definite, its positive eigenvalues and orthonormal eigenvectors
+supply the singular values and both bases directly. Repeated eigenspaces
+are orthogonalized in the corresponding
 exact number field; zero singular spaces are completed from the kernels.
 The square roots are retained exactly, including roots of algebraic
 numbers. A result that cannot be represented exactly stays unevaluated.
@@ -141,7 +146,8 @@ or `A = P·U` (`side="left"`). `P` is the positive semidefinite square root
 of the corresponding Gram matrix. `U` is the canonical partial isometry,
 zero on the right kernel of `A`; in particular the zero matrix has `U = 0`.
 The same singular directions produce both sides, and no arbitrary basis of
-zero singular vectors enters either factor.
+zero singular vectors enters either factor. For certified positive definite
+input the result on either side is `U = I, P = A`.
 
 ## Maintainer decisions (2026-12-22; revisable)
 
