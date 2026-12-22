@@ -272,7 +272,7 @@ fn field_resultant(
     let p = field.value();
     let mut result = 1;
     if a.len() < b.len() {
-        if a.len() % 2 == 0 && b.len() % 2 == 0 {
+        if a.len().is_multiple_of(2) && b.len().is_multiple_of(2) {
             result = p - 1;
         }
         std::mem::swap(a, b);
@@ -322,7 +322,7 @@ fn field_resultant(
             field.power(lead, gap as u64)
         };
         result = mul(p, result, scale);
-        if m % 2 != 0 && n % 2 != 0 {
+        if !m.is_multiple_of(2) && !n.is_multiple_of(2) {
             result = field.negate(result);
         }
         std::mem::swap(a, b);
