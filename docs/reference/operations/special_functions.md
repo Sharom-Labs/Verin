@@ -42,3 +42,29 @@ The entire primitive of 2 exp(z²)/√π with value zero at zero.
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `z` | `expression` | Required | A real or complex scalar. |
+
+## `exponential_integral`
+
+The exponential integral Ei, with a real principal value on the negative axis.
+
+- Python: `special.exponential_integral(…)`
+- Rust: `ctx.exponential_integral(…)`
+- C: `verin_exponential_integral(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+
+## `logarithmic_integral`
+
+The logarithmic integral li, with a real principal value for positive real arguments other than one.
+
+- Python: `special.logarithmic_integral(…)`
+- Rust: `ctx.logarithmic_integral(…)`
+- C: `verin_logarithmic_integral(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |

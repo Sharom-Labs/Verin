@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Value};
 use crate::{CallBudget, OperationCache, TypedCall, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["error_function", "complementary_error_function", "imaginary_error_function"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "logarithmic_integral"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
@@ -17,6 +17,8 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "error_function", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "complementary_error_function", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "imaginary_error_function", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "exponential_integral", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "logarithmic_integral", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
 
 static ERROR_FUNCTION: OperationCache = OperationCache::new("error_function");
@@ -24,6 +26,10 @@ static ERROR_FUNCTION: OperationCache = OperationCache::new("error_function");
 static COMPLEMENTARY_ERROR_FUNCTION: OperationCache = OperationCache::new("complementary_error_function");
 
 static IMAGINARY_ERROR_FUNCTION: OperationCache = OperationCache::new("imaginary_error_function");
+
+static EXPONENTIAL_INTEGRAL: OperationCache = OperationCache::new("exponential_integral");
+
+static LOGARITHMIC_INTEGRAL: OperationCache = OperationCache::new("logarithmic_integral");
 
 /// Options for `error_function`.
 #[derive(Clone, Debug, PartialEq)]
@@ -70,13 +76,43 @@ impl Default for ImaginaryErrorFunctionOptions {
     }
 }
 
+/// Options for `exponential_integral`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ExponentialIntegralOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for ExponentialIntegralOptions {
+    fn default() -> ExponentialIntegralOptions {
+        ExponentialIntegralOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `logarithmic_integral`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LogarithmicIntegralOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for LogarithmicIntegralOptions {
+    fn default() -> LogarithmicIntegralOptions {
+        LogarithmicIntegralOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
 /// Operations owned by `verin-elementary-functions`, as methods on [`Ctx`].
 pub trait SpecialFunctionsOperations {
     /// The entire primitive of 2 exp(-z²)/√π with value zero at zero.
     ///
     /// - `z`: A real or complex scalar.
     ///
-    /// No claim: Constructs an entire function of its argument.
+    /// No claim: Builds the function call; construction itself asserts no value.
     /// No certificate: Construction is not a verification claim.
     fn error_function(&self, z: Expr, options: ErrorFunctionOptions) -> Result<Expr, Error>;
 
@@ -84,7 +120,7 @@ pub trait SpecialFunctionsOperations {
     ///
     /// - `z`: A real or complex scalar.
     ///
-    /// No claim: Constructs an entire function of its argument.
+    /// No claim: Builds the function call; construction itself asserts no value.
     /// No certificate: Construction is not a verification claim.
     fn complementary_error_function(&self, z: Expr, options: ComplementaryErrorFunctionOptions) -> Result<Expr, Error>;
 
@@ -92,9 +128,25 @@ pub trait SpecialFunctionsOperations {
     ///
     /// - `z`: A real or complex scalar.
     ///
-    /// No claim: Constructs an entire function of its argument.
+    /// No claim: Builds the function call; construction itself asserts no value.
     /// No certificate: Construction is not a verification claim.
     fn imaginary_error_function(&self, z: Expr, options: ImaginaryErrorFunctionOptions) -> Result<Expr, Error>;
+
+    /// The exponential integral Ei, with a real principal value on the negative axis.
+    ///
+    /// - `z`: A real or complex scalar.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn exponential_integral(&self, z: Expr, options: ExponentialIntegralOptions) -> Result<Expr, Error>;
+
+    /// The logarithmic integral li, with a real principal value for positive real arguments other than one.
+    ///
+    /// - `z`: A real or complex scalar.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn logarithmic_integral(&self, z: Expr, options: LogarithmicIntegralOptions) -> Result<Expr, Error>;
 }
 
 macro_rules! methods { () => {
@@ -114,6 +166,18 @@ macro_rules! methods { () => {
         let ImaginaryErrorFunctionOptions { budget } = options;
         let result = self.typed_call(&IMAGINARY_ERROR_FUNCTION, &[Value::Expr(z)], budget, crate::CallResultKind::Expression)?;
         into_expression("imaginary_error_function", result)
+    }
+
+    fn exponential_integral(&self, z: Expr, options: ExponentialIntegralOptions) -> Result<Expr, Error> {
+        let ExponentialIntegralOptions { budget } = options;
+        let result = self.typed_call(&EXPONENTIAL_INTEGRAL, &[Value::Expr(z)], budget, crate::CallResultKind::Expression)?;
+        into_expression("exponential_integral", result)
+    }
+
+    fn logarithmic_integral(&self, z: Expr, options: LogarithmicIntegralOptions) -> Result<Expr, Error> {
+        let LogarithmicIntegralOptions { budget } = options;
+        let result = self.typed_call(&LOGARITHMIC_INTEGRAL, &[Value::Expr(z)], budget, crate::CallResultKind::Expression)?;
+        into_expression("logarithmic_integral", result)
     }
 } }
 

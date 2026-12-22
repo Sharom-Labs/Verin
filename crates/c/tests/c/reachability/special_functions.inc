@@ -5,6 +5,10 @@ CHECK_C_SYMBOL(verin_complementary_error_function);
 CHECK_C_SYMBOL(verin_complementary_error_function_options_init);
 CHECK_C_SYMBOL(verin_imaginary_error_function);
 CHECK_C_SYMBOL(verin_imaginary_error_function_options_init);
+CHECK_C_SYMBOL(verin_exponential_integral);
+CHECK_C_SYMBOL(verin_exponential_integral_options_init);
+CHECK_C_SYMBOL(verin_logarithmic_integral);
+CHECK_C_SYMBOL(verin_logarithmic_integral_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_error_function(ctx, parse(ctx, "1/2"), NULL, &result), "verin_error_function");
@@ -16,4 +20,12 @@ CHECK_C_SYMBOL(verin_imaginary_error_function_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_imaginary_error_function(ctx, parse(ctx, "1/2"), NULL, &result), "verin_imaginary_error_function");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_exponential_integral(ctx, parse(ctx, "1/2"), NULL, &result), "verin_exponential_integral");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_logarithmic_integral(ctx, parse(ctx, "1/2"), NULL, &result), "verin_logarithmic_integral");
 }

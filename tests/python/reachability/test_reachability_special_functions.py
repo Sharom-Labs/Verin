@@ -8,6 +8,8 @@ import verin as v
     ("verin.special", "error_function", "call"),
     ("verin.special", "complementary_error_function", "call"),
     ("verin.special", "imaginary_error_function", "call"),
+    ("verin.special", "exponential_integral", "call"),
+    ("verin.special", "logarithmic_integral", "call"),
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
@@ -23,3 +25,11 @@ def test_call_complementary_error_function():
 
 def test_call_imaginary_error_function():
     v.special.imaginary_error_function(v.Expression.parse("1/2"))
+
+
+def test_call_exponential_integral():
+    v.special.exponential_integral(v.Expression.parse("1/2"))
+
+
+def test_call_logarithmic_integral():
+    v.special.logarithmic_integral(v.Expression.parse("1/2"))

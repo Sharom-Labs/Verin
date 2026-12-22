@@ -45,4 +45,24 @@ def imaginary_error_function(z: _ExactOperand, *, budget: timedelta | dict[str, 
     """
     return _verin.call("imaginary_error_function", z, budget=budget)
 
-__all__ = ["error_function", "complementary_error_function", "imaginary_error_function"]
+
+def exponential_integral(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The exponential integral Ei, with a real principal value on the negative axis.
+
+    Args:
+        z: A real or complex scalar.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("exponential_integral", z, budget=budget)
+
+
+def logarithmic_integral(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The logarithmic integral li, with a real principal value for positive real arguments other than one.
+
+    Args:
+        z: A real or complex scalar.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("logarithmic_integral", z, budget=budget)
+
+__all__ = ["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "logarithmic_integral"]

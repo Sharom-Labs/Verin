@@ -12,3 +12,9 @@ def complementary_error_function(z: _ExactOperand, *, budget: timedelta | dict[s
 
 
 def imaginary_error_function(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+
+
+def exponential_integral(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+
+
+def logarithmic_integral(z: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...

@@ -36,3 +36,27 @@ fn imaginary_error_function_reaches_the_public_rust_api() {
         Ok(())
     });
 }
+
+#[test]
+#[rustfmt::skip]
+fn exponential_integral_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.exponential_integral(
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn logarithmic_integral_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.logarithmic_integral(
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}

@@ -14,7 +14,7 @@ extern "C" {
  * error_function: The entire primitive of 2 exp(-z²)/√π with value zero at zero.
  *   z (expression): A real or complex scalar.
  * Result (expression): an expression.
- * No claim: Constructs an entire function of its argument.
+ * No claim: Builds the function call; construction itself asserts no value.
  * No certificate: Construction is not a verification claim.
  */
 typedef struct verin_error_function_options {
@@ -28,7 +28,7 @@ verin_status verin_error_function(verin_context* ctx, verin_expression z, const 
  * complementary_error_function: One minus the error function, with no branch cut.
  *   z (expression): A real or complex scalar.
  * Result (expression): an expression.
- * No claim: Constructs an entire function of its argument.
+ * No claim: Builds the function call; construction itself asserts no value.
  * No certificate: Construction is not a verification claim.
  */
 typedef struct verin_complementary_error_function_options {
@@ -42,7 +42,7 @@ verin_status verin_complementary_error_function(verin_context* ctx, verin_expres
  * imaginary_error_function: The entire primitive of 2 exp(z²)/√π with value zero at zero.
  *   z (expression): A real or complex scalar.
  * Result (expression): an expression.
- * No claim: Constructs an entire function of its argument.
+ * No claim: Builds the function call; construction itself asserts no value.
  * No certificate: Construction is not a verification claim.
  */
 typedef struct verin_imaginary_error_function_options {
@@ -51,6 +51,34 @@ typedef struct verin_imaginary_error_function_options {
 } verin_imaginary_error_function_options;
 void verin_imaginary_error_function_options_init(verin_imaginary_error_function_options* options);
 verin_status verin_imaginary_error_function(verin_context* ctx, verin_expression z, const verin_imaginary_error_function_options* options, verin_expression* result);
+
+/*
+ * exponential_integral: The exponential integral Ei, with a real principal value on the negative axis.
+ *   z (expression): A real or complex scalar.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_exponential_integral_options {
+    size_t size; /* sizeof(verin_exponential_integral_options), set by verin_exponential_integral_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_exponential_integral_options;
+void verin_exponential_integral_options_init(verin_exponential_integral_options* options);
+verin_status verin_exponential_integral(verin_context* ctx, verin_expression z, const verin_exponential_integral_options* options, verin_expression* result);
+
+/*
+ * logarithmic_integral: The logarithmic integral li, with a real principal value for positive real arguments other than one.
+ *   z (expression): A real or complex scalar.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_logarithmic_integral_options {
+    size_t size; /* sizeof(verin_logarithmic_integral_options), set by verin_logarithmic_integral_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_logarithmic_integral_options;
+void verin_logarithmic_integral_options_init(verin_logarithmic_integral_options* options);
+verin_status verin_logarithmic_integral(verin_context* ctx, verin_expression z, const verin_logarithmic_integral_options* options, verin_expression* result);
 
 #ifdef __cplusplus
 }

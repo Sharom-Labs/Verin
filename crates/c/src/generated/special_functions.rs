@@ -38,6 +38,20 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         ],
         result: c"expression",
     },
+    OperationInfo {
+        name: c"exponential_integral",
+        parameters: &[
+            ParameterInfo { name: c"z", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"logarithmic_integral",
+        parameters: &[
+            ParameterInfo { name: c"z", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
 ];
 
 /// Options for `error_function`. Start from `verin_error_function_options_init`.
@@ -225,6 +239,132 @@ pub unsafe extern "C" fn verin_imaginary_error_function(
             let z = Expr::from_bits(z);
             let options = imaginary_error_function_options(ctx, options)?;
             ctx.imaginary_error_function(z, options)
+        })
+    }
+}
+
+/// Options for `exponential_integral`. Start from `verin_exponential_integral_options_init`.
+#[repr(C)]
+pub struct verin_exponential_integral_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_exponential_integral_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_exponential_integral_options_init(options: *mut verin_exponential_integral_options) {
+    let defaults = verin_exponential_integral_options {
+        size: size_of::<verin_exponential_integral_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_exponential_integral_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_exponential_integral_options` of at least its `size` bytes.
+unsafe fn exponential_integral_options(ctx: &Ctx<'_>, options: *const verin_exponential_integral_options) -> Result<ExponentialIntegralOptions, Error> {
+    let mut chosen = ExponentialIntegralOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_exponential_integral_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The exponential integral Ei, with a real principal value on the negative axis.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_exponential_integral(
+    ctx: *const Context,
+    z: u64,
+    options: *const verin_exponential_integral_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let z = Expr::from_bits(z);
+            let options = exponential_integral_options(ctx, options)?;
+            ctx.exponential_integral(z, options)
+        })
+    }
+}
+
+/// Options for `logarithmic_integral`. Start from `verin_logarithmic_integral_options_init`.
+#[repr(C)]
+pub struct verin_logarithmic_integral_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_logarithmic_integral_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_logarithmic_integral_options_init(options: *mut verin_logarithmic_integral_options) {
+    let defaults = verin_logarithmic_integral_options {
+        size: size_of::<verin_logarithmic_integral_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_logarithmic_integral_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_logarithmic_integral_options` of at least its `size` bytes.
+unsafe fn logarithmic_integral_options(ctx: &Ctx<'_>, options: *const verin_logarithmic_integral_options) -> Result<LogarithmicIntegralOptions, Error> {
+    let mut chosen = LogarithmicIntegralOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_logarithmic_integral_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The logarithmic integral li, with a real principal value for positive real arguments other than one.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_logarithmic_integral(
+    ctx: *const Context,
+    z: u64,
+    options: *const verin_logarithmic_integral_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let z = Expr::from_bits(z);
+            let options = logarithmic_integral_options(ctx, options)?;
+            ctx.logarithmic_integral(z, options)
         })
     }
 }
