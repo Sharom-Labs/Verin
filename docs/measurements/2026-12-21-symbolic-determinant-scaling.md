@@ -77,3 +77,9 @@ and 17.81 over 7–10. The factorial term count itself fits slopes 16.99 and
 18.39 over those respective windows. Avoiding the sort makes the expansion
 cheaper, but cannot remove that output-size cost. A structural (unexpanded)
 result would be a different contract, not an optimization of the same output.
+
+In a separate allocation-instrumented run, n=10 returned all 3,628,800
+terms and incurred 3,629,427 allocations and 1.20 GB of peak live heap.
+This is a diagnostic run, not a timing comparison. At n=8 and n=9 the
+expanded output also matched an independent rational determinant after
+exact substitution.
