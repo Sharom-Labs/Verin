@@ -13,6 +13,7 @@ HERE = Path(__file__).resolve().parent
 COMMON = (
     "loop", "workspace", "integer", "symbol", "construct", "add", "mul", "expand",
     "expand_observed", "subs", "numeric", "print", "expand_varying",
+    "expand_varying_construct", "expand_varying_publish",
 )
 PYTHON_ONLY = ("generic_print", "lookup", "no_entry")
 
@@ -41,7 +42,7 @@ def main():
             samples = {label: [] for label, _ in builds}
             # Varying inputs need a fresh workspace every round. The warm
             # probes take their own medians with one workspace per process.
-            for round_index in range(5 if op == "expand_varying" else 3):
+            for round_index in range(5 if op.startswith("expand_varying") else 3):
                 for label, path in builds[::(-1 if (index + round_index) % 2 else 1)]:
                     env = dict(os.environ, PYTHONPATH=str(path), DYLD_LIBRARY_PATH=str(path), VERIN_CACHE="off")
                     values = subprocess.check_output(command, env=env, text=True).splitlines()

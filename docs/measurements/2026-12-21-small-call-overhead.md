@@ -320,3 +320,48 @@ Peak RSS was unchanged. In a separate control with 21 interleaved
 rounds, median C context creation and teardown retired 2,323.3
 instructions at the repair baseline, 2,323.1 at `200683e3`, and 2,322.4
 with the native descriptors.
+
+## Deferred expansion: locating the remaining Python cost
+
+The generated C `verin_expand` **also** defers by default. Both surfaces
+publish and observe the same expansion; the C loop interns `k` once and
+Python's two additions each accept the host integer. To separate stages,
+`expand_varying_construct` stops at the product and `expand_varying_publish`
+stops at the pending result. Each prefix uses a fresh workspace and the
+last polynomial is checked outside the counter. Differences of prefix
+medians estimate stage costs; they are not individual function timings,
+since each prefix has its own allocation and retention pattern.
+
+These are instructions per varying iteration, from nine interleaved
+release runs per build on macOS ARM with CPython 3.15.3 and the disk cache
+and optional GMP backend off. The baseline is `b4fff6c9` plus the probes;
+the C library is unchanged by the Python change.
+
+| Timed endpoint | C | Python baseline | Python after |
+| --- | ---: | ---: | ---: |
+| Construct the product | 14,637 | 16,774 | 16,790 |
+| Publish the pending expansion | 19,176 | 24,445 | 24,033 |
+| Observe the expansion | 44,367 | 51,372 | 51,053 |
+
+The baseline Python gap is roughly 2.1k instructions in construction,
+3.1k more in publication, and 1.7k more in observation. In the warm binding
+probe, fetching the bound method alone cost roughly 1.6k instructions. A
+separate GIL handoff control cost about 470 more instructions than the
+same ctypes call with the GIL held; this is not an exact per-call PyO3
+attribution. The native unary descriptor now caches the declared pending
+class with the operation ID. When the result's origin matches that ID,
+wrapping needs neither a second node-kind read nor a name-to-signature
+lookup. Shape still takes precedence, and budget adapters, eager results,
+and stopped computations take the usual classification path. Evaluation
+and publication still release the GIL.
+
+Warm publication fell from 5,991 to 5,582 instructions (6.8%), and warm
+publication plus observation from 18,474 to 18,047 (2.3%). The varying loop
+fell from 51,372 to 51,053 (0.6%), with all nine paired deltas below zero.
+That is 0.90× the stored Mathematica result but still 1.15× current C.
+Construction and the warm add and multiply controls moved by less than 1%.
+In 61 fresh-process pairs, import changed from 177.6M to 178.1M
+instructions and peak RSS from 32.6 MB to 32.4 MB. The first workspace
+phase rose 6.7k instructions while the first scoped symbol phase fell
+10.8k; measured together, the workspace-through-symbol median fell from
+704,805 to 700,752 instructions.

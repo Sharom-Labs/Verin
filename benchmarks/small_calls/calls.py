@@ -39,13 +39,28 @@ def main():
         "lookup": ("hash(x)", hash(x)),
         "no_entry": ("x == y", False),
     }
-    if args.operation == "expand_varying":
-        # A fresh workspace/process per run: a warm repeat would be memoized.
+    if args.operation in {"expand_varying", "expand_varying_construct", "expand_varying_publish"}:
+        # Each prefix gets a fresh workspace/process; only the final result
+        # is checked, and observing it outside the measurement warms nothing.
         count = 10_000
-        before = instructions()
-        for k in range(1, count + 1):
-            last = ((x + k) * (y + k)).expand().evaluate()
-        after = instructions()
+        if args.operation == "expand_varying_construct":
+            before = instructions()
+            for k in range(1, count + 1):
+                last = (x + k) * (y + k)
+            after = instructions()
+            last = last.expand().evaluate()
+        elif args.operation == "expand_varying_publish":
+            before = instructions()
+            for k in range(1, count + 1):
+                last = ((x + k) * (y + k)).expand()
+            after = instructions()
+            assert last.is_deferred
+            last = last.evaluate()
+        else:
+            before = instructions()
+            for k in range(1, count + 1):
+                last = ((x + k) * (y + k)).expand().evaluate()
+            after = instructions()
         assert last == x*y + count*x + count*y + count*count
         print((after - before) / count)
         return

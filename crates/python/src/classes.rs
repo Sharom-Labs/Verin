@@ -274,6 +274,26 @@ impl Described {
         })
     }
 
+    /// Reuse the declaration when the returned pending value is for this
+    /// operation. Eager, stopped, and budgeted results still classify normally.
+    pub(crate) fn of_publication(
+        ctx: &Ctx<'_>,
+        handle: Expr,
+        operation: verin::OperationId,
+        declaration: verin::PendingClass,
+    ) -> Result<Self, Error> {
+        let kind = if ctx.pending_operation(handle)? == Some(operation) {
+            if ctx.facts(handle)?.domain.shape.is_some() {
+                Kind::LazyMatrix
+            } else {
+                pending_class(declaration)
+            }
+        } else {
+            kind_of(ctx, handle)?
+        };
+        Ok(Self { handle, kind })
+    }
+
     /// The diagnostic expression of an interrupted predicate is not truthy.
     pub(crate) fn undecided(handle: Expr) -> Self {
         Self {
@@ -500,18 +520,19 @@ fn pending_kind(ctx: &Ctx<'_>, e: Expr) -> Result<Kind, Error> {
     if operation.map(name) == Some(verin::BUDGETED_PENDING_OPERATION) {
         operation = ctx.pending_operation(verin::pending_budget_source(ctx, e)?)?;
     }
-    Ok(
-        match operation
-            .map(name)
-            .and_then(verin::operation_signature)
-            .map(|s| s.pending_class)
-        {
-            Some(verin::PendingClass::Matrix) => Kind::LazyMatrix,
-            Some(verin::PendingClass::Solution) => Kind::LazySolution,
-            Some(verin::PendingClass::SeriesExpansion) => Kind::LazySeriesExpansion,
-            _ => Kind::LazyExpression,
-        },
-    )
+    Ok(operation
+        .map(name)
+        .and_then(verin::operation_signature)
+        .map_or(Kind::LazyExpression, |s| pending_class(s.pending_class)))
+}
+
+fn pending_class(class: verin::PendingClass) -> Kind {
+    match class {
+        verin::PendingClass::Matrix => Kind::LazyMatrix,
+        verin::PendingClass::Solution => Kind::LazySolution,
+        verin::PendingClass::SeriesExpansion => Kind::LazySeriesExpansion,
+        verin::PendingClass::Expression => Kind::LazyExpression,
+    }
 }
 
 /// A declared function (a symbol in a `Functions` set) is a `Function`.
