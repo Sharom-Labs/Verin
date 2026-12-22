@@ -28,12 +28,17 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
         };
     }
     macro_rules! erf {
-        ($enclosure:ident, $complement:expr, $theorem:literal) => {{
+        ($enclosure:ident, $complement:expr, $theorem:literal, $reflection:literal $(, $other:literal, $rotation:literal)?) => {{
             let construct: ConstructRule = |c| {
                 let result = error_functions::zero_rule(c, $complement)?;
                 if matches!(result, RuleOutcome::Replace(_)) {
                     c.cite($theorem);
+                    return Ok(result);
                 }
+                let result = error_functions::reflection(c, $complement, $reflection)?;
+                $(if matches!(result, RuleOutcome::Keep) {
+                    return error_functions::imaginary_argument(c, $other, $rotation);
+                })?
                 Ok(result)
             };
             NotationMetadata {
@@ -95,13 +100,24 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
         "complementary_error_function" => erf!(
             complementary_error_function,
             true,
-            "Verin.Rules.complementaryErrorFunctionZero"
+            "Verin.Rules.complementaryErrorFunctionZero",
+            "Verin.Rules.complementaryErrorFunctionReflection"
         ),
-        "error_function" => erf!(error_function, false, "Verin.Rules.errorFunctionZero"),
+        "error_function" => erf!(
+            error_function,
+            false,
+            "Verin.Rules.errorFunctionZero",
+            "Verin.Rules.errorFunctionOdd",
+            "imaginary_error_function",
+            "Verin.Rules.errorFunctionImaginaryArgument"
+        ),
         "imaginary_error_function" => erf!(
             imaginary_error_function,
             false,
-            "Verin.Rules.imaginaryErrorFunctionZero"
+            "Verin.Rules.imaginaryErrorFunctionZero",
+            "Verin.Rules.imaginaryErrorFunctionOdd",
+            "error_function",
+            "Verin.Rules.imaginaryErrorFunctionImaginaryArgument"
         ),
         "cosine_integral" => unary!(cosine_integral, None),
         "exponential_integral" => unary!(exponential_integral, None),

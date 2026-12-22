@@ -8,10 +8,11 @@ use verin_kernel::{Ctx, Error, Value};
 
 use super::{
     balls::{self, one, widen, zero},
-    complex::Complex,
+    complex::{self, Complex},
     constants::pi_ball,
     exponential::exponential,
-    unary,
+    gamma::{add, negate, quotient, real},
+    intervals, unary,
 };
 
 pub(crate) fn error_function(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
@@ -159,6 +160,90 @@ fn short_axis_series(
     )?))
 }
 
+/// A uniform horizontal-ray expansion, including nearly imaginary z.
+/// After extracting exp(-z²)/(z sqrt(pi)), integrate exp(-2zt) against
+/// the even derivatives of exp(-t²) at zero. Cauchy's estimate on the
+/// unit circle about t gives |f^(N)(t)| <= N! exp(3-t²/2). For Re(z)>=-1,
+/// exp(-2Re(z)t)|f^(N)(t)| is at most N! exp(7-t²/4), whose integral
+/// is less than 4096 N!. For Re(z)>=0, the sharper constant 64 suffices.
+fn complex_tail(
+    z: &Complex,
+    bits: u64,
+    run: &Run,
+    complement: bool,
+) -> Result<Option<Complex>, Error> {
+    let reflect = z.real.midpoint().is_negative();
+    let reflected;
+    let u = if reflect {
+        reflected = negate(z);
+        &reflected
+    } else {
+        z
+    };
+    let left = intervals::lower(&u.real)?;
+    if left < Dyadic::ONE.negate() {
+        return Ok(None);
+    }
+    let lower_abs = |b: &Ball| b.midpoint().abs().subtract(b.radius());
+    let size = lower_abs(&u.real)?.max(lower_abs(&u.imaginary)?);
+    if size < Dyadic::power_of_two(5) {
+        return Ok(None);
+    }
+    let w = bits + 36;
+    let floor = Ball::from_dyadic(size.multiply_by_power_of_two(1)?);
+    let floor_sq = floor.multiply(&floor, w, run)?;
+    let bound_factor = if left.signum() < 0 { 4096 } else { 64 };
+    let mut bound = integer(2 * bound_factor).divide(&floor, w, run)?;
+    let square = product(u, u, w, run)?;
+    let twice_square = add(&square, &square, w)?;
+    let mut term = real(1);
+    let mut sum = term.clone();
+    let tolerance = Dyadic::power_of_two(-(bits as i64) - 14);
+    for j in 0..128 {
+        run.check()?;
+        let error = upper(&bound)?;
+        if error <= tolerance {
+            let real_axis = u.imaginary.is_exact() && u.imaginary.midpoint().is_zero();
+            let root_pi = Complex::real(pi_ball(w, run)?.square_root(w, run)?);
+            let prefactor = quotient(
+                &complex::exp(&negate(&square), w, run)?,
+                &product(u, &root_pi, w, run)?,
+                w,
+                run,
+            )?;
+            let bounded = super::gamma::widened(sum, &error, real_axis)?;
+            let tail = product(&prefactor, &bounded, w, run)?;
+            let mut result = match (complement, reflect) {
+                (true, false) => tail,
+                (true, true) => add(&real(2), &negate(&tail), w)?,
+                (false, false) => add(&real(1), &negate(&tail), w)?,
+                (false, true) => add(&tail, &real(-1), w)?,
+            };
+            if u.real.is_exact() && u.real.midpoint().is_zero() {
+                // Odd real coefficients make erf(i y) purely imaginary.
+                result.real = if complement { one() } else { zero() };
+            }
+            return Ok(Some(result));
+        }
+        let order = 2 * j + 2;
+        let next = bound
+            .multiply(&integer((order + 1) * (order + 2)), w, run)?
+            .divide(&floor_sq, w, run)?;
+        if upper(&next)? >= error {
+            return Ok(None);
+        }
+        bound = next;
+        term = quotient(
+            &product(&term, &real(-2 * j - 1), w, run)?,
+            &twice_square,
+            w,
+            run,
+        )?;
+        sum = add(&sum, &term, w)?;
+    }
+    Ok(None)
+}
+
 pub(super) fn series(
     z: &Complex,
     bits: u64,
@@ -182,6 +267,21 @@ pub(super) fn series(
             };
             return Ok(Complex::real(result));
         }
+    }
+    let tail = if positive {
+        let iz = Complex {
+            real: z.imaginary.negate(),
+            imaginary: z.real.clone(),
+        };
+        complex_tail(&iz, bits, run, false)?.map(|value| Complex {
+            real: value.imaginary,
+            imaginary: value.real.negate(),
+        })
+    } else {
+        complex_tail(z, bits, run, complement)?
+    };
+    if let Some(value) = tail {
+        return Ok(value);
     }
     let axis = if z.imaginary.midpoint().is_zero() && z.imaginary.radius().is_zero() {
         short_axis_series(&z.real, bits, run, positive)?.map(Complex::real)
