@@ -2,7 +2,7 @@
 
 import pytest
 
-from verin import Frame, InvalidArgument, Matrix, Point, RigidTransform, Rotation, Vector
+from verin import Frame, Integer, InvalidArgument, Matrix, Point, RigidTransform, Rotation, Vector
 
 
 @pytest.mark.parametrize("xyz", [(1, 0, -2), (0, 3, 1), (-4, 2, 5)])
@@ -29,11 +29,13 @@ def test_child_pose_maps_points_and_vectors_differently(xyz):
     v = Vector(*xyz, frame=child)
     assert p == Point(3 - x, 4 - y, 5 + z)
     assert v == Vector(-x, -y, z)
-    assert p.coordinates(child) == list(xyz)
-    assert v.components(child) == list(xyz)
+    expected = [Integer(component) for component in xyz]
+    assert p.coordinates(child) == expected
+    assert v.components(child) == expected
     assert child.pose_in(parent)(Point(*xyz)) == Point(-y, x, z)
     assert child.origin == Point(3, 4, 5)
     assert child.x_axis == Vector(-1, 0, 0)
+    assert child.axis(1) == Vector(0, -1, 0)
     assert child.ancestors() == [parent, Frame.world]
     assert Frame.world.parent is None
 
@@ -43,3 +45,8 @@ def test_rotation_rejects_reflection_and_zero_quaternion():
         Rotation.matrix(Matrix([[1, 0], [0, -1]]))
     with pytest.raises(InvalidArgument, match="nonzero quaternion"):
         Rotation.quaternion(w=0, x=0, y=0, z=0)
+
+
+def test_rigid_identity_preserves_points():
+    point = Point(2, -1, 3)
+    assert RigidTransform.identity(3) * point == point

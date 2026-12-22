@@ -5,8 +5,8 @@ use std::borrow::Cow;
 
 use verin_kernel::{
     BuiltinFunction as F, Construction, Ctx, Error, ErrorKind, Expr, FactBits, Facts, FunctionId,
-    Integer, NodeView, NotationMetadata, PropertyValue,
-    RuleOutcome, Shape, StaticNotation as N, StaticNotations, Truth, Value,
+    Integer, NodeView, NotationMetadata, PropertyValue, RuleOutcome, Shape, StaticNotation as N,
+    StaticNotations, Truth, Value,
 };
 
 use crate::matrix::split_guards;
@@ -65,8 +65,7 @@ static ROWS: [N; 27] = [
     N::operation(
         "vector.dimension",
         |ctx, args| {
-            let (value, guards) =
-                split_guards(ctx, ctx.force(expression("dimension", args, 0)?)?)?;
+            let (value, guards) = split_guards(ctx, ctx.force(expression("dimension", args, 0)?)?)?;
             Ok(Value::Expr(
                 ctx.guarded(dimension(ctx, value, VECTOR)?, &guards)?,
             ))
