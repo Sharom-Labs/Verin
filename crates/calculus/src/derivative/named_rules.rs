@@ -47,6 +47,18 @@ impl Differentiator<'_, '_> {
         let minus_one = ctx.integer(Integer::from_i64(-1))?;
         // The factors of `f′(u)`.
         let outer = match function {
+            Named::EllipticFirst | Named::EllipticSecond | Named::EllipticThird => {
+                return self.elliptic(function, arguments);
+            }
+            Named::GammaFunction | Named::LogGamma | Named::Polygamma => {
+                return self.complete_gamma(function, arguments);
+            }
+            Named::Hypergeometric | Named::AppellF1 => {
+                return self.hypergeometric(function, arguments);
+            }
+            Named::Polylog | Named::ZetaFunction => {
+                return self.zeta_or_polylog(function, arguments);
+            }
             Named::GeneralizedExponentialIntegral | Named::GammaLower | Named::GammaUpper => {
                 return self.parameterized_integral(e, function, u, arguments[1]);
             }
@@ -164,6 +176,16 @@ impl Differentiator<'_, '_> {
             | Named::SineIntegral
             | Named::CosineIntegral
             | Named::HyperbolicSineIntegral
+            | Named::EllipticFirst
+            | Named::EllipticSecond
+            | Named::EllipticThird
+            | Named::GammaFunction
+            | Named::LogGamma
+            | Named::Polygamma
+            | Named::Hypergeometric
+            | Named::AppellF1
+            | Named::Polylog
+            | Named::ZetaFunction
             | Named::HyperbolicCosineIntegral => {
                 unreachable!()
             }

@@ -75,7 +75,9 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
         }
         if parameter.default.is_some() {
             seen_option = true;
-        } else if seen_option {
+        } else if seen_option && !parameter.keyword_only {
+            // Python allows a required keyword after an optional parameter.
+            // It does not allow a later required positional parameter.
             report(format!(
                 "required parameter `{}` comes after an option",
                 parameter.name
@@ -132,12 +134,20 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
         CallStyle::MathFunction => {
             if operation.parameters.is_empty()
                 || !operation.parameters.iter().all(|parameter| {
-                    parameter.kind == Type::Expression && parameter.default.is_none()
+                    matches!(
+                        (parameter.kind, parameter.default),
+                        (Type::Expression, None)
+                            | (Type::List(Type::Expression), None)
+                            | (
+                                Type::Optional(Type::Expression),
+                                Some(DefaultValue::Nothing)
+                            )
+                    )
                 })
                 || operation.result != Type::Expression
             {
                 report(
-                    "a mathematical function takes required expressions and returns an expression"
+                    "a mathematical function takes scalar expressions or lists of them and returns an expression"
                         .to_owned(),
                 );
             }

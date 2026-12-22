@@ -178,4 +178,100 @@ def gamma_upper(x: _ExactOperand, *, s: _ExactOperand, budget: timedelta | dict[
     """
     return _verin.call("gamma_upper", x, s, budget=budget)
 
-__all__ = ["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper"]
+
+def elliptic_integral_first_kind(phi: _ExactOperand | None = None, *, parameter: _ExactOperand | None = None, modulus: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The complete or incomplete elliptic integral of the first kind.
+
+    Args:
+        phi: The amplitude, or omit it for the complete integral.
+        parameter: The parameter m. Supply exactly one of parameter and modulus.
+        modulus: The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("elliptic_integral_first_kind", phi, parameter, modulus, budget=budget)
+
+
+def elliptic_integral_third_kind(phi: _ExactOperand | None = None, *, characteristic: _ExactOperand, parameter: _ExactOperand | None = None, modulus: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The complete or incomplete Legendre elliptic integral of the third kind.
+
+    Args:
+        phi: The amplitude, or omit it for the complete integral.
+        characteristic: The characteristic n of the third-kind integral.
+        parameter: The parameter m. Supply exactly one of parameter and modulus.
+        modulus: The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("elliptic_integral_third_kind", phi, characteristic, parameter, modulus, budget=budget)
+
+
+def elliptic_integral_second_kind(phi: _ExactOperand | None = None, *, parameter: _ExactOperand | None = None, modulus: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The complete or incomplete elliptic integral of the second kind.
+
+    Args:
+        phi: The amplitude, or omit it for the complete integral.
+        parameter: The parameter m. Supply exactly one of parameter and modulus.
+        modulus: The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("elliptic_integral_second_kind", phi, parameter, modulus, budget=budget)
+
+
+def polygamma(x: _ExactOperand, *, order: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The order-n derivative of digamma, defined off the nonpositive integers.
+
+    Args:
+        x: A real or complex scalar argument.
+        order: A nonnegative integer; zero is digamma.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("polygamma", x, order, budget=budget)
+
+
+def hypergeometric(z: _ExactOperand, *, upper: list[_ExactOperand], lower: list[_ExactOperand], budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The generalized hypergeometric function with the supplied upper and lower lists.
+
+    Args:
+        z: A real or complex scalar.
+        upper: The upper parameters of pFq.
+        lower: The lower parameters of pFq.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("hypergeometric", z, upper, lower, budget=budget)
+
+
+def appell_f1(x: _ExactOperand, y: _ExactOperand, *, upper: _ExactOperand, upper_per_variable: tuple[_ExactOperand, _ExactOperand], lower: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The first Appell hypergeometric function of two variables.
+
+    Args:
+        x: The first scalar argument.
+        y: The second scalar argument.
+        upper: The common upper parameter a.
+        upper_per_variable: The pair (b₁, b₂) of upper parameters.
+        lower: The common lower parameter c.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("appell_f1", x, y, upper, upper_per_variable, lower, budget=budget)
+
+
+def polylog(z: _ExactOperand, *, order: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The polylogarithm of the required order, on the principal branch.
+
+    Args:
+        z: A real or complex scalar.
+        order: The order of the polylogarithm.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("polylog", z, order, budget=budget)
+
+
+def zeta_function(s: _ExactOperand, *, a: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Riemann zeta, or Hurwitz zeta with the supplied shift, continued away from the pole at one.
+
+    Args:
+        s: The complex argument of zeta.
+        a: The Hurwitz shift, with positive real part. Omit it for Riemann zeta.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("zeta_function", s, a, budget=budget)
+
+__all__ = ["error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"]

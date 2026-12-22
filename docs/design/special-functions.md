@@ -211,3 +211,105 @@ periodic Bernoulli remainder bound. Shift back by subtracting principal
 logarithms for `log_gamma`; for `gamma_function`, exponentiate first and
 shift back by dividing by the product of the intervening arguments, so
 negative real nonintegers are handled without crossing a logarithmic cut.
+
+`polygamma(x, order=n)` requires a nonnegative integer order (zero is
+digamma). It is meromorphic, with poles at the nonpositive integers and
+no logarithmic cut. The argument derivative raises the order by one;
+a varying order is not differentiated. Its enclosure differentiates the
+Euler–Maclaurin expansion and its integral remainder in the shifted
+right half-plane, then uses the differentiated recurrence to shift back.
+The numeric evaluator currently caps the order at 64 and fails closed
+when it cannot enclose the requested result.
+
+## Zeta and polylogarithm: principal branches
+
+`zeta_function(s)` is the meromorphic continuation of the Riemann zeta
+series, with a simple pole at one and no cut in `s`. `zeta_function(s, a=a)`
+is the Hurwitz continuation in `s` of the series of principal powers
+$(n+a)^{-s}$, $n=0,1,\ldots$, on $\Re a>0$, the branch supported by OSR.
+At `a=1` the definitions agree. The closed left half-plane is not assigned
+Hurwitz values by this contract. The fixed-`s` partial derivative in `a` is
+$-s\,\zeta(s+1,a)$ for $s\ne0,1$, and $-1$ at zero, since
+$\zeta(0,a)=1/2-a$. In particular, multiplying zero by a call at the pole
+would not implement that derivative. The `s` derivative differentiates the
+meromorphic continuation (equivalently differentiates the Dirichlet
+series on $\Re s>1$), and keeps the pole guard.
+
+`polylog(z, order=s)` continues $\sum_{n\ge1}z^n n^{-s}$ from the unit disk
+on the complex plane slit along $[1,\infty)$, with value zero at zero.
+At $z=1$ the convergent endpoint equals $\zeta(s)$ for $\Re s>1$;
+this extension does not certify a derivative on the cut. For fixed order,
+its derivative in `z` is $\operatorname{Li}_{s-1}(z)/z$, with the removable
+value one at zero. The fixed-order rule never drops a varying order.
+
+Hurwitz evaluation uses a finite sum followed by an Euler–Maclaurin
+correction with a periodic Bernoulli remainder bound, uniform on a
+certified box. Polylogarithm's defining series is enclosed by bounding the
+ratio of absolute terms uniformly beyond a chosen index. The exact orders
+zero and one also have elementary enclosures off the cut; at the endpoint
+one use the zeta enclosure. Both evaluators decline when they cannot prove
+branch membership and enclose the requested precision within their limits.
+
+## Elliptic integrals: parameter, amplitude and principal branches
+
+A call takes exactly one of `parameter=m` or `modulus=k`; the latter
+constructs the parameter $m=k^2$. With no amplitude, the first/second
+kind uses the integral to $\pi/2$. With an amplitude it uses the incomplete
+integral, normalized to zero at zero. No bare argument is interpreted as
+a parameter. At the real endpoint $m=1$, the complete first kind diverges
+and the complete second kind is one.
+
+On the central strip $|\Re\phi|<\pi/2$, the principal incomplete functions
+are defined using the straight path to $w=\sin\phi$ with integrands
+$(1-mw^2)^{\mp 1/2}(1-w^2)^{-1/2}$ (first kind, then second). The base
+$1-m\sin^2\phi$ must be off the nonpositive-real slit. The complex roots
+are principal; canceling the second root against $\cos\phi$ is valid on
+this strip, not on all amplitudes. On the real no-cut domain these are the
+usual oriented integrals from zero to $\phi$ of
+$(1-m\sin^2\theta)^{\mp 1/2}$. Certified enclosures restrict the
+binomial-series paths to boxes strictly inside their convergence disks;
+an unsupported box is not assigned a value.
+For complete real values with $m\le -1$, reversing the sine moment factors
+out $1-m$ and evaluates at $m/(m-1)$. The complete parameter derivative
+rules use the disk $|m|<1$; the quotient formulas have removable values
+$\pi/8$ and $-\pi/8$ at zero. The incomplete rules differentiate the
+amplitude at fixed parameter on the central strip.
+
+For the third kind the required `characteristic=n` adds the factor
+$(1-nw^2)^{-1}$ to the first-kind integrand. The incomplete branch also
+requires $1-n\sin^2\phi$ off the nonpositive-real slit: otherwise the
+straight path meets a pole. For the complete branch the corresponding
+characteristic cut is $n\in[1,\infty)$, distinct from the parameter cut.
+The fixed-characteristic, fixed-parameter amplitude derivative is the
+reciprocal of $(1-n\sin^2\phi)\sqrt{1-m\sin^2\phi}$. The enclosure
+majorant includes the geometric series of this extra factor, and the
+complete evaluator rejects the singular endpoint $n=1$.
+
+## Hypergeometric series: parameter poles and the principal branches
+
+`hypergeometric(z, upper=[...], lower=[...])` takes both lists, including
+empty lists. For $p\le q$ the defining series is entire in $z$. For
+$p=q+1$ the principal continuation from zero has its conventional cut
+$[1,\infty)$; the numerical series does not evaluate on that cut. For
+$p>q+1$ only terminating series are evaluated. Lower parameters at
+nonpositive integers are singular unless the finite series ends before
+the first zero denominator. The derivative on the analytic series domain
+multiplies by the ratio of the products of the upper and lower
+parameters and increments both lists. The lower-parameter guard excludes
+singular cases from this derivative formula.
+
+`appell_f1(x, y, upper=a, upper_per_variable=(b1, b2), lower=c)` requires
+exactly two per-variable upper parameters. The principal branch continues
+the bidisk series with the usual slits $[1,\infty)$ in each variable. A
+nonpositive integer lower parameter is singular unless termination
+precedes the first zero denominator. The two partials multiply by
+$a b_1/c$ and $a b_2/c$, respectively, incrementing $a$, $c$ and only the
+corresponding $b_i$. No rule drops a parameter derivative.
+
+The enclosures sum the defining terms or total-degree shells, then use a
+uniform bound below one for the ratios of an absolute majorant. Appell's
+shell bound uses the binomial convolution of the two per-variable
+majorants. Outside the certified series region or when the requested
+accuracy exceeds its limits, evaluation fails closed. The Lean series
+proofs justify the shifts and termwise derivatives under summable
+majorants. Neither function is produced by integration rules.

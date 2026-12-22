@@ -26,6 +26,9 @@ pub(crate) const ENCLOSURE: &str = "enclosure";
 /// `(m - 1) * 2^-61` and `(m + 1) * 2^-61`.
 const POINT_ENCLOSURE: &str = "point_enclosure";
 
+/// An enclosure that receives scalar boxes and lists of scalar boxes.
+const GROUPED_ENCLOSURE: &str = "grouped_enclosure";
+
 /// The registry property of functions whose calls are constants whatever
 /// their arguments' form (`root(#1 ↦ p(#1), k)`): a hook taking a
 /// precision and the call itself, returning one box. A short integer instead
@@ -38,6 +41,7 @@ pub(crate) struct Enclosures<'c, 'w> {
     ctx: &'c Ctx<'w>,
     key: Option<PropertyKey>,
     constant_key: Option<PropertyKey>,
+    grouped_key: Option<PropertyKey>,
 }
 
 fn encode_ball(ball: &Ball, out: &mut Vec<Value>) {
@@ -47,7 +51,7 @@ fn encode_ball(ball: &Ball, out: &mut Vec<Value>) {
     }
 }
 
-fn encode(value: &ComplexBox) -> Value {
+pub(super) fn encode(value: &ComplexBox) -> Value {
     let mut parts = Vec::with_capacity(8);
     encode_ball(&value.real, &mut parts);
     encode_ball(&value.imaginary, &mut parts);
@@ -82,7 +86,7 @@ fn decode(value: Value) -> Option<ComplexBox> {
     })
 }
 
-fn decode_result(value: Value) -> Result<ComplexBox, Error> {
+pub(super) fn decode_result(value: Value) -> Result<ComplexBox, Error> {
     decode(value).ok_or_else(invalid_box)
 }
 
@@ -117,6 +121,14 @@ impl<'c, 'w> Enclosures<'c, 'w> {
             ctx,
             key: ctx.registry().property_key(ENCLOSURE),
             constant_key: ctx.registry().property_key(CONSTANT_ENCLOSURE),
+            grouped_key: ctx.registry().property_key(GROUPED_ENCLOSURE),
+        }
+    }
+
+    pub(super) fn grouped_hook(&self, function: FunctionId) -> Option<Implementation> {
+        match self.ctx.property(function, self.grouped_key?) {
+            Some(PropertyValue::Native(hook)) => Some(*hook),
+            _ => None,
         }
     }
 

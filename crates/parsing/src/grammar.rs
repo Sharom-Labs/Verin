@@ -24,6 +24,7 @@
 //! A series' remainder `O(...)` is read by [`big_o`].
 
 mod big_o;
+mod elliptic;
 
 use std::collections::HashMap;
 
@@ -1305,6 +1306,20 @@ impl<'w> Parser<'_, 'w, '_> {
                                 "use arctan(x=…, y=…)",
                             ));
                         }
+                    }
+                    if decorations.is_empty()
+                        && matches!(
+                            name.as_str(),
+                            "elliptic_integral_first_kind"
+                                | "elliptic_integral_second_kind"
+                                | "elliptic_integral_third_kind"
+                        )
+                        && self.ctx.registry().operation(name).is_some()
+                    {
+                        self.nesting += 1;
+                        let result = self.elliptic_arguments(name, token.start);
+                        self.nesting -= 1;
+                        return result;
                     }
                     if self.is_big_o(name, decorations) {
                         return self.big_o(name_position);
