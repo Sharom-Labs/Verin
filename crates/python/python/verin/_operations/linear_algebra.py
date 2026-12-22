@@ -336,8 +336,8 @@ class LinearAlgebraMatrixMethods:
         """
         return _decision(_verin.call("is_diagonalizable", self, budget=budget))
 
-    def decomposition(self, kind: Literal["eigen", "jordan", "lu", "ldl", "rank", "qr", "cholesky"], *, over: SetExpression | None = None, pivoting: Literal["none", "partial", "full", "rook", "column"] | None = None, full: bool | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> MatrixDecomposition | Expression:
-        """Returns the requested exact decomposition of a rational matrix.
+    def decomposition(self, kind: Literal["eigen", "jordan", "lu", "ldl", "rank", "qr", "cholesky", "smith", "hermite"], *, over: SetExpression | None = None, pivoting: Literal["none", "partial", "full", "rook", "column"] | None = None, full: bool | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> MatrixDecomposition | Expression:
+        """Returns the requested exact decomposition of a rational matrix (integer entries for Smith and Hermite).
 
         Args:
             kind: The decomposition kind.

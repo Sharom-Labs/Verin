@@ -441,7 +441,7 @@ Decides whether an exact rational matrix has an eigenvector basis over the compl
 
 ## `decomposition`
 
-Returns the requested exact decomposition of a rational matrix.
+Returns the requested exact decomposition of a rational matrix (integer entries for Smith and Hermite).
 
 - Python: `value.decomposition(…)`
 - Rust: `ctx.decomposition(…)`
@@ -451,7 +451,7 @@ Returns the requested exact decomposition of a rational matrix.
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `matrix` | `expression` | Required | A square exact rational matrix. |
-| `kind` | `choice[eigen, jordan, lu, ldl, rank, qr, cholesky]` | Required | The decomposition kind. |
+| `kind` | `choice[eigen, jordan, lu, ldl, rank, qr, cholesky, smith, hermite]` | Required | The decomposition kind. |
 | `over` | `optional[expression]` | Absent | Use Complexes for all eigenvalues or Reals for the real ones. |
 | `pivoting` | `optional[choice[none, partial, full, rook, column]]` | Absent | Selects the pivot strategy for the requested kind. |
 | `full` | `optional[bool]` | Absent | Use a full orthogonal basis for QR; the default is reduced. |

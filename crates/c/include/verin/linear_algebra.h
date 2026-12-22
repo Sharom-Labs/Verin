@@ -459,9 +459,9 @@ void verin_is_diagonalizable_options_init(verin_is_diagonalizable_options* optio
 verin_status verin_is_diagonalizable(verin_context* ctx, verin_expression matrix, const verin_is_diagonalizable_options* options, verin_truth* result);
 
 /*
- * decomposition: Returns the requested exact decomposition of a rational matrix.
+ * decomposition: Returns the requested exact decomposition of a rational matrix (integer entries for Smith and Hermite).
  *   matrix (expression): A square exact rational matrix.
- *   kind (choice[eigen, jordan, lu, ldl, rank, qr, cholesky]): The decomposition kind.
+ *   kind (choice[eigen, jordan, lu, ldl, rank, qr, cholesky, smith, hermite]): The decomposition kind.
  * Result (expression): an expression.
  * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
  * No certificate: Spectral claim checking is not yet registered.
@@ -474,6 +474,8 @@ typedef int32_t verin_decomposition_kind;
 #define VERIN_DECOMPOSITION_KIND_RANK 5
 #define VERIN_DECOMPOSITION_KIND_QR 6
 #define VERIN_DECOMPOSITION_KIND_CHOLESKY 7
+#define VERIN_DECOMPOSITION_KIND_SMITH 8
+#define VERIN_DECOMPOSITION_KIND_HERMITE 9
 typedef int32_t verin_decomposition_pivoting;
 #define VERIN_DECOMPOSITION_PIVOTING_ABSENT 0
 #define VERIN_DECOMPOSITION_PIVOTING_NONE 1

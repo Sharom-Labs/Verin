@@ -483,3 +483,52 @@ def test_cholesky_rejects_non_positive_definiteness_and_unused_options():
         a.decomposition("cholesky")
     with pytest.raises(ValueError, match="full"):
         a.decomposition("rank", full=False)
+
+
+@pytest.mark.parametrize(
+    ("rows", "diagonal"),
+    [([[6, 0], [0, 10]], (2, 30)), ([[0, -4, 8], [6, 0, 0]], (2, 12)),
+     ([[0, -6, 12], [0, 4, -8], [0, 2, -4]], (2, 0, 0))],
+)
+def test_smith_invariant_factors_and_unimodular_reconstruction(rows, diagonal):
+    from verin import Integer, SmithDecomposition
+
+    a = Matrix(rows)
+    result = a.decomposition("smith")
+    assert isinstance(result, SmithDecomposition)
+    u, s, v = result
+    assert (u, s, v) == (result.U, result.S, result.V)
+    assert u * a * v == s
+    assert u.determinant().evaluate() in (Integer(1), Integer(-1))
+    assert v.determinant().evaluate() in (Integer(1), Integer(-1))
+    assert s == Matrix([
+        [diagonal[i] if i == j else 0 for j in range(len(rows[0]))]
+        for i in range(len(rows))
+    ])
+
+
+@pytest.mark.parametrize(("rows", "expected"), [
+    ([[0, 4, 9], [0, -6, -12], [2, 5, 1]], [[2, 1, 1], [0, 2, 0], [0, 0, 3]]),
+    ([[0, -8, 12], [0, 6, -9], [0, 0, 0]], [[0, 2, -3], [0, 0, 0], [0, 0, 0]]),
+])
+def test_row_hermite_positive_pivots_and_reduced_residues(rows, expected):
+    from verin import HermiteDecomposition, Integer
+
+    a = Matrix(rows)
+    result = a.decomposition("hermite")
+    assert isinstance(result, HermiteDecomposition)
+    u, h = result
+    assert (u, h) == (result.U, result.H)
+    assert u * a == h == Matrix(expected)
+    assert u.determinant().evaluate() in (Integer(1), Integer(-1))
+
+
+@pytest.mark.parametrize("kind", ["smith", "hermite"])
+def test_integer_normal_forms_solve_the_original_system(kind):
+    from verin import Rational
+
+    a = Matrix([[0, -4], [6, 10]])
+    b = Matrix([[1], [2]])
+    assert a * a.decomposition(kind).solve(b) == b
+    with pytest.raises(ValueError, match="integer entries"):
+        Matrix([[1, Rational(1, 2)]]).decomposition(kind)

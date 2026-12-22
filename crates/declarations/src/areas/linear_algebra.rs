@@ -543,7 +543,9 @@ pub const OPERATIONS: &[Operation] = &[
             SPECTRAL_MATRIX,
             Parameter::required(
                 "kind",
-                Type::Choice(&["eigen", "jordan", "lu", "ldl", "rank", "qr", "cholesky"]),
+                Type::Choice(&[
+                    "eigen", "jordan", "lu", "ldl", "rank", "qr", "cholesky", "smith", "hermite",
+                ]),
                 "The decomposition kind.",
             ),
             OVER,
@@ -551,7 +553,7 @@ pub const OPERATIONS: &[Operation] = &[
             FULL,
         ],
         Type::MatrixDecomposition,
-        "Returns the requested exact decomposition of a rational matrix.",
+        "Returns the requested exact decomposition of a rational matrix (integer entries for Smith and Hermite).",
     ),
     spectral_protocol(
         "sequence.prefix",

@@ -10,6 +10,7 @@ use super::{
     spectral,
 };
 use crate::exact::{
+    integer_forms::{self, IntMatrix},
     orthogonal,
     rational::{self, RationalMatrix},
     triangular::{self, LuPivot},
@@ -26,6 +27,8 @@ const QR: &str = "qr_decomposition";
 const QRP: &str = "qrp_decomposition";
 const CHOLESKY: &str = "cholesky_decomposition";
 const PCHOLESKY: &str = "p_cholesky_decomposition";
+const SMITH: &str = "smith_decomposition";
+const HERMITE: &str = "hermite_decomposition";
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     for (name, arity) in [
@@ -38,6 +41,8 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         (QRP, 3),
         (CHOLESKY, 1),
         (PCHOLESKY, 2),
+        (SMITH, 3),
+        (HERMITE, 2),
     ] {
         builder.function(FunctionDescriptor {
             name: name.into(),
@@ -170,9 +175,43 @@ fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
             };
             cholesky(ctx, a, pivot, &guards)
         }
+        "smith" | "hermite" => {
+            if pivoting.is_some() {
+                return Err(invalid(
+                    "pivoting",
+                    "integer normal forms do not take a pivot strategy",
+                ));
+            }
+            if a.entries.iter().any(|x| !x.is_integer()) {
+                return Err(invalid(
+                    "matrix",
+                    "Smith and Hermite forms require integer entries",
+                ));
+            }
+            let integer = IntMatrix {
+                rows: a.rows,
+                columns: a.columns,
+                entries: a.entries.iter().map(|x| x.numerator().clone()).collect(),
+            };
+            if kind == "smith" {
+                publish_integer(
+                    ctx,
+                    SMITH,
+                    integer_forms::smith(integer, ctx.run())?,
+                    &guards,
+                )
+            } else {
+                publish_integer(
+                    ctx,
+                    HERMITE,
+                    integer_forms::hermite(integer, ctx.run())?,
+                    &guards,
+                )
+            }
+        }
         _ => Err(invalid(
             "kind",
-            "use eigen, jordan, lu, ldl, rank, qr, or cholesky",
+            "use eigen, jordan, lu, ldl, rank, qr, cholesky, smith, or hermite",
         )),
     }
 }
@@ -248,6 +287,8 @@ fn factor(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         QRP => &["Q", "R", "P"],
         CHOLESKY => &["L"],
         PCHOLESKY => &["P", "L"],
+        SMITH => &["U", "S", "V"],
+        HERMITE => &["U", "H"],
         _ => return Err(invalid("decomposition", "expected a matrix decomposition")),
     };
     let index = letters
@@ -296,6 +337,8 @@ fn solve(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
             let y = multiply(transpose(p)?, *b)?;
             multiply(p, solve(transpose(l)?, solve(l, y)?)?)?
         }
+        (SMITH, &[u, s, v]) => multiply(v, solve(s, multiply(u, *b)?)?)?,
+        (HERMITE, &[u, h]) => solve(h, multiply(u, *b)?)?,
         _ => return Err(invalid("decomposition", "expected a matrix decomposition")),
     };
     Ok(Value::Expr(with_guards(ctx, x, &guards)?))
@@ -392,4 +435,22 @@ fn cholesky(
     } else {
         publish_factors(ctx, CHOLESKY, &[l], guards)
     }
+}
+
+fn publish_integer<const N: usize>(
+    ctx: &Ctx<'_>,
+    head: &str,
+    factors: [IntMatrix; N],
+    guards: &[Expr],
+) -> Result<Value, Error> {
+    let mut matrices = Vec::with_capacity(N);
+    for factor in factors {
+        let entries = factor
+            .entries
+            .into_iter()
+            .map(|n| ctx.integer(n))
+            .collect::<Result<Vec<_>, _>>()?;
+        matrices.push(build(ctx, factor.rows, factor.columns, &entries)?);
+    }
+    publish_factors(ctx, head, &matrices, guards)
 }

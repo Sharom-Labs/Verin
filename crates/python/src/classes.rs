@@ -67,6 +67,8 @@ pub(crate) enum Kind {
     Eigenspace,
     EigenDecomposition,
     JordanDecomposition,
+    HermiteDecomposition,
+    SmithDecomposition,
     CholeskyDecomposition,
     QRDecomposition,
     RankDecomposition,
@@ -302,6 +304,12 @@ pub(crate) struct QRDecomposition {}
 #[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
 pub(crate) struct CholeskyDecomposition {}
 
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct SmithDecomposition {}
+
+#[pyclass(module = "verin", extends = MatrixDecomposition, subclass, frozen)]
+pub(crate) struct HermiteDecomposition {}
+
 /// A result handle with its class, decided inside the engine call.
 pub(crate) struct Described {
     handle: Expr,
@@ -500,6 +508,16 @@ fn wrap_class(py: Python<'_>, expression: Expression, kind: Kind) -> PyResult<Py
             base.add_subclass(MatrixDecomposition {})
                 .add_subclass(CholeskyDecomposition {}),
         )),
+        Kind::SmithDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(SmithDecomposition {}),
+        )),
+        Kind::HermiteDecomposition => any(Py::new(
+            py,
+            base.add_subclass(MatrixDecomposition {})
+                .add_subclass(HermiteDecomposition {}),
+        )),
         Kind::Matrix => any(Py::new(py, base.add_subclass(Matrix {}))),
         Kind::Solution => any(Py::new(py, base.add_subclass(Solution {}))),
         Kind::OffsetScale => any(Py::new(py, base.add_subclass(OffsetScale {}))),
@@ -578,6 +596,8 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
             Some("cholesky_decomposition" | "p_cholesky_decomposition") => {
                 Kind::CholeskyDecomposition
             }
+            Some("smith_decomposition") => Kind::SmithDecomposition,
+            Some("hermite_decomposition") => Kind::HermiteDecomposition,
             Some("truncated_series") => Kind::SeriesExpansion,
             Some("PolynomialRing") => Kind::PolynomialRing,
             Some("Indeterminate") => Kind::Indeterminate,

@@ -58,3 +58,21 @@ triangular and its diagonal positive. The input must be symmetric positive
 definite. Positive rational LDL scales are square-rooted exactly.
 `pivoting="none"` is the default; the full symmetric pivot variant returns
 `P, L` with `A = P·L·Lᵀ·Pᵀ`.
+
+## Smith
+
+`U, S, V = A.decomposition("smith")` gives `U·A·V = S` for an integer
+matrix of any supported shape. `U` and `V` are unimodular. `S` is diagonal;
+its nonzero entries are positive, precede the zeros, and each divides the
+next. Elimination uses integer row and column transformations. A pivot
+is final only when it divides the entire remaining submatrix.
+
+## Hermite
+
+`U, H = A.decomposition("hermite")` gives the **row** Hermite form
+`U·A = H`. `U` is unimodular. The nonzero rows precede the zero rows,
+pivots are positive and advance strictly to the right, and each entry
+above a pivot is reduced into `[0, pivot)`. The input must have integer
+entries. As with Smith, `d.solve(b)` solves the original linear system
+over the ordinary scalar domain; it does not require the unknown to be
+integer-valued.

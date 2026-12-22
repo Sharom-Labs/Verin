@@ -43,7 +43,7 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "eigenvalues", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["value", "magnitude", "real_part", "imaginary_part"])), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["ascending", "descending"])), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::MathSequence, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "eigenvectors", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "is_diagonalizable", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Truth },
-    crate::OperationSignature { name: "decomposition", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Choice(&["eigen", "jordan", "lu", "ldl", "rank", "qr", "cholesky"]), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["none", "partial", "full", "rook", "column"])), crate::ParameterType::Optional(&crate::ParameterType::Bool)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "decomposition", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Choice(&["eigen", "jordan", "lu", "ldl", "rank", "qr", "cholesky", "smith", "hermite"]), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["none", "partial", "full", "rook", "column"])), crate::ParameterType::Optional(&crate::ParameterType::Bool)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "sequence.prefix", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "sequence.len", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "minimum", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Choice(&["value", "magnitude", "real_part", "imaginary_part"]))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -672,6 +672,8 @@ pub enum DecompositionKind {
     Rank,
     Qr,
     Cholesky,
+    Smith,
+    Hermite,
 }
 
 impl DecompositionKind {
@@ -685,6 +687,8 @@ impl DecompositionKind {
             DecompositionKind::Rank => "rank",
             DecompositionKind::Qr => "qr",
             DecompositionKind::Cholesky => "cholesky",
+            DecompositionKind::Smith => "smith",
+            DecompositionKind::Hermite => "hermite",
         }
     }
 
@@ -698,6 +702,8 @@ impl DecompositionKind {
             "rank" => Some(DecompositionKind::Rank),
             "qr" => Some(DecompositionKind::Qr),
             "cholesky" => Some(DecompositionKind::Cholesky),
+            "smith" => Some(DecompositionKind::Smith),
+            "hermite" => Some(DecompositionKind::Hermite),
             _ => None,
         }
     }
@@ -1313,7 +1319,7 @@ pub trait LinearAlgebraOperations {
     /// No certificate: Spectral claim checking is not yet registered.
     fn is_diagonalizable(&self, matrix: Expr, options: IsDiagonalizableOptions) -> Result<Truth, Error>;
 
-    /// Returns the requested exact decomposition of a rational matrix.
+    /// Returns the requested exact decomposition of a rational matrix (integer entries for Smith and Hermite).
     ///
     /// - `matrix`: A square exact rational matrix.
     /// - `kind`: The decomposition kind.

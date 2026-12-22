@@ -357,13 +357,51 @@ fn budget_keyword(operation: &Operation) -> bool {
     operation.style != CallStyle::Property && operation.has_call_budget()
 }
 
+// The kind selection determines the concrete Python result even though
+// Rust and C return the same matrix-decomposition expression type.
+fn decomposition_classes(
+    operation: &Operation,
+) -> impl Iterator<Item = (&'static str, &'static str)> {
+    let kinds = match operation {
+        Operation {
+            name: "decomposition",
+            parameters: [_, kind, ..],
+            ..
+        } => match kind.kind {
+            Type::Choice(kinds) => kinds,
+            _ => &[],
+        },
+        _ => &[],
+    };
+    kinds.iter().map(|&kind| {
+        (
+            kind,
+            match kind {
+                "eigen" => "EigenDecomposition",
+                "jordan" => "JordanDecomposition",
+                "lu" => "LUDecomposition",
+                "ldl" => "LDLDecomposition",
+                "rank" => "RankDecomposition",
+                "qr" => "QRDecomposition",
+                "cholesky" => "CholeskyDecomposition",
+                "smith" => "SmithDecomposition",
+                "hermite" => "HermiteDecomposition",
+                _ => "MatrixDecomposition",
+            },
+        )
+    })
+}
+
 fn imports(operations: &[&Operation], stub: bool) -> String {
     let mut typing = BTreeSet::new();
     let mut classes = BTreeSet::new();
     for operation in operations {
         classes.insert("Expression");
-        if operation.name == "arctan_xy" && stub {
+        if matches!(operation.name, "arctan_xy" | "decomposition") && stub {
             typing.insert("overload");
+        }
+        if stub {
+            classes.extend(decomposition_classes(operation).map(|(_, class)| class));
         }
         if operation.name == "solve" {
             typing.insert("Iterable");
@@ -716,6 +754,30 @@ fn write_function(
             }
             writeln!(out, "{indent}{name}: {protocol}").unwrap();
         } else {
+            let cases = decomposition_classes(operation).collect::<Vec<_>>();
+            if !cases.is_empty() {
+                for (kind, class) in cases {
+                    let args = parameters
+                        .iter()
+                        .map(|p| {
+                            if p.starts_with("kind:") {
+                                format!("kind: Literal[{kind:?}]")
+                            } else if p.starts_with("budget:") {
+                                "budget: None = None".to_owned()
+                            } else {
+                                p.clone()
+                            }
+                        })
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    writeln!(
+                        out,
+                        "{indent}@overload\n{indent}def {name}({args}) -> {class}: ..."
+                    )
+                    .unwrap();
+                }
+                writeln!(out, "{indent}@overload").unwrap();
+            }
             writeln!(out, "{indent}def {name}({args}) -> {direct_result}: ...").unwrap();
         }
         return;

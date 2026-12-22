@@ -240,7 +240,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         name: c"decomposition",
         parameters: &[
             ParameterInfo { name: c"matrix", kind: c"expression", default: None },
-            ParameterInfo { name: c"kind", kind: c"choice[eigen, jordan, lu, ldl, rank, qr, cholesky]", default: None },
+            ParameterInfo { name: c"kind", kind: c"choice[eigen, jordan, lu, ldl, rank, qr, cholesky, smith, hermite]", default: None },
             ParameterInfo { name: c"over", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
             ParameterInfo { name: c"pivoting", kind: c"optional[choice[none, partial, full, rook, column]]", default: Some(DefaultValue::Nothing) },
             ParameterInfo { name: c"full", kind: c"optional[bool]", default: Some(DefaultValue::Nothing) },
@@ -2563,6 +2563,8 @@ fn decomposition_kind(number: i32, parameter: &str) -> Result<Option<Decompositi
         5 => Ok(Some(DecompositionKind::Rank)),
         6 => Ok(Some(DecompositionKind::Qr)),
         7 => Ok(Some(DecompositionKind::Cholesky)),
+        8 => Ok(Some(DecompositionKind::Smith)),
+        9 => Ok(Some(DecompositionKind::Hermite)),
         other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_DECOMPOSITION_KIND_* constants"))),
     }
 }
@@ -2580,7 +2582,7 @@ fn decomposition_pivoting(number: i32, parameter: &str) -> Result<Option<Decompo
     }
 }
 
-/// Returns the requested exact decomposition of a rational matrix.
+/// Returns the requested exact decomposition of a rational matrix (integer entries for Smith and Hermite).
 ///
 /// # Safety
 ///
