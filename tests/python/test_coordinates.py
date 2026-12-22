@@ -2,7 +2,7 @@
 
 import pytest
 
-from verin import Coordinates, Integer, InvalidArgument, Undefined, Vector
+from verin import Coordinates, Integer, InvalidArgument, Undefined, Vector, pi
 
 
 @pytest.mark.parametrize("coefficient", [-2, 0, 5])
@@ -31,11 +31,16 @@ def test_cylindrical_differential_identities(coefficient):
 
 
 def test_spherical_laplacian_does_not_fill_in_the_axis_or_origin():
-    chart = Coordinates.spherical(radius="chart_sphere_r", polar="chart_sphere_p", azimuth="chart_sphere_a")
+    chart = Coordinates.spherical(
+        radius="chart_sphere_r", polar="chart_sphere_p", azimuth="chart_sphere_a"
+    )
     r, p, a = chart
     answer = (r**2).laplacian()
-    assert answer.substitute({r: Integer(2), p: Integer(1), a: Integer(0)}).simplify() == Integer(6)
-    for point in ({r: Integer(2), p: Integer(0), a: Integer(0)}, {r: Integer(0), p: Integer(1), a: Integer(0)}):
+    assert answer.substitute({r: Integer(2), p: pi / 2, a: Integer(0)}).simplify() == Integer(6)
+    for point in (
+        {r: Integer(2), p: Integer(0), a: Integer(0)},
+        {r: Integer(0), p: pi / 2, a: Integer(0)},
+    ):
         with pytest.raises(Undefined):
             answer.substitute(point)
 
@@ -63,15 +68,15 @@ def test_inferred_jacobian_and_hessian_exclude_parameters():
     cart = Coordinates.cartesian("jet_x", "jet_y")
     x, y = cart
     parameter = Symbol("jet_parameter")
-    assert (x*x + parameter*x*y).hessian() == Matrix([[2, parameter], [parameter, 0]])
-    field = Vector(cart, (parameter*x+y, x*x))
-    assert field.jacobian() == Matrix([[parameter, 1], [2*x, 0]])
+    assert (x**2 + parameter * x * y).hessian() == Matrix([[2, parameter], [parameter, 0]])
+    field = Vector(cart, (parameter * x + y, x**2))
+    assert field.jacobian() == Matrix([[parameter, 1], [2 * x, 0]])
     with pytest.raises(InvalidArgument, match="variables"):
         (parameter**2).hessian()
 
 
 def test_polar_hessian_contains_change_of_basis_terms():
-    from verin import Matrix, pi
+    from verin import Matrix
 
     chart = Coordinates.polar(radius="hessian_r", azimuth="hessian_phi")
     r, phi = chart
@@ -93,20 +98,21 @@ def test_cartesian_field_changes_both_origin_and_basis_between_frames():
     a, _, _ = local
     x, y, z = world
     field = Vector(local, (a, 0, 0)).in_coordinates(world)
-    assert field.substitute({x: Integer(2), y: Integer(7), z: Integer(5)}).components() == [Integer(0), Integer(4), Integer(0)]
+    point = {x: Integer(2), y: Integer(7), z: Integer(5)}
+    assert field.substitute(point).components() == [Integer(0), Integer(4), Integer(0)]
 
 
 def test_conservativity_needs_a_potential_not_only_zero_curl():
     chart = Coordinates.cartesian("potential_x", "potential_y")
     x, y = chart
-    field = Vector(chart, (2*x*y, x*x))
+    field = Vector(chart, (2 * x * y, x**2))
     assert field.is_conservative() is True
     assert field.potential().gradient().components() == field.components()
     twisting = Vector(chart, (-y, x))
     assert twisting.is_conservative() is False
     with pytest.raises(InvalidArgument, match="not conservative"):
         twisting.potential()
-    vortex = Vector(chart, (-y/(x*x+y*y), x/(x*x+y*y)))
+    vortex = Vector(chart, (-y / (x**2 + y**2), x / (x**2 + y**2)))
     assert vortex.is_conservative() is not True
 
 
@@ -135,3 +141,12 @@ def test_polar_basis_is_undefined_even_for_constant_components_at_origin():
     radial = Vector(chart, (1, 0))
     with pytest.raises(Undefined):
         radial.substitute({r: Integer(0), phi: Integer(0)})
+
+
+def test_polar_vector_laplacian_accounts_for_the_varying_basis():
+    chart = Coordinates.polar(radius="vector_laplace_r", azimuth="vector_laplace_phi")
+    r, phi = chart
+    radial_unit = Vector(chart, (1, 0))
+    point = {r: Integer(2), phi: Integer(0)}
+    result = radial_unit.laplacian().substitute(point).components()
+    assert result == [-Integer(1) / 4, Integer(0)]
