@@ -69,10 +69,10 @@ def test_complementary_error_function_resolves_a_small_positive_tail(x, referenc
 
 # mpmath 1.3.0 at 75 decimal digits, independent of the ball implementation.
 @pytest.mark.parametrize("fun, argument, reference", [
-    (special.exponential_integral, "1", "1.8951178163559367555"),
-    (special.exponential_integral, "-1", "-0.21938393439552027368"),
-    (special.logarithmic_integral, "2", "1.0451637801174927848"),
-    (special.logarithmic_integral, "0.5", "-0.37867104306108797673"),
+    (special.exponential_integral, "1", "1.895117816355936755466520934331634269017060581732707591646"),
+    (special.exponential_integral, "-1", "-0.219383934395520273677163775460121649031047293406908207578"),
+    (special.logarithmic_integral, "2", "1.045163780117492784844588889194613136522615578151201575833"),
+    (special.logarithmic_integral, "0.5", "-0.378671043061087976727207184636560980551234040978213996944"),
 ])
 def test_exponential_and_logarithmic_integral_real_principal_values(fun, argument, reference):
     enclosure = fun(exact(argument)).numeric(bits=40).enclosure
@@ -97,7 +97,7 @@ def test_exponential_integral_derivative_retains_the_complex_branch_guard():
     assert special.exponential_integral(z).derivative(z) == Expression.parse("exp(z)/z").assume(
         ~z.element_of(NonpositiveReals)
     )
-    x = Symbol("x", domain=Reals)
+    x = Symbol("ei_real", domain=Reals)
     derivative = special.exponential_integral(x).derivative(x)
     assert derivative.allows(x.equal_to(-1)) is True
     assert derivative.allows(x.equal_to(0)) is False
