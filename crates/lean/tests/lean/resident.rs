@@ -35,26 +35,44 @@ fn error_at(line: usize, text: &str) -> Value {
 #[test]
 fn only_a_clean_ok_with_the_named_theorem_on_standard_axioms_is_accepted() {
     let test = verin_test_support::start();
-    let clean = declaration(NAME, "theorem", &["propext", "Classical.choice", "Quot.sound"]);
+    let clean = declaration(
+        NAME,
+        "theorem",
+        &["propext", "Classical.choice", "Quot.sound"],
+    );
     assert_eq!(
         judge(&answer(true, vec![clean.clone()], &[], vec![]), NAME, LINES),
         Judgement::Accepted
     );
-    let not_checked = |response: Value| {
-        matches!(judge(&response, NAME, LINES), Judgement::NotChecked(_))
-    };
+    let not_checked =
+        |response: Value| matches!(judge(&response, NAME, LINES), Judgement::NotChecked(_));
     // An `ok` that contradicts its own details is never acceptance.
     let sorry = declaration(NAME, "theorem", &["propext", "sorryAx"]);
     assert!(not_checked(answer(true, vec![sorry], &[], vec![])));
     let native = declaration("VerinCertificate.helper", "theorem", &["Lean.ofReduceBool"]);
-    assert!(not_checked(answer(true, vec![clean.clone(), native], &[], vec![])));
+    assert!(not_checked(answer(
+        true,
+        vec![clean.clone(), native],
+        &[],
+        vec![]
+    )));
     assert!(not_checked(answer(true, vec![], &[], vec![])));
     let other = declaration("VerinCertificate.claim_fedcba9876543210", "theorem", &[]);
     assert!(not_checked(answer(true, vec![other], &[], vec![])));
-    assert!(not_checked(answer(true, vec![clean.clone(), clean.clone()], &[], vec![])));
+    assert!(not_checked(answer(
+        true,
+        vec![clean.clone(), clean.clone()],
+        &[],
+        vec![]
+    )));
     let definition = declaration(NAME, "definition", &[]);
     assert!(not_checked(answer(true, vec![definition], &[], vec![])));
-    assert!(not_checked(answer(true, vec![clean.clone()], &["something"], vec![])));
+    assert!(not_checked(answer(
+        true,
+        vec![clean.clone()],
+        &["something"],
+        vec![]
+    )));
     assert!(not_checked(answer(
         true,
         vec![clean.clone()],
@@ -99,16 +117,33 @@ fn rejections_are_final_and_failures_of_the_checker_are_not() {
         "the worker exited without answering",
     ] {
         let response = json!({"id": "1", "ok": false, "failures": [failure]});
-        assert!(matches!(judge(&response, NAME, LINES), Judgement::NotChecked(_)));
+        assert!(matches!(
+            judge(&response, NAME, LINES),
+            Judgement::NotChecked(_)
+        ));
     }
     let reload = json!({"id": "1", "ok": false, "reload": true, "messages": [],
                         "failures": ["an imported file changed"]});
-    assert!(matches!(judge(&reload, NAME, LINES), Judgement::NotChecked(_)));
+    assert!(matches!(
+        judge(&reload, NAME, LINES),
+        Judgement::NotChecked(_)
+    ));
     // Not an answer at all.
-    assert!(matches!(judge(&json!({"id": "1"}), NAME, LINES), Judgement::NotChecked(_)));
-    assert!(matches!(judge(&json!([true]), NAME, LINES), Judgement::NotChecked(_)));
+    assert!(matches!(
+        judge(&json!({"id": "1"}), NAME, LINES),
+        Judgement::NotChecked(_)
+    ));
+    assert!(matches!(
+        judge(&json!([true]), NAME, LINES),
+        Judgement::NotChecked(_)
+    ));
     // An error outside the claim (an import) stops the whole check.
-    let header = answer(false, vec![], &["Lean reported errors"], vec![error_at(2, "unknown module")]);
+    let header = answer(
+        false,
+        vec![],
+        &["Lean reported errors"],
+        vec![error_at(2, "unknown module")],
+    );
     assert!(matches!(judge(&header, NAME, LINES), Judgement::Setup(_)));
     test.finish();
 }
@@ -219,7 +254,13 @@ fn the_checker_is_reused_restarted_after_a_crash_and_stopped_when_idle() {
     // claim gets a new checker.
     for (n, word) in ["CRASH", "HANG", "GARBAGE"].into_iter().enumerate() {
         let bad = claim(&format!("({word} : ℤ) : {word} = {word}"), "rfl");
-        let checked = check_resident(&mut resident, &project, &[bad.clone()], Some(&cache)).unwrap();
+        let checked = check_resident(
+            &mut resident,
+            &project,
+            std::slice::from_ref(&bad),
+            Some(&cache),
+        )
+        .unwrap();
         assert!(
             matches!(&checked.verdicts[0], Verdict::Rejected(r) if r.starts_with("not checked")),
             "{word}: {:?}",
@@ -227,8 +268,11 @@ fn the_checker_is_reused_restarted_after_a_crash_and_stopped_when_idle() {
         );
         assert!(!resident.is_running(), "{word}");
         let again = check_resident(&mut resident, &project, &[bad], Some(&cache)).unwrap();
-        assert_eq!(again.cached, 0, "{word}: a failure of the checker was stored");
-        assert_eq!(starts(&folder), 2 + 2 * n + 1, "{word}");
+        assert_eq!(
+            again.cached, 0,
+            "{word}: a failure of the checker was stored"
+        );
+        assert_eq!(starts(&folder), 2 + 2 * n, "{word}");
     }
     let checked = check_resident(&mut resident, &project, &good[..1], None).unwrap();
     assert_eq!(checked.verdicts[0], Verdict::Accepted);
@@ -305,7 +349,10 @@ fn the_resident_checker_accepts_only_what_lean_proves() {
     assert_eq!(resident.starts(), 1);
     // All final: the repeat comes from the cache.
     let again = check_resident(&mut resident, &project, &claims, Some(&cache)).unwrap();
-    assert_eq!((again.cached, again.verdicts), (claims.len(), checked.verdicts));
+    assert_eq!(
+        (again.cached, again.verdicts),
+        (claims.len(), checked.verdicts)
+    );
 
     // Below the claim filter: files Verin would never write.
     let name = "VerinCertificate.claim_0123456789abcdef";

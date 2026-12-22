@@ -163,14 +163,16 @@ impl ResidentChecker {
     /// A checker run as `command` (its program and arguments), identified in
     /// the verdict cache by `checker`'s path, size, and modification time.
     pub fn with_command(command: Vec<OsString>, checker: &Path, limits: Limits) -> ResidentChecker {
-        let stamp = std::fs::metadata(checker).ok().map_or(String::new(), |metadata| {
-            let modified = metadata
-                .modified()
-                .ok()
-                .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-                .map_or(0, |time| time.as_nanos());
-            format!(" {} {modified}", metadata.len())
-        });
+        let stamp = std::fs::metadata(checker)
+            .ok()
+            .map_or(String::new(), |metadata| {
+                let modified = metadata
+                    .modified()
+                    .ok()
+                    .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map_or(0, |time| time.as_nanos());
+                format!(" {} {modified}", metadata.len())
+            });
         ResidentChecker {
             command,
             fingerprint: format!("resident {}{stamp}", checker.display()),
@@ -218,10 +220,18 @@ impl ResidentChecker {
     /// Stops the checker: closes its input, so it stops its worker and
     /// exits, and kills it if it has not after a few seconds.
     pub fn stop(&mut self) {
+        self.stop_within(Duration::from_secs(5));
+    }
+
+    /// Stops the checker, killing it if it has not exited `patience` after
+    /// its input closed.
+    fn stop_within(&mut self, patience: Duration) {
         if let Some(process) = self.process.take() {
-            let Process { mut child, stdin, .. } = process;
+            let Process {
+                mut child, stdin, ..
+            } = process;
             drop(stdin);
-            let deadline = Instant::now() + Duration::from_secs(5);
+            let deadline = Instant::now() + patience;
             while matches!(child.try_wait(), Ok(None)) && Instant::now() < deadline {
                 std::thread::sleep(Duration::from_millis(10));
             }
@@ -294,7 +304,11 @@ impl ResidentChecker {
             self.stop();
         }
         let key = (project.root.clone(), project.lean_path.clone());
-        if self.process.as_ref().is_some_and(|process| process.project != key) {
+        if self
+            .process
+            .as_ref()
+            .is_some_and(|process| process.project != key)
+        {
             self.stop();
         }
         if self.process.is_none() {
@@ -341,7 +355,8 @@ impl ResidentChecker {
         };
         self.last_used = Instant::now();
         if outcome.is_err() {
-            self.stop();
+            // It failed or stopped answering: no point waiting for it.
+            self.stop_within(Duration::ZERO);
         }
         outcome
     }
@@ -504,7 +519,11 @@ pub fn judge(response: &Value, name: &str, lines: (usize, usize)) -> Judgement {
     let failures: Vec<String> = response
         .get("failures")
         .and_then(Value::as_array)
-        .map(|list| list.iter().map(|f| text(f).unwrap_or_else(|| f.to_string())).collect())
+        .map(|list| {
+            list.iter()
+                .map(|f| text(f).unwrap_or_else(|| f.to_string()))
+                .collect()
+        })
         .unwrap_or_default();
     let Some(ok) = response.get("ok").and_then(Value::as_bool) else {
         return Judgement::NotChecked(format!("the checker's answer has no verdict: {response}"));
@@ -591,8 +610,8 @@ pub fn judge(response: &Value, name: &str, lines: (usize, usize)) -> Judgement {
     };
     match problem {
         None => Judgement::Accepted,
-        Some(problem) => Judgement::NotChecked(format!(
-            "the checker said ok, but {problem}: {response}"
-        )),
+        Some(problem) => {
+            Judgement::NotChecked(format!("the checker said ok, but {problem}: {response}"))
+        }
     }
 }
