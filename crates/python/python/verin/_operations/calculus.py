@@ -11,7 +11,7 @@ from verin import _verin
 from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
-    from verin import Coordinates, Covector, Expression, Frame, LazyExpression, Matrix, NoLimit, SeriesExpansion, Truth, Vector
+    from verin import Coordinates, Covector, Curve, Expression, Frame, LazyExpression, Matrix, NoLimit, SeriesExpansion, Truth, Vector
 
 
 class CalculusMethods:
@@ -314,6 +314,15 @@ class CalculusVectorMethods:
         """
         return _verin.call("vector.in_coordinates", self, coordinates, budget=budget)
 
+    def line_integral(self, *, along: Curve, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Integrates the tangential pullback of the vector field. An unproved path condition leaves the integral unevaluated.
+
+        Args:
+            along: The oriented integration path.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("vector.line_integral", self, along, budget=budget)
+
 
 VECTOR_METHODS = (CalculusVectorMethods,)
 
@@ -374,4 +383,33 @@ class CalculusCoordinatesMethods:
 
 COORDINATES_METHODS = (CalculusCoordinatesMethods,)
 
-__all__ = ["CalculusMethods", "CalculusSeriesExpansionMethods", "CalculusNoLimitMethods", "CalculusVectorMethods", "CalculusCoordinatesMethods"]
+
+class CalculusCurveMethods:
+    """`Curve` methods owned by `verin-calculus`."""
+
+    __slots__ = ()
+
+    @staticmethod
+    def parametric(parameter: Expression, components: list[Expression], *, over: list[Expression], budget: timedelta | dict[str, int | timedelta] | None = None) -> Curve | Expression:
+        """Creates a parametric curve in the direction of increasing parameter.
+
+        Args:
+            parameter: The real curve parameter, bound only in the components.
+            components: The Cartesian world-frame components of the curve.
+            over: Two finite real endpoints ordered from start to finish.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("curve.parametric", parameter, components, over, budget=budget)
+
+    def reversed(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Curve | Expression:
+        """Traverses the same curve in the opposite direction.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("curve.reversed", self, budget=budget)
+
+
+CURVE_METHODS = (CalculusCurveMethods,)
+
+__all__ = ["CalculusMethods", "CalculusSeriesExpansionMethods", "CalculusNoLimitMethods", "CalculusVectorMethods", "CalculusCoordinatesMethods", "CalculusCurveMethods"]

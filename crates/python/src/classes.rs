@@ -89,6 +89,7 @@ pub(crate) enum Kind {
     Point,
     Frame,
     Coordinates,
+    Curve,
     Rotation,
     RigidTransform,
     AffineTransform,
@@ -298,6 +299,10 @@ pub(crate) struct Frame {}
 
 #[pyclass(module = "verin", extends = Expression, frozen)]
 pub(crate) struct Coordinates {}
+
+/// An oriented parametric curve.
+#[pyclass(module = "verin", extends = Expression, frozen)]
+pub(crate) struct Curve {}
 
 #[pyclass(module = "verin", extends = Expression, subclass, frozen)]
 pub(crate) struct Transform {}
@@ -546,6 +551,7 @@ fn wrap_class(py: Python<'_>, expression: Expression, kind: Kind) -> PyResult<Py
         Kind::Covector => any(Py::new(py, base.add_subclass(Covector {}))),
         Kind::Point => any(Py::new(py, base.add_subclass(Point {}))),
         Kind::Frame => any(Py::new(py, base.add_subclass(Frame {}))),
+        Kind::Curve => any(Py::new(py, base.add_subclass(Curve {}))),
         Kind::Coordinates => any(Py::new(py, base.add_subclass(Coordinates {}))),
         Kind::Rotation => any(Py::new(
             py,
@@ -708,6 +714,7 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
             Some("Covector" | "coordinate_covector") => Kind::Covector,
             Some("Point") => Kind::Point,
             Some("frame_world" | "frame_child") => Kind::Frame,
+            Some("parametric_curve") => Kind::Curve,
             Some(
                 "coordinates_cartesian"
                 | "coordinates_polar"

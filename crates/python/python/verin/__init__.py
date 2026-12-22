@@ -53,6 +53,7 @@ from verin._verin import (
     Point,
     Frame,
     Coordinates,
+    Curve,
     Rotation,
     RigidTransform,
     Transform,
@@ -142,7 +143,7 @@ _mix_in(Float, FLOAT_METHODS)
 _mix_in(Approximation, APPROXIMATION_METHODS)
 _mix_in(ComplexInterval, COMPLEXINTERVAL_METHODS)
 _mix_in(NoLimit, NOLIMIT_METHODS)
-from verin._operations.calculus import COORDINATES_METHODS, SERIESEXPANSION_METHODS, VECTOR_METHODS as CHART_VECTOR_METHODS
+from verin._operations.calculus import COORDINATES_METHODS, CURVE_METHODS, SERIESEXPANSION_METHODS, VECTOR_METHODS as CHART_VECTOR_METHODS
 
 from verin._operations.linear_algebra import (
     AFFINETRANSFORM_METHODS, FRAME_METHODS, POINT_METHODS, RIGIDTRANSFORM_METHODS,
@@ -155,6 +156,7 @@ class Scaling(*SCALING_METHODS):
 
 _mix_in(Frame, FRAME_METHODS)
 _mix_in(Coordinates, COORDINATES_METHODS)
+_mix_in(Curve, CURVE_METHODS)
 _mix_in(AffineTransform, AFFINETRANSFORM_METHODS, override_inherited=True)
 _mix_in(Rotation, ROTATION_METHODS, override_inherited=True)
 _mix_in(RigidTransform, RIGIDTRANSFORM_METHODS, override_inherited=True)
@@ -381,6 +383,7 @@ __all__ = [
     "Point",
     "Frame",
     "Coordinates",
+    "Curve",
     "Rotation",
     "RigidTransform",
     "Transform",

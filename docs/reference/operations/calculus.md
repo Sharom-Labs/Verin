@@ -455,3 +455,45 @@ Changes both variable names and the orthonormal basis of a vector field.
 | --- | --- | --- | --- |
 | `vector` | `expression` | Required | A vector field in a coordinate basis. |
 | `coordinates` | `expression` | Required | A coordinate system. |
+
+## `curve.parametric`
+
+Creates a parametric curve in the direction of increasing parameter.
+
+- Python: `Curve.parametric(…)`
+- Rust: `ctx.curve_parametric(…)`
+- C: `verin_curve_parametric(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `parameter` | `expression` | Required | The real curve parameter, bound only in the components. |
+| `components` | `list[expression]` | Required | The Cartesian world-frame components of the curve. |
+| `over` | `list[expression]` | Required | Two finite real endpoints ordered from start to finish. |
+
+## `curve.reversed`
+
+Traverses the same curve in the opposite direction.
+
+- Python: `value.reversed(…)`
+- Rust: `ctx.curve_reversed(…)`
+- C: `verin_curve_reversed(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `curve` | `expression` | Required | An oriented curve. |
+
+## `vector.line_integral`
+
+Integrates the tangential pullback of the vector field. An unproved path condition leaves the integral unevaluated.
+
+- Python: `value.line_integral(…)`
+- Rust: `ctx.vector_line_integral(…)`
+- C: `verin_vector_line_integral(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `vector` | `expression` | Required | A constant vector or a Cartesian vector field. |
+| `along` | `expression` | Required | The oriented integration path. |

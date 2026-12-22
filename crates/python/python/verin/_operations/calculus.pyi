@@ -3,7 +3,7 @@ from typing import Literal, Protocol
 
 from datetime import timedelta
 
-from verin import Coordinates, Covector, Expression, Frame, LazyExpression, Matrix, NoLimit, SeriesExpansion, Truth, Vector
+from verin import Coordinates, Covector, Curve, Expression, Frame, LazyExpression, Matrix, NoLimit, SeriesExpansion, Truth, Vector
 
 
 class _SumCall(Protocol):
@@ -87,6 +87,7 @@ class CalculusVectorMethods:
     def is_conservative(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Truth | Expression: ...
     def potential(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
     def in_coordinates(self, coordinates: Coordinates, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Vector | Expression: ...
+    def line_integral(self, *, along: Curve, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
 
 
 VECTOR_METHODS: tuple[type, ...] = (CalculusVectorMethods,)
@@ -104,3 +105,12 @@ class CalculusCoordinatesMethods:
 
 
 COORDINATES_METHODS: tuple[type, ...] = (CalculusCoordinatesMethods,)
+
+
+class CalculusCurveMethods:
+    @staticmethod
+    def parametric(parameter: Expression, components: list[Expression], *, over: list[Expression], budget: timedelta | dict[str, int | timedelta] | None = None) -> Curve | Expression: ...
+    def reversed(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Curve | Expression: ...
+
+
+CURVE_METHODS: tuple[type, ...] = (CalculusCurveMethods,)

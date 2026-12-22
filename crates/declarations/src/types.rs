@@ -24,6 +24,8 @@ pub enum Type {
     Frame,
     /// A coordinate chart owning an ordered list of scalar symbols.
     Coordinates,
+    /// An oriented parametric curve.
+    Curve,
     Rotation,
     RigidTransform,
     AffineTransform,
@@ -150,6 +152,7 @@ impl Type {
                 | Type::Point
                 | Type::Frame
                 | Type::Coordinates
+                | Type::Curve
                 | Type::Rotation
                 | Type::RigidTransform
                 | Type::AffineTransform

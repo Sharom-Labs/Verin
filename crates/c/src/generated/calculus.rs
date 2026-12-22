@@ -267,6 +267,30 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         ],
         result: c"expression",
     },
+    OperationInfo {
+        name: c"curve.parametric",
+        parameters: &[
+            ParameterInfo { name: c"parameter", kind: c"expression", default: None },
+            ParameterInfo { name: c"components", kind: c"list[expression]", default: None },
+            ParameterInfo { name: c"over", kind: c"list[expression]", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"curve.reversed",
+        parameters: &[
+            ParameterInfo { name: c"curve", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"vector.line_integral",
+        parameters: &[
+            ParameterInfo { name: c"vector", kind: c"expression", default: None },
+            ParameterInfo { name: c"along", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
 ];
 
 /// Options for `hessian`. Start from `verin_hessian_options_init`.
@@ -2499,6 +2523,201 @@ pub unsafe extern "C" fn verin_vector_in_coordinates(
             let coordinates = Expr::from_bits(coordinates);
             let options = vector_in_coordinates_options(ctx, options)?;
             ctx.vector_in_coordinates(vector, coordinates, options)
+        })
+    }
+}
+
+/// Options for `curve.parametric`. Start from `verin_curve_parametric_options_init`.
+#[repr(C)]
+pub struct verin_curve_parametric_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_curve_parametric_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_curve_parametric_options_init(options: *mut verin_curve_parametric_options) {
+    let defaults = verin_curve_parametric_options {
+        size: size_of::<verin_curve_parametric_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_curve_parametric_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_curve_parametric_options` of at least its `size` bytes.
+unsafe fn curve_parametric_options(ctx: &Ctx<'_>, options: *const verin_curve_parametric_options) -> Result<CurveParametricOptions, Error> {
+    let mut chosen = CurveParametricOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_curve_parametric_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Creates a parametric curve in the direction of increasing parameter.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_curve_parametric(
+    ctx: *const Context,
+    parameter: u64,
+    components: *const Value,
+    over: *const Value,
+    options: *const verin_curve_parametric_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let parameter = Expr::from_bits(parameter);
+            let components = required_from::<Vec<Expr>>(ctx, raw::object(components), "components")?;
+            let over = required_from::<Vec<Expr>>(ctx, raw::object(over), "over")?;
+            let options = curve_parametric_options(ctx, options)?;
+            ctx.curve_parametric(parameter, &components, &over, options)
+        })
+    }
+}
+
+/// Options for `curve.reversed`. Start from `verin_curve_reversed_options_init`.
+#[repr(C)]
+pub struct verin_curve_reversed_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_curve_reversed_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_curve_reversed_options_init(options: *mut verin_curve_reversed_options) {
+    let defaults = verin_curve_reversed_options {
+        size: size_of::<verin_curve_reversed_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_curve_reversed_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_curve_reversed_options` of at least its `size` bytes.
+unsafe fn curve_reversed_options(ctx: &Ctx<'_>, options: *const verin_curve_reversed_options) -> Result<CurveReversedOptions, Error> {
+    let mut chosen = CurveReversedOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_curve_reversed_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Traverses the same curve in the opposite direction.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_curve_reversed(
+    ctx: *const Context,
+    curve: u64,
+    options: *const verin_curve_reversed_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let curve = Expr::from_bits(curve);
+            let options = curve_reversed_options(ctx, options)?;
+            ctx.curve_reversed(curve, options)
+        })
+    }
+}
+
+/// Options for `vector.line_integral`. Start from `verin_vector_line_integral_options_init`.
+#[repr(C)]
+pub struct verin_vector_line_integral_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_vector_line_integral_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_vector_line_integral_options_init(options: *mut verin_vector_line_integral_options) {
+    let defaults = verin_vector_line_integral_options {
+        size: size_of::<verin_vector_line_integral_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_vector_line_integral_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_vector_line_integral_options` of at least its `size` bytes.
+unsafe fn vector_line_integral_options(ctx: &Ctx<'_>, options: *const verin_vector_line_integral_options) -> Result<VectorLineIntegralOptions, Error> {
+    let mut chosen = VectorLineIntegralOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_vector_line_integral_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Integrates the tangential pullback of the vector field. An unproved path condition leaves the integral unevaluated.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_vector_line_integral(
+    ctx: *const Context,
+    vector: u64,
+    along: u64,
+    options: *const verin_vector_line_integral_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let vector = Expr::from_bits(vector);
+            let along = Expr::from_bits(along);
+            let options = vector_line_integral_options(ctx, options)?;
+            ctx.vector_line_integral(vector, along, options)
         })
     }
 }

@@ -67,6 +67,12 @@ CHECK_C_SYMBOL(verin_coordinate_vector);
 CHECK_C_SYMBOL(verin_coordinate_vector_options_init);
 CHECK_C_SYMBOL(verin_vector_in_coordinates);
 CHECK_C_SYMBOL(verin_vector_in_coordinates_options_init);
+CHECK_C_SYMBOL(verin_curve_parametric);
+CHECK_C_SYMBOL(verin_curve_parametric_options_init);
+CHECK_C_SYMBOL(verin_curve_reversed);
+CHECK_C_SYMBOL(verin_curve_reversed_options_init);
+CHECK_C_SYMBOL(verin_vector_line_integral);
+CHECK_C_SYMBOL(verin_vector_line_integral_options_init);
 {
     verin_value* option_value_0 = verin_value_new_expression(parse(ctx, "x"));
     CHECK(option_value_0 != NULL);
@@ -336,4 +342,39 @@ CHECK_C_SYMBOL(verin_vector_in_coordinates_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_vector_in_coordinates(ctx, parse(ctx, "coordinate_vector(coordinates_cartesian(((120,), (121,)), frame_world), (1, 2))"), parse(ctx, "coordinates_cartesian(((97,), (98,)), frame_world)"), NULL, &result), "verin_vector_in_coordinates");
+}
+{
+    verin_value* a1_0 = verin_value_new_expression(parse(ctx, "x"));
+    CHECK(a1_0 != NULL);
+    verin_value* a1_1 = verin_value_new_expression(parse(ctx, "0"));
+    CHECK(a1_1 != NULL);
+    verin_value* a1_2 = verin_value_new_expression(parse(ctx, "0"));
+    CHECK(a1_2 != NULL);
+    const verin_value* a1_items[] = { a1_0, a1_1, a1_2 };
+    verin_value* a1 = NULL;
+    CHECK(verin_value_new_list(a1_items, 3, &a1) == VERIN_OK);
+    verin_value* a2_0 = verin_value_new_expression(parse(ctx, "0"));
+    CHECK(a2_0 != NULL);
+    verin_value* a2_1 = verin_value_new_expression(parse(ctx, "1"));
+    CHECK(a2_1 != NULL);
+    const verin_value* a2_items[] = { a2_0, a2_1 };
+    verin_value* a2 = NULL;
+    CHECK(verin_value_new_list(a2_items, 2, &a2) == VERIN_OK);
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_curve_parametric(ctx, parse(ctx, "x"), a1, a2, NULL, &result), "verin_curve_parametric");
+    verin_value_free(a2);
+    verin_value_free(a2_1);
+    verin_value_free(a2_0);
+    verin_value_free(a1);
+    verin_value_free(a1_2);
+    verin_value_free(a1_1);
+    verin_value_free(a1_0);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_curve_reversed(ctx, parse(ctx, "parametric_curve((t ↦ (t, 0, 0)), 0, 1, false)"), NULL, &result), "verin_curve_reversed");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_vector_line_integral(ctx, parse(ctx, "Vector(1, 2, 3)"), parse(ctx, "parametric_curve((t ↦ (t, 0, 0)), 0, 1, false)"), NULL, &result), "verin_vector_line_integral");
 }

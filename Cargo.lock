@@ -330,6 +330,7 @@ dependencies = [
  "verin-elementary-functions",
  "verin-execution",
  "verin-format",
+ "verin-integration",
  "verin-kernel",
  "verin-linear-algebra",
  "verin-parsing",
