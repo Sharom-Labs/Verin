@@ -7,27 +7,33 @@ use crate::PolynomialError;
 
 pub(super) struct Basis {
     pub rows: Vec<Vec<i128>>,
-    pub inverse: Vec<Vec<i128>>,
+    // Only the original factor pairings are needed, not the appended trace
+    // coordinates. The inverse row operations change columns, so store them
+    // contiguously.
+    pub inverse_columns: Vec<Vec<i128>>,
 }
 
 impl Basis {
-    pub(super) fn new(rows: Vec<Vec<i128>>) -> Self {
-        let n = rows.len();
-        let mut inverse = vec![vec![0; n]; n];
-        for (i, row) in inverse.iter_mut().enumerate() {
-            row[i] = 1;
+    pub(super) fn new(rows: Vec<Vec<i128>>, factors: usize) -> Self {
+        let mut inverse_columns = vec![vec![0; factors]; rows.len()];
+        for (i, col) in inverse_columns[..factors].iter_mut().enumerate() {
+            col[i] = 1;
         }
-        Self { rows, inverse }
+        Self {
+            rows,
+            inverse_columns,
+        }
     }
 
-    fn add_multiple(&mut self, dst: usize, src: usize, q: i128) -> Option<()> {
+    fn add_multiple(&mut self, dst: usize, src: usize, q: i64) -> Option<()> {
         let (lo, hi) = self.rows.split_at_mut(dst);
         for (a, b) in hi[0].iter_mut().zip(&lo[src]) {
-            *a = a.checked_sub(b.checked_mul(q)?)?;
+            *a = a.checked_sub(scaled(*b, q)?)?;
         }
         // B' = (I − q E_dst,src) B, so U'⁻¹ = U⁻¹ (I + q E_dst,src).
-        for r in &mut self.inverse {
-            r[src] = r[src].checked_add(r[dst].checked_mul(q)?)?;
+        let (lo, hi) = self.inverse_columns.split_at_mut(dst);
+        for (a, b) in lo[src].iter_mut().zip(&hi[0]) {
+            *a = a.checked_add(scaled(*b, q)?)?;
         }
         Some(())
     }
@@ -65,7 +71,7 @@ impl Basis {
                 }
                 if size.abs() > 0.501 {
                     let q = size.round();
-                    if self.add_multiple(k, j, q as i128).is_none() {
+                    if self.add_multiple(k, j, q as i64).is_none() {
                         return Ok(false);
                     }
                     let (earlier, current) = mu.split_at_mut(k);
@@ -85,9 +91,7 @@ impl Basis {
                 continue;
             }
             self.rows.swap(k, k - 1);
-            for row in &mut self.inverse {
-                row.swap(k, k - 1);
-            }
+            self.inverse_columns.swap(k, k - 1);
             let next_m = m * length[k - 1] / d;
             length[k] *= length[k - 1] / d;
             length[k - 1] = d;
@@ -102,6 +106,16 @@ impl Basis {
             k = (k - 1).max(1);
         }
         Ok(true)
+    }
+}
+
+// The chosen multiplier fits an i64. A product of two i64s fits an
+// i128; only wider entries need the full checked multiplication.
+fn scaled(value: i128, q: i64) -> Option<i128> {
+    if let Ok(value) = i64::try_from(value) {
+        Some(i128::from(value) * i128::from(q))
+    } else {
+        value.checked_mul(i128::from(q))
     }
 }
 
