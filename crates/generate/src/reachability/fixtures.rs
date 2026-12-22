@@ -129,6 +129,9 @@ pub(super) fn option(op: &Operation) -> Option<(&'static str, Input)> {
         "image_set" => Some(("where", E("x != 0"))),
         "limit" => Some(("to", E("0"))),
         name if name.starts_with("elliptic_integral_") => Some(("parameter", E("1/4"))),
+        "jacobi_sn" | "jacobi_cn" | "jacobi_dn" | "jacobi_amplitude" => {
+            Some(("parameter", E("1/4")))
+        }
         _ => None,
     }
 }

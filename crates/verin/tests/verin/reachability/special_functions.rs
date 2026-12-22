@@ -8,7 +8,10 @@ use crate::support::with_ctx;
 #[rustfmt::skip]
 fn jacobi_sn_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
-        let _ = ctx.jacobi_sn(ctx.parse("1/2", Default::default())?, Default::default())?;
+        let _ = ctx.jacobi_sn(
+            ctx.parse("1/2", Default::default())?,
+            JacobiSnOptions { parameter: Some(ctx.parse("1/4", Default::default())?), ..Default::default() },
+        )?;
         Ok(())
     });
 }
@@ -17,7 +20,10 @@ fn jacobi_sn_reaches_the_public_rust_api() {
 #[rustfmt::skip]
 fn jacobi_cn_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
-        let _ = ctx.jacobi_cn(ctx.parse("1/2", Default::default())?, Default::default())?;
+        let _ = ctx.jacobi_cn(
+            ctx.parse("1/2", Default::default())?,
+            JacobiCnOptions { parameter: Some(ctx.parse("1/4", Default::default())?), ..Default::default() },
+        )?;
         Ok(())
     });
 }
@@ -26,7 +32,10 @@ fn jacobi_cn_reaches_the_public_rust_api() {
 #[rustfmt::skip]
 fn jacobi_dn_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
-        let _ = ctx.jacobi_dn(ctx.parse("1/2", Default::default())?, Default::default())?;
+        let _ = ctx.jacobi_dn(
+            ctx.parse("1/2", Default::default())?,
+            JacobiDnOptions { parameter: Some(ctx.parse("1/4", Default::default())?), ..Default::default() },
+        )?;
         Ok(())
     });
 }
@@ -35,7 +44,10 @@ fn jacobi_dn_reaches_the_public_rust_api() {
 #[rustfmt::skip]
 fn jacobi_amplitude_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
-        let _ = ctx.jacobi_amplitude(ctx.parse("1/2", Default::default())?, Default::default())?;
+        let _ = ctx.jacobi_amplitude(
+            ctx.parse("1/2", Default::default())?,
+            JacobiAmplitudeOptions { parameter: Some(ctx.parse("1/4", Default::default())?), ..Default::default() },
+        )?;
         Ok(())
     });
 }

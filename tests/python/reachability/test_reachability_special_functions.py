@@ -52,19 +52,19 @@ def test_public_operation(public_operation, owner, member, mode):
 
 
 def test_call_jacobi_sn():
-    v.special.jacobi_sn(v.Expression.parse("1/2"))
+    v.special.jacobi_sn(v.Expression.parse("1/2"), parameter=v.Expression.parse("1/4"))
 
 
 def test_call_jacobi_cn():
-    v.special.jacobi_cn(v.Expression.parse("1/2"))
+    v.special.jacobi_cn(v.Expression.parse("1/2"), parameter=v.Expression.parse("1/4"))
 
 
 def test_call_jacobi_dn():
-    v.special.jacobi_dn(v.Expression.parse("1/2"))
+    v.special.jacobi_dn(v.Expression.parse("1/2"), parameter=v.Expression.parse("1/4"))
 
 
 def test_call_jacobi_amplitude():
-    v.special.jacobi_amplitude(v.Expression.parse("1/2"))
+    v.special.jacobi_amplitude(v.Expression.parse("1/2"), parameter=v.Expression.parse("1/4"))
 
 
 def test_call_hankel_first_kind():

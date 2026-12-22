@@ -82,20 +82,32 @@ CHECK_C_SYMBOL(verin_polylog_options_init);
 CHECK_C_SYMBOL(verin_zeta_function);
 CHECK_C_SYMBOL(verin_zeta_function_options_init);
 {
+    verin_jacobi_sn_options options;
+    verin_jacobi_sn_options_init(&options);
+    options.parameter = parse(ctx, "1/4");
     verin_expression result = VERIN_NO_EXPRESSION;
-    check_operation_status(ctx, verin_jacobi_sn(ctx, parse(ctx, "1/2"), NULL, &result), "verin_jacobi_sn");
+    check_operation_status(ctx, verin_jacobi_sn(ctx, parse(ctx, "1/2"), &options, &result), "verin_jacobi_sn");
 }
 {
+    verin_jacobi_cn_options options;
+    verin_jacobi_cn_options_init(&options);
+    options.parameter = parse(ctx, "1/4");
     verin_expression result = VERIN_NO_EXPRESSION;
-    check_operation_status(ctx, verin_jacobi_cn(ctx, parse(ctx, "1/2"), NULL, &result), "verin_jacobi_cn");
+    check_operation_status(ctx, verin_jacobi_cn(ctx, parse(ctx, "1/2"), &options, &result), "verin_jacobi_cn");
 }
 {
+    verin_jacobi_dn_options options;
+    verin_jacobi_dn_options_init(&options);
+    options.parameter = parse(ctx, "1/4");
     verin_expression result = VERIN_NO_EXPRESSION;
-    check_operation_status(ctx, verin_jacobi_dn(ctx, parse(ctx, "1/2"), NULL, &result), "verin_jacobi_dn");
+    check_operation_status(ctx, verin_jacobi_dn(ctx, parse(ctx, "1/2"), &options, &result), "verin_jacobi_dn");
 }
 {
+    verin_jacobi_amplitude_options options;
+    verin_jacobi_amplitude_options_init(&options);
+    options.parameter = parse(ctx, "1/4");
     verin_expression result = VERIN_NO_EXPRESSION;
-    check_operation_status(ctx, verin_jacobi_amplitude(ctx, parse(ctx, "1/2"), NULL, &result), "verin_jacobi_amplitude");
+    check_operation_status(ctx, verin_jacobi_amplitude(ctx, parse(ctx, "1/2"), &options, &result), "verin_jacobi_amplitude");
 }
 {
     verin_expression result = VERIN_NO_EXPRESSION;
