@@ -221,6 +221,41 @@ right half-plane, then uses the differentiated recurrence to shift back.
 The numeric evaluator currently caps the order at 64 and fails closed
 when it cannot enclose the requested result.
 
+## Beta functions: principal branches and parameter poles
+
+`beta_function(a, b)` is the meromorphic quotient
+$\Gamma(a)\Gamma(b)/\Gamma(a+b)$. It has no branch cut. A nonpositive
+integer in either numerator parameter is a pole when the denominator
+is regular. At intersections of singular hyperplanes the evaluator
+must not assign a value by dividing totalized gamma values or silently
+choosing a one-parameter restriction. If only $a+b$ is a nonpositive
+integer, the reciprocal gamma factor vanishes, so the value is zero.
+On the regular domain with all three gamma factors finite, the two
+parameter derivatives are $B(a,b)(\psi(a)-\psi(a+b))$ and
+$B(a,b)(\psi(b)-\psi(a+b))$, where $\psi$ is digamma.
+
+`beta_incomplete(x, alpha=a, beta=b)` is the principal continuation of
+$\int_0^x t^{a-1}(1-t)^{b-1}\,dt$ from $0<x<1$, initially with
+$\operatorname{Re}(a)>0$. Its principal powers give cuts
+$(-\infty,0]$ and $[1,\infty)$, with the convergent endpoint values
+$B_0(a,b)=0$ for $\operatorname{Re}(a)>0$, and $B_1(a,b)=B(a,b)$ when
+both real parts are positive. Special parameters can remove a cut. The
+continuation in $a$ has possible poles at nonpositive integers (a
+vanishing series coefficient can remove a pole). Away from the cuts
+and parameter poles its $x$ derivative is $x^{a-1}(1-x)^{b-1}$.
+The guarded derivative rule covers positive real shapes and $0<x<1$;
+parameter derivatives are not silently dropped.
+
+`beta_incomplete_regularized(x, alpha=a, beta=b)` has the same principal
+convention and divides by $B(a,b)$, both for the function and its $x$
+derivative. At singular parameter values the quotient can have
+cancellations; the evaluator must certify the continuation or decline,
+not divide by zero. On positive real parameters it takes the endpoint
+values 0 and 1. The certified incomplete evaluator works first on
+positive real shapes and $0\le x\le1$, with bounded series near zero
+and the complementary identity near one. Unsupported inputs and
+uncertain poles fail closed. Symbolic calls preserve the full arguments.
+
 ## Zeta and polylogarithm: principal branches
 
 `zeta_function(s)` is the meromorphic continuation of the Riemann zeta
@@ -284,6 +319,57 @@ The fixed-characteristic, fixed-parameter amplitude derivative is the
 reciprocal of $(1-n\sin^2\phi)\sqrt{1-m\sin^2\phi}$. The enclosure
 majorant includes the geometric series of this extra factor, and the
 complete evaluator rejects the singular endpoint $n=1$.
+
+## Cylindrical Bessel, Airy, Hankel and spherical Bessel functions
+
+The cylindrical functions take a required `order=`. `bessel_first_kind`
+and `modified_bessel_first_kind` are the principal $J_\nu(x)$ and
+$I_\nu(x)$, normalized by their $(x/2)^\nu/\Gamma(\nu+1)$ series.
+For noninteger order the principal power has cut $(-\infty,0]$; for
+integer order both functions are entire in $x$, with negative integer
+orders handled by reflection ($J_{-n}=(-1)^nJ_n$, $I_{-n}=I_n$).
+The apparent gamma singularity at a negative integer order is removable,
+not a pole. At zero, use the series limit when finite, not a totalized
+power.
+
+`bessel_second_kind` and `modified_bessel_second_kind` are the principal
+$Y_\nu$ and $K_\nu$ on the same slit plane. The origin is excluded:
+$K_\nu$ is singular there for real orders, while $Y_\nu$ can have a
+finite limit (for example a negative half-integer order). At noninteger order they are the connection formulas
+$Y_\nu=(\cos(\pi\nu)J_\nu-J_{-\nu})/\sin(\pi\nu)$ and
+$K_\nu=\pi(I_{-\nu}-I_\nu)/(2\sin(\pi\nu))$. Integer order is a
+removable parameter singularity, with a logarithmic-series limit; never
+evaluate the connection formula by dividing by zero. Derivatives hold
+with the order fixed and on the same analytic domain. The $x$ derivatives
+of $J_\nu,Y_\nu$ are $(F_{\nu-1}-F_{\nu+1})/2$, that of $I_\nu$
+is $(I_{\nu-1}+I_{\nu+1})/2$, and that of $K_\nu$ is
+$-(K_{\nu-1}+K_{\nu+1})/2$. A varying order is not silently dropped.
+
+`airy_ai(x)` and `airy_bi(x)` are entire solutions of $f''=xf$.
+Their values and slopes at zero are $(3^{-2/3}/\Gamma(2/3),-3^{-1/3}/\Gamma(1/3))$
+and $(3^{-1/6}/\Gamma(2/3),3^{1/6}/\Gamma(1/3))$ respectively.
+There is no parameter pole. The two entire series from those initial
+values also give their derivatives term by term.
+
+`hankel_first_kind` and `hankel_second_kind` are $J_\nu+iY_\nu$ and
+$J_\nu-iY_\nu$ with the same cut and origin exclusion as $Y_\nu$.
+Their argument derivatives use the cylindrical difference recurrence.
+`spherical_bessel_first_kind` and `spherical_bessel_second_kind` are
+$\sqrt{\pi/(2x)}(J_{\nu+1/2}(x),Y_{\nu+1/2}(x))$ on the principal
+slit plane; the factor $(x/2)^{\nu+1/2}$ combines with the square root
+on that sheet. At nonnegative integer degree the first kind extends to
+an entire function, and the second kind is meromorphic in $x$ with a
+pole at zero. At regular nonzero arguments either derivative is
+$\nu F_\nu/x-F_{\nu+1}$, equivalently
+$(F_{\nu-1}-F_{\nu+1}-F_\nu/x)/2$. The composition rule is
+guarded on the principal slit plane and excludes the quotient at zero.
+
+Certified evaluation starts with bounded power series and connection
+formulas whose denominators are certified nonzero, using integer-order
+formulas where they are supported. Airy uses bounded entire series;
+Hankel and spherical enclosures compose the cylindrical enclosures.
+Unsupported regions, ambiguous cuts or removable parameter singularities
+without a certified limit, and unproved precision all fail closed.
 
 ## Hypergeometric series: parameter poles and the principal branches
 

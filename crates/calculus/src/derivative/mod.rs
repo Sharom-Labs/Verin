@@ -12,7 +12,10 @@
 //! dropping terms that do not mention the variable is added (see
 //! [`definedness`]).
 
+mod airy;
 mod applied;
+mod bessel;
+mod beta;
 mod complete_gamma;
 mod complex_parts;
 mod cuts;

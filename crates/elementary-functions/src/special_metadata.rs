@@ -56,6 +56,19 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
         }};
     }
     match name {
+        "airy_ai" => entry!(airy_ai, None, TOTAL => PropertyValue::Flag(true)),
+        "airy_bi" => entry!(airy_bi, None, TOTAL => PropertyValue::Flag(true)),
+        "hankel_first_kind" => entry!(hankel_first_kind, None),
+        "hankel_second_kind" => entry!(hankel_second_kind, None),
+        "spherical_bessel_first_kind" => entry!(spherical_bessel_first_kind, None),
+        "spherical_bessel_second_kind" => entry!(spherical_bessel_second_kind, None),
+        "bessel_first_kind" => entry!(bessel_first_kind, None),
+        "bessel_second_kind" => entry!(bessel_second_kind, None),
+        "modified_bessel_first_kind" => entry!(modified_bessel_first_kind, None),
+        "modified_bessel_second_kind" => entry!(modified_bessel_second_kind, None),
+        "beta_function" => entry!(beta_function, None),
+        "beta_incomplete" => entry!(beta_incomplete, None),
+        "beta_incomplete_regularized" => entry!(beta_incomplete_regularized, None),
         "hypergeometric" => grouped!(hypergeometric, construct_hypergeometric),
         "appell_f1" => grouped!(appell_f1, construct_appell),
         "complementary_error_function" => erf!(

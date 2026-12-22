@@ -27,7 +27,19 @@ mod symbolic;
 pub use geometry::{GeometryArithmetic, geometry_binary};
 pub use matrix::MATRIX;
 
-use verin_kernel::{RegistrationError, RegistryBuilder};
+use verin_kernel::{Ctx, Error, Expr, RegistrationError, RegistryBuilder, Value};
+
+/// Row reduction for an internal caller that handles exceptional pivots
+/// itself. The result is a matrix guarded by the relevant pivot conditions;
+/// this does not compute any of the complementary parameter cases.
+#[doc(hidden)]
+pub fn guarded_row_reduce(ctx: &Ctx<'_>, matrix: Expr) -> Result<Expr, Error> {
+    let (dense, mut guards) =
+        operations::matrix_argument(ctx, "row_reduce", &[Value::Expr(matrix)], 0)?;
+    let reduced = operations::reduction::reduce(ctx, &dense, false)?;
+    guards.extend_from_slice(reduced.guards());
+    matrix::with_guards(ctx, reduced.reduced(ctx)?, &guards)
+}
 
 /// The operations [`register`] adds, for registries built from a subset of
 /// crates (tests): pass them to `RegistryBuilder::finish`.

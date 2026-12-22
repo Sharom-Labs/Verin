@@ -109,7 +109,7 @@ fn integrated_series(z: &Complex, bits: u64, run: &Run, series: Series) -> Resul
 
 /// For T > 0, Ei(-T) = -∫_T^∞ exp(-t)/t dt, so
 /// |gamma + log(T) + series(-T)| <= exp(-T)/T < 2^-T for T >= 1.
-fn euler_mascheroni(bits: u64, run: &Run) -> Result<Ball, Error> {
+pub(super) fn euler_mascheroni(bits: u64, run: &Run) -> Result<Ball, Error> {
     let t = exact(integer(bits as i64));
     let sum = integrated_series(&Complex::real(t.negate()), bits, run, Series::Ei)?.real;
     let log = logarithm(&t, bits, run)?;

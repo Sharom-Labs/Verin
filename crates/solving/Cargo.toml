@@ -15,6 +15,7 @@ test = false
 verin-checking.workspace = true
 verin-core-functions.workspace = true
 verin-kernel.workspace = true
+verin-linear-algebra.workspace = true
 verin-number-theory.workspace = true
 verin-rewriting.workspace = true
 
@@ -26,7 +27,6 @@ verin-calculus = { path = "../calculus" }
 verin-conditions = { path = "../conditions" }
 verin-elementary-functions = { path = "../elementary-functions" }
 verin-execution = { path = "../execution" }
-verin-linear-algebra = { path = "../linear-algebra" }
 verin-parsing = { path = "../parsing" }
 verin-printing = { path = "../printing" }
 verin-sets = { path = "../sets" }

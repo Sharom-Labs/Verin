@@ -6,6 +6,169 @@ use crate::support::with_ctx;
 
 #[test]
 #[rustfmt::skip]
+fn hankel_first_kind_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.hankel_first_kind(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn hankel_second_kind_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.hankel_second_kind(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn spherical_bessel_first_kind_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.spherical_bessel_first_kind(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn spherical_bessel_second_kind_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.spherical_bessel_second_kind(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn airy_ai_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.airy_ai(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn airy_bi_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.airy_bi(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn bessel_first_kind_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.bessel_first_kind(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn bessel_second_kind_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.bessel_second_kind(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn modified_bessel_first_kind_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.modified_bessel_first_kind(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn modified_bessel_second_kind_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.modified_bessel_second_kind(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn beta_function_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.beta_function(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn beta_incomplete_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.beta_incomplete(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn beta_incomplete_regularized_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.beta_incomplete_regularized(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn error_function_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.error_function(ctx.parse("1/2", Default::default())?, Default::default())?;
