@@ -201,6 +201,8 @@ CHECK_C_SYMBOL(verin_rigid_transform_rotation);
 CHECK_C_SYMBOL(verin_rigid_transform_rotation_options_init);
 CHECK_C_SYMBOL(verin_rigid_transform_translation);
 CHECK_C_SYMBOL(verin_rigid_transform_translation_options_init);
+CHECK_C_SYMBOL(verin_rigid_transform_translation_only);
+CHECK_C_SYMBOL(verin_rigid_transform_translation_only_options_init);
 CHECK_C_SYMBOL(verin_frame);
 CHECK_C_SYMBOL(verin_frame_options_init);
 CHECK_C_SYMBOL(verin_frame_parent);
@@ -263,6 +265,8 @@ CHECK_C_SYMBOL(verin_scaling);
 CHECK_C_SYMBOL(verin_scaling_options_init);
 CHECK_C_SYMBOL(verin_scaling_along);
 CHECK_C_SYMBOL(verin_scaling_along_options_init);
+CHECK_C_SYMBOL(verin_transform_apply_collection);
+CHECK_C_SYMBOL(verin_transform_apply_collection_options_init);
 CHECK_C_SYMBOL(verin_frame_tree);
 CHECK_C_SYMBOL(verin_frame_tree_options_init);
 {
@@ -707,6 +711,10 @@ CHECK_C_SYMBOL(verin_frame_tree_options_init);
 }
 {
     verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_rigid_transform_translation_only(ctx, parse(ctx, "Vector(1, 2, 3)"), NULL, &result), "verin_rigid_transform_translation_only");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_frame(ctx, "reachability_argument", VERIN_NUL_TERMINATED, NULL, &result), "verin_frame");
 }
 {
@@ -836,6 +844,21 @@ CHECK_C_SYMBOL(verin_frame_tree_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_scaling_along(ctx, parse(ctx, "Vector(1, 2, 3)"), parse(ctx, "1/2"), NULL, &result), "verin_scaling_along");
+}
+{
+    verin_value* a1_0 = verin_value_new_expression(parse(ctx, "Point(1, 2, 3)"));
+    CHECK(a1_0 != NULL);
+    verin_value* a1_1 = verin_value_new_expression(parse(ctx, "Vector(4, 5, 6)"));
+    CHECK(a1_1 != NULL);
+    const verin_value* a1_items[] = { a1_0, a1_1 };
+    verin_value* a1 = NULL;
+    CHECK(verin_value_new_list(a1_items, 2, &a1) == VERIN_OK);
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_transform_apply_collection(ctx, parse(ctx, "affine_transform(matrix((2,0,0),(0,1,0),(0,0,1)), Vector(1,0,0))"), a1, NULL, &result), "verin_transform_apply_collection");
+    verin_value_free(result);
+    verin_value_free(a1);
+    verin_value_free(a1_1);
+    verin_value_free(a1_0);
 }
 {
     verin_value* a0_0 = verin_value_new_expression(parse(ctx, "frame_world"));

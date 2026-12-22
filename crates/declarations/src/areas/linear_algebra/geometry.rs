@@ -438,6 +438,19 @@ pub(crate) const PLACEMENTS: &[Operation] = &[
         "The translation of the transform.",
     ),
     operation(
+        "rigid_transform_translation_only",
+        CallStyle::Protocol {
+            python: "RigidTransform.translation",
+        },
+        &[Parameter::required(
+            "displacement",
+            Type::Vector,
+            "The translation displacement.",
+        )],
+        Type::RigidTransform,
+        "On the class, constructs a pure translation. On a transform instance, translation is the displacement.",
+    ),
+    operation(
         "frame",
         CallStyle::Constructor { on: Type::Frame },
         &[
@@ -746,6 +759,22 @@ pub(crate) const COMPLETION: &[Operation] = &[
         ],
         Type::AffineTransform,
         "Scales one direction, leaving orthogonal directions unchanged.",
+    ),
+    operation(
+        "transform_apply_collection",
+        CallStyle::Protocol {
+            python: "Transform.__mul__",
+        },
+        &[
+            AFFINE,
+            Parameter::required(
+                "values",
+                Type::List(&Type::Expression),
+                "Points, vectors and covectors, in iteration order.",
+            ),
+        ],
+        Type::List(&Type::Expression),
+        "Applies a transform to every element, retaining each element's geometric kind.",
     ),
     operation(
         "frame.tree",

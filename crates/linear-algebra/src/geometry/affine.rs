@@ -7,7 +7,7 @@ use crate::operations::{arithmetic, determinant, inverse};
 const AFFINE: &str = "affine_transform";
 const MIRROR: &str = "reflection_normal";
 
-static ROWS: [N; 14] = [
+static ROWS: [N; 15] = [
     N::new(AFFINE, 2, affine, metadata),
     N::operation("affine_transform.inverse", inverse_operation, 0),
     N::operation("affine_transform.linear", linear_operation, 0),
@@ -30,6 +30,7 @@ static ROWS: [N; 14] = [
     N::operation("rotation.translation", translation_operation, 0),
     N::operation("scaling", scaling, 0),
     N::operation("scaling.along", along, 0),
+    N::operation("transform_apply_collection", apply_collection, 0),
 ];
 pub(crate) const NOTATIONS: StaticNotations = StaticNotations::new(&ROWS);
 
@@ -210,6 +211,102 @@ fn apply_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         expression("transform", args, 0)?,
         expression("value", args, 1)?,
     )?))
+}
+
+type ApplicationRows = Vec<Vec<(usize, Expr)>>;
+
+// Discard proven zero coefficients once. Translations, diagonal scales,
+// permutations and axis rotations then touch only their nonzero entries.
+fn application_rows(ctx: &Ctx<'_>, matrix: &matrix::Dense) -> Result<ApplicationRows, Error> {
+    let mut rows = Vec::with_capacity(matrix.rows);
+    for i in 0..matrix.rows {
+        ctx.check()?;
+        let mut row = Vec::new();
+        for j in 0..matrix.columns {
+            let value = matrix.entry(i, j);
+            if !matches!(ctx.view(value)?, NodeView::Integer(n) if n.is_zero()) {
+                row.push((j, value));
+            }
+        }
+        rows.push(row);
+    }
+    Ok(rows)
+}
+
+// Prepare the matrix once, and materialize its inverse transpose only if
+// the collection actually contains a covector and the map is not orthogonal.
+fn apply_collection(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    let transform = expression("transform", args, 0)?;
+    let Some(Value::List(items)) = args.get(1) else {
+        return Err(invalid(
+            "values",
+            "give a collection of points, vectors or covectors",
+        ));
+    };
+    if items.is_empty() {
+        return Ok(Value::List(Vec::new()));
+    }
+    let (plain, _) = split_guards(ctx, ctx.force(transform)?)?;
+    let orthogonal = !is_affine(ctx, plain)? || frames::node_args(ctx, plain, MIRROR)?.is_some();
+    let (linear, shift, mut common) = parts(ctx, transform)?;
+    let (linear, guards) = split_guards(ctx, linear)?;
+    common.extend(guards);
+    let dense = matrix::read_dense(ctx, "linear", linear)?;
+    let plan = application_rows(ctx, &dense)?;
+    let (translation, translation_guards) = entries(ctx, shift, VECTOR)?;
+    let mut dual = None;
+    let mut result = Vec::with_capacity(items.len());
+    for i in 0..items.len() {
+        ctx.check()?;
+        let value = expression("values", items, i)?;
+        let (value, mut guards) = split_guards(ctx, ctx.force(value)?)?;
+        let kind = geometry_kind(ctx, value)?.ok_or_else(|| {
+            invalid(
+                "values",
+                "use Point(1, 2, 3) for coordinates, or give a vector or covector",
+            )
+        })?;
+        let (values, extra) = entries(ctx, value, kind)?;
+        guards.extend(extra);
+        if values.len() != dense.columns {
+            return Err(invalid(
+                "values",
+                "give geometric values of the transform's dimension",
+            ));
+        }
+        let rows = if kind == COVECTOR && !orthogonal {
+            if dual.is_none() {
+                let (inv, extra) = inverse::inverse_of(ctx, &dense)?;
+                let inverse_transpose = matrix::read_dense(ctx, "linear", transpose(ctx, inv)?)?;
+                dual = Some((application_rows(ctx, &inverse_transpose)?, extra));
+            }
+            let (inverse_transpose, extra) = dual.as_ref().expect("initialized above");
+            guards.extend(extra.iter().copied());
+            inverse_transpose
+        } else {
+            &plan
+        };
+        if kind == POINT {
+            guards.extend(translation_guards.iter().copied());
+        }
+        let mut output = Vec::with_capacity(rows.len());
+        for (i, row) in rows.iter().enumerate() {
+            let coordinate = rotations::sum_products(
+                ctx,
+                row.iter().map(|&(_, m)| m),
+                row.iter().map(|&(j, _)| values[j]),
+            )?;
+            output.push(if kind == POINT {
+                ctx.add(coordinate, translation[i])?
+            } else {
+                coordinate
+            });
+        }
+        let output = make(ctx, kind, &output)?;
+        guards.extend(common.iter().copied());
+        result.push(Value::Expr(ctx.guarded(output, &guards)?));
+    }
+    Ok(Value::List(result))
 }
 
 fn classify(ctx: &Ctx<'_>, m: Expr, t: Expr) -> Result<Expr, Error> {
@@ -413,6 +510,9 @@ fn along(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     factor(ctx, k, &mut guards)?;
     let (m, extra) = rank_one(ctx, expression("direction", args, 0)?, k)?;
     guards.extend(extra);
+    let translation = center(ctx, m, args.get(2))?;
+    let (_, extra) = split_guards(ctx, translation)?;
+    guards.extend(extra);
     let out = if verin_core_functions::decide(
         ctx,
         ctx.construct_builtin(F::Equal, &[k, ctx.integer(Integer::ONE)?])?,
@@ -425,12 +525,21 @@ fn along(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
             &[ctx.integer(Integer::from_u64(n as u64))?],
         )?
     } else {
-        make(ctx, AFFINE, &[m, center(ctx, m, args.get(2))?])?
+        make(ctx, AFFINE, &[m, translation])?
     };
     Ok(Value::Expr(ctx.guarded(out, &guards)?))
 }
 
 fn scaling(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    let (frame, mut guards) = split_guards(ctx, frames::argument(ctx, args.get(1))?)?;
+    let child_frame = !head(ctx, frame, WORLD)?;
+    let center_dimension = if let Some(Value::Expr(point)) = args.get(2) {
+        let (coordinates, extra) = entries(ctx, *point, POINT)?;
+        guards.extend(extra);
+        Some(coordinates.len())
+    } else {
+        None
+    };
     let factors = match args.first() {
         Some(Value::List(values)) => (0..values.len())
             .map(|i| expression("factors", values, i))
@@ -440,7 +549,14 @@ fn scaling(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
                 function,
                 arguments,
             } if function == F::Tuple.id() => arguments.to_vec(),
-            _ => vec![*x; 3],
+            _ => vec![
+                *x;
+                if child_frame {
+                    3
+                } else {
+                    center_dimension.unwrap_or(3)
+                }
+            ],
         },
         _ => {
             return Err(invalid(
@@ -450,12 +566,23 @@ fn scaling(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         }
     };
     let n = factors.len();
+    if child_frame && n != 3 {
+        return Err(invalid(
+            "factors",
+            "give three factors for a three-dimensional frame",
+        ));
+    }
+    if center_dimension.is_some_and(|dimension| dimension != n) {
+        return Err(invalid(
+            "about",
+            "give a fixed point matching the scale factors' dimension",
+        ));
+    }
     if n == 0 {
         return Err(invalid("factors", "give at least one scale factor"));
     }
     let zero = ctx.integer(Integer::ZERO)?;
     let one = ctx.integer(Integer::ONE)?;
-    let mut guards = Vec::new();
     let mut unit = true;
     for &x in &factors {
         factor(ctx, x, &mut guards)?;
@@ -480,36 +607,26 @@ fn scaling(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         }
     }
     let mut m = matrix::build(ctx, n, n, &items)?;
-    if let Some(Value::Expr(frame)) = args.get(1) {
-        let (frame, extra) = split_guards(ctx, *frame)?;
+    if child_frame {
+        let pose = frames::pose_in(ctx, &[Value::Expr(frame), Value::Nothing])?;
+        let Value::Expr(pose) = pose else {
+            unreachable!()
+        };
+        let (r, _, extra) = parts(ctx, pose)?;
         guards.extend(extra);
-        if !head(ctx, frame, WORLD)? {
-            if n != 3 {
-                return Err(invalid(
-                    "factors",
-                    "give three factors for a three-dimensional frame",
-                ));
-            }
-            let pose = frames::pose_in(ctx, &[Value::Expr(frame), Value::Nothing])?;
-            let Value::Expr(pose) = pose else {
-                unreachable!()
-            };
-            let (r, _, extra) = parts(ctx, pose)?;
-            guards.extend(extra);
-            let Value::Expr(product) =
-                arithmetic::matrix_multiply_operation(ctx, &[Value::Expr(r), Value::Expr(m)])?
-            else {
-                unreachable!()
-            };
-            let Value::Expr(product) = arithmetic::matrix_multiply_operation(
-                ctx,
-                &[Value::Expr(product), Value::Expr(transpose(ctx, r)?)],
-            )?
-            else {
-                unreachable!()
-            };
-            m = product;
-        }
+        let Value::Expr(product) =
+            arithmetic::matrix_multiply_operation(ctx, &[Value::Expr(r), Value::Expr(m)])?
+        else {
+            unreachable!()
+        };
+        let Value::Expr(product) = arithmetic::matrix_multiply_operation(
+            ctx,
+            &[Value::Expr(product), Value::Expr(transpose(ctx, r)?)],
+        )?
+        else {
+            unreachable!()
+        };
+        m = product;
     }
     Ok(Value::Expr(ctx.guarded(
         make(ctx, AFFINE, &[m, center(ctx, m, args.get(2))?])?,

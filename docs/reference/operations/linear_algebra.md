@@ -210,7 +210,7 @@ Returns True if the matrix is always invertible on its domain, False if it is ne
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `matrix` | `expression` | Required | A matrix. |
+| `matrix` | `expression` | Required | An explicit matrix or a matrix symbol. |
 
 ## `inverse`
 
@@ -1342,6 +1342,19 @@ The translation of the transform.
 | --- | --- | --- | --- |
 | `transform` | `expression` | Required | A rigid transform. |
 
+## `rigid_transform_translation_only`
+
+On the class, constructs a pure translation. On a transform instance, translation is the displacement.
+
+- Python: `RigidTransform.translation`
+- Rust: `ctx.rigid_transform_translation_only(…)`
+- C: `verin_rigid_transform_translation_only(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `displacement` | `expression` | Required | The translation displacement. |
+
 ## `frame`
 
 Constructs a named child frame.
@@ -1762,6 +1775,20 @@ Scales one direction, leaving orthogonal directions unchanged.
 | `direction` | `expression` | Required | A nonzero real direction. |
 | `k` | `expression` | Required | The nonzero factor along the direction. |
 | `about` | `optional[expression]` | Absent | The fixed point; defaults to the origin. |
+
+## `transform_apply_collection`
+
+Applies a transform to every element, retaining each element's geometric kind.
+
+- Python: `Transform.__mul__`
+- Rust: `ctx.transform_apply_collection(…)`
+- C: `verin_transform_apply_collection(…)`
+- Result: `list[expression]`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `transform` | `expression` | Required | An affine transform. |
+| `values` | `list[expression]` | Required | Points, vectors and covectors, in iteration order. |
 
 ## `frame.tree`
 

@@ -275,8 +275,16 @@ impl Expression {
         self.arithmetic(py, other, verin::Arithmetic::Subtract, true)
     }
 
-    fn __mul__(&self, py: Python<'_>, other: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-        self.arithmetic(py, other, verin::Arithmetic::Multiply, false)
+    fn __mul__(slf: &Bound<'_, Self>, other: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+        if other.is_instance_of::<crate::classes::Transform>()
+            && !slf.as_any().is_instance_of::<crate::classes::Transform>()
+        {
+            return Err(pyo3::exceptions::PyTypeError::new_err(
+                "Verin applies transforms on the left: write R * v. A row-vector chain v * A * B becomes B * A * v",
+            ));
+        }
+        slf.get()
+            .arithmetic(slf.py(), other, verin::Arithmetic::Multiply, false)
     }
 
     fn __rmul__(&self, py: Python<'_>, other: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {

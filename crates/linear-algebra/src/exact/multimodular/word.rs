@@ -157,6 +157,20 @@ pub(super) fn solve(
     p: u32,
     run: &Run,
 ) -> Result<Option<u32>, Interrupt> {
+    solve_columns(left, right, n, n, p, run)
+}
+
+/// The same solve with any positive number of right-hand sides.
+pub(crate) fn solve_columns(
+    left: &mut [u32],
+    right: &mut [u32],
+    n: usize,
+    width: usize,
+    p: u32,
+    run: &Run,
+) -> Result<Option<u32>, Interrupt> {
+    debug_assert_eq!(left.len(), n * n);
+    debug_assert_eq!(right.len(), n * width);
     let mut determinant = 1;
     for col in 0..n {
         run.check()?;
@@ -169,8 +183,8 @@ pub(super) fn solve(
             for k in col..n {
                 left.swap(at + k, from + k);
             }
-            for k in 0..n {
-                right.swap(at + k, from + k);
+            for k in 0..width {
+                right.swap(col * width + k, pivot_row * width + k);
             }
             determinant = subtract(0, determinant, p);
         }
@@ -180,19 +194,20 @@ pub(super) fn solve(
         for value in &mut left[at + col + 1..at + n] {
             *value = reciprocal.apply(*value, p);
         }
-        for value in &mut right[at..at + n] {
+        let rhs_at = col * width;
+        for value in &mut right[rhs_at..rhs_at + width] {
             *value = reciprocal.apply(*value, p);
         }
         let (above_left, left) = left.split_at_mut(at);
         let (pivot_left, below_left) = left.split_at_mut(n);
-        let (above_right, right) = right.split_at_mut(at);
-        let (pivot_right, below_right) = right.split_at_mut(n);
+        let (above_right, right) = right.split_at_mut(rhs_at);
+        let (pivot_right, below_right) = right.split_at_mut(width);
         let left_rows = above_left
             .chunks_exact_mut(n)
             .chain(below_left.chunks_exact_mut(n));
         let right_rows = above_right
-            .chunks_exact_mut(n)
-            .chain(below_right.chunks_exact_mut(n));
+            .chunks_exact_mut(width)
+            .chain(below_right.chunks_exact_mut(width));
         for (l, r) in left_rows.zip(right_rows) {
             let factor = l[col];
             if factor != 0 {
