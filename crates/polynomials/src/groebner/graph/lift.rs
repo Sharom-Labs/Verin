@@ -8,8 +8,8 @@ use verin_arithmetic::Integer;
 use verin_number_theory::Modulus;
 
 use super::{
-    Image, IntegerPolynomial, Integers, MAX_PRIMES, MIN_SPARSE_PRODUCT_WEIGHT, PolynomialError,
-    SPARSE_PRODUCT_TERMS, Sparse,
+    Field, Image, IntegerPolynomial, Integers, MAX_PRIMES, MIN_SPARSE_PRODUCT_WEIGHT,
+    PolynomialError, SPARSE_PRODUCT_TERMS, Sparse,
 };
 
 type ExactColumn = Vec<(usize, i128)>;
@@ -41,7 +41,7 @@ pub(super) fn basis(
         Some(exact) => exact,
         None => integer_columns(columns, lifts, bits, ring)?,
     };
-    let reciprocal = ((1u128 << 64) / u128::from(prime)) as u64;
+    let field = Field::from_modulus(modulus);
     let base = Integer::from_u64(prime);
     let mut basis = Vec::with_capacity(image.relations.len());
     for (relation, target) in image
@@ -78,9 +78,9 @@ pub(super) fn basis(
                     return Ok(None);
                 };
                 digits[pivot.column] = value;
-                super::cancel(&mut residues, &pivot.coefficients, value, prime, reciprocal);
+                super::cancel(&mut residues, &pivot.coefficients, value, &field);
             }
-            super::back_substitute(&mut digits, &image.pivot_degrees, &image.pivots, modulus);
+            super::back_substitute(&mut digits, &image.pivot_degrees, &image.pivots, &field);
             for ((coefficient, column), &digit) in coefficients.iter_mut().zip(&exact).zip(&digits)
             {
                 if digit == 0 {
