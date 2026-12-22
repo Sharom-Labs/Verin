@@ -9,7 +9,7 @@ use super::{
     complex::Complex,
     gamma::{add, negate, power, quotient, real, small_integer, widened},
     integrals::{integer, norm, product, undefined},
-    intervals::{check, is_real, negative, positive, quotient_up, upper},
+    intervals::{check, is_real, lower, negative, positive, quotient_up, upper},
 };
 
 fn real_parameters(parameters: &[Complex]) -> bool {
@@ -63,6 +63,18 @@ pub(super) fn pfq(
         // The uniform ratio bound cannot get below this radius. In
         // particular, do not sum a long divergent series on the cut.
         return Err(ArithmeticError::NotDetermined.into());
+    }
+    if is_real(z)
+        && lower(&z.real)? >= Dyadic::power_of_two(-3)
+        && radius < Dyadic::ONE
+        && matches!(a, [a1, a2] if small_integer(a1) == Some(1) && small_integer(a2) == Some(1))
+        && matches!(b, [b1] if small_integer(b1) == Some(2))
+    {
+        // ₂F₁(1,1;2;z) = −log(1−z)/z. Retain the series around
+        // zero, where this quotient may lose precision or be unresolved.
+        let complement = add(&real(1), &negate(z), w)?;
+        let value = super::hooks::log(&complement, w, run)?;
+        return quotient(&negate(&value), z, w, run);
     }
     let z_bound = exact(radius);
     let numerators = a.iter().map(norm).collect::<Result<Vec<_>, _>>()?;
@@ -173,7 +185,13 @@ fn pfaff(
     if norm(&mapped)? >= Dyadic::ONE {
         return Ok(None);
     }
-    let transformed = pfq(&mapped, &[a.clone(), add(c, &negate(b), w)?], lower, w, run)?;
+    let transformed = pfq(
+        &mapped,
+        &[a.clone(), add(c, &negate(b), w)?],
+        lower,
+        bits + 4,
+        run,
+    )?;
     Ok(Some(product(
         &power(&complement, &negate(a), w, run)?,
         &transformed,
@@ -217,7 +235,12 @@ fn appell_euler(
     if norm(&u)?.max(norm(&v)?) >= Dyadic::ONE {
         return Ok(None);
     }
-    let transformed = appell([&u, &v], [&add(c, &negate(a), w)?, b1, b2, c], w, run)?;
+    let transformed = appell(
+        [&u, &v],
+        [&add(c, &negate(a), w)?, b1, b2, c],
+        bits + 4,
+        run,
+    )?;
     let factor = product(
         &power(&px, &negate(b1), w, run)?,
         &power(&py, &negate(b2), w, run)?,
@@ -293,6 +316,23 @@ pub(super) fn appell(
             }
         }
         return Err(ArithmeticError::NotDetermined.into());
+    }
+    if r < Dyadic::ONE
+        && a == c
+        && a.real.is_exact()
+        && a.imaginary.is_exact()
+        && termination.is_none()
+    {
+        // Once (a)_n/(c)_n cancels, the defining series separates.
+        // Equal rounded parameter boxes do not prove equal values.
+        let px = add(&real(1), &negate(x), w)?;
+        let py = add(&real(1), &negate(y), w)?;
+        return product(
+            &power(&px, &negate(b1), w, run)?,
+            &power(&py, &negate(b2), w, run)?,
+            w,
+            run,
+        );
     }
     let r = exact(r);
     let real_inputs = [x, y, a, b1, b2, c].iter().all(|v| is_real(v));
