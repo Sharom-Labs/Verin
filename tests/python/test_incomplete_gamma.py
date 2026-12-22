@@ -107,10 +107,10 @@ def test_upper_gamma_nonpositive_integer_shape_keeps_the_origin_logarithm(shape)
 
     x = Symbol("upper_gamma_singular_x", domain=Reals)
     germ = special.gamma_upper(x, s=shape).series_expansion(x, up_to=0, side="right")
-    zero_shape = special.polygamma(1, order=0) - log(x)
-    expected = zero_shape if shape == 0 else -1 - zero_shape
+    digamma_one = special.polygamma(1, order=0)
+    expected = digamma_one - log(x) if shape == 0 else log(x) - digamma_one - 1
     log_matches = germ.coefficient_of(power=x**0) == expected
-    pole_matches = shape == 0 or germ.coefficient_of(power=x**-1) == 1
+    pole_matches = shape == 0 or germ.coefficient_of(power=x**-1) == exact("1")
     assert log_matches and pole_matches
 
 

@@ -43,16 +43,23 @@ def test_polygamma_encloses_off_its_poles(x, order, reference):
     assert exact(reference).element_of(enclosure).always()
 
 
-@pytest.mark.parametrize("source,value", [
-    ("polygamma(1, order=1)", "pi**2/6"),
-    ("polygamma(2, order=2)", "-2*(zeta_function(3) - 1)"),
-    ("polygamma(-1/2, order=0)", "polygamma(1, order=0) + 2 - 2*log(2)"),
+@pytest.mark.parametrize("x, order, value", [
+    ("1", 1, "pi**2/6"),
+    ("2", 2, "-2*(zeta_function(3) - 1)"),
+    ("-1/2", 0, "polygamma(1, 0) + 2 - 2*log(2)"),
 ])
-def test_polygamma_has_exact_values_without_evaluating_an_enclosure(source, value):
+def test_polygamma_has_exact_values_without_evaluating_an_enclosure(x, order, value):
     from verin import Expression
 
-    equal = Expression.parse(source) == Expression.parse(value)
+    equal = special.polygamma(Expression.parse(x), order=order) == Expression.parse(value)
     assert equal
+
+
+def test_polygamma_printed_math_preserves_both_arguments():
+    from verin import Expression
+
+    value = special.polygamma(exact("1.25"), order=2)
+    assert Expression.parse(str(value)) == value
 
 
 def test_trigamma_has_a_pole_at_negative_integers():
