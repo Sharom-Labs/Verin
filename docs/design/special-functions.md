@@ -370,8 +370,12 @@ series on $\Re s>1$), and keeps the pole guard.
 
 Far to the left, the Riemann specialization can use the functional equation
 with the gamma and zeta factors at $1-s$ in the right half-plane. The
-trigonometric factor is multiplied, not inverted. Exact negative even
-zeros and bounded integer Bernoulli values normalize before enclosure.
+trigonometric factor is multiplied, not inverted. The differentiated
+reflection uses the product rule without dividing by any factor; at
+negative even orders only the differentiated trigonometric factor
+survives. A Dirichlet bound on the right-half-plane derivative tail can
+be used as an absolute error in the reflected expression. Exact negative
+even zeros and bounded integer Bernoulli values normalize before enclosure.
 The order series at zero has constant $-1/2$ and linear coefficient
 $-\log(2\pi)/2$. The first two Laurent terms at one are
 $(s-1)^{-1}-\psi(1)$. The limit along the positive real ray is one. At fixed positive real Hurwitz shift $a$, the linear coefficient at

@@ -187,6 +187,9 @@ fn enclose_order_partial(s: &Complex, a: &Complex, bits: u64, run: &Run) -> Resu
     if is_real(s) && is_exactly(&s.real, 1) {
         return Err(undefined("zeta has a simple pole at one"));
     }
+    if bits <= 512 && is_real(a) && is_exactly(&a.real, 1) && upper(&s.real)? < integer(-32) {
+        return reflect_riemann_partial(s, bits, run);
+    }
     let circle = Dyadic::power_of_two(-2);
     let larger = widened(s.clone(), &circle, false)?;
     let sr = lower(&larger.real)?;
@@ -276,4 +279,60 @@ fn enclose_order_partial(s: &Complex, a: &Complex, bits: u64, run: &Run) -> Resu
         &bound.multiply_by_power_of_two(2)?,
         is_real(s) && is_real(a),
     )
+}
+
+/// Differentiate the functional equation without dividing by its cosine
+/// or zeta factors. With t=1−s, the derivative of cos(πt/2) with respect
+/// to s is +(π/2)sin(πt/2), including at the trivial zeros.
+fn reflect_riemann_partial(s: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
+    let w = bits + 48;
+    let t = add(&real(1), &negate(s), w)?;
+    let pi = pi_ball(w, run)?;
+    let half_pi = scale(&pi, -1)?;
+    let two_pi = Complex::real(scale(&pi, 1)?);
+    let gamma = super::complete_gamma::gamma_box(&t, bits, run)?;
+    let zeta = enclose(&t, &real(1), bits, run)?;
+    let power = power(&two_pi, &negate(&t), w, run)?;
+    let factor = scaled(
+        &product(&power, &gamma, w, run)?,
+        &exact(integer(2)),
+        w,
+        run,
+    )?;
+    if let Some(n) = small_integer(s)
+        && n.rem_euclid(2) == 0
+    {
+        // At a trivial zero only the derivative of the cosine survives.
+        let signed_half_pi = if n.rem_euclid(4) == 0 {
+            half_pi
+        } else {
+            half_pi.negate()
+        };
+        return scaled(&product(&factor, &zeta, w, run)?, &signed_half_pi, w, run);
+    }
+    let angle = scaled(&t, &half_pi, w, run)?;
+    let (sine, cosine) = complex::sine_and_cosine(&angle, w, run)?;
+    let digamma = super::complete_gamma::digamma_box(&t, bits, run)?;
+    let derivative = add(&super::hooks::log(&two_pi, w, run)?, &negate(&digamma), w)?;
+    let derivative = add(
+        &product(&cosine, &derivative, w, run)?,
+        &scaled(&sine, &half_pi, w, run)?,
+        w,
+    )?;
+    let sigma = bits as i64 + 16;
+    let dzeta = if lower(&t.real)? >= integer(sigma) {
+        // For σ ≥ 3, log(x) x^-σ decreases for x ≥ 2. The first
+        // term plus the integral from 2 is bounded by 4⋅2^-σ using
+        // log(2) < 1. Only use this absolute bound as a correction:
+        // it need not estimate the tiny derivative relatively.
+        widened(real(0), &Dyadic::power_of_two(2 - sigma), is_real(s))?
+    } else {
+        enclose_order_partial(&t, &real(1), bits, run)?
+    };
+    let difference = add(
+        &product(&zeta, &derivative, w, run)?,
+        &negate(&product(&cosine, &dzeta, w, run)?),
+        w,
+    )?;
+    product(&factor, &difference, w, run)
 }

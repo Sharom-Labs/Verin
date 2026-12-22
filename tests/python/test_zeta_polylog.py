@@ -216,7 +216,11 @@ def test_hurwitz_laurent_constant_retains_the_shift():
      "-0.154147596788797525484664173380682943661531429030028008170480378",
      "-0.152905530932603043177842554166853053059498044850330275613165315"),
     (-2, None, "-0.0304484570583932707802515304711547766470004835449739362529718899", None),
-], ids=["real-hurwitz", "complex-hurwitz", "riemann-trivial-zero"])
+    (-80, None, "5003895808312092568731330230140524756596344722755294946.8576998213", None),
+    (exact("-65.5") + I / 4, None,
+     "1242281935958435383797227470631174559641.90866569099658708220901657667564",
+     "664969842080301771078732152611733653373.26743216283229694122310915310341"),
+], ids=["real-hurwitz", "complex-hurwitz", "riemann-trivial-zero", "reflected-zero", "reflected-complex"])
 def test_zeta_order_derivative_encloses_the_continued_value(point, shift, real, imaginary):
     s = Symbol("zeta_partial_s")
     zeta = special.zeta_function(s) if shift is None else special.zeta_function(s, a=shift)
