@@ -7,7 +7,7 @@ use verin_kernel::Error;
 use super::{
     balls::exact,
     complex::Complex,
-    gamma::{add, negate, power, quotient, real, small_integer, widened},
+    gamma::{add, negate, power, quotient, real, scaled, small_integer, widened},
     integrals::{integer, norm, product, undefined},
     intervals::{check, is_real, lower, negative, positive, quotient_up, upper},
 };
