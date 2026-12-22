@@ -87,10 +87,11 @@ had no facts at all (not even scalar). The hook's presence is part of the
 registry fingerprint. Nothing else in the kernel changed: declared functions
 are symbols.
 
-**Static notation catalogue:** Special-function declarations generate a
-name-sorted table of ordinary operations and their undecorated heads. The
-registry checks it against the declared surface without growing its dynamic
-function, property, or operation indexes. An exact lookup finds a head by
+**Static notation catalogues:** Special-function declarations generate a
+name-sorted table of ordinary operations and their undecorated heads.
+Spectral and decomposition catalogues use the same mechanism for operation-only
+and head-only entries. The registry checks these tables against the declared
+surface without growing its dynamic function, property, or operation indexes. An exact lookup finds a head by
 its static row; only construction or a descriptor query materializes a
 function descriptor. Properties use the same keys as dynamic entries; the
 registry fingerprint describes the same surface regardless of how a head is

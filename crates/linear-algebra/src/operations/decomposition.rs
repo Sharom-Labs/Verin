@@ -1,8 +1,8 @@
 //! Dispatch, factor observation, and solves shared by matrix decompositions.
 
 use verin_kernel::{
-    Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor, FunctionProperties, Integer,
-    NodeView, Rational, RegistrationError, RegistryBuilder, Value,
+    Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational, RegistrationError, RegistryBuilder,
+    StaticNotation, StaticNotations, Value,
 };
 
 use super::{
@@ -31,31 +31,23 @@ const SMITH: &str = "smith_decomposition";
 const HERMITE: &str = "hermite_decomposition";
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    for (name, arity) in [
-        (LU, 3),
-        (PLUQ, 4),
-        (LDL, 2),
-        (PLDL, 3),
-        (RANK, 2),
-        (QR, 2),
-        (QRP, 3),
-        (CHOLESKY, 1),
-        (PCHOLESKY, 2),
-        (SMITH, 3),
-        (HERMITE, 2),
-    ] {
-        builder.function(FunctionDescriptor {
-            name: name.into(),
-            decorations: Decorations::default(),
-            arity: Some(arity),
-            properties: FunctionProperties::default(),
-            construct: None,
-            facts: None,
-        })?;
-    }
-    builder.operation("decomposition", decompose)?;
-    builder.operation("decomposition.factor", factor)?;
-    builder.operation("decomposition.solve", solve)
+    static ROWS: [StaticNotation; 14] = [
+        StaticNotation::head(CHOLESKY, 1),
+        StaticNotation::operation("decomposition", decompose, 0),
+        StaticNotation::operation("decomposition.factor", factor, 0),
+        StaticNotation::operation("decomposition.solve", solve, 0),
+        StaticNotation::head(HERMITE, 2),
+        StaticNotation::head(LDL, 2),
+        StaticNotation::head(LU, 3),
+        StaticNotation::head(PCHOLESKY, 2),
+        StaticNotation::head(PLDL, 3),
+        StaticNotation::head(PLUQ, 4),
+        StaticNotation::head(QR, 2),
+        StaticNotation::head(QRP, 3),
+        StaticNotation::head(RANK, 2),
+        StaticNotation::head(SMITH, 3),
+    ];
+    builder.static_notations(StaticNotations::new(&ROWS))
 }
 
 fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {

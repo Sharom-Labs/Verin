@@ -309,3 +309,38 @@ fn notation_catalogue_does_not_change_surface_fingerprints() {
     };
     assert_eq!(build(true).fingerprint(), build(false).fingerprint());
 }
+
+#[test]
+fn independent_catalogues_preserve_the_head_and_operation_namespaces() {
+    static HEADS: [StaticNotation; 1] = [StaticNotation::head("form", 1)];
+    static OPERATIONS: [StaticNotation; 2] = [
+        StaticNotation::operation("form", nothing, 0),
+        StaticNotation::operation("query", nothing, 1),
+    ];
+    let build = |head_first| {
+        let mut builder = RegistryBuilder::new();
+        let (first, second) = if head_first {
+            (&HEADS[..], &OPERATIONS[..])
+        } else {
+            (&OPERATIONS[..], &HEADS[..])
+        };
+        builder
+            .static_notations(StaticNotations::new(first))
+            .unwrap();
+        builder
+            .static_notations(StaticNotations::new(second))
+            .unwrap();
+        builder.finish(&["query", "form"]).unwrap()
+    };
+    let registry = build(true);
+    let form = registry.function("form").unwrap();
+    assert_eq!(registry.function_descriptor(form).unwrap().arity, Some(1));
+    assert!(registry.function("query").is_none());
+    for name in ["form", "query"] {
+        assert_eq!(
+            registry.operation_name(registry.operation(name).unwrap()),
+            name
+        );
+    }
+    assert_eq!(registry.fingerprint(), build(false).fingerprint());
+}

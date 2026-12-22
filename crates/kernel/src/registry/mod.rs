@@ -20,6 +20,7 @@ use names::Names;
 use properties::Properties;
 
 pub use builder::RegistryBuilder;
+use static_notation::StaticCatalogues;
 pub use static_notation::{NotationMetadata, StaticNotation, StaticNotations};
 
 /// Identifies a public operation (`simplify`, `derivative`, ...). Resolved by
@@ -171,7 +172,7 @@ pub struct Registry {
     /// Process-unique; see [`Registry::id`].
     id: u64,
     functions: Functions,
-    static_notations: StaticNotations,
+    static_notations: StaticCatalogues,
     /// Dynamic operations in registration order. Their identifiers follow
     /// name order instead; catalogue identifiers occupy a separate range.
     operation_names: Names,
@@ -210,7 +211,7 @@ impl Registry {
         self.functions.find(name, decorations).or_else(|| {
             decorations
                 .is_empty()
-                .then(|| self.static_notations.lookup(name))
+                .then(|| self.static_notations.head_id(name))
                 .flatten()
                 .map(FunctionId)
         })
@@ -223,21 +224,28 @@ impl Registry {
     }
 
     pub(crate) fn function_entry(&self, id: FunctionId) -> Option<&FunctionEntry> {
-        self.functions
-            .entry(id)
-            .or_else(|| self.static_notations.get(id.0).map(StaticNotation::entry))
+        self.functions.entry(id).or_else(|| {
+            self.static_notations
+                .get(id.0)
+                .filter(|row| row.has_head())
+                .map(StaticNotation::entry)
+        })
     }
 
     pub fn operation(&self, name: &str) -> Option<OperationId> {
         match self.operation_names.find(name) {
             Some(number) => Some(OperationId(self.operation_ids[number as usize])),
-            None => self.static_notations.lookup(name).map(OperationId),
+            None => self.static_notations.operation_id(name).map(OperationId),
         }
     }
 
     /// Panics if `id` came from another registry.
     pub fn operation_name(&self, id: OperationId) -> &str {
-        if let Some(row) = self.static_notations.get(id.0) {
+        if let Some(row) = self
+            .static_notations
+            .get(id.0)
+            .filter(|row| row.operation.is_some())
+        {
             return row.name;
         }
         self.operation_names
@@ -245,9 +253,11 @@ impl Registry {
     }
 
     pub(crate) fn operation_entry(&self, id: OperationId) -> Option<&OperationEntry> {
-        self.operations
-            .get(id.0 as usize)
-            .or_else(|| self.static_notations.get(id.0).map(|row| &row.operation))
+        self.operations.get(id.0 as usize).or_else(|| {
+            self.static_notations
+                .get(id.0)
+                .and_then(|row| row.operation.as_ref())
+        })
     }
 
     /// Whether calls to the operation may be answered from a result cache.
@@ -317,7 +327,7 @@ impl Registry {
             self.functions
                 .entries()
                 .map(|entry| entry.descriptor.name.as_str())
-                .chain(self.static_notations.names()),
+                .chain(self.static_notations.head_names()),
         )
     }
 
@@ -327,7 +337,7 @@ impl Registry {
             name,
             self.operation_names
                 .iter()
-                .chain(self.static_notations.names()),
+                .chain(self.static_notations.operation_names()),
         )
     }
 }

@@ -26,7 +26,7 @@ const FIRST_OPERATIONS: usize = 32;
 #[derive(Default)]
 pub struct RegistryBuilder {
     functions: Functions,
-    static_notations: super::StaticNotations,
+    static_notations: super::StaticCatalogues,
     /// Implemented operations in registration order, numbered by
     /// `operation_names`.
     operation_names: Names,
@@ -100,10 +100,7 @@ impl RegistryBuilder {
         &mut self,
         notations: super::StaticNotations,
     ) -> Result<(), RegistrationError> {
-        if !self.static_notations.rows().is_empty() {
-            return Err(RegistrationError::DuplicateStaticNotations);
-        }
-        self.static_notations = notations;
+        self.static_notations.add(notations);
         Ok(())
     }
 

@@ -340,69 +340,89 @@ fn fields<'a>(ctx: &Ctx<'a>, object: Expr, head: &str) -> Result<(&'a [Expr], Ve
 pub(crate) fn register(
     builder: &mut verin_kernel::RegistryBuilder,
 ) -> Result<(), verin_kernel::RegistrationError> {
-    use verin_kernel::{Decorations, FunctionDescriptor, FunctionProperties};
-    for (name, arity) in [
-        ("math_sequence", 1),
-        ("eigenspace", 4),
-        ("eigen_decomposition", 2),
-        ("jordan_decomposition", 2),
-    ] {
-        builder.function(FunctionDescriptor {
-            name: name.into(),
-            decorations: Decorations::default(),
-            arity: Some(arity),
-            properties: FunctionProperties::default(),
-            construct: None,
-            facts: None,
-        })?;
-    }
-    builder.operation("eigenvalues", eigenvalues)?;
-    builder.operation("eigenvectors", eigenvectors)?;
-    builder.operation("is_diagonalizable", is_diagonalizable)?;
-    builder.operation_with_structural_query("sequence.prefix", |ctx, args| {
-        let count = crate::operations::size(args, 1, "count")?;
-        values(ctx, receiver(args)?, count)
-            .map(|list| Value::List(list.into_iter().map(Value::Expr).collect()))
-    })?;
-    builder.operation_with_structural_query("sequence.len", |ctx, args| {
-        let length = length(ctx, receiver(args)?)?;
-        Ok(crate::operations::integer_value(length))
-    })?;
-    builder.operation_with_structural_query("minimum", |ctx, args| extreme(ctx, args, false))?;
-    builder.operation_with_structural_query("maximum", |ctx, args| extreme(ctx, args, true))?;
-    builder.operation("contains", contains_vector)?;
-    builder.operation("eigenvalue", |ctx, args| {
-        factor_value(ctx, args, "eigenspace", 0)
-    })?;
-    builder.operation("algebraic_multiplicity", |ctx, args| {
-        factor_value(ctx, args, "eigenspace", 1)
-    })?;
-    builder.operation("basis", |ctx, args| {
-        let (parts, guards) = fields(ctx, receiver(args)?, "eigenspace")?;
-        let basis = tuple(ctx, parts[2])?
-            .iter()
-            .map(|&e| with_guards(ctx, e, &guards).map(Value::Expr))
-            .collect::<Result<Vec<_>, _>>()?;
-        Ok(Value::List(basis))
-    })?;
-    builder.operation("dimension", |ctx, args| {
-        let (parts, guards) = fields(ctx, receiver(args)?, "eigenspace")?;
-        let dimension = ctx.integer(Integer::from_u64(tuple(ctx, parts[2])?.len() as u64))?;
-        Ok(Value::Expr(with_guards(ctx, dimension, &guards)?))
-    })?;
-    builder.operation("eigenvector_matrix", |ctx, args| {
-        factor_value(ctx, args, "eigen_decomposition", 0)
-    })?;
-    builder.operation("diagonal_matrix", |ctx, args| {
-        factor_value(ctx, args, "eigen_decomposition", 1)
-    })?;
-    builder.operation("jordan.p", |ctx, args| {
-        factor_value(ctx, args, "jordan_decomposition", 0)
-    })?;
-    builder.operation("jordan.j", |ctx, args| {
-        factor_value(ctx, args, "jordan_decomposition", 1)
-    })?;
-    Ok(())
+    use verin_kernel::{StaticNotation as N, StaticNotations};
+    static ROWS: [N; 20] = [
+        N::operation(
+            "algebraic_multiplicity",
+            |ctx, args| factor_value(ctx, args, "eigenspace", 1),
+            0,
+        ),
+        N::operation(
+            "basis",
+            |ctx, args| {
+                let (parts, guards) = fields(ctx, receiver(args)?, "eigenspace")?;
+                let basis = tuple(ctx, parts[2])?
+                    .iter()
+                    .map(|&e| with_guards(ctx, e, &guards).map(Value::Expr))
+                    .collect::<Result<Vec<_>, _>>()?;
+                Ok(Value::List(basis))
+            },
+            0,
+        ),
+        N::operation("contains", contains_vector, 0),
+        N::operation(
+            "diagonal_matrix",
+            |ctx, args| factor_value(ctx, args, "eigen_decomposition", 1),
+            0,
+        ),
+        N::operation(
+            "dimension",
+            |ctx, args| {
+                let (parts, guards) = fields(ctx, receiver(args)?, "eigenspace")?;
+                let dimension =
+                    ctx.integer(Integer::from_u64(tuple(ctx, parts[2])?.len() as u64))?;
+                Ok(Value::Expr(with_guards(ctx, dimension, &guards)?))
+            },
+            0,
+        ),
+        N::head("eigen_decomposition", 2),
+        N::head("eigenspace", 4),
+        N::operation(
+            "eigenvalue",
+            |ctx, args| factor_value(ctx, args, "eigenspace", 0),
+            0,
+        ),
+        N::operation("eigenvalues", eigenvalues, 0),
+        N::operation(
+            "eigenvector_matrix",
+            |ctx, args| factor_value(ctx, args, "eigen_decomposition", 0),
+            0,
+        ),
+        N::operation("eigenvectors", eigenvectors, 0),
+        N::operation("is_diagonalizable", is_diagonalizable, 0),
+        N::operation(
+            "jordan.j",
+            |ctx, args| factor_value(ctx, args, "jordan_decomposition", 1),
+            0,
+        ),
+        N::operation(
+            "jordan.p",
+            |ctx, args| factor_value(ctx, args, "jordan_decomposition", 0),
+            0,
+        ),
+        N::head("jordan_decomposition", 2),
+        N::head("math_sequence", 1),
+        N::operation("maximum", |ctx, args| extreme(ctx, args, true), 1),
+        N::operation("minimum", |ctx, args| extreme(ctx, args, false), 1),
+        N::operation(
+            "sequence.len",
+            |ctx, args| {
+                let length = length(ctx, receiver(args)?)?;
+                Ok(crate::operations::integer_value(length))
+            },
+            1,
+        ),
+        N::operation(
+            "sequence.prefix",
+            |ctx, args| {
+                let count = crate::operations::size(args, 1, "count")?;
+                values(ctx, receiver(args)?, count)
+                    .map(|list| Value::List(list.into_iter().map(Value::Expr).collect()))
+            },
+            1,
+        ),
+    ];
+    builder.static_notations(StaticNotations::new(&ROWS))
 }
 
 fn receiver(args: &[Value]) -> Result<Expr, Error> {

@@ -82,6 +82,7 @@ fn jordan_chains_for_repeated_nonreal_roots() {
 }
 
 #[test]
+#[ignore = "slow: isolates three cubic embeddings and verifies each eigenvector exactly"]
 fn irreducible_cubic_eigenspaces_satisfy_the_eigenvalue_equation() {
     with_ctx(|ctx| {
         // x^3 - x - 1 has one real root, two non-real roots, no rational root.

@@ -30,31 +30,13 @@ impl RegistryBuilder {
             properties,
             certificate_kinds,
         } = self;
-        let mut previous = None;
-        for name in static_notations.names() {
-            if previous == Some(name) {
-                return Err(RegistrationError::DuplicateOperation(name.into()));
-            }
-            if previous.is_some_and(|earlier| earlier > name) {
-                return Err(RegistrationError::UnsortedStaticNotations);
-            }
-            previous = Some(name);
-            if functions
-                .find(name, &crate::Decorations::default())
-                .is_some()
-            {
-                return Err(RegistrationError::DuplicateFunction(name.into()));
-            }
-            if operation_names.find(name).is_some() {
-                return Err(RegistrationError::DuplicateOperation(name.into()));
-            }
-        }
-        check_declared(&operation_names, static_notations, declared_operations)?;
+        validate_catalogues(&functions, &operation_names, &static_notations)?;
+        check_declared(&operation_names, &static_notations, declared_operations)?;
         // Catalogue operations intentionally have neither cache entries nor
         // registry-local checkers. A requested policy must never vanish.
         if let Some(name) = early_names
             .iter()
-            .find(|name| static_notations.lookup(name).is_some())
+            .find(|name| static_notations.operation_id(name).is_some())
         {
             return Err(RegistrationError::StaticNotationPolicy(name.into()));
         }
@@ -116,11 +98,55 @@ impl RegistryBuilder {
     }
 }
 
+/// Validate static names without instantiating the corresponding descriptors.
+fn validate_catalogues(
+    functions: &crate::registry::Functions,
+    operations: &Names,
+    statics: &crate::registry::StaticCatalogues,
+) -> Result<(), RegistrationError> {
+    for (index, table) in statics.tables().enumerate() {
+        let mut previous = None;
+        for row in table {
+            let name = row.name;
+            if previous == Some(name) {
+                return Err(RegistrationError::DuplicateStaticNotations);
+            }
+            if previous.is_some_and(|earlier| earlier > name) {
+                return Err(RegistrationError::UnsortedStaticNotations);
+            }
+            previous = Some(name);
+            let head = row.has_head();
+            let operation = row.operation.is_some();
+            if head
+                && functions
+                    .find(name, &crate::Decorations::default())
+                    .is_some()
+            {
+                return Err(RegistrationError::DuplicateFunction(name.into()));
+            }
+            if operation && operations.find(name).is_some() {
+                return Err(RegistrationError::DuplicateOperation(name.into()));
+            }
+            for earlier in statics.tables().take(index) {
+                if let Ok(i) = earlier.binary_search_by_key(&name, |row| row.name) {
+                    if head && earlier[i].has_head() {
+                        return Err(RegistrationError::DuplicateFunction(name.into()));
+                    }
+                    if operation && earlier[i].operation.is_some() {
+                        return Err(RegistrationError::DuplicateOperation(name.into()));
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Fails unless every declared operation is implemented and every
 /// implemented one is declared; each kind of problem in name order.
 fn check_declared(
     names: &Names,
-    statics: crate::StaticNotations,
+    statics: &crate::registry::StaticCatalogues,
     declared: &[&str],
 ) -> Result<(), RegistrationError> {
     let mut is_declared = vec![false; names.len()];
@@ -129,7 +155,7 @@ fn check_declared(
     // even as the catalogue grows to the first 128 notation operations.
     let mut inline = [false; 128];
     let mut overflow = Vec::new();
-    let static_count = statics.rows().len();
+    let static_count = statics.len();
     let declared_static = if static_count <= inline.len() {
         &mut inline[..static_count]
     } else {
@@ -139,7 +165,7 @@ fn check_declared(
     for name in declared {
         match names.find(name) {
             Some(number) => is_declared[number as usize] = true,
-            None => match statics.lookup(name) {
+            None => match statics.operation_id(name) {
                 Some(id) => {
                     declared_static[(id - crate::registry::static_notation::STATIC_ID) as usize] =
                         true
@@ -156,9 +182,11 @@ fn check_declared(
         .map(|number| names.get(number))
         .chain(
             statics
-                .names()
+                .rows()
                 .zip(declared_static.iter())
-                .filter_map(|(name, marked)| (!marked).then_some(name)),
+                .filter_map(|(row, marked)| {
+                    (!marked && row.operation.is_some()).then_some(row.name)
+                }),
         )
         .min();
     match undeclared {
