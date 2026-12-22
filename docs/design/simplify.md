@@ -478,6 +478,15 @@ rational expressions in algebraically related atoms: treating a square
 root as unrelated to its radicand can prevent exact cancellation. Preserve
 all source poles when making that cancellation.
 
+For speed, use only rows in which both engines have symbolic value
+agreement and checked domain evidence, and Verin's answer is no larger.
+On this subset, the recorded Verin call was faster in all 79 comparisons
+with `Simplify` (55 equal-size) and all 64 with `FullSimplify` (51 equal-size).
+Median recorded call times were 0.142 ms versus 6.605 ms and 0.175 ms
+versus 37.771 ms, respectively. These are single-call measurements, not
+repeated speed estimates, and they say nothing about rows with poorer
+quality or unresolved correctness.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
