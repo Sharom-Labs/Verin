@@ -65,6 +65,7 @@ def test_complementary_error_function_resolves_a_small_positive_tail(x, referenc
     assert not exact("0").element_of(tail).always()
 
 
+# mpmath 1.3.0 at 75 decimal digits, independent of the ball implementation.
 @pytest.mark.parametrize("fun, argument, reference", [
     (special.exponential_integral, "1", "1.8951178163559367555"),
     (special.exponential_integral, "-1", "-0.21938393439552027368"),
@@ -98,3 +99,13 @@ def test_exponential_integral_derivative_retains_the_complex_branch_guard():
     derivative = special.exponential_integral(x).derivative(x)
     assert derivative.allows(x.equal_to(-1)) is True
     assert derivative.allows(x.equal_to(0)) is False
+
+
+@pytest.mark.parametrize("fun, re, im", [
+    (special.exponential_integral, "1.764625985563854068426738161351238", "2.387769851510522419262792089103796"),
+    (special.logarithmic_integral, "0.613911669221195508573360572483673", "2.059584214192577631503059203576739"),
+])
+def test_exponential_and_logarithmic_integral_complex_principal_branch(fun, re, im):
+    rect = fun(1 + I).numeric(bits=36).enclosure
+    assert exact(re).element_of(rect.real).always()
+    assert exact(im).element_of(rect.imaginary).always()
