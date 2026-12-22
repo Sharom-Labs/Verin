@@ -73,3 +73,44 @@ subtracting two approximations near one. Where neither enclosure method can
 reach the requested accuracy within its limits, numeric evaluation reports
 `PrecisionNotReached`. The Lean rules formalize the primitive normalization and
 chain rules. Integrators do not yet produce these functions.
+
+## Exponential and logarithmic integrals: branch contract
+
+Use the real and complex conventions of the OSR heads `ExpIntegralEi`,
+`ExpIntegralE`, and `LogIntegral`. In Verin the argument is first, and
+`generalized_exponential_integral(z, order=n)` requires `order=` even for
+integer orders. These are separate functions; the generalized function
+with order one is not `exponential_integral(z)`.
+
+| Function | Complex analytic domain | Real convention |
+|---|---|---|
+| `exponential_integral(z)` | Off $(-\infty,0]$, use $\gamma+\operatorname{Log}z+\sum_{k\ge1}z^k/(k\,k!)$, with the principal logarithm and Euler's constant $\gamma$. | At nonzero real $x$, use the principal value, replacing $\operatorname{Log}x$ in this formula by $\log|x|$. On the negative axis the real value is the mean of the two complex boundary values, which differ from it by $+i\pi$ above and $-i\pi$ below. |
+| `logarithmic_integral(z)` | Off $(-\infty,1]$, compose the complex exponential integral with the principal logarithm. | For $x>0$, $x\ne1$, use the real exponential integral of $\log x$. On $0<x<1$ the exact real input takes the principal value, not either complex boundary value. |
+| `generalized_exponential_integral(z, order=n)` | Off $(-\infty,0]$, use $z^{n-1}\Gamma(1-n,z)$ with principal power and upper incomplete gamma. For $n=0,-1,-2,\ldots$ this continues across the cut at every $z\ne0$. | For real $n$, the real branch is defined for $x>0$ and also for $x<0$ at nonpositive integer orders. Do not assign real values on the cut at other orders. |
+
+`exponential_integral(0)` and `logarithmic_integral(1)` are logarithmic
+singularities, not finite values. The continuous real-endpoint value
+$\operatorname{li}(0)=0$ and the generalized value $E_n(0)=1/(n-1)$
+for $\Re n>1$ extend the domains stated by the OSR heads. They require
+their own argument or proof; Lean's totalized values outside those domains
+are not evidence. At nonpositive integer order $n=-k$,
+$E_{-k}(z)=e^{-z}\sum_{j=0}^{k} k!/[ (k-j)! z^{j+1}]$ for $z\ne0$;
+in particular $E_0(z)=e^{-z}/z$.
+
+With a fixed order, the derivatives with respect to the argument are
+$e^z/z$, $1/\operatorname{Log}z$, and $-E_{n-1}(z)$, respectively. Apply
+the chain rule on the domain of the corresponding real or complex
+derivative. In particular, the real derivative on a principal-value
+segment does not certify a complex derivative there. Do not drop the
+order derivative when the order depends on the differentiation variable.
+
+For the exponential integral, bound the tail of the entire series in
+its definition separately from the logarithm. For the logarithmic
+integral, propagate the enclosure through the composition only after
+establishing the branch. The generalized function shares the upper
+incomplete gamma continuation; the integral on $[1,\infty)$ with integrand
+$t^{-n}e^{-zt}$ also gives the same branch for $\Re z>0$. Evaluate a
+real-axis value by its real convention, not by projecting an enclosure
+that straddles a discontinuity. If branch membership or the requested
+accuracy cannot be certified, decline rather than return an unchecked
+approximation. Integrators must not return any of these functions.
