@@ -1460,7 +1460,7 @@ pub trait LinearAlgebraOperations {
     /// No certificate: Spectral claim checking is not yet registered.
     fn eigenvectors(&self, matrix: Expr, options: EigenvectorsOptions) -> Result<Expr, Error>;
 
-    /// Decides whether an exact rational matrix has an eigenvector basis over the complex numbers.
+    /// Decides whether a square matrix has an eigenvector basis over the complex numbers. Returns unknown if the available facts and exact algorithms do not decide it.
     ///
     /// - `matrix`: A square exact rational matrix.
     ///

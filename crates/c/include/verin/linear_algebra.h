@@ -447,7 +447,7 @@ void verin_eigenvectors_options_init(verin_eigenvectors_options* options);
 verin_status verin_eigenvectors(verin_context* ctx, verin_expression matrix, const verin_eigenvectors_options* options, verin_expression* result);
 
 /*
- * is_diagonalizable: Decides whether an exact rational matrix has an eigenvector basis over the complex numbers.
+ * is_diagonalizable: Decides whether a square matrix has an eigenvector basis over the complex numbers. Returns unknown if the available facts and exact algorithms do not decide it.
  *   matrix (expression): A square exact rational matrix.
  * Result (truth): a verin_truth.
  * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.

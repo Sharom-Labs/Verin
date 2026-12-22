@@ -430,7 +430,7 @@ Returns one eigenspace per distinct eigenvalue, with cases when multiplicities o
 
 ## `is_diagonalizable`
 
-Decides whether an exact rational matrix has an eigenvector basis over the complex numbers.
+Decides whether a square matrix has an eigenvector basis over the complex numbers. Returns unknown if the available facts and exact algorithms do not decide it.
 
 - Python: `value.is_diagonalizable(…)`
 - Rust: `ctx.is_diagonalizable(…)`

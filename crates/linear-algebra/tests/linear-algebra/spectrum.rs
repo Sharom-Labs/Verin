@@ -219,3 +219,18 @@ fn eigenspaces_expose_eigenvalue_collisions_and_geometric_multiplicity() {
         Ok(())
     });
 }
+
+#[test]
+fn a_symbolic_triangular_matrix_needs_a_basis_not_just_a_split_polynomial() {
+    with_ctx(|ctx| {
+        for (rows, expected) in [
+            ([&["x", "0"][..], &["x", "x"][..]], Truth::Unknown),
+            ([&["x", "0"][..], &["1", "x"][..]], Truth::False),
+            ([&["x", "0"][..], &["1", "x + 1"][..]], Truth::True),
+        ] {
+            let a = matrix(ctx, &rows);
+            assert_eq!(ctx.is_diagonalizable(a, Default::default())?, expected);
+        }
+        Ok(())
+    });
+}

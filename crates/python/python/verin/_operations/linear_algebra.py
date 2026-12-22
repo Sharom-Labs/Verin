@@ -351,7 +351,7 @@ class LinearAlgebraMatrixMethods:
         return _verin.call("eigenvectors", self, budget=budget)
 
     def is_diagonalizable(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> bool | _Unknown | Expression:
-        """Decides whether an exact rational matrix has an eigenvector basis over the complex numbers.
+        """Decides whether a square matrix has an eigenvector basis over the complex numbers. Returns unknown if the available facts and exact algorithms do not decide it.
 
         Args:
             budget: Time and/or process memory caps for this call.

@@ -911,3 +911,24 @@ fn left_polar_uses_the_gram_matrix_on_the_row_side() {
     }
     assert_eq!(p, session.parse("matrix((3,0,0),(0,2,0),(0,0,0))"));
 }
+
+#[test]
+fn diagonalizability_distinguishes_defective_and_undecided_symbolic_matrices() {
+    let session = Session::new();
+    for (matrix, expected) in [
+        ("matrix((x,0),(0,x))", 1),
+        ("matrix((x,1),(0,x))", 0),
+        ("matrix((x,x),(0,x))", 2),
+    ] {
+        let a = session.parse(matrix);
+        let mut result = 0;
+        // SAFETY: the handle and output slot belong to this live context.
+        assert_eq!(
+            unsafe { verin_is_diagonalizable(session.ctx, a, std::ptr::null(), &mut result) },
+            OK,
+            "{}",
+            session.message()
+        );
+        assert_eq!(result, expected);
+    }
+}

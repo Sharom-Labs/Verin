@@ -2569,7 +2569,7 @@ unsafe fn is_diagonalizable_options(ctx: &Ctx<'_>, options: *const verin_is_diag
     Ok(chosen)
 }
 
-/// Decides whether an exact rational matrix has an eigenvector basis over the complex numbers.
+/// Decides whether a square matrix has an eigenvector basis over the complex numbers. Returns unknown if the available facts and exact algorithms do not decide it.
 ///
 /// # Safety
 ///

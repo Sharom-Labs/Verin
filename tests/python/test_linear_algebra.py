@@ -807,3 +807,14 @@ def test_svd_orders_singular_values_of_a_nondiagonal_gram_matrix(a_rows):
     assert s == Matrix([[4, 0], [0, 2]])
     assert u.transpose() * u == v.transpose() * v == Matrix.identity(2)
     assert u * s * v.transpose() == a
+
+
+def test_symbolic_diagonalizability_uses_proved_structure():
+    from verin import Reals, Unknown
+
+    x = Symbol("spectral_structural_x", domain=Reals)
+    assert Matrix([[x, 0], [0, x]]).is_diagonalizable() is True
+    assert Matrix([[x, 1], [1, x]]).is_diagonalizable() is True
+    assert Matrix([[x, 1], [0, x + 1]]).is_diagonalizable() is True
+    assert Matrix([[x, 1], [0, x]]).is_diagonalizable() is False
+    assert Matrix([[x, x], [0, x]]).is_diagonalizable() is Unknown
