@@ -160,7 +160,26 @@ fn hessian(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let [Value::Expr(expression), ..] = args else {
         return Err(crate::invalid("expression", "give a scalar field"));
     };
-    let chart = selected_chart(ctx, *expression, args.get(1))?;
+    let argument = args.get(1);
+    let vector_axes = match argument {
+        Some(value @ Value::Expr(vector))
+            if matches!(ctx.view(*vector)?, NodeView::Symbol(_))
+                && ctx
+                    .facts(*vector)?
+                    .domain
+                    .shape
+                    .as_ref()
+                    .is_some_and(|s| s.0.len() == 1) =>
+        {
+            Some(crate::jacobian::variables_of(ctx, "hessian", value)?)
+        }
+        _ => None,
+    };
+    let chart = if vector_axes.is_some() {
+        None
+    } else {
+        selected_chart(ctx, *expression, argument)?
+    };
     let mut domain = Definedness::default();
     let mut field = strip(ctx, &mut domain, ctx.force_tree(*expression)?)?;
     if let Some(chart) = &chart {
@@ -175,38 +194,60 @@ fn hessian(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let chart_guards = chart
         .as_ref()
         .map_or_else(|| Ok(Vec::new()), |chart| chart.regularity(ctx))?;
-    let (n, values) = if let Some(chart) = &chart
+    let axes = match (&chart, vector_axes) {
+        (Some(chart), _) => chart.axes.clone(),
+        (None, Some(axes)) => axes,
+        (None, None) => variables(ctx, argument)?,
+    };
+    domain.add_term(ctx, field)?;
+    let first = axes
+        .iter()
+        .map(|&axis| {
+            let (partial, _) = derivative(ctx, field, axis, 1)?;
+            strip(ctx, &mut domain, partial)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let n = axes.len();
+    let mut second = Vec::new();
+    for &partial in &first {
+        for &axis in &axes {
+            ctx.check()?;
+            let (entry, _) = derivative(ctx, partial, axis, 1)?;
+            let entry = strip(ctx, &mut domain, entry)?;
+            domain.add_term(ctx, entry)?;
+            second.push(entry);
+        }
+    }
+    // In a regular Euclidean chart the metric correction is symmetric, so
+    // symmetry of the coordinate second partials suffices in either basis.
+    let symmetric = (0..n).all(|i| (0..i).all(|j| second[i * n + j] == second[j * n + i]));
+    let values = if let Some(chart) = &chart
         && chart.kind != coordinates::Kind::Cartesian
     {
-        let mut metric = orthogonal::Metric::new(ctx, chart, &mut domain)?;
-        (chart.axes.len(), metric.hessian(field)?)
+        orthogonal::Metric::new(ctx, chart, &mut domain)?.hessian(&first, symmetric)?
+    } else if symmetric {
+        (0..n)
+            .flat_map(|i| second[i * n..i * n + i + 1].iter().copied())
+            .collect()
     } else {
-        let axes = match chart {
-            Some(chart) => chart.axes,
-            None => variables(ctx, args.get(1))?,
-        };
-        let mut values = Vec::new();
-        for &x in &axes {
-            let (first, _) = derivative(ctx, field, x, 1)?;
-            let first = strip(ctx, &mut domain, first)?;
-            for &y in &axes {
-                ctx.check()?;
-                let (second, _) = derivative(ctx, first, y, 1)?;
-                values.push(strip(ctx, &mut domain, second)?);
-            }
-        }
-        (axes.len(), values)
+        second
     };
-    let mut guards = domain.guards_for(ctx, &values)?;
+    // Put these guards on the whole matrix, not just on a derivative that
+    // may be discarded when a caller selects an entry.
+    let mut guards = domain.guards_for(ctx, &[])?;
     guards.extend(chart_guards);
-    let result = crate::matrices::build(
-        ctx,
-        &crate::matrices::Dense {
-            rows: n,
-            columns: n,
-            entries: values,
-        },
-    )?;
+    let result = if symmetric {
+        crate::matrices::build_symmetric(ctx, n, &values)?
+    } else {
+        crate::matrices::build(
+            ctx,
+            &crate::matrices::Dense {
+                rows: n,
+                columns: n,
+                entries: values,
+            },
+        )?
+    };
     Ok(Value::Expr(guard(ctx, result, &guards)?))
 }
 
