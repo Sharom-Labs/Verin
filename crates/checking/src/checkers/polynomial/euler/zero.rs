@@ -67,6 +67,7 @@ fn denominators(
     match ctx.view(e)? {
         NodeView::Integer(_) | NodeView::Rational(_) => Ok(true),
         NodeView::Symbol(_) => finite_symbol(ctx, e),
+        NodeView::Call { arguments: [], .. } => super::phase::is_pi(ctx, e),
         NodeView::Call {
             function,
             arguments,
@@ -83,6 +84,15 @@ fn denominators(
                     bases.push(*base);
                 }
                 std::slice::from_ref(base)
+            } else if function == B::Tan.id() {
+                let [angle] = arguments else {
+                    return Ok(false);
+                };
+                let cosine = ctx.construct_builtin(B::Cos, &[*angle])?;
+                if !bases.contains(&cosine) {
+                    bases.push(cosine);
+                }
+                arguments
             } else if [B::Add, B::Multiply, B::Exp, B::Sin, B::Cos]
                 .iter()
                 .any(|f| f.id() == function)

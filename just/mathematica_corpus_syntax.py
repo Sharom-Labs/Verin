@@ -28,6 +28,7 @@ ANSWER_HEADS = frozenset({"SeriesData", "DirectedInfinity", "ConditionalExpressi
                           "HypergeometricPFQ", "CosIntegral", "SinIntegral", "QPolyGamma",
                           "EllipticF", "HurwitzZeta"})
 TOKEN = re.compile(r"\s+|[A-Za-z][A-Za-z0-9]*|[0-9]+|==|!=|<=|>=|&&|\|\||->|#1|[+*/^()\[\]{},<>!&\-']")
+DECIMAL_TOKEN = re.compile(r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:\*\^[+-]?[0-9]+)?")
 PRECEDENCE = {"->": 1, "||": 2, "&&": 3, "==": 4, "!=": 4, "<": 4,
               "<=": 4, ">": 4, ">=": 4, "+": 5, "-": 5, "*": 6, "/": 6, "^": 8}
 RELATIONS = frozenset({"==", "!=", "<", "<=", ">", ">="})
@@ -67,13 +68,13 @@ def strip_comments(source):
     return "".join(parts)
 
 
-def tokenize(source, *, answer=False):
+def tokenize(source, *, answer=False, decimal_answer=False):
     if len(source) > 8192:
         raise UnsupportedSyntax("input too long")
     source = strip_comments(source)
     tokens, cursor = [], 0
     while cursor < len(source):
-        match = TOKEN.match(source, cursor)
+        match = (DECIMAL_TOKEN.match(source, cursor) if decimal_answer else None) or TOKEN.match(source, cursor)
         if not match:
             raise UnsupportedSyntax("unsupported token")
         if not match[0].isspace():
@@ -137,6 +138,9 @@ class Parser:
             return expr
         if token == "{":
             return Expr("List", "call", self.args("}"))
+        if (self.answer and ('.' in token or '*^' in token)
+                and DECIMAL_TOKEN.fullmatch(token)):
+            return Expr(token, 'decimal')
         if not token or not token[0].isalnum():
             raise UnsupportedSyntax("expected expression")
         if token[0].isdigit():
@@ -150,6 +154,16 @@ class Parser:
         if self.token == "[":
             self.take()
             args = self.args("]")
+            if token == 'Inequality' and not order and self.answer:
+                if len(args) < 3 or len(args) % 2 == 0 or any(
+                    op.kind != 'symbol' or op.name not in {'Less', 'LessEqual', 'Greater', 'GreaterEqual'}
+                    for op in args[1::2]
+                ):
+                    raise UnsupportedSyntax('invalid ordered comparison chain')
+                return Expr('And', 'call', tuple(
+                    Expr(op.name, 'call', (left, right))
+                    for left, op, right in zip(args[::2], args[1::2], args[2::2])
+                ))
             return Expr(token, "derivative", (Expr(str(order), "integer"), *args)) if order else Expr(token, "call", args)
         if order:
             raise UnsupportedSyntax("derivative without arguments")
@@ -172,14 +186,23 @@ class Parser:
             if not implicit:
                 self.take()
             right = self.expression(precedence if op == "^" else precedence + 1)
+            if self.answer and op in {'&&', '||'}:
+                # A finite Reduce result can be a long flat disjunction.
+                # Do not charge it as deep syntax by making a left spine.
+                items = [expr, right]
+                while self.token == op:
+                    self.take()
+                    items.append(self.expression(precedence + 1))
+                expr = Expr('And' if op == '&&' else 'Or', 'call', tuple(items))
+                continue
             if op in RELATIONS and (expr.name in RELATIONS or right.name in RELATIONS):
                 raise UnsupportedSyntax("chained relations are not supported")
             expr = Expr(op, "infix", (expr, right))
         return expr
 
 
-def parse(source, *, answer=False):
-    parser = Parser(tokenize(source, answer=answer), answer)
+def parse(source, *, answer=False, decimal_answer=False):
+    parser = Parser(tokenize(source, answer=answer, decimal_answer=answer and decimal_answer), answer)
     try:
         expr = parser.expression()
     except RecursionError:

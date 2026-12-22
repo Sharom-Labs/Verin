@@ -2,6 +2,8 @@ module
 
 import all Verin.Extracted.Arithmetic.Model
 import all Verin.Extracted.Checking.Gaussian
+import all Verin.Extracted.Checking.Leaves.Fn_CoreCloneClone_e87a12523effcc99
+import all Verin.Extracted.Checking.Leaves.Fn_clone_96625b5eec7ebb93
 import all Verin.Extracted.Checking.Loop
 import all Verin.Extracted.Elementary.Model
 import all Verin.Extracted.Polynomials.Model

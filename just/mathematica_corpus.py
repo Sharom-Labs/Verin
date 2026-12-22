@@ -9,8 +9,9 @@ from collections import defaultdict
 from hashlib import sha256
 from html.parser import HTMLParser
 import json
-import random
 from pathlib import Path
+import random
+import re
 import sys
 import time
 import xml.etree.ElementTree as ET
@@ -20,6 +21,8 @@ from machine_lock import machine_lock
 from mathematica_checks import _VERIN_ROOT_ORDER
 from mathematica_corpus_answers import ConditionalAnswer, IncompleteAnswer, engine_answer
 from mathematica_corpus_coverage import identity, rank_coverage
+from mathematica_corpus_generic import finite_generic_branch, generic_proof
+from mathematica_corpus_numeric import verdict as numeric_verdict
 from mathematica_corpus_sources import rubi_cases, stack_cases
 from mathematica_corpus_syntax import UnsupportedSyntax, candidate, parse, validate, wolfram
 from mathematica_corpus_translate import UnsupportedOperation, translate
@@ -185,11 +188,19 @@ def compare(kernel, row, ref, executable):
     if metadata['verin_seconds']:
         metadata['wolfram_over_verin'] = ref['seconds'] / metadata['verin_seconds']
     try:
+        if request.get('numeric_solution_points'):
+            status = numeric_verdict(ref['answer'], out['result'], request['variables'])
+            metadata['comparison'] = 'numerical-point-set'
+            if status == 'inconclusive':
+                return dict(metadata, status='unsupported', reason='ambiguous numerical point matching')
+            return dict(metadata, status=status)
         r, c, proof, premise, guards = comparison(expr, request, ref['answer'], out['result'])
     except (ConditionalAnswer, IncompleteAnswer, UnsupportedOperation) as e:
         return dict(metadata, status='unsupported', reason=str(e))
     except UnsupportedSyntax as e:
         return dict(metadata, status='translation-failed', reason=str(e))
+    if request.get('generic_solve_parameters'):
+        metadata['comparison'] = 'generic-complex-point-set'
     indexed = 'Global`verinIndexedRoot[' in c
     preamble = _VERIN_ROOT_ORDER if indexed else ''
     result = kernel_row(kernel, f'''{preamble}
@@ -205,7 +216,40 @@ def compare(kernel, row, ref, executable):
 
 def comparison(expr, request, reference_text, engine_text):
     """Prepare comparison from already computed answers; no kernel access."""
-    c, guards = engine_answer(engine_text, solve=expr.name == 'Solve')
+    predicate = bool(expr.name == 'Reduce' and engine_text.startswith('{')
+                     and (request.get('real_solution_predicate') or request.get('reduce_case_predicate')))
+    case_coverage = None
+    if predicate:
+        coverage_text = None
+        try:
+            payload = json.loads(engine_text)
+            if request.get('reduce_case_predicate') and 'case_solution' in payload:
+                engine_text = payload['case_solution']
+                coverage_text = payload['case_coverage']
+                if not isinstance(coverage_text, str):
+                    raise TypeError('expected coverage in code form')
+            elif request.get('real_solution_predicate'):
+                engine_text = payload['real_solution']
+            else:
+                raise KeyError('solution predicate')
+            if not isinstance(engine_text, str):
+                raise TypeError('expected a predicate in code form')
+        except (ValueError, KeyError, TypeError) as e:
+            raise UnsupportedSyntax('malformed solution predicate') from e
+        if coverage_text is not None:
+            case_coverage, covered_guards = engine_answer(coverage_text)
+            if covered_guards:
+                raise ConditionalAnswer('guarded case coverage')
+    variables = request.get('retained_variables', request.get('variables', []))
+    projection = ((len(request['variables']), len(variables))
+                  if 'retained_variables' in request else None)
+    parameters = request.get('generic_solve_parameters')
+    if parameters:
+        c, polynomials = finite_generic_branch(engine_text, set(parameters))
+        guards = []
+    else:
+        c, guards = engine_answer(engine_text, solve=expr.name in {'Solve', 'Reduce'} and not predicate,
+                                  projection=projection)
     premise = 'True'
     if 'assumption' in request:
         node = expr.args[1]
@@ -218,6 +262,12 @@ def comparison(expr, request, reference_text, engine_text):
         raise UnsupportedOperation('guarded result without matching input assumptions')
     answer = validate(parse(reference_text, answer=True), answer=True)
     r = wolfram(answer, local_answer=True)
+    if projection:
+        removed = request['variables'][len(variables):]
+        forms = (c, r) if expr.name == 'Reduce' else (c,)
+        if any(re.search(rf'Global`{re.escape(name)}(?![A-Za-z0-9])', form)
+               for form in forms for name in removed):
+            raise IncompleteAnswer('projected result still refers to an eliminated variable')
     guard_test = 'And[' + ','.join(guards) + ']' if guards else 'True'
     if expr.name == 'Integrate' and 'lower' not in request:
         x = 'Global`' + request['variables'][0]
@@ -249,12 +299,52 @@ def comparison(expr, request, reference_text, engine_text):
                  'MatrixRank[r] === k && MatrixRank[Join[b,r]] === k && '
                  'TrueQ[Simplify[a.Transpose[b] == ConstantArray[0,{Length[a],k}]]]]]]')
     elif expr.name == 'Solve':
-        variables = '{' + ','.join('Global`' + var for var in request['variables']) + '}'
+        if parameters:
+            free = set(re.findall(r'Global`([A-Za-z][A-Za-z0-9]*)', r + c))
+            if free - set(variables) - set(parameters):
+                raise UnsupportedOperation('unbound symbol in generic Solve comparison')
+            return r, c, generic_proof(variables, parameters, polynomials), premise, guard_test
+        variables = '{' + ','.join('Global`' + var for var in variables) + '}'
+        compare_points = ('Union[Map[RootReduce,cs,{2}]] === Union[Map[RootReduce,ms,{2}]]' if projection
+                          else 'Sort[Map[RootReduce,cs,{2}]] === Sort[Map[RootReduce,ms,{2}]]')
         proof = (f'With[{{ms = ({variables} /. # &) /@ r, n = Length[{variables}]}}, '
                  'With[{cs = If[n === 1, If[ListQ[#], #, {#}] & /@ c, c]}, '
                  'If[ListQ[cs] && ListQ[r] && AllTrue[Join[cs,ms], '
                  '(Length[#] === n && VectorQ[#,NumericQ]) &], '
-                 'Sort[Map[RootReduce,cs,{2}]] === Sort[Map[RootReduce,ms,{2}]], Indeterminate]]]')
+                 f'{compare_points}, Indeterminate]]]')
+    elif expr.name == 'Reduce':
+        scope = request.get('comparison_symbols', variables)
+        if predicate:
+            free = set(re.findall(r'Global`([A-Za-z][A-Za-z0-9]*)', c + (case_coverage or '')))
+            if free - set(scope) - {'verinIndexedRoot', 'verinRootVariable'}:
+                raise IncompleteAnswer('solution predicate contains an unbound symbol')
+        variables = ['Global`' + name for name in variables]
+        unknowns = '{' + ','.join(variables) + '}'
+        symbols = '{' + ','.join('Global`' + name for name in scope) + '}'
+        universe = 'Reals' if request.get('comparison_over_reals') else 'Complexes'
+        domains = request.get('symbol_domains', {})
+        memberships = [f'Element[Global`{var}, System`{region}]'
+                       for var, region in domains.items() if var in scope]
+        domain = 'And[' + ','.join(memberships) + ']'
+        # Reduce returns a predicate, not a list of replacements. Turn the
+        # complete finite tuple set into a predicate over the same variables.
+        # Attach the quantifier after substitution: With must not rename bound
+        # variables away from the symbols in the reference or point predicate.
+        arity = len(variables)
+        if case_coverage is not None:
+            # A gap in the case partition makes the comparison inconclusive.
+            covered = f'Resolve[Apply[ForAll, {{{symbols}, Implies[{domain}, {case_coverage}]}}], {universe}]'
+            equivalent = f'Resolve[Apply[ForAll, {{{symbols}, Implies[{domain}, Equivalent[r,c]]}}], {universe}]'
+            proof = f'If[TrueQ[{covered}], {equivalent}, Indeterminate]'
+            return r, c, proof, premise, guard_test
+        if predicate:
+            proof = f'Resolve[Apply[ForAll, {{{symbols}, Implies[{domain}, Equivalent[r,c]]}}], Reals]'
+            return r, c, proof, premise, guard_test
+        proof = (f'With[{{cs = If[{arity} === 1, List /@ c, c]}}, '
+                 f'If[ListQ[cs] && AllTrue[cs, (ListQ[#] && Length[#] === {arity}) &], '
+                 f'With[{{points = Or @@ ((And @@ MapThread[Equal, {{{unknowns}, #}}]) & /@ cs)}}, '
+                 f'Resolve[Apply[ForAll, {{{symbols}, Implies[{domain}, Equivalent[r, points]]}}], '
+                 f'{universe}]], Indeterminate]]')
     elif request.get('condition_result'):
         proof = 'If[r === c, True, FullSimplify[Equivalent[r,c]]]'
     elif expr.name in {'Factor', 'Expand'}:
@@ -266,7 +356,7 @@ def comparison(expr, request, reference_text, engine_text):
 
 
 def replay(snippets, references, results, executable, deadline, count=None):
-    """Recheck translated input and answer transport, not Wolfram agreement."""
+    """Recheck answer transport and, for numerical point sets, compare locally."""
     references = {row['digest']: row for row in references if row.get('status') == 'ok'}
     by_source = {(*identity(row), row.get('digest')): row for row in snippets}
     emitted = 0
@@ -295,6 +385,10 @@ def replay(snippets, references, results, executable, deadline, count=None):
             yield dict(entry, status='no-engine-result')
             continue
         try:
+            if request.get('numeric_solution_points'):
+                status = numeric_verdict(ref, out['result'], request['variables'])
+                yield dict(entry, status='numerical-' + status)
+                continue
             comparison(expr, request, ref, out['result'])
         except IncompleteAnswer as e:
             yield dict(entry, status='incomplete-engine-result', reason=str(e))
@@ -303,6 +397,8 @@ def replay(snippets, references, results, executable, deadline, count=None):
         except UnsupportedSyntax as e:
             yield dict(entry, status='answer-translation-failed', reason=str(e))
         else:
+            if request.get('generic_solve_parameters'):
+                entry['comparison'] = 'generic-complex-point-set'
             yield dict(entry, status='comparison-prepared')
 
 

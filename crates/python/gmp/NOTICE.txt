@@ -1,0 +1,18 @@
+This Verin wheel dynamically links GNU Multiple Precision Arithmetic Library
+(GMP), version 6.3.0. The wheel includes the shared library and the unmodified
+corresponding source archive under gmp-source/ in the wheel's .dist-info
+folder. GMP copyright notices are in that archive. GMP is available under
+the GNU Lesser General Public License, version 3 or later, or the GNU General
+Public License, version 2 or later, at your option. The license texts are
+COPYING.LESSERv3, COPYINGv3 and COPYINGv2 alongside this notice.
+
+The shared library is not statically incorporated in Verin. You may replace
+the installed bundled library with an ABI-compatible modified build, keeping
+its installed filename. The bundled library is a file named libgmp*.so* or
+libgmp*.dylib in site-packages (list it with `pip show -f verin`). Use a shared
+build with 64-bit limbs and no nail bits, for your wheel's OS and architecture.
+On macOS, sign a replacement dylib with `codesign --force --sign - FILE` if
+required by the loader. The build and replacement instructions are documented
+in docs/design/gmp-backend.md in the Verin source. There is no restriction on
+modifying the GMP portion or on reverse engineering to debug modifications
+of the GMP portion.
