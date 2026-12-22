@@ -103,3 +103,31 @@ An inline-coefficient prototype for exact graded certificates retired
 background prototype was **> 5 s (capped)**; the older control and
 Mathematica were already known to be beyond the cap and were not rerun.
 That rung is not used for a slope or a current wall-time comparison.
+
+## Cyclic lexicographic slope on sizes 5 and 6
+
+On a wide finite quotient where general exact FGLM is available, one
+singular prime image can skip the expensive exact shape-position attempt.
+This is a routing decision, not a rank certificate over the rationals.
+General FGLM reuses the exact sparse multiplication table, builds its own
+rational pivots, and still certifies the resulting relations and quotient
+dimension. A nonsingular image or a denominator that cannot specialize
+leaves the original route in place.
+
+Four alternating cold release processes per build ran at normal priority,
+with the result cache disabled and a five-second cap each. Both builds
+returned identical full exact bases. The two-point log–log slope uses
+sizes 5 and 6 only; the Mathematica 15.0.0 reference is from the
+[earlier checked comparison](2026-12-21-shape-position-solving.md).
+
+| Cyclic lex | Control wall | Candidate wall | Control instructions | Candidate instructions |
+| --- | ---: | ---: | ---: | ---: |
+| 5 | 1.941 ms | 1.956 ms | 24.59 M | 24.60 M |
+| 6 | 30.954 ms | 23.997 ms | 463.69 M | 356.44 M |
+| Slope 5–6 | 15.19 | **13.75** | 16.11 | **14.66** |
+| Mathematica slope 5–6 | 15.1 | — | 16.3 | — |
+
+The size-6 call retired 23.1% fewer instructions. The graded-order controls
+also returned identical bases, with median instruction changes below 0.4%
+at both sizes. Neither the two-point slopes nor the threshold extrapolate
+to larger systems or other monomial orders.

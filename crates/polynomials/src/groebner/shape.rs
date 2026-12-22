@@ -76,6 +76,17 @@ pub(super) fn basis(
             *x = x.multiply(&factor, run)?;
         }
     }
+    // A large quotient with a singular Krylov image may still have a
+    // small exact change of order. Keep the quotient action but leave the
+    // monomial traversal to decide its own pivots over the rationals.
+    if allow_exact && n >= 96 && modular::wide::likely_singular(&columns, &denominator, run)? {
+        forms.remember_last_axis(
+            std::iter::empty(),
+            columns.into_iter().map(|column| column.numerators),
+            denominator,
+        );
+        return Ok(None);
+    }
     let mut powers = Vec::with_capacity(n + 1);
     let mut one = vec![Integer::ZERO; n];
     one[0] = Integer::ONE;

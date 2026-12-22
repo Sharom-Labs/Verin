@@ -114,6 +114,21 @@ pub(in crate::groebner::shape) fn solve(
     Ok(None)
 }
 
+/// A singular prime image is a reason to try general exact FGLM first,
+/// not evidence that the last variable fails to span over the rationals.
+pub(in crate::groebner::shape) fn likely_singular(
+    columns: &[Column],
+    denominator: &Integer,
+    run: &Run,
+) -> Result<bool, PolynomialError> {
+    let field = WideField::new(WideField::BASE - 1);
+    if field.residue(denominator) == 0 {
+        return Ok(false);
+    }
+    let operator = Operator::new(columns, denominator);
+    Ok(operator.image(&[], &field, run)?.is_none())
+}
+
 /// Specialize multiplication by the last variable before taking its powers.
 /// This reduces the few coefficients of the quotient map once per prime,
 /// instead of reducing every limb of every growing exact Krylov column.
