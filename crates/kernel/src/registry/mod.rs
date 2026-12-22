@@ -208,13 +208,16 @@ impl Registry {
 
     /// The function with this exact name and decorations.
     pub fn decorated_function(&self, name: &str, decorations: &Decorations) -> Option<FunctionId> {
-        self.functions.find(name, decorations).or_else(|| {
-            decorations
-                .is_empty()
-                .then(|| self.static_notations.head_id(name))
-                .flatten()
-                .map(FunctionId)
-        })
+        let hash = index::text_hash(name);
+        self.functions
+            .find_hashed(hash, name, decorations)
+            .or_else(|| {
+                decorations
+                    .is_empty()
+                    .then(|| self.static_notations.head_id_hashed(name, hash))
+                    .flatten()
+                    .map(FunctionId)
+            })
     }
 
     /// `None` if no crate registered the function (for example, a built-in
@@ -224,32 +227,38 @@ impl Registry {
     }
 
     pub(crate) fn function_entry(&self, id: FunctionId) -> Option<&FunctionEntry> {
-        self.functions.entry(id).or_else(|| {
+        if id.0 < static_notation::STATIC_ID {
+            self.functions.entry(id)
+        } else {
             self.static_notations
                 .get(id.0)
                 .filter(|row| row.has_head())
                 .map(StaticNotation::entry)
-        })
+        }
     }
 
     pub fn operation(&self, name: &str) -> Option<OperationId> {
-        match self.operation_names.find(name) {
+        let hash = index::text_hash(name);
+        match self.operation_names.find_hashed(name, hash) {
             Some(number) => Some(OperationId(self.operation_ids[number as usize])),
-            None => self.static_notations.operation_id(name).map(OperationId),
+            None => self
+                .static_notations
+                .operation_id_hashed(name, hash)
+                .map(OperationId),
         }
     }
 
     /// Panics if `id` came from another registry.
     pub fn operation_name(&self, id: OperationId) -> &str {
-        if let Some(row) = self
-            .static_notations
-            .get(id.0)
-            .filter(|row| row.operation.is_some())
-        {
-            return row.name;
+        if id.0 < static_notation::STATIC_ID {
+            self.operation_names
+                .get(self.operation_numbers[id.0 as usize])
+        } else {
+            self.static_notations
+                .get(id.0)
+                .expect("indexed static operation")
+                .name
         }
-        self.operation_names
-            .get(self.operation_numbers[id.0 as usize])
     }
 
     pub(crate) fn operation_entry(&self, id: OperationId) -> Option<&OperationEntry> {

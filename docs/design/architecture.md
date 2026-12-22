@@ -90,13 +90,17 @@ are symbols.
 **Static notation catalogues:** Special-function declarations generate a
 name-sorted table of ordinary operations and their undecorated heads.
 Spectral and decomposition catalogues use the same mechanism for operation-only
-and head-only entries. The registry checks these tables against the declared
-surface without growing its dynamic function, property, or operation indexes. An exact lookup finds a head by
-its static row; only construction or a descriptor query materializes a
-function descriptor. Properties use the same keys as dynamic entries; the
-registry fingerprint describes the same surface regardless of how a head is
-registered. Notation operations with registry-local checkers or cache
-policies still belong in the dynamic registry.
+and head-only entries. The registry builds one inline name index across all
+static rows. It checks namespace collisions as it inserts rows, rather than
+searching each earlier catalogue. An exact lookup checks the dynamic and
+static indexes with the same name hash; its cost does not depend on which
+catalogue owns the name. Reading a result by identifier directly indexes the
+static rows. Only construction or a descriptor query materializes a function
+descriptor. Variable arity is independent of whether a row declares a head.
+Properties use the same keys as dynamic entries; the registry fingerprint
+describes the same surface regardless of how a head is registered. Notation
+operations with registry-local checkers or cache policies still belong in the
+dynamic registry. See the [paired measurements](../measurements/2026-12-22-registry-catalogue-index.md).
 
 **As built (presentation views):** a plug-in can mark a call as a view of
 its first argument, with distinct printing data. Ordinary construction and

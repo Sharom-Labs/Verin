@@ -16,7 +16,7 @@ impl RegistryBuilder {
     pub fn finish(self, declared_operations: &[&str]) -> Result<Registry, RegistrationError> {
         let RegistryBuilder {
             functions,
-            static_notations,
+            mut static_notations,
             operation_names,
             mut operations,
             checkers,
@@ -30,7 +30,7 @@ impl RegistryBuilder {
             properties,
             certificate_kinds,
         } = self;
-        validate_catalogues(&functions, &operation_names, &static_notations)?;
+        static_notations.index(&functions, &operation_names)?;
         check_declared(&operation_names, &static_notations, declared_operations)?;
         // Catalogue operations intentionally have neither cache entries nor
         // registry-local checkers. A requested policy must never vanish.
@@ -98,50 +98,6 @@ impl RegistryBuilder {
     }
 }
 
-/// Validate static names without instantiating the corresponding descriptors.
-fn validate_catalogues(
-    functions: &crate::registry::Functions,
-    operations: &Names,
-    statics: &crate::registry::StaticCatalogues,
-) -> Result<(), RegistrationError> {
-    for (index, table) in statics.tables().enumerate() {
-        let mut previous = None;
-        for row in table {
-            let name = row.name;
-            if previous == Some(name) {
-                return Err(RegistrationError::DuplicateStaticNotations);
-            }
-            if previous.is_some_and(|earlier| earlier > name) {
-                return Err(RegistrationError::UnsortedStaticNotations);
-            }
-            previous = Some(name);
-            let head = row.has_head();
-            let operation = row.operation.is_some();
-            if head
-                && functions
-                    .find(name, &crate::Decorations::default())
-                    .is_some()
-            {
-                return Err(RegistrationError::DuplicateFunction(name.into()));
-            }
-            if operation && operations.find(name).is_some() {
-                return Err(RegistrationError::DuplicateOperation(name.into()));
-            }
-            for earlier in statics.tables().take(index) {
-                if let Ok(i) = earlier.binary_search_by_key(&name, |row| row.name) {
-                    if head && earlier[i].has_head() {
-                        return Err(RegistrationError::DuplicateFunction(name.into()));
-                    }
-                    if operation && earlier[i].operation.is_some() {
-                        return Err(RegistrationError::DuplicateOperation(name.into()));
-                    }
-                }
-            }
-        }
-    }
-    Ok(())
-}
-
 /// Fails unless every declared operation is implemented and every
 /// implemented one is declared; each kind of problem in name order.
 fn check_declared(
@@ -151,9 +107,9 @@ fn check_declared(
 ) -> Result<(), RegistrationError> {
     let mut is_declared = vec![false; names.len()];
     let mut unimplemented: Option<&str> = None;
-    // Up to one word of catalogue flags stays on the stack, with no allocation
-    // even as the catalogue grows to the first 128 notation operations.
-    let mut inline = [false; 128];
+    // Use the same inline row budget as the index. A head-only row also
+    // has a position but will not need a declaration.
+    let mut inline = [false; crate::registry::static_notation::INLINE_ROWS];
     let mut overflow = Vec::new();
     let static_count = statics.len();
     let declared_static = if static_count <= inline.len() {
@@ -163,9 +119,10 @@ fn check_declared(
         &mut overflow
     };
     for name in declared {
-        match names.find(name) {
+        let hash = crate::registry::index::text_hash(name);
+        match names.find_hashed(name, hash) {
             Some(number) => is_declared[number as usize] = true,
-            None => match statics.operation_id(name) {
+            None => match statics.operation_id_hashed(name, hash) {
                 Some(id) => {
                     declared_static[(id - crate::registry::static_notation::STATIC_ID) as usize] =
                         true

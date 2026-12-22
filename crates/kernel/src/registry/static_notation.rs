@@ -6,7 +6,11 @@ use std::sync::OnceLock;
 
 use crate::{ConstructRule, FactsRule, FunctionDescriptor};
 
-use super::{FunctionEntry, Implementation, OperationEntry, PropertyValue, functions::entry};
+use super::index::{self, FREE, Slot, text_hash};
+use super::{
+    FunctionEntry, Functions, Implementation, OperationEntry, PropertyValue, RegistrationError,
+    functions::entry, names::Names,
+};
 
 pub(super) const STATIC_ID: u32 = 1 << 31;
 
@@ -140,72 +144,183 @@ impl StaticNotations {
     }
 }
 
-/// Most registries carry only a few catalogues. Keep their references inline,
-/// not a flattened, heap-allocated copy of every head and operation.
-#[derive(Default)]
+/// Inline space covers the standard registry without allocating even when
+/// more independent families are registered. Larger custom registries
+/// spill by row count, not by how the caller partitions their catalogues.
+pub(super) const INLINE_ROWS: usize = 128;
+const INLINE_SLOTS: usize = INLINE_ROWS * 2;
+const VACANT: u16 = u16::MAX;
+
+// The initial slot uses bits 32..40; the tag uses independent high bits.
+// The low byte of an occupied slot contains a row number below 128, so it
+// can never look vacant. A tag match is always checked against the name.
+fn inline_tag(hash: u64) -> u16 {
+    (hash >> 48) as u16 & 0xff00
+}
+
+fn inline_probe(hash: u64) -> usize {
+    (hash >> 32) as usize & (INLINE_SLOTS - 1)
+}
+
 pub(super) struct StaticCatalogues {
-    tables: [StaticNotations; 4],
-    overflow: Vec<StaticNotations>,
+    rows: [Option<&'static StaticNotation>; INLINE_ROWS],
+    more_rows: Vec<&'static StaticNotation>,
+    len: usize,
+    slots: [u16; INLINE_SLOTS],
+    more_slots: Vec<Slot>,
+    order_error: Option<RegistrationError>,
+}
+
+impl Default for StaticCatalogues {
+    fn default() -> Self {
+        Self {
+            rows: [None; INLINE_ROWS],
+            more_rows: Vec::new(),
+            len: 0,
+            slots: [VACANT; INLINE_SLOTS],
+            more_slots: Vec::new(),
+            order_error: None,
+        }
+    }
 }
 
 impl StaticCatalogues {
     pub(super) fn add(&mut self, table: StaticNotations) {
-        if table.0.is_empty() {
-            return;
-        }
-        if let Some(slot) = self.tables.iter_mut().find(|slot| slot.0.is_empty()) {
-            *slot = table;
-        } else {
-            self.overflow.push(table);
-        }
-    }
-
-    pub(super) fn tables(&self) -> impl Iterator<Item = &'static [StaticNotation]> + '_ {
-        self.tables
-            .iter()
-            .take_while(|table| !table.0.is_empty())
-            .chain(&self.overflow)
-            .map(|table| table.0)
-    }
-
-    fn lookup(&self, name: &str, matches: impl Fn(&StaticNotation) -> bool) -> Option<u32> {
-        let mut offset = STATIC_ID;
-        for table in self.tables() {
-            if let Ok(index) = table.binary_search_by_key(&name, |row| row.name)
-                && matches(&table[index])
-            {
-                return Some(offset + index as u32);
+        assert!(self.len + table.0.len() < STATIC_ID as usize);
+        let mut previous = None;
+        for row in table.0 {
+            if self.order_error.is_none() {
+                self.order_error = match previous {
+                    Some(name) if name == row.name => {
+                        Some(RegistrationError::DuplicateStaticNotations)
+                    }
+                    Some(name) if name > row.name => {
+                        Some(RegistrationError::UnsortedStaticNotations)
+                    }
+                    _ => None,
+                };
             }
-            offset += table.len() as u32;
+            previous = Some(row.name);
+            if let Some(slot) = self.rows.get_mut(self.len) {
+                *slot = Some(row);
+            } else {
+                self.more_rows.push(row);
+            }
+            self.len += 1;
         }
-        None
     }
 
-    pub(super) fn head_id(&self, name: &str) -> Option<u32> {
-        self.lookup(name, StaticNotation::has_head)
+    /// Index and validate in one pass, including collisions with dynamic
+    /// registrations. Heads and operations have separate namespaces; the
+    /// same spelling may therefore occupy two slots with different kinds.
+    pub(super) fn index(
+        &mut self,
+        functions: &Functions,
+        operations: &Names,
+    ) -> Result<(), RegistrationError> {
+        if let Some(error) = self.order_error.take() {
+            return Err(error);
+        }
+        if self.len > INLINE_ROWS {
+            self.more_slots.resize(index::slot_count(self.len), FREE);
+        }
+        for position in 0..self.len as u32 {
+            let row = self
+                .get(STATIC_ID + position)
+                .expect("registered static row");
+            let name = row.name;
+            let hash = text_hash(name);
+            if row.has_head()
+                && (functions
+                    .find_hashed(hash, name, &crate::Decorations::default())
+                    .is_some()
+                    || self.lookup(name, hash, StaticNotation::has_head).is_some())
+            {
+                return Err(RegistrationError::DuplicateFunction(name.into()));
+            }
+            if row.operation.is_some()
+                && (operations.find_hashed(name, hash).is_some()
+                    || self.operation_id_hashed(name, hash).is_some())
+            {
+                return Err(RegistrationError::DuplicateOperation(name.into()));
+            }
+            if self.more_slots.is_empty() {
+                let mut slot = inline_probe(hash);
+                while self.slots[slot] != VACANT {
+                    slot = (slot + 1) & (INLINE_SLOTS - 1);
+                }
+                self.slots[slot] = inline_tag(hash) | position as u16;
+            } else {
+                index::place(&mut self.more_slots, Slot::new(hash, position));
+            }
+        }
+        Ok(())
+    }
+
+    fn lookup(
+        &self,
+        name: &str,
+        hash: u64,
+        matches: impl Fn(&StaticNotation) -> bool,
+    ) -> Option<u32> {
+        if self.len == 0 {
+            return None;
+        }
+        if self.more_slots.is_empty() {
+            let tag = inline_tag(hash);
+            let mut slot = inline_probe(hash);
+            loop {
+                let entry = self.slots[slot];
+                if entry == VACANT {
+                    return None;
+                }
+                if entry & 0xff00 == tag {
+                    let position = (entry & 0xff) as usize;
+                    let row = self.rows[position].expect("indexed static row");
+                    if row.name == name && matches(row) {
+                        return Some(STATIC_ID + position as u32);
+                    }
+                }
+                slot = (slot + 1) & (INLINE_SLOTS - 1);
+            }
+        }
+        index::find(&self.more_slots, hash, |position| {
+            let row = self.get(STATIC_ID + position).expect("indexed static row");
+            row.name == name && matches(row)
+        })
+        .map(|position| STATIC_ID + position)
+    }
+
+    pub(super) fn head_id_hashed(&self, name: &str, hash: u64) -> Option<u32> {
+        self.lookup(name, hash, StaticNotation::has_head)
     }
 
     pub(super) fn operation_id(&self, name: &str) -> Option<u32> {
-        self.lookup(name, |row| row.operation.is_some())
+        self.operation_id_hashed(name, text_hash(name))
+    }
+
+    pub(super) fn operation_id_hashed(&self, name: &str, hash: u64) -> Option<u32> {
+        self.lookup(name, hash, |row| row.operation.is_some())
     }
 
     pub(super) fn get(&self, id: u32) -> Option<&'static StaticNotation> {
-        let mut index = id.checked_sub(STATIC_ID)? as usize;
-        for table in self.tables() {
-            if let Some(row) = table.get(index) {
-                return Some(row);
-            }
-            index -= table.len();
+        let index = id.checked_sub(STATIC_ID)? as usize;
+        if let Some(row) = self.rows.get(index) {
+            *row
+        } else {
+            self.more_rows.get(index - INLINE_ROWS).copied()
         }
-        None
     }
 
     pub(super) fn rows(&self) -> impl Iterator<Item = &'static StaticNotation> + '_ {
-        self.tables().flatten()
+        self.rows[..self.len.min(INLINE_ROWS)]
+            .iter()
+            .filter_map(|row| *row)
+            .chain(self.more_rows.iter().copied())
     }
 
     pub(super) fn len(&self) -> usize {
-        self.tables().map(<[_]>::len).sum()
+        self.len
     }
 
     pub(super) fn head_names(&self) -> impl Iterator<Item = &str> {

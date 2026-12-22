@@ -344,3 +344,59 @@ fn independent_catalogues_preserve_the_head_and_operation_namespaces() {
     }
     assert_eq!(registry.fingerprint(), build(false).fingerprint());
 }
+
+#[test]
+fn registrations_across_several_catalogues_reject_duplicate_names_in_their_namespace() {
+    static BOTH: [StaticNotation; 1] =
+        [
+            StaticNotation::new("form", 1, nothing, |_| NotationMetadata {
+                construct: None,
+                facts: None,
+                properties: &[],
+            })
+            .with_variable_arity(),
+        ];
+    static HEAD: [StaticNotation; 1] = [StaticNotation::head("form", 1)];
+    static OPERATION: [StaticNotation; 1] = [StaticNotation::operation("form", nothing, 0)];
+    static OTHER: [[StaticNotation; 1]; 5] = [
+        [StaticNotation::head("z", 1)],
+        [StaticNotation::head("a", 1)],
+        [StaticNotation::head("x", 1)],
+        [StaticNotation::head("b", 1)],
+        [StaticNotation::head("y", 1)],
+    ];
+    let build = |duplicate| {
+        let mut builder = RegistryBuilder::new();
+        builder
+            .static_notations(StaticNotations::new(&BOTH))
+            .unwrap();
+        for catalogue in &OTHER {
+            builder
+                .static_notations(StaticNotations::new(catalogue))
+                .unwrap();
+        }
+        if let Some(duplicate) = duplicate {
+            builder
+                .static_notations(StaticNotations::new(duplicate))
+                .unwrap();
+        }
+        builder.finish(&["form"])
+    };
+    let registry = build(None).unwrap();
+    let head = registry.function("form").unwrap();
+    assert_eq!(registry.function_descriptor(head).unwrap().arity, None);
+    assert_eq!(
+        registry.operation_name(registry.operation("form").unwrap()),
+        "form"
+    );
+    for name in ["a", "b", "x", "y", "z"] {
+        assert!(registry.function(name).is_some());
+        assert!(registry.operation(name).is_none());
+    }
+    assert!(
+        matches!(build(Some(&HEAD)), Err(RegistrationError::DuplicateFunction(name)) if name == "form")
+    );
+    assert!(
+        matches!(build(Some(&OPERATION)), Err(RegistrationError::DuplicateOperation(name)) if name == "form")
+    );
+}
