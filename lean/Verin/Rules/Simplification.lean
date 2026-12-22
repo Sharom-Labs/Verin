@@ -164,6 +164,24 @@ theorem gammaHalfNatural (n : ℕ) :
     rw [Nat.cast_succ, add_right_comm, Complex.Gamma_add_one _ hn, ih, Finset.prod_range_succ]
     ring
 
+theorem gammaHalfNegative (n : ℕ) :
+    Complex.Gamma (1 / 2 - n) = ((Real.pi : ℂ) ^ (1 / 2 : ℂ)) /
+      ∏ k ∈ Finset.range n, (-(k : ℂ) - 1 / 2) := by
+  induction n with
+  | zero => simpa using Complex.Gamma_one_half_eq
+  | succ n ih =>
+    have hn : (-(n : ℂ) - 1 / 2) ≠ 0 := by
+      intro h
+      have hr := congrArg Complex.re h
+      simp only [Complex.sub_re, Complex.neg_re, Complex.natCast_re, Complex.zero_re] at hr
+      have hh : ((1 / 2 : ℂ)).re = 1 / 2 := by norm_num [Complex.div_re]
+      rw [hh] at hr
+      linarith [Nat.cast_nonneg (α := ℝ) n]
+    have hstep := Complex.Gamma_add_one (-(n : ℂ) - 1 / 2) hn
+    rw [show -(n : ℂ) - 1 / 2 + 1 = 1 / 2 - n by ring, ih] at hstep
+    rw [Nat.cast_succ, show 1 / 2 - ((n : ℂ) + 1) = -(n : ℂ) - 1 / 2 by ring,
+      Finset.prod_range_succ, ← div_div, hstep, mul_div_cancel_left₀ _ hn]
+
 theorem simplifyGammaRatio (z : ℝ) (hz : 0 < z) :
     Complex.Gamma ((z : ℂ) + 1) / Complex.Gamma z = z := by
   rw [Complex.Gamma_add_one _ (by exact_mod_cast hz.ne'), mul_div_cancel_right₀ _

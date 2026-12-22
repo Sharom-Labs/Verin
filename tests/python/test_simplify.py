@@ -403,7 +403,8 @@ def test_kronecker_search_can_rewrite_a_locally_tied_child(strategy):
     assert expression.simplify(strategy=strategy, **options) == target
 
 
-def test_gamma_contractions_preserve_proved_positive_real_domains():
+@pytest.mark.parametrize("head", ["gamma", "gamma_function"])
+def test_gamma_contractions_preserve_proved_positive_real_domains(head):
     from random import Random
     from verin import Symbol, Undefined
 
@@ -415,9 +416,9 @@ def test_gamma_contractions_preserve_proved_positive_real_domains():
          "gamma(gamma_test_x)*gamma(gamma_test_x+1/2)"),
     ]
     for method, source, expected in cases:
-        original = parse(source)
+        original = parse(source.replace("gamma(", f"{head}("))
         report = original.simplify.report(method=f"gamma.{method}", minimum_evidence="proved")
-        assert report.result == parse(expected)
+        assert report.result == parse(expected.replace("gamma(", f"{head}("))
         assert sum(step.size_before - step.size_after for step in report.steps if step.accepted) > 0
         for n in Random(101).sample(range(1, 20), 6):
             assert original.substitute({x: n}) == report.result.substitute({x: n})
@@ -481,10 +482,11 @@ def test_exponential_factoring_respects_the_operation_count_and_cost_override():
     assert source.simplify(method="powers", cost={parse("exp"): 1}) == source
 
 
-def test_gamma_reflection_uses_the_proved_open_interval():
+@pytest.mark.parametrize("head", ["gamma", "gamma_function"])
+def test_gamma_reflection_uses_the_proved_open_interval(head):
     parse = Expression.parse
-    inside = parse("gamma(1/3)*gamma(2/3)")
-    outside = parse("gamma(-1/3)*gamma(4/3)")
+    inside = parse(f"{head}(1/3)*{head}(2/3)")
+    outside = parse(f"{head}(-1/3)*{head}(4/3)")
     target = parse("2*pi*sqrt(3)/3")
     options = dict(method="gamma.reflection", cost=lambda form: int(form != target))
     assert inside.simplify.report(minimum_evidence="proved", **options).result == target

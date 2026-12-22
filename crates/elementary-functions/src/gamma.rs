@@ -1,5 +1,5 @@
 //! Euler's gamma function, with explicit poles and exact positive integral
-//! and half-integral values. Other values stay symbolic.
+//! and signed half-integral values. Other values stay symbolic.
 
 use verin_arithmetic::{Integer, Rational};
 use verin_kernel::{
@@ -14,7 +14,7 @@ pub(super) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     Ok(())
 }
 
-fn infer(ctx: &Ctx<'_>, _: FunctionId, args: &[Expr]) -> Facts {
+pub(super) fn infer(ctx: &Ctx<'_>, _: FunctionId, args: &[Expr]) -> Facts {
     let [z] = args else { return Facts::default() };
     if ctx
         .facts(*z)
@@ -29,7 +29,7 @@ fn infer(ctx: &Ctx<'_>, _: FunctionId, args: &[Expr]) -> Facts {
     }
 }
 
-fn construct(step: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
+pub(super) fn construct(step: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
     let ctx = step.ctx();
     let &[arg] = step.arguments() else {
         return Ok(RuleOutcome::Keep);
@@ -43,7 +43,7 @@ fn construct(step: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
             "gamma has a pole at every nonpositive integer",
         ));
     }
-    let Some(n) = q.numerator().to_i64().filter(|n| (1..=128).contains(n)) else {
+    let Some(n) = q.numerator().to_i64().filter(|n| (-128..=128).contains(n)) else {
         return Ok(RuleOutcome::Keep);
     };
     if q.is_integer() {
@@ -61,25 +61,46 @@ fn construct(step: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
         return Ok(RuleOutcome::Keep);
     }
     let mut coefficient = Rational::ONE;
-    for k in (1..n).step_by(2) {
-        if k % 16 == 1 {
-            ctx.check()?;
-        }
-        let factor = Rational::new(Integer::from_i64(k), Integer::from_i64(2), ctx.run())?;
-        coefficient = coefficient.multiply(&factor, ctx.run())?;
+    let last = if n > 0 { n - 1 } else { -n };
+    for k in (1..=last).step_by(2) {
+        ctx.check()?;
+        let factor = Rational::from_i128_ratio(i128::from(k), 2)?;
+        coefficient = if n > 0 {
+            coefficient.multiply(&factor, ctx.run())?
+        } else {
+            coefficient.divide(&factor.negate(), ctx.run())?
+        };
     }
-    let pi = ctx.construct(
-        ctx.registry()
-            .function(constants::PI)
-            .expect("registered with gamma"),
-        &[],
-    )?;
+    let pi = constants::pi(ctx)?;
     let half = ctx.rational(Rational::new(
         Integer::ONE,
         Integer::from_i64(2),
         ctx.run(),
     )?)?;
     let result = ctx.multiply(ctx.rational(coefficient)?, ctx.power(pi, half)?)?;
-    step.cite("Verin.Rules.gammaHalfNatural");
+    step.cite(if n > 0 {
+        "Verin.Rules.gammaHalfNatural"
+    } else {
+        "Verin.Rules.gammaHalfNegative"
+    });
     Ok(RuleOutcome::Replace(result))
+}
+
+/// The normalization at one is exact, unlike a numerical near-zero enclosure.
+pub(super) fn log_construct(step: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
+    let &[z] = step.arguments() else {
+        return Ok(RuleOutcome::Keep);
+    };
+    let ctx = step.ctx();
+    let theorem = match facts::number(ctx, z)?
+        .filter(Rational::is_integer)
+        .and_then(|q| q.numerator().to_i64())
+    {
+        Some(1) => "Verin.Rules.logGammaOne",
+        Some(2) => "Verin.Rules.logGammaTwo",
+        _ => return Ok(RuleOutcome::Keep),
+    };
+    let zero = ctx.integer(Integer::ZERO)?;
+    step.cite(theorem);
+    Ok(RuleOutcome::Replace(zero))
 }

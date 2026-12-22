@@ -23,6 +23,7 @@ mod coefficient;
 mod expand;
 mod exponential_basis;
 mod functions;
+mod gamma;
 mod general;
 mod infinite;
 pub(crate) mod leading;

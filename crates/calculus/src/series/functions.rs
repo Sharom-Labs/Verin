@@ -64,6 +64,9 @@ impl Expander<'_, '_> {
                     _ => self.quotient(&sine, &cosine, bound),
                 }
             }
+            Named::GammaFunction | Named::LogGamma | Named::Polygamma => {
+                self.complete_gamma_series(e, named, arguments, bound)
+            }
             Named::ArctanXY => Err(self.no_rule(e)),
             inverse => self.inverse(inverse, arguments[0], bound),
         }
@@ -71,7 +74,11 @@ impl Expander<'_, '_> {
 
     /// The part of `u` at `t⁰`, for functions defined on all of `ℂ` near
     /// `u₀`. A pole (`u → ∞`) has no power series.
-    fn constant_part(&mut self, u: &Series, function: &str) -> Result<Coefficient, Error> {
+    pub(super) fn constant_part(
+        &mut self,
+        u: &Series,
+        function: &str,
+    ) -> Result<Coefficient, Error> {
         if u.valuation().is_some_and(|v| v < 0) {
             return Err(crate::invalid(
                 "expression",
@@ -92,7 +99,7 @@ impl Expander<'_, '_> {
         Ok(u0)
     }
 
-    fn split_constant(
+    pub(super) fn split_constant(
         &mut self,
         mut u: Series,
         function: &str,

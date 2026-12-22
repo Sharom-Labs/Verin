@@ -201,7 +201,8 @@ $\Gamma(z+1)=z\Gamma(z)$. It rejects exact poles. The recurrence and
 reflection are identities on their regular domains, not ways of assigning
 values at a pole. For large negative real part, numerical reflection uses
 $\Gamma(z)=\pi/[\sin(\pi z)\Gamma(1-z)]$ only when the denominator
-can be certified nonzero. `log_gamma(1)` is exactly zero.
+can be certified nonzero. `log_gamma(1)` and `log_gamma(2)` are exactly
+zero.
 
 `log_gamma(z)` is the analytic logarithm of gamma on the plane slit along
 $(-\infty,0]$, normalized to zero at one. It agrees with the real logarithm
@@ -219,6 +220,18 @@ periodic Bernoulli remainder bound. Shift back by subtracting principal
 logarithms for `log_gamma`; for `gamma_function`, exponentiate first and
 shift back by dividing by the product of the intervening arguments, so
 negative real nonintegers are handled without crossing a logarithmic cut.
+Far inside the right half-plane, use the exact lower bound on the real part
+in the periodic Bernoulli remainder bound to take fewer terms without losing
+accuracy.
+
+At supported rational centers, Taylor coefficients of `log_gamma` come from
+polygamma, and exponentiating the nonconstant part of that jet gives the
+`gamma_function` jet after multiplication by its value at the center. At a
+gamma pole, shift to a regular center and divide by the finite product from
+the recurrence to obtain a Laurent expansion on the punctured neighborhood.
+At zero approached from the positive ray,
+$\log\Gamma(z)=\log\Gamma(1+z)-\log z$ gives the logarithmic expansion.
+This does not assign a value at zero or define an expansion across the cut.
 
 `polygamma(x, order=n)` requires a nonnegative integer order (zero is
 digamma). It is meromorphic, with poles at the nonpositive integers and
@@ -227,7 +240,9 @@ a varying order is not differentiated. Its enclosure differentiates the
 Euler–Maclaurin expansion and its integral remainder in the shifted
 right half-plane, then uses the differentiated recurrence to shift back.
 The numeric evaluator currently caps the order at 64 and fails closed
-when it cannot enclose the requested result.
+when it cannot enclose the requested result. For fixed order the
+symbolic series uses higher orders as Taylor coefficients and the
+differentiated recurrence for Laurent terms at supported poles.
 
 ## Beta functions: principal branches and parameter poles
 
