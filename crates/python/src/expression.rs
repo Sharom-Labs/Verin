@@ -8,7 +8,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use pyo3::IntoPyObjectExt;
 use pyo3::basic::CompareOp;
+use pyo3::exceptions::PyAttributeError;
 use pyo3::prelude::*;
+use pyo3::types::PyString;
 use verin::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, Integer, NodeKind, PrintingOperations,
     ToTextForm, ToTextOptions,
@@ -239,6 +241,18 @@ fn form(py: Python<'_>, name: Option<&str>) -> PyResult<Option<ToTextForm>> {
 
 #[pymethods]
 impl Expression {
+    fn __getattr__(slf: &Bound<'_, Self>, name: &Bound<'_, PyString>) -> PyResult<Py<PyAny>> {
+        let class = slf.get_type().name()?;
+        let hint = if matches!(name.to_str(), Ok("determinant")) {
+            "; did you mean 'det'?"
+        } else {
+            ""
+        };
+        Err(PyAttributeError::new_err(format!(
+            "{class} has no attribute {name:?}{hint}"
+        )))
+    }
+
     fn __add__(&self, py: Python<'_>, other: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
         self.arithmetic(py, other, verin::Arithmetic::Add, false)
     }

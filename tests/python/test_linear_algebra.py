@@ -16,7 +16,10 @@ def test_matrices_have_their_own_class():
 
 
 def test_determinant():
-    assert str(Matrix([[1, 2], [3, 4]]).determinant()) == "-2"
+    a = Matrix([[1, 2], [3, 4]])
+    assert str(a.det()) == "-2"
+    with pytest.raises(AttributeError, match="did you mean 'det'"):
+        a.determinant()
 
 
 def test_inverse_round_trip():
@@ -240,7 +243,7 @@ def test_matrix_symbols_check_shape_before_forcing():
     with pytest.raises(ShapeMismatch):
         a*a
     with pytest.raises(ShapeMismatch):
-        Matrix([[1, 2]]).determinant()
+        Matrix([[1, 2]]).det()
 
 
 def test_pending_matrix_observations_and_shortcuts():
@@ -254,7 +257,7 @@ def test_pending_matrix_observations_and_shortcuts():
     assert inverse.is_deferred
     assert inverse.inverse() == m
     assert inverse.is_deferred
-    assert inverse.determinant() == Integer(1)
+    assert inverse.det() == Integer(1)
     assert inverse.is_deferred
     assert hash(inverse) == hash(Matrix([[1, -2], [0, 1]]))
     assert not inverse.is_deferred
@@ -263,16 +266,16 @@ def test_pending_matrix_observations_and_shortcuts():
     assert power[0, 1] == Integer(14) and power.is_deferred
     n = Matrix([[0, 2], [0, 0]])
     assert exp(n)*v == m*v
-    assert exp(n).determinant() == Integer(1)
+    assert exp(n).det() == Integer(1)
     assert exp(n).inverse() == exp(-n)
 
 
 def test_determinant_comparisons_need_more_than_one_zero_residue():
-    d = Matrix([[65537, 0], [0, 1]]).determinant()
+    d = Matrix([[65537, 0], [0, 1]]).det()
     assert d.equal_to(0).always() is False
-    d = Matrix([[2, 3], [4, 6]]).determinant()
+    d = Matrix([[2, 3], [4, 6]]).det()
     assert d.equal_to(0).always() is True
-    d = Matrix([[-8, 1], [2, 5]]).determinant()
+    d = Matrix([[-8, 1], [2, 5]]).det()
     assert (d < 0).always() is True
     assert (d > -100).always() is True
 
@@ -284,7 +287,7 @@ def test_triangular_determinant_comparisons_do_not_force(diagonal, denominators)
     from verin import Rational
 
     a, b, c = [Rational(n, d) for n, d in zip(diagonal, denominators)]
-    determinant = Matrix([[a, 30, 3], [0, b, 40], [0, 0, c]]).determinant()
+    determinant = Matrix([[a, 30, 3], [0, b, 40], [0, 0, c]]).det()
     target = a * b * c
     assert determinant.equal_to(target).always() is True
     assert (determinant < target + 1).always() is True
@@ -327,7 +330,7 @@ def test_explicit_finite_field_matrix_arithmetic(prime, k):
     assert product == Matrix(expected, entry_domain=f)
     assert product[0, 0] == Integer(expected[0][0] % prime)
     assert a + b == Matrix([[k+1, 2*k+1], [k+1, 2-k]], entry_domain=f)
-    assert a.determinant() == Integer((-k*k-k-1) % prime)
+    assert a.det() == Integer((-k*k-k-1) % prime)
     assert product.transpose() == b.transpose() * a.transpose()
     assert eval(repr(a)) == a
 
@@ -383,7 +386,7 @@ def test_definite_determinant_sign_uses_congruence_without_forcing(n, sign):
     # need not be diagonally dominant; the determinant is independently ±1.
     l = [[1, 0, 0], [3, 1, 0], [2, 2, 1]]
     a = Matrix([[sign * sum(l[i][k] * l[j][k] for k in range(n)) for j in range(n)] for i in range(n)])
-    determinant = a.determinant()
+    determinant = a.det()
     assert (determinant > 0).always() is (sign ** n > 0)
     assert (determinant < 0).always() is (sign ** n < 0)
     assert determinant.is_deferred
@@ -391,7 +394,7 @@ def test_definite_determinant_sign_uses_congruence_without_forcing(n, sign):
 
 
 def test_duplicate_rows_certify_a_zero_determinant_without_forcing():
-    determinant = Matrix([[2, 3], [2, 3]]).determinant()
+    determinant = Matrix([[2, 3], [2, 3]]).det()
     assert determinant.equal_to(0).always() is True
     assert determinant.is_deferred
 
@@ -670,8 +673,8 @@ def test_smith_invariant_factors_and_unimodular_reconstruction(rows, diagonal):
     u, s, v = result
     assert (u, s, v) == (result.U, result.S, result.V)
     assert u * a * v == s
-    assert u.determinant().evaluate() in (Integer(1), Integer(-1))
-    assert v.determinant().evaluate() in (Integer(1), Integer(-1))
+    assert u.det().evaluate() in (Integer(1), Integer(-1))
+    assert v.det().evaluate() in (Integer(1), Integer(-1))
     assert s == Matrix([
         [diagonal[i] if i == j else 0 for j in range(len(rows[0]))]
         for i in range(len(rows))
@@ -691,7 +694,7 @@ def test_row_hermite_positive_pivots_and_reduced_residues(rows, expected):
     u, h = result
     assert (u, h) == (result.U, result.H)
     assert u * a == h == Matrix(expected)
-    assert u.determinant().evaluate() in (Integer(1), Integer(-1))
+    assert u.det().evaluate() in (Integer(1), Integer(-1))
 
 
 @pytest.mark.parametrize("kind", ["smith", "hermite"])

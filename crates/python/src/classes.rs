@@ -273,7 +273,7 @@ pub(crate) struct ImageSet {}
 ///
 /// Deferred operations
 /// -------------------
-/// `inverse()`, `determinant()`, `exp(A)` and integer powers defer work.
+/// `inverse()`, `det()`, `exp(A)` and integer powers defer work.
 /// Shapes are checked immediately; `evaluate()` forces a result now.
 #[pyclass(module = "verin", name = "Matrix", extends = Expression, subclass, frozen)]
 pub(crate) struct Matrix {}
