@@ -1,7 +1,7 @@
 //! Limits of special functions along a real tail, after resolving the
 //! tendency and real domain of the argument.
 
-use verin_kernel::{BuiltinFunction, Expr, Integer, NodeView};
+use verin_kernel::{BuiltinFunction, Expr, Integer, NodeView, Rational};
 
 use super::{Answer, Outcome, Stop, attempt, gruntz::Gruntz, soften};
 use crate::derivative::{
@@ -115,6 +115,25 @@ pub(super) fn at_top(method: &mut Gruntz<'_, '_>, e: Expr) -> Result<Option<Answ
     else {
         return Ok(None);
     };
+    if let &[x] = arguments
+        && let Some(
+            head @ (Named::SineIntegral
+            | Named::CosineIntegral
+            | Named::FresnelSine
+            | Named::FresnelCosine
+            | Named::HyperbolicSineIntegral
+            | Named::HyperbolicCosineIntegral
+            | Named::ExponentialIntegral
+            | Named::LogarithmicIntegral),
+        ) = NamedFunctions::default().of(ctx, function)
+        && let Some(outcome) = integral_real_tail(method, head, x)?
+    {
+        return Ok(Some(Answer {
+            outcome,
+            conditions: Vec::new(),
+            cites: method.cites.clone(),
+        }));
+    }
     if NamedFunctions::default().of(ctx, function) == Some(Named::LambertW) {
         let &[z, k] = arguments else {
             return Ok(None);
@@ -199,5 +218,61 @@ pub(super) fn at_top(method: &mut Gruntz<'_, '_>, e: Expr) -> Result<Option<Answ
         outcome,
         conditions,
         cites,
+    }))
+}
+
+fn integral_real_tail(
+    method: &mut Gruntz<'_, '_>,
+    head: Named,
+    x: Expr,
+) -> Result<Option<Outcome>, Stop> {
+    let ctx = method.ctx;
+    if !super::outcome::is_real(ctx, x)? {
+        return Ok(None);
+    }
+    let approach = soften(method.limit(x))?;
+    if head == Named::LogarithmicIntegral
+        && let Some(Outcome::Value(value)) = approach
+        && matches!(ctx.view(value)?, NodeView::Integer(n) if n.is_zero())
+        && soften(method.sign(x))? == Some(1)
+    {
+        method.cite("Verin.Rules.logarithmicIntegralTendstoZero");
+        return Ok(Some(Outcome::Value(ctx.integer(Integer::ZERO)?)));
+    }
+    let sign = match approach {
+        Some(Outcome::PositiveInfinity) => 1,
+        Some(Outcome::NegativeInfinity) => -1,
+        _ => return Ok(None),
+    };
+    let rational = |n, d| ctx.rational(Rational::from_i128_ratio(n, d)?);
+    let constant = |name| {
+        ctx.construct(
+            ctx.registry().function(name).expect("registered constant"),
+            &[],
+        )
+    };
+    // Dirichlet's integral tends to π/2 and the normalized Fresnel
+    // integrals to 1/2. Oddness gives their negative tails. The tails
+    // left over from the Laplace integrals are O(1/|x|) by integration
+    // by parts, so these are ordinary limits, not Abel values only.
+    Ok(Some(match (head, sign) {
+        (Named::SineIntegral, _) => {
+            Outcome::Value(ctx.multiply(constant("pi")?, rational(sign, 2)?)?)
+        }
+        (Named::FresnelSine | Named::FresnelCosine, _) => Outcome::Value(rational(sign, 2)?),
+        // Ci(x) is minus the real oscillatory tail, with +iπ added at −x.
+        (Named::CosineIntegral, 1) => Outcome::Value(ctx.integer(Integer::ZERO)?),
+        (Named::CosineIntegral, -1) => {
+            Outcome::Value(ctx.multiply(constant("I")?, constant("pi")?)?)
+        }
+        (Named::HyperbolicSineIntegral, _) => Outcome::infinite(sign as i8),
+        (
+            Named::HyperbolicCosineIntegral
+            | Named::ExponentialIntegral
+            | Named::LogarithmicIntegral,
+            1,
+        ) => Outcome::PositiveInfinity,
+        (Named::ExponentialIntegral, -1) => Outcome::Value(ctx.integer(Integer::ZERO)?),
+        _ => return Ok(None),
     }))
 }

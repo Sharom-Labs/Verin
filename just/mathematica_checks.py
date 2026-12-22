@@ -5,6 +5,13 @@ measured calls. Each check is Wolfram code that reads the measured result
 - fingerprint: both results evaluated exactly at the same rational point
   must be identical (Verin evaluates its own result in its process).
 - fingerprint_unit: the same up to a sign (gcds).
+- planted_polynomial_gcd: both complete outputs equal the planted divisor
+  up to a nonzero rational unit.
+- exact_rational_value: both outputs are the same exact rational scalar.
+- exact_polynomial_value: both outputs are the same full polynomial in y.
+- exact_polynomial_linear_solve: both outputs solve the full system over Q(x).
+- quadratic_extension_factors: coverage control; check the reference split
+  without ranking rational factoring against a different coefficient field.
 - factors: the same multiset of (total degree, multiplicity) of the
   non-constant factors, and the products agree at the point.
 - groebner: the same reduced basis once each element is made monic.
@@ -14,6 +21,7 @@ measured calls. Each check is Wolfram code that reads the measured result
 - antiderivative_log_power: exact derivative residual on x > 0; high-degree
   logarithm polynomials suffer catastrophic cancellation at fixed precision.
 - series: the same polynomial part.
+- series_exact_cutoff: the same full truncation and first omitted order.
 - solutions: identical finite sets of exact solution tuples, after
   decoding Verin's indexed algebraic roots in Verin order.
 - equal: the same value (limits).
@@ -187,7 +195,58 @@ If[!TrueQ[reference], ok = False; detail = "Mathematica did not return the expec
                     "AllTrue[Join[cs, ms], VectorQ[#, NumericQ] && Length[#] === Length[vs] &] && "
                     "Sort[Map[RootReduce, cs, {2}]] === Sort[Map[RootReduce, ms, {2}]]; "
                     'detail = If[ok, "identical exact solution sets", "solution values or cardinality differ"];')
+        if kind == "exact_polynomial_linear_solve":
+            answer = json.loads(verin["result"])
+            nonzeros = answer["nonzeros"]
+            if len(nonzeros) != 1 or nonzeros[0] is None:
+                raise ValueError("expected one nonzero determinant condition")
+            left, right = map(to_wolfram, nonzeros[0])
+            matrix = to_wolfram(answer["matrix"])
+            return (f"c = ToExpression[{_quote(matrix)}]; "
+                    f"condition = ToExpression[{_quote(f'({left})-({right})')}]; "
+                    "unit = Together[condition/Det[m]]; "
+                    "zero[z_] := AllTrue[Flatten[z], Together[#] === 0 &]; "
+                    "valid[z_] := Dimensions[z] === Dimensions[b] && FreeQ[z, _Real] && "
+                    "zero[m . z - b]; "
+                    "ok = TrueQ[MatchQ[unit, _Integer | _Rational] && unit =!= 0 && "
+                    "valid[r] && valid[c] && zero[r-c]]; "
+                    'detail = If[ok, "same full solution and determinant domain", '
+                    '"solution or determinant domain differs"];')
+        if kind == "series_exact_cutoff":
+            terms, cutoff = map(to_wolfram, verin["result"].split("; "))
+            expected = item["cutoff"]
+            return (f"c = ToExpression[{_quote(terms)}]; "
+                    f"ok = TrueQ[Head[r] === SeriesData && r[[5]]/r[[6]] === {expected} && "
+                    f"ToExpression[{_quote(cutoff)}] + 1 === {expected} && Expand[Normal[r]-c] === 0]; "
+                    'detail = If[ok, "same terms and cutoff", "different terms or cutoff"];')
         c = to_wolfram(verin["result"])
+        if kind == "planted_polynomial_gcd":
+            variable, degree = item["leading_monomial"]
+            return (f"c = ToExpression[{_quote(c)}]; "
+                    f"valid[gcd_] := With[{{unit = Coefficient[gcd, {variable}, {degree}]}}, "
+                    "MatchQ[unit, _Integer | _Rational] && unit =!= 0 && Expand[gcd - unit*g] === 0]; "
+                    "ok = TrueQ[valid[r] && valid[c]]; "
+                    'detail = If[ok, "same planted divisor up to a unit", "different complete divisor"];')
+        if kind == "exact_rational_value":
+            return (f"c = ToExpression[{_quote(c)}]; "
+                    "ok = MatchQ[r, _Integer | _Rational] && SameQ[r, c]; "
+                    'detail = If[ok, "same exact rational value", "different or non-rational result"];')
+        if kind == "exact_polynomial_value":
+            return (f"c = ToExpression[{_quote(c)}]; "
+                    "valid[p_] := PolynomialQ[p, y] && "
+                    "AllTrue[CoefficientList[p, y], MatchQ[#, _Integer | _Rational] &]; "
+                    "ok = TrueQ[valid[r] && valid[c] && Expand[r - c] === 0]; "
+                    'detail = If[ok, "same exact polynomial", "different or non-polynomial result"];')
+        if kind == "quadratic_extension_factors":
+            count = item["factor_count"]
+            return (f"c = ToExpression[{_quote(c)}]; "
+                    "linearSplit[p_] := Module[{fs = If[Head[p] === Times, List @@ p, {p}]}, "
+                    f"Length[fs] === {count} && AllTrue[fs, PolynomialQ[#, x] && Exponent[#, x] === 1 &] && "
+                    "AllTrue[CoefficientList[Expand[p-f], x], RootReduce[#] === 0 &]]; "
+                    "ok = False; "
+                    'detail = Which[!TrueQ[linearSplit[r]], "reference did not return the complete split", '
+                    'TrueQ[linearSplit[c]], "reference split checked; Verin has no explicit field selection", '
+                    'True, "reference split checked; rational result is not the extension factorization"];')
         if kind in ("exact_determinant", "exact_inverse"):
             valid = "r === c"
             if kind == "exact_inverse":

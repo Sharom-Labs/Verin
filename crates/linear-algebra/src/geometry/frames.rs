@@ -4,15 +4,16 @@
 use super::*;
 
 const FRAME: &str = "frame_child";
-const RIGID: &str = "rigid_transform";
+pub(super) const RIGID: &str = "rigid_transform";
 
-static ROWS: [N; 16] = [
+static ROWS: [N; 17] = [
     N::operation("frame", frame, 0),
     N::operation("frame.ancestors", ancestors, 0),
     N::operation("frame.axis", axis, 0),
     N::operation("frame.origin", origin, 0),
     N::operation("frame.parent", parent, 0),
     N::operation("frame.pose_in", pose_in, 0),
+    N::operation("frame.tree", tree, 0),
     N::operation("frame.x_axis", |ctx, args| axis_at(ctx, args, 0), 0),
     N::operation("frame.y_axis", |ctx, args| axis_at(ctx, args, 1), 0),
     N::operation("frame.z_axis", |ctx, args| axis_at(ctx, args, 2), 0),
@@ -50,7 +51,7 @@ fn rigid_metadata(_: &str) -> NotationMetadata {
     }
 }
 
-fn rigid_facts(ctx: &Ctx<'_>, _: FunctionId, args: &[Expr]) -> Facts {
+pub(super) fn rigid_facts(ctx: &Ctx<'_>, _: FunctionId, args: &[Expr]) -> Facts {
     let mut facts = Facts::default();
     facts.domain.shape = args
         .first()
@@ -59,7 +60,11 @@ fn rigid_facts(ctx: &Ctx<'_>, _: FunctionId, args: &[Expr]) -> Facts {
     facts
 }
 
-fn node_args<'w>(ctx: &Ctx<'w>, value: Expr, name: &str) -> Result<Option<&'w [Expr]>, Error> {
+pub(super) fn node_args<'w>(
+    ctx: &Ctx<'w>,
+    value: Expr,
+    name: &str,
+) -> Result<Option<&'w [Expr]>, Error> {
     Ok(match ctx.view(value)? {
         NodeView::Call {
             function,
@@ -213,7 +218,7 @@ fn ancestors(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     ))
 }
 
-fn pose_in(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+pub(super) fn pose_in(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let (mut source, mut guards) = world_chain(ctx, argument(ctx, args.first())?)?;
     let (mut target, extra) = world_chain(ctx, argument(ctx, args.get(1))?)?;
     guards.extend(extra);
@@ -283,6 +288,9 @@ fn rigid(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
 
 fn rigid_member(ctx: &Ctx<'_>, args: &[Value], index: usize) -> Result<Value, Error> {
     let (value, guards) = split_guards(ctx, expression("transform", args, 0)?)?;
+    if index == 0 && rotations::parts(ctx, value)?.is_some() {
+        return Ok(Value::Expr(ctx.guarded(value, &guards)?));
+    }
     let values = node_args(ctx, value, RIGID)?
         .ok_or_else(|| invalid("transform", "give a RigidTransform"))?;
     Ok(Value::Expr(ctx.guarded(values[index], &guards)?))
@@ -315,7 +323,12 @@ fn pose_dimension(ctx: &Ctx<'_>, pose: Expr) -> Result<usize, Error> {
     )
 }
 
-fn add_shift(ctx: &Ctx<'_>, value: Expr, translation: Expr, negative: bool) -> Result<Expr, Error> {
+pub(super) fn add_shift(
+    ctx: &Ctx<'_>,
+    value: Expr,
+    translation: Expr,
+    negative: bool,
+) -> Result<Expr, Error> {
     let (plain, _) = split_guards(ctx, value)?;
     let Some(kind @ (VECTOR | POINT)) = geometry_kind(ctx, plain)? else {
         return Err(invalid("value", "give a point or vector"));
@@ -389,6 +402,19 @@ fn inverse_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     )?))
 }
 
+fn with_translation(ctx: &Ctx<'_>, r: Expr, t: Expr) -> Result<Expr, Error> {
+    let (values, guards) = entries(ctx, t, VECTOR)?;
+    let zero = ctx.integer(Integer::ZERO)?;
+    for &value in values.iter() {
+        if verin_core_functions::decide(ctx, ctx.construct_builtin(F::Equal, &[value, zero])?)?
+            != Truth::True
+        {
+            return make(ctx, RIGID, &[r, t]);
+        }
+    }
+    ctx.guarded(r, &guards)
+}
+
 pub(super) fn compose(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<Expr, Error> {
     let (a, mut guards) = split_guards(ctx, left)?;
     let (b, extra) = split_guards(ctx, right)?;
@@ -402,16 +428,80 @@ pub(super) fn compose(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<Expr, Er
     )?;
     let value = match (a_parts, b_parts) {
         (None, None) => r,
-        (Some(a), None) => make(ctx, RIGID, &[r, a[1]])?,
-        (None, Some(b)) => make(ctx, RIGID, &[r, rotations::apply(ctx, a, b[1])?])?,
-        (Some(a), Some(b)) => make(
+        (Some(a), None) => with_translation(ctx, r, a[1])?,
+        (None, Some(b)) => with_translation(ctx, r, rotations::apply(ctx, a, b[1])?)?,
+        (Some(a), Some(b)) => with_translation(
             ctx,
-            RIGID,
-            &[
-                r,
-                add_shift(ctx, rotations::apply(ctx, a[0], b[1])?, a[1], false)?,
-            ],
+            r,
+            add_shift(ctx, rotations::apply(ctx, a[0], b[1])?, a[1], false)?,
         )?,
     };
     ctx.guarded(value, &guards)
+}
+
+fn tree(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    use std::collections::{HashMap, HashSet};
+    let Some(Value::List(things)) = args.first() else {
+        return Err(invalid(
+            "things",
+            "give the frames or expressions to collect",
+        ));
+    };
+    let mut pending = (0..things.len())
+        .map(|i| expression("things", things, i))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut seen = HashSet::new();
+    let mut by_name = HashMap::new();
+    let mut children: HashMap<_, Vec<_>> = HashMap::new();
+    while let Some(value) = pending.pop() {
+        ctx.check()?;
+        if !seen.insert(value) {
+            continue;
+        }
+        if let Some(&[name, parent, pose]) = node_args(ctx, value, FRAME)? {
+            if let Some(previous) = by_name.insert(name, value)
+                && previous != value
+            {
+                return Err(invalid("things", "use only one frame per name in a tree"));
+            }
+            children.entry(parent).or_default().push(value);
+            pending.extend([parent, pose]);
+        } else {
+            match ctx.view(value)? {
+                NodeView::Call { arguments, .. } => pending.extend(arguments),
+                NodeView::Apply { head, arguments } => {
+                    pending.push(head);
+                    pending.extend(arguments);
+                }
+                NodeView::Guarded { value, conditions } => {
+                    pending.push(value);
+                    pending.extend(conditions);
+                }
+                NodeView::Lambda { body, .. } => pending.push(body),
+                NodeView::Operator { formula, .. } => pending.push(formula),
+                _ => (),
+            }
+        }
+    }
+    let world = make(ctx, WORLD, &[])?;
+    // Build leaves first without recursing through an arbitrary-depth tree.
+    let mut visit = vec![(world, false)];
+    let mut finished = HashMap::new();
+    while let Some((frame, leaving)) = visit.pop() {
+        ctx.check()?;
+        let descendants = children.get(&frame).map_or(&[][..], Vec::as_slice);
+        if leaving {
+            let subtrees = descendants
+                .iter()
+                .rev()
+                .map(|child| finished.remove(child).expect("each child was visited"))
+                .collect::<Vec<_>>();
+            let subtrees = ctx.construct_builtin(F::Tuple, &subtrees)?;
+            finished.insert(frame, ctx.construct_builtin(F::Tuple, &[frame, subtrees])?);
+        } else {
+            visit.push((frame, true));
+            visit.extend(descendants.iter().map(|&child| (child, false)));
+        }
+    }
+    Ok(Value::Expr(finished[&world]))
 }

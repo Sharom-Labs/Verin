@@ -175,7 +175,7 @@ pub(super) fn apply_each(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> 
     )?))
 }
 
-fn require(
+pub(super) fn require(
     ctx: &Ctx<'_>,
     condition: Expr,
     guards: &mut Vec<Expr>,

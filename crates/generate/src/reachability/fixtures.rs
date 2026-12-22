@@ -83,10 +83,20 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
         ("quantity_kind", _) => T("length"),
         (name, _) if name.starts_with("solution_") => SOLUTION,
         ("vector" | "point", "components") => L(&[E("1"), E("2"), E("3")]),
-        ("rotation.euler", "sequence") => T("zyx"),
+        ("rotation.euler", "sequence") | ("rotation.to_euler", "seq") => T("zyx"),
+        ("rotation.axis" | "rotation.to_axis_angle", "rotation") => {
+            E("rotation_quaternion(1,0,0,1)")
+        }
+        ("vector.slerp", "vector") => E("Vector(1,0,0)"),
+        ("vector.slerp", "other") => E("Vector(0,1,0)"),
+        ("frame.tree", "things") => L(&[E("frame_world")]),
+        ("scaling", "factors") => E("2"),
         ("rotation.euler", "angles") => L(&[E("0"), E("0"), E("0")]),
         ("rotation.matrix", "matrix") => E("matrix((0,-1),(1,0))"),
-        ("rotation_apply" | "rigid_transform_apply", "value") => E("Point(1, 2, 3)"),
+        ("rotation_apply" | "rigid_transform_apply" | "affine_transform_apply", "value") => {
+            E("Point(1, 2, 3)")
+        }
+        ("affine_transform", "linear") => E("matrix((2,0,0),(0,1,0),(0,0,1))"),
         (_, "matrix") => MATRIX,
         ("associated_legendre" | "spherical_harmonic", "order") | (_, "degree")
             if op.area == verin_declarations::Area::SpecialFunctions
@@ -133,6 +143,9 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
             ),
             Type::Rotation => E("rotation_identity(3)"),
             Type::RigidTransform => E("rigid_transform(rotation_identity(3), Vector(1, 0, 0))"),
+            Type::AffineTransform => {
+                E("affine_transform(matrix((2,0,0),(0,1,0),(0,0,1)), Vector(1,0,0))")
+            }
             Type::Float => E("Float(1/8,bits=53)"),
             Type::Approximation => E("numeric(1/3,bits=53)"),
             Type::Operator => E("Operator((f ↦ f))"),

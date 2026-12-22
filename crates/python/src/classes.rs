@@ -90,6 +90,7 @@ pub(crate) enum Kind {
     Frame,
     Rotation,
     RigidTransform,
+    AffineTransform,
     Solution,
     OffsetScale,
 }
@@ -294,11 +295,17 @@ pub(crate) struct Point {}
 #[pyclass(module = "verin", extends = Expression, frozen)]
 pub(crate) struct Frame {}
 
-#[pyclass(module = "verin", extends = Expression, frozen)]
-pub(crate) struct Rotation {}
+#[pyclass(module = "verin", extends = Expression, subclass, frozen)]
+pub(crate) struct Transform {}
 
-#[pyclass(module = "verin", extends = Expression, frozen)]
+#[pyclass(module = "verin", extends = Transform, subclass, frozen)]
+pub(crate) struct AffineTransform {}
+
+#[pyclass(module = "verin", extends = AffineTransform, subclass, frozen)]
 pub(crate) struct RigidTransform {}
+
+#[pyclass(module = "verin", extends = RigidTransform, frozen)]
+pub(crate) struct Rotation {}
 
 /// Everything `solve` returns: cases covering every parameter value, each
 /// a set of solutions (its accessors are set from Python).
@@ -535,8 +542,24 @@ fn wrap_class(py: Python<'_>, expression: Expression, kind: Kind) -> PyResult<Py
         Kind::Covector => any(Py::new(py, base.add_subclass(Covector {}))),
         Kind::Point => any(Py::new(py, base.add_subclass(Point {}))),
         Kind::Frame => any(Py::new(py, base.add_subclass(Frame {}))),
-        Kind::Rotation => any(Py::new(py, base.add_subclass(Rotation {}))),
-        Kind::RigidTransform => any(Py::new(py, base.add_subclass(RigidTransform {}))),
+        Kind::Rotation => any(Py::new(
+            py,
+            base.add_subclass(Transform {})
+                .add_subclass(AffineTransform {})
+                .add_subclass(RigidTransform {})
+                .add_subclass(Rotation {}),
+        )),
+        Kind::RigidTransform => any(Py::new(
+            py,
+            base.add_subclass(Transform {})
+                .add_subclass(AffineTransform {})
+                .add_subclass(RigidTransform {}),
+        )),
+        Kind::AffineTransform => any(Py::new(
+            py,
+            base.add_subclass(Transform {})
+                .add_subclass(AffineTransform {}),
+        )),
         Kind::MathSequence => any(Py::new(py, base.add_subclass(MathSequence {}))),
         Kind::RowReduction => any(Py::new(py, base.add_subclass(RowReduction {}))),
         Kind::Subspace => any(Py::new(py, base.add_subclass(Subspace {}))),
@@ -690,6 +713,7 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
                 | "rotation_quaternion",
             ) => Kind::Rotation,
             Some("rigid_transform") => Kind::RigidTransform,
+            Some("affine_transform" | "reflection_normal") => Kind::AffineTransform,
             Some("math_sequence" | "eigenspace_cases") => Kind::MathSequence,
             Some("row_reduction" | "row_reduction_cases") => Kind::RowReduction,
             Some("subspace" | "row_subspace" | "column_subspace" | "subspace_cases") => {
