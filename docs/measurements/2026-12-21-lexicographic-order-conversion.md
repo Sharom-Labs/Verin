@@ -150,3 +150,27 @@ release calls ran at background priority, unlike the earlier comparison.
 
 The gate regression is back below 1 ms without losing the large-case
 instruction reduction: size 6 still retires 6.6× fewer instructions.
+
+## Katsura 7 under the process cap
+
+The wider shape-position conversion specializes the sparse quotient action
+before generating Krylov columns in each 61-bit field. Exact powers are
+only needed once, for the existing certificate. After recovering the
+compact derivative-weighted coordinates, phase two uses blocked residue
+sums, balanced CRT, and a projected denominator. If the projection
+cancels a factor needed by an individual row, asymmetric rational
+reconstruction proposes the missing factor from the lifted residues.
+Rescaling preserves the field congruences; acceptance still requires the
+exact residual height bound. If it cannot be met, conversion falls back.
+
+Four cold release calls, with two threads and the result cache disabled,
+completed under the five-second process deadline at normal priority. The
+operation took 1.18–1.36 s (median 1.25 s) and retired a median 22.05 B
+instructions after the counter floor. The first process took 1.69 s
+including serialization of the full 9.7 MB exact basis. The full basis
+matched the preceding candidate; the regression also checks that its
+reductions give the independently computed ideal at two good primes.
+Katsura 6 and cyclic lex 5 and 6 preserved their exact bases. A
+background-priority size-7 attempt on the same build hit the cap under
+concurrent load, so these timings describe the normal-priority run only.
+There is no measured Mathematica size-7 reference.
