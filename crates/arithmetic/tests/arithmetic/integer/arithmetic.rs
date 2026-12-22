@@ -516,8 +516,27 @@ fn wide_lopsided_products_match_reference_at_block_crossovers() {
     check_wide_products(&[(237, 160), (238, 160), (319, 160), (320, 160), (354, 224)]);
 }
 
+#[test]
+#[ignore = "slow: independent dense products around the FFT crossovers"]
+fn wide_products_match_reference_at_fft_crossovers() {
+    check_wide_products(&[
+        (719, 719),
+        (720, 720),
+        (895, 895),
+        (896, 896),
+        (1080, 1080),
+        (1152, 1152),
+        (3300, 2200),
+        (3301, 2200),
+        (1663, 1663),
+        (1664, 1664),
+        (2100, 2000),
+    ]);
+}
+
 fn check_wide_products(widths: &[(usize, usize)]) {
-    let run = run();
+    // Even when linked to GMP, this run exercises the portable products.
+    let run = unexpired_run();
     let mut generator = Generator::new(57);
     let mut operand = |len, negative| {
         let mut limbs: Vec<_> = (0..len).map(|_| generator.limb()).collect();
@@ -541,7 +560,7 @@ fn check_wide_products(widths: &[(usize, usize)]) {
 #[test]
 #[ignore = "slow: full exact products around the transform padding boundaries"]
 fn wide_transform_products_preserve_sign_and_carries() {
-    let run = run();
+    let run = unexpired_run();
     // Dense limbs maximize convolution coefficients. A non-full partner
     // tests the last coefficient and the carry into the most significant limb.
     for &(a, b) in &[
@@ -550,6 +569,9 @@ fn wide_transform_products_preserve_sign_and_carries() {
         (3200, 3199),
         (4650, 4651),
         (24577, 24576),
+        (26_000, 26_001),
+        (40_959, 40_959),
+        (40_960, 40_960),
     ] {
         let left = Integer::ONE.shift_left(64 * a).subtract(&Integer::ONE);
         let right = Integer::ONE.shift_left(64 * b - 7).subtract(&integer(123));
