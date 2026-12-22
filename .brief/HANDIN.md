@@ -1,4 +1,34 @@
-## Next hand-in — elliptic and Jacobi family
+## Next hand-in — Lambert W and Lerch family
+
+- Branch: `lane-b-lambert-lerch-coverage`
+- Code commit: `e58a288c` (includes `main` at `dbd05c3c`)
+- Scope: principal and two-branch inverse germs, guarded real and disk
+  continuity and ray limits, Lerch origin jets and both parameter partials.
+  No new public names or catalogue rows.
+- Verification: full Python suite passed (2,212 passed, one skipped).
+  All 21 Lambert/Lerch cases were below 1 ms on the 5 s capped repeat
+  (slowest 0.283 ms); four cases exceeded the target on the first run.
+  Scoped Rust and C, all-target warnings-denied Clippy, and
+  `cargo fmt --all --check` passed.
+- Remaining: see the Lambert/Lerch coverage follow-up below.
+
+## Previous hand-in — polylogarithm family
+
+- Branch: `lane-b-polylog-coverage`
+- Code commit: `e2be4f4b` (includes `main` at `1003ce5f`)
+- Scope: certified off-disk principal dilogarithm via log coordinates,
+  reflection, and inversion; origin jets and integer-order left-hand
+  logarithmic jets at one; guarded order partial and finite continuity;
+  elementary nonpositive orders on the real no-cut domain and exact
+  convergent endpoint specialization. No new public names.
+- Verification: full Python suite passed (2,143 passed, one skipped).
+  The nine polylog/dilog cases were below 1 ms in the 5 s capped repeat
+  (slowest 0.468 ms); four unchanged zeta cases in the shared file exceeded
+  that target on the repeat. Scoped Rust and C, all-target warnings-denied
+  Clippy for both changed crates, and `cargo fmt --all --check` passed.
+- Remaining: see the polylogarithm coverage follow-up below.
+
+## Previous hand-in — elliptic and Jacobi family
 
 - Branch: `lane-b-elliptic-coverage`
 - Code commit: `ddcfb20e` (includes `main` at `1003ce5f`)
@@ -221,3 +251,26 @@ noncentral first-, second-, and third-kind values and the complex
 zero-parameter third-kind root. Legendre's relation cross-checks the complete
 real enclosures. A noncentral zero of sin is not treated as zero amplitude
 in a local series. No new public names.
+
+### Polylogarithm follow-up
+
+| Head | Added after baseline | Still uncovered |
+|---|---|---|
+| `polylog` | Off-disk numerical continuation at order two; origin series with bounded (possibly varying) order; left logarithmic jets at one for small positive integer orders; finite limits by off-cut continuity; formal order partial with both chain-rule terms; guarded exact orders −16…1 and convergent endpoint zeta connection | Noninteger-order continuation outside the defining disk, numeric order derivatives, general complex or noninteger-order singular germs, and nonfinite limits; any uncertain cut or unresolved precision still declines |
+
+The dilogarithm log-coordinate series widens both components by a
+geometric Bernoulli majorant before reflection or inversion. Stored
+complex references and a duplication identity independently check the
+principal enclosures.
+
+### Lambert W and Lerch follow-up
+
+| Head | Added after baseline | Still uncovered |
+|---|---|---|
+| `lambert_w` | Exact principal Taylor jet at zero via Lagrange inversion; signed local square-root jets at the real meeting point; interior real continuity, positive principal infinity and lower-branch negative divergence at zero from the left | The lower-branch logarithmic/iterated-log germ at zero, regular nonzero Taylor jets and inverse-composition simplifications. Other branch enclosures are outside the currently approved real-branch implementation. |
+| `lerch_transcendent` | Origin jets with a certified positive shift center; disk-chart finite continuity; exact shift partial and formal order partial, both with chain rule | The numerical order partial, other argument centers and singular jets, and exact reductions at special orders or shifts; the numeric contract remains the open disk and positive real part of the shift. |
+
+Stored references and the forward-map identity continue to check the two
+real Lambert enclosures. The branch-point tests check opposite inverse
+slopes; the lower-branch limit additionally verifies the sign of approach
+before assigning a divergent value. No new public names.
