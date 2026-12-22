@@ -82,7 +82,7 @@ def test_polar_hessian_contains_change_of_basis_terms():
     r, phi = chart
     evaluation = {r: Integer(1), phi: Integer(0)}
     hessian = (r**2).hessian()
-    assert hessian.substitute(evaluation).simplify() == Matrix([[2, 0], [0, 2]])
+    assert hessian.substitute(evaluation) == Matrix([[2, 0], [0, 2]])
     with pytest.raises(Undefined):
         hessian.substitute({r: Integer(1), phi: pi})
 
