@@ -62,7 +62,7 @@ private theorem logPlusSlopeChain {K : Type*} [NontriviallyNormedField K] [Norme
   have hS := (trigSlopePrimitive hF).choose_spec.2 (v x) (Set.mem_univ (v x))
   refine ((hl.const_add (Real.eulerMascheroniConstant : ℂ)).fun_add (hS.comp x h)).congr_deriv ?_
   rw [dslope_of_ne _ hn, slope_def_field, sub_zero, h1]
-  field_simp [hn] ring
+  field_simp [hn]; ring
 
 theorem derivativeCosineIntegralOffCut (h : HasDerivAt u du z) (hc : u z ∈ Complex.slitPlane) :
     HasDerivAt (fun t => cosineIntegral (u t)) (Complex.cos (u z) / u z * du) z :=
