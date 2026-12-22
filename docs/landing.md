@@ -32,7 +32,6 @@ Cheap checks first, so a stale file fails in seconds rather than after a build:
 | `clippy` | `cargo clippy -q --workspace --all-targets -- -D warnings` |
 | `test` | `just test --workers N` (regular tier; its report gives the build and run split) |
 | `test-integer-backends` | `just test-integer-backends` (focused wide arithmetic on Rust and, on supported hosts, [GMP](design/gmp-backend.md)) |
-
 | `doc-tests` | `cargo test -q --doc --workspace` (examples in documentation comments; the test runner builds test targets only) |
 | `test-python` | Build and test the Python extension without reinstalling the package. |
 | `oracle-build` | `cargo build -q --bin verin-oracle` |
