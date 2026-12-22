@@ -157,6 +157,19 @@ Returns the determinant of a square matrix.
 
 **Claim:** The result is the determinant of `matrix`, expanded, for every value of its symbols.
 
+## `is_invertible`
+
+Returns True if the matrix is always invertible on its domain, False if it is never invertible, and Unknown otherwise.
+
+- Python: `value.is_invertible(…)`
+- Rust: `ctx.is_invertible(…)`
+- C: `verin_is_invertible(…)`
+- Result: `truth`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `matrix` | `expression` | Required | A matrix. |
+
 ## `inverse`
 
 Returns the inverse of a square matrix, guarded by a nonzero determinant when symbolic; raises SingularMatrix when exactly singular.

@@ -175,6 +175,20 @@ verin_status verin_determinant(verin_context* ctx, verin_expression matrix, cons
 verin_status verin_determinant_lazy(verin_context* ctx, verin_expression matrix, const verin_determinant_options* options, verin_expression* result);
 
 /*
+ * is_invertible: Returns True if the matrix is always invertible on its domain, False if it is never invertible, and Unknown otherwise.
+ *   matrix (expression): A matrix.
+ * Result (truth): a verin_truth.
+ * No claim: The shared determinant and condition rules decide the proposition.
+ * No certificate: No separate invertibility checker is registered.
+ */
+typedef struct verin_is_invertible_options {
+    size_t size; /* sizeof(verin_is_invertible_options), set by verin_is_invertible_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_is_invertible_options;
+void verin_is_invertible_options_init(verin_is_invertible_options* options);
+verin_status verin_is_invertible(verin_context* ctx, verin_expression matrix, const verin_is_invertible_options* options, verin_truth* result);
+
+/*
  * inverse: Returns the inverse of a square matrix, guarded by a nonzero determinant when symbolic; raises SingularMatrix when exactly singular.
  *   matrix (expression): An explicit matrix.
  * Result (expression): an expression.

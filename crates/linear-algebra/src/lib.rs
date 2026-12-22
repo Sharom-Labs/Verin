@@ -53,6 +53,7 @@ pub const OPERATIONS: &[&str] = &[
     "trace",
     "determinant",
     "inverse",
+    "is_invertible",
     "linear_solve",
     "row_reduce",
     "pivot_columns",
@@ -106,6 +107,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         };
     }
     matrix::register(builder)?;
+    inverse::register(builder)?;
     spectral::register(builder)?;
     parameter_cases::register(builder)?;
     decomposition::register(builder)?;

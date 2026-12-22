@@ -136,6 +136,18 @@ fn determinant_reaches_the_public_rust_api() {
 
 #[test]
 #[rustfmt::skip]
+fn is_invertible_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.is_invertible(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn inverse_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let observed = ctx.inverse(

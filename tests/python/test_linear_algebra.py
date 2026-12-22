@@ -4,7 +4,7 @@ guards in results. The mathematics is tested in Rust
 
 import pytest
 
-from verin import Expression, Integer, Matrix, ShapeMismatch, SingularMatrix, Symbol
+from verin import Expression, Integer, Matrix, ShapeMismatch, SingularMatrix, SingularMatrixError, Symbol, Unknown
 
 
 def test_matrices_have_their_own_class():
@@ -33,8 +33,16 @@ def test_symbolic_inverse_carries_the_determinant_guard():
 
 
 def test_singular_matrices_raise():
-    with pytest.raises(SingularMatrix):
+    with pytest.raises(SingularMatrixError):
         Matrix([[1, 2], [2, 4]]).inverse()
+
+
+def test_invertibility_respects_conditions_on_the_matrix():
+    x = Symbol("invertibility_x")
+    a = Matrix([[x, 0], [0, 1]])
+    assert a.is_invertible() is Unknown
+    assert a.assume(x.not_equal_to(0)).is_invertible() is True
+    assert a.assume(x.equal_to(0), refine=True).is_invertible() is False
 
 
 def test_linear_solve():

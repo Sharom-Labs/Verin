@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Truth, Value};
 use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_integer, into_list, into_truth, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "eigenvalues", "eigenvectors", "is_diagonalizable", "decomposition", "sequence.prefix", "sequence.len", "minimum", "maximum", "contains", "decomposition.factor", "decomposition.solve", "eigenvalue", "algebraic_multiplicity", "basis", "dimension", "eigenvector_matrix", "diagonal_matrix", "matrix_cases", "matrix_condition", "matrix_generic", "matrix_when", "row_reduction.matrix", "row_reduction.pivot_columns", "jordan.p", "jordan.j"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "is_invertible", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "eigenvalues", "eigenvectors", "is_diagonalizable", "decomposition", "sequence.prefix", "sequence.len", "minimum", "maximum", "contains", "decomposition.factor", "decomposition.solve", "eigenvalue", "algebraic_multiplicity", "basis", "dimension", "eigenvector_matrix", "diagonal_matrix", "matrix_cases", "matrix_condition", "matrix_generic", "matrix_when", "row_reduction.matrix", "row_reduction.pivot_columns", "jordan.p", "jordan.j"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent"];
@@ -25,6 +25,7 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "matrix_multiply", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "trace", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "determinant", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "is_invertible", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Truth },
     crate::OperationSignature { name: "inverse", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "linear_solve", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "row_reduce", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::RowReduction, result: crate::CallResultKind::Expression },
@@ -88,6 +89,8 @@ static MATRIX_MULTIPLY: OperationCache = OperationCache::new("matrix_multiply");
 static TRACE: OperationCache = OperationCache::new("trace");
 
 static DETERMINANT: OperationCache = OperationCache::new("determinant");
+
+static IS_INVERTIBLE: OperationCache = OperationCache::new("is_invertible");
 
 static INVERSE: OperationCache = OperationCache::new("inverse");
 
@@ -332,6 +335,21 @@ pub struct DeterminantOptions {
 impl Default for DeterminantOptions {
     fn default() -> DeterminantOptions {
         DeterminantOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `is_invertible`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct IsInvertibleOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for IsInvertibleOptions {
+    fn default() -> IsInvertibleOptions {
+        IsInvertibleOptions {
             budget: CallBudget::default(),
         }
     }
@@ -1311,6 +1329,14 @@ pub trait LinearAlgebraOperations {
     /// Deferred: returns a pending value, computed when observed.
     fn determinant(&self, matrix: Expr, options: DeterminantOptions) -> Result<Expr, Error>;
 
+    /// Returns True if the matrix is always invertible on its domain, False if it is never invertible, and Unknown otherwise.
+    ///
+    /// - `matrix`: A matrix.
+    ///
+    /// No claim: The shared determinant and condition rules decide the proposition.
+    /// No certificate: No separate invertibility checker is registered.
+    fn is_invertible(&self, matrix: Expr, options: IsInvertibleOptions) -> Result<Truth, Error>;
+
     /// Returns the inverse of a square matrix, guarded by a nonzero determinant when symbolic; raises SingularMatrix when exactly singular.
     ///
     /// - `matrix`: An explicit matrix.
@@ -1730,6 +1756,12 @@ macro_rules! methods { () => {
     fn determinant(&self, matrix: Expr, options: DeterminantOptions) -> Result<Expr, Error> {
         let DeterminantOptions { budget } = options;
         lazy_call(self, &DETERMINANT, &[Value::Expr(matrix)], budget)
+    }
+
+    fn is_invertible(&self, matrix: Expr, options: IsInvertibleOptions) -> Result<Truth, Error> {
+        let IsInvertibleOptions { budget } = options;
+        let result = self.typed_call(&IS_INVERTIBLE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Truth)?;
+        into_truth("is_invertible", result)
     }
 
     fn inverse(&self, matrix: Expr, options: InverseOptions) -> Result<Expr, Error> {

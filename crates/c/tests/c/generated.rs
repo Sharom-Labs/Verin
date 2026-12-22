@@ -911,3 +911,23 @@ fn left_polar_uses_the_gram_matrix_on_the_row_side() {
     }
     assert_eq!(p, session.parse("matrix((3,0,0),(0,2,0),(0,0,0))"));
 }
+
+#[test]
+fn matrix_invertibility_exposes_all_three_truth_values() {
+    let session = Session::new();
+    for (value, expected) in [
+        ("matrix((1, 2), (3, 4))", 1),
+        ("matrix((1, 2), (2, 4))", 0),
+        ("matrix((x, 0), (0, 1))", 2),
+    ] {
+        let matrix = session.parse(value);
+        let mut truth = -1;
+        assert_eq!(
+            unsafe { verin_is_invertible(session.ctx, matrix, std::ptr::null(), &mut truth) },
+            OK,
+            "{}",
+            session.message(),
+        );
+        assert_eq!(truth, expected);
+    }
+}

@@ -16,6 +16,7 @@ import verin as v
     ("Expression", "matrix_multiply", "call"),
     ("Expression", "trace", "call"),
     ("Expression", "determinant", "lazy"),
+    ("Matrix", "is_invertible", "call"),
     ("Expression", "inverse", "lazy"),
     ("Expression", "linear_solve", "lazy"),
     ("Expression", "row_reduce", "lazy"),
@@ -91,6 +92,10 @@ def test_call_trace():
 
 def test_call_determinant():
     assert v.Expression.parse("matrix((1,2),(3,4))").determinant().evaluate() == v.Expression.parse("-2")
+
+
+def test_call_is_invertible():
+    v.Expression.parse("matrix((2,0),(0,3))").is_invertible()
 
 
 def test_call_inverse():

@@ -23,6 +23,8 @@ CHECK_C_SYMBOL(verin_trace_options_init);
 CHECK_C_SYMBOL(verin_determinant);
 CHECK_C_SYMBOL(verin_determinant_options_init);
 CHECK_C_SYMBOL(verin_determinant_lazy);
+CHECK_C_SYMBOL(verin_is_invertible);
+CHECK_C_SYMBOL(verin_is_invertible_options_init);
 CHECK_C_SYMBOL(verin_inverse);
 CHECK_C_SYMBOL(verin_inverse_options_init);
 CHECK_C_SYMBOL(verin_inverse_lazy);
@@ -167,6 +169,10 @@ CHECK_C_SYMBOL(verin_jordan_j_options_init);
     const verin_value* args[] = { g0 };
     check_c_result(ctx, "determinant", args, 1, result, "-2");
     verin_value_free(g0);
+}
+{
+    verin_truth result = VERIN_UNKNOWN;
+    check_operation_status(ctx, verin_is_invertible(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_is_invertible");
 }
 {
     verin_expression result = VERIN_NO_EXPRESSION;
