@@ -15,6 +15,9 @@ use crate::PolynomialError;
 use crate::groebner::lifting::{reconstruct, word::WideField as Field};
 
 const WITNESSES: usize = 2;
+// A block of 64 products of 61-bit residues, plus one reduced carry,
+// fits in u128 even when every residue is near the field modulus.
+const PRODUCT_BLOCK: usize = 64;
 
 struct Inverse {
     coefficients: Vec<u64>,
@@ -337,9 +340,13 @@ fn witness_image(
 ) -> [u64; WITNESSES] {
     let mut vector = inverse.coefficients.clone();
     let axes = [1, 3];
-    debug_assert!(vector.len() <= 64);
     let mut result = [0_u128; WITNESSES];
-    for value in &projected.numerators {
+    for (i, value) in projected.numerators.iter().enumerate() {
+        if i != 0 && i % PRODUCT_BLOCK == 0 {
+            result
+                .iter_mut()
+                .for_each(|v| *v = u128::from(field.reduce(*v)));
+        }
         let coeff = field.residue(value);
         for (entry, axis) in result.iter_mut().zip(axes) {
             *entry += u128::from(coeff) * u128::from(vector[axis]);
@@ -379,11 +386,13 @@ fn complete_image(
                 .collect()
         })
         .collect();
-    // Shape conversion bounds n at 64, so sums of n products of
-    // 61-bit residues fit in u128. Do one reduction per output entry.
-    debug_assert!(n <= 64);
     let mut result = vec![0_u128; n * rows.len()];
     for i in 0..n {
+        if i != 0 && i % PRODUCT_BLOCK == 0 {
+            result
+                .iter_mut()
+                .for_each(|v| *v = u128::from(field.reduce(*v)));
+        }
         for (out, row) in result.chunks_exact_mut(n).zip(&rows) {
             let c = u128::from(row[i]);
             if c != 0 {
