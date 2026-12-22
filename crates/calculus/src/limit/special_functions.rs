@@ -115,6 +115,37 @@ pub(super) fn at_top(method: &mut Gruntz<'_, '_>, e: Expr) -> Result<Option<Answ
     else {
         return Ok(None);
     };
+    if NamedFunctions::default().of(ctx, function) == Some(Named::LambertW) {
+        let &[z, k] = arguments else {
+            return Ok(None);
+        };
+        let z_limit = if super::outcome::is_real(ctx, z)? {
+            soften(method.limit(z))?
+        } else {
+            None
+        };
+        let tail = match (ctx.view(k)?, z_limit) {
+            (NodeView::Integer(n), Some(Outcome::PositiveInfinity)) if n.is_zero() => {
+                // The increasing inverse of w exp(w) is unbounded above.
+                Some(Outcome::PositiveInfinity)
+            }
+            (NodeView::Integer(n), Some(Outcome::Value(value)))
+                if n.to_i64() == Some(-1)
+                    && matches!(ctx.view(value)?, NodeView::Integer(n) if n.is_zero())
+                    && matches!(soften(method.sign(z))?, Some(-1)) =>
+            {
+                // On the decreasing branch w≤−1, w exp(w) tends to zero
+                // from below only when w tends to negative infinity.
+                Some(Outcome::NegativeInfinity)
+            }
+            _ => None,
+        };
+        return Ok(tail.map(|outcome| Answer {
+            outcome,
+            conditions: Vec::new(),
+            cites: method.cites.clone(),
+        }));
+    }
     let Some(
         head @ (Named::GammaFunction
         | Named::LogGamma
