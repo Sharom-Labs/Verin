@@ -77,6 +77,36 @@ fn a_shifted_integer_sphere_keeps_all_points_after_qualifiers() {
 }
 
 #[test]
+fn an_integer_sphere_is_finite_without_order_comparisons() {
+    with_ctx(|ctx| {
+        declare(
+            ctx,
+            &[("x", "Integers"), ("y", "Integers"), ("z", "Integers")],
+        );
+        let expected = [
+            [1, 0, 0],
+            [-1, 0, 0],
+            [0, 1, 0],
+            [0, -1, 0],
+            [0, 0, 1],
+            [0, 0, -1],
+        ];
+        for (problem, expected) in [
+            ("x^2 + y^2 + z^2 = 1", &expected[..]),
+            ("x^2 + y^2 + z^2 = 1 ∧ x != 0", &expected[..2]),
+        ] {
+            let answer = solve_with(ctx, problem, "x,y,z", "auto")?;
+            let got = ctx.solution_values(answer, Default::default())?;
+            assert_eq!(got.len(), expected.len());
+            for coordinates in expected {
+                assert!(got.contains(&coordinates.map(|n| parse(ctx, &n.to_string())).to_vec()));
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn linear_bounds_make_a_strict_integer_system_finite() {
     with_ctx(|ctx| {
         declare(ctx, &[("x", "Integers"), ("y", "Integers")]);

@@ -11,11 +11,10 @@ use crate::{
     value::{self, Case},
 };
 
-mod bounded;
+pub(crate) mod bounded;
 mod congruence;
 mod quadratic;
 
-pub(crate) use bounded::solve as solve_bounded;
 pub(crate) use congruence::solve as solve_congruences;
 
 pub(crate) fn solve_quadratic(

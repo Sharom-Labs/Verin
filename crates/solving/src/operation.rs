@@ -141,9 +141,11 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Er
     let selection = selection(method, exclude)?;
     let mut input = equations::read(ctx, *expression)?;
     let unknowns = unknown_arguments(ctx, vars, &input.equations, for_all)?;
+    let ordinary = matches!((modulus, for_all), (Value::Nothing, Value::Nothing));
     let solver = Solver {
         ctx,
         selection,
+        ordinary,
         definedness: RefCell::new(Vec::new()),
         next_integer_parameter: Cell::new(2 + unknowns.len() as u32),
     };
@@ -175,18 +177,11 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Er
     } else {
         // Squaring preserves equality over the reals, not congruence.
         // Universal preparation also changes the original form indices.
-        let lower_magnitudes = matches!((modulus, for_all), (Value::Nothing, Value::Nothing));
         let cases = if input.local.is_empty() {
-            if lower_magnitudes {
+            if ordinary {
                 equations::lower_magnitudes(ctx, &mut input.forms, &input.magnitudes, &[])?;
             }
-            solver.solve_qualified(
-                &input.forms,
-                &input.constraints,
-                &unknowns,
-                &[],
-                lower_magnitudes,
-            )?
+            solver.solve_qualified(&input.forms, &input.constraints, &unknowns, &[])?
         } else {
             let local = unknowns
                 .iter()
@@ -203,16 +198,10 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Er
                 .iter()
                 .map(|&f| verin_rewriting::substitute_exact(ctx, f, &input.local))
                 .collect::<Result<Vec<_>, _>>()?;
-            if lower_magnitudes {
+            if ordinary {
                 equations::lower_magnitudes(ctx, &mut forms, &input.magnitudes, &input.local)?;
             }
-            solver.solve_qualified(
-                &forms,
-                &input.constraints,
-                &local,
-                &input.local,
-                lower_magnitudes,
-            )?
+            solver.solve_qualified(&forms, &input.constraints, &local, &input.local)?
         };
         crate::request::filter(
             ctx,
@@ -298,6 +287,7 @@ fn unknown_arguments(
 pub(crate) struct Solver<'c, 'w> {
     pub(crate) ctx: &'c Ctx<'w>,
     selection: Selection,
+    ordinary: bool,
     /// Distinct in independent blocks. Start after the inverse and local
     /// domain slots; the restriction pass starts after the integer slots.
     pub(crate) next_integer_parameter: Cell<u32>,
@@ -325,30 +315,19 @@ impl Solver<'_, '_> {
         constraints: &[Expr],
         unknowns: &[Expr],
         local: &[(Expr, Expr)],
-        ordinary: bool,
     ) -> Result<Vec<Case>, Error> {
+        use crate::diophantine::{self, bounded};
         let ctx = self.ctx;
-        if ordinary
+        if !constraints.is_empty()
+            && self.ordinary
             && self.selection.automatic
             && self.allows(Method::Polynomial)
-            && (2..=8).contains(&unknowns.len())
-            && crate::diophantine::all_integer(ctx, unknowns)?
+            && (2..=bounded::MAX_UNKNOWNS).contains(&unknowns.len())
+            && bounded::has_order(ctx, constraints)?
+            && diophantine::all_integer(ctx, unknowns)?
+            && let Some(cases) = bounded::solve_qualified(ctx, forms, constraints, unknowns, local)?
         {
-            let translated;
-            let qualifiers = if local.is_empty() {
-                constraints
-            } else {
-                translated = constraints
-                    .iter()
-                    .map(|&c| verin_rewriting::substitute_exact(ctx, c, local))
-                    .collect::<Result<Vec<_>, _>>()?;
-                &translated
-            };
-            if let Some(cases) =
-                crate::diophantine::solve_bounded(ctx, forms, qualifiers, unknowns)?
-            {
-                return Ok(cases);
-            }
+            return Ok(cases);
         }
         self.solve(forms, unknowns, 0)
     }
@@ -528,6 +507,17 @@ impl Solver<'_, '_> {
             && let ([form], [p], [x, y]) = (forms, polynomials, unknowns)
             && crate::diophantine::all_integer(ctx, unknowns)?
             && let Some(cases) = crate::diophantine::solve_quadratic(self, *form, p, [*x, *y])?
+        {
+            return Ok(cases);
+        }
+        if depth == 0
+            && self.ordinary
+            && self.selection.automatic
+            && self.allows(Method::Polynomial)
+            && (2..=crate::diophantine::bounded::MAX_UNKNOWNS).contains(&unknowns.len())
+            && crate::diophantine::all_integer(ctx, unknowns)?
+            && let Some(cases) =
+                crate::diophantine::bounded::solve_equations(ctx, forms, polynomials, unknowns)?
         {
             return Ok(cases);
         }
