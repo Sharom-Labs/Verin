@@ -420,7 +420,14 @@ changes to the mean and the remaining weighted squares in $E$. Neither
 bound crosses the parameter slit. The complete parameter derivative
 rules use the disk $|m|<1$; the quotient formulas have removable values
 $\pi/8$ and $-\pi/8$ at zero. The incomplete rules differentiate the
-amplitude at fixed parameter on the central strip.
+amplitude on the central strip. On the regular moment chart the first
+and second kinds also differentiate the parameter, retaining both
+contributions when amplitude and parameter vary together. For $m\ne0,1$
+the partials are
+$[E-(1-m)F-m\sin\phi\cos\phi/\sqrt{1-m\sin^2\phi}]/[2m(1-m)]$
+and $(E-F)/(2m)$, respectively. At zero they are
+$\pm(\phi-\sin\phi\cos\phi)/4$. The first-kind partial at one is
+$[\sin\phi/(1-\sin^2\phi)-F(\phi\mid1)]/4$ on this same chart.
 
 For the third kind the required `characteristic=n` adds the factor
 $(1-nw^2)^{-1}$ to the first-kind integrand. The incomplete branch also

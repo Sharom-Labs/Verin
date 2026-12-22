@@ -197,3 +197,26 @@ def test_a_noncentral_zero_of_sine_is_not_a_zero_amplitude_jet():
     constant = germ.coefficient_of(power=x**0)
     reference = exact("3.37150070962519208574240731559815")
     assert reference.element_of(constant.numeric(bits=22).enclosure).always()
+
+
+@pytest.mark.parametrize("fn,parameter,reference", [
+    (special.elliptic_integral_first_kind, 0, "0.0198161268990129366684372097962126250471796174"),
+    (special.elliptic_integral_second_kind, 0, "-0.0198161268990129366684372097962126250471796174"),
+    (special.elliptic_integral_first_kind, 1, "0.0250675665952100329802476814379378247838914273"),
+    (special.elliptic_integral_first_kind, exact("0.5"), "0.0221370965997646217394730544273410949283351454"),
+], ids=["first-at-zero", "second-at-zero", "first-at-one", "first-interior"])
+def test_incomplete_parameter_derivative_agrees_with_the_regular_continuation(fn, parameter, reference):
+    # mpmath at 90 decimal digits, differentiating in m with amplitude 1/2.
+    m = Symbol("incomplete_elliptic_m")
+    value = fn(exact("0.5"), parameter=m).derivative(m).substitute({m: parameter})
+    enclosed = exact(reference).element_of(value.numeric(bits=22).enclosure).always()
+    assert enclosed
+
+
+def test_incomplete_second_kind_differentiates_both_amplitude_and_parameter():
+    # mpmath at 90 decimal digits, differentiating t -> E(t | t) at t=1/2.
+    t = Symbol("incomplete_elliptic_t")
+    value = special.elliptic_integral_second_kind(t, parameter=t).derivative(t)
+    point = value.substitute({t: exact("0.5")}).numeric(bits=22).enclosure
+    enclosed = exact("0.9202283778573517507291061158936303521268925059").element_of(point).always()
+    assert enclosed

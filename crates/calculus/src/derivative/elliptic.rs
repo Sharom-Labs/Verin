@@ -1,4 +1,4 @@
-//! Amplitude derivatives on the central strip and complete parameter derivatives.
+//! Amplitude and parameter derivatives on the corresponding elliptic charts.
 
 use verin_kernel::{
     BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, FactBits, Integer, NodeView,
@@ -101,11 +101,6 @@ impl Differentiator<'_, '_> {
             let mut guards = Vec::new();
             conditions(ctx, f, args, &mut guards)?;
             self.definedness.add_conditions(&guards);
-            if self.mentions(m)? {
-                return Err(varying(
-                    "the incomplete elliptic derivative requires a fixed parameter",
-                ));
-            }
             let dphi = self.argument(phi)?;
             let root = ctx.construct_builtin(B::Sqrt, &[radicand(ctx, Some(phi), m)?])?;
             if let Some(n) = characteristic {
@@ -120,7 +115,16 @@ impl Differentiator<'_, '_> {
                 self.cite("Verin.Rules.derivativeEllipticSecondKindAmplitude");
                 root
             };
-            return self.multiply(&[slope, dphi]);
+            let amplitude = self.multiply(&[slope, dphi])?;
+            if !self.mentions(m)? {
+                return Ok(amplitude);
+            }
+            let dm = self.argument(m)?;
+            if dm == self.zero {
+                return Ok(amplitude);
+            }
+            let partial = self.incomplete_parameter_partial(f, phi, m, root)?;
+            return ctx.add(amplitude, self.multiply(&[partial, dm])?);
         }
         if characteristic.is_some() {
             return Ok(self.zero);
@@ -173,5 +177,63 @@ impl Differentiator<'_, '_> {
         let at_zero = ctx.construct_builtin(B::Equal, &[m, self.zero])?;
         let always = ctx.construct_builtin(B::True, &[])?;
         ctx.construct_builtin(B::Piecewise, &[origin, at_zero, away, always])
+    }
+
+    /// Differentiate the straight-path primitives on the regular moment
+    /// chart. Express the integral using F and E by integrating the
+    /// derivative of sin(φ) cos(φ)/sqrt(1-m sin²(φ)).
+    fn incomplete_parameter_partial(
+        &mut self,
+        head: Named,
+        phi: Expr,
+        m: Expr,
+        root: Expr,
+    ) -> Result<Expr, Error> {
+        let ctx = self.ctx;
+        let minus = ctx.integer(Integer::from_i64(-1))?;
+        let two = ctx.integer(Integer::from_i64(2))?;
+        let quarter = ctx.power(ctx.integer(Integer::from_i64(4))?, minus)?;
+        let sine = ctx.construct_builtin(B::Sin, &[phi])?;
+        let cosine = ctx.construct_builtin(B::Cos, &[phi])?;
+        let sine_square = ctx.power(sine, two)?;
+        for argument in [sine_square, ctx.multiply(m, sine_square)?] {
+            let magnitude = ctx.construct_builtin(B::Magnitude, &[argument])?;
+            self.definedness
+                .add_conditions(&[ctx.construct_builtin(B::Less, &[magnitude, self.one])?]);
+        }
+        let first = head == Named::EllipticFirst;
+        let boundary = ctx.multiply(sine, cosine)?;
+        let origin = self.multiply(&[
+            if first { self.one } else { minus },
+            quarter,
+            ctx.add(phi, ctx.multiply(minus, boundary)?)?,
+        ])?;
+        let at_zero = ctx.construct_builtin(B::Equal, &[m, self.zero])?;
+        let k = Named::EllipticFirst.call(ctx, &[phi, m])?;
+        let e = Named::EllipticSecond.call(ctx, &[phi, m])?;
+        let always = ctx.construct_builtin(B::True, &[])?;
+        let base_den = ctx.multiply(two, m)?;
+        if !first {
+            let difference = ctx.add(e, ctx.multiply(minus, k)?)?;
+            let regular = ctx.multiply(difference, ctx.power(base_den, minus)?)?;
+            return ctx.construct_builtin(B::Piecewise, &[origin, at_zero, regular, always]);
+        }
+        let delta = radicand(ctx, None, m)?;
+        let numerator = ctx.add(
+            ctx.add(e, self.multiply(&[minus, delta, k])?)?,
+            self.multiply(&[minus, m, boundary, ctx.power(root, minus)?])?,
+        )?;
+        let regular = ctx.multiply(numerator, ctx.power(ctx.multiply(base_den, delta)?, minus)?)?;
+        // At m=1 the partial is the primitive of sin²(φ)/(2 cos³(φ)).
+        // Keeping F in this primitive preserves its branch and normalization.
+        let one_minus_square = radicand(ctx, Some(phi), self.one)?;
+        let sine_over_square = ctx.multiply(sine, ctx.power(one_minus_square, minus)?)?;
+        let at_one_value =
+            ctx.multiply(quarter, ctx.add(sine_over_square, ctx.multiply(minus, k)?)?)?;
+        let at_one = ctx.construct_builtin(B::Equal, &[m, self.one])?;
+        ctx.construct_builtin(
+            B::Piecewise,
+            &[origin, at_zero, at_one_value, at_one, regular, always],
+        )
     }
 }
