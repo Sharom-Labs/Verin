@@ -235,8 +235,11 @@ augmented matrix gives the Cramer numerators and determinant together.
 The 24-row Verin median fell from 1.595 s to 0.0217 s (Mathematica:
 0.232 s), and the checked frontier moved to 32 rows (0.0468 s vs 0.860 s,
 three pairs). Exact checks include both the full solution and determinant
-guard. The remaining measured wall losses, in order, are the rational
-sum (2.16×) and the two five-variable GCD workloads (1.66× and 1.51×).
+guard. Balanced exact accumulation closed the rational sum's old
+512-term loss (0.886 ms vs 2.863 ms). The extended 4,096-term frontier
+still shows a small loss (36.34 ms vs 35.05 ms; 125.5M vs 97.4M
+instructions). The larger remaining checked losses are the two
+five-variable GCD workloads (1.66× and 1.51× in the baseline).
 
 The separate degree-32 polynomial sum controls, with seven distinct
 sums rather than repeated evaluations, have a ratio of 0.126 (2.18 ms
