@@ -173,17 +173,43 @@ shape makes both argument functions entire, including on the negative axis.
 
 With the shape fixed, the argument derivatives are $-x^{a-1}e^{-x}$ (upper)
 and $x^{a-1}e^{-x}$ (lower). The chain rule retains the argument-domain and
-shape-pole guards. No argument-only rule applies to a varying shape.
+shape-pole guards. When both arguments vary, add the two partials with
+their corresponding chain-rule factors. At fixed $x$ off the slit and away from the lower shape poles, the lower
+shape derivative is
+$\gamma(a,x)\operatorname{Log}x - x^a\,{}_2F_2(a,a;a+1,a+1;-x)/a^2$.
+It follows by locally uniform differentiation of the lower series:
+$(a)_k/(a+1)_k=a/(a+k)$. Subtract this derivative from
+$\Gamma(a)\psi(a)$ for the upper shape derivative. This particular upper
+formula does not apply at its removable shape singularities, and the
+integer-shape removal of the argument cut does not extend to a shape
+neighborhood.
 
 For positive integer upper shape, an exponential times a finite polynomial
 avoids continuation across the cut. Otherwise the upper enclosure integrates
 Taylor coefficients on certified short segments and bounds the remote tail
-by a decaying exponential times a power. The lower enclosure uses the
-convergent series $x^a\sum_{k\ge0}(-x)^k/[k!(a+k)]$ and a geometric tail
+by a decaying exponential times a power. Far enough to the right, take
+finitely many steps of integration by parts instead. After extracting
+$e^{-x}x^{a-1}$, the error is the magnitude of the first omitted factor
+times a bound on the normalized residual integral. For $t\ge0$,
+$|1+t/x|\ge1$ and $\log|1+t/x|\le t/\Re x$ when $\Re x>0$.
+With $\Re(a-1)\le\Re x/2$, the integral is bounded by
+$2e^{\pi|\Im a|/2}$. Only use this route when the resulting error bound
+meets the working target. On the same right tail, the lower enclosure can
+subtract the upper enclosure from complete gamma. Elsewhere the lower
+enclosure uses the convergent series $x^a\sum_{k\ge0}(-x)^k/[k!(a+k)]$ and a geometric tail
 majorant, retaining the meromorphic dependence on shape. At zero and
 $\Re(a)>0$ the lower endpoint is zero; the upper endpoint is the complete
-gamma integral, the sum of the lower and upper integrals at one. For a
-positive integer shape the same value is the corresponding factorial. Other endpoints or a box whose
+gamma integral, the sum of the lower and upper integrals at one. If the
+positive-real-part condition is known, construction uses these exact
+endpoint values. For a positive integer shape the upper value is the
+corresponding factorial, and local series use the finite exponential
+polynomial for the upper function and its complement for the lower one.
+For rational nonintegral shape and a one-sided approach through positive
+arguments, the same convergent lower series gives a Puiseux expansion; the
+upper expansion subtracts it from the complete value.
+Along the positive real tail, the upper value tends to zero for any fixed
+finite shape. The lower value tends to complete gamma when the shape is
+not a pole. Other endpoints or a box whose
 branch, shape pole, or accuracy cannot be resolved may be declined rather
 than assigned a value by totalization. The generalized exponential integral
 uses the same upper enclosure and a principal power, with the convergent
@@ -223,6 +249,13 @@ negative real nonintegers are handled without crossing a logarithmic cut.
 Far inside the right half-plane, use the exact lower bound on the real part
 in the periodic Bernoulli remainder bound to take fewer terms without losing
 accuracy.
+Far to the left, retain the analytic logarithm by reflecting through
+$1-z$. In the upper half-plane use
+$\log(2\pi)-i\pi/2+i\pi z-\operatorname{Log}(1-e^{2i\pi z})-\log\Gamma(1-z)$;
+use conjugation in the lower half-plane. The principal logarithm here
+acts on a factor with positive real part, not on gamma or sine itself.
+The expression agrees with the reflection identity on the positive
+interval $(0,1)$ in the upper boundary limit, fixing its branch.
 
 At supported rational centers, Taylor coefficients of `log_gamma` come from
 polygamma, and exponentiating the nonconstant part of that jet gives the
@@ -239,6 +272,10 @@ no logarithmic cut. The argument derivative raises the order by one;
 a varying order is not differentiated. Its enclosure differentiates the
 Euler–Maclaurin expansion and its integral remainder in the shifted
 right half-plane, then uses the differentiated recurrence to shift back.
+Far to the left, it differentiates digamma's reflection identity:
+$\psi^{(n)}(z)=(-1)^n\psi^{(n)}(1-z)-\pi^{n+1}P_n(\cot(\pi z))$,
+where $P_0(t)=t$ and $P_{n+1}(t)=-(1+t^2)P_n'(t)$. The cotangent
+quotient is used only when the sine enclosure excludes zero.
 The numeric evaluator currently caps the order at 64 and fails closed
 when it cannot enclose the requested result. For fixed order the
 symbolic series uses higher orders as Taylor coefficients and the

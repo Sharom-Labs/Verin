@@ -1,7 +1,7 @@
 //! Local Taylor jets of the complete gamma family, and recurrence across
 //! meromorphic poles. The logarithm is never continued across its slit.
 
-use verin_kernel::{Error, Expr, Integer, NodeView, Rational};
+use verin_kernel::{BuiltinFunction, Error, Expr, Integer, NodeView, Rational};
 
 use super::{
     coefficient::Coefficient,
@@ -83,6 +83,136 @@ impl Expander<'_, '_> {
             return self.expand(value, bound);
         }
         self.gamma_regular_jet(x, head, point, order, bound)
+    }
+
+    /// The shape recurrence gives an entire exponential polynomial for
+    /// positive integers. Expand that expression, not just its leading term.
+    pub(super) fn incomplete_gamma_series(
+        &mut self,
+        e: Expr,
+        head: Named,
+        args: &[Expr],
+        bound: Bound,
+    ) -> Result<Series, Error> {
+        let ctx = self.ctx;
+        let [x, shape] = [args[0], args[1]];
+        let NodeView::Integer(n) = ctx.view(shape)? else {
+            return self.incomplete_gamma_puiseux(e, head, x, shape, bound);
+        };
+        let n = n
+            .to_i64()
+            .filter(|n| (1..=128).contains(n))
+            .ok_or_else(|| self.no_rule(e))?;
+        let one = ctx.integer(Integer::ONE)?;
+        let mut polynomial = one;
+        for k in (1..n).rev() {
+            let reciprocal = ctx.rational(Rational::from_i128_ratio(1, i128::from(k))?)?;
+            polynomial = ctx.add(one, ctx.multiply(reciprocal, ctx.multiply(x, polynomial)?)?)?;
+            ctx.check()?;
+        }
+        self.cite("Verin.Rules.gammaUpperOne");
+        if n > 1 {
+            self.cite("Verin.Rules.gammaUpperNaturalShift");
+        }
+        let minus_one = ctx.integer(Integer::from_i64(-1))?;
+        let exponential =
+            ctx.construct_builtin(BuiltinFunction::Exp, &[ctx.multiply(minus_one, x)?])?;
+        let complete = Named::GammaFunction.call(ctx, &[shape])?;
+        let upper = ctx.multiply(complete, ctx.multiply(polynomial, exponential)?)?;
+        let expression = if head == Named::GammaUpper {
+            upper
+        } else {
+            self.cite("Verin.Rules.gammaLowerComplement");
+            ctx.add(complete, ctx.multiply(minus_one, upper)?)?
+        };
+        self.expand(expression, bound)
+    }
+
+    /// At the origin, integrate the convergent exponential series in the
+    /// argument: x^a sum_k (-x)^k / (k! (k+a)). The constant is fixed by
+    /// the endpoint for positive shapes and by continuation in a elsewhere.
+    fn incomplete_gamma_puiseux(
+        &mut self,
+        e: Expr,
+        head: Named,
+        x: Expr,
+        shape: Expr,
+        bound: Bound,
+    ) -> Result<Series, Error> {
+        let ctx = self.ctx;
+        let Coefficient::Rational(a) = self.arithmetic.read(shape)? else {
+            return Err(self.no_rule(e));
+        };
+        let (Some(r), Some(s)) = (a.numerator().to_i64(), a.denominator().to_i64()) else {
+            return Err(self.no_rule(e));
+        };
+        if s <= 1 || s > 1024 || r.unsigned_abs() > 1024 || !self.place.one_sided() {
+            return Err(self.no_rule(e));
+        }
+        let x_series = self.with_valuation(x, Bound::new(0, 1))?;
+        let v = x_series.start;
+        if x_series.valuation().is_none()
+            || v <= 0
+            || !self.arithmetic.is_positive(&x_series.coefficients[0])?
+        {
+            return Err(self.no_rule(e));
+        }
+        let q = x_series
+            .denominator
+            .checked_mul(s)
+            .ok_or_else(|| self.no_rule(e))?;
+        let d = i128::from(bound.denominator);
+        let leading = i128::from(v) * i128::from(r);
+        let step = i128::from(v) * i128::from(s);
+        let top = i128::from(bound.numerator) * i128::from(q) - leading * d;
+        let count = (top.div_euclid(step * d) + 1).max(0);
+        if count > 256 {
+            return Err(self.no_rule(e));
+        }
+        let order = i64::try_from(leading + step * count).map_err(|_| self.no_rule(e))?;
+        let remainder = Series {
+            denominator: q,
+            start: order,
+            order,
+            coefficients: Vec::new(),
+            logs: 0,
+            coefficient_logs: 0,
+        };
+        let mut polynomial = ctx.integer(Integer::ZERO)?;
+        if count > 0 {
+            let mut coefficients = Vec::with_capacity(count as usize);
+            let mut factorial = Integer::ONE;
+            for k in 0..count as i64 {
+                ctx.check()?;
+                if k > 1 {
+                    factorial = factorial.multiply(&Integer::from_i64(k), ctx.run())?;
+                }
+                let denominator = factorial.multiply(&Integer::from_i64(r + s * k), ctx.run())?;
+                let signed = Integer::from_i64(if k % 2 == 0 { s } else { -s });
+                coefficients.push(ctx.rational(Rational::new(signed, denominator, ctx.run())?)?);
+            }
+            for term in coefficients.into_iter().rev() {
+                polynomial = ctx.add(term, ctx.multiply(x, polynomial)?)?;
+            }
+        }
+        let lower = if count == 0 {
+            remainder
+        } else {
+            let finite = self.expand(ctx.multiply(ctx.power(x, shape)?, polynomial)?, bound)?;
+            Series::add(&self.arithmetic, &finite, &remainder)?
+        };
+        if head == Named::GammaLower {
+            return Ok(lower.truncated_to(bound));
+        }
+        self.cite("Verin.Rules.gammaLowerComplement");
+        let complete = Named::GammaFunction.call(ctx, &[shape])?;
+        let constant = Series::constant(self.arithmetic.read(complete)?);
+        Ok(Series::add(
+            &self.arithmetic,
+            &constant,
+            &lower.negate(&self.arithmetic)?,
+        )?
+        .truncated_to(bound))
     }
 
     fn gamma_regular_jet(

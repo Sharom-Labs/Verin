@@ -6,6 +6,7 @@ public import Mathlib.Analysis.SpecialFunctions.Complex.LogDeriv
 public import Mathlib.Analysis.Convex.PathConnected
 public import Mathlib.Analysis.Calculus.IteratedDeriv.Lemmas
 public import Mathlib.Analysis.SpecialFunctions.Gamma.Digamma
+public import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
 
 @[expose] public section
 namespace Verin.Rules
@@ -67,7 +68,8 @@ private theorem logGamma_derivative {z : ℂ} (hz : z ∈ Complex.slitPlane) :
   rw [add_sub_cancel, mul_one] at hd
   exact hd
 
-theorem logGammaTwo : logGamma 2 = 0 := by
+theorem logGamma_ofReal {x : ℝ} (hx : 0 < x) :
+    logGamma (x : ℂ) = Complex.log (Complex.Gamma (x : ℂ)) := by
   let H := (fun w : ℂ => 1 + w) ⁻¹' Complex.slitPlane
   let G := fun w : ℂ => Complex.Gamma (1 + w)
   have hH : IsOpen H := Complex.isOpen_slitPlane.preimage (by fun_prop)
@@ -76,15 +78,20 @@ theorem logGammaTwo : logGamma 2 = 0 := by
       (by fun_prop) fun _ h => h
   let U := H ∩ G ⁻¹' Complex.slitPlane
   have hopen : IsOpen U := hG.isOpen_inter_preimage hH Complex.isOpen_slitPlane
-  have hseg : segment ℝ (0 : ℂ) 1 ⊆ U := by
+  have hseg : segment ℝ (0 : ℂ) ((x : ℂ) - 1) ⊆ U := by
     rw [segment_eq_image']
     rintro _ ⟨t, ht, rfl⟩
-    simp only [sub_zero, zero_add, Complex.real_smul, mul_one]
-    have ht' : 0 < 1 + t := by linarith [ht.1]
-    have h₁ : 1 + (t : ℂ) ∈ Complex.slitPlane := by
+    simp only [sub_zero, zero_add, Complex.real_smul]
+    have ht' : 0 < 1 + t * (x - 1) := by
+      have hcv := convex_Ioi (0 : ℝ) (show (1 : ℝ) ∈ Ioi 0 by exact zero_lt_one)
+        (show x ∈ Ioi 0 by exact hx) (sub_nonneg.mpr ht.2) ht.1 (show 1 - t + t = 1 by ring)
+      change (1 - t) * 1 + t * x > 0 at hcv
+      linarith
+    have h₁ : 1 + (t : ℂ) * ((x : ℂ) - 1) ∈ Complex.slitPlane := by
       exact_mod_cast Complex.ofReal_mem_slitPlane.2 ht'
-    have h₂ : Complex.Gamma (1 + (t : ℂ)) ∈ Complex.slitPlane := by
-      rw [← Complex.ofReal_one, ← Complex.ofReal_add, Complex.Gamma_ofReal]
+    have h₂ : Complex.Gamma (1 + (t : ℂ) * ((x : ℂ) - 1)) ∈ Complex.slitPlane := by
+      rw [← Complex.ofReal_one, ← Complex.ofReal_sub, ← Complex.ofReal_mul,
+        ← Complex.ofReal_add, Complex.Gamma_ofReal]
       exact Complex.ofReal_mem_slitPlane.2 (Real.Gamma_pos_of_pos ht')
     exact ⟨h₁, h₂⟩
   obtain ⟨N, hN, _, hc, h₀, h₁⟩ := Verin.GammaBranch.exists_convex_open_segment hopen hseg
@@ -98,9 +105,14 @@ theorem logGammaTwo : logGamma 2 = 0 := by
   have hcont : ContinuousOn (fun w => Complex.digamma (1 + w)) N :=
     (digamma_analytic.continuousOn.comp (by fun_prop) fun _ h => regular_of_slit (hN h).1)
   have heq := Verin.GammaBranch.primitive_eq_sub hc h₀ hcont hd h₁
+  have he : (1 : ℂ) + ((x : ℂ) - 1) = x := by ring
+  simpa [logGamma, G, he, Complex.Gamma_one] using heq
+
+theorem logGammaTwo : logGamma 2 = 0 := by
   have htwo : Complex.Gamma (1 + 1) = 1 := by
     rw [Complex.Gamma_add_one _ one_ne_zero, Complex.Gamma_one, mul_one]
-  simpa [logGamma, G, show (2 : ℂ) - 1 = 1 by norm_num, htwo, Complex.Gamma_one] using heq
+  simpa [one_add_one_eq_two] using (logGamma_ofReal (x := 2) (by norm_num)).trans
+    (by simp [← one_add_one_eq_two, htwo])
 
 theorem logGammaShift {z : ℂ} (hz : z ∈ Complex.slitPlane) :
     logGamma (z + 1) = logGamma z + Complex.log z := by
@@ -124,6 +136,43 @@ theorem logGammaShift {z : ℂ} (hz : z ∈ Complex.slitPlane) :
       (fun w hw => (df w hw).deriv.trans (dg w hw).deriv.symm)
       Complex.one_mem_slitPlane (by simpa [one_add_one_eq_two, logGammaOne] using logGammaTwo)
   exact eq hz
+
+open Filter MeasureTheory Set in
+/-- On a fixed subinterval of the defining integral, Gamma dominates a
+positive constant times an exponential in the shape. -/
+theorem gammaFunctionAtTop : Tendsto Real.Gamma atTop atTop := by
+  have h₀ : Tendsto (fun x : ℝ => x - 1) atTop atTop := tendsto_atTop_add_const_right atTop (-1) tendsto_id
+  have he := ((tendsto_rpow_atTop_of_base_gt_one 2 (by norm_num)).comp h₀).const_mul_atTop
+    (Real.exp_pos (-3))
+  refine tendsto_atTop_mono' atTop ?_ he
+  filter_upwards [eventually_ge_atTop (1 : ℝ)] with x hx
+  let f (t : ℝ) := Real.exp (-t) * t ^ (x - 1)
+  let c := Real.exp (-3) * (2 : ℝ) ^ (x - 1)
+  have hpos : 0 < x := zero_lt_one.trans_le hx
+  have hi : IntegrableOn f (Ioi 0) := Real.GammaIntegral_convergent hpos
+  have hsub : Ioc (2 : ℝ) 3 ⊆ Ioi 0 := fun _ ht => (by norm_num : (0 : ℝ) < 2).trans ht.1
+  have hc : IntegrableOn (fun _ : ℝ => c) (Ioc 2 3) :=
+    integrableOn_const (by simp [Real.volume_Ioc])
+  have hmono := setIntegral_mono_on hc (hi.mono_set hsub) measurableSet_Ioc (fun t ht =>
+    mul_le_mul (Real.exp_le_exp.mpr (by linarith [ht.2]))
+      (Real.rpow_le_rpow (by norm_num) ht.1.le (sub_nonneg.mpr hx)) (by positivity)
+      (Real.exp_pos _).le)
+  have hi_nonneg : 0 ≤ᵐ[volume.restrict (Ioi (0 : ℝ))] f :=
+    (ae_restrict_iff' measurableSet_Ioi).2 (.of_forall (fun t ht => by
+      exact mul_nonneg (Real.exp_pos _).le (Real.rpow_nonneg ht.le _)))
+  have hbound := setIntegral_mono_set hi hi_nonneg (Eventually.of_forall hsub)
+  rw [Real.Gamma_eq_integral hpos]
+  have hconst : (∫ _ : ℝ in Ioc (2 : ℝ) 3, c) = c := by
+    rw [setIntegral_const]
+    norm_num [Measure.real, Real.volume_Ioc, ENNReal.toReal_ofReal]
+  rw [hconst] at hmono
+  exact hmono.trans hbound
+
+open Filter in
+theorem logGammaAtTop : Tendsto (fun x : ℝ => (logGamma (x : ℂ)).re) atTop atTop := by
+  refine (Real.tendsto_log_atTop.comp gammaFunctionAtTop).congr' ?_
+  filter_upwards [eventually_gt_atTop (0 : ℝ)] with x hx
+  rw [Function.comp_apply, logGamma_ofReal hx, Complex.Gamma_ofReal, Complex.log_ofReal_re]
 
 variable {f : ℂ → ℂ} {z df : ℂ}
 

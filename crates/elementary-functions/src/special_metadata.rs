@@ -119,8 +119,14 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
         },
         "log_gamma" => unary!(log_gamma, Some(crate::gamma::log_construct)),
         "polygamma" => entry!(polygamma, None),
-        "gamma_lower" => entry!(gamma_lower, None),
-        "gamma_upper" => entry!(gamma_upper, None),
+        "gamma_lower" => entry!(
+            gamma_lower,
+            Some(|c| crate::gamma::incomplete_at_zero(c, false))
+        ),
+        "gamma_upper" => entry!(
+            gamma_upper,
+            Some(|c| crate::gamma::incomplete_at_zero(c, true))
+        ),
         "generalized_exponential_integral" => entry!(generalized_exponential_integral, None),
         "hyperbolic_cosine_integral" => unary!(hyperbolic_cosine_integral, None),
         "hyperbolic_sine_integral" => entire!(

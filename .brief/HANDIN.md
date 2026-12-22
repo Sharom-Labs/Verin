@@ -64,3 +64,44 @@ Baseline: `72c4a667`, against `docs/design/special-functions.md` and the delegat
 
 Meijer G, Marcum Q, and both Mathieu functions are excluded (not implementation gaps to take on). No new public names proposed. Whole-domain certification is not synonymous with returning an enclosure over a box containing a pole or mixing opposite branch values. Items outside an explicitly approved branch (for example Re(a)≤0 for Hurwitz zeta or nonreal Lambert W branches under the delegated design) should not be assigned a branch silently.
 
+### Coverage progress: complete gamma and text audit
+
+- Public text probe: 60 successful symbolic print/parse cases, including
+  every `verin.special` export, both real Lambert W branches, the complete
+  and incomplete elliptic signatures, and both associated Legendre phase
+  choices. This checks representative forms, not every concrete argument
+  expression or declaration environment. Probe and output are under
+  `target/special-functions/special-roundtrip*`.
+- Complete gamma development commit `73e5f3fd`: exact values and proven
+  contractions under the approved head; signed real pole limits and
+  regular finite limits; rational-center jets, Laurent expansion at
+  supported nonpositive integer centers, and the right logarithmic germ
+  of `log_gamma` at zero. The reflected enclosure reaches past the shift
+  limit for gamma without making that promise for log gamma or polygamma.
+  The full Python suite on this intermediate commit passed (1955 passed,
+  1 skipped); the complete-gamma tests and Lean proofs passed. This is a
+  development checkpoint, not the gamma-family hand-in. Shape derivatives,
+  noninteger incomplete-gamma expansions and large-domain cases are still
+  open; the baseline rows are not marked complete.
+
+### Gamma-family follow-up
+
+| Head | Added after baseline | Still uncovered |
+|---|---|---|
+| `gamma_function` | Half-integer/integer values, guarded recurrence and reflection, positive-ray infinity, signed pole limits, Taylor/Laurent jets, far-left numeric reflection | Precision cap and unresolved input boxes; Laurent centers outside the supported shift bound |
+| `log_gamma` | Values at 1 and 2, guarded shift, right-side logarithmic expansion at 0, positive-ray infinity, and unwrapped numeric reflection far to the left, above and below the negative cut | On-cut values are excluded; neighborhoods of the other cut endpoints and limits along their complex approaches are not expanded; precision cap remains |
+| `polygamma` | Guarded shift for series, supported-center Laurent and Taylor jets, far-left numeric reflection for supported orders | Numeric order cap, exact special values and parameter-dependent limits |
+| `gamma_lower` | Exact convergent endpoint, fixed or coupled argument/shape derivatives off the slit and shape poles, positive-tail limit, integer Taylor and right rational-shape Puiseux jets; certified right-tail complement | Branch cuts that are not removed by integer shape; regular argument series away from the origin, shape-pole expansions and general symbolic transformations |
+| `gamma_upper` | Same endpoint, derivatives, origin jets and tail limit; bounded right-half-plane expansion, near-origin complement and positive-real half-shape connection | Shape partial at removable shape singularities, logarithmic/polar origin germs at nonpositive integer shape, other regular argument series; unresolved boxes outside the available routes |
+
+The right-tail error is bounded before multiplying by the exponentially small
+scale; an asymptotic series alone does not certify an enclosure. Each numeric
+route may still decline at work limits or when its ball cannot certify the
+requested accuracy. No new operation name, integration rule, or generated
+operation binding is part of this change.
+
+Verification for this checkpoint: the entire Python suite passed (1,977
+passed, 1 skipped); all 63 gamma-family Python cases ran in under 1 ms
+apiece with the timing run capped at 5 s. Scoped Rust and C tests,
+warnings-denied Clippy, and both gamma rule modules in Lean also passed.
+This checkpoint does not close the gaps in the last column.

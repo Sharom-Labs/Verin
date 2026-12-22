@@ -81,6 +81,28 @@ def test_complete_gamma_reflection_encloses_past_the_shift_limit():
     assert reference.element_of(enclosure).always()
 
 
+@pytest.mark.parametrize("side", [-1, 1])
+def test_log_gamma_reflection_keeps_the_unwrapped_imaginary_part(side):
+    # mpmath 1.4.1 loggamma, 90 working digits, and conjugation symmetry.
+    z = exact("-2050.25") + side * I/2
+    rect = special.log_gamma(z).numeric(bits=24).enclosure
+    assert exact("-13588.841940727150437296415008380536263801420622432016497419834989").element_of(rect.real).always()
+    expected = exact("-6438.851340958444354265037496779064776284915335004451321560834490") * side
+    assert expected.element_of(rect.imaginary).always()
+
+
+@pytest.mark.parametrize("order, reference", [
+    (0, "10.767553522380134690759803209984447649281445852040779104805585912"),
+    (1, "19.738721175710261776755204127864587160961096690147992727779278707458"),
+    (2, "124.025106483419712675153700765408131144848087895440032146444676193262"),
+])
+def test_polygamma_reflection_encloses_past_the_shift_limit(order, reference):
+    # mpmath 1.4.1, 90-digit working precision; x needs over 1024 shifts.
+    x = exact("-2050.25")
+    enclosure = special.polygamma(x, order=order).numeric(bits=24).enclosure
+    assert exact(reference).element_of(enclosure).always()
+
+
 @pytest.mark.parametrize("center, residue", [(0, 1), (-1, -1), (-2, "1/2")])
 def test_gamma_laurent_expansion_at_its_poles(center, residue):
     from verin import Expression, Symbol
@@ -96,6 +118,14 @@ def test_gamma_finite_limit_is_the_exact_continuous_value():
     x = Symbol("gamma_limit_x")
     at = Expression.parse("-3/2")
     assert special.gamma_function(x).limit(x, to=at) == Expression.parse("4*sqrt(pi)/3")
+
+
+@pytest.mark.parametrize("function", [special.gamma_function, special.log_gamma])
+def test_complete_gamma_family_grows_along_the_positive_ray(function):
+    from verin import Symbol, infinity
+
+    x = Symbol("complete_gamma_positive_tail_x")
+    assert function(x).limit(x, to=infinity) == infinity
 
 
 @pytest.mark.parametrize("side, sign", [("right", -1), ("left", 1)])

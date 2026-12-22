@@ -67,6 +67,9 @@ impl Expander<'_, '_> {
             Named::GammaFunction | Named::LogGamma | Named::Polygamma => {
                 self.complete_gamma_series(e, named, arguments, bound)
             }
+            Named::GammaLower | Named::GammaUpper => {
+                self.incomplete_gamma_series(e, named, arguments, bound)
+            }
             Named::ArctanXY => Err(self.no_rule(e)),
             inverse => self.inverse(inverse, arguments[0], bound),
         }

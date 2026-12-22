@@ -26,6 +26,7 @@ pub(crate) mod gruntz;
 pub(crate) mod heads;
 pub(crate) mod operation;
 pub(crate) mod outcome;
+mod special_functions;
 
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, Integer, NodeView};
 use verin_rewriting::substitute_exact;
@@ -263,6 +264,9 @@ fn at_positive_infinity(
     let f = exponentials(ctx, f, y)?;
     let omega = gruntz::positive_symbol(ctx, 1)?;
     let mut method = gruntz::Gruntz::new(ctx, y, omega)?;
+    if let Some(answer) = special_functions::at_top(&mut method, f)? {
+        return Ok(answer);
+    }
     match method.limit(f) {
         Ok(outcome) => {
             let mut cites = method.cites;

@@ -104,3 +104,43 @@ pub(super) fn log_construct(step: &mut Construction<'_, '_>) -> Result<RuleOutco
     step.cite(theorem);
     Ok(RuleOutcome::Replace(zero))
 }
+
+/// The convergent argument endpoint has an exact value. This does not
+/// select a value for shapes outside the half-plane of convergence.
+pub(super) fn incomplete_at_zero(
+    step: &mut Construction<'_, '_>,
+    upper: bool,
+) -> Result<RuleOutcome, Error> {
+    let &[z, a] = step.arguments() else {
+        return Ok(RuleOutcome::Keep);
+    };
+    let ctx = step.ctx();
+    if !ctx.facts(z)?.bits.contains(FactBits::ZERO) {
+        return Ok(RuleOutcome::Keep);
+    }
+    let af = ctx.facts(a)?;
+    if !af.is_finite_scalar() {
+        return Ok(RuleOutcome::Keep);
+    }
+    let positive = |f: &Facts| f.is_finite_scalar() && f.bits.contains(FactBits::POSITIVE);
+    if !positive(&af) {
+        let Some(real) = ctx.registry().function("real_part") else {
+            return Ok(RuleOutcome::Keep);
+        };
+        if !positive(ctx.facts(ctx.construct(real, &[a])?)?.as_ref()) {
+            return Ok(RuleOutcome::Keep);
+        }
+    }
+    let result = if upper {
+        let Some(gamma) = ctx.registry().function("gamma_function") else {
+            return Ok(RuleOutcome::Keep);
+        };
+        let complete = ctx.construct(gamma, &[a])?;
+        step.cite("Verin.Rules.gammaUpperZero");
+        complete
+    } else {
+        step.cite("Verin.Rules.gammaLowerZero");
+        ctx.integer(Integer::ZERO)?
+    };
+    Ok(RuleOutcome::Replace(result))
+}
