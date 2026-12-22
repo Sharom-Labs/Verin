@@ -254,10 +254,17 @@ def measure_case(session, case, executable, index, previous=None, *, reaudit=Fal
         except KernelUnavailable as exc:
             row[name] = {'error': str(exc)}
     for name, measure in treatments:
-        if row[name].get('error'):
-            row[name]['audit'] = {'status': 'measurement-error', 'reason': row[name]['error']}
-            continue
         old = previous.get(name, {})
+        failed = row[name].get('error')
+        if failed and name in MODES and (old.get('sample') or {}).get('aborted'):
+            # An interrupted retry did not supersede a measured timeout.
+            row[name] = old.copy() | {'last_retry_error': failed}
+        elif failed:
+            row[name]['audit'] = {'status': 'measurement-error', 'reason': failed}
+            continue
+        if name in MODES and (row[name].get('sample') or {}).get('aborted'):
+            row[name]['audit'] = {'status': 'timeout'}
+            continue
         if (not reaudit and reuse_audits and name == 'verin' and
                 old.get('simplify') == row[name].get('simplify') and
                 'audit' in old and status(old) not in RETRY):

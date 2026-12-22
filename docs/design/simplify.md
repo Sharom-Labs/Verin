@@ -454,7 +454,9 @@ and two had unresolved point values (`6721b1480105e474a513ee5f`,
 and four sampled-only agreements; separately, 93 Verin domains were
 checked and 86 were only sampled. Mathematica `Simplify` and
 `FullSimplify` each extended the domain in 40 rows and lost it in one.
-One `FullSimplify` call timed out and five were interrupted. For instance,
+Five initial `FullSimplify` attempts were interrupted. Bounded retries
+recovered two answers and recorded four capped calls in total (4.501 to
+4.690 s); those four have no completed reference answer. For instance,
 `FullSimplify` fills an undefined test at `x = 0` in
 `piecewise-zip-ordered`, and both fill the `x + y = 0` hole in
 `rational-square`.
@@ -497,10 +499,10 @@ The four initially sampled-only Verin values also have exact checks:
 
 | Family | Inputs | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify |
 |---|---:|---:|---:|
-| All (distinct inputs) | 183 | 42 / 97 / 40 | 52 / 103 / 18 |
-| Rational | 58 | 28 / 22 / 4 | 27 / 22 / 0 |
-| Assumptions | 32 | 16 / 12 / 4 | 17 / 13 / 1 |
-| Exponential and logarithmic | 45 | 16 / 22 / 6 | 17 / 22 / 1 |
+| All (distinct inputs) | 183 | 42 / 97 / 40 | 54 / 103 / 18 |
+| Rational | 58 | 28 / 22 / 4 | 29 / 22 / 0 |
+| Assumptions | 32 | 16 / 12 / 4 | 18 / 13 / 1 |
+| Exponential and logarithmic | 45 | 16 / 22 / 6 | 19 / 22 / 1 |
 | Radical | 67 | 16 / 21 / 26 | 26 / 22 / 12 |
 | Trigonometric | 65 | 14 / 42 / 8 | 17 / 45 / 2 |
 | Complex | 26 | 3 / 12 / 10 | 7 / 17 / 1 |
