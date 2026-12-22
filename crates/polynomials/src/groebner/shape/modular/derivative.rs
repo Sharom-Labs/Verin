@@ -177,7 +177,10 @@ fn complete(
 ) -> Result<Option<Vec<Column>>, PolynomialError> {
     let mut samples = Vec::new();
     let residual_overhead = matrix_bits + u64::from((n + 1).ilog2() + 1);
-    let slack = if n > 64 { 128 } else { 16 };
+    // The two projected coefficients estimate the scale, not the tallest
+    // coefficient in the whole row. Leave room for growth across the
+    // powers and for factors that were lost in the projection.
+    let slack = if n > 64 { 8 * n as u64 } else { 16 };
     let mut next_check = (bits + residual_overhead + slack).div_ceil(61) as usize;
     let mut inverses = inverses.as_slice();
     while !inverses.is_empty() {
@@ -266,7 +269,7 @@ fn recover_row(
             return Ok(None);
         }
         let mut numerators = Vec::with_capacity(values.len());
-        for value in values {
+        for value in values.iter().rev() {
             let value = if scale == Integer::ONE {
                 value.clone()
             } else {
@@ -291,6 +294,7 @@ fn recover_row(
             }
             return Ok(None);
         }
+        numerators.reverse();
         return Ok(Some(Column {
             denominator,
             numerators,
