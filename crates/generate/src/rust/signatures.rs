@@ -86,6 +86,7 @@ fn parameter_type(kind: Type) -> String {
         | Type::Covector
         | Type::Point
         | Type::Frame
+        | Type::Coordinates
         | Type::Rotation
         | Type::RigidTransform
         | Type::AffineTransform

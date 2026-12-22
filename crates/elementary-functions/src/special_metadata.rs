@@ -155,7 +155,7 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
             ..unary!(gamma_function, Some(crate::gamma::construct))
         },
         "log_gamma" => unary!(log_gamma, Some(crate::gamma::log_construct)),
-        "polygamma" => entry!(polygamma, None),
+        "polygamma" => entry!(polygamma, Some(crate::gamma::polygamma_construct)),
         "gamma_lower" => entry!(
             gamma_lower,
             Some(|c| crate::gamma::incomplete_at_zero(c, false))
@@ -195,7 +195,11 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
         ),
         "lerch_transcendent" => entry!(lerch_transcendent, None),
         "polylog" => entry!(polylog, Some(crate::polylog_notation::construct)),
-        "zeta_function" => entry!(zeta_function, Some(crate::zeta_notation::construct)),
+        "zeta_function" => entry!(
+            zeta_function,
+            Some(crate::zeta_notation::construct),
+            crate::FIRST_PARTIAL_ENCLOSURE => PropertyValue::Native(enclosure::zeta_order_partial)
+        ),
         "sine_integral" => entire!(
             sine_integral,
             Some(|c| integrals::zero(c, "Verin.Rules.sineIntegralZero"))

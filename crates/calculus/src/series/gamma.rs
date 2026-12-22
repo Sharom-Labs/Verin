@@ -86,7 +86,8 @@ impl Expander<'_, '_> {
     }
 
     /// The shape recurrence gives an entire exponential polynomial for
-    /// positive integers. Expand that expression, not just its leading term.
+    /// positive integers. For nonpositive integer upper shapes, the
+    /// generalized exponential integral supplies the logarithmic germ.
     pub(super) fn incomplete_gamma_series(
         &mut self,
         e: Expr,
@@ -101,8 +102,18 @@ impl Expander<'_, '_> {
         };
         let n = n
             .to_i64()
-            .filter(|n| (1..=128).contains(n))
+            .filter(|n| (-127..=128).contains(n))
             .ok_or_else(|| self.no_rule(e))?;
+        if n <= 0 {
+            if head != Named::GammaUpper {
+                return Err(self.no_rule(e));
+            }
+            let order = ctx.integer(Integer::from_i64(1 - n))?;
+            let generalized = Named::GeneralizedExponentialIntegral.call(ctx, &[x, order])?;
+            // Γ(n,x) = x^n E_(1−n)(x). The E-series checks the real,
+            // positive approach before resolving the logarithm branch.
+            return self.expand(ctx.multiply(ctx.power(x, shape)?, generalized)?, bound);
+        }
         let one = ctx.integer(Integer::ONE)?;
         let mut polynomial = one;
         for k in (1..n).rev() {

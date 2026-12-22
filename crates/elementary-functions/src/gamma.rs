@@ -144,3 +144,80 @@ pub(super) fn incomplete_at_zero(
     };
     Ok(RuleOutcome::Replace(result))
 }
+
+/// Exact digamma shifts about 1 and positive-integer polygamma values
+/// in terms of zeta. The value at order zero and x=1 is kept as the
+/// reference value; no new named constant is needed.
+pub(super) fn polygamma_construct(step: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
+    let &[x, n] = step.arguments() else {
+        return Ok(RuleOutcome::Keep);
+    };
+    let ctx = step.ctx();
+    let Some(x) = facts::number(ctx, x)? else {
+        return Ok(RuleOutcome::Keep);
+    };
+    let Some(n @ 0..=16) = facts::number(ctx, n)?
+        .filter(Rational::is_integer)
+        .and_then(|n| n.numerator().to_i64())
+    else {
+        return Ok(RuleOutcome::Keep);
+    };
+    let int = |v| ctx.integer(Integer::from_i64(v));
+    if n == 0 && x.denominator().to_i64() == Some(2) {
+        let Some(p @ -127..=127) = x.numerator().to_i64() else {
+            return Ok(RuleOutcome::Keep);
+        };
+        let log_two = ctx.construct_builtin(verin_kernel::BuiltinFunction::Log, &[int(2)?])?;
+        let base = ctx.add(
+            ctx.construct(step.function(), &[int(1)?, int(0)?])?,
+            ctx.multiply(int(-2)?, log_two)?,
+        )?;
+        let mut correction = Rational::ZERO;
+        for k in (1..p.max(1)).step_by(2) {
+            ctx.check()?;
+            correction =
+                correction.add(&Rational::from_i128_ratio(2, i128::from(k))?, ctx.run())?;
+        }
+        for k in (p..0).step_by(2) {
+            ctx.check()?;
+            correction =
+                correction.add(&Rational::from_i128_ratio(2, i128::from(-k))?, ctx.run())?;
+        }
+        return Ok(RuleOutcome::Replace(
+            ctx.add(base, ctx.rational(correction)?)?,
+        ));
+    }
+    let Some(x @ 1..=128) = x.is_integer().then(|| x.numerator().to_i64()).flatten() else {
+        return Ok(RuleOutcome::Keep);
+    };
+    if (x == 1 && n == 0) || (n > 0 && x > 8) {
+        return Ok(RuleOutcome::Keep);
+    }
+    let mut harmonic = Rational::ZERO;
+    for k in 1..x {
+        ctx.check()?;
+        let reciprocal = Rational::from_i128_ratio(1, i128::from(k))?;
+        harmonic = harmonic.add(&reciprocal.power(n + 1, ctx.run())?, ctx.run())?;
+    }
+    if n == 0 {
+        let base = ctx.construct(step.function(), &[int(1)?, int(0)?])?;
+        return Ok(RuleOutcome::Replace(
+            ctx.add(base, ctx.rational(harmonic)?)?,
+        ));
+    }
+    let zeta = ctx
+        .registry()
+        .function("zeta_function")
+        .expect("registered zeta");
+    let value = ctx.add(
+        ctx.construct(zeta, &[int(n + 1)?])?,
+        ctx.rational(harmonic.negate())?,
+    )?;
+    let mut factorial = Integer::from_i64(if n % 2 == 0 { -1 } else { 1 });
+    for k in 2..=n {
+        factorial = factorial.multiply(&Integer::from_i64(k), ctx.run())?;
+    }
+    Ok(RuleOutcome::Replace(
+        ctx.multiply(ctx.integer(factorial)?, value)?,
+    ))
+}

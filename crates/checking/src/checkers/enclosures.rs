@@ -29,6 +29,9 @@ const POINT_ENCLOSURE: &str = "point_enclosure";
 /// An enclosure that receives scalar boxes and lists of scalar boxes.
 const GROUPED_ENCLOSURE: &str = "grouped_enclosure";
 
+/// An enclosure taking precision, a one-based coordinate, and scalar boxes.
+const FIRST_PARTIAL_ENCLOSURE: &str = "first_partial_enclosure";
+
 /// The registry property of functions whose calls are constants whatever
 /// their arguments' form (`root(#1 ↦ p(#1), k)`): a hook taking a
 /// precision and the call itself, returning one box. A short integer instead
@@ -134,6 +137,14 @@ impl<'c, 'w> Enclosures<'c, 'w> {
 
     pub(crate) fn constant_hook(&self, function: FunctionId) -> Option<Implementation> {
         match self.ctx.property(function, self.constant_key?) {
+            Some(PropertyValue::Native(hook)) => Some(*hook),
+            _ => None,
+        }
+    }
+
+    pub(super) fn partial_hook(&self, function: FunctionId) -> Option<Implementation> {
+        let key = self.ctx.registry().property_key(FIRST_PARTIAL_ENCLOSURE)?;
+        match self.ctx.property(function, key) {
             Some(PropertyValue::Native(hook)) => Some(*hook),
             _ => None,
         }

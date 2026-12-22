@@ -88,6 +88,7 @@ pub(crate) enum Kind {
     Covector,
     Point,
     Frame,
+    Coordinates,
     Rotation,
     RigidTransform,
     AffineTransform,
@@ -294,6 +295,9 @@ pub(crate) struct Point {}
 /// A coordinate frame.
 #[pyclass(module = "verin", extends = Expression, frozen)]
 pub(crate) struct Frame {}
+
+#[pyclass(module = "verin", extends = Expression, frozen)]
+pub(crate) struct Coordinates {}
 
 #[pyclass(module = "verin", extends = Expression, subclass, frozen)]
 pub(crate) struct Transform {}
@@ -542,6 +546,7 @@ fn wrap_class(py: Python<'_>, expression: Expression, kind: Kind) -> PyResult<Py
         Kind::Covector => any(Py::new(py, base.add_subclass(Covector {}))),
         Kind::Point => any(Py::new(py, base.add_subclass(Point {}))),
         Kind::Frame => any(Py::new(py, base.add_subclass(Frame {}))),
+        Kind::Coordinates => any(Py::new(py, base.add_subclass(Coordinates {}))),
         Kind::Rotation => any(Py::new(
             py,
             base.add_subclass(Transform {})
@@ -699,10 +704,16 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
                 "matrix_in_ring" | "matrix_add" | "matrix_multiply" | "matrix_exp" | "matrix_power"
                 | "inverse" | "transpose" | "linear_solve",
             ) => Kind::Matrix,
-            Some("Vector") => Kind::Vector,
-            Some("Covector") => Kind::Covector,
+            Some("Vector" | "coordinate_vector") => Kind::Vector,
+            Some("Covector" | "coordinate_covector") => Kind::Covector,
             Some("Point") => Kind::Point,
             Some("frame_world" | "frame_child") => Kind::Frame,
+            Some(
+                "coordinates_cartesian"
+                | "coordinates_polar"
+                | "coordinates_cylindrical"
+                | "coordinates_spherical",
+            ) => Kind::Coordinates,
             Some(
                 "rotation_axis_angle"
                 | "rotation_identity"

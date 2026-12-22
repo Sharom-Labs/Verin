@@ -192,8 +192,8 @@ impl Walk<'_, '_> {
                     }
                     Named::GeneralizedExponentialIntegral
                     | Named::GammaLower
-                    | Named::GammaUpper
-                    | Named::ArctanXY
+                    | Named::GammaUpper => self.incomplete_gamma_regular(named, &arguments),
+                    Named::ArctanXY
                     | Named::ExponentialIntegral
                     | Named::LogarithmicIntegral
                     | Named::CosineIntegral
@@ -342,6 +342,33 @@ impl Walk<'_, '_> {
             },
         }
         self.require_nonzero(value)
+    }
+
+    /// Use the common open argument chart. Only a fixed positive integer
+    /// shape permits crossing the argument slit in the incomplete gamma
+    /// functions; a varying shape could reintroduce the cut nearby.
+    fn incomplete_gamma_regular(&mut self, named: Named, args: &[Expr]) -> Result<bool, Error> {
+        let &[x, shape] = args else {
+            return Ok(false);
+        };
+        if named != Named::GeneralizedExponentialIntegral
+            && matches!(self.ctx.view(shape)?, NodeView::Integer(n) if n.signum() > 0)
+        {
+            return Ok(true);
+        }
+        let point = match super::outcome::attempt(self.at_point(x)) {
+            Ok(Some(point)) => point,
+            Err(super::outcome::Stop::Error(error)) => return Err(error),
+            _ => return Ok(false),
+        };
+        if !self.require_off_cut(point)? {
+            return Ok(false);
+        }
+        if named == Named::GammaLower {
+            self.complete_gamma(Named::GammaFunction, &[shape])
+        } else {
+            Ok(true)
+        }
     }
 
     /// Gamma and its logarithmic derivatives are continuous off their

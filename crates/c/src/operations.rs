@@ -215,10 +215,15 @@ fn convert(
         (ParameterType::Integer, Value::Expr(e)) => Value::Integer(integer_of(ctx, *e, name)?),
         (ParameterType::Choice(choices), Value::Text(text)) => {
             if !choices.contains(&text.as_str()) {
+                let suggestions = verin::Registry::suggest_choices(text, choices.iter().copied());
+                let hint = suggestions.first().map_or_else(
+                    || ".".to_owned(),
+                    |choice| format!("; did you mean '{choice}'?"),
+                );
                 return Err(invalid(
                     name,
                     format!(
-                        "there is no choice '{text}' for `{name}`; the choices are {}",
+                        "there is no choice '{text}' for `{name}`{hint} The choices are {}.",
                         choices
                             .iter()
                             .map(|choice| format!("'{choice}'"))
