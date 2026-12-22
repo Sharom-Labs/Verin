@@ -84,6 +84,7 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
         _ => match p.kind {
             Type::Integer => I(1 + i64::from(op.name == "finite_field")),
             Type::Text => T("reachability_argument"),
+            Type::Choice(choices) => T(choices[0]),
             Type::DecimalLiteral => T("0.125"),
             Type::RingNames => T("reachability_ring_x"),
             Type::Expression | Type::FloatInput | Type::RingValues => E("1/2"),
