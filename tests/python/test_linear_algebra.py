@@ -807,3 +807,17 @@ def test_svd_orders_singular_values_of_a_nondiagonal_gram_matrix(a_rows):
     assert s == Matrix([[4, 0], [0, 2]])
     assert u.transpose() * u == v.transpose() * v == Matrix.identity(2)
     assert u * s * v.transpose() == a
+
+
+@pytest.mark.parametrize("p", [1, 2])
+def test_diagonal_norm_remains_valid_when_parameter_order_switches(p):
+    x = Symbol("matrix_norm_x")
+    norm = Matrix([[x, 0], [0, 3]]).norm(p=p)
+    for value, expected in [(0, 3), (-2, 3), (-5, 5)]:
+        assert norm.substitute({x: value}).evaluate() == Integer(expected)
+
+
+def test_frobenius_norm_uses_complex_magnitudes():
+    from verin import I
+
+    assert Matrix([[3, 4 * I]]).norm() == Integer(5)

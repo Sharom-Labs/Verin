@@ -94,6 +94,14 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
     OperationInfo {
+        name: c"norm",
+        parameters: &[
+            ParameterInfo { name: c"matrix", kind: c"expression", default: None },
+            ParameterInfo { name: c"p", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"determinant",
         parameters: &[
             ParameterInfo { name: c"matrix", kind: c"expression", default: None },
@@ -1068,6 +1076,73 @@ pub unsafe extern "C" fn verin_trace(
             let matrix = Expr::from_bits(matrix);
             let options = trace_options(ctx, options)?;
             ctx.trace(matrix, options)
+        })
+    }
+}
+
+/// Options for `norm`. Start from `verin_norm_options_init`.
+#[repr(C)]
+pub struct verin_norm_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// Use 1 for the maximum column sum, 2 for the spectral norm, or infinity for the maximum row sum. Omit p for the Frobenius norm.
+    pub p: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_norm_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_norm_options_init(options: *mut verin_norm_options) {
+    let defaults = verin_norm_options {
+        size: size_of::<verin_norm_options>(),
+        p: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_norm_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_norm_options` of at least its `size` bytes.
+unsafe fn norm_options(ctx: &Ctx<'_>, options: *const verin_norm_options) -> Result<NormOptions, Error> {
+    let mut chosen = NormOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_norm_options, p)) { chosen.p = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_norm_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the Frobenius norm by default or the indicated induced norm. The spectral norm currently supports exact rational or diagonal matrices.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_norm(
+    ctx: *const Context,
+    matrix: u64,
+    options: *const verin_norm_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let matrix = Expr::from_bits(matrix);
+            let options = norm_options(ctx, options)?;
+            ctx.norm(matrix, options)
         })
     }
 }

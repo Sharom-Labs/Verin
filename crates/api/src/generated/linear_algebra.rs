@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Truth, Value};
 use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_integer, into_list, into_truth, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "eigenvalues", "eigenvectors", "is_diagonalizable", "decomposition", "sequence.prefix", "sequence.len", "minimum", "maximum", "contains", "decomposition.factor", "decomposition.solve", "eigenvalue", "algebraic_multiplicity", "basis", "dimension", "eigenvector_matrix", "diagonal_matrix", "matrix_cases", "matrix_condition", "matrix_generic", "matrix_when", "row_reduction.matrix", "row_reduction.pivot_columns", "jordan.p", "jordan.j"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "norm", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "eigenvalues", "eigenvectors", "is_diagonalizable", "decomposition", "sequence.prefix", "sequence.len", "minimum", "maximum", "contains", "decomposition.factor", "decomposition.solve", "eigenvalue", "algebraic_multiplicity", "basis", "dimension", "eigenvector_matrix", "diagonal_matrix", "matrix_cases", "matrix_condition", "matrix_generic", "matrix_when", "row_reduction.matrix", "row_reduction.pivot_columns", "jordan.p", "jordan.j"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent"];
@@ -24,6 +24,7 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "matrix_add", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "matrix_multiply", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "trace", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "norm", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "determinant", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "inverse", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "linear_solve", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
@@ -86,6 +87,8 @@ static MATRIX_ADD: OperationCache = OperationCache::new("matrix_add");
 static MATRIX_MULTIPLY: OperationCache = OperationCache::new("matrix_multiply");
 
 static TRACE: OperationCache = OperationCache::new("trace");
+
+static NORM: OperationCache = OperationCache::new("norm");
 
 static DETERMINANT: OperationCache = OperationCache::new("determinant");
 
@@ -317,6 +320,24 @@ pub struct TraceOptions {
 impl Default for TraceOptions {
     fn default() -> TraceOptions {
         TraceOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `norm`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NormOptions {
+    /// Use 1 for the maximum column sum, 2 for the spectral norm, or infinity for the maximum row sum. Omit p for the Frobenius norm.
+    pub p: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for NormOptions {
+    fn default() -> NormOptions {
+        NormOptions {
+            p: None,
             budget: CallBudget::default(),
         }
     }
@@ -1301,6 +1322,14 @@ pub trait LinearAlgebraOperations {
     /// No certificate: The trace is a constructed sum, certified by its construction steps.
     fn trace(&self, matrix: Expr, options: TraceOptions) -> Result<Expr, Error>;
 
+    /// Returns the Frobenius norm by default or the indicated induced norm. The spectral norm currently supports exact rational or diagonal matrices.
+    ///
+    /// - `matrix`: An explicit matrix.
+    ///
+    /// No claim: No matrix norm checker is registered.
+    /// No certificate: No matrix norm checker is registered.
+    fn norm(&self, matrix: Expr, options: NormOptions) -> Result<Expr, Error>;
+
     /// Returns the determinant of a square matrix.
     ///
     /// - `matrix`: An explicit matrix.
@@ -1725,6 +1754,15 @@ macro_rules! methods { () => {
         let TraceOptions { budget } = options;
         let result = self.typed_call(&TRACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
         into_expression("trace", result)
+    }
+
+    fn norm(&self, matrix: Expr, options: NormOptions) -> Result<Expr, Error> {
+        let NormOptions { p, budget } = options;
+        let result = self.typed_call(&NORM, &[
+            Value::Expr(matrix),
+            match p { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("norm", result)
     }
 
     fn determinant(&self, matrix: Expr, options: DeterminantOptions) -> Result<Expr, Error> {

@@ -329,6 +329,15 @@ class LinearAlgebraMatrixMethods:
 
     __slots__ = ()
 
+    def norm(self, *, p: Expression | int | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the Frobenius norm by default or the indicated induced norm. The spectral norm currently supports exact rational or diagonal matrices.
+
+        Args:
+            p: Use 1 for the maximum column sum, 2 for the spectral norm, or infinity for the maximum row sum. Omit p for the Frobenius norm.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("norm", self, p, budget=budget)
+
     def eigenvalues(self, *, over: SetExpression | None = None, by: Literal["value", "magnitude", "real_part", "imaginary_part"] | None = None, ordered: Literal["ascending", "descending"] | None = None, nearest: Expression | None = None, within: Expression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> MathSequence | Expression:
         """Returns the lazy exact eigenvalue sequence, counted with multiplicity.
 

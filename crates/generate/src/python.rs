@@ -633,6 +633,8 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
             }
         } else if operation.name == "function.from_table" {
             "dict[tuple[_ExactOperand, ...], _ExactOperand]".to_owned()
+        } else if operation.name == "norm" && parameter.name == "p" {
+            "Expression | int | None".to_owned()
         } else if operation.name == "solve" && parameter.name == "domain" {
             "Expression | dict[Expression, Expression] | None".to_owned()
         } else if operation.name == "solve" && parameter.name == "method" {

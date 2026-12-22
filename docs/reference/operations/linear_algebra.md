@@ -141,6 +141,20 @@ Returns the sum of the diagonal entries of a square matrix.
 | --- | --- | --- | --- |
 | `matrix` | `expression` | Required | An explicit matrix. |
 
+## `norm`
+
+Returns the Frobenius norm by default or the indicated induced norm. The spectral norm currently supports exact rational or diagonal matrices.
+
+- Python: `value.norm(…)`
+- Rust: `ctx.norm(…)`
+- C: `verin_norm(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `matrix` | `expression` | Required | An explicit matrix. |
+| `p` | `optional[expression]` | Absent | Use 1 for the maximum column sum, 2 for the spectral norm, or infinity for the maximum row sum. Omit p for the Frobenius norm. |
+
 ## `determinant`
 
 Returns the determinant of a square matrix.

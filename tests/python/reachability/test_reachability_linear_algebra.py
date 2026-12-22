@@ -15,6 +15,7 @@ import verin as v
     ("Expression", "matrix_add", "call"),
     ("Expression", "matrix_multiply", "call"),
     ("Expression", "trace", "call"),
+    ("Matrix", "norm", "call"),
     ("Expression", "determinant", "lazy"),
     ("Expression", "inverse", "lazy"),
     ("Expression", "linear_solve", "lazy"),
@@ -87,6 +88,10 @@ def test_call_matrix_multiply():
 
 def test_call_trace():
     v.Expression.parse("matrix((2,0),(0,3))").trace()
+
+
+def test_call_norm():
+    v.Expression.parse("matrix((2,0),(0,3))").norm()
 
 
 def test_call_determinant():

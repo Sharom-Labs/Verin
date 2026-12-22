@@ -159,6 +159,21 @@ void verin_trace_options_init(verin_trace_options* options);
 verin_status verin_trace(verin_context* ctx, verin_expression matrix, const verin_trace_options* options, verin_expression* result);
 
 /*
+ * norm: Returns the Frobenius norm by default or the indicated induced norm. The spectral norm currently supports exact rational or diagonal matrices.
+ *   matrix (expression): An explicit matrix.
+ * Result (expression): an expression.
+ * No claim: No matrix norm checker is registered.
+ * No certificate: No matrix norm checker is registered.
+ */
+typedef struct verin_norm_options {
+    size_t size; /* sizeof(verin_norm_options), set by verin_norm_options_init */
+    verin_expression p; /* Use 1 for the maximum column sum, 2 for the spectral norm, or infinity for the maximum row sum. Omit p for the Frobenius norm. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_norm_options;
+void verin_norm_options_init(verin_norm_options* options);
+verin_status verin_norm(verin_context* ctx, verin_expression matrix, const verin_norm_options* options, verin_expression* result);
+
+/*
  * determinant: Returns the determinant of a square matrix.
  *   matrix (expression): An explicit matrix.
  * Result (expression): an expression.

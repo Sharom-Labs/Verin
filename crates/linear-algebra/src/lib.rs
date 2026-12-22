@@ -51,6 +51,7 @@ pub const OPERATIONS: &[&str] = &[
     "matrix_add",
     "matrix_multiply",
     "trace",
+    "norm",
     "determinant",
     "inverse",
     "linear_solve",
@@ -107,6 +108,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     }
     matrix::register(builder)?;
     spectral::register(builder)?;
+    norm::register(builder)?;
     parameter_cases::register(builder)?;
     decomposition::register(builder)?;
     builder.operation_with_pending_facts(

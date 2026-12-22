@@ -92,6 +92,30 @@ fn with_spectrum<T>(
     .ok_or_else(|| internal("missing matrix spectrum memo"))
 }
 
+pub(super) fn spectral_norm(
+    ctx: &Ctx<'_>,
+    matrix: &crate::exact::rational::RationalMatrix,
+) -> Result<Expr, Error> {
+    let transposed = singular::transpose(matrix);
+    let gram = if matrix.rows >= matrix.columns {
+        transposed.multiply(matrix, ctx.run())?
+    } else {
+        matrix.multiply(&transposed, ctx.run())?
+    };
+    let spectrum = Spectrum::new(ctx, gram)?;
+    let order = Order {
+        key: Key::Value,
+        descending: true,
+        real_only: true,
+        within: None,
+    };
+    let values = order.prefix(ctx, &spectrum, 1)?;
+    let Some(&greatest) = values.first() else {
+        return Err(internal("a nonempty Gram matrix has no real eigenvalues"));
+    };
+    singular::root(ctx, greatest)
+}
+
 pub(crate) fn eigenvalues(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     source(ctx, SPECTRUM, args)?;
     Order::parse(ctx, &args[1..])?;

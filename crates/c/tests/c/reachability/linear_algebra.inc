@@ -20,6 +20,8 @@ CHECK_C_SYMBOL(verin_matrix_multiply);
 CHECK_C_SYMBOL(verin_matrix_multiply_options_init);
 CHECK_C_SYMBOL(verin_trace);
 CHECK_C_SYMBOL(verin_trace_options_init);
+CHECK_C_SYMBOL(verin_norm);
+CHECK_C_SYMBOL(verin_norm_options_init);
 CHECK_C_SYMBOL(verin_determinant);
 CHECK_C_SYMBOL(verin_determinant_options_init);
 CHECK_C_SYMBOL(verin_determinant_lazy);
@@ -157,6 +159,10 @@ CHECK_C_SYMBOL(verin_jordan_j_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_trace(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_trace");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_norm(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_norm");
 }
 {
     verin_expression result = VERIN_NO_EXPRESSION;

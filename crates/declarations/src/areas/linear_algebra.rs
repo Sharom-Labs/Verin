@@ -211,6 +211,30 @@ pub const OPERATIONS: &[Operation] = &[
         documentation: "Returns the sum of the diagonal entries of a square matrix.",
     },
     Operation {
+        name: "norm",
+        area: Area::LinearAlgebra,
+        style: CallStyle::Method,
+        parameters: &[
+            Parameter::required("matrix", Type::Matrix, "An explicit matrix."),
+            Parameter::keyword(
+                "p",
+                Type::Optional(&Type::Expression),
+                DefaultValue::Nothing,
+                "Use 1 for the maximum column sum, 2 for the spectral norm, or infinity for the maximum row sum. Omit p for the Frobenius norm.",
+            ),
+        ],
+        result: Type::Expression,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "No matrix norm checker is registered.",
+        },
+        certificate: Certification::None {
+            reason: "No matrix norm checker is registered.",
+        },
+        documentation: "Returns the Frobenius norm by default or the indicated induced norm. The spectral norm currently supports exact rational or diagonal matrices.",
+    },
+    Operation {
         name: "determinant",
         area: Area::LinearAlgebra,
         style: CallStyle::Method,
