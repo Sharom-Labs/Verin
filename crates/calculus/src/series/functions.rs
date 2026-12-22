@@ -90,6 +90,7 @@ impl Expander<'_, '_> {
             Named::JacobiSn | Named::JacobiCn | Named::JacobiDn | Named::JacobiAmplitude => {
                 self.jacobi_series(e, named, arguments[0], arguments[1], bound)
             }
+            Named::Polylog => self.polylog_series(e, arguments[0], arguments[1], bound),
             Named::ZetaFunction => self.zeta_series(e, arguments, bound),
             Named::ArctanXY => Err(self.no_rule(e)),
             inverse => self.inverse(inverse, arguments[0], bound),

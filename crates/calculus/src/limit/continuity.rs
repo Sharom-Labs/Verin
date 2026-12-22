@@ -162,6 +162,17 @@ impl Walk<'_, '_> {
                         self.complete_gamma(named, &arguments)
                     }
                     Named::ZetaFunction if arguments.len() == 1 => self.zeta_regular(u),
+                    Named::Polylog if let [_, z] = arguments[..] => {
+                        let one = ctx.integer(Integer::ONE)?;
+                        let minus_one = ctx.integer(Integer::from_i64(-1))?;
+                        let delta = ctx.add(one, ctx.multiply(minus_one, z)?)?;
+                        match super::outcome::attempt(self.at_point(delta)) {
+                            Ok(Some(value)) => self.require_off_cut(value),
+                            Err(super::outcome::Stop::Error(error)) => Err(error),
+                            _ => Ok(false),
+                        }
+                    }
+                    Named::Polylog => Ok(false),
                     Named::HankelFirst
                     | Named::HankelSecond
                     | Named::SphericalJ
@@ -192,7 +203,6 @@ impl Walk<'_, '_> {
                     | Named::BetaRegularized
                     | Named::Hypergeometric
                     | Named::AppellF1
-                    | Named::Polylog
                     | Named::ZetaFunction => Ok(false),
                 }
             }

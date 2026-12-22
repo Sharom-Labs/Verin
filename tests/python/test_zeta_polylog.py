@@ -132,3 +132,50 @@ def test_zeta_regular_finite_limit_is_its_value():
 
     x = Symbol("riemann_zeta_regular_limit")
     assert special.zeta_function(x).limit(x, to=pi) == special.zeta_function(pi)
+
+
+
+def test_dilogarithm_encloses_off_disk_principal_value():
+    z = 1 + 2 * I
+    rect = special.polylog(z, order=2).numeric(bits=28).enclosure
+    # Independent mpmath, 90 decimal digits.
+    assert exact("-0.0594747986738094751213122248101992186977350798587311368240976938042758175516").element_of(rect.real).always()
+    assert exact("2.07264797177475670867075413083924942041343053103583985784746300448246947165").element_of(rect.imaginary).always()
+
+
+def test_polylog_origin_jet_depends_on_the_order():
+    x = Symbol("polylog_origin_x")
+    germ = special.polylog(x, order=2).series_expansion(x, up_to=3)
+    assert germ.coefficient_of(power=x**3) == 1/exact("9")
+
+
+def test_dilogarithm_has_a_logarithmic_germ_on_approach_to_one():
+    x = Symbol("dilogarithm_left_endpoint_x")
+    germ = special.polylog(x, order=2).series_expansion(x, at=1, up_to=1, side="left")
+    # At x=7/8, the jet is π²/6 + (log(1/8)-1)/8.
+    value = germ.without_big_o().substitute({x: exact("0.875")})
+    assert exact("1.26000387413824694544095312109922").element_of(value.numeric(bits=22).enclosure).always()
+
+
+def test_polylog_specializes_to_zeta_at_the_convergent_endpoint():
+    from verin import pi
+
+    assert special.polylog(1, order=2) == pi**2/6
+
+
+def test_polylog_exact_negative_order_is_a_rational_value_off_the_cut():
+    assert special.polylog(-2, order=-2) == exact("2") / exact("27")
+
+
+def test_polylog_retains_the_chain_rule_for_varying_order():
+    s = Symbol("polylog_order_chain_x")
+    point = exact("0.5")
+    slope = special.polylog(point, order=s).derivative(s)
+    composite = special.polylog(point, order=3*s+1).derivative(s)
+    assert composite.substitute({s: 2}) == 3 * slope.substitute({s: 7})
+
+
+def test_polylog_regular_finite_limit_is_the_principal_value():
+    x = Symbol("polylog_regular_limit_x")
+    q = exact("-2.5")
+    assert special.polylog(x, order=2).limit(x, to=q) == special.polylog(q, order=2)

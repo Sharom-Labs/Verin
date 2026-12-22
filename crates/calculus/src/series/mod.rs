@@ -35,6 +35,7 @@ pub(crate) mod leading;
 pub(crate) mod node;
 pub(crate) mod operations;
 pub(crate) mod point;
+mod polylog;
 mod rational_product;
 pub(crate) mod reading;
 mod recurrences;
