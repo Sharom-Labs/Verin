@@ -7,15 +7,26 @@ use crate::rewrite::{
     Rewrite, argument_of, arguments_of, half, integer, product, relation, sign, small_integer,
 };
 
-pub(super) fn applies(tools: &Tools<'_, '_>, _: FunctionId, args: &[Expr]) -> Result<bool, Error> {
-    let Some(gamma) = tools.special.gamma else {
-        return Ok(false);
+fn gamma_argument(tools: &Tools<'_, '_>, e: Expr) -> Result<Option<(FunctionId, Expr)>, Error> {
+    let NodeView::Call {
+        function,
+        arguments: &[argument],
+    } = tools.ctx.view(e)?
+    else {
+        return Ok(None);
     };
+    Ok(
+        (Some(function) == tools.special.gamma || Some(function) == tools.special.gamma_function)
+            .then_some((function, argument)),
+    )
+}
+
+pub(super) fn applies(tools: &Tools<'_, '_>, _: FunctionId, args: &[Expr]) -> Result<bool, Error> {
     if !matches!(args.len(), 2 | 3) {
         return Ok(false);
     }
     for &arg in args {
-        if matches!(tools.ctx.view(arg)?, NodeView::Call { function, .. } if function == gamma) {
+        if gamma_argument(tools, arg)?.is_some() {
             return Ok(true);
         }
     }
@@ -46,13 +57,6 @@ pub(super) fn recurrence(
         return Ok(None);
     };
     let factorial = tools.special.factorial;
-    let Some(gamma) = tools
-        .special
-        .gamma
-        .or_else(|| factorial.and_then(|_| ctx.registry().function("gamma")))
-    else {
-        return Ok(None);
-    };
     for (u, v) in [(a, b), (b, a)] {
         let Some(&[base, exponent]) = arguments_of(ctx, v, B::Power.id())? else {
             continue;
@@ -65,10 +69,13 @@ pub(super) fn recurrence(
             && natural(ctx, n)?
         {
             if base == n {
+                let Some(gamma) = ctx.registry().function("gamma") else {
+                    continue;
+                };
                 let value = ctx.construct(gamma, &[n])?;
                 return proposal(tools, e, value, "Verin.Rules.simplifyFactorialOverArgument");
             }
-            if argument_of(ctx, base, gamma)? == Some(n) {
+            if gamma_argument(tools, base)?.is_some_and(|(_, x)| x == n) {
                 let output = if sign(ctx, n)?.nonzero {
                     n
                 } else {
@@ -77,10 +84,10 @@ pub(super) fn recurrence(
                 return proposal(tools, e, output, "Verin.Rules.simplifyFactorialOverGamma");
             }
         }
-        let Some(z) = argument_of(ctx, u, gamma)? else {
+        let Some((_, z)) = gamma_argument(tools, u)? else {
             continue;
         };
-        let Some(x) = argument_of(ctx, base, gamma)? else {
+        let Some((_, x)) = gamma_argument(tools, base)? else {
             continue;
         };
         if !ctx.facts(x)?.is_finite_scalar() || ctx.add(x, integer(ctx, 1)?)? != z {
@@ -116,13 +123,11 @@ pub(super) fn reflection(
     _: bool,
 ) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
-    let Some(gamma) = tools.special.gamma else {
-        return Ok(None);
-    };
     let Some(&[a, b]) = arguments_of(ctx, e, B::Multiply.id())? else {
         return Ok(None);
     };
-    let (Some(x), Some(y)) = (argument_of(ctx, a, gamma)?, argument_of(ctx, b, gamma)?) else {
+    let (Some((_, x)), Some((_, y))) = (gamma_argument(tools, a)?, gamma_argument(tools, b)?)
+    else {
         return Ok(None);
     };
     let one = integer(ctx, 1)?;
@@ -141,9 +146,6 @@ pub(super) fn duplication(
     _: bool,
 ) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
-    let Some(gamma) = tools.special.gamma else {
-        return Ok(None);
-    };
     let Some(&[a, b, c]) = arguments_of(ctx, e, B::Multiply.id())? else {
         return Ok(None);
     };
@@ -160,7 +162,7 @@ pub(super) fn duplication(
         if root != root_pi {
             continue;
         }
-        let Some(t) = argument_of(ctx, value, gamma)? else {
+        let Some((gamma, t)) = gamma_argument(tools, value)? else {
             continue;
         };
         let Some(&[two, exponent]) = arguments_of(ctx, scale, B::Power.id())? else {

@@ -29,7 +29,9 @@ Other orders may have to compare the scores of all the distinct roots. A
 score comparison or membership decision that cannot be proved raises rather
 than guesses. The factor catalog and exact embeddings are retained in the
 workspace under the matrix's interned identity, separately from sequence
-orders and the optional result cache.
+orders and the optional result cache. Changing working precision or rounding
+does not discard this exact spectrum: eigenspaces, eigen decompositions, and
+Jordan decompositions can still reuse the observed factors and embeddings.
 
 `A.eigenvectors()` gives one `Eigenspace` per distinct eigenvalue. It states
 both the root's `algebraic_multiplicity` and the `dimension` of its null space.

@@ -3,9 +3,7 @@
 //! type spellings, and defaults), which `verin_declared_operation_*` also hands to
 //! programs that wrap Verin from the declarations.
 
-use std::collections::HashMap;
 use std::ffi::CStr;
-use std::sync::OnceLock;
 
 use verin::{Ctx, Error, ErrorKind, Integer, ParameterType, Value};
 
@@ -81,19 +79,6 @@ pub fn all() -> &'static [&'static OperationInfo] {
     &ALL
 }
 
-pub(crate) fn by_name(name: &str) -> Option<&'static OperationInfo> {
-    static BY_NAME: OnceLock<HashMap<&'static str, &'static OperationInfo>> = OnceLock::new();
-    BY_NAME
-        .get_or_init(|| {
-            all()
-                .iter()
-                .map(|info| (info.name.to_str().unwrap_or_default(), *info))
-                .collect()
-        })
-        .get(name)
-        .copied()
-}
-
 /// Calls the operation `name` with arguments in declaration order; options
 /// left off the end take their declared defaults. Each argument is checked
 /// against its declared type, with integers accepted for expressions and
@@ -105,7 +90,7 @@ pub fn call(
     arguments: &[&Value],
     budget: verin::CallBudget,
 ) -> Result<Value, Error> {
-    let (Some(info), Some(signature)) = (by_name(name), verin::operation_signature(name)) else {
+    let Some((signature, ordinal)) = verin::operation_signature_with_ordinal(name) else {
         if ctx.operation(name).is_none()
             && let Some(preferred) = verin_hints::elementary_name(name)
             && ctx
@@ -123,6 +108,7 @@ pub fn call(
         let values: Vec<Value> = arguments.iter().map(|value| (*value).clone()).collect();
         return ctx.call_named(name, &values);
     };
+    let info = all()[ordinal];
     if arguments.len() > info.parameters.len() {
         return Err(invalid(
             "arguments",

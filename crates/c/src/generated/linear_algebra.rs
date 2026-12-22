@@ -94,11 +94,26 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
     OperationInfo {
+        name: c"norm",
+        parameters: &[
+            ParameterInfo { name: c"matrix", kind: c"expression", default: None },
+            ParameterInfo { name: c"p", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"determinant",
         parameters: &[
             ParameterInfo { name: c"matrix", kind: c"expression", default: None },
         ],
         result: c"expression",
+    },
+    OperationInfo {
+        name: c"is_invertible",
+        parameters: &[
+            ParameterInfo { name: c"matrix", kind: c"expression", default: None },
+        ],
+        result: c"truth",
     },
     OperationInfo {
         name: c"inverse",
@@ -1454,6 +1469,73 @@ pub unsafe extern "C" fn verin_trace(
     }
 }
 
+/// Options for `norm`. Start from `verin_norm_options_init`.
+#[repr(C)]
+pub struct verin_norm_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// Use 1 for the maximum column sum, 2 for the spectral norm, or infinity for the maximum row sum. Omit p for the Frobenius norm.
+    pub p: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_norm_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_norm_options_init(options: *mut verin_norm_options) {
+    let defaults = verin_norm_options {
+        size: size_of::<verin_norm_options>(),
+        p: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_norm_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_norm_options` of at least its `size` bytes.
+unsafe fn norm_options(ctx: &Ctx<'_>, options: *const verin_norm_options) -> Result<NormOptions, Error> {
+    let mut chosen = NormOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_norm_options, p)) { chosen.p = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_norm_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the Frobenius norm by default or the indicated induced norm. The spectral norm currently supports exact rational or diagonal matrices.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_norm(
+    ctx: *const Context,
+    matrix: u64,
+    options: *const verin_norm_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let matrix = Expr::from_bits(matrix);
+            let options = norm_options(ctx, options)?;
+            ctx.norm(matrix, options)
+        })
+    }
+}
+
 /// Options for `determinant`. Start from `verin_determinant_options_init`.
 #[repr(C)]
 pub struct verin_determinant_options {
@@ -1537,6 +1619,69 @@ pub unsafe extern "C" fn verin_determinant_lazy(
             let matrix = Expr::from_bits(matrix);
             let options = determinant_options(ctx, options)?;
             ctx.lazy().determinant(matrix, options)
+        })
+    }
+}
+
+/// Options for `is_invertible`. Start from `verin_is_invertible_options_init`.
+#[repr(C)]
+pub struct verin_is_invertible_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_is_invertible_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_is_invertible_options_init(options: *mut verin_is_invertible_options) {
+    let defaults = verin_is_invertible_options {
+        size: size_of::<verin_is_invertible_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_is_invertible_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_is_invertible_options` of at least its `size` bytes.
+unsafe fn is_invertible_options(ctx: &Ctx<'_>, options: *const verin_is_invertible_options) -> Result<IsInvertibleOptions, Error> {
+    let mut chosen = IsInvertibleOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_is_invertible_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns True if the matrix is always invertible on its domain, False if it is never invertible, and Unknown otherwise.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_is_invertible(
+    ctx: *const Context,
+    matrix: u64,
+    options: *const verin_is_invertible_options,
+    result: *mut i32,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::truth(ctx, result, |ctx| {
+            let matrix = Expr::from_bits(matrix);
+            let options = is_invertible_options(ctx, options)?;
+            ctx.is_invertible(matrix, options)
         })
     }
 }
@@ -2951,7 +3096,7 @@ unsafe fn is_diagonalizable_options(ctx: &Ctx<'_>, options: *const verin_is_diag
     Ok(chosen)
 }
 
-/// Decides whether an exact rational matrix has an eigenvector basis over the complex numbers.
+/// Decides whether a square matrix has an eigenvector basis over the complex numbers. Returns unknown if the available facts and exact algorithms do not decide it.
 ///
 /// # Safety
 ///

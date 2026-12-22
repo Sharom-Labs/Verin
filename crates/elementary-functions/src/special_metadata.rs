@@ -55,7 +55,28 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
             }
         }};
     }
+    use crate::orthogonal_polynomials::{self, Family};
+    macro_rules! polynomial {
+        ($kind:ident) => {
+            NotationMetadata {
+                construct: Some(|c| orthogonal_polynomials::construct(c, Family::$kind)),
+                facts: None,
+                properties: &[],
+            }
+        };
+    }
     match name {
+        "chebyshev_first_kind" => polynomial!(T),
+        "chebyshev_second_kind" => polynomial!(U),
+        "hermite_physicists" => polynomial!(H),
+        "hermite_probabilists" => polynomial!(He),
+        "legendre" => polynomial!(Legendre),
+        "associated_legendre" => polynomial!(Associated),
+        "laguerre" => polynomial!(Laguerre),
+        "gegenbauer" => polynomial!(Gegenbauer),
+        "jacobi_polynomial" => polynomial!(Jacobi),
+        "spherical_harmonic" => polynomial!(Harmonic),
+        "bernoulli_polynomial" => polynomial!(Bernoulli),
         "airy_ai" => entry!(airy_ai, None, TOTAL => PropertyValue::Flag(true)),
         "airy_bi" => entry!(airy_bi, None, TOTAL => PropertyValue::Flag(true)),
         "hankel_first_kind" => entry!(hankel_first_kind, None),
@@ -92,11 +113,20 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
             fresnel_sine,
             Some(|c| integrals::zero(c, "Verin.Rules.fresnelSineZero"))
         ),
-        "gamma_function" => unary!(gamma_function, None),
-        "log_gamma" => unary!(log_gamma, None),
+        "gamma_function" => NotationMetadata {
+            facts: Some(crate::gamma::infer),
+            ..unary!(gamma_function, Some(crate::gamma::construct))
+        },
+        "log_gamma" => unary!(log_gamma, Some(crate::gamma::log_construct)),
         "polygamma" => entry!(polygamma, None),
-        "gamma_lower" => entry!(gamma_lower, None),
-        "gamma_upper" => entry!(gamma_upper, None),
+        "gamma_lower" => entry!(
+            gamma_lower,
+            Some(|c| crate::gamma::incomplete_at_zero(c, false))
+        ),
+        "gamma_upper" => entry!(
+            gamma_upper,
+            Some(|c| crate::gamma::incomplete_at_zero(c, true))
+        ),
         "generalized_exponential_integral" => entry!(generalized_exponential_integral, None),
         "hyperbolic_cosine_integral" => unary!(hyperbolic_cosine_integral, None),
         "hyperbolic_sine_integral" => entire!(
@@ -119,6 +149,14 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
             elliptic_integral_third_kind,
             Some(crate::elliptic_notation::construct_third)
         ),
+        "jacobi_sn" => entry!(jacobi_sn, Some(crate::elliptic_notation::construct_jacobi)),
+        "jacobi_cn" => entry!(jacobi_cn, Some(crate::elliptic_notation::construct_jacobi)),
+        "jacobi_dn" => entry!(jacobi_dn, Some(crate::elliptic_notation::construct_jacobi)),
+        "jacobi_amplitude" => entry!(
+            jacobi_amplitude,
+            Some(crate::elliptic_notation::construct_jacobi)
+        ),
+        "lerch_transcendent" => entry!(lerch_transcendent, None),
         "polylog" => entry!(polylog, None),
         "zeta_function" => entry!(zeta_function, Some(crate::zeta_notation::construct)),
         "sine_integral" => entire!(

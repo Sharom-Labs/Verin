@@ -6,6 +6,7 @@ mod determinant;
 mod echelon;
 mod inverse;
 mod nilpotent;
+mod norm;
 mod power;
 mod reduction;
 mod solve;

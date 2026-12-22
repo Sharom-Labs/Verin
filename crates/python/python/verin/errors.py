@@ -27,6 +27,9 @@ class SingularMatrix(MathematicalError):
     pass
 
 
+SingularMatrixError = SingularMatrix
+
+
 class NotDiagonalizable(MathematicalError):
     pass
 

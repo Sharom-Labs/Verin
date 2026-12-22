@@ -101,12 +101,23 @@ impl ModularPolynomial {
         if gcd.is_zero() {
             return Ok((gcd.clone(), gcd.clone(), gcd));
         }
-        let (left, left_remainder) = fast::divide(self, &gcd, run)?;
-        let (right, right_remainder) = fast::divide(other, &gcd, run)?;
-        if !left_remainder.is_zero() || !right_remainder.is_zero() {
-            return Err(PolynomialError::NotDivisible);
-        }
+        let left = self.divide_exact_fast(&gcd, run)?;
+        let right = other.divide_exact_fast(&gcd, run)?;
         Ok((gcd, left, right))
+    }
+
+    pub(crate) fn divide_exact_fast(
+        &self,
+        divisor: &Self,
+        run: &Run,
+    ) -> Result<Self, PolynomialError> {
+        self.check_modulus(divisor)?;
+        let (quotient, remainder) = fast::divide(self, divisor, run)?;
+        if remainder.is_zero() {
+            Ok(quotient)
+        } else {
+            Err(PolynomialError::NotDivisible)
+        }
     }
 
     /// Fast GCD and an optional relation from a degree-preserving prime image.

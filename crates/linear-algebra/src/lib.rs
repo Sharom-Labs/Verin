@@ -54,8 +54,10 @@ pub const OPERATIONS: &[&str] = &[
     "matrix_add",
     "matrix_multiply",
     "trace",
+    "norm",
     "determinant",
     "inverse",
+    "is_invertible",
     "linear_solve",
     "row_reduce",
     "pivot_columns",
@@ -119,6 +121,18 @@ pub const OPERATIONS: &[&str] = &[
     "jordan.j",
 ];
 
+#[doc(hidden)]
+pub const STATIC_NOTATIONS: &[verin_kernel::StaticNotations] = &[
+    geometry::NOTATIONS,
+    geometry::FRAME_NOTATIONS,
+    geometry::ROTATION_NOTATIONS,
+    operations::inverse::NOTATIONS,
+    operations::norm::NOTATIONS,
+    operations::spectral::NOTATIONS,
+    operations::parameter_cases::NOTATIONS,
+    operations::decomposition::NOTATIONS,
+];
+
 /// Registers the `matrix` function and this area's operations.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     use operations::*;
@@ -131,10 +145,9 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         };
     }
     matrix::register(builder)?;
-    geometry::register(builder)?;
-    spectral::register(builder)?;
-    parameter_cases::register(builder)?;
-    decomposition::register(builder)?;
+    for &table in STATIC_NOTATIONS {
+        builder.static_notations(table)?;
+    }
     builder.operation_with_pending_facts(
         "exp",
         strict!("exp", deferred::exp),

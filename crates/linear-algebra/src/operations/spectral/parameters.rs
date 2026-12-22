@@ -2,7 +2,9 @@
 //! characteristic polynomial. Equality of eigenvalues and rank of
 //! `A - λI` are tested independently: either can change on specialization.
 
-use verin_kernel::{BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, Value};
+use verin_kernel::{
+    BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, FactBits, StandardDomain, Truth, Value,
+};
 
 use super::{eigenspace, sequence, singular, source};
 use crate::matrix::{Dense, read_dense, with_guards};
@@ -23,6 +25,61 @@ struct Group {
 struct Partition {
     groups: Vec<Group>,
     guards: Vec<Expr>,
+}
+
+/// Structural proofs that do not require deciding every parameter case.
+pub(super) fn diagonalizable(ctx: &Ctx<'_>, a: &Dense) -> Result<Truth, Error> {
+    let mut real_symmetric = true;
+    for &entry in &a.entries {
+        ctx.check()?;
+        let facts = ctx.facts(entry)?;
+        if !facts.is_finite_scalar() {
+            return Ok(Truth::Unknown);
+        }
+        real_symmetric &= facts.domain.standard.contains(StandardDomain::REALS);
+    }
+    let (mut upper, mut lower, mut off_diagonal_nonzero) = (true, true, false);
+    for i in 1..a.rows {
+        ctx.check()?;
+        for j in 0..i {
+            let (b, c) = (a.entry(i, j), a.entry(j, i));
+            let b_facts = ctx.facts(b)?.bits;
+            let c_facts = ctx.facts(c)?.bits;
+            upper &= b_facts.contains(FactBits::ZERO);
+            lower &= c_facts.contains(FactBits::ZERO);
+            off_diagonal_nonzero |= (b_facts.0 | c_facts.0) & FactBits::NONZERO != 0;
+            real_symmetric &= b == c;
+        }
+    }
+    if upper && lower || real_symmetric {
+        return Ok(Truth::True);
+    }
+    if !upper && !lower {
+        return Ok(Truth::Unknown);
+    }
+    // A triangular matrix with distinct diagonal entries has n distinct
+    // eigenvalues. With just one eigenvalue it is diagonalizable only if
+    // it is already a scalar matrix.
+    let (mut all_distinct, mut all_equal) = (true, true);
+    for i in 1..a.rows {
+        ctx.check()?;
+        for j in 0..i {
+            let delta = subtract(ctx, a.entry(i, i), a.entry(j, j))?;
+            let facts = ctx.facts(delta)?.bits;
+            all_distinct &= facts.contains(FactBits::NONZERO);
+            all_equal &= facts.contains(FactBits::ZERO);
+            if !all_distinct && !all_equal {
+                return Ok(Truth::Unknown);
+            }
+        }
+    }
+    Ok(if all_distinct {
+        Truth::True
+    } else if all_equal && off_diagonal_nonzero {
+        Truth::False
+    } else {
+        Truth::Unknown
+    })
 }
 
 pub(super) fn roots(ctx: &Ctx<'_>, dense: &Dense) -> Result<Vec<Expr>, Error> {

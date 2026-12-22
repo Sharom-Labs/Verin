@@ -14,7 +14,7 @@ pub(super) fn identity(ctx: &Ctx<'_>, parts: &[Expr], output: Expr) -> Result<bo
     let mut gamma = None;
     for &part in parts {
         if let NodeView::Call { function, .. } = ctx.view(part)?
-            && super::has_name(ctx, function, "gamma")
+            && is_gamma(ctx, function)
         {
             gamma = Some(function);
             break;
@@ -40,7 +40,7 @@ pub(super) fn identity(ctx: &Ctx<'_>, parts: &[Expr], output: Expr) -> Result<bo
                 if base == *n && arg(ctx, output, gamma)? == Some(*n) {
                     return Ok(true);
                 }
-                if arg(ctx, base, gamma)? == Some(*n) {
+                if gamma_argument(ctx, base)? == Some(*n) {
                     let condition =
                         ctx.construct_builtin(B::NotEqual, &[*n, ctx.integer(Integer::ZERO)?])?;
                     return Ok(
@@ -130,6 +130,20 @@ pub(super) fn identity(ctx: &Ctx<'_>, parts: &[Expr], output: Expr) -> Result<bo
         }
     }
     Ok(false)
+}
+
+fn is_gamma(ctx: &Ctx<'_>, head: FunctionId) -> bool {
+    super::has_name(ctx, head, "gamma") || super::has_name(ctx, head, "gamma_function")
+}
+
+fn gamma_argument(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Expr>, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments: &[z],
+        } if is_gamma(ctx, function) => Some(z),
+        _ => None,
+    })
 }
 
 fn positive_real(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {

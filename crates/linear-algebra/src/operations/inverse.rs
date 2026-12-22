@@ -6,15 +6,75 @@
 //! Inversion also preserves input-entry domains and the conditions found
 //! when cancelling each entry. Nonsingularity does not exclude input poles.
 
-use verin_kernel::{Ctx, Error, ErrorKind, Expr, Value};
+use verin_kernel::{
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, StaticNotation, StaticNotations, Truth,
+    Value,
+};
 
 use super::{from_rational, matrix_argument, not_square, rational_matrix};
 use crate::exact;
-use crate::matrix::{Dense, build, with_guards};
+use crate::matrix::{Dense, build, split_guards, with_guards};
 use crate::symbolic::berkowitz::{
     cayley_hamilton_cofactor, characteristic_coefficients, determinant_from,
 };
-use crate::symbolic::{cancel, divide, is_zero, negate, nonzero_condition};
+use crate::symbolic::reduction_cases::{boolean, conjunction, under};
+use crate::symbolic::{cancel, divide, integer, is_zero, negate, nonzero_condition};
+
+const IS_INVERTIBLE: &str = "is_invertible";
+
+static ROWS: [StaticNotation; 1] = [StaticNotation::operation(IS_INVERTIBLE, is_invertible, 0)];
+pub(crate) const NOTATIONS: StaticNotations = StaticNotations::new(&ROWS);
+
+fn is_invertible(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let (dense, guards) = matrix_argument(ctx, IS_INVERTIBLE, arguments, 0)?;
+    if !dense.is_square() {
+        return Ok(Value::Truth(Truth::False));
+    }
+    for &entry in &dense.entries {
+        if !ctx.facts(entry)?.is_finite_scalar() {
+            return Ok(Value::Truth(Truth::Unknown));
+        }
+    }
+    let determinant = super::determinant::determinant_of(ctx, &dense)?;
+    let (determinant, required) = split_guards(ctx, determinant)?;
+    if required.iter().any(|condition| !guards.contains(condition)) {
+        return Ok(Value::Truth(Truth::Unknown));
+    }
+    let bits = ctx.facts(determinant)?.bits;
+    if bits.contains(FactBits::ZERO) {
+        return Ok(Value::Truth(Truth::False));
+    }
+    if bits.contains(FactBits::NONZERO) {
+        return Ok(Value::Truth(Truth::True));
+    }
+    let zero = integer(ctx, 0)?;
+    let relation = ctx.construct_builtin(BuiltinFunction::NotEqual, &[determinant, zero])?;
+    let decided = if let Some(proved) = boolean(ctx, relation)? {
+        Some(proved)
+    } else if guards.contains(&relation) {
+        Some(true)
+    } else if guards.is_empty() {
+        None
+    } else {
+        let equality = ctx.construct_builtin(BuiltinFunction::Equal, &[determinant, zero])?;
+        if guards.contains(&equality) {
+            Some(false)
+        } else if ctx.operation("assume").is_some() {
+            let premise = conjunction(ctx, &guards)?;
+            match under(ctx, relation, premise)? {
+                Some(relation) => boolean(ctx, relation)?,
+                None => None,
+            }
+        } else {
+            None
+        }
+    };
+    Ok(Value::Truth(match decided {
+        Some(true) => Truth::True,
+        Some(false) => Truth::False,
+        None => Truth::Unknown,
+    }))
+}
 
 pub(crate) fn singular() -> Error {
     Error::new(

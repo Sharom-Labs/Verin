@@ -38,12 +38,24 @@ def test_incomplete_gamma_encloses_complex_values(fun, re, im):
     assert exact(im).element_of(rect.imaginary).always()
 
 
+# mpmath 1.4.1 gammainc, using 100 digits. A path with real part
+# 5000 is beyond the direct subdivision and defining-series bounds.
+@pytest.mark.parametrize("function, re, im", [
+    (special.gamma_upper, "8.69445356121647075237308069696848969113822300760417220894935e-2172",
+     "2.69613354826518722469212459813110483041491768282222466179610e-2171"),
+    (special.gamma_lower, "0.782544085849679969901835597484888172612757511945469723923658",
+     "-0.069069236590421799298539866210363292967794619087404672905861"),
+])
+def test_incomplete_gamma_encloses_a_far_complex_tail(function, re, im):
+    rect = function(5000 + 3*I, s=exact("1.25") + I/2).numeric(bits=24).enclosure
+    assert exact(re).element_of(rect.real).always()
+    assert exact(im).element_of(rect.imaginary).always()
+
+
 @pytest.mark.parametrize("fun, sign", [(special.gamma_lower, ""), (special.gamma_upper, "-")])
 def test_positive_integer_shape_has_no_cut(fun, sign):
     x = Symbol("x")
     assert fun(x, s=2).derivative(x) == Expression.parse(f"{sign}x*exp(-x)")
-    with pytest.raises(ValueError, match="fixed shape or order"):
-        fun(x, s=x).derivative(x)
 
 
 def test_lower_incomplete_gamma_shape_pole_is_not_finite():
@@ -51,12 +63,80 @@ def test_lower_incomplete_gamma_shape_pole_is_not_finite():
         special.gamma_lower(1, s=0).numeric(bits=40)
 
 
-def test_incomplete_gamma_at_zero_uses_the_convergent_endpoint():
+@pytest.mark.parametrize("shape, expected", [
+    ("1/2", "sqrt(pi)"),
+    ("5", "24"),
+    ("1 + I", "gamma_function(1 + I)"),
+])
+def test_incomplete_gamma_at_zero_uses_the_convergent_endpoint(shape, expected):
+    assert special.gamma_lower(0, s=Expression.parse(shape)) == Expression.parse("0")
+    assert special.gamma_upper(0, s=Expression.parse(shape)) == Expression.parse(expected)
+
+
+def test_incomplete_gamma_numeric_endpoint_encloses_the_integral():
     half = exact("0.5")
     lower = special.gamma_lower(0, s=half).numeric(bits=40).enclosure
     upper = special.gamma_upper(0, s=half).numeric(bits=40).enclosure
     assert exact("0").element_of(lower).always()
     assert exact("1.772453850905516027298167483341145182797549456122387128214").element_of(upper).always()
+
+
+@pytest.mark.parametrize("function, constant, cubic", [
+    (special.gamma_lower, 0, "1/3"),
+    (special.gamma_upper, 2, "-1/3"),
+])
+def test_incomplete_gamma_integer_shapes_have_an_entire_series(function, constant, cubic):
+    x = Symbol("incomplete_gamma_series_x")
+    germ = function(x, s=3).series_expansion(x, up_to=3)
+    assert germ.without_big_o() == constant + Expression.parse(cubic) * x**3
+
+
+@pytest.mark.parametrize("function, expected", [
+    (special.gamma_lower, "2*sqrt(incomplete_gamma_branch_x)-2/3*incomplete_gamma_branch_x^(3/2)"),
+    (special.gamma_upper, "sqrt(pi)-2*sqrt(incomplete_gamma_branch_x)+2/3*incomplete_gamma_branch_x^(3/2)"),
+])
+def test_incomplete_gamma_half_shape_has_a_right_puiseux_series(function, expected):
+    x = Symbol("incomplete_gamma_branch_x")
+    germ = function(x, s=exact("0.5")).series_expansion(x, up_to=2, side="right")
+    assert germ.without_big_o() == Expression.parse(expected)
+
+
+@pytest.mark.parametrize("function, shape, expected", [
+    (special.gamma_upper, "0", "0"),
+    (special.gamma_lower, "1/2", "sqrt(pi)"),
+])
+def test_incomplete_gamma_limits_on_the_positive_ray(function, shape, expected):
+    from verin import infinity
+
+    x = Symbol("incomplete_gamma_tail_x")
+    assert function(x, s=Expression.parse(shape)).limit(x, to=infinity) == Expression.parse(expected)
+
+
+# mpmath 1.4.1 at 90 digits, integrating t*exp(-t)*log(t) independently
+# on (0, 1/4) and (1/4, infinity); cross-checked with shape differentiation.
+@pytest.mark.parametrize("function, reference", [
+    (special.gamma_lower, "-0.0507401649071212521038410430337862093800928233783165683278564390640041157698"),
+    (special.gamma_upper, "0.473524500005588391497328952951383778337933487438392969522089204179136388992"),
+])
+def test_incomplete_gamma_differentiates_the_shape_at_fixed_argument(function, reference):
+    a = Symbol("incomplete_gamma_partial_shape")
+    df = function(exact("0.25"), s=a).derivative(a)
+    assert exact(reference).element_of(df.substitute({a: 2}).numeric(bits=24).enclosure).always()
+    cut = function(-1, s=a).derivative(a)
+    with pytest.raises(Undefined):
+        cut.substitute({a: 2}).numeric(bits=24)
+
+
+# Independently integrate the shape partial at x=a=2 and add/subtract
+# the moving-boundary term 2*exp(-2), mpmath 1.4.1 at 90 working digits.
+@pytest.mark.parametrize("function, reference", [
+    (special.gamma_lower, "0.22779729760979956016366221945063985550640860719979908341637851124845"),
+    (special.gamma_upper, "0.19498703748866757922982569046695771345143205686027731777785425386668"),
+])
+def test_incomplete_gamma_chain_rule_when_argument_and_shape_vary(function, reference):
+    x = Symbol("incomplete_gamma_total_derivative_x")
+    df = function(x, s=x).derivative(x).substitute({x: 2})
+    assert exact(reference).element_of(df.numeric(bits=20).enclosure).always()
 
 
 def test_substituting_shape_resolves_the_argument_cut():

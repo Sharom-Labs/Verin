@@ -5,33 +5,31 @@
 //! domain of the field and of the partial derivatives used to obtain it.
 
 use verin_kernel::{
-    BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, Integer, NodeView, RegistrationError,
-    RegistryBuilder, StaticNotation as N, StaticNotations, Value,
+    BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, Integer, NodeView, StaticNotation as N,
+    StaticNotations, Value,
 };
 
 use crate::derivative::{Definedness, derivative, guard, strip};
 
-pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    static ROWS: [N; 4] = [
-        N::operation("curl", |ctx, args| evaluate(ctx, args, Operator::Curl), 0),
-        N::operation(
-            "divergence",
-            |ctx, args| evaluate(ctx, args, Operator::Divergence),
-            0,
-        ),
-        N::operation(
-            "gradient",
-            |ctx, args| evaluate(ctx, args, Operator::Gradient),
-            0,
-        ),
-        N::operation(
-            "laplacian",
-            |ctx, args| evaluate(ctx, args, Operator::Laplacian),
-            0,
-        ),
-    ];
-    builder.static_notations(StaticNotations::new(&ROWS))
-}
+static ROWS: [N; 4] = [
+    N::operation("curl", |ctx, args| evaluate(ctx, args, Operator::Curl), 0),
+    N::operation(
+        "divergence",
+        |ctx, args| evaluate(ctx, args, Operator::Divergence),
+        0,
+    ),
+    N::operation(
+        "gradient",
+        |ctx, args| evaluate(ctx, args, Operator::Gradient),
+        0,
+    ),
+    N::operation(
+        "laplacian",
+        |ctx, args| evaluate(ctx, args, Operator::Laplacian),
+        0,
+    ),
+];
+pub(crate) const NOTATIONS: StaticNotations = StaticNotations::new(&ROWS);
 
 #[derive(Clone, Copy)]
 enum Operator {

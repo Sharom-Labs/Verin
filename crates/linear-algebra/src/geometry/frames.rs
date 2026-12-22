@@ -6,35 +6,33 @@ use super::*;
 const FRAME: &str = "frame_child";
 const RIGID: &str = "rigid_transform";
 
-pub(super) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    static ROWS: [N; 16] = [
-        N::operation("frame", frame, 0),
-        N::operation("frame.ancestors", ancestors, 0),
-        N::operation("frame.axis", axis, 0),
-        N::operation("frame.origin", origin, 0),
-        N::operation("frame.parent", parent, 0),
-        N::operation("frame.pose_in", pose_in, 0),
-        N::operation("frame.x_axis", |ctx, args| axis_at(ctx, args, 0), 0),
-        N::operation("frame.y_axis", |ctx, args| axis_at(ctx, args, 1), 0),
-        N::operation("frame.z_axis", |ctx, args| axis_at(ctx, args, 2), 0),
-        N::head(FRAME, 3).with_metadata(frame_metadata),
-        N::new(RIGID, 2, rigid, rigid_metadata),
-        N::operation("rigid_transform.identity", identity_operation, 0),
-        N::operation("rigid_transform.inverse", inverse_operation, 0),
-        N::operation(
-            "rigid_transform.rotation",
-            |ctx, args| rigid_member(ctx, args, 0),
-            0,
-        ),
-        N::operation(
-            "rigid_transform.translation",
-            |ctx, args| rigid_member(ctx, args, 1),
-            0,
-        ),
-        N::operation("rigid_transform_apply", apply_operation, 0),
-    ];
-    builder.static_notations(StaticNotations::new(&ROWS))
-}
+static ROWS: [N; 16] = [
+    N::operation("frame", frame, 0),
+    N::operation("frame.ancestors", ancestors, 0),
+    N::operation("frame.axis", axis, 0),
+    N::operation("frame.origin", origin, 0),
+    N::operation("frame.parent", parent, 0),
+    N::operation("frame.pose_in", pose_in, 0),
+    N::operation("frame.x_axis", |ctx, args| axis_at(ctx, args, 0), 0),
+    N::operation("frame.y_axis", |ctx, args| axis_at(ctx, args, 1), 0),
+    N::operation("frame.z_axis", |ctx, args| axis_at(ctx, args, 2), 0),
+    N::head(FRAME, 3).with_metadata(frame_metadata),
+    N::new(RIGID, 2, rigid, rigid_metadata),
+    N::operation("rigid_transform.identity", identity_operation, 0),
+    N::operation("rigid_transform.inverse", inverse_operation, 0),
+    N::operation(
+        "rigid_transform.rotation",
+        |ctx, args| rigid_member(ctx, args, 0),
+        0,
+    ),
+    N::operation(
+        "rigid_transform.translation",
+        |ctx, args| rigid_member(ctx, args, 1),
+        0,
+    ),
+    N::operation("rigid_transform_apply", apply_operation, 0),
+];
+pub(crate) const NOTATIONS: StaticNotations = StaticNotations::new(&ROWS);
 
 fn frame_metadata(_: &str) -> NotationMetadata {
     NotationMetadata {

@@ -20,9 +20,13 @@ CHECK_C_SYMBOL(verin_matrix_multiply);
 CHECK_C_SYMBOL(verin_matrix_multiply_options_init);
 CHECK_C_SYMBOL(verin_trace);
 CHECK_C_SYMBOL(verin_trace_options_init);
+CHECK_C_SYMBOL(verin_norm);
+CHECK_C_SYMBOL(verin_norm_options_init);
 CHECK_C_SYMBOL(verin_determinant);
 CHECK_C_SYMBOL(verin_determinant_options_init);
 CHECK_C_SYMBOL(verin_determinant_lazy);
+CHECK_C_SYMBOL(verin_is_invertible);
+CHECK_C_SYMBOL(verin_is_invertible_options_init);
 CHECK_C_SYMBOL(verin_inverse);
 CHECK_C_SYMBOL(verin_inverse_options_init);
 CHECK_C_SYMBOL(verin_inverse_lazy);
@@ -256,6 +260,10 @@ CHECK_C_SYMBOL(verin_frame_z_axis_options_init);
 }
 {
     verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_norm(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_norm");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_determinant(ctx, parse(ctx, "matrix((1,2),(3,4))"), NULL, &result), "verin_determinant");
     check_operation_status(ctx, verin_evaluate(ctx, result, &result), "observe deferred result");
     verin_value* g0 = verin_value_new_expression(parse(ctx, "matrix((1,2),(3,4))"));
@@ -263,6 +271,10 @@ CHECK_C_SYMBOL(verin_frame_z_axis_options_init);
     const verin_value* args[] = { g0 };
     check_c_result(ctx, "determinant", args, 1, result, "-2");
     verin_value_free(g0);
+}
+{
+    verin_truth result = VERIN_UNKNOWN;
+    check_operation_status(ctx, verin_is_invertible(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_is_invertible");
 }
 {
     verin_expression result = VERIN_NO_EXPRESSION;

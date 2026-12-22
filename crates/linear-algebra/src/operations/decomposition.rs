@@ -3,8 +3,8 @@
 pub(super) mod symbolic;
 
 use verin_kernel::{
-    Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational, RegistrationError, RegistryBuilder,
-    StaticNotation, StaticNotations, Value,
+    Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational, StaticNotation, StaticNotations,
+    Value,
 };
 
 use super::{
@@ -40,30 +40,28 @@ const SVD: &str = "svd_decomposition";
 const POLAR: &str = "polar_decomposition";
 const LEFT_POLAR: &str = "left_polar_decomposition";
 
-pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    static ROWS: [StaticNotation; 19] = [
-        StaticNotation::head(CHOLESKY, 1),
-        StaticNotation::operation("decomposition", decompose, 0),
-        StaticNotation::operation("decomposition.factor", factor, 1),
-        StaticNotation::operation("decomposition.solve", solve, 1),
-        StaticNotation::head(HERMITE, 2),
-        StaticNotation::head(HESSENBERG, 2),
-        StaticNotation::head(LDL, 2),
-        StaticNotation::head(LEFT_POLAR, 2),
-        StaticNotation::head(LU, 3),
-        StaticNotation::head(PCHOLESKY, 2),
-        StaticNotation::head(PLDL, 3),
-        StaticNotation::head(PLUQ, 4),
-        StaticNotation::head(POLAR, 2),
-        StaticNotation::head(QR, 2),
-        StaticNotation::head(QRP, 3),
-        StaticNotation::head(RANK, 2),
-        StaticNotation::head(SCHUR, 2),
-        StaticNotation::head(SMITH, 3),
-        StaticNotation::head(SVD, 3),
-    ];
-    builder.static_notations(StaticNotations::new(&ROWS))
-}
+static ROWS: [StaticNotation; 19] = [
+    StaticNotation::head(CHOLESKY, 1),
+    StaticNotation::operation("decomposition", decompose, 0),
+    StaticNotation::operation("decomposition.factor", factor, 1),
+    StaticNotation::operation("decomposition.solve", solve, 1),
+    StaticNotation::head(HERMITE, 2),
+    StaticNotation::head(HESSENBERG, 2),
+    StaticNotation::head(LDL, 2),
+    StaticNotation::head(LEFT_POLAR, 2),
+    StaticNotation::head(LU, 3),
+    StaticNotation::head(PCHOLESKY, 2),
+    StaticNotation::head(PLDL, 3),
+    StaticNotation::head(PLUQ, 4),
+    StaticNotation::head(POLAR, 2),
+    StaticNotation::head(QR, 2),
+    StaticNotation::head(QRP, 3),
+    StaticNotation::head(RANK, 2),
+    StaticNotation::head(SCHUR, 2),
+    StaticNotation::head(SMITH, 3),
+    StaticNotation::head(SVD, 3),
+];
+pub(crate) const NOTATIONS: StaticNotations = StaticNotations::new(&ROWS);
 
 fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let [matrix, Value::Text(kind), over, pivoting, full, side] = args else {
@@ -432,7 +430,7 @@ fn factor(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
 }
 
 fn solve(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
-    let (head, factors, guards) = parts(ctx, args)?;
+    let (head, factors, mut guards) = parts(ctx, args)?;
     let Some(Value::Expr(b)) = args.get(1) else {
         return Err(invalid("right_side", "expected a right-side matrix"));
     };
@@ -466,9 +464,37 @@ fn solve(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         (HERMITE, &[u, h]) => solve(h, multiply(u, *b)?)?,
         (HESSENBERG, &[q, h]) => multiply(q, solve(h, multiply(adjoint(ctx, q)?, *b)?)?)?,
         (SCHUR, &[q, t]) => multiply(q, solve(t, multiply(adjoint(ctx, q)?, *b)?)?)?,
-        (SVD, &[u, s, v]) => solve(multiply(multiply(u, s)?, transpose(v)?)?, *b)?,
-        (POLAR, &[u, p]) => solve(multiply(u, p)?, *b)?,
-        (LEFT_POLAR, &[u, p]) => solve(multiply(p, u)?, *b)?,
+        (SVD, &[u, s, v]) => {
+            // Solving with U checks that b is in its range even for reduced
+            // tall SVD. With thin V, keep the free directions in ker(Vᴴ).
+            let (u_rows, u_width) = crate::matrix::explicit_rows(ctx, "decomposition.solve", u)?;
+            let y = if u_rows.len() == u_width {
+                multiply(adjoint(ctx, u)?, *b)?
+            } else {
+                solve(u, *b)?
+            };
+            let (v_rows, v_width) = crate::matrix::explicit_rows(ctx, "decomposition.solve", v)?;
+            if v_rows.len() == v_width {
+                multiply(v, solve(s, y)?)?
+            } else {
+                solve(multiply(s, adjoint(ctx, v)?)?, y)?
+            }
+        }
+        (POLAR, &[u, p]) => {
+            // On range(P), U is an isometry with inverse Uᴴ. Checking
+            // U z = b first excludes inconsistent right sides instead of
+            // silently returning a least-squares answer.
+            let (_, conditions) = split_guards(ctx, solve(u, *b)?)?;
+            guards.extend(conditions);
+            solve(p, multiply(adjoint(ctx, u)?, *b)?)?
+        }
+        (LEFT_POLAR, &[u, p]) => {
+            // Project any solution of P y = b onto range(U) = range(P).
+            // This removes only ker(P); the final solve preserves ker(U).
+            let y = solve(p, *b)?;
+            let projected = multiply(u, multiply(adjoint(ctx, u)?, y)?)?;
+            solve(u, projected)?
+        }
         _ => return Err(invalid("decomposition", "expected a matrix decomposition")),
     };
     Ok(Value::Expr(with_guards(ctx, x, &guards)?))

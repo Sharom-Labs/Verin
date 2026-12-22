@@ -26,6 +26,16 @@ const AREAS: &[Registration] = &[
     verin_checking::register,
 ];
 
+// This fixed subset does not register the sets API operations.
+const STATIC_AREAS: &[&[StaticNotations]] = &[
+    verin_elementary_functions::STATIC_NOTATIONS,
+    verin_sets::STATIC_HEAD_NOTATIONS,
+    verin_linear_algebra::STATIC_NOTATIONS,
+];
+const STATIC_ROWS: usize = static_row_count(STATIC_AREAS);
+static STATIC_INDEX: StaticCatalogueIndex<STATIC_ROWS, { (4 * STATIC_ROWS).next_power_of_two() }> =
+    StaticCatalogueIndex::new(STATIC_AREAS);
+
 /// Cached: generated operation handles remember the registry they last
 /// resolved against, so the tests share one.
 pub fn registry() -> Arc<Registry> {
@@ -36,24 +46,11 @@ pub fn registry() -> Arc<Registry> {
             for register in AREAS {
                 register(&mut builder).unwrap();
             }
-            let operations: Vec<&str> = [
-                verin_elementary_functions::OPERATIONS,
-                verin_conditions::OPERATIONS,
-                verin_algebra::OPERATIONS,
-                verin_linear_algebra::OPERATIONS,
-                verin_algebraic_numbers::OPERATIONS,
-                verin_rewriting::OPERATION_NAMES,
-                verin_simplification::OPERATIONS,
-                verin_printing::OPERATIONS,
-                verin_parsing::OPERATIONS,
-            ]
-            .concat();
+            // The full engine's registry test validates these same area tables.
             for operation in verin_api::cacheable_operations() {
-                if operations.contains(&operation) {
-                    builder.cacheable(operation);
-                }
+                builder.cacheable_if_registered(operation);
             }
-            Arc::new(builder.finish(&operations).unwrap())
+            Arc::new(builder.finish_prevalidated(&STATIC_INDEX).unwrap())
         })
         .clone()
 }

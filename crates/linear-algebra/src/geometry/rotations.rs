@@ -13,33 +13,31 @@ const PLANAR: &str = "rotation_planar";
 const PRODUCT: &str = "rotation_product";
 const QUATERNION: &str = "rotation_quaternion";
 
-pub(super) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    static ROWS: [N; 18] = [
-        N::operation("rotation.axis_angle", axis_angle, 0),
-        N::operation("rotation.euler", euler, 0),
-        N::operation("rotation.from_to", from_to, 0),
-        N::operation(
-            "rotation.identity",
-            |ctx, args| unary(ctx, args, IDENTITY),
-            0,
-        ),
-        N::operation("rotation.inverse", |ctx, args| unary(ctx, args, INVERSE), 0),
-        N::operation("rotation.linear", to_matrix, 0),
-        N::operation("rotation.matrix", |ctx, args| unary(ctx, args, MATRIX), 0),
-        N::operation("rotation.planar", |ctx, args| unary(ctx, args, PLANAR), 0),
-        N::operation("rotation.quaternion", quaternion, 0),
-        N::operation("rotation.to_matrix", to_matrix, 0),
-        N::operation("rotation_apply", apply_operation, 0),
-        N::head(AXIS_ANGLE, 2).with_metadata(metadata),
-        N::head(IDENTITY, 1).with_metadata(metadata),
-        N::head(INVERSE, 1).with_metadata(metadata),
-        N::head(MATRIX, 1).with_metadata(metadata),
-        N::head(PLANAR, 1).with_metadata(metadata),
-        N::head(PRODUCT, 2).with_metadata(metadata),
-        N::head(QUATERNION, 4).with_metadata(metadata),
-    ];
-    builder.static_notations(StaticNotations::new(&ROWS))
-}
+static ROWS: [N; 18] = [
+    N::operation("rotation.axis_angle", axis_angle, 0),
+    N::operation("rotation.euler", euler, 0),
+    N::operation("rotation.from_to", from_to, 0),
+    N::operation(
+        "rotation.identity",
+        |ctx, args| unary(ctx, args, IDENTITY),
+        0,
+    ),
+    N::operation("rotation.inverse", |ctx, args| unary(ctx, args, INVERSE), 0),
+    N::operation("rotation.linear", to_matrix, 0),
+    N::operation("rotation.matrix", |ctx, args| unary(ctx, args, MATRIX), 0),
+    N::operation("rotation.planar", |ctx, args| unary(ctx, args, PLANAR), 0),
+    N::operation("rotation.quaternion", quaternion, 0),
+    N::operation("rotation.to_matrix", to_matrix, 0),
+    N::operation("rotation_apply", apply_operation, 0),
+    N::head(AXIS_ANGLE, 2).with_metadata(metadata),
+    N::head(IDENTITY, 1).with_metadata(metadata),
+    N::head(INVERSE, 1).with_metadata(metadata),
+    N::head(MATRIX, 1).with_metadata(metadata),
+    N::head(PLANAR, 1).with_metadata(metadata),
+    N::head(PRODUCT, 2).with_metadata(metadata),
+    N::head(QUATERNION, 4).with_metadata(metadata),
+];
+pub(crate) const NOTATIONS: StaticNotations = StaticNotations::new(&ROWS);
 
 fn metadata(_: &str) -> NotationMetadata {
     NotationMetadata {

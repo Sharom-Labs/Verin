@@ -105,9 +105,12 @@ pub fn matrix_binary(
 pub fn registry() -> Arc<Registry> {
     static REGISTRY: OnceLock<Arc<Registry>> = OnceLock::new();
     REGISTRY
-        .get_or_init(|| match build_registry() {
-            Ok(registry) => Arc::new(registry),
-            Err(error) => panic!("the Verin registry failed to build: {error:?}"),
+        .get_or_init(|| {
+            match registry_builder().and_then(|builder| builder.finish_prevalidated(&STATIC_INDEX))
+            {
+                Ok(registry) => Arc::new(registry),
+                Err(error) => panic!("the Verin registry failed to build: {error:?}"),
+            }
         })
         .clone()
 }
@@ -115,6 +118,18 @@ pub fn registry() -> Arc<Registry> {
 /// Builds a fresh registry (not cached). [`registry`] is the cached one;
 /// this exists for tests of the registration itself.
 pub fn build_registry() -> Result<Registry, RegistrationError> {
+    let builder = registry_builder()?;
+    builder.validate_static_index(&STATIC_INDEX)?;
+    let mut operations = verin_api::declared_operations();
+    operations.extend([
+        verin_api::BUDGETED_PENDING_OPERATION,
+        verin_integration::ENDPOINT_DERIVATIVE,
+        verin_integration::INTEGRAL_ATTEMPTS,
+    ]);
+    builder.finish(&operations)
+}
+
+fn registry_builder() -> Result<RegistryBuilder, RegistrationError> {
     let mut builder = RegistryBuilder::new();
     for register in REGISTRATIONS {
         register(&mut builder)?;
@@ -122,15 +137,20 @@ pub fn build_registry() -> Result<Registry, RegistrationError> {
     for operation in verin_api::cacheable_operations() {
         builder.cacheable(operation);
     }
-    let mut operations = verin_api::declared_operations();
-    operations.extend([
-        verin_api::BUDGETED_PENDING_OPERATION,
-        verin_integration::ENDPOINT_DERIVATIVE,
-        verin_integration::INTEGRAL_ATTEMPTS,
-    ]);
-    static NOTATIONS: StaticCatalogueStorage = StaticCatalogueStorage::new();
-    builder.finish_with_static_catalogues(&operations, Some(&NOTATIONS))
+    Ok(builder)
 }
+
+// The order matches registration below, so both builders assign the same IDs.
+const STATIC_AREAS: &[&[StaticNotations]] = &[
+    verin_elementary_functions::STATIC_NOTATIONS,
+    verin_sets::STATIC_NOTATIONS,
+    verin_linear_algebra::STATIC_NOTATIONS,
+    verin_calculus::STATIC_NOTATIONS,
+];
+const STATIC_ROWS: usize = static_row_count(STATIC_AREAS);
+const STATIC_SLOTS: usize = (4 * STATIC_ROWS).next_power_of_two();
+static STATIC_INDEX: StaticCatalogueIndex<STATIC_ROWS, STATIC_SLOTS> =
+    StaticCatalogueIndex::new(STATIC_AREAS);
 
 type Registration = fn(&mut RegistryBuilder) -> Result<(), RegistrationError>;
 

@@ -13,6 +13,13 @@ pub mod derivative_of;
 mod domain;
 pub mod finite;
 mod geometry;
+
+#[doc(hidden)]
+pub const STATIC_HEAD_NOTATIONS: &[verin_kernel::StaticNotations] = &[geometry::HEAD_NOTATIONS];
+
+#[doc(hidden)]
+pub const STATIC_NOTATIONS: &[verin_kernel::StaticNotations] =
+    &[geometry::HEAD_NOTATIONS, geometry::OPERATION_NOTATIONS];
 pub use domain::MEMBER_FACTS_FROM;
 mod functions;
 mod interval;
@@ -30,7 +37,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     functions::register(builder)?;
     derivative_of::register(builder)?;
     finite::register(builder)?;
-    geometry::register(builder)?;
+    builder.static_notations(geometry::HEAD_NOTATIONS)?;
     builder.domain_facts(domain::facts)?;
     builder.application_facts(functions::application_facts)
 }
@@ -38,6 +45,6 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
 /// Registers the operations declared for this area in the public API.
 pub fn register_operations(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     operator_api::register(builder)?;
-    geometry::register_operations(builder)?;
+    builder.static_notations(geometry::OPERATION_NOTATIONS)?;
     algebra::register(builder)
 }

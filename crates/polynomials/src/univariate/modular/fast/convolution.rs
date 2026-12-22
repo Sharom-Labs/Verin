@@ -210,12 +210,16 @@ fn center(x: i32) -> i32 {
 }
 
 #[inline]
-fn native_mul(x: i32, y: i32) -> i32 {
-    let xy = x * y;
-    // 2^16 = -1 in this field. For balanced inputs the folded
+fn fold_native(value: i32) -> i32 {
+    // 2^16 = -1 in this field. For |value| <= 2^30 the folded
     // result lies between -2^14 and 2^16 + 2^14 - 1.
-    let folded = (xy & 0xffff) - (xy >> 16);
+    let folded = (value & 0xffff) - (value >> 16);
     folded - i32::from(folded > 32_768) * NATIVE
+}
+
+#[inline]
+fn native_mul(x: i32, y: i32) -> i32 {
+    fold_native(x * y)
 }
 
 fn native_forward(p: &[u64], size: usize, run: &Run) -> Result<Vec<i32>, Interrupt> {
@@ -244,7 +248,18 @@ fn native_normalize(values: &[i32], norm: i32) -> Vec<u64> {
 /// multiplication needs no bit permutation between the transforms.
 fn transform_reversed<const INVERSE: bool>(values: &mut [i32], run: &Run) -> Result<(), Interrupt> {
     let stages = values.len().trailing_zeros();
-    for stage in 0..stages {
+    let use_base = stages >= 2;
+    if INVERSE && use_base {
+        run.check()?;
+        base_four::<true>(values);
+    }
+    let begin = if INVERSE && use_base { 2 } else { 0 };
+    let end = if !INVERSE && use_base {
+        stages - 2
+    } else {
+        stages
+    };
+    for stage in begin..end {
         run.check()?;
         let log_width = if INVERSE { stage + 1 } else { stages - stage };
         let width = 1 << log_width;
@@ -260,7 +275,46 @@ fn transform_reversed<const INVERSE: bool>(values: &mut [i32], run: &Run) -> Res
             }
         }
     }
+    if !INVERSE && use_base {
+        run.check()?;
+        base_four::<false>(values);
+    }
     Ok(())
+}
+
+// The width-two and width-four stages together are a four-point DFT.
+// Only the odd difference needs the fourth root of unity; the other
+// twiddles are one. Fold the final sums rather than both stages' sums.
+// Keep the forward output and inverse input in the same bit-reversed order.
+fn base_four<const INVERSE: bool>(values: &mut [i32]) {
+    const ROOT_CANONICAL: i32 =
+        pow::<GCD_TRANSFORM_PRIME>(GENERATOR, (GCD_TRANSFORM_PRIME - 1) / 4) as i32;
+    const ROOT: i32 = if ROOT_CANONICAL > 32_768 {
+        ROOT_CANONICAL - NATIVE
+    } else {
+        ROOT_CANONICAL
+    };
+    for [a, b, c, d] in values.as_chunks_mut::<4>().0 {
+        if INVERSE {
+            let u = *a + *b;
+            let v = *a - *b;
+            let x = *c + *d;
+            let y = fold_native((*c - *d) * -ROOT);
+            *a = fold_native(u + x);
+            *b = fold_native(v + y);
+            *c = fold_native(u - x);
+            *d = fold_native(v - y);
+        } else {
+            let u = *a + *c;
+            let v = *b + *d;
+            let x = *a - *c;
+            let y = fold_native((*b - *d) * ROOT);
+            *a = fold_native(u + v);
+            *b = fold_native(u - v);
+            *c = fold_native(x + y);
+            *d = fold_native(x - y);
+        }
+    }
 }
 
 /// The native transform field supports just sixteen stage widths. Build
