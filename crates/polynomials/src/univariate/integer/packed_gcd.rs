@@ -2,6 +2,8 @@
 //! If the symmetric residues do not reconstruct a common divisor, fall
 //! back to the existing multi-prime algorithm.
 
+use std::ops::{Add, Mul, Neg};
+
 use verin_arithmetic::Integer;
 use verin_execution::Run;
 use verin_number_theory::{Modulus, remainder_u64};
@@ -11,6 +13,8 @@ use crate::univariate::GCD_TRANSFORM_PRIME;
 use crate::{ModularPolynomial, PolynomialError};
 
 pub(super) type Gcd = (IntegerPolynomial, IntegerPolynomial, IntegerPolynomial);
+
+const TRANSFORM_CROSSOVER: usize = 27 * 1024;
 
 pub(super) fn try_gcd(
     a: &IntegerPolynomial,
@@ -41,7 +45,7 @@ pub(super) fn try_gcd(
     // Below the measured crossover, the fused small-prime image and
     // packed exact division avoid the half-GCD transform setup. Above
     // it, the last half-GCD row can supply both cofactors directly.
-    if long > 27 * 1024
+    if long > TRANSFORM_CROSSOVER
         && fits_packed
         && remainder_u64(&leading_a, GCD_TRANSFORM_PRIME) != 0
         && remainder_u64(&leading_b, GCD_TRANSFORM_PRIME) != 0
@@ -70,21 +74,46 @@ pub(super) fn try_gcd(
             return Ok(Some(result));
         }
     }
-    let modulus = Modulus::new(PRIME as u64).expect("nonzero prime");
-    if remainder_u64(&leading_a, PRIME as u64) == 0 || remainder_u64(&leading_b, PRIME as u64) == 0
+    // A balanced image modulo 127 fits a whole fused row in i16. Try
+    // it only on large, low-height inputs, where the cheaper rows can
+    // pay for a failed lift. A nonconstant lift must pass exact division.
+    if fits_packed
+        && long <= TRANSFORM_CROSSOVER
+        && short >= 2_048
+        && height <= 16
+        && let Some(gcd) = try_packed_image::<i16>(a, b, bits, height as usize, run)?
     {
-        return Ok(None);
+        return Ok(Some(gcd));
     }
-    // Within the packed bound, the fused small-prime image and wide exact
-    // divisions are cheaper. Outside it, use half-GCD and certify the
-    // reconstructed cofactors directly, without growing the packed slots.
     if !fits_packed {
+        let prime = i32::PRIME;
+        if remainder_u64(&leading_a, prime) == 0 || remainder_u64(&leading_b, prime) == 0 {
+            return Ok(None);
+        }
+        let modulus = Modulus::new(prime).expect("nonzero prime");
         return reconstruct_with_cofactors(a, b, modulus, run);
     }
+    try_packed_image::<i32>(a, b, bits, height as usize, run)
+}
+
+fn try_packed_image<L: Residue>(
+    a: &IntegerPolynomial,
+    b: &IntegerPolynomial,
+    bits: usize,
+    height: usize,
+    run: &Run,
+) -> Result<Option<Gcd>, PolynomialError> {
+    let prime = L::PRIME;
+    let leading_a = a.leading_coefficient();
+    let leading_b = b.leading_coefficient();
+    if remainder_u64(&leading_a, prime) == 0 || remainder_u64(&leading_b, prime) == 0 {
+        return Ok(None);
+    }
+    let modulus = Modulus::new(prime).expect("nonzero prime");
     let make_image = |p: &IntegerPolynomial| {
         p.coefficients()
             .iter()
-            .map(|c| fold(remainder_u64(c, PRIME as u64) as i32))
+            .map(|c| L::from_canonical(remainder_u64(c, prime)))
             .collect::<Vec<_>>()
     };
     let image = gcd_image(make_image(a), make_image(b), modulus, run)?;
@@ -95,19 +124,46 @@ pub(super) fn try_gcd(
             b.clone(),
         )));
     }
-    let leading = canonical(*image.last().expect("nonconstant image"));
+    let leading = image.last().expect("nonconstant image").canonical();
     let gamma = leading_a.gcd(&leading_b, run)?;
-    let scale = modulus.multiply(
-        remainder_u64(&gamma, PRIME as u64),
-        modulus.inverse(leading).expect("nonzero residue"),
-    );
+    let inv = modulus.inverse(leading).expect("nonzero residue");
+    let scale = |lead| L::from_canonical(modulus.multiply(lead, inv));
+    let scale = if prime == i16::PRIME {
+        // The primitive divisor's leading coefficient divides gamma, but
+        // scaling by gamma can wrap small coefficients if its cofactors
+        // share a large leading factor. Prefer the smallest maximum absolute
+        // coefficient among the possible positive leads. This only orders the
+        // search: the packed quotient check still proves divisibility.
+        let gamma = gamma
+            .to_i64()
+            .expect("narrow inputs have short coefficients") as u64;
+        let Some(s) = (1..=gamma.min(prime / 2))
+            .filter(|&lead| gamma.is_multiple_of(lead))
+            .map(scale)
+            .min_by_key(|&s| {
+                image
+                    .iter()
+                    .map(|&c| {
+                        let r: i64 = (c * s).fold().into();
+                        r.unsigned_abs()
+                    })
+                    .max()
+                    .unwrap_or(0)
+            })
+        else {
+            return Ok(None);
+        };
+        s
+    } else {
+        scale(remainder_u64(&gamma, prime))
+    };
     let g = IntegerPolynomial::new(
         image
             .into_iter()
-            .map(|c| Integer::from_i64(i64::from(fold(c * scale as i32))))
+            .map(|c| Integer::from_i64((c * scale).fold().into()))
             .collect(),
     );
-    packed_quotients(a, b, g, bits, height as usize, run)
+    packed_quotients(a, b, g, bits, height, run)
 }
 
 fn packed_quotients(
@@ -276,36 +332,61 @@ fn interpolate(value: &Integer, bits: usize) -> IntegerPolynomial {
     IntegerPolynomial::new(coeffs)
 }
 
-// A Mersenne prime permits a single fold and subtraction per row entry.
-const PRIME: i32 = 8_191;
-
-// 2^13 is 1 in this field. Each row update adds at most two
-// products of balanced residues to one balanced residue. Its
-// signed upper bits are in [-4095, 4094], so one fold and one
-// subtraction restore the balanced interval [-4095, 4095].
-#[inline]
-fn fold(x: i32) -> i32 {
-    let x = (x & PRIME) + (x >> 13);
-    x - i32::from(x > PRIME / 2) * PRIME
+trait Residue:
+    Copy + PartialEq + Add<Output = Self> + Mul<Output = Self> + Neg<Output = Self> + Into<i64>
+{
+    const PRIME: u64;
+    const ZERO: Self;
+    fn fold(self) -> Self;
+    fn from_canonical(value: u64) -> Self;
+    fn canonical(self) -> u64;
 }
 
-fn canonical(x: i32) -> u64 {
-    (x + i32::from(x < 0) * PRIME) as u64
+// For p = 2^k - 1 and B = floor(p/2), a fused row adds at most two
+// products in [-B, B] to a residue. The signed upper bits are then
+// in [-B, B-1]. One fold and one conditional subtraction suffice.
+macro_rules! balanced_residue {
+    ($lane:ty, $k:literal) => {
+        impl Residue for $lane {
+            const PRIME: u64 = (1 << $k) - 1;
+            const ZERO: Self = 0;
+
+            #[inline]
+            fn fold(self) -> Self {
+                let prime = Self::PRIME as Self;
+                let value = (self & prime) + (self >> $k);
+                value - Self::from(value > prime / 2) * prime
+            }
+
+            #[inline]
+            fn from_canonical(value: u64) -> Self {
+                (value as Self).fold()
+            }
+
+            #[inline]
+            fn canonical(self) -> u64 {
+                (self + Self::from(self < 0) * Self::PRIME as Self) as u64
+            }
+        }
+    };
 }
 
-fn gcd_image(
-    mut a: Vec<i32>,
-    mut b: Vec<i32>,
+balanced_residue!(i16, 7);
+balanced_residue!(i32, 13);
+
+fn gcd_image<L: Residue>(
+    mut a: Vec<L>,
+    mut b: Vec<L>,
     p: Modulus,
     run: &Run,
-) -> Result<Vec<i32>, PolynomialError> {
+) -> Result<Vec<L>, PolynomialError> {
     if a.len() < b.len() {
         std::mem::swap(&mut a, &mut b);
     }
     while b.len() > 1 {
         run.check()?;
         let deg = b.len() - 1;
-        let inverse = fold(p.inverse(canonical(b[deg])).expect("nonzero residue") as i32);
+        let inverse = L::from_canonical(p.inverse(b[deg].canonical()).expect("nonzero residue"));
         let mut rows = 0;
         while a.len() > deg + 1 {
             if rows == 64 {
@@ -314,19 +395,19 @@ fn gcd_image(
             }
             rows += 1;
             let top = a.pop().expect("nonempty dividend");
-            let high = fold(-top * inverse);
+            let high = (-top * inverse).fold();
             let next = a.pop().expect("second leading coefficient");
-            let low = fold(-fold(next + high * b[deg - 1]) * inverse);
+            let low = (-(next + high * b[deg - 1]).fold() * inverse).fold();
             let start = a.len() - deg;
             subtract_two_rows(&mut a[start..], &b[..deg], low, high);
         }
         if a.len() > deg {
             let top = a.pop().expect("nonempty dividend");
-            let factor = fold(-top * inverse);
+            let factor = (-top * inverse).fold();
             let start = a.len() - deg;
             subtract_row(&mut a[start..], &b[..deg], factor);
         }
-        while a.last() == Some(&0) {
+        while a.last() == Some(&L::ZERO) {
             a.pop();
         }
         std::mem::swap(&mut a, &mut b);
@@ -337,9 +418,9 @@ fn gcd_image(
 // Keep the independent row updates in their own unit so the compiler
 // vectorizes across consecutive coefficients, not across quotient steps.
 #[inline(never)]
-fn subtract_row(a: &mut [i32], b: &[i32], factor: i32) {
+fn subtract_row<L: Residue>(a: &mut [L], b: &[L], factor: L) {
     for (r, &d) in a.iter_mut().zip(b) {
-        *r = fold(*r + factor * d);
+        *r = (*r + factor * d).fold();
     }
 }
 
@@ -347,13 +428,13 @@ fn subtract_row(a: &mut [i32], b: &[i32], factor: i32) {
 /// coefficients determine both quotient terms before touching the rest
 /// of the dividend, so the expensive rows need only one pass.
 #[inline(never)]
-fn subtract_two_rows(a: &mut [i32], b: &[i32], low: i32, high: i32) {
+fn subtract_two_rows<L: Residue>(a: &mut [L], b: &[L], low: L, high: L) {
     let Some((first, a)) = a.split_first_mut() else {
         return;
     };
-    *first = fold(*first + low * b[0]);
+    *first = (*first + low * b[0]).fold();
     for ((r, &u), &v) in a.iter_mut().zip(&b[1..]).zip(b) {
-        *r = fold(*r + low * u + high * v);
+        *r = (*r + low * u + high * v).fold();
     }
 }
 /// Reconstruct and certify both cofactors directly from a modular

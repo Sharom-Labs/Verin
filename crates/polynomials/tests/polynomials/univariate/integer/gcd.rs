@@ -154,18 +154,36 @@ fn dense_gcd_rejects_extra_common_factors_in_a_prime_image() {
 fn large_dense_products_return_exact_cofactors() {
     let run = run();
     let mut generator = Generator::new(278);
-    let common = generator.small_polynomial_of_degree(10_000, 9);
-    let common = if common.leading_coefficient().is_negative() {
-        common.negate()
-    } else {
-        common
-    };
-    let left = generator.small_polynomial_of_degree(10_000, 9);
-    // The cofactors differ by one, so are coprime over the integers.
-    let right = left.add(&polynomial(&[1]));
-    let f = common.multiply(&left, &run).unwrap();
-    let g = common.multiply(&right, &run).unwrap();
-    assert_eq!(f.gcd(&g, &run).unwrap(), (common, left, right));
+    for (n, leading, constant_difference) in [
+        (10_000, None, 1),
+        (1_100, Some(9), 1),
+        (1_100, Some(5), 127),
+    ] {
+        let mut common = generator.small_polynomial_of_degree(n, 9);
+        let mut left = generator.small_polynomial_of_degree(n, 9);
+        if let Some(leading) = leading {
+            // With leading=9, scaling by gcd(lc(f), lc(g)) alone wraps
+            // the divisor's constant coefficient into another residue mod 127.
+            let mut coefficients = common.coefficients().to_vec();
+            coefficients[0] = Integer::from_i64(-9);
+            coefficients[n] = Integer::from_i64(2);
+            common = IntegerPolynomial::new(coefficients);
+            let mut coefficients = left.coefficients().to_vec();
+            coefficients[n] = Integer::from_i64(leading);
+            left = IntegerPolynomial::new(coefficients);
+        }
+        let common = if common.leading_coefficient().is_negative() {
+            common.negate()
+        } else {
+            common
+        };
+        // The cofactors differ by a nonzero constant, so are coprime over Q.
+        // A difference of 127 still makes them identical in that prime image.
+        let right = left.add(&polynomial(&[constant_difference]));
+        let f = common.multiply(&left, &run).unwrap();
+        let g = common.multiply(&right, &run).unwrap();
+        assert_eq!(f.gcd(&g, &run).unwrap(), (common, left, right));
+    }
 }
 
 #[test]
