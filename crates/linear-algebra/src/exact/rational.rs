@@ -39,6 +39,11 @@ impl RationalMatrix {
         matrix
     }
 
+    pub(crate) fn is_symmetric(&self) -> bool {
+        self.rows == self.columns
+            && (0..self.rows).all(|i| (0..i).all(|j| self.get(i, j) == self.get(j, i)))
+    }
+
     pub fn get(&self, row: usize, column: usize) -> &Rational {
         &self.entries[row * self.columns + column]
     }

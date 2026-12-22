@@ -322,3 +322,300 @@ fn is_nilpotent_reaches_the_public_rust_api() {
         Ok(())
     });
 }
+
+#[test]
+#[rustfmt::skip]
+fn eigenvalues_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.eigenvalues(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn eigenvectors_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.eigenvectors(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn is_diagonalizable_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.is_diagonalizable(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn decomposition_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.decomposition(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            DecompositionKind::Eigen,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn sequence_prefix_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.sequence_prefix(
+            ctx.parse("math_sequence((1, 2))", Default::default())?,
+            &Integer::from_i64(1),
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn sequence_len_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.sequence_len(
+            ctx.parse("math_sequence((1, 2))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn minimum_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.minimum(
+            ctx.parse("math_sequence((1, 2))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn maximum_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.maximum(
+            ctx.parse("math_sequence((1, 2))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn contains_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.contains(
+            ctx.parse("eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))", Default::default())?,
+            ctx.parse("matrix((1,),(0,))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn decomposition_factor_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.decomposition_factor(
+            ctx.parse("eigen_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))", Default::default())?,
+            "V",
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn decomposition_solve_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.decomposition_solve(
+            ctx.parse("eigen_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))", Default::default())?,
+            ctx.parse("matrix((4,), (9,))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn eigenvalue_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.eigenvalue(
+            ctx.parse("eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn algebraic_multiplicity_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.algebraic_multiplicity(
+            ctx.parse("eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn basis_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.basis(
+            ctx.parse("eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn dimension_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.dimension(
+            ctx.parse("eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn eigenvector_matrix_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.eigenvector_matrix(
+            ctx.parse("eigen_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn diagonal_matrix_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.diagonal_matrix(
+            ctx.parse("eigen_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn matrix_cases_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.matrix_cases(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn matrix_condition_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.matrix_condition(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn matrix_generic_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.matrix_generic(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn matrix_when_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.matrix_when(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("x = 1", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn row_reduction_matrix_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.row_reduction_matrix(
+            ctx.parse("row_reduction(matrix((1,),), (0,))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn row_reduction_pivot_columns_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.row_reduction_pivot_columns(
+            ctx.parse("row_reduction(matrix((1,),), (0,))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn jordan_p_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.jordan_p(
+            ctx.parse("jordan_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn jordan_j_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.jordan_j(
+            ctx.parse("jordan_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}

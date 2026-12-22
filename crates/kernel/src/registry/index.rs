@@ -21,12 +21,12 @@ const MINIMUM_SLOTS: usize = 64;
 /// else, and comparing tags rules out nearly every non-matching entry
 /// without touching it.
 #[derive(Clone, Copy)]
-struct Slot {
+pub(super) struct Slot {
     tag: u32,
     position: u32,
 }
 
-const FREE: Slot = Slot {
+pub(super) const FREE: Slot = Slot {
     tag: 0,
     position: EMPTY,
 };
@@ -46,22 +46,7 @@ impl HashIndex {
     /// The position of the entry with this hash for which `matches` holds.
     #[inline]
     pub(crate) fn find(&self, hash: u64, matches: impl Fn(u32) -> bool) -> Option<u32> {
-        let mask = self.slots.len().wrapping_sub(1);
-        let tag = tag(hash);
-        let mut probe = tag as usize;
-        let mut found = None;
-        let mut searching = !self.slots.is_empty();
-        while searching {
-            let slot = self.slots[probe & mask];
-            if slot.position == EMPTY {
-                searching = false;
-            } else if slot.tag == tag && matches(slot.position) {
-                found = Some(slot.position);
-                searching = false;
-            }
-            probe = probe.wrapping_add(1);
-        }
-        found
+        find(&self.slots, hash, matches)
     }
 
     /// Adds an entry. The caller has checked, with [`find`](Self::find),
@@ -76,24 +61,48 @@ impl HashIndex {
             }
             self.slots = grown;
         }
-        place(
-            &mut self.slots,
-            Slot {
-                tag: tag(hash),
-                position,
-            },
-        );
+        place(&mut self.slots, Slot::new(hash, position));
         self.len += 1;
     }
 }
 
+impl Slot {
+    pub(super) fn new(hash: u64, position: u32) -> Self {
+        Self {
+            tag: tag(hash),
+            position,
+        }
+    }
+}
+
+/// Probes an index without allocating. A tag hit still compares names.
+#[inline]
+pub(super) fn find(slots: &[Slot], hash: u64, matches: impl Fn(u32) -> bool) -> Option<u32> {
+    let mask = slots.len().wrapping_sub(1);
+    let tag = tag(hash);
+    let mut probe = tag as usize;
+    let mut found = None;
+    let mut searching = !slots.is_empty();
+    while searching {
+        let slot = slots[probe & mask];
+        if slot.position == EMPTY {
+            searching = false;
+        } else if slot.tag == tag && matches(slot.position) {
+            found = Some(slot.position);
+            searching = false;
+        }
+        probe = probe.wrapping_add(1);
+    }
+    found
+}
+
 /// Room for `entries` at most half full: a power of two.
-fn slot_count(entries: usize) -> usize {
+pub(super) fn slot_count(entries: usize) -> usize {
     (2 * entries).next_power_of_two().max(MINIMUM_SLOTS)
 }
 
 /// Puts `slot` in the first free slot of its probe sequence.
-fn place(slots: &mut [Slot], slot: Slot) {
+pub(super) fn place(slots: &mut [Slot], slot: Slot) {
     let mask = slots.len() - 1;
     let mut probe = slot.tag as usize;
     while slots[probe & mask].position != EMPTY {

@@ -10,3 +10,4 @@ mod generators;
 mod matrix;
 mod operations;
 mod properties;
+mod spectrum;

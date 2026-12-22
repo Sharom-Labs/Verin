@@ -4,14 +4,17 @@ pub(crate) mod arithmetic;
 pub(crate) mod characteristic;
 pub(crate) mod cofactor;
 pub(crate) mod construction;
+pub(crate) mod decomposition;
 pub(crate) mod determinant;
 pub(crate) mod echelon;
 pub(crate) mod inverse;
 pub(crate) mod nilpotent;
+pub(crate) mod parameter_cases;
 pub(crate) mod pending;
 pub(crate) mod power;
 pub(crate) mod reduction;
 pub(crate) mod solve;
+pub(crate) mod spectral;
 
 use verin_kernel::{Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational, Value};
 

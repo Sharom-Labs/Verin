@@ -16,9 +16,19 @@ pub(crate) mod shapes;
 
 use std::collections::BTreeSet;
 
-use verin_declarations::{Area, Operation};
+use verin_declarations::{Area, Operation, Parameter};
 
 use crate::OutputFile;
+
+/// ABI order, with `None` marking the implicit common budget field.
+fn option_layout(operation: &Operation) -> impl Iterator<Item = Option<&'static Parameter>> + '_ {
+    operation
+        .options()
+        .filter(|p| !p.c_after_budget)
+        .map(Some)
+        .chain(operation.has_call_budget().then_some(None))
+        .chain(operation.options().filter(|p| p.c_after_budget).map(Some))
+}
 
 /// The hand-written core of the header: everything before the generated
 /// operations.

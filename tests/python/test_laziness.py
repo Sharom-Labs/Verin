@@ -5,7 +5,7 @@ from inspect import signature
 import pytest
 
 from verin import (
-    Expression, Integer, InvalidArgument, LazyExpression, Matrix, Rational,
+    Expression, Integer, InvalidArgument, LazyExpression, Matrix, Rational, RowReduction,
     ShapeMismatch, SingularMatrix, Solution, Symbol, Workspace, gcd, infinity,
     exp, load, pseudo_remainder, resultant,
 )
@@ -72,8 +72,8 @@ def test_deferred_operations_are_observationally_equivalent(tmp_path, operation,
         lazy = call.lazy(*args, **kwargs)
         result_class = (
             Matrix if operation in {"inverse", "matrix_power", "adjugate", "cofactor_matrix",
-                                    "linear_solve", "row_reduce", "echelon_form", "jacobian", "exp"}
-            else Solution if operation == "solve" else Expression
+                                    "linear_solve", "echelon_form", "jacobian", "exp"}
+            else Solution if operation == "solve" else RowReduction if operation == "row_reduce" else Expression
         )
         assert isinstance(lazy, (Expression,)) and isinstance(lazy, LazyExpression)
         assert isinstance(lazy, result_class)

@@ -20,8 +20,8 @@ import verin as v
     ("Expression", "linear_solve", "lazy"),
     ("Expression", "row_reduce", "lazy"),
     ("Expression", "pivot_columns", "call"),
-    ("Expression", "rank", "call"),
-    ("Expression", "null_space", "call"),
+    ("Expression", "rank", "lazy"),
+    ("Expression", "null_space", "lazy"),
     ("Expression", "characteristic_polynomial", "lazy"),
     ("Expression", "matrix_power", "lazy"),
     ("Expression", "echelon_form", "lazy"),
@@ -31,6 +31,19 @@ import verin as v
     ("Expression", "cofactor_matrix", "lazy"),
     ("Expression", "adjugate", "lazy"),
     ("Expression", "is_nilpotent", "call"),
+    ("Matrix", "eigenvalues", "call"),
+    ("Matrix", "eigenvectors", "call"),
+    ("Matrix", "is_diagonalizable", "call"),
+    ("Matrix", "decomposition", "call"),
+    ("MathSequence", "minimum", "call"),
+    ("MathSequence", "maximum", "call"),
+    ("Eigenspace", "contains", "call"),
+    ("Eigenspace", "eigenvalue", "property"),
+    ("Eigenspace", "algebraic_multiplicity", "property"),
+    ("Eigenspace", "basis", "property"),
+    ("Eigenspace", "dimension", "property"),
+    ("EigenDecomposition", "eigenvector_matrix", "property"),
+    ("EigenDecomposition", "diagonal_matrix", "property"),
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
@@ -138,3 +151,55 @@ def test_call_adjugate():
 
 def test_call_is_nilpotent():
     v.Expression.parse("matrix((2,0),(0,3))").is_nilpotent()
+
+
+def test_call_eigenvalues():
+    v.Expression.parse("matrix((2,0),(0,3))").eigenvalues()
+
+
+def test_call_eigenvectors():
+    v.Expression.parse("matrix((2,0),(0,3))").eigenvectors()
+
+
+def test_call_is_diagonalizable():
+    v.Expression.parse("matrix((2,0),(0,3))").is_diagonalizable()
+
+
+def test_call_decomposition():
+    v.Expression.parse("matrix((2,0),(0,3))").decomposition("eigen")
+
+
+def test_call_minimum():
+    v.Expression.parse("math_sequence((1, 2))").minimum()
+
+
+def test_call_maximum():
+    v.Expression.parse("math_sequence((1, 2))").maximum()
+
+
+def test_call_contains():
+    v.Expression.parse("eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))").contains(v.Expression.parse("matrix((1,),(0,))"))
+
+
+def test_call_eigenvalue():
+    v.Expression.parse("eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))").eigenvalue
+
+
+def test_call_algebraic_multiplicity():
+    v.Expression.parse("eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))").algebraic_multiplicity
+
+
+def test_call_basis():
+    v.Expression.parse("eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))").basis
+
+
+def test_call_dimension():
+    v.Expression.parse("eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))").dimension
+
+
+def test_call_eigenvector_matrix():
+    v.Expression.parse("eigen_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))").eigenvector_matrix
+
+
+def test_call_diagonal_matrix():
+    v.Expression.parse("eigen_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))").diagonal_matrix

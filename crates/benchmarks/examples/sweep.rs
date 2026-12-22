@@ -203,12 +203,29 @@ fn run_request(
     replacements: &[(Expr, Expr)],
     measure_only_operation: bool,
 ) -> Result<Vec<Expr>, Error> {
+    let ctx = session.ctx();
+    if let Some(seconds) = request.get("call_timeout").and_then(Value::as_f64) {
+        let duration = std::time::Duration::try_from_secs_f64(seconds)
+            .map_err(|_| invalid("call_timeout must be a finite positive time"))?;
+        return ctx.with_time_budget(duration, |ctx| {
+            run_request_with_ctx(ctx, session, request, replacements, measure_only_operation)
+        });
+    }
+    run_request_with_ctx(ctx, session, request, replacements, measure_only_operation)
+}
+
+fn run_request_with_ctx(
+    ctx: &Ctx<'_>,
+    session: &Session<'_, '_>,
+    request: &Value,
+    replacements: &[(Expr, Expr)],
+    measure_only_operation: bool,
+) -> Result<Vec<Expr>, Error> {
     macro_rules! measure {
         ($f:expr) => {
             measure_if(session, measure_only_operation, $f)
         };
     }
-    let ctx = session.ctx();
     let bind = |e| {
         if replacements.is_empty() {
             Ok(e)
@@ -435,28 +452,53 @@ fn run_request(
         "matrix_rank" => {
             let m = matrix(ctx, request, "matrix")?;
             let rank = measure!(|| ctx.rank(m, RankOptions::default()))?;
-            Ok(vec![ctx.integer(rank)?])
+            Ok(vec![rank])
         }
         "null_space" => {
             let m = matrix(ctx, request, "matrix")?;
-            measure!(|| ctx.null_space(m, NullSpaceOptions::default()))
+            measure!(|| {
+                let space = ctx.null_space(m, NullSpaceOptions::default())?;
+                ctx.basis(space, Default::default())
+            })
         }
-        "characteristic_polynomial" | "matrix_spectrum" => {
+        "matrix_spectrum" => {
+            let m = matrix(ctx, request, "matrix")?;
+            let n = Integer::from_u64(request["matrix"].as_array().map_or(0, Vec::len) as u64);
+            measure!(|| {
+                let spectrum = ctx.eigenvalues(m, EigenvaluesOptions::default())?;
+                ctx.sequence_prefix(spectrum, &n, SequencePrefixOptions::default())
+            })
+        }
+        "characteristic_polynomial" => {
             let m = matrix(ctx, request, "matrix")?;
             let x = variable()?;
-            let spectrum = operation == "matrix_spectrum";
+            measure!(|| one(ctx.characteristic_polynomial(
+                m,
+                x,
+                CharacteristicPolynomialOptions::default()
+            )?))
+        }
+        "matrix_decomposition" => {
+            let m = matrix(ctx, request, "matrix")?;
+            let (kind, letters): (_, &[&str]) = match request["kind"].as_str() {
+                Some("hessenberg") => (DecompositionKind::Hessenberg, &["Q", "H"]),
+                Some("schur") => (DecompositionKind::Schur, &["Q", "T"]),
+                Some("svd") => (DecompositionKind::Svd, &["U", "S", "V"]),
+                Some("polar") => (DecompositionKind::Polar, &["U", "P"]),
+                _ => return Err(invalid("unknown exact matrix decomposition")),
+            };
             measure!(|| {
-                let p = ctx.characteristic_polynomial(
-                    m,
-                    x,
-                    CharacteristicPolynomialOptions::default(),
-                )?;
-                let p = ctx.force(p)?;
-                if spectrum {
-                    ctx.all_roots(p, x, AllRootsOptions::default())
-                } else {
-                    Ok(vec![p])
-                }
+                let result = ctx.decomposition(m, kind, DecompositionOptions::default())?;
+                letters
+                    .iter()
+                    .map(|name| {
+                        ctx.decomposition_factor(
+                            result,
+                            name,
+                            DecompositionFactorOptions::default(),
+                        )
+                    })
+                    .collect()
             })
         }
         "derivative" => {

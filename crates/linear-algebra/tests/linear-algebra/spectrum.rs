@@ -1,0 +1,221 @@
+use crate::engine::*;
+use crate::support::{integers, matrix, product, with_ctx};
+
+#[test]
+fn rational_spectrum_counts_algebraic_multiplicity() {
+    with_ctx(|ctx| {
+        let a = matrix(
+            ctx,
+            &[&["-1/2", "0", "0"], &["0", "2/3", "1"], &["0", "0", "2/3"]],
+        );
+        let seq = ctx.eigenvalues(a, EigenvaluesOptions::default())?;
+        let terms =
+            ctx.sequence_prefix(seq, &Integer::from_i64(3), SequencePrefixOptions::default())?;
+        assert_eq!(
+            terms,
+            vec![
+                crate::support::parse(ctx, "-1/2"),
+                crate::support::parse(ctx, "2/3"),
+                crate::support::parse(ctx, "2/3")
+            ]
+        );
+        let spaces = ctx.eigenvectors(a, EigenvectorsOptions::default())?;
+        let spaces = ctx.sequence_prefix(spaces, &Integer::from_i64(3), Default::default())?;
+        let two_thirds = crate::support::parse(ctx, "2/3");
+        let space = spaces
+            .into_iter()
+            .find(|&s| ctx.eigenvalue(s, EigenvalueOptions::default()) == Ok(two_thirds))
+            .unwrap();
+        assert_eq!(
+            ctx.algebraic_multiplicity(space, AlgebraicMultiplicityOptions::default())?,
+            ctx.integer(Integer::from_i64(2))?
+        );
+        assert_eq!(
+            ctx.dimension(space, DimensionOptions::default())?,
+            ctx.integer(Integer::ONE)?
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn jordan_chains_for_repeated_nonreal_roots() {
+    with_ctx(|ctx| {
+        // Two coupled copies of the real rotation. Over C each eigenvalue
+        // has algebraic multiplicity two but only one independent eigenvector.
+        let a = integers(
+            ctx,
+            &[&[0, -1, 1, 0], &[1, 0, 0, 1], &[0, 0, 0, -1], &[0, 0, 1, 0]],
+        );
+        assert_eq!(
+            ctx.is_diagonalizable(a, IsDiagonalizableOptions::default())?,
+            Truth::False
+        );
+        assert!(matches!(
+            ctx.decomposition(a, DecompositionKind::Eigen, DecompositionOptions::default()),
+            Err(Error {
+                kind: ErrorKind::NotDiagonalizable,
+                ..
+            })
+        ));
+        let form = ctx.decomposition(
+            a,
+            DecompositionKind::Jordan,
+            DecompositionOptions::default(),
+        )?;
+        let p = ctx.jordan_p(form, JordanPOptions::default())?;
+        let j = ctx.jordan_j(form, JordanJOptions::default())?;
+        assert_eq!(product(ctx, a, p)?, product(ctx, p, j)?);
+        assert_eq!(crate::support::rank(ctx, p)?, 4);
+        for (r, c) in [(0, 1), (2, 3)] {
+            assert_eq!(
+                ctx.entry(
+                    j,
+                    &Integer::from_i64(r),
+                    &Integer::from_i64(c),
+                    EntryOptions::default()
+                )?,
+                ctx.integer(Integer::ONE)?
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: isolates three cubic embeddings and verifies each eigenvector exactly"]
+fn irreducible_cubic_eigenspaces_satisfy_the_eigenvalue_equation() {
+    with_ctx(|ctx| {
+        // x^3 - x - 1 has one real root, two non-real roots, no rational root.
+        let a = integers(ctx, &[&[0, 0, 1], &[1, 0, 1], &[0, 1, 0]]);
+        assert_eq!(
+            ctx.is_diagonalizable(a, IsDiagonalizableOptions::default())?,
+            Truth::True
+        );
+        let spaces = ctx.eigenvectors(a, EigenvectorsOptions::default())?;
+        let spaces = ctx.sequence_prefix(spaces, &Integer::from_i64(3), Default::default())?;
+        assert_eq!(spaces.len(), 3);
+        let zero = ctx.integer(Integer::ZERO)?;
+        for space in spaces {
+            let lambda = ctx.eigenvalue(space, EigenvalueOptions::default())?;
+            let basis = ctx.basis(space, BasisOptions::default())?;
+            assert_eq!(basis.len(), 1);
+            let vector = basis[0];
+            let lhs = product(ctx, a, vector)?;
+            for row in 0..3 {
+                let row = Integer::from_i64(row);
+                let left = ctx.entry(lhs, &row, &Integer::ZERO, EntryOptions::default())?;
+                let right = ctx.entry(vector, &row, &Integer::ZERO, EntryOptions::default())?;
+                let residue = ctx.add(
+                    left,
+                    ctx.multiply(
+                        ctx.integer(Integer::from_i64(-1))?,
+                        ctx.multiply(lambda, right)?,
+                    )?,
+                )?;
+                assert_eq!(ctx.to_root(residue, ToRootOptions::default())?, zero);
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn jordan_chains_of_different_lengths_survive_a_change_of_basis() {
+    with_ctx(|ctx| {
+        let j = integers(
+            ctx,
+            &[
+                &[2, 1, 0, 0, 0, 0],
+                &[0, 2, 1, 0, 0, 0],
+                &[0, 0, 2, 0, 0, 0],
+                &[0, 0, 0, 2, 1, 0],
+                &[0, 0, 0, 0, 2, 0],
+                &[0, 0, 0, 0, 0, 2],
+            ],
+        );
+        let s = integers(
+            ctx,
+            &[
+                &[1, 2, 0, 1, 0, 0],
+                &[0, 1, 0, 0, 2, 0],
+                &[0, 0, 1, 2, 0, 1],
+                &[0, 0, 0, 1, 0, 0],
+                &[1, 2, 0, 1, 1, 0],
+                &[0, 0, 1, 2, 0, 2],
+            ],
+        );
+        let a = product(ctx, product(ctx, s, j)?, crate::support::inverse(ctx, s)?)?;
+        let result = ctx.decomposition(
+            a,
+            DecompositionKind::Jordan,
+            DecompositionOptions::default(),
+        )?;
+        let p = ctx.jordan_p(result, JordanPOptions::default())?;
+        let form = ctx.jordan_j(result, JordanJOptions::default())?;
+        assert_eq!(form, j);
+        assert_eq!(crate::support::rank(ctx, p)?, 6);
+        assert_eq!(product(ctx, a, p)?, product(ctx, p, form)?);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_singular_value_can_be_an_exact_root_of_an_algebraic_number() {
+    with_ctx(|ctx| {
+        // The singular values are the positive roots of x^4 - 3x² + 1;
+        // neither squared singular value is rational.
+        let a = integers(ctx, &[&[1, 1], &[0, 1]]);
+        let svd = ctx.decomposition(a, DecompositionKind::Svd, Default::default())?;
+        let s = ctx.decomposition_factor(svd, "S", Default::default())?;
+        let zero = ctx.integer(Integer::ZERO)?;
+        let one = ctx.integer(Integer::ONE)?;
+        let minus_three = ctx.integer(Integer::from_i64(-3))?;
+        let mut values = Vec::new();
+        for i in [Integer::ZERO, Integer::ONE] {
+            let sigma = ctx.entry(s, &i, &i, Default::default())?;
+            let square = ctx.multiply(sigma, sigma)?;
+            let residual = ctx.add(
+                ctx.add(
+                    ctx.multiply(square, square)?,
+                    ctx.multiply(minus_three, square)?,
+                )?,
+                one,
+            )?;
+            assert_eq!(ctx.to_root(residual, Default::default())?, zero);
+            values.push(sigma);
+        }
+        assert!(verin_algebraic_numbers::compare_real(ctx, values[0], values[1])?.is_gt());
+        assert!(verin_algebraic_numbers::compare_real(ctx, values[1], zero)?.is_gt());
+        Ok(())
+    });
+}
+
+#[test]
+fn eigenspaces_expose_eigenvalue_collisions_and_geometric_multiplicity() {
+    with_ctx(|ctx| {
+        let matrix = crate::support::matrix(ctx, &[&["x", "1"], &["0", "0"]]);
+        let vectors = ctx.eigenvectors(matrix, Default::default())?;
+        let generic = ctx.matrix_generic(vectors, Default::default())?;
+        assert_eq!(
+            ctx.sequence_len(generic, Default::default())?,
+            Integer::from_i64(2)
+        );
+        let zero = crate::support::parse(ctx, "x = 0");
+        let exceptional = ctx.matrix_when(vectors, zero, Default::default())?;
+        assert_eq!(
+            ctx.sequence_len(exceptional, Default::default())?,
+            Integer::ONE
+        );
+        let space = ctx.sequence_prefix(exceptional, &Integer::ONE, Default::default())?[0];
+        assert_eq!(ctx.basis(space, Default::default())?.len(), 1);
+        let multiplicity = ctx.algebraic_multiplicity(space, Default::default())?;
+        assert_eq!(
+            crate::support::text(ctx, multiplicity)
+                .split_whitespace()
+                .next(),
+            Some("2")
+        );
+        Ok(())
+    });
+}

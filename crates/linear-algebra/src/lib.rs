@@ -55,6 +55,31 @@ pub const OPERATIONS: &[&str] = &[
     "cofactor_matrix",
     "adjugate",
     "is_nilpotent",
+    "eigenvalues",
+    "eigenvectors",
+    "is_diagonalizable",
+    "decomposition",
+    "sequence.prefix",
+    "sequence.len",
+    "minimum",
+    "maximum",
+    "eigenvalue",
+    "contains",
+    "decomposition.solve",
+    "decomposition.factor",
+    "algebraic_multiplicity",
+    "basis",
+    "dimension",
+    "matrix_cases",
+    "matrix_condition",
+    "matrix_generic",
+    "matrix_when",
+    "row_reduction.matrix",
+    "row_reduction.pivot_columns",
+    "eigenvector_matrix",
+    "diagonal_matrix",
+    "jordan.p",
+    "jordan.j",
 ];
 
 /// Registers the `matrix` function and this area's operations.
@@ -69,6 +94,9 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         };
     }
     matrix::register(builder)?;
+    spectral::register(builder)?;
+    parameter_cases::register(builder)?;
+    decomposition::register(builder)?;
     builder.operation_with_pending_facts(
         "exp",
         strict!("exp", deferred::exp),
@@ -110,20 +138,13 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         strict!("linear_solve", solve::linear_solve_operation),
         operations::pending::facts,
     )?;
-    builder.operation_with_pending_facts(
-        "row_reduce",
-        strict!("row_reduce", reduction::row_reduce_operation),
-        operations::pending::facts,
-    )?;
+    builder.operation("row_reduce", reduction::row_reduce_operation)?;
     builder.operation(
         "pivot_columns",
         strict!("pivot_columns", reduction::pivot_columns_operation),
     )?;
-    builder.operation("rank", strict!("rank", reduction::rank_operation))?;
-    builder.operation(
-        "null_space",
-        strict!("null_space", reduction::null_space_operation),
-    )?;
+    builder.operation("rank", reduction::rank_operation)?;
+    builder.operation("null_space", reduction::null_space_operation)?;
     builder.operation_with_pending_facts(
         "characteristic_polynomial",
         strict!(

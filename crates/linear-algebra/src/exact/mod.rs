@@ -17,3 +17,7 @@ pub mod multimodular;
 pub mod rational;
 
 mod residual;
+
+pub(crate) mod integer_forms;
+pub(crate) mod orthogonal;
+pub(crate) mod triangular;

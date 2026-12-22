@@ -156,15 +156,16 @@ fn options_definition(out: &mut String, operation: &Operation) {
     out.push_str("#[repr(C)]\n");
     writeln!(out, "pub struct {name} {{").unwrap();
     out.push_str("    /// The struct's size, set by the init function.\n    pub size: usize,\n");
-    for parameter in operation.options() {
+    for entry in super::option_layout(operation) {
+        let Some(parameter) = entry else {
+            out.push_str("    pub budget: *const crate::CallBudget,\n");
+            continue;
+        };
         writeln!(out, "    /// {}", parameter.documentation).unwrap();
         for (field, kind) in fields(parameter) {
             let field = crate::names::rust_parameter(&field);
             writeln!(out, "    pub {field}: {kind},").unwrap();
         }
-    }
-    if operation.has_call_budget() {
-        out.push_str("    pub budget: *const crate::CallBudget,\n");
     }
     out.push_str("}\n");
 

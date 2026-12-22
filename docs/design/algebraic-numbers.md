@@ -295,18 +295,16 @@ is the plastic number). LaTeX: `\operatorname{root}\left(\left(\#1
 forms). Open: a named-variable form (`root(x ↦ x³ − x − 1, 0)`) and a short
 display such as `root₀(x³ − x − 1)`.
 
-## Eigenvalues (not in this stage)
+## Eigenvalues
 
-Out of scope for the bones (user, 2026-12-17). What they would need on top
-of this page: `eigenvalues(M)` = roots of the characteristic polynomial's
-irreducible factors with multiplicity (rational matrices: Berkowitz,
-factor, `all_roots`); symbolic matrices need roots of polynomials with
-symbolic coefficients (degree ≤ 2 by formula with guards, higher degree
-has no root value); Gaussian-rational matrices need roots over ℚ(ⅈ) (the
-norm polynomial, then picking the roots of the original factor);
-eigenvectors, diagonalization, and Jordan forms need linear algebra over
-ℚ(α) (null spaces with entries in a number field). The SymPy eigen
-benchmark items stay blocked.
+The exact rational-matrix slice is approved. See [Exact spectra of rational
+matrices](rational-matrix-spectra.md): factor the characteristic polynomial
+and share exact embeddings and elimination over each number field across
+spectral observations. Symbolic matrices need roots of polynomials with
+symbolic coefficients (degree ≤ 2 by formula with guards); Gaussian-rational
+matrices need roots over ℚ(ⅈ), for example from the norm polynomial followed
+by exact filtering. Those slices and the SymPy eigen benchmark items are
+outside this implementation.
 
 ## Benchmarks
 
