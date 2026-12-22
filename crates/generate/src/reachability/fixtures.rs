@@ -10,6 +10,7 @@ use Input::{Expr as E, Integer as I, List as L, Text as T};
 pub(super) enum Input {
     Expr(&'static str),
     Integer(i64),
+    Bool(bool),
     Text(&'static str),
     List(&'static [Input]),
     Ring,
@@ -81,6 +82,12 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
         (name, _) if name.starts_with("solution_") => SOLUTION,
         ("vector" | "point", "components") => L(&[E("1"), E("2"), E("3")]),
         (_, "matrix") => MATRIX,
+        ("associated_legendre" | "spherical_harmonic", "order") | (_, "degree")
+            if op.area == verin_declarations::Area::SpecialFunctions
+                && p.kind == Type::Expression =>
+        {
+            E("1")
+        }
         ("hypergeometric", "upper" | "lower") => L(&[E("1")]),
         ("appell_f1", "upper_per_variable") => L(&[E("1"), E("2")]),
         (_, "polynomial") => E("x^2 - 2"),
@@ -90,6 +97,7 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
         ("decomposition.factor", "factor") => T("V"),
         _ => match p.kind {
             Type::Integer => I(1 + i64::from(op.name == "finite_field")),
+            Type::Bool => Input::Bool(true),
             Type::Text => T("reachability_argument"),
             Type::Choice(choices) => T(choices[0]),
             Type::DecimalLiteral => T("0.125"),
@@ -140,6 +148,9 @@ pub(super) fn option(op: &Operation) -> Option<(&'static str, Input)> {
         "image_set" => Some(("where", E("x != 0"))),
         "limit" => Some(("to", E("0"))),
         name if name.starts_with("elliptic_integral_") => Some(("parameter", E("1/4"))),
+        "jacobi_sn" | "jacobi_cn" | "jacobi_dn" | "jacobi_amplitude" => {
+            Some(("parameter", E("1/4")))
+        }
         _ => None,
     }
 }

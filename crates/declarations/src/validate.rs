@@ -144,12 +144,14 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
                                 Type::Optional(Type::Expression),
                                 Some(DefaultValue::Nothing)
                             )
-                    )
+                    ) || (parameter.keyword_only
+                        && parameter.kind == Type::Bool
+                        && parameter.default.is_none())
                 })
                 || operation.result != Type::Expression
             {
                 report(
-                    "a mathematical function takes scalar expressions or lists of them and returns an expression"
+                    "a mathematical function takes scalar expressions or lists of them, plus any required boolean convention keywords, and returns an expression"
                         .to_owned(),
                 );
             }

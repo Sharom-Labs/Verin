@@ -16,6 +16,195 @@ if TYPE_CHECKING:
     from verin import Expression
 
 
+def chebyshev_first_kind(x: _ExactOperand, *, degree: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Chebyshev polynomial of the first kind.
+
+    Args:
+        x: A real or complex scalar argument.
+        degree: The nonnegative integer polynomial degree.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("chebyshev_first_kind", x, degree, budget=budget)
+
+
+def chebyshev_second_kind(x: _ExactOperand, *, degree: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Chebyshev polynomial of the second kind.
+
+    Args:
+        x: A real or complex scalar argument.
+        degree: The nonnegative integer polynomial degree.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("chebyshev_second_kind", x, degree, budget=budget)
+
+
+def hermite_physicists(x: _ExactOperand, *, degree: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Physicists’ Hermite polynomial, with H₁(x) = 2x.
+
+    Args:
+        x: A real or complex scalar argument.
+        degree: The nonnegative integer polynomial degree.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("hermite_physicists", x, degree, budget=budget)
+
+
+def hermite_probabilists(x: _ExactOperand, *, degree: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Probabilists’ Hermite polynomial, with He₁(x) = x.
+
+    Args:
+        x: A real or complex scalar argument.
+        degree: The nonnegative integer polynomial degree.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("hermite_probabilists", x, degree, budget=budget)
+
+
+def legendre(x: _ExactOperand, *, degree: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Legendre polynomial.
+
+    Args:
+        x: A real or complex scalar argument.
+        degree: The nonnegative integer polynomial degree.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("legendre", x, degree, budget=budget)
+
+
+def associated_legendre(x: _ExactOperand, *, degree: _ExactOperand, order: _ExactOperand, condon_shortley_phase: bool, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Associated Legendre function with explicit Condon–Shortley phase selection.
+
+    Args:
+        x: A real or complex scalar argument.
+        degree: The nonnegative integer polynomial degree.
+        order: The integer order.
+        condon_shortley_phase: Whether to include the Condon–Shortley phase.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("associated_legendre", x, degree, order, condon_shortley_phase, budget=budget)
+
+
+def laguerre(x: _ExactOperand, *, degree: _ExactOperand, alpha: _ExactOperand | None = 0, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Generalized Laguerre polynomial, with alpha = 0 for the ordinary normalization.
+
+    Args:
+        x: A real or complex scalar argument.
+        degree: The nonnegative integer polynomial degree.
+        alpha: The shape parameter, zero when omitted.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("laguerre", x, degree, alpha, budget=budget)
+
+
+def gegenbauer(x: _ExactOperand, *, degree: _ExactOperand, alpha: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Gegenbauer polynomial.
+
+    Args:
+        x: A real or complex scalar argument.
+        degree: The nonnegative integer polynomial degree.
+        alpha: The first shape parameter.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("gegenbauer", x, degree, alpha, budget=budget)
+
+
+def jacobi_polynomial(x: _ExactOperand, *, degree: _ExactOperand, alpha: _ExactOperand, beta: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Jacobi polynomial, including degenerate shape parameters.
+
+    Args:
+        x: A real or complex scalar argument.
+        degree: The nonnegative integer polynomial degree.
+        alpha: The first shape parameter.
+        beta: The second shape parameter.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("jacobi_polynomial", x, degree, alpha, beta, budget=budget)
+
+
+def spherical_harmonic(*, degree: _ExactOperand, order: _ExactOperand, polar: _ExactOperand, azimuth: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Spherical harmonic with the Condon–Shortley phase.
+
+    Args:
+        degree: The nonnegative integer polynomial degree.
+        order: The integer order.
+        polar: The polar angle θ in radians.
+        azimuth: The azimuth angle φ in radians.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("spherical_harmonic", degree, order, polar, azimuth, budget=budget)
+
+
+def bernoulli_polynomial(x: _ExactOperand, *, degree: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Bernoulli polynomial, with B₁(x) = x − 1/2.
+
+    Args:
+        x: A real or complex scalar argument.
+        degree: The nonnegative integer polynomial degree.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("bernoulli_polynomial", x, degree, budget=budget)
+
+
+def lerch_transcendent(z: _ExactOperand, *, s: _ExactOperand, a: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The Lerch transcendent with the required exponent and shift.
+
+    Args:
+        z: A real or complex scalar.
+        s: The exponent in the defining series.
+        a: The shift in the defining series.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("lerch_transcendent", z, s, a, budget=budget)
+
+
+def jacobi_sn(x: _ExactOperand, *, parameter: _ExactOperand | None = None, modulus: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The Jacobi elliptic sine.
+
+    Args:
+        x: A real or complex scalar argument.
+        parameter: The parameter m. Supply exactly one of parameter and modulus.
+        modulus: The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("jacobi_sn", x, parameter, modulus, budget=budget)
+
+
+def jacobi_cn(x: _ExactOperand, *, parameter: _ExactOperand | None = None, modulus: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The Jacobi elliptic cosine.
+
+    Args:
+        x: A real or complex scalar argument.
+        parameter: The parameter m. Supply exactly one of parameter and modulus.
+        modulus: The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("jacobi_cn", x, parameter, modulus, budget=budget)
+
+
+def jacobi_dn(x: _ExactOperand, *, parameter: _ExactOperand | None = None, modulus: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The Jacobi elliptic delta amplitude.
+
+    Args:
+        x: A real or complex scalar argument.
+        parameter: The parameter m. Supply exactly one of parameter and modulus.
+        modulus: The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("jacobi_dn", x, parameter, modulus, budget=budget)
+
+
+def jacobi_amplitude(x: _ExactOperand, *, parameter: _ExactOperand | None = None, modulus: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """The unwrapped real Jacobi amplitude.
+
+    Args:
+        x: A real or complex scalar argument.
+        parameter: The parameter m. Supply exactly one of parameter and modulus.
+        modulus: The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("jacobi_amplitude", x, parameter, modulus, budget=budget)
+
+
 def hankel_first_kind(x: _ExactOperand, *, order: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
     """The principal Hankel function of the first kind.
 
@@ -417,4 +606,4 @@ def zeta_function(s: _ExactOperand, *, a: _ExactOperand | None = None, budget: t
     """
     return _verin.call("zeta_function", s, a, budget=budget)
 
-__all__ = ["hankel_first_kind", "hankel_second_kind", "spherical_bessel_first_kind", "spherical_bessel_second_kind", "airy_ai", "airy_bi", "bessel_first_kind", "bessel_second_kind", "modified_bessel_first_kind", "modified_bessel_second_kind", "beta_function", "beta_incomplete", "beta_incomplete_regularized", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"]
+__all__ = ["chebyshev_first_kind", "chebyshev_second_kind", "hermite_physicists", "hermite_probabilists", "legendre", "associated_legendre", "laguerre", "gegenbauer", "jacobi_polynomial", "spherical_harmonic", "bernoulli_polynomial", "lerch_transcendent", "jacobi_sn", "jacobi_cn", "jacobi_dn", "jacobi_amplitude", "hankel_first_kind", "hankel_second_kind", "spherical_bessel_first_kind", "spherical_bessel_second_kind", "airy_ai", "airy_bi", "bessel_first_kind", "bessel_second_kind", "modified_bessel_first_kind", "modified_bessel_second_kind", "beta_function", "beta_incomplete", "beta_incomplete_regularized", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"]

@@ -5,6 +5,7 @@ mod functions;
 mod index;
 mod names;
 mod properties;
+mod static_index;
 mod static_notation;
 mod suggest;
 
@@ -20,10 +21,10 @@ use names::Names;
 use properties::Properties;
 
 pub use builder::RegistryBuilder;
+#[doc(hidden)]
+pub use static_index::{StaticCatalogueIndex, static_row_count};
 use static_notation::StaticCatalogues;
-pub use static_notation::{
-    NotationMetadata, StaticCatalogueStorage, StaticNotation, StaticNotations,
-};
+pub use static_notation::{NotationMetadata, StaticNotation, StaticNotations};
 
 /// Identifies a public operation (`simplify`, `derivative`, ...). Resolved by
 /// exact name at startup; the generated API caches the identifier.
@@ -132,6 +133,7 @@ pub enum RegistrationError {
     StaticNotationPolicy(String),
     DuplicateStaticNotations,
     UnsortedStaticNotations,
+    StaticCatalogueIndexMismatch,
     /// A declared operation has no implementation.
     Unimplemented(String),
     /// An implementation exists for an operation nobody declared.
@@ -216,7 +218,7 @@ impl Registry {
             .or_else(|| {
                 decorations
                     .is_empty()
-                    .then(|| self.static_notations.head_id_hashed(name, hash))
+                    .then(|| self.static_notations.head_id(name, hash))
                     .flatten()
                     .map(FunctionId)
             })
@@ -245,7 +247,7 @@ impl Registry {
             Some(number) => Some(OperationId(self.operation_ids[number as usize])),
             None => self
                 .static_notations
-                .operation_id_hashed(name, hash)
+                .operation_id(name, hash)
                 .map(OperationId),
         }
     }

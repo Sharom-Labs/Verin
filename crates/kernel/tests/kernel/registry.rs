@@ -402,8 +402,7 @@ fn registrations_across_several_catalogues_reject_duplicate_names_in_their_names
 }
 
 #[test]
-fn a_shared_index_never_supplies_an_operation_from_another_registry() {
-    static STORAGE: StaticCatalogueStorage = StaticCatalogueStorage::new();
+fn a_catalogue_never_supplies_an_operation_from_another_registry() {
     static HEAD: [StaticNotation; 1] = [StaticNotation::head("form", 1)];
     static FIRST: [StaticNotation; 1] = [StaticNotation::operation("first", nothing, 0)];
     static SECOND: [StaticNotation; 1] = [StaticNotation::operation("second", nothing, 0)];
@@ -411,8 +410,7 @@ fn a_shared_index_never_supplies_an_operation_from_another_registry() {
         let mut b = RegistryBuilder::new();
         b.static_notations(StaticNotations::new(&HEAD)).unwrap();
         b.static_notations(StaticNotations::new(catalogue)).unwrap();
-        b.finish_with_static_catalogues(&[name], Some(&STORAGE))
-            .unwrap()
+        b.finish(&[name]).unwrap()
     };
     for (registry, name, absent) in [
         (build(&FIRST, "first"), "first", "second"),
@@ -425,5 +423,84 @@ fn a_shared_index_never_supplies_an_operation_from_another_registry() {
         );
         assert_eq!(registry.operation(absent), None);
         assert!(registry.function("form").is_some());
+    }
+}
+
+#[test]
+fn a_catalogue_must_be_sorted_and_unique_before_a_registry_can_use_it() {
+    let _test = verin_test_support::start();
+    static UNSORTED: [StaticNotation; 2] = [
+        StaticNotation::head("second", 1),
+        StaticNotation::head("first", 1),
+    ];
+    static DUPLICATE: [StaticNotation; 2] = [
+        StaticNotation::head("same", 1),
+        StaticNotation::head("same", 2),
+    ];
+    for (rows, expected) in [
+        (&UNSORTED, RegistrationError::UnsortedStaticNotations),
+        (&DUPLICATE, RegistrationError::DuplicateStaticNotations),
+    ] {
+        let mut builder = RegistryBuilder::new();
+        builder
+            .static_notations(StaticNotations::new(rows))
+            .unwrap();
+        assert_eq!(builder.finish(&[]).err(), Some(expected));
+    }
+}
+
+#[test]
+fn fixed_and_fresh_catalogues_find_the_same_names() {
+    // Names cover every tail length of the chunked hash and include UTF-8.
+    static ROWS: [StaticNotation; 9] = [
+        StaticNotation::operation("a", nothing, 0),
+        StaticNotation::operation("ab", nothing, 0),
+        StaticNotation::operation("abc", nothing, 0),
+        StaticNotation::operation("abcd", nothing, 0),
+        StaticNotation::operation("abcde", nothing, 0),
+        StaticNotation::operation("abcdef", nothing, 0),
+        StaticNotation::operation("abcdefg", nothing, 0),
+        StaticNotation::operation("abcdefgh", nothing, 0),
+        StaticNotation::operation("λambda_long", nothing, 0),
+    ];
+    static HEAD: [StaticNotation; 1] = [StaticNotation::head("abcdefgh", 1)];
+    const TABLES: &[StaticNotations] = &[StaticNotations::new(&ROWS), StaticNotations::new(&HEAD)];
+    static INDEX: verin_kernel::StaticCatalogueIndex<10, 32> =
+        verin_kernel::StaticCatalogueIndex::new(&[TABLES]);
+    let _test = verin_test_support::start();
+    let builder = || {
+        let mut builder = RegistryBuilder::new();
+        for &table in TABLES {
+            builder.static_notations(table).unwrap();
+        }
+        builder
+    };
+    let names = [
+        "a",
+        "ab",
+        "abc",
+        "abcd",
+        "abcde",
+        "abcdef",
+        "abcdefg",
+        "abcdefgh",
+        "λambda_long",
+    ];
+    // Recomputes the entire set of slots using runtime hashes. A matching
+    // lookup alone could miss an error if probing happened to find the row.
+    builder().validate_static_index(&INDEX).unwrap();
+    let checked = builder().finish(&names).unwrap();
+    let fixed = builder().finish_prevalidated(&INDEX).unwrap();
+    for name in names.into_iter().chain(["", "abcdefghi", "λambda"]) {
+        let operation = fixed.operation(name);
+        assert_eq!(operation, checked.operation(name));
+        if let Some(id) = operation {
+            assert_eq!(fixed.operation_name(id), name);
+        }
+        let head = fixed.function(name);
+        assert_eq!(head, checked.function(name));
+        if let Some(id) = head {
+            assert_eq!(fixed.function_descriptor(id).unwrap().name, name);
+        }
     }
 }

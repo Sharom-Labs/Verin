@@ -106,12 +106,7 @@ fn module_file(areas: &[(Area, Vec<&Operation>)]) -> String {
         writeln!(out, "    {}::CACHEABLE_OPERATIONS,", area.module_name()).unwrap();
     }
     out.push_str("];\n");
-    out.push_str("\n/// Each area's operation signatures, in area order.\n");
-    out.push_str("pub(crate) const OPERATION_SIGNATURES: &[&[crate::OperationSignature]] = &[\n");
-    for (area, _) in areas {
-        writeln!(out, "    {}::OPERATION_SIGNATURES,", area.module_name()).unwrap();
-    }
-    out.push_str("];\n");
+    out.push_str(&signatures::index(areas));
     out.push_str("\n/// The option whose presence defers a declared call, if any.\n");
     out.push_str(
         "pub(crate) fn deferring_option(name: &str) -> Option<usize> {\n    match name {\n",

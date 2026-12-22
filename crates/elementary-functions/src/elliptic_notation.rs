@@ -53,6 +53,17 @@ pub(super) fn construct_third(c: &mut Construction<'_, '_>) -> Result<RuleOutcom
     check_arity(c, 2)
 }
 
+pub(super) fn construct_jacobi(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
+    if c.arguments().len() == 2 {
+        Ok(RuleOutcome::Keep)
+    } else {
+        Err(invalid(
+            "arguments",
+            "expected the argument and one elliptic parameter",
+        ))
+    }
+}
+
 fn check_arity(c: &Construction<'_, '_>, complete: usize) -> Result<RuleOutcome, Error> {
     if matches!(c.arguments().len(), n if n == complete || n == complete + 1) {
         Ok(RuleOutcome::Keep)

@@ -4,8 +4,8 @@
 //! Run by `just generate`; `just generate --check` fails when the committed
 //! output differs. Files are rewritten only when their content changes, so
 //! unchanged outputs keep their modification times and trigger no rebuild,
-//! and every output is split by area, so adding an operation rewrites only
-//! its own area's files.
+//! and operation bodies are split by area. Adding an operation only changes
+//! its area's files and any affected shared index or catalogue.
 
 mod c;
 mod documentation;
