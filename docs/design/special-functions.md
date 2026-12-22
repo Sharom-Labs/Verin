@@ -320,6 +320,54 @@ reciprocal of $(1-n\sin^2\phi)\sqrt{1-m\sin^2\phi}$. The enclosure
 majorant includes the geometric series of this extra factor, and the
 complete evaluator rejects the singular endpoint $n=1$.
 
+## Cylindrical Bessel, Airy, Hankel and spherical Bessel functions
+
+The cylindrical functions take a required `order=`. `bessel_first_kind`
+and `modified_bessel_first_kind` are the principal $J_\nu(x)$ and
+$I_\nu(x)$, normalized by their $(x/2)^\nu/\Gamma(\nu+1)$ series.
+For noninteger order the principal power has cut $(-\infty,0]$; for
+integer order both functions are entire in $x$, with negative integer
+orders handled by reflection ($J_{-n}=(-1)^nJ_n$, $I_{-n}=I_n$).
+The apparent gamma singularity at a negative integer order is removable,
+not a pole. At zero, use the series limit when finite, not a totalized
+power.
+
+`bessel_second_kind` and `modified_bessel_second_kind` are the principal
+$Y_\nu$ and $K_\nu$ on the same slit plane, singular at the origin for
+real orders. At noninteger order they are the connection formulas
+$Y_\nu=(\cos(\pi\nu)J_\nu-J_{-\nu})/\sin(\pi\nu)$ and
+$K_\nu=\pi(I_{-\nu}-I_\nu)/(2\sin(\pi\nu))$. Integer order is a
+removable parameter singularity, with a logarithmic-series limit; never
+evaluate the connection formula by dividing by zero. Derivatives hold
+with the order fixed and on the same analytic domain. The $x$ derivatives
+of $J_\nu,Y_\nu$ are $(F_{\nu-1}-F_{\nu+1})/2$, that of $I_\nu$
+is $(I_{\nu-1}+I_{\nu+1})/2$, and that of $K_\nu$ is
+$-(K_{\nu-1}+K_{\nu+1})/2$. A varying order is not silently dropped.
+
+`airy_ai(x)` and `airy_bi(x)` are entire solutions of $f''=xf$.
+Their values and slopes at zero are $(3^{-2/3}/\Gamma(2/3),-3^{-1/3}/\Gamma(1/3))$
+and $(3^{-1/6}/\Gamma(2/3),3^{1/6}/\Gamma(1/3))$ respectively.
+There is no parameter pole. The two entire series from those initial
+values also give their derivatives term by term.
+
+`hankel_first_kind` and `hankel_second_kind` are $J_\nu+iY_\nu$ and
+$J_\nu-iY_\nu$ with the same cut and origin exclusion as $Y_\nu$.
+Their argument derivatives use the cylindrical difference recurrence.
+`spherical_bessel_first_kind` and `spherical_bessel_second_kind` are
+$\sqrt{\pi/(2x)}(J_{\nu+1/2}(x),Y_{\nu+1/2}(x))$ on the principal
+slit plane; the factor $(x/2)^{\nu+1/2}$ combines with the square root
+on that sheet. At nonnegative integer degree the first kind extends to
+an entire function, and the second kind is meromorphic in $x$ with a
+pole at zero. At regular nonzero arguments either derivative is
+$\nu F_\nu/x-F_{\nu+1}$; the guard excludes use of this quotient at zero.
+
+Certified evaluation starts with bounded power series and connection
+formulas whose denominators are certified nonzero, using integer-order
+formulas where they are supported. Airy uses bounded entire series;
+Hankel and spherical enclosures compose the cylindrical enclosures.
+Unsupported regions, ambiguous cuts or removable parameter singularities
+without a certified limit, and unproved precision all fail closed.
+
 ## Hypergeometric series: parameter poles and the principal branches
 
 `hypergeometric(z, upper=[...], lower=[...])` takes both lists, including
