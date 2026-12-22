@@ -90,11 +90,22 @@ def verify_wheel(wheel: Path) -> None:
                 raise ValueError(f"{wheel.name}: missing or incorrect GMP license file {name}")
 
 
-def add_license_payload(wheel: Path, archive: bytes, work: Path, out: Path) -> Path:
+def normalize_sbom_references(info: Path, workspace: Path) -> None:
+    # Cargo uses absolute file URLs as package IDs for workspace members.
+    # Keep each repository-relative ID and all links to it in the SBOM.
+    prefix = f"path+{workspace.as_uri()}/"
+    for file in (info / "sboms").glob("*.cyclonedx.json"):
+        data = file.read_text(encoding="utf-8")
+        if prefix in data:
+            file.write_text(data.replace(prefix, "cargo-workspace:"), encoding="utf-8")
+
+
+def repack_wheel(wheel: Path, archive: bytes, work: Path, out: Path) -> Path:
     unpacked = work / "unpacked"
     run(sys.executable, "-m", "wheel", "unpack", "--dest", unpacked, wheel)
     [tree] = unpacked.iterdir()
     [info] = tree.glob("*.dist-info")
+    normalize_sbom_references(info, ROOT)
     meta_path = info / "METADATA"
     meta = metadata(meta_path.read_bytes())
     expression = meta["License-Expression"]
@@ -178,7 +189,7 @@ def build(out: Path, archive_path: Path | None, jobs: int) -> None:
             run("delocate-wheel", "--require-archs", platform.machine(), "-w", audited, wheel, env=env)
         [wheel] = audited.glob("*.whl")
         shutil.rmtree(prefix)
-        final = add_license_payload(wheel, archive, work, work / "final")
+        final = repack_wheel(wheel, archive, work, work / "final")
         smoke(final, work)
         out.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(final, out / final.name)
