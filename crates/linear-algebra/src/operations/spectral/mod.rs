@@ -216,6 +216,18 @@ pub(crate) fn jordan_form(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error>
     decompose(ctx, args, true)
 }
 
+fn decomposition(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    let [matrix, Value::Text(kind), over] = args else {
+        return Err(invalid("kind", "use eigen or jordan"));
+    };
+    let jordan = match kind.as_str() {
+        "eigen" => false,
+        "jordan" => true,
+        _ => return Err(invalid("kind", "use eigen or jordan")),
+    };
+    decompose(ctx, &[matrix.clone(), over.clone()], jordan)
+}
+
 fn decompose(ctx: &Ctx<'_>, args: &[Value], jordan: bool) -> Result<Value, Error> {
     let name = if jordan { "jordan_form" } else { "diagonalize" };
     let (matrix, guards) = source(ctx, name, args)?;
@@ -342,6 +354,7 @@ pub(crate) fn register(
     builder.operation("eigenvectors", eigenvectors)?;
     builder.operation("diagonalize", diagonalize)?;
     builder.operation("jordan_form", jordan_form)?;
+    builder.operation("decomposition", decomposition)?;
     builder.operation("is_diagonalizable", is_diagonalizable)?;
     builder.operation_with_structural_query("math_sequence_prefix", |ctx, args| {
         let count = crate::operations::size(args, 1, "count")?;
@@ -457,22 +470,36 @@ fn extreme(ctx: &Ctx<'_>, args: &[Value], descending: bool) -> Result<Value, Err
     let value = if let Some(value) = value {
         value
     } else {
+        let (parts, guards) = fields(ctx, sequence, "math_sequence")?;
+        let order = Order::parse(
+            ctx,
+            &[
+                Value::Nothing,
+                by.clone(),
+                Value::Text(
+                    if descending {
+                        "descending"
+                    } else {
+                        "ascending"
+                    }
+                    .into(),
+                ),
+                Value::Nothing,
+                Value::Nothing,
+            ],
+        )?;
         let mut best = None;
-        for item in values(ctx, sequence, usize::MAX)? {
-            if let Some(previous) = best {
-                let order = verin_algebraic_numbers::compare_real(ctx, item, previous)?;
-                if if descending {
-                    order.is_gt()
-                } else {
-                    order.is_lt()
-                } {
-                    best = Some(item);
-                }
-            } else {
-                best = Some(item);
+        for &item in tuple(ctx, parts[0])? {
+            let score = order.score_value(ctx, item)?;
+            if match best {
+                Some((_, previous)) => order.compare(ctx, score, previous)?.is_lt(),
+                None => true,
+            } {
+                best = Some((item, score));
             }
         }
-        best
+        best.map(|(item, _)| with_guards(ctx, item, &guards))
+            .transpose()?
     };
     value.map(Value::Expr).ok_or_else(|| {
         Error::new(
@@ -509,7 +536,15 @@ fn contains_vector(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
             "scalar-vector product did not return an expression",
         ));
     };
-    let condition = ctx.construct_builtin(BuiltinFunction::Equal, &[left, right])?;
+    let left = matrix::read_dense(ctx, "contains", left)?;
+    let right = matrix::read_dense(ctx, "contains", right)?;
+    let equalities = left
+        .entries
+        .into_iter()
+        .zip(right.entries)
+        .map(|(a, b)| ctx.construct_builtin(BuiltinFunction::Equal, &[a, b]))
+        .collect::<Result<Vec<_>, _>>()?;
+    let condition = ctx.construct_builtin(BuiltinFunction::And, &equalities)?;
     vector_guards.extend(guards);
     Ok(Value::Expr(with_guards(ctx, condition, &vector_guards)?))
 }

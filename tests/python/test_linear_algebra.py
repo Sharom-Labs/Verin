@@ -256,26 +256,30 @@ def test_matrix_exponential_propagates_on_an_invariant_plane(sign, k):
 
 
 def test_exact_matrix_spectrum_order_and_multiplicity():
-    from verin import MathSequence, Rational
+    from verin import Integer, MathSequence, Rational
 
     a = Matrix([[-3, 0, 0], [0, Rational(1, 2), 1], [0, 0, Rational(1, 2)]])
     levels = a.eigenvalues(ordered="descending")
     assert isinstance(levels, MathSequence)
     assert levels[:2] == [Rational(1, 2), Rational(1, 2)]
-    assert levels[-1] == -3
-    assert levels.minimum() == -3
+    assert levels[-1] == Integer(-3)
+    assert levels.minimum() == Integer(-3)
     assert levels.maximum() == Rational(1, 2)
-    assert a.eigenvalues(nearest=0)[:3] == [Rational(1, 2), Rational(1, 2), -3]
+    assert a.eigenvalues(nearest=-2)[:2] == [Integer(-3), Rational(1, 2)]
+    assert a.eigenvalues(by="magnitude")[0] == Rational(1, 2)
+    assert a.eigenvalues(nearest=0)[:3] == [Rational(1, 2), Rational(1, 2), Integer(-3)]
     with pytest.raises(ValueError, match="nearest"):
         a.eigenvalues(by="value", nearest=0)
 
 
 def test_diagonalization_and_jordan_for_exact_rational_matrices():
-    from verin import Eigenspace, NotDiagonalizableError
+    from verin import Eigenspace, Integer, NotDiagonalizableError, Unknown
 
     a = Matrix([[2, 1], [0, 3]])
     assert bool(a.is_diagonalizable())
-    v, d = a.diagonalize()
+    result = a.decomposition("eigen")
+    assert result == a.diagonalize()
+    v, d = result
     assert a * v == v * d
     assert v.rank() == 2
 
@@ -285,14 +289,17 @@ def test_diagonalization_and_jordan_for_exact_rational_matrices():
     assert len(spaces) == 1
     space = spaces[0]
     assert isinstance(space, Eigenspace)
-    assert space.eigenvalue == 2
-    assert space.algebraic_multiplicity == 2
-    assert space.dimension == 1
+    assert space.eigenvalue == Integer(2)
+    assert space.algebraic_multiplicity == Integer(2)
+    assert space.dimension == Integer(1)
     assert a * space.basis[0] == 2 * space.basis[0]
-    assert bool(space.contains(space.basis[0]).always())
+    assert space.contains(space.basis[0]).always() is True
+    assert space.contains(Matrix([[0], [1]])).always() is False
+    assert Matrix([[Symbol("spectral_t"), 1], [0, 0]]).is_diagonalizable() is Unknown
     with pytest.raises(NotDiagonalizableError):
         a.diagonalize()
-    form = a.jordan_form()
+    form = a.decomposition("jordan")
+    assert form == a.jordan_form()
     p, j = form
     right = Matrix([[5], [4]])
     assert a * form.solve(right) == right
@@ -301,24 +308,26 @@ def test_diagonalization_and_jordan_for_exact_rational_matrices():
 
 
 def test_spectral_orders_do_not_guess_for_nonreal_eigenvalues():
-    from verin import Reals
+    from verin import Integer, NotDiagonalizableError, Reals
 
     a = Matrix([[0, -1, 0], [1, 0, 0], [0, 0, 2]])
     with pytest.raises(ValueError, match="not real"):
         a.eigenvalues()[0]
-    assert a.eigenvalues(over=Reals)[:] == [2]
+    assert a.eigenvalues(over=Reals)[:] == [Integer(2)]
+    with pytest.raises(NotDiagonalizableError, match="non-real"):
+        a.diagonalize(over=Reals)
     low, high, last = a.eigenvalues(by="real_part")[:3]
     assert low == high.conjugate()
-    assert last == 2
+    assert last == Integer(2)
     negative, real, positive = a.eigenvalues(by="imaginary_part")[:3]
     assert negative == positive.conjugate()
-    assert negative.imaginary_part() == -1
-    assert positive.imaginary_part() == 1
-    assert real == 2
+    assert negative.imaginary_part() == Integer(-1)
+    assert positive.imaginary_part() == Integer(1)
+    assert real == Integer(2)
 
 
 def test_exact_spectrum_can_be_filtered_by_an_open_interval():
-    from verin import Interval
+    from verin import Integer, Interval
 
     a = Matrix([[1, 0, 0], [0, 2, 0], [0, 0, 3]])
-    assert a.eigenvalues(within=Interval(1, 3, left_open=True))[:] == [2, 3]
+    assert a.eigenvalues(within=Interval(1, 3, left_open=True))[:] == [Integer(2), Integer(3)]

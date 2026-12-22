@@ -61,6 +61,44 @@ CHECK_C_SYMBOL(verin_adjugate_options_init);
 CHECK_C_SYMBOL(verin_adjugate_lazy);
 CHECK_C_SYMBOL(verin_is_nilpotent);
 CHECK_C_SYMBOL(verin_is_nilpotent_options_init);
+CHECK_C_SYMBOL(verin_eigenvalues);
+CHECK_C_SYMBOL(verin_eigenvalues_options_init);
+CHECK_C_SYMBOL(verin_eigenvectors);
+CHECK_C_SYMBOL(verin_eigenvectors_options_init);
+CHECK_C_SYMBOL(verin_is_diagonalizable);
+CHECK_C_SYMBOL(verin_is_diagonalizable_options_init);
+CHECK_C_SYMBOL(verin_diagonalize);
+CHECK_C_SYMBOL(verin_diagonalize_options_init);
+CHECK_C_SYMBOL(verin_jordan_form);
+CHECK_C_SYMBOL(verin_jordan_form_options_init);
+CHECK_C_SYMBOL(verin_math_sequence_prefix);
+CHECK_C_SYMBOL(verin_math_sequence_prefix_options_init);
+CHECK_C_SYMBOL(verin_math_sequence_length);
+CHECK_C_SYMBOL(verin_math_sequence_length_options_init);
+CHECK_C_SYMBOL(verin_minimum);
+CHECK_C_SYMBOL(verin_minimum_options_init);
+CHECK_C_SYMBOL(verin_maximum);
+CHECK_C_SYMBOL(verin_maximum_options_init);
+CHECK_C_SYMBOL(verin_contains);
+CHECK_C_SYMBOL(verin_contains_options_init);
+CHECK_C_SYMBOL(verin_decomposition_solve);
+CHECK_C_SYMBOL(verin_decomposition_solve_options_init);
+CHECK_C_SYMBOL(verin_eigenvalue);
+CHECK_C_SYMBOL(verin_eigenvalue_options_init);
+CHECK_C_SYMBOL(verin_algebraic_multiplicity);
+CHECK_C_SYMBOL(verin_algebraic_multiplicity_options_init);
+CHECK_C_SYMBOL(verin_basis);
+CHECK_C_SYMBOL(verin_basis_options_init);
+CHECK_C_SYMBOL(verin_dimension);
+CHECK_C_SYMBOL(verin_dimension_options_init);
+CHECK_C_SYMBOL(verin_eigenvector_matrix);
+CHECK_C_SYMBOL(verin_eigenvector_matrix_options_init);
+CHECK_C_SYMBOL(verin_diagonal_matrix);
+CHECK_C_SYMBOL(verin_diagonal_matrix_options_init);
+CHECK_C_SYMBOL(verin_jordan_p);
+CHECK_C_SYMBOL(verin_jordan_p_options_init);
+CHECK_C_SYMBOL(verin_jordan_j);
+CHECK_C_SYMBOL(verin_jordan_j_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_exp(ctx, parse(ctx, "1/2"), NULL, &result), "verin_exp");
@@ -183,4 +221,83 @@ CHECK_C_SYMBOL(verin_is_nilpotent_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_is_nilpotent(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_is_nilpotent");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_eigenvalues(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_eigenvalues");
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_eigenvectors(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_eigenvectors");
+    verin_value_free(result);
+}
+{
+    verin_truth result = VERIN_UNKNOWN;
+    check_operation_status(ctx, verin_is_diagonalizable(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_is_diagonalizable");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_diagonalize(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_diagonalize");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_jordan_form(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_jordan_form");
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_math_sequence_prefix(ctx, parse(ctx, "math_sequence((1, 2))"), 1, NULL, &result), "verin_math_sequence_prefix");
+    verin_value_free(result);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_math_sequence_length(ctx, parse(ctx, "math_sequence((1, 2))"), NULL, &result), "verin_math_sequence_length");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_minimum(ctx, parse(ctx, "math_sequence((1, 2))"), NULL, &result), "verin_minimum");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_maximum(ctx, parse(ctx, "math_sequence((1, 2))"), NULL, &result), "verin_maximum");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_contains(ctx, parse(ctx, "eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))"), parse(ctx, "matrix((1,),(0,))"), NULL, &result), "verin_contains");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_decomposition_solve(ctx, parse(ctx, "eigen_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))"), parse(ctx, "matrix((4,), (9,))"), NULL, &result), "verin_decomposition_solve");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_eigenvalue(ctx, parse(ctx, "eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))"), NULL, &result), "verin_eigenvalue");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_algebraic_multiplicity(ctx, parse(ctx, "eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))"), NULL, &result), "verin_algebraic_multiplicity");
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_basis(ctx, parse(ctx, "eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))"), NULL, &result), "verin_basis");
+    verin_value_free(result);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_dimension(ctx, parse(ctx, "eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))"), NULL, &result), "verin_dimension");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_eigenvector_matrix(ctx, parse(ctx, "eigen_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))"), NULL, &result), "verin_eigenvector_matrix");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_diagonal_matrix(ctx, parse(ctx, "eigen_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))"), NULL, &result), "verin_diagonal_matrix");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_jordan_p(ctx, parse(ctx, "jordan_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))"), NULL, &result), "verin_jordan_p");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_jordan_j(ctx, parse(ctx, "jordan_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))"), NULL, &result), "verin_jordan_j");
 }

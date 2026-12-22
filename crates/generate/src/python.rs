@@ -46,6 +46,13 @@ const RECEIVERS: &[&str] = &[
     "Function",
 ];
 
+// Preserve the existing wire representation for legacy predicates while
+// exposing the proper three-valued decision on new APIs.
+fn checked_truth(operation: &Operation) -> bool {
+    operation.result == Type::Truth
+        && (operation.area == Area::Conditions || operation.name == "is_diagonalizable")
+}
+
 pub fn outputs(areas: &[(Area, Vec<&Operation>)]) -> Vec<OutputFile> {
     let mut files = Vec::new();
     for (area, operations) in areas {
@@ -143,7 +150,7 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
         out.push_str("from __future__ import annotations\n\n");
     }
     out.push_str(&imports(operations, stub));
-    if area == Area::Conditions {
+    if area == Area::Conditions || operations.iter().any(|operation| checked_truth(operation)) {
         out.push_str("from verin._predicates import _Unknown, _decision\n");
     }
 
@@ -370,7 +377,7 @@ fn imports(operations: &[&Operation], stub: bool) -> String {
             .map(|parameter| parameter.kind)
             .chain([operation.result]);
         for kind in types {
-            if kind != Type::Truth || operation.area != Area::Conditions {
+            if kind != Type::Truth || !checked_truth(operation) {
                 names(kind, &mut typing, &mut classes);
             }
         }
@@ -663,7 +670,7 @@ fn write_function(
     let name = member(operation);
     let result = if operation.name == "characters" {
         "list[Character]".to_owned()
-    } else if operation.result == Type::Truth && operation.area == Area::Conditions {
+    } else if checked_truth(operation) {
         "bool | _Unknown".to_owned()
     } else {
         hint(operation.result)
@@ -759,7 +766,7 @@ fn write_function(
             "{indent}    return result if isinstance(result, _verin.Expression) else {conversion}"
         )
         .unwrap();
-    } else if operation.area == Area::Conditions && operation.result == Type::Truth {
+    } else if checked_truth(operation) {
         writeln!(out, "{indent}    return _decision({dispatch})").unwrap();
     } else {
         writeln!(out, "{indent}    return {dispatch}").unwrap();

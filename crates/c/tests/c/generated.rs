@@ -807,3 +807,36 @@ fn linear_congruence_returns_canonical_residues() {
         session.parse("FiniteSet(2,5,8,11)")
     );
 }
+
+#[test]
+fn the_c_spectrum_preserves_repeated_eigenvalues_and_detects_defectiveness() {
+    let session = Session::new();
+    let matrix = session.parse("matrix((2,1),(0,2))");
+    let mut sequence = 0;
+    let mut prefix = std::ptr::null_mut();
+    let mut value = 0;
+    let options = std::ptr::null();
+    unsafe {
+        assert_eq!(
+            verin_eigenvalues(session.ctx, matrix, options, &mut sequence),
+            OK
+        );
+        assert_eq!(
+            verin_math_sequence_prefix(session.ctx, sequence, 3, std::ptr::null(), &mut prefix),
+            OK
+        );
+        assert_eq!(verin_value_list_length(prefix), 2);
+        for index in 0..2 {
+            assert_eq!(
+                verin_value_expression(verin_value_list_item(prefix, index), &mut value),
+                OK
+            );
+            assert_eq!(value, session.integer(2));
+        }
+        verin_value_free(prefix);
+        assert_eq!(
+            verin_diagonalize(session.ctx, matrix, std::ptr::null(), &mut value),
+            MATHEMATICAL_ERROR
+        );
+    }
+}

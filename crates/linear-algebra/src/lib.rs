@@ -60,6 +60,7 @@ pub const OPERATIONS: &[&str] = &[
     "is_diagonalizable",
     "diagonalize",
     "jordan_form",
+    "decomposition",
     "math_sequence_prefix",
     "math_sequence_length",
     "minimum",

@@ -14,7 +14,10 @@ eigenvalue onto or across a boundary.
 
 The characteristic polynomial is computed over the rationals and factored
 before roots are observed. For real-value order, the factor root lists are
-merged incrementally, selecting only the embeddings needed for the prefix.
+merged incrementally, constructing only the embeddings needed for the prefix
+and avoiding complex isolation when requesting real roots. The root engine can
+isolate multiple real roots of a factor together; prefix selection does not
+require materializing the full eigenvalue list.
 Other orders may have to compare the scores of all the distinct roots. A
 score comparison or membership decision that cannot be proved raises rather
 than guesses. The factor catalog and exact embeddings are retained in the
@@ -26,11 +29,15 @@ both the root's `algebraic_multiplicity` and the `dimension` of its null space.
 The basis vectors are exact column matrices. `A.is_diagonalizable()` reports
 whether an eigenbasis exists over the complex numbers; it can be unknown
 outside the exact-rational slice. `A.diagonalize()` unpacks as `V, D`, with
-`A*V == V*D`. A proved shortage of independent eigenvectors raises
+A·V = V·D. A proved shortage of independent eigenvectors raises
 `NotDiagonalizableError`. For defective matrices use `P, J = A.jordan_form()`;
-then `A*P == P*J` and the Jordan blocks have ones on the superdiagonal.
+then A·P = P·J and the Jordan blocks have ones on the superdiagonal.
 The two decompositions also accept `over=Reals` where their forms exist over
-that field.
+that field, and are available as `A.decomposition("eigen")` and
+`A.decomposition("jordan")`. Use `d.solve(b)` to solve with the computed
+factors and the existing matrix-system solver. Other decomposition kinds
+and algorithm choices are outside this slice. A finite rational matrix
+needs no boundary conditions; `given=` is not inferred or silently ignored.
 
 For an irreducible characteristic factor `p`, elimination takes place in
 `Q[t]/(p)`, not on approximate eigenvalues. Each basis vector is evaluated at

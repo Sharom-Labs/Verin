@@ -4,7 +4,9 @@
 use std::cmp::Ordering;
 
 use verin_algebraic_numbers::{compare_real, real_embedding_count};
-use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, Truth, Value};
+use verin_kernel::{
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, StandardDomain, Truth, Value,
+};
 
 use super::core::{Factor, Spectrum};
 use crate::operations::invalid;
@@ -106,7 +108,7 @@ impl Order {
             return Ok(Vec::new());
         }
         let real_counts = self.real_counts(ctx, spectrum)?;
-        if self.key == Key::Value && self.within.is_none() {
+        if self.key == Key::Value {
             return self.merge_real_prefix(ctx, &spectrum.factors, &real_counts, take);
         }
         let mut entries = Vec::new();
@@ -219,10 +221,15 @@ impl Order {
             let Some((factor, index, root)) = winner else {
                 break;
             };
-            let append = factors[factor].multiplicity.min(take - out.len());
-            out.extend(std::iter::repeat_n(root, append));
-            if out.len() == take {
-                break;
+            if match self.within {
+                Some(set) => contains(ctx, set, root)?,
+                None => true,
+            } {
+                let append = factors[factor].multiplicity.min(take - out.len());
+                out.extend(std::iter::repeat_n(root, append));
+                if out.len() == take {
+                    break;
+                }
             }
             let next = if self.descending {
                 index.checked_sub(1)
@@ -236,7 +243,7 @@ impl Order {
         Ok(out)
     }
 
-    fn compare(self, ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Ordering, Error> {
+    pub(super) fn compare(self, ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Ordering, Error> {
         ctx.run().check()?;
         let order = compare_real(ctx, a, b)?;
         Ok(if self.descending {
@@ -263,6 +270,42 @@ impl Order {
             // The non-real roots are in consecutive conjugate pairs.
             factor.eigenvalue(ctx, real + ((index - real) ^ 1))?
         };
+        self.score_with_conjugate(ctx, root, conjugate)
+    }
+
+    pub(super) fn score_value(self, ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
+        let facts = ctx.facts(value)?;
+        if !facts.is_finite_scalar() {
+            return Err(invalid(
+                "sequence",
+                "sequence extrema need finite scalar values",
+            ));
+        }
+        let real = facts.domain.standard.contains(StandardDomain::REALS);
+        if self.key == Key::Value {
+            return if real {
+                Ok(value)
+            } else {
+                Err(invalid(
+                    "by",
+                    "the sequence needs an order for non-real values",
+                ))
+            };
+        }
+        let conjugate = if real {
+            value
+        } else {
+            expression_operation(ctx, "conjugate", &[Value::Expr(value)])?
+        };
+        self.score_with_conjugate(ctx, value, conjugate)
+    }
+
+    fn score_with_conjugate(
+        self,
+        ctx: &Ctx<'_>,
+        root: Expr,
+        conjugate: Expr,
+    ) -> Result<Expr, Error> {
         let half = ctx.rational(verin_kernel::Rational::new(
             Integer::ONE,
             Integer::from_i64(2),

@@ -25,7 +25,7 @@ pub fn real_embedding_count(ctx: &Ctx<'_>, p: &IntegerPolynomial) -> Result<usiz
     if p.degree() == Some(1) {
         return Ok(1);
     }
-    cache::with_real(ctx, p, <[_]>::len)
+    cache::with_real_only(ctx, p, <[_]>::len)
 }
 
 /// Construct one indexed embedding. This goes through the normal `root`

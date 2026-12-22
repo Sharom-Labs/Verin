@@ -210,6 +210,151 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         ],
         result: c"condition",
     },
+    OperationInfo {
+        name: c"eigenvalues",
+        parameters: &[
+            ParameterInfo { name: c"matrix", kind: c"expression", default: None },
+            ParameterInfo { name: c"over", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"by", kind: c"optional[choice[value, magnitude, real_part, imaginary_part]]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"ordered", kind: c"optional[choice[ascending, descending]]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"nearest", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"within", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"eigenvectors",
+        parameters: &[
+            ParameterInfo { name: c"matrix", kind: c"expression", default: None },
+        ],
+        result: c"list[expression]",
+    },
+    OperationInfo {
+        name: c"is_diagonalizable",
+        parameters: &[
+            ParameterInfo { name: c"matrix", kind: c"expression", default: None },
+        ],
+        result: c"truth",
+    },
+    OperationInfo {
+        name: c"diagonalize",
+        parameters: &[
+            ParameterInfo { name: c"matrix", kind: c"expression", default: None },
+            ParameterInfo { name: c"over", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"jordan_form",
+        parameters: &[
+            ParameterInfo { name: c"matrix", kind: c"expression", default: None },
+            ParameterInfo { name: c"over", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"math_sequence_prefix",
+        parameters: &[
+            ParameterInfo { name: c"sequence", kind: c"expression", default: None },
+            ParameterInfo { name: c"count", kind: c"integer", default: None },
+        ],
+        result: c"list[expression]",
+    },
+    OperationInfo {
+        name: c"math_sequence_length",
+        parameters: &[
+            ParameterInfo { name: c"sequence", kind: c"expression", default: None },
+        ],
+        result: c"integer",
+    },
+    OperationInfo {
+        name: c"minimum",
+        parameters: &[
+            ParameterInfo { name: c"sequence", kind: c"expression", default: None },
+            ParameterInfo { name: c"by", kind: c"optional[choice[value, magnitude, real_part, imaginary_part]]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"maximum",
+        parameters: &[
+            ParameterInfo { name: c"sequence", kind: c"expression", default: None },
+            ParameterInfo { name: c"by", kind: c"optional[choice[value, magnitude, real_part, imaginary_part]]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"contains",
+        parameters: &[
+            ParameterInfo { name: c"space", kind: c"expression", default: None },
+            ParameterInfo { name: c"vector", kind: c"expression", default: None },
+        ],
+        result: c"condition",
+    },
+    OperationInfo {
+        name: c"decomposition.solve",
+        parameters: &[
+            ParameterInfo { name: c"decomposition", kind: c"expression", default: None },
+            ParameterInfo { name: c"right_side", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"eigenvalue",
+        parameters: &[
+            ParameterInfo { name: c"space", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"algebraic_multiplicity",
+        parameters: &[
+            ParameterInfo { name: c"space", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"basis",
+        parameters: &[
+            ParameterInfo { name: c"space", kind: c"expression", default: None },
+        ],
+        result: c"list[expression]",
+    },
+    OperationInfo {
+        name: c"dimension",
+        parameters: &[
+            ParameterInfo { name: c"space", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"eigenvector_matrix",
+        parameters: &[
+            ParameterInfo { name: c"decomposition", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"diagonal_matrix",
+        parameters: &[
+            ParameterInfo { name: c"decomposition", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"jordan_p",
+        parameters: &[
+            ParameterInfo { name: c"decomposition", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"jordan_j",
+        parameters: &[
+            ParameterInfo { name: c"decomposition", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
 ];
 
 /// Options for `exp`. Start from `verin_exp_options_init`.
@@ -2117,6 +2262,1292 @@ pub unsafe extern "C" fn verin_is_nilpotent(
             let matrix = Expr::from_bits(matrix);
             let options = is_nilpotent_options(ctx, options)?;
             ctx.is_nilpotent(matrix, options)
+        })
+    }
+}
+
+/// Options for `eigenvalues`. Start from `verin_eigenvalues_options_init`.
+#[repr(C)]
+pub struct verin_eigenvalues_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// Use Complexes for all eigenvalues or Reals for the real ones.
+    pub over: u64,
+    /// Order by value (only for real values), magnitude, real part, or imaginary part.
+    pub by: i32,
+    /// Ascending by default; use descending to reverse the order.
+    pub ordered: i32,
+    /// Order by distance to this point, without by or ordered.
+    pub nearest: u64,
+    /// Retain only eigenvalues in this region.
+    pub within: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_eigenvalues_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_eigenvalues_options_init(options: *mut verin_eigenvalues_options) {
+    let defaults = verin_eigenvalues_options {
+        size: size_of::<verin_eigenvalues_options>(),
+        over: 0,
+        by: 0,
+        ordered: 0,
+        nearest: 0,
+        within: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_eigenvalues_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_eigenvalues_options` of at least its `size` bytes.
+unsafe fn eigenvalues_options(ctx: &Ctx<'_>, options: *const verin_eigenvalues_options) -> Result<EigenvaluesOptions, Error> {
+    let mut chosen = EigenvaluesOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_eigenvalues_options, over)) { chosen.over = optional_expression(bits); }
+        if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_eigenvalues_options, by)) { chosen.by = eigenvalues_by(number, "by")?; }
+        if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_eigenvalues_options, ordered)) { chosen.ordered = eigenvalues_ordered(number, "ordered")?; }
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_eigenvalues_options, nearest)) { chosen.nearest = optional_expression(bits); }
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_eigenvalues_options, within)) { chosen.within = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_eigenvalues_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// `verin_eigenvalues_by` as a choice of `eigenvalues`'s `by` (0: absent).
+fn eigenvalues_by(number: i32, parameter: &str) -> Result<Option<EigenvaluesBy>, Error> {
+    match number {
+        0 => Ok(None),
+        1 => Ok(Some(EigenvaluesBy::Value)),
+        2 => Ok(Some(EigenvaluesBy::Magnitude)),
+        3 => Ok(Some(EigenvaluesBy::RealPart)),
+        4 => Ok(Some(EigenvaluesBy::ImaginaryPart)),
+        other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_EIGENVALUES_BY_* constants"))),
+    }
+}
+
+/// `verin_eigenvalues_ordered` as a choice of `eigenvalues`'s `ordered` (0: absent).
+fn eigenvalues_ordered(number: i32, parameter: &str) -> Result<Option<EigenvaluesOrdered>, Error> {
+    match number {
+        0 => Ok(None),
+        1 => Ok(Some(EigenvaluesOrdered::Ascending)),
+        2 => Ok(Some(EigenvaluesOrdered::Descending)),
+        other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_EIGENVALUES_ORDERED_* constants"))),
+    }
+}
+
+/// Returns the lazy exact eigenvalue sequence, counted with multiplicity.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_eigenvalues(
+    ctx: *const Context,
+    matrix: u64,
+    options: *const verin_eigenvalues_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let matrix = Expr::from_bits(matrix);
+            let options = eigenvalues_options(ctx, options)?;
+            ctx.eigenvalues(matrix, options)
+        })
+    }
+}
+
+/// Options for `eigenvectors`. Start from `verin_eigenvectors_options_init`.
+#[repr(C)]
+pub struct verin_eigenvectors_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_eigenvectors_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_eigenvectors_options_init(options: *mut verin_eigenvectors_options) {
+    let defaults = verin_eigenvectors_options {
+        size: size_of::<verin_eigenvectors_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_eigenvectors_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_eigenvectors_options` of at least its `size` bytes.
+unsafe fn eigenvectors_options(ctx: &Ctx<'_>, options: *const verin_eigenvectors_options) -> Result<EigenvectorsOptions, Error> {
+    let mut chosen = EigenvectorsOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_eigenvectors_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns an eigenspace for each distinct eigenvalue of an exact rational matrix.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_eigenvectors(
+    ctx: *const Context,
+    matrix: u64,
+    options: *const verin_eigenvectors_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let matrix = Expr::from_bits(matrix);
+            let options = eigenvectors_options(ctx, options)?;
+            Ok(ctx.eigenvectors(matrix, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `is_diagonalizable`. Start from `verin_is_diagonalizable_options_init`.
+#[repr(C)]
+pub struct verin_is_diagonalizable_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_is_diagonalizable_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_is_diagonalizable_options_init(options: *mut verin_is_diagonalizable_options) {
+    let defaults = verin_is_diagonalizable_options {
+        size: size_of::<verin_is_diagonalizable_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_is_diagonalizable_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_is_diagonalizable_options` of at least its `size` bytes.
+unsafe fn is_diagonalizable_options(ctx: &Ctx<'_>, options: *const verin_is_diagonalizable_options) -> Result<IsDiagonalizableOptions, Error> {
+    let mut chosen = IsDiagonalizableOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_is_diagonalizable_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Decides whether an exact rational matrix has an eigenvector basis over the complex numbers.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_is_diagonalizable(
+    ctx: *const Context,
+    matrix: u64,
+    options: *const verin_is_diagonalizable_options,
+    result: *mut i32,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::truth(ctx, result, |ctx| {
+            let matrix = Expr::from_bits(matrix);
+            let options = is_diagonalizable_options(ctx, options)?;
+            ctx.is_diagonalizable(matrix, options)
+        })
+    }
+}
+
+/// Options for `diagonalize`. Start from `verin_diagonalize_options_init`.
+#[repr(C)]
+pub struct verin_diagonalize_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// Use Complexes for all eigenvalues or Reals for the real ones.
+    pub over: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_diagonalize_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_diagonalize_options_init(options: *mut verin_diagonalize_options) {
+    let defaults = verin_diagonalize_options {
+        size: size_of::<verin_diagonalize_options>(),
+        over: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_diagonalize_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_diagonalize_options` of at least its `size` bytes.
+unsafe fn diagonalize_options(ctx: &Ctx<'_>, options: *const verin_diagonalize_options) -> Result<DiagonalizeOptions, Error> {
+    let mut chosen = DiagonalizeOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_diagonalize_options, over)) { chosen.over = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_diagonalize_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the exact eigenvector and diagonal matrices of a diagonalizable rational matrix.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_diagonalize(
+    ctx: *const Context,
+    matrix: u64,
+    options: *const verin_diagonalize_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let matrix = Expr::from_bits(matrix);
+            let options = diagonalize_options(ctx, options)?;
+            ctx.diagonalize(matrix, options)
+        })
+    }
+}
+
+/// Options for `jordan_form`. Start from `verin_jordan_form_options_init`.
+#[repr(C)]
+pub struct verin_jordan_form_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// Use Complexes for all eigenvalues or Reals for the real ones.
+    pub over: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_jordan_form_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_jordan_form_options_init(options: *mut verin_jordan_form_options) {
+    let defaults = verin_jordan_form_options {
+        size: size_of::<verin_jordan_form_options>(),
+        over: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_jordan_form_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_jordan_form_options` of at least its `size` bytes.
+unsafe fn jordan_form_options(ctx: &Ctx<'_>, options: *const verin_jordan_form_options) -> Result<JordanFormOptions, Error> {
+    let mut chosen = JordanFormOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_jordan_form_options, over)) { chosen.over = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_jordan_form_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the exact change of basis and Jordan form of a rational matrix.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_jordan_form(
+    ctx: *const Context,
+    matrix: u64,
+    options: *const verin_jordan_form_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let matrix = Expr::from_bits(matrix);
+            let options = jordan_form_options(ctx, options)?;
+            ctx.jordan_form(matrix, options)
+        })
+    }
+}
+
+/// Options for `math_sequence_prefix`. Start from `verin_math_sequence_prefix_options_init`.
+#[repr(C)]
+pub struct verin_math_sequence_prefix_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_math_sequence_prefix_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_math_sequence_prefix_options_init(options: *mut verin_math_sequence_prefix_options) {
+    let defaults = verin_math_sequence_prefix_options {
+        size: size_of::<verin_math_sequence_prefix_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_math_sequence_prefix_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_math_sequence_prefix_options` of at least its `size` bytes.
+unsafe fn math_sequence_prefix_options(ctx: &Ctx<'_>, options: *const verin_math_sequence_prefix_options) -> Result<MathSequencePrefixOptions, Error> {
+    let mut chosen = MathSequencePrefixOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_math_sequence_prefix_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Observes at most the requested number of terms of a mathematical sequence.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_math_sequence_prefix(
+    ctx: *const Context,
+    sequence: u64,
+    count: i64,
+    options: *const verin_math_sequence_prefix_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let sequence = Expr::from_bits(sequence);
+            let count = Integer::from_i64(count);
+            let options = math_sequence_prefix_options(ctx, options)?;
+            Ok(ctx.math_sequence_prefix(sequence, &count, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `math_sequence_length`. Start from `verin_math_sequence_length_options_init`.
+#[repr(C)]
+pub struct verin_math_sequence_length_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_math_sequence_length_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_math_sequence_length_options_init(options: *mut verin_math_sequence_length_options) {
+    let defaults = verin_math_sequence_length_options {
+        size: size_of::<verin_math_sequence_length_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_math_sequence_length_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_math_sequence_length_options` of at least its `size` bytes.
+unsafe fn math_sequence_length_options(ctx: &Ctx<'_>, options: *const verin_math_sequence_length_options) -> Result<MathSequenceLengthOptions, Error> {
+    let mut chosen = MathSequenceLengthOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_math_sequence_length_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the exact length of this finite mathematical sequence.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_math_sequence_length(
+    ctx: *const Context,
+    sequence: u64,
+    options: *const verin_math_sequence_length_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let sequence = Expr::from_bits(sequence);
+            let options = math_sequence_length_options(ctx, options)?;
+            let value = ctx.math_sequence_length(sequence, options)?;
+            ctx.integer(value)
+        })
+    }
+}
+
+/// Options for `minimum`. Start from `verin_minimum_options_init`.
+#[repr(C)]
+pub struct verin_minimum_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// Order by value (only for real values), magnitude, real part, or imaginary part.
+    pub by: i32,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_minimum_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_minimum_options_init(options: *mut verin_minimum_options) {
+    let defaults = verin_minimum_options {
+        size: size_of::<verin_minimum_options>(),
+        by: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_minimum_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_minimum_options` of at least its `size` bytes.
+unsafe fn minimum_options(ctx: &Ctx<'_>, options: *const verin_minimum_options) -> Result<MinimumOptions, Error> {
+    let mut chosen = MinimumOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_minimum_options, by)) { chosen.by = minimum_by(number, "by")?; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_minimum_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// `verin_minimum_by` as a choice of `minimum`'s `by` (0: absent).
+fn minimum_by(number: i32, parameter: &str) -> Result<Option<MinimumBy>, Error> {
+    match number {
+        0 => Ok(None),
+        1 => Ok(Some(MinimumBy::Value)),
+        2 => Ok(Some(MinimumBy::Magnitude)),
+        3 => Ok(Some(MinimumBy::RealPart)),
+        4 => Ok(Some(MinimumBy::ImaginaryPart)),
+        other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_MINIMUM_BY_* constants"))),
+    }
+}
+
+/// Returns the mathematical minimum of a sequence, independently of its current ordering.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_minimum(
+    ctx: *const Context,
+    sequence: u64,
+    options: *const verin_minimum_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let sequence = Expr::from_bits(sequence);
+            let options = minimum_options(ctx, options)?;
+            ctx.minimum(sequence, options)
+        })
+    }
+}
+
+/// Options for `maximum`. Start from `verin_maximum_options_init`.
+#[repr(C)]
+pub struct verin_maximum_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// Order by value (only for real values), magnitude, real part, or imaginary part.
+    pub by: i32,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_maximum_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_maximum_options_init(options: *mut verin_maximum_options) {
+    let defaults = verin_maximum_options {
+        size: size_of::<verin_maximum_options>(),
+        by: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_maximum_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_maximum_options` of at least its `size` bytes.
+unsafe fn maximum_options(ctx: &Ctx<'_>, options: *const verin_maximum_options) -> Result<MaximumOptions, Error> {
+    let mut chosen = MaximumOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_maximum_options, by)) { chosen.by = maximum_by(number, "by")?; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_maximum_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// `verin_maximum_by` as a choice of `maximum`'s `by` (0: absent).
+fn maximum_by(number: i32, parameter: &str) -> Result<Option<MaximumBy>, Error> {
+    match number {
+        0 => Ok(None),
+        1 => Ok(Some(MaximumBy::Value)),
+        2 => Ok(Some(MaximumBy::Magnitude)),
+        3 => Ok(Some(MaximumBy::RealPart)),
+        4 => Ok(Some(MaximumBy::ImaginaryPart)),
+        other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_MAXIMUM_BY_* constants"))),
+    }
+}
+
+/// Returns the mathematical maximum of a sequence, independently of its current ordering.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_maximum(
+    ctx: *const Context,
+    sequence: u64,
+    options: *const verin_maximum_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let sequence = Expr::from_bits(sequence);
+            let options = maximum_options(ctx, options)?;
+            ctx.maximum(sequence, options)
+        })
+    }
+}
+
+/// Options for `contains`. Start from `verin_contains_options_init`.
+#[repr(C)]
+pub struct verin_contains_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_contains_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_contains_options_init(options: *mut verin_contains_options) {
+    let defaults = verin_contains_options {
+        size: size_of::<verin_contains_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_contains_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_contains_options` of at least its `size` bytes.
+unsafe fn contains_options(ctx: &Ctx<'_>, options: *const verin_contains_options) -> Result<ContainsOptions, Error> {
+    let mut chosen = ContainsOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_contains_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the condition that the vector belongs to this eigenspace.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_contains(
+    ctx: *const Context,
+    space: u64,
+    vector: u64,
+    options: *const verin_contains_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let space = Expr::from_bits(space);
+            let vector = Expr::from_bits(vector);
+            let options = contains_options(ctx, options)?;
+            ctx.contains(space, vector, options)
+        })
+    }
+}
+
+/// Options for `decomposition.solve`. Start from `verin_decomposition_solve_options_init`.
+#[repr(C)]
+pub struct verin_decomposition_solve_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_decomposition_solve_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_decomposition_solve_options_init(options: *mut verin_decomposition_solve_options) {
+    let defaults = verin_decomposition_solve_options {
+        size: size_of::<verin_decomposition_solve_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_decomposition_solve_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_decomposition_solve_options` of at least its `size` bytes.
+unsafe fn decomposition_solve_options(ctx: &Ctx<'_>, options: *const verin_decomposition_solve_options) -> Result<DecompositionSolveOptions, Error> {
+    let mut chosen = DecompositionSolveOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_decomposition_solve_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Solves the original system using the existing change of basis and diagonal or Jordan factors.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_decomposition_solve(
+    ctx: *const Context,
+    decomposition: u64,
+    right_side: u64,
+    options: *const verin_decomposition_solve_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let decomposition = Expr::from_bits(decomposition);
+            let right_side = Expr::from_bits(right_side);
+            let options = decomposition_solve_options(ctx, options)?;
+            ctx.decomposition_solve(decomposition, right_side, options)
+        })
+    }
+}
+
+/// Options for `eigenvalue`. Start from `verin_eigenvalue_options_init`.
+#[repr(C)]
+pub struct verin_eigenvalue_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_eigenvalue_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_eigenvalue_options_init(options: *mut verin_eigenvalue_options) {
+    let defaults = verin_eigenvalue_options {
+        size: size_of::<verin_eigenvalue_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_eigenvalue_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_eigenvalue_options` of at least its `size` bytes.
+unsafe fn eigenvalue_options(ctx: &Ctx<'_>, options: *const verin_eigenvalue_options) -> Result<EigenvalueOptions, Error> {
+    let mut chosen = EigenvalueOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_eigenvalue_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the eigenvalue of this eigenspace.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_eigenvalue(
+    ctx: *const Context,
+    space: u64,
+    options: *const verin_eigenvalue_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let space = Expr::from_bits(space);
+            let options = eigenvalue_options(ctx, options)?;
+            ctx.eigenvalue(space, options)
+        })
+    }
+}
+
+/// Options for `algebraic_multiplicity`. Start from `verin_algebraic_multiplicity_options_init`.
+#[repr(C)]
+pub struct verin_algebraic_multiplicity_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_algebraic_multiplicity_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_algebraic_multiplicity_options_init(options: *mut verin_algebraic_multiplicity_options) {
+    let defaults = verin_algebraic_multiplicity_options {
+        size: size_of::<verin_algebraic_multiplicity_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_algebraic_multiplicity_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_algebraic_multiplicity_options` of at least its `size` bytes.
+unsafe fn algebraic_multiplicity_options(ctx: &Ctx<'_>, options: *const verin_algebraic_multiplicity_options) -> Result<AlgebraicMultiplicityOptions, Error> {
+    let mut chosen = AlgebraicMultiplicityOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_algebraic_multiplicity_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the multiplicity of the eigenvalue in the characteristic polynomial.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_algebraic_multiplicity(
+    ctx: *const Context,
+    space: u64,
+    options: *const verin_algebraic_multiplicity_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let space = Expr::from_bits(space);
+            let options = algebraic_multiplicity_options(ctx, options)?;
+            ctx.algebraic_multiplicity(space, options)
+        })
+    }
+}
+
+/// Options for `basis`. Start from `verin_basis_options_init`.
+#[repr(C)]
+pub struct verin_basis_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_basis_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_basis_options_init(options: *mut verin_basis_options) {
+    let defaults = verin_basis_options {
+        size: size_of::<verin_basis_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_basis_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_basis_options` of at least its `size` bytes.
+unsafe fn basis_options(ctx: &Ctx<'_>, options: *const verin_basis_options) -> Result<BasisOptions, Error> {
+    let mut chosen = BasisOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_basis_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the basis vectors as exact column matrices.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_basis(
+    ctx: *const Context,
+    space: u64,
+    options: *const verin_basis_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let space = Expr::from_bits(space);
+            let options = basis_options(ctx, options)?;
+            Ok(ctx.basis(space, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `dimension`. Start from `verin_dimension_options_init`.
+#[repr(C)]
+pub struct verin_dimension_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_dimension_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_dimension_options_init(options: *mut verin_dimension_options) {
+    let defaults = verin_dimension_options {
+        size: size_of::<verin_dimension_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_dimension_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_dimension_options` of at least its `size` bytes.
+unsafe fn dimension_options(ctx: &Ctx<'_>, options: *const verin_dimension_options) -> Result<DimensionOptions, Error> {
+    let mut chosen = DimensionOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_dimension_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the geometric multiplicity of the eigenvalue.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_dimension(
+    ctx: *const Context,
+    space: u64,
+    options: *const verin_dimension_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let space = Expr::from_bits(space);
+            let options = dimension_options(ctx, options)?;
+            ctx.dimension(space, options)
+        })
+    }
+}
+
+/// Options for `eigenvector_matrix`. Start from `verin_eigenvector_matrix_options_init`.
+#[repr(C)]
+pub struct verin_eigenvector_matrix_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_eigenvector_matrix_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_eigenvector_matrix_options_init(options: *mut verin_eigenvector_matrix_options) {
+    let defaults = verin_eigenvector_matrix_options {
+        size: size_of::<verin_eigenvector_matrix_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_eigenvector_matrix_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_eigenvector_matrix_options` of at least its `size` bytes.
+unsafe fn eigenvector_matrix_options(ctx: &Ctx<'_>, options: *const verin_eigenvector_matrix_options) -> Result<EigenvectorMatrixOptions, Error> {
+    let mut chosen = EigenvectorMatrixOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_eigenvector_matrix_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the invertible eigenvector matrix V.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_eigenvector_matrix(
+    ctx: *const Context,
+    decomposition: u64,
+    options: *const verin_eigenvector_matrix_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let decomposition = Expr::from_bits(decomposition);
+            let options = eigenvector_matrix_options(ctx, options)?;
+            ctx.eigenvector_matrix(decomposition, options)
+        })
+    }
+}
+
+/// Options for `diagonal_matrix`. Start from `verin_diagonal_matrix_options_init`.
+#[repr(C)]
+pub struct verin_diagonal_matrix_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_diagonal_matrix_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_diagonal_matrix_options_init(options: *mut verin_diagonal_matrix_options) {
+    let defaults = verin_diagonal_matrix_options {
+        size: size_of::<verin_diagonal_matrix_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_diagonal_matrix_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_diagonal_matrix_options` of at least its `size` bytes.
+unsafe fn diagonal_matrix_options(ctx: &Ctx<'_>, options: *const verin_diagonal_matrix_options) -> Result<DiagonalMatrixOptions, Error> {
+    let mut chosen = DiagonalMatrixOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_diagonal_matrix_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the diagonal matrix D in A·V = V·D.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_diagonal_matrix(
+    ctx: *const Context,
+    decomposition: u64,
+    options: *const verin_diagonal_matrix_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let decomposition = Expr::from_bits(decomposition);
+            let options = diagonal_matrix_options(ctx, options)?;
+            ctx.diagonal_matrix(decomposition, options)
+        })
+    }
+}
+
+/// Options for `jordan_p`. Start from `verin_jordan_p_options_init`.
+#[repr(C)]
+pub struct verin_jordan_p_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_jordan_p_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_jordan_p_options_init(options: *mut verin_jordan_p_options) {
+    let defaults = verin_jordan_p_options {
+        size: size_of::<verin_jordan_p_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_jordan_p_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_jordan_p_options` of at least its `size` bytes.
+unsafe fn jordan_p_options(ctx: &Ctx<'_>, options: *const verin_jordan_p_options) -> Result<JordanPOptions, Error> {
+    let mut chosen = JordanPOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_jordan_p_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the change of basis P.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_jordan_p(
+    ctx: *const Context,
+    decomposition: u64,
+    options: *const verin_jordan_p_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let decomposition = Expr::from_bits(decomposition);
+            let options = jordan_p_options(ctx, options)?;
+            ctx.jordan_p(decomposition, options)
+        })
+    }
+}
+
+/// Options for `jordan_j`. Start from `verin_jordan_j_options_init`.
+#[repr(C)]
+pub struct verin_jordan_j_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_jordan_j_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_jordan_j_options_init(options: *mut verin_jordan_j_options) {
+    let defaults = verin_jordan_j_options {
+        size: size_of::<verin_jordan_j_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_jordan_j_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_jordan_j_options` of at least its `size` bytes.
+unsafe fn jordan_j_options(ctx: &Ctx<'_>, options: *const verin_jordan_j_options) -> Result<JordanJOptions, Error> {
+    let mut chosen = JordanJOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_jordan_j_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the Jordan matrix J in A·P = P·J.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_jordan_j(
+    ctx: *const Context,
+    decomposition: u64,
+    options: *const verin_jordan_j_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let decomposition = Expr::from_bits(decomposition);
+            let options = jordan_j_options(ctx, options)?;
+            ctx.jordan_j(decomposition, options)
         })
     }
 }

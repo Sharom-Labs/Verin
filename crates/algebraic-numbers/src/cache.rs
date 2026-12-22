@@ -74,15 +74,34 @@ pub(crate) fn with_real<T>(
     polynomial: &IntegerPolynomial,
     read: impl FnOnce(&[RealInterval]) -> T,
 ) -> Result<T, Error> {
-    if !use_index_cache(polynomial) {
-        return Ok(read(&isolation(ctx, polynomial)?.real));
-    }
+    with_real_mode(ctx, polynomial, read, use_index_cache(polynomial))
+}
+
+/// The spectrum can need just the real roots of a small factor even when
+/// the non-real roots of that factor are costly to separate.
+pub(crate) fn with_real_only<T>(
+    ctx: &Ctx<'_>,
+    polynomial: &IntegerPolynomial,
+    read: impl FnOnce(&[RealInterval]) -> T,
+) -> Result<T, Error> {
+    with_real_mode(ctx, polynomial, read, true)
+}
+
+fn with_real_mode<T>(
+    ctx: &Ctx<'_>,
+    polynomial: &IntegerPolynomial,
+    read: impl FnOnce(&[RealInterval]) -> T,
+    real_only: bool,
+) -> Result<T, Error> {
     if let Some(all) = full_isolation(polynomial) {
         return Ok(read(&all.real));
     }
     let real = INDEXED_ROOTS.with(|cache| cache.borrow().get(polynomial)?.real.clone());
     if let Some(real) = real {
         return Ok(read(&real));
+    }
+    if !real_only {
+        return Ok(read(&isolation(ctx, polynomial)?.real));
     }
     let real = Rc::new(
         polynomial

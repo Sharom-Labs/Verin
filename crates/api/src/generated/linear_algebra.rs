@@ -2,12 +2,12 @@
 
 //! Operations owned by `verin-linear-algebra`.
 
-use verin_kernel::{Ctx, Error, Expr, Integer, Value};
+use verin_kernel::{Ctx, Error, Expr, Integer, Truth, Value};
 
-use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_integer, into_list, lazy_call};
+use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_integer, into_list, into_truth, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "eigenvalues", "eigenvectors", "is_diagonalizable", "diagonalize", "jordan_form", "math_sequence_prefix", "math_sequence_length", "minimum", "maximum", "contains", "decomposition.solve", "eigenvalue", "algebraic_multiplicity", "basis", "dimension", "eigenvector_matrix", "diagonal_matrix", "jordan_p", "jordan_j"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent"];
@@ -40,6 +40,25 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "cofactor_matrix", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "adjugate", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "is_nilpotent", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "eigenvalues", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["value", "magnitude", "real_part", "imaginary_part"])), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["ascending", "descending"])), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::MathSequence, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "eigenvectors", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "is_diagonalizable", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Truth },
+    crate::OperationSignature { name: "diagonalize", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "jordan_form", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "math_sequence_prefix", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "math_sequence_length", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "minimum", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Choice(&["value", "magnitude", "real_part", "imaginary_part"]))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "maximum", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Choice(&["value", "magnitude", "real_part", "imaginary_part"]))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "contains", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "decomposition.solve", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "eigenvalue", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "algebraic_multiplicity", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "basis", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "dimension", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "eigenvector_matrix", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "diagonal_matrix", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "jordan_p", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "jordan_j", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
 ];
 
 static EXP: OperationCache = OperationCache::new("exp");
@@ -93,6 +112,44 @@ static COFACTOR_MATRIX: OperationCache = OperationCache::new("cofactor_matrix");
 static ADJUGATE: OperationCache = OperationCache::new("adjugate");
 
 static IS_NILPOTENT: OperationCache = OperationCache::new("is_nilpotent");
+
+static EIGENVALUES: OperationCache = OperationCache::new("eigenvalues");
+
+static EIGENVECTORS: OperationCache = OperationCache::new("eigenvectors");
+
+static IS_DIAGONALIZABLE: OperationCache = OperationCache::new("is_diagonalizable");
+
+static DIAGONALIZE: OperationCache = OperationCache::new("diagonalize");
+
+static JORDAN_FORM: OperationCache = OperationCache::new("jordan_form");
+
+static MATH_SEQUENCE_PREFIX: OperationCache = OperationCache::new("math_sequence_prefix");
+
+static MATH_SEQUENCE_LENGTH: OperationCache = OperationCache::new("math_sequence_length");
+
+static MINIMUM: OperationCache = OperationCache::new("minimum");
+
+static MAXIMUM: OperationCache = OperationCache::new("maximum");
+
+static CONTAINS: OperationCache = OperationCache::new("contains");
+
+static DECOMPOSITION_SOLVE: OperationCache = OperationCache::new("decomposition.solve");
+
+static EIGENVALUE: OperationCache = OperationCache::new("eigenvalue");
+
+static ALGEBRAIC_MULTIPLICITY: OperationCache = OperationCache::new("algebraic_multiplicity");
+
+static BASIS: OperationCache = OperationCache::new("basis");
+
+static DIMENSION: OperationCache = OperationCache::new("dimension");
+
+static EIGENVECTOR_MATRIX: OperationCache = OperationCache::new("eigenvector_matrix");
+
+static DIAGONAL_MATRIX: OperationCache = OperationCache::new("diagonal_matrix");
+
+static JORDAN_P: OperationCache = OperationCache::new("jordan_p");
+
+static JORDAN_J: OperationCache = OperationCache::new("jordan_j");
 
 /// Options for `exp`.
 #[derive(Clone, Debug, PartialEq)]
@@ -487,6 +544,440 @@ impl Default for IsNilpotentOptions {
     }
 }
 
+/// The choices for `eigenvalues`'s `by`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum EigenvaluesBy {
+    Value,
+    Magnitude,
+    RealPart,
+    ImaginaryPart,
+}
+
+impl EigenvaluesBy {
+    /// The exact name the engine receives.
+    pub fn name(self) -> &'static str {
+        match self {
+            EigenvaluesBy::Value => "value",
+            EigenvaluesBy::Magnitude => "magnitude",
+            EigenvaluesBy::RealPart => "real_part",
+            EigenvaluesBy::ImaginaryPart => "imaginary_part",
+        }
+    }
+
+    /// The choice with this exact name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "value" => Some(EigenvaluesBy::Value),
+            "magnitude" => Some(EigenvaluesBy::Magnitude),
+            "real_part" => Some(EigenvaluesBy::RealPart),
+            "imaginary_part" => Some(EigenvaluesBy::ImaginaryPart),
+            _ => None,
+        }
+    }
+}
+
+/// The choices for `eigenvalues`'s `ordered`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum EigenvaluesOrdered {
+    Ascending,
+    Descending,
+}
+
+impl EigenvaluesOrdered {
+    /// The exact name the engine receives.
+    pub fn name(self) -> &'static str {
+        match self {
+            EigenvaluesOrdered::Ascending => "ascending",
+            EigenvaluesOrdered::Descending => "descending",
+        }
+    }
+
+    /// The choice with this exact name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "ascending" => Some(EigenvaluesOrdered::Ascending),
+            "descending" => Some(EigenvaluesOrdered::Descending),
+            _ => None,
+        }
+    }
+}
+
+/// Options for `eigenvalues`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EigenvaluesOptions {
+    /// Use Complexes for all eigenvalues or Reals for the real ones.
+    pub over: Option<Expr>,
+    /// Order by value (only for real values), magnitude, real part, or imaginary part.
+    pub by: Option<EigenvaluesBy>,
+    /// Ascending by default; use descending to reverse the order.
+    pub ordered: Option<EigenvaluesOrdered>,
+    /// Order by distance to this point, without by or ordered.
+    pub nearest: Option<Expr>,
+    /// Retain only eigenvalues in this region.
+    pub within: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for EigenvaluesOptions {
+    fn default() -> EigenvaluesOptions {
+        EigenvaluesOptions {
+            over: None,
+            by: None,
+            ordered: None,
+            nearest: None,
+            within: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `eigenvectors`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EigenvectorsOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for EigenvectorsOptions {
+    fn default() -> EigenvectorsOptions {
+        EigenvectorsOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `is_diagonalizable`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct IsDiagonalizableOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for IsDiagonalizableOptions {
+    fn default() -> IsDiagonalizableOptions {
+        IsDiagonalizableOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `diagonalize`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DiagonalizeOptions {
+    /// Use Complexes for all eigenvalues or Reals for the real ones.
+    pub over: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for DiagonalizeOptions {
+    fn default() -> DiagonalizeOptions {
+        DiagonalizeOptions {
+            over: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `jordan_form`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct JordanFormOptions {
+    /// Use Complexes for all eigenvalues or Reals for the real ones.
+    pub over: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for JordanFormOptions {
+    fn default() -> JordanFormOptions {
+        JordanFormOptions {
+            over: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `math_sequence_prefix`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MathSequencePrefixOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for MathSequencePrefixOptions {
+    fn default() -> MathSequencePrefixOptions {
+        MathSequencePrefixOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `math_sequence_length`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MathSequenceLengthOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for MathSequenceLengthOptions {
+    fn default() -> MathSequenceLengthOptions {
+        MathSequenceLengthOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// The choices for `minimum`'s `by`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum MinimumBy {
+    Value,
+    Magnitude,
+    RealPart,
+    ImaginaryPart,
+}
+
+impl MinimumBy {
+    /// The exact name the engine receives.
+    pub fn name(self) -> &'static str {
+        match self {
+            MinimumBy::Value => "value",
+            MinimumBy::Magnitude => "magnitude",
+            MinimumBy::RealPart => "real_part",
+            MinimumBy::ImaginaryPart => "imaginary_part",
+        }
+    }
+
+    /// The choice with this exact name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "value" => Some(MinimumBy::Value),
+            "magnitude" => Some(MinimumBy::Magnitude),
+            "real_part" => Some(MinimumBy::RealPart),
+            "imaginary_part" => Some(MinimumBy::ImaginaryPart),
+            _ => None,
+        }
+    }
+}
+
+/// Options for `minimum`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MinimumOptions {
+    /// Order by value (only for real values), magnitude, real part, or imaginary part.
+    pub by: Option<MinimumBy>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for MinimumOptions {
+    fn default() -> MinimumOptions {
+        MinimumOptions {
+            by: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// The choices for `maximum`'s `by`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum MaximumBy {
+    Value,
+    Magnitude,
+    RealPart,
+    ImaginaryPart,
+}
+
+impl MaximumBy {
+    /// The exact name the engine receives.
+    pub fn name(self) -> &'static str {
+        match self {
+            MaximumBy::Value => "value",
+            MaximumBy::Magnitude => "magnitude",
+            MaximumBy::RealPart => "real_part",
+            MaximumBy::ImaginaryPart => "imaginary_part",
+        }
+    }
+
+    /// The choice with this exact name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "value" => Some(MaximumBy::Value),
+            "magnitude" => Some(MaximumBy::Magnitude),
+            "real_part" => Some(MaximumBy::RealPart),
+            "imaginary_part" => Some(MaximumBy::ImaginaryPart),
+            _ => None,
+        }
+    }
+}
+
+/// Options for `maximum`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MaximumOptions {
+    /// Order by value (only for real values), magnitude, real part, or imaginary part.
+    pub by: Option<MaximumBy>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for MaximumOptions {
+    fn default() -> MaximumOptions {
+        MaximumOptions {
+            by: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `contains`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ContainsOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for ContainsOptions {
+    fn default() -> ContainsOptions {
+        ContainsOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `decomposition.solve`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DecompositionSolveOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for DecompositionSolveOptions {
+    fn default() -> DecompositionSolveOptions {
+        DecompositionSolveOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `eigenvalue`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EigenvalueOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for EigenvalueOptions {
+    fn default() -> EigenvalueOptions {
+        EigenvalueOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `algebraic_multiplicity`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AlgebraicMultiplicityOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for AlgebraicMultiplicityOptions {
+    fn default() -> AlgebraicMultiplicityOptions {
+        AlgebraicMultiplicityOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `basis`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BasisOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for BasisOptions {
+    fn default() -> BasisOptions {
+        BasisOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `dimension`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DimensionOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for DimensionOptions {
+    fn default() -> DimensionOptions {
+        DimensionOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `eigenvector_matrix`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EigenvectorMatrixOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for EigenvectorMatrixOptions {
+    fn default() -> EigenvectorMatrixOptions {
+        EigenvectorMatrixOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `diagonal_matrix`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DiagonalMatrixOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for DiagonalMatrixOptions {
+    fn default() -> DiagonalMatrixOptions {
+        DiagonalMatrixOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `jordan_p`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct JordanPOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for JordanPOptions {
+    fn default() -> JordanPOptions {
+        JordanPOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `jordan_j`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct JordanJOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for JordanJOptions {
+    fn default() -> JordanJOptions {
+        JordanJOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
 /// Operations owned by `verin-linear-algebra`, as methods on [`Ctx`].
 pub trait LinearAlgebraOperations {
     /// Returns the exponential of a scalar or a square matrix.
@@ -718,6 +1209,161 @@ pub trait LinearAlgebraOperations {
     /// Claim (`is_nilpotent`): The result holds exactly where some power of `matrix` is zero (where its characteristic polynomial is `x^n`).
     /// Certificate: `is_nilpotent`, checked by `matrix_at_points`.
     fn is_nilpotent(&self, matrix: Expr, options: IsNilpotentOptions) -> Result<Expr, Error>;
+
+    /// Returns the lazy exact eigenvalue sequence, counted with multiplicity.
+    ///
+    /// - `matrix`: A square exact rational matrix.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn eigenvalues(&self, matrix: Expr, options: EigenvaluesOptions) -> Result<Expr, Error>;
+
+    /// Returns an eigenspace for each distinct eigenvalue of an exact rational matrix.
+    ///
+    /// - `matrix`: A square exact rational matrix.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn eigenvectors(&self, matrix: Expr, options: EigenvectorsOptions) -> Result<Vec<Expr>, Error>;
+
+    /// Decides whether an exact rational matrix has an eigenvector basis over the complex numbers.
+    ///
+    /// - `matrix`: A square exact rational matrix.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn is_diagonalizable(&self, matrix: Expr, options: IsDiagonalizableOptions) -> Result<Truth, Error>;
+
+    /// Returns the exact eigenvector and diagonal matrices of a diagonalizable rational matrix.
+    ///
+    /// - `matrix`: A square exact rational matrix.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn diagonalize(&self, matrix: Expr, options: DiagonalizeOptions) -> Result<Expr, Error>;
+
+    /// Returns the exact change of basis and Jordan form of a rational matrix.
+    ///
+    /// - `matrix`: A square exact rational matrix.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn jordan_form(&self, matrix: Expr, options: JordanFormOptions) -> Result<Expr, Error>;
+
+    /// Observes at most the requested number of terms of a mathematical sequence.
+    ///
+    /// - `sequence`: The mathematical sequence.
+    /// - `count`: The largest number of terms requested.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn math_sequence_prefix(&self, sequence: Expr, count: &Integer, options: MathSequencePrefixOptions) -> Result<Vec<Expr>, Error>;
+
+    /// Returns the exact length of this finite mathematical sequence.
+    ///
+    /// - `sequence`: The mathematical sequence.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn math_sequence_length(&self, sequence: Expr, options: MathSequenceLengthOptions) -> Result<Integer, Error>;
+
+    /// Returns the mathematical minimum of a sequence, independently of its current ordering.
+    ///
+    /// - `sequence`: The mathematical sequence.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn minimum(&self, sequence: Expr, options: MinimumOptions) -> Result<Expr, Error>;
+
+    /// Returns the mathematical maximum of a sequence, independently of its current ordering.
+    ///
+    /// - `sequence`: The mathematical sequence.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn maximum(&self, sequence: Expr, options: MaximumOptions) -> Result<Expr, Error>;
+
+    /// Returns the condition that the vector belongs to this eigenspace.
+    ///
+    /// - `space`: The eigenspace.
+    /// - `vector`: A column vector with the ambient dimension.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn contains(&self, space: Expr, vector: Expr, options: ContainsOptions) -> Result<Expr, Error>;
+
+    /// Solves the original system using the existing change of basis and diagonal or Jordan factors.
+    ///
+    /// - `decomposition`: An eigen or Jordan decomposition.
+    /// - `right_side`: The right side of the original linear system.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn decomposition_solve(&self, decomposition: Expr, right_side: Expr, options: DecompositionSolveOptions) -> Result<Expr, Error>;
+
+    /// Returns the eigenvalue of this eigenspace.
+    ///
+    /// - `space`: The eigenspace.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn eigenvalue(&self, space: Expr, options: EigenvalueOptions) -> Result<Expr, Error>;
+
+    /// Returns the multiplicity of the eigenvalue in the characteristic polynomial.
+    ///
+    /// - `space`: The eigenspace.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn algebraic_multiplicity(&self, space: Expr, options: AlgebraicMultiplicityOptions) -> Result<Expr, Error>;
+
+    /// Returns the basis vectors as exact column matrices.
+    ///
+    /// - `space`: The eigenspace.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn basis(&self, space: Expr, options: BasisOptions) -> Result<Vec<Expr>, Error>;
+
+    /// Returns the geometric multiplicity of the eigenvalue.
+    ///
+    /// - `space`: The eigenspace.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn dimension(&self, space: Expr, options: DimensionOptions) -> Result<Expr, Error>;
+
+    /// Returns the invertible eigenvector matrix V.
+    ///
+    /// - `decomposition`: The eigen decomposition.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn eigenvector_matrix(&self, decomposition: Expr, options: EigenvectorMatrixOptions) -> Result<Expr, Error>;
+
+    /// Returns the diagonal matrix D in A·V = V·D.
+    ///
+    /// - `decomposition`: The eigen decomposition.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn diagonal_matrix(&self, decomposition: Expr, options: DiagonalMatrixOptions) -> Result<Expr, Error>;
+
+    /// Returns the change of basis P.
+    ///
+    /// - `decomposition`: The Jordan decomposition.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn jordan_p(&self, decomposition: Expr, options: JordanPOptions) -> Result<Expr, Error>;
+
+    /// Returns the Jordan matrix J in A·P = P·J.
+    ///
+    /// - `decomposition`: The Jordan decomposition.
+    ///
+    /// No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
+    /// No certificate: Spectral claim checking is not yet registered.
+    fn jordan_j(&self, decomposition: Expr, options: JordanJOptions) -> Result<Expr, Error>;
 }
 
 macro_rules! methods { () => {
@@ -898,6 +1544,148 @@ macro_rules! methods { () => {
         let IsNilpotentOptions { budget } = options;
         let result = self.typed_call(&IS_NILPOTENT, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
         into_expression("is_nilpotent", result)
+    }
+
+    fn eigenvalues(&self, matrix: Expr, options: EigenvaluesOptions) -> Result<Expr, Error> {
+        let EigenvaluesOptions { over, by, ordered, nearest, within, budget } = options;
+        let result = self.typed_call(&EIGENVALUES, &[
+            Value::Expr(matrix),
+            match over { Some(value) => Value::Expr(value), None => Value::Nothing },
+            match by { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
+            match ordered { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
+            match nearest { Some(value) => Value::Expr(value), None => Value::Nothing },
+            match within { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("eigenvalues", result)
+    }
+
+    fn eigenvectors(&self, matrix: Expr, options: EigenvectorsOptions) -> Result<Vec<Expr>, Error> {
+        let EigenvectorsOptions { budget } = options;
+        let result = self.typed_call(&EIGENVECTORS, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
+        into_list("eigenvectors", result)?.into_iter().map(|item| into_expression("eigenvectors", item)).collect()
+    }
+
+    fn is_diagonalizable(&self, matrix: Expr, options: IsDiagonalizableOptions) -> Result<Truth, Error> {
+        let IsDiagonalizableOptions { budget } = options;
+        let result = self.typed_call(&IS_DIAGONALIZABLE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Truth)?;
+        into_truth("is_diagonalizable", result)
+    }
+
+    fn diagonalize(&self, matrix: Expr, options: DiagonalizeOptions) -> Result<Expr, Error> {
+        let DiagonalizeOptions { over, budget } = options;
+        let result = self.typed_call(&DIAGONALIZE, &[
+            Value::Expr(matrix),
+            match over { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("diagonalize", result)
+    }
+
+    fn jordan_form(&self, matrix: Expr, options: JordanFormOptions) -> Result<Expr, Error> {
+        let JordanFormOptions { over, budget } = options;
+        let result = self.typed_call(&JORDAN_FORM, &[
+            Value::Expr(matrix),
+            match over { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("jordan_form", result)
+    }
+
+    fn math_sequence_prefix(&self, sequence: Expr, count: &Integer, options: MathSequencePrefixOptions) -> Result<Vec<Expr>, Error> {
+        let MathSequencePrefixOptions { budget } = options;
+        let result = self.typed_call(&MATH_SEQUENCE_PREFIX, &[
+            Value::Expr(sequence),
+            Value::Integer(count.clone()),
+        ], budget, crate::CallResultKind::Other)?;
+        into_list("math_sequence_prefix", result)?.into_iter().map(|item| into_expression("math_sequence_prefix", item)).collect()
+    }
+
+    fn math_sequence_length(&self, sequence: Expr, options: MathSequenceLengthOptions) -> Result<Integer, Error> {
+        let MathSequenceLengthOptions { budget } = options;
+        let result = self.typed_call(&MATH_SEQUENCE_LENGTH, &[Value::Expr(sequence)], budget, crate::CallResultKind::Other)?;
+        into_integer("math_sequence_length", result)
+    }
+
+    fn minimum(&self, sequence: Expr, options: MinimumOptions) -> Result<Expr, Error> {
+        let MinimumOptions { by, budget } = options;
+        let result = self.typed_call(&MINIMUM, &[
+            Value::Expr(sequence),
+            match by { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("minimum", result)
+    }
+
+    fn maximum(&self, sequence: Expr, options: MaximumOptions) -> Result<Expr, Error> {
+        let MaximumOptions { by, budget } = options;
+        let result = self.typed_call(&MAXIMUM, &[
+            Value::Expr(sequence),
+            match by { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("maximum", result)
+    }
+
+    fn contains(&self, space: Expr, vector: Expr, options: ContainsOptions) -> Result<Expr, Error> {
+        let ContainsOptions { budget } = options;
+        let result = self.typed_call(&CONTAINS, &[
+            Value::Expr(space),
+            Value::Expr(vector),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("contains", result)
+    }
+
+    fn decomposition_solve(&self, decomposition: Expr, right_side: Expr, options: DecompositionSolveOptions) -> Result<Expr, Error> {
+        let DecompositionSolveOptions { budget } = options;
+        let result = self.typed_call(&DECOMPOSITION_SOLVE, &[
+            Value::Expr(decomposition),
+            Value::Expr(right_side),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("decomposition.solve", result)
+    }
+
+    fn eigenvalue(&self, space: Expr, options: EigenvalueOptions) -> Result<Expr, Error> {
+        let EigenvalueOptions { budget } = options;
+        let result = self.typed_call(&EIGENVALUE, &[Value::Expr(space)], budget, crate::CallResultKind::Expression)?;
+        into_expression("eigenvalue", result)
+    }
+
+    fn algebraic_multiplicity(&self, space: Expr, options: AlgebraicMultiplicityOptions) -> Result<Expr, Error> {
+        let AlgebraicMultiplicityOptions { budget } = options;
+        let result = self.typed_call(&ALGEBRAIC_MULTIPLICITY, &[Value::Expr(space)], budget, crate::CallResultKind::Expression)?;
+        into_expression("algebraic_multiplicity", result)
+    }
+
+    fn basis(&self, space: Expr, options: BasisOptions) -> Result<Vec<Expr>, Error> {
+        let BasisOptions { budget } = options;
+        let result = self.typed_call(&BASIS, &[Value::Expr(space)], budget, crate::CallResultKind::Other)?;
+        into_list("basis", result)?.into_iter().map(|item| into_expression("basis", item)).collect()
+    }
+
+    fn dimension(&self, space: Expr, options: DimensionOptions) -> Result<Expr, Error> {
+        let DimensionOptions { budget } = options;
+        let result = self.typed_call(&DIMENSION, &[Value::Expr(space)], budget, crate::CallResultKind::Expression)?;
+        into_expression("dimension", result)
+    }
+
+    fn eigenvector_matrix(&self, decomposition: Expr, options: EigenvectorMatrixOptions) -> Result<Expr, Error> {
+        let EigenvectorMatrixOptions { budget } = options;
+        let result = self.typed_call(&EIGENVECTOR_MATRIX, &[Value::Expr(decomposition)], budget, crate::CallResultKind::Expression)?;
+        into_expression("eigenvector_matrix", result)
+    }
+
+    fn diagonal_matrix(&self, decomposition: Expr, options: DiagonalMatrixOptions) -> Result<Expr, Error> {
+        let DiagonalMatrixOptions { budget } = options;
+        let result = self.typed_call(&DIAGONAL_MATRIX, &[Value::Expr(decomposition)], budget, crate::CallResultKind::Expression)?;
+        into_expression("diagonal_matrix", result)
+    }
+
+    fn jordan_p(&self, decomposition: Expr, options: JordanPOptions) -> Result<Expr, Error> {
+        let JordanPOptions { budget } = options;
+        let result = self.typed_call(&JORDAN_P, &[Value::Expr(decomposition)], budget, crate::CallResultKind::Expression)?;
+        into_expression("jordan_p", result)
+    }
+
+    fn jordan_j(&self, decomposition: Expr, options: JordanJOptions) -> Result<Expr, Error> {
+        let JordanJOptions { budget } = options;
+        let result = self.typed_call(&JORDAN_J, &[Value::Expr(decomposition)], budget, crate::CallResultKind::Expression)?;
+        into_expression("jordan_j", result)
     }
 } }
 

@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Literal, TYPE_CHECKING
 
 from datetime import timedelta
 
@@ -14,7 +14,7 @@ from verin import _verin
 from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
-    from verin import Condition, Expression, LazyExpression, Matrix
+    from verin import Condition, EigenDecomposition, Eigenspace, Expression, JordanDecomposition, LazyExpression, MathSequence, Matrix, MatrixDecomposition, SetExpression, Truth
 
 
 class LinearAlgebraMethods:
@@ -301,6 +301,200 @@ EXPRESSION_METHODS = (LinearAlgebraMethods,)
 CONDITION_METHODS = ()
 
 
+class LinearAlgebraMatrixMethods:
+    """`Matrix` methods owned by `verin-linear-algebra`."""
+
+    __slots__ = ()
+
+    def eigenvalues(self, *, over: SetExpression | None = None, by: Literal["value", "magnitude", "real_part", "imaginary_part"] | None = None, ordered: Literal["ascending", "descending"] | None = None, nearest: Expression | None = None, within: SetExpression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> MathSequence | Expression:
+        """Returns the lazy exact eigenvalue sequence, counted with multiplicity.
+
+        Args:
+            over: Use Complexes for all eigenvalues or Reals for the real ones.
+            by: Order by value (only for real values), magnitude, real part, or imaginary part.
+            ordered: Ascending by default; use descending to reverse the order.
+            nearest: Order by distance to this point, without by or ordered.
+            within: Retain only eigenvalues in this region.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("eigenvalues", self, over, by, ordered, nearest, within, budget=budget)
+
+    def eigenvectors(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Eigenspace] | Expression:
+        """Returns an eigenspace for each distinct eigenvalue of an exact rational matrix.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("eigenvectors", self, budget=budget)
+
+    def is_diagonalizable(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Truth | Expression:
+        """Decides whether an exact rational matrix has an eigenvector basis over the complex numbers.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("is_diagonalizable", self, budget=budget)
+
+    def diagonalize(self, *, over: SetExpression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> EigenDecomposition | Expression:
+        """Returns the exact eigenvector and diagonal matrices of a diagonalizable rational matrix.
+
+        Args:
+            over: Use Complexes for all eigenvalues or Reals for the real ones.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("diagonalize", self, over, budget=budget)
+
+    def jordan_form(self, *, over: SetExpression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> JordanDecomposition | Expression:
+        """Returns the exact change of basis and Jordan form of a rational matrix.
+
+        Args:
+            over: Use Complexes for all eigenvalues or Reals for the real ones.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("jordan_form", self, over, budget=budget)
+
+
+MATRIX_METHODS = (LinearAlgebraMatrixMethods,)
+
+
+class LinearAlgebraMathSequenceMethods:
+    """`MathSequence` methods owned by `verin-linear-algebra`."""
+
+    __slots__ = ()
+
+    def math_sequence_prefix(self, count: int, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
+        """Observes at most the requested number of terms of a mathematical sequence.
+
+        Args:
+            count: The largest number of terms requested.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("math_sequence_prefix", self, count, budget=budget)
+
+    def math_sequence_length(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> int | Expression:
+        """Returns the exact length of this finite mathematical sequence.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("math_sequence_length", self, budget=budget)
+
+    def minimum(self, *, by: Literal["value", "magnitude", "real_part", "imaginary_part"] | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the mathematical minimum of a sequence, independently of its current ordering.
+
+        Args:
+            by: Order by value (only for real values), magnitude, real part, or imaginary part.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("minimum", self, by, budget=budget)
+
+    def maximum(self, *, by: Literal["value", "magnitude", "real_part", "imaginary_part"] | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the mathematical maximum of a sequence, independently of its current ordering.
+
+        Args:
+            by: Order by value (only for real values), magnitude, real part, or imaginary part.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("maximum", self, by, budget=budget)
+
+
+MATHSEQUENCE_METHODS = (LinearAlgebraMathSequenceMethods,)
+
+
+class LinearAlgebraEigenspaceMethods:
+    """`Eigenspace` methods owned by `verin-linear-algebra`."""
+
+    __slots__ = ()
+
+    def contains(self, vector: Matrix, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition | Expression:
+        """Returns the condition that the vector belongs to this eigenspace.
+
+        Args:
+            vector: A column vector with the ambient dimension.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("contains", self, vector, budget=budget)
+
+    @property
+    def eigenvalue(self) -> Expression:
+        """Returns the eigenvalue of this eigenspace."""
+        return _verin.call("eigenvalue", self)
+
+    @property
+    def algebraic_multiplicity(self) -> Expression:
+        """Returns the multiplicity of the eigenvalue in the characteristic polynomial."""
+        return _verin.call("algebraic_multiplicity", self)
+
+    @property
+    def basis(self) -> list[Matrix] | Expression:
+        """Returns the basis vectors as exact column matrices."""
+        return _verin.call("basis", self)
+
+    @property
+    def dimension(self) -> Expression:
+        """Returns the geometric multiplicity of the eigenvalue."""
+        return _verin.call("dimension", self)
+
+
+EIGENSPACE_METHODS = (LinearAlgebraEigenspaceMethods,)
+
+
+class LinearAlgebraEigenDecompositionMethods:
+    """`EigenDecomposition` methods owned by `verin-linear-algebra`."""
+
+    __slots__ = ()
+
+    @property
+    def eigenvector_matrix(self) -> Matrix | Expression:
+        """Returns the invertible eigenvector matrix V."""
+        return _verin.call("eigenvector_matrix", self)
+
+    @property
+    def diagonal_matrix(self) -> Matrix | Expression:
+        """Returns the diagonal matrix D in A·V = V·D."""
+        return _verin.call("diagonal_matrix", self)
+
+
+EIGENDECOMPOSITION_METHODS = (LinearAlgebraEigenDecompositionMethods,)
+
+
+class LinearAlgebraJordanDecompositionMethods:
+    """`JordanDecomposition` methods owned by `verin-linear-algebra`."""
+
+    __slots__ = ()
+
+    @property
+    def jordan_p(self) -> Matrix | Expression:
+        """Returns the change of basis P."""
+        return _verin.call("jordan_p", self)
+
+    @property
+    def jordan_j(self) -> Matrix | Expression:
+        """Returns the Jordan matrix J in A·P = P·J."""
+        return _verin.call("jordan_j", self)
+
+
+JORDANDECOMPOSITION_METHODS = (LinearAlgebraJordanDecompositionMethods,)
+
+
+class LinearAlgebraMatrixDecompositionMethods:
+    """`MatrixDecomposition` methods owned by `verin-linear-algebra`."""
+
+    __slots__ = ()
+
+    def decomposition_solve(self, right_side: Matrix, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix | Expression:
+        """Solves the original system using the existing change of basis and diagonal or Jordan factors.
+
+        Args:
+            right_side: The right side of the original linear system.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("decomposition.solve", self, right_side, budget=budget)
+
+
+MATRIXDECOMPOSITION_METHODS = (LinearAlgebraMatrixDecompositionMethods,)
+
+
 @_WithLazy.deferred_by_default
 def exp(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
     """[deferred] Deferred: computed when observed.
@@ -312,4 +506,4 @@ def exp(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timede
     """
     return _verin._defer("exp", expression, budget=budget)
 
-__all__ = ["LinearAlgebraMethods", "exp"]
+__all__ = ["LinearAlgebraMethods", "LinearAlgebraMatrixMethods", "LinearAlgebraMathSequenceMethods", "LinearAlgebraEigenspaceMethods", "LinearAlgebraEigenDecompositionMethods", "LinearAlgebraJordanDecompositionMethods", "LinearAlgebraMatrixDecompositionMethods", "exp"]

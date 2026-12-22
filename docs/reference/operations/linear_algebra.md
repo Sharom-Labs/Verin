@@ -394,3 +394,262 @@ Returns the condition that a square matrix is nilpotent: `True` or `False` for n
 | `matrix` | `expression` | Required | An explicit matrix. |
 
 **Claim:** The result holds exactly where some power of `matrix` is zero (where its characteristic polynomial is `x^n`).
+
+## `eigenvalues`
+
+Returns the lazy exact eigenvalue sequence, counted with multiplicity.
+
+- Python: `value.eigenvalues(…)`
+- Rust: `ctx.eigenvalues(…)`
+- C: `verin_eigenvalues(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `matrix` | `expression` | Required | A square exact rational matrix. |
+| `over` | `optional[expression]` | Absent | Use Complexes for all eigenvalues or Reals for the real ones. |
+| `by` | `optional[choice[value, magnitude, real_part, imaginary_part]]` | Absent | Order by value (only for real values), magnitude, real part, or imaginary part. |
+| `ordered` | `optional[choice[ascending, descending]]` | Absent | Ascending by default; use descending to reverse the order. |
+| `nearest` | `optional[expression]` | Absent | Order by distance to this point, without by or ordered. |
+| `within` | `optional[expression]` | Absent | Retain only eigenvalues in this region. |
+
+## `eigenvectors`
+
+Returns an eigenspace for each distinct eigenvalue of an exact rational matrix.
+
+- Python: `value.eigenvectors(…)`
+- Rust: `ctx.eigenvectors(…)`
+- C: `verin_eigenvectors(…)`
+- Result: `list[expression]`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `matrix` | `expression` | Required | A square exact rational matrix. |
+
+## `is_diagonalizable`
+
+Decides whether an exact rational matrix has an eigenvector basis over the complex numbers.
+
+- Python: `value.is_diagonalizable(…)`
+- Rust: `ctx.is_diagonalizable(…)`
+- C: `verin_is_diagonalizable(…)`
+- Result: `truth`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `matrix` | `expression` | Required | A square exact rational matrix. |
+
+## `diagonalize`
+
+Returns the exact eigenvector and diagonal matrices of a diagonalizable rational matrix.
+
+- Python: `value.diagonalize(…)`
+- Rust: `ctx.diagonalize(…)`
+- C: `verin_diagonalize(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `matrix` | `expression` | Required | A square exact rational matrix. |
+| `over` | `optional[expression]` | Absent | Use Complexes for all eigenvalues or Reals for the real ones. |
+
+## `jordan_form`
+
+Returns the exact change of basis and Jordan form of a rational matrix.
+
+- Python: `value.jordan_form(…)`
+- Rust: `ctx.jordan_form(…)`
+- C: `verin_jordan_form(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `matrix` | `expression` | Required | A square exact rational matrix. |
+| `over` | `optional[expression]` | Absent | Use Complexes for all eigenvalues or Reals for the real ones. |
+
+## `math_sequence_prefix`
+
+Observes at most the requested number of terms of a mathematical sequence.
+
+- Python: `value.math_sequence_prefix(…)`
+- Rust: `ctx.math_sequence_prefix(…)`
+- C: `verin_math_sequence_prefix(…)`
+- Result: `list[expression]`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `sequence` | `expression` | Required | The mathematical sequence. |
+| `count` | `integer` | Required | The largest number of terms requested. |
+
+## `math_sequence_length`
+
+Returns the exact length of this finite mathematical sequence.
+
+- Python: `value.math_sequence_length(…)`
+- Rust: `ctx.math_sequence_length(…)`
+- C: `verin_math_sequence_length(…)`
+- Result: `integer`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `sequence` | `expression` | Required | The mathematical sequence. |
+
+## `minimum`
+
+Returns the mathematical minimum of a sequence, independently of its current ordering.
+
+- Python: `value.minimum(…)`
+- Rust: `ctx.minimum(…)`
+- C: `verin_minimum(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `sequence` | `expression` | Required | The mathematical sequence. |
+| `by` | `optional[choice[value, magnitude, real_part, imaginary_part]]` | Absent | Order by value (only for real values), magnitude, real part, or imaginary part. |
+
+## `maximum`
+
+Returns the mathematical maximum of a sequence, independently of its current ordering.
+
+- Python: `value.maximum(…)`
+- Rust: `ctx.maximum(…)`
+- C: `verin_maximum(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `sequence` | `expression` | Required | The mathematical sequence. |
+| `by` | `optional[choice[value, magnitude, real_part, imaginary_part]]` | Absent | Order by value (only for real values), magnitude, real part, or imaginary part. |
+
+## `contains`
+
+Returns the condition that the vector belongs to this eigenspace.
+
+- Python: `value.contains(…)`
+- Rust: `ctx.contains(…)`
+- C: `verin_contains(…)`
+- Result: `condition`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `space` | `expression` | Required | The eigenspace. |
+| `vector` | `expression` | Required | A column vector with the ambient dimension. |
+
+## `decomposition.solve`
+
+Solves the original system using the existing change of basis and diagonal or Jordan factors.
+
+- Python: `value.decomposition_solve(…)`
+- Rust: `ctx.decomposition_solve(…)`
+- C: `verin_decomposition_solve(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `decomposition` | `expression` | Required | An eigen or Jordan decomposition. |
+| `right_side` | `expression` | Required | The right side of the original linear system. |
+
+## `eigenvalue`
+
+Returns the eigenvalue of this eigenspace.
+
+- Python: `value.eigenvalue`
+- Rust: `ctx.eigenvalue(…)`
+- C: `verin_eigenvalue(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `space` | `expression` | Required | The eigenspace. |
+
+## `algebraic_multiplicity`
+
+Returns the multiplicity of the eigenvalue in the characteristic polynomial.
+
+- Python: `value.algebraic_multiplicity`
+- Rust: `ctx.algebraic_multiplicity(…)`
+- C: `verin_algebraic_multiplicity(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `space` | `expression` | Required | The eigenspace. |
+
+## `basis`
+
+Returns the basis vectors as exact column matrices.
+
+- Python: `value.basis`
+- Rust: `ctx.basis(…)`
+- C: `verin_basis(…)`
+- Result: `list[expression]`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `space` | `expression` | Required | The eigenspace. |
+
+## `dimension`
+
+Returns the geometric multiplicity of the eigenvalue.
+
+- Python: `value.dimension`
+- Rust: `ctx.dimension(…)`
+- C: `verin_dimension(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `space` | `expression` | Required | The eigenspace. |
+
+## `eigenvector_matrix`
+
+Returns the invertible eigenvector matrix V.
+
+- Python: `value.eigenvector_matrix`
+- Rust: `ctx.eigenvector_matrix(…)`
+- C: `verin_eigenvector_matrix(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `decomposition` | `expression` | Required | The eigen decomposition. |
+
+## `diagonal_matrix`
+
+Returns the diagonal matrix D in A·V = V·D.
+
+- Python: `value.diagonal_matrix`
+- Rust: `ctx.diagonal_matrix(…)`
+- C: `verin_diagonal_matrix(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `decomposition` | `expression` | Required | The eigen decomposition. |
+
+## `jordan_p`
+
+Returns the change of basis P.
+
+- Python: `value.jordan_p`
+- Rust: `ctx.jordan_p(…)`
+- C: `verin_jordan_p(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `decomposition` | `expression` | Required | The Jordan decomposition. |
+
+## `jordan_j`
+
+Returns the Jordan matrix J in A·P = P·J.
+
+- Python: `value.jordan_j`
+- Rust: `ctx.jordan_j(…)`
+- C: `verin_jordan_j(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `decomposition` | `expression` | Required | The Jordan decomposition. |

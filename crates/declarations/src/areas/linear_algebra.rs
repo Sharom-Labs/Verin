@@ -550,6 +550,20 @@ pub const OPERATIONS: &[Operation] = &[
         "Returns the exact change of basis and Jordan form of a rational matrix.",
     ),
     operation_spectrum(
+        "decomposition",
+        &[
+            SPECTRAL_MATRIX,
+            Parameter::required(
+                "kind",
+                Type::Choice(&["eigen", "jordan"]),
+                "The decomposition kind.",
+            ),
+            OVER,
+        ],
+        Type::MatrixDecomposition,
+        "Returns the requested exact decomposition of a rational matrix.",
+    ),
+    operation_spectrum(
         "math_sequence_prefix",
         &[
             SEQUENCE,
