@@ -234,6 +234,20 @@ pub(crate) fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
 /// The conjunction of `parts`, dropping parts the facts prove; `None` when
 /// a part is proved false.
 pub(crate) fn conjunction(ctx: &Ctx<'_>, parts: &[Expr]) -> Result<Option<Expr>, Error> {
+    join_conditions(ctx, parts, false)
+}
+
+/// A solution also needs each qualifying test to be defined. A fact such
+/// as `1/x ∈ Reals` only holds on the domain where its operand exists.
+pub(crate) fn qualification(ctx: &Ctx<'_>, parts: &[Expr]) -> Result<Option<Expr>, Error> {
+    join_conditions(ctx, parts, true)
+}
+
+fn join_conditions(
+    ctx: &Ctx<'_>,
+    parts: &[Expr],
+    preserve_definedness: bool,
+) -> Result<Option<Expr>, Error> {
     let mut kept = Vec::new();
     for &part in parts {
         let conjuncts = match builtin_arguments(ctx, part, BuiltinFunction::And)? {
@@ -241,7 +255,23 @@ pub(crate) fn conjunction(ctx: &Ctx<'_>, parts: &[Expr]) -> Result<Option<Expr>,
             None => vec![part],
         };
         for conjunct in conjuncts {
-            match decide(ctx, conjunct)? {
+            let mut decision = decide(ctx, conjunct)?;
+            if preserve_definedness && matches!(decision, Truth::Unknown | Truth::UnknownWith(_)) {
+                decision = decide_real_order(ctx, conjunct)?;
+            }
+            match decision {
+                Truth::True if preserve_definedness => {
+                    for guard in operand_definedness(ctx, conjunct)? {
+                        match decide(ctx, guard)? {
+                            Truth::True => {}
+                            Truth::False => return Ok(None),
+                            _ if !kept.contains(&guard) && !defined_algebraic(ctx, guard)? => {
+                                kept.push(guard);
+                            }
+                            _ => {}
+                        }
+                    }
+                }
                 Truth::True => {}
                 Truth::False => return Ok(None),
                 Truth::Unknown | Truth::UnknownWith(_) => {
@@ -257,6 +287,121 @@ pub(crate) fn conjunction(ctx: &Ctx<'_>, parts: &[Expr]) -> Result<Option<Expr>,
         1 => kept[0],
         _ => ctx.construct_builtin(BuiltinFunction::And, &kept)?,
     }))
+}
+
+// Decide order for exact real coordinates by enclosing the difference. Two
+// overlapping approximations do not prove equality, and an unresolved sign
+// leaves the original qualifier in place.
+fn decide_real_order(ctx: &Ctx<'_>, test: Expr) -> Result<Truth, Error> {
+    use BuiltinFunction as F;
+    use verin_checking::checkers::{ClosedEvaluation, ClosedRefinement, RealComponent};
+    use verin_kernel::{ErrorKind, StandardDomain};
+    let NodeView::Call {
+        function,
+        arguments: [left, right],
+    } = ctx.view(test)?
+    else {
+        return Ok(Truth::Unknown);
+    };
+    let (lhs, rhs, inclusive) = if function == F::Greater.id() {
+        (*left, *right, false)
+    } else if function == F::GreaterOrEqual.id() {
+        (*left, *right, true)
+    } else if function == F::Less.id() {
+        (*right, *left, false)
+    } else if function == F::LessOrEqual.id() {
+        (*right, *left, true)
+    } else {
+        return Ok(Truth::Unknown);
+    };
+    if !ctx
+        .facts(lhs)?
+        .domain
+        .standard
+        .contains(StandardDomain::REALS)
+        || !ctx
+            .facts(rhs)?
+            .domain
+            .standard
+            .contains(StandardDomain::REALS)
+    {
+        return Ok(Truth::Unknown);
+    }
+    let difference = subtract(ctx, lhs, rhs)?;
+    if matches!(ctx.view(difference)?, NodeView::Guarded { .. }) {
+        return Ok(Truth::Unknown);
+    }
+    let refinement = ClosedRefinement::new(ctx, difference);
+    for bits in [32, 64, 128, 256] {
+        let sign = match refinement.evaluate(bits) {
+            Ok(ClosedEvaluation::Real(RealComponent::Exact(q))) => q.signum(),
+            Ok(ClosedEvaluation::Real(RealComponent::Enclosed(ball))) => {
+                if !ball.is_exact() && ball.contains_zero() {
+                    continue;
+                }
+                ball.midpoint().signum()
+            }
+            Ok(ClosedEvaluation::Undecided) => continue,
+            Ok(ClosedEvaluation::Complex(_) | ClosedEvaluation::Unsupported) => break,
+            Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => break,
+            Err(error) => return Err(error),
+        };
+        return Ok(if sign > 0 || inclusive && sign == 0 {
+            Truth::True
+        } else {
+            Truth::False
+        });
+    }
+    Ok(Truth::Unknown)
+}
+
+// The domain walker represents an erased opaque value by `value = value`.
+// An exact algebraic conversion proves that such a value exists even when
+// the walker cannot inspect its representation (e.g. an indexed root).
+fn defined_algebraic(ctx: &Ctx<'_>, condition: Expr) -> Result<bool, Error> {
+    let Some(&[left, right]) = builtin_arguments(ctx, condition, BuiltinFunction::Equal)? else {
+        return Ok(false);
+    };
+    if left != right {
+        return Ok(false);
+    }
+    match operation(ctx, "to_root", &[Value::Expr(left)]) {
+        Ok(_) => Ok(true),
+        Err(error) if matches!(error.kind, verin_kernel::ErrorKind::Interrupted { .. }) => {
+            Err(error)
+        }
+        Err(_) => Ok(false),
+    }
+}
+
+fn operand_definedness(ctx: &Ctx<'_>, test: Expr) -> Result<Vec<Expr>, Error> {
+    use BuiltinFunction as F;
+    let NodeView::Call {
+        function,
+        arguments: arguments @ [value, _],
+    } = ctx.view(test)?
+    else {
+        return Ok(Vec::new());
+    };
+    let operands = if function == F::Element.id() {
+        // The set describes the domain, not a scalar operand.
+        std::slice::from_ref(value)
+    } else if [
+        F::Equal,
+        F::NotEqual,
+        F::Less,
+        F::LessOrEqual,
+        F::Greater,
+        F::GreaterOrEqual,
+    ]
+    .iter()
+    .any(|f| f.id() == function)
+    {
+        arguments
+    } else {
+        return Ok(Vec::new());
+    };
+    verin_core_functions::generator_guards(ctx, operands, &[])
 }
 
 /// Whether `e` mentions any of `symbols`.
