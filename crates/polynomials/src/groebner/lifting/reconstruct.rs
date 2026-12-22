@@ -5,7 +5,7 @@ use verin_execution::Run;
 
 use crate::PolynomialError;
 
-pub(super) fn fraction(
+pub(in crate::groebner) fn fraction(
     value: &Integer,
     modulus: &Integer,
     bound: &Integer,

@@ -60,7 +60,11 @@ impl IntegerPolynomial {
     pub fn isolate_roots(&self, run: &Run) -> Result<RootIsolation, PolynomialError> {
         let real = self.isolate_real_roots(run)?;
         let degree = self.degree().unwrap_or(0);
-        let upper = upper_half_plane_roots(self, (degree - real.len()) / 2, run)?;
+        let count = (degree - real.len()) / 2;
+        let upper = match super::inclusion::upper_half_plane(self, real.len(), count, run)? {
+            Some(found) => found,
+            None => upper_half_plane_roots(self, count, run)?,
+        };
         let complex = super::order::order_complex(self, upper, run)?;
         Ok(RootIsolation { real, complex })
     }

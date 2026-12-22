@@ -505,6 +505,7 @@ dependencies = [
 name = "verin-lean"
 version = "0.0.1"
 dependencies = [
+ "serde_json",
  "verin-test-support",
 ]
 
