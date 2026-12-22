@@ -137,17 +137,42 @@ only when it encounters a covector.
 returns nested `(frame, children)` expressions. It does not enumerate frames
 that merely exist in the workspace.
 
+## Owned coordinates
+
+Use `X = Coordinates.cartesian("x", "y")`, then `x, y = X` to introduce a chart.
+`(x**2 + y**2).gradient()` infers `X`; a plain parameter is not a chart
+coordinate and is held fixed. Pass an explicit tuple of variables to keep
+plain Cartesian partial derivatives. A chart argument chooses the axes and
+orthonormal basis; `Vector(X, (f, g)).in_coordinates(S)` also changes the
+components and translates the argument of the field between frame origins.
+
+`Coordinates.polar(radius="r", azimuth="phi")`,
+`Coordinates.cylindrical(radius="r", azimuth="phi")` and
+`Coordinates.spherical(radius="r", polar="theta", azimuth="phi")` use
+nonnegative radius, polar angle from positive z, and azimuth from positive x
+toward positive y. Cylindrical charts use `z` for their axial coordinate.
+Cartesian axes have unit scale factors and use the direct partial-derivative
+path. The orthogonal scale factors are `(1, r)` in polar coordinates,
+`(1, r, 1)` in cylindrical coordinates, and `(1, r, r sin(theta))` in spherical
+coordinates. Metric operations retain the singular origin, axes, and angular
+seam as exclusions. Hessians are in the orthonormal basis; they include the
+change of basis, not just second partials. `F.jacobian()` instead differentiates
+the listed components with respect to the chart axes.
+
+A child frame supports three-dimensional charts. Planar charts use the world
+frame. Use `Vector(X, components)` to identify the basis of a field in a
+curvilinear chart or child frame. An ordinary world-frame vector is not
+silently reinterpreted as components in a different basis.
+
+For Cartesian polynomial fields, `F.potential()` returns an exact primitive
+with a fresh additive constant after checking its gradient. `F.is_conservative()`
+can also detect a nonzero constant antisymmetric derivative. It returns
+`Unknown` when neither argument settles the question; zero curl alone is
+not a certificate on a domain with holes.
+
 ## Later slices
 
-1. Add `Coordinates` and chart-owned coordinates. A Cartesian fast path
-   avoids metric overhead; cylindrical and spherical charts derive
-   `gradient`, `divergence`, `curl` and `laplacian` from the chart. Infer
-   the chart only when there is a single owner; other symbols remain
-   parameters.
-2. Add oriented `line_integral` and `flux`. Keep explicit domain holes
-   and distinguish an unevaluated integral from nonexistence.
-
-Geometry shapes, geometric algebra, tensors and mechanics are outside
-this work. Coordinate conventions, field constructors, and orientation
-follow the approved design when their slices are implemented; they are
-not alternate entry points in the first slice.
+Oriented `line_integral` and `flux` need curves and surfaces. Keep explicit
+domain holes and distinguish an unevaluated integral from nonexistence.
+Geometry shapes, geometric algebra, tensors and mechanics are outside this
+slice.

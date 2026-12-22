@@ -11,9 +11,11 @@ mod certificates;
 mod derivative;
 #[doc(hidden)]
 pub use verin_discrete::{InversePower, NumericSum, numeric_sum, pending_sum};
+mod coordinates;
 mod jacobian;
 mod limit;
 mod matrices;
+mod potential;
 mod series;
 mod vector_calculus;
 
@@ -27,6 +29,17 @@ pub const OPERATIONS: &[&str] = &[
     "product",
     "jacobian",
     "gradient",
+    "hessian",
+    "coordinate_jacobian",
+    "vector.is_conservative",
+    "vector.potential",
+    "coordinates.cartesian",
+    "coordinates.cylindrical",
+    "coordinates.polar",
+    "coordinates.spherical",
+    "coordinates_unpack",
+    "coordinate_vector",
+    "vector.in_coordinates",
     "divergence",
     "curl",
     "laplacian",
@@ -53,7 +66,8 @@ pub use limit::heads::{LIMIT, NO_LIMIT, ONE_SIDED_LIMITS, OSCILLATION_BOUNDS};
 
 /// Immutable calculus rows in registration order.
 #[doc(hidden)]
-pub const STATIC_NOTATIONS: &[verin_kernel::StaticNotations] = &[vector_calculus::NOTATIONS];
+pub const STATIC_NOTATIONS: &[verin_kernel::StaticNotations] =
+    &[coordinates::NOTATIONS, vector_calculus::NOTATIONS];
 
 /// Registers this area's operations (`derivative_of`, the head of a
 /// derivative of an undefined function, is registered by `verin-sets`).

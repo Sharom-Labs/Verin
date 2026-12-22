@@ -655,6 +655,11 @@ def test_lu_reconstructs_and_solves_after_pivoting(pivoting):
     assert a * result.solve(b) == b
 
 
+def test_decomposition_suggests_the_exact_kind_spelling():
+    with pytest.raises(InvalidArgument, match=r'did you mean "cholesky"\?'):
+        Matrix([[4]]).decomposition("choleski")
+
+
 def test_lu_without_pivoting_rejects_a_required_swap():
     from verin import Rational, Undefined
 

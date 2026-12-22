@@ -48,6 +48,7 @@ const RECEIVERS: &[&str] = &[
     "Vector",
     "Point",
     "Frame",
+    "Coordinates",
     "Rotation",
     "RigidTransform",
     "AffineTransform",
@@ -352,6 +353,7 @@ fn class_name(kind: Type) -> &'static str {
         Type::Covector => "Covector",
         Type::Point => "Point",
         Type::Frame => "Frame",
+        Type::Coordinates => "Coordinates",
         Type::Rotation => "Rotation",
         Type::RigidTransform => "RigidTransform",
         Type::AffineTransform => "AffineTransform",
@@ -572,6 +574,7 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         | Type::Covector
         | Type::Point
         | Type::Frame
+        | Type::Coordinates
         | Type::Rotation
         | Type::RigidTransform
         | Type::AffineTransform
@@ -752,7 +755,7 @@ pub(crate) fn member(operation: &Operation) -> String {
         "__getitem__".to_owned()
     } else if matches!(
         on(operation),
-        Some("Vector" | "Point" | "Frame" | "Rotation" | "Scaling")
+        Some("Vector" | "Point" | "Frame" | "Rotation" | "Scaling" | "Coordinates")
     ) {
         identifier(operation).split_once('_').unwrap().1.to_owned()
     } else if on(operation) == Some("AffineTransform") {
@@ -1027,6 +1030,7 @@ fn hint(kind: Type) -> String {
         | Type::Covector
         | Type::Point
         | Type::Frame
+        | Type::Coordinates
         | Type::Rotation
         | Type::RigidTransform
         | Type::AffineTransform

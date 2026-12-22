@@ -6,11 +6,23 @@ use crate::support::with_ctx;
 
 #[test]
 #[rustfmt::skip]
+fn hessian_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.hessian(
+            ctx.parse("x^2 + y^2", Default::default())?,
+            HessianOptions { variables: Some(Value::List(vec![Value::Expr(ctx.parse("x", Default::default())?), Value::Expr(ctx.parse("y", Default::default())?), Value::Expr(ctx.parse("z", Default::default())?)])), ..Default::default() },
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn gradient_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.gradient(
             ctx.parse("x^2 + y^2", Default::default())?,
-            GradientOptions { variables: Some(vec![ctx.parse("x", Default::default())?, ctx.parse("y", Default::default())?, ctx.parse("z", Default::default())?]), ..Default::default() },
+            GradientOptions { variables: Some(Value::List(vec![Value::Expr(ctx.parse("x", Default::default())?), Value::Expr(ctx.parse("y", Default::default())?), Value::Expr(ctx.parse("z", Default::default())?)])), ..Default::default() },
         )?;
         Ok(())
     });
@@ -22,7 +34,7 @@ fn divergence_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.divergence(
             ctx.parse("Vector(y, 0, x)", Default::default())?,
-            DivergenceOptions { variables: Some(vec![ctx.parse("x", Default::default())?, ctx.parse("y", Default::default())?, ctx.parse("z", Default::default())?]), ..Default::default() },
+            DivergenceOptions { variables: Some(Value::List(vec![Value::Expr(ctx.parse("x", Default::default())?), Value::Expr(ctx.parse("y", Default::default())?), Value::Expr(ctx.parse("z", Default::default())?)])), ..Default::default() },
         )?;
         Ok(())
     });
@@ -34,7 +46,7 @@ fn curl_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.curl(
             ctx.parse("Vector(y, 0, x)", Default::default())?,
-            CurlOptions { variables: Some(vec![ctx.parse("x", Default::default())?, ctx.parse("y", Default::default())?, ctx.parse("z", Default::default())?]), ..Default::default() },
+            CurlOptions { variables: Some(Value::List(vec![Value::Expr(ctx.parse("x", Default::default())?), Value::Expr(ctx.parse("y", Default::default())?), Value::Expr(ctx.parse("z", Default::default())?)])), ..Default::default() },
         )?;
         Ok(())
     });
@@ -46,7 +58,7 @@ fn laplacian_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.laplacian(
             ctx.parse("x^2 + y^2", Default::default())?,
-            LaplacianOptions { variables: Some(vec![ctx.parse("x", Default::default())?, ctx.parse("y", Default::default())?, ctx.parse("z", Default::default())?]), ..Default::default() },
+            LaplacianOptions { variables: Some(Value::List(vec![Value::Expr(ctx.parse("x", Default::default())?), Value::Expr(ctx.parse("y", Default::default())?), Value::Expr(ctx.parse("z", Default::default())?)])), ..Default::default() },
         )?;
         Ok(())
     });
@@ -252,6 +264,124 @@ fn limit_reaches_the_public_rust_api() {
             ctx.parse("x^2", Default::default())?,
             ctx.parse("x", Default::default())?,
             LimitOptions { to: Some(ctx.parse("0", Default::default())?), ..Default::default() },
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn vector_is_conservative_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.vector_is_conservative(
+            ctx.parse("coordinate_vector(coordinates_cartesian(((120,), (121,)), frame_world), (1, 2))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn vector_potential_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.vector_potential(
+            ctx.parse("coordinate_vector(coordinates_cartesian(((120,), (121,)), frame_world), (1, 2))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn coordinate_jacobian_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.coordinate_jacobian(
+            ctx.parse("matrix((x,), (x^2,))", Default::default())?,
+            CoordinateJacobianOptions { variables: Some(Value::List(vec![Value::Expr(ctx.parse("x", Default::default())?)])), ..Default::default() },
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn coordinates_cartesian_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.coordinates_cartesian(
+            &["reach_chart_x".to_owned(), "reach_chart_y".to_owned()],
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn coordinates_polar_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.coordinates_polar("reach_r", "reach_phi", Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn coordinates_cylindrical_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.coordinates_cylindrical("reach_r", "reach_phi", Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn coordinates_spherical_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.coordinates_spherical(
+            "reach_r",
+            "reach_theta",
+            "reach_phi",
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn coordinates_unpack_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.coordinates_unpack(
+            ctx.parse("coordinates_cartesian(((120,), (121,)), frame_world)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn coordinate_vector_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.coordinate_vector(
+            ctx.parse("coordinates_cartesian(((120,), (121,)), frame_world)", Default::default())?,
+            &[ctx.parse("1", Default::default())?, ctx.parse("2", Default::default())?],
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn vector_in_coordinates_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.vector_in_coordinates(
+            ctx.parse("coordinate_vector(coordinates_cartesian(((120,), (121,)), frame_world), (1, 2))", Default::default())?,
+            ctx.parse("coordinates_cartesian(((97,), (98,)), frame_world)", Default::default())?,
+            Default::default(),
         )?;
         Ok(())
     });

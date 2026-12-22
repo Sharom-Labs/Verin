@@ -102,7 +102,7 @@ fn wrong_names_counts_and_types_are_usage_errors() {
         let (status, _) = call(&session, "to_text", &[argument, form]);
         assert_eq!(status, USAGE_ERROR);
         assert!(
-            session.message().contains("'latex'"),
+            session.message().contains("did you mean 'latex'?"),
             "{}",
             session.message()
         );

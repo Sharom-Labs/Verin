@@ -67,9 +67,25 @@ fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let [matrix, Value::Text(kind), over, pivoting, full, side] = args else {
         return Err(invalid("kind", "choose a matrix decomposition kind"));
     };
+    let Some(&(kind, _, deferred)) = symbolic::KINDS.iter().find(|row| row.0 == kind) else {
+        let choices = symbolic::KINDS.iter().map(|&(name, _, _)| name);
+        let mut message = format!("there is no matrix decomposition kind {kind:?}");
+        if let Some(nearest) =
+            verin_kernel::Registry::suggest_choices(kind, choices.clone()).first()
+        {
+            message.push_str(&format!("; did you mean {nearest:?}?"));
+        } else {
+            message.push('.');
+        }
+        message.push_str(&format!(
+            " The kinds are {}.",
+            choices.collect::<Vec<_>>().join(", ")
+        ));
+        return Err(invalid("kind", message));
+    };
     let full = match full {
         Value::Nothing => false,
-        Value::Bool(full) if matches!(kind.as_str(), "qr" | "svd") => *full,
+        Value::Bool(full) if matches!(kind, "qr" | "svd") => *full,
         _ => return Err(invalid("full", "this decomposition does not use full")),
     };
     let left = match side {
@@ -81,7 +97,7 @@ fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         },
         _ => return Err(invalid("side", "this decomposition does not use side")),
     };
-    if matches!(kind.as_str(), "eigen" | "jordan") {
+    if matches!(kind, "eigen" | "jordan") {
         if !matches!(pivoting, Value::Nothing) {
             return Err(invalid(
                 "pivoting",
@@ -100,11 +116,6 @@ fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
             )
         }) {
             spectral::real_domain(ctx, over)?;
-            let deferred = if jordan {
-                "jordan_decomposition_deferred"
-            } else {
-                "eigen_decomposition_deferred"
-            };
             return defer_cases(ctx, args, deferred);
         }
         return spectral::decompose(ctx, matrix, over, jordan);
@@ -118,25 +129,21 @@ fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         _ => return Err(invalid("pivoting", "expected a pivot strategy")),
     };
     let (dense, guards) = matrix_argument(ctx, "decomposition", args, 0)?;
-    if matches!(kind.as_str(), "hessenberg" | "schur" | "polar" | "svd") {
+    if matches!(kind, "hessenberg" | "schur" | "polar" | "svd") {
         if pivoting.is_some() {
             return Err(invalid(
                 "pivoting",
                 "this decomposition does not use pivoting",
             ));
         }
-        if matches!(kind.as_str(), "hessenberg" | "schur") && !dense.is_square() {
+        if matches!(kind, "hessenberg" | "schur") && !dense.is_square() {
             return Err(not_square(kind, &dense));
         }
         let real = kind == "schur" && spectral::real_domain(ctx, over)?;
         let Some(a) = rational_matrix(ctx, &dense)? else {
-            let (_, _, deferred) = symbolic::KINDS
-                .iter()
-                .find(|row| row.0 == kind)
-                .ok_or_else(|| internal("missing symbolic decomposition kind"))?;
             return defer_cases(ctx, args, deferred);
         };
-        let result = match kind.as_str() {
+        let result = match kind {
             "hessenberg" => hessenberg(ctx, &a, &guards),
             "schur" => {
                 if (0..a.rows).all(|i| (0..i).all(|j| a.get(i, j).is_zero())) {
@@ -160,28 +167,24 @@ fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         };
     }
     let Some(a) = rational_matrix(ctx, &dense)? else {
-        if let Some((name, _, deferred)) = symbolic::KINDS.iter().find(|row| row.0 == kind.as_str())
-        {
-            let supported = match *name {
-                "rank" | "smith" | "hermite" => pivoting.is_none(),
-                "qr" => matches!(pivoting, None | Some("none" | "column")),
-                "lu" => matches!(pivoting, None | Some("none" | "partial" | "full" | "rook")),
-                _ => matches!(pivoting, None | Some("none" | "full")),
-            };
-            if !supported {
-                return Err(invalid(
-                    "pivoting",
-                    "this decomposition does not use that pivot strategy",
-                ));
-            }
-            if matches!(*name, "ldl" | "cholesky") && !dense.is_square() {
-                return Err(not_square(name, &dense));
-            }
-            return defer_cases(ctx, args, deferred);
+        let supported = match kind {
+            "rank" | "smith" | "hermite" => pivoting.is_none(),
+            "qr" => matches!(pivoting, None | Some("none" | "column")),
+            "lu" => matches!(pivoting, None | Some("none" | "partial" | "full" | "rook")),
+            _ => matches!(pivoting, None | Some("none" | "full")),
+        };
+        if !supported {
+            return Err(invalid(
+                "pivoting",
+                "this decomposition does not use that pivot strategy",
+            ));
         }
-        return unevaluated(ctx, args);
+        if matches!(kind, "ldl" | "cholesky") && !dense.is_square() {
+            return Err(not_square(kind, &dense));
+        }
+        return defer_cases(ctx, args, deferred);
     };
-    match kind.as_str() {
+    match kind {
         "lu" => {
             let pivot = match pivoting {
                 None | Some("partial") => LuPivot::Partial,
@@ -303,9 +306,8 @@ fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
                 )
             }
         }
-        _ => Err(invalid(
-            "kind",
-            "choose one of the declared matrix decomposition kinds",
+        _ => Err(internal(
+            "a declared matrix decomposition kind has no implementation",
         )),
     }
 }
