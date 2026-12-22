@@ -112,10 +112,14 @@ impl<'a, 'w> Metric<'a, 'w> {
     // Differentiate the ambient gradient, then project back onto the
     // orthonormal chart basis. This includes the derivatives of the basis
     // vectors (the polar radial Hessian is not merely second partials).
-    pub(super) fn hessian(&mut self, value: Expr) -> Result<Vec<Expr>, Error> {
+    pub(super) fn hessian(&mut self, partials: &[Expr], packed: bool) -> Result<Vec<Expr>, Error> {
         let ctx = self.ctx;
         let basis = self.chart.basis(ctx, &self.chart.axes)?;
-        let gradient = self.gradient(value)?;
+        let gradient = partials
+            .iter()
+            .zip(&self.factors)
+            .map(|(&derivative, &scale)| self.divide(derivative, scale))
+            .collect::<Result<Vec<_>, _>>()?;
         let n = basis.len();
         let dot = |a: &[Expr], b: &[Expr]| {
             let terms = a
@@ -132,14 +136,21 @@ impl<'a, 'w> Metric<'a, 'w> {
                 &gradient,
             )?);
         }
-        let mut out = vec![ctx.integer(Integer::ZERO)?; n * n];
+        let size = if packed { n * (n + 1) / 2 } else { n * n };
+        let mut out = vec![ctx.integer(Integer::ZERO)?; size];
         for j in 0..n {
             let derivative = ambient
                 .iter()
                 .map(|&x| self.d(x, j))
                 .collect::<Result<Vec<_>, _>>()?;
-            for (i, axis) in basis.iter().enumerate() {
-                out[i * n + j] = self.divide(dot(&derivative, axis)?, self.factors[j])?;
+            let start = if packed { j } else { 0 };
+            for (i, axis) in basis.iter().enumerate().skip(start) {
+                let index = if packed {
+                    i * (i + 1) / 2 + j
+                } else {
+                    i * n + j
+                };
+                out[index] = self.divide(dot(&derivative, axis)?, self.factors[j])?;
             }
         }
         Ok(out)

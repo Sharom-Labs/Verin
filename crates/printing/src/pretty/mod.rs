@@ -49,6 +49,24 @@ fn integer(value: &Integer, absolute: bool) -> L {
 }
 
 impl<'w> Printer<'_, 'w> {
+    fn matrix(&mut self, rows: Vec<impl AsRef<[Expr]>>) -> Result<L, Error> {
+        let cells = rows
+            .into_iter()
+            .map(|row| {
+                row.as_ref()
+                    .iter()
+                    .map(|&cell| self.expression(cell, level::GUARD))
+                    .collect()
+            })
+            .collect::<Result<_, Error>>()?;
+        Ok(L::grid(cells).fenced(
+            self.alphabet
+                .choose(["[", "⎡", "⎢", "⎣"], ["[", "[", "|", "["]),
+            self.alphabet
+                .choose(["]", "⎤", "⎥", "⎦"], ["]", "]", "|", "]"]),
+        ))
+    }
+
     fn expression(&mut self, e: Expr, required: u8) -> Result<L, Error> {
         let (e, view) = resolve(self.ctx, e, true)?;
         let binding = match &view {
@@ -361,20 +379,12 @@ impl<'w> Printer<'_, 'w> {
                 }
                 ("matrix", _) => {
                     if let Some(rows) = crate::structure::matrix_rows(self.ctx, args)? {
-                        let cells = rows
-                            .into_iter()
-                            .map(|row| {
-                                row.iter()
-                                    .map(|&cell| self.expression(cell, level::GUARD))
-                                    .collect()
-                            })
-                            .collect::<Result<_, Error>>()?;
-                        return Ok(L::grid(cells).fenced(
-                            self.alphabet
-                                .choose(["[", "⎡", "⎢", "⎣"], ["[", "[", "|", "["]),
-                            self.alphabet
-                                .choose(["]", "⎤", "⎥", "⎦"], ["]", "]", "|", "]"]),
-                        ));
+                        return self.matrix(rows);
+                    }
+                }
+                ("symmetric_matrix", _) => {
+                    if let Some(rows) = crate::structure::packed_matrix_rows(self.ctx, args)? {
+                        return self.matrix(rows);
                     }
                 }
                 (op @ ("matrix_add" | "matrix_multiply"), [_, _]) => {

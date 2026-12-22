@@ -286,6 +286,36 @@ pub(crate) fn matrix_rows<'w>(
     Ok((!rows.is_empty()).then_some(rows))
 }
 
+/// Logical rows of a symmetric matrix stored as a lower triangle.
+pub(crate) fn packed_matrix_rows(
+    ctx: &Ctx<'_>,
+    arguments: &[Expr],
+) -> Result<Option<Vec<Vec<Expr>>>, Error> {
+    let rows = arguments;
+    let mut lower = Vec::with_capacity(rows.len());
+    for (i, &row) in rows.iter().enumerate() {
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(row)?
+        else {
+            return Ok(None);
+        };
+        if function != BuiltinFunction::Tuple.id() || arguments.len() != i + 1 {
+            return Ok(None);
+        }
+        lower.push(arguments);
+    }
+    let n = lower.len();
+    (0..n)
+        .map(|i| {
+            ctx.check()?;
+            Ok((0..n).map(|j| lower[i.max(j)][i.min(j)]).collect())
+        })
+        .collect::<Result<_, Error>>()
+        .map(Some)
+}
+
 /// The direction code on an unevaluated one-sided limit.
 pub(crate) fn approach_side(ctx: &Ctx<'_>, side: Expr) -> Result<Option<&'static str>, Error> {
     Ok(match resolve(ctx, side, true)?.1 {

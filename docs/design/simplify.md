@@ -398,6 +398,95 @@ only on the original domain, not a reason to remove the guard. Unchecked
 results, sampled domain differences, and larger Verin values are excluded
 from the wall ranking.
 
+### Scalar quality frontier
+
+The fixed quality panel compares the default Verin simplifier with both
+Mathematica `Simplify` and `FullSimplify` on the **same input and declared
+symbol domains**. The 183 inputs come from stored SymPy test fixtures (78),
+the captured real-source corpus (87), and textbook and Verin test expressions
+(18) in `benchmarks/mathematica/simplify-textbook.json`. The panel excludes
+special-function, matrix and calculus expressions. These are inputs to the
+scalar simplifier, not timing proxies for the operations from which they were
+collected.
+
+```sh
+cargo build --release --locked -p verin-benchmarks --example sweep
+uv run just/simplify_frontier.py --revision "$(git rev-parse HEAD)" \
+  --output target/simplify-frontier.json
+```
+
+Each operation is attempted with a five-second outer watchdog and a shorter
+engine limit. Short serial batches share one Wolfram session under the
+license lock and close it before the next admission wait. Kernel startup and the
+correctness audit are outside the timed simplification. The runner writes
+full expressions, conditions, timings, audits, and per-input comparisons
+outside the tracked tree. The
+size measure counts every occurrence of a head or atomic value in the held
+expression. Rationals count as one atom, exponential spellings as one head,
+and square-root spellings as the corresponding half power. Reciprocal syntax
+and the code-form literal for the imaginary unit are normalized to the same
+size as their alternate spellings. Only value size
+is compared; retained conditions are reported, not counted as extra value
+size. Verin's output is not pre-simplified by Mathematica to count its size.
+
+The audit separately checks exact symbolic equality and agreement at exact
+substitutions (evaluated at up to 70 digits), including poles, negative and
+complex values, and piecewise boundaries where applicable. It keeps the
+source held until after substitution, checks ordered piecewise branches in
+order, and reports witnessed domain changes before any size gaps. A sampled
+agreement or lack of witnesses does not certify equality on the entire
+domain. Timeouts, missing translations and unresolved checks are not wins.
+For a quality rerun, `--reuse-references` can retain the identical panel's
+Wolfram measurements and the audit of an unchanged Verin value and its
+conditions. New Verin values and conditions are audited again. A reused
+reference timing is not a fresh paired wall-clock sample.
+
+**Initial panel, Verin `7aacebee` against Wolfram 15.0.0.** The baseline
+has a Verin answer and a `Simplify` answer on all 183 inputs after retrying
+interrupted measurements. No probe witnessed a Verin wrong value or
+domain change. This is not a clean correctness result: two rows had
+unresolved guards (`e0f000dd96130409c696d00b`, `44ba894fc31f34011cbf23c7`)
+and two had unresolved point values (`6721b1480105e474a513ee5f`,
+`c68b7dce7fc886044b2df5ed`). There were 175 symbolic value equalities
+and four sampled-only agreements; separately, 93 Verin domains were
+checked and 86 were only sampled. Mathematica `Simplify` and
+`FullSimplify` each extended the domain in 40 rows and lost it in one.
+One `FullSimplify` call timed out and five were interrupted. For instance,
+`FullSimplify` fills an undefined test at `x = 0` in
+`piecewise-zip-ordered`, and both fill the `x + y = 0` hole in
+`rational-square`.
+
+| Family | Inputs | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify |
+|---|---:|---:|---:|
+| All (distinct inputs) | 183 | 42 / 97 / 40 | 52 / 103 / 18 |
+| Rational | 58 | 28 / 22 / 4 | 27 / 22 / 0 |
+| Assumptions | 32 | 16 / 12 / 4 | 17 / 13 / 1 |
+| Exponential and logarithmic | 45 | 16 / 22 / 6 | 17 / 22 / 1 |
+| Radical | 67 | 16 / 21 / 26 | 26 / 22 / 12 |
+| Trigonometric | 65 | 14 / 42 / 8 | 17 / 45 / 2 |
+| Complex | 26 | 3 / 12 / 10 | 7 / 17 / 1 |
+| Hyperbolic | 11 | 3 / 6 / 2 | 5 / 6 / 0 |
+| Piecewise | 4 | 1 / 2 / 1 | 1 / 2 / 1 |
+| Algebraic | 7 | 0 / 3 / 4 | 0 / 4 / 3 |
+
+Family tags overlap. Counts omit inconclusive comparisons and include
+known reference domain extensions only as size comparisons on the shared
+domain. Even restricting to symbolic value agreement for both engines and
+no witnessed domain difference, rational is the leading gap against
+`Simplify` (16 larger, 7 same, 4 smaller). Within that family, start with
+rational expressions in algebraically related atoms: treating a square
+root as unrelated to its radicand can prevent exact cancellation. Preserve
+all source poles when making that cancellation.
+
+For speed, use only rows in which both engines have symbolic value
+agreement and checked domain evidence, and Verin's answer is no larger.
+On this subset, the recorded Verin call was faster in all 79 comparisons
+with `Simplify` (55 equal-size) and all 64 with `FullSimplify` (51 equal-size).
+Median recorded call times were 0.142 ms versus 6.605 ms and 0.175 ms
+versus 37.771 ms, respectively. These are single-call measurements, not
+repeated speed estimates, and they say nothing about rows with poorer
+quality or unresolved correctness.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when

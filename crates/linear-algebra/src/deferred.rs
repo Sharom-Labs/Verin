@@ -184,7 +184,7 @@ pub(crate) fn annotate(
 }
 pub(crate) fn explicit(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
     Ok(
-        matches!(ctx.view(e)?,NodeView::Call{function,..} if Some(function)==ctx.registry().function(matrix::MATRIX)),
+        matches!(ctx.view(e)?,NodeView::Call{function,..} if Some(function)==ctx.registry().function(matrix::MATRIX) || Some(function)==ctx.registry().function(matrix::SYMMETRIC_MATRIX)),
     )
 }
 pub(crate) fn raw(ctx: &Ctx<'_>, op: &str, args: &[Expr]) -> Result<Expr, Error> {

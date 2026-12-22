@@ -34,7 +34,8 @@ fn source(ctx: &Ctx<'_>, name: &str, args: &[Value]) -> Result<(Expr, Vec<Expr>)
         return Err(invalid("matrix", "expected a matrix"));
     };
     let (value, guards) = split_guards(ctx, ctx.force(*matrix)?)?;
-    let (rows, width) = matrix::explicit_rows(ctx, name, value)?;
+    let rows = matrix::explicit_rows(ctx, name, value)?;
+    let width = rows.columns;
     if rows.len() != width {
         return Err(not_square(
             name,
