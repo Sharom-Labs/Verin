@@ -108,6 +108,8 @@ impl Expander<'_, '_> {
             Named::GeneralizedExponentialIntegral => {
                 self.generalized_exponential_integral_series(e, arguments[0], arguments[1], bound)
             }
+            Named::Hypergeometric => self.hypergeometric_origin(e, arguments, bound),
+            Named::AppellF1 => self.appell_origin(e, arguments, bound),
             Named::ArctanXY => Err(self.no_rule(e)),
             inverse => self.inverse(inverse, arguments[0], bound),
         }
