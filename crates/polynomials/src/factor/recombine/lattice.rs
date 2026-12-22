@@ -72,7 +72,7 @@ pub(super) fn partition(
             }
             row[r + j] = weight;
         }
-        let mut basis = reduction::Basis::new(rows);
+        let mut basis = reduction::Basis::new(rows, r);
         if basis.reduce(run)? {
             let groups = groups(basis, r, run)?;
             if groups.len() < r {
@@ -172,7 +172,7 @@ fn groups(
         run.check()?;
         if let Some(group) = parts.iter_mut().find(|group| {
             kept.iter()
-                .all(|&j| basis.inverse[i][j] == basis.inverse[group[0]][j])
+                .all(|&j| basis.inverse_columns[j][i] == basis.inverse_columns[j][group[0]])
         }) {
             group.push(i);
         } else {
