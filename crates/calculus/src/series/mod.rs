@@ -35,6 +35,7 @@ pub(crate) mod reading;
 mod recurrences;
 mod symbolic;
 mod truncated;
+mod zeta;
 
 use verin_kernel::{Ctx, Error, ErrorKind, Expr, NodeView};
 

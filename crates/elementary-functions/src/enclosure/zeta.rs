@@ -6,7 +6,8 @@ use verin_kernel::{Ctx, Error, Value};
 
 use super::{
     balls::{exact, scale},
-    complex::Complex,
+    complex::{self, Complex},
+    constants::pi_ball,
     euler_maclaurin::even_coefficients,
     gamma::{add, binary, negate, power, quotient, real, scaled, widened},
     integrals::{integer, norm, product, undefined},
@@ -28,6 +29,18 @@ pub(super) fn enclose(s: &Complex, a: &Complex, bits: u64, run: &Run) -> Result<
     }
     if is_real(s) && is_exactly(&s.real, 1) {
         return Err(undefined("zeta has a simple pole at one"));
+    }
+    if bits <= 512 && is_real(a) && is_exactly(&a.real, 1) {
+        if upper(&s.real)? < integer(-32) {
+            return reflect_riemann(s, bits, run);
+        }
+        // For σ=inf Re(s)≥3 the Dirichlet-series tail is at most
+        // 2^(-σ) + ∫₂^∞ x^(-σ) dx ≤ 2^(1-σ), even for nonreal s.
+        let sigma = bits as i64 + 16;
+        if lower(&s.real)? >= integer(sigma) {
+            let radius = Dyadic::ONE.multiply_by_power_of_two(1 - sigma)?;
+            return widened(real(1), &radius, is_real(s));
+        }
     }
     let sr = lower(&s.real)?;
     if lower(&a.real)?.signum() <= 0 || sr < integer(-64) || bits > 512 {
@@ -103,4 +116,24 @@ pub(super) fn enclose(s: &Complex, a: &Complex, bits: u64, run: &Run) -> Result<
         .divide(&q, w, run)?;
     let bound = upper(&scale(&bound, 2 - 5 * p)?)?;
     widened(sum, &bound, real_inputs)
+}
+
+/// For Re(s)<-32, evaluate the functional equation entirely on the
+/// regular right half-plane; no trigonometric factor is inverted.
+fn reflect_riemann(s: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
+    let w = bits + 48;
+    let t = add(&real(1), &negate(s), w)?;
+    let pi = pi_ball(w, run)?;
+    let angle = scaled(&t, &scale(&pi, -1)?, w, run)?;
+    let (_, cosine) = complex::sine_and_cosine(&angle, w, run)?;
+    let gamma = super::complete_gamma::gamma_box(&t, bits, run)?;
+    let zeta = enclose(&t, &real(1), bits, run)?;
+    let power = power(&Complex::real(scale(&pi, 1)?), &negate(&t), w, run)?;
+    let factors = product(&product(&power, &gamma, w, run)?, &cosine, w, run)?;
+    scaled(
+        &product(&factors, &zeta, w, run)?,
+        &exact(integer(2)),
+        w,
+        run,
+    )
 }

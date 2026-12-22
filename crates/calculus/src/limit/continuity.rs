@@ -159,6 +159,7 @@ impl Walk<'_, '_> {
                     Named::GammaFunction | Named::Polygamma | Named::LogGamma => {
                         self.complete_gamma(named, &arguments)
                     }
+                    Named::ZetaFunction if arguments.len() == 1 => self.zeta_regular(u),
                     Named::GeneralizedExponentialIntegral
                     | Named::GammaLower
                     | Named::GammaUpper
@@ -197,6 +198,31 @@ impl Walk<'_, '_> {
             }
             _ => Ok(false),
         }
+    }
+
+    /// Riemann zeta is continuous away from one. A certified enclosure
+    /// can exclude the pole even at a non-rational point such as π.
+    fn zeta_regular(&mut self, order: Expr) -> Result<bool, Error> {
+        let offset = self.ctx.integer(Integer::from_i64(-1))?;
+        let from_pole = self.ctx.add(order, offset)?;
+        let value = match super::outcome::attempt(self.at_point(from_pole)) {
+            Ok(Some(value)) => value,
+            Err(super::outcome::Stop::Error(error)) => return Err(error),
+            _ => return Ok(false),
+        };
+        match self.ctx.view(value)? {
+            NodeView::Integer(n) => return Ok(!n.is_zero()),
+            NodeView::Rational(q) => return Ok(!q.is_zero()),
+            // The ball walker does not certify guards. Keep them in the
+            // ordinary continuity condition rather than discarding them.
+            NodeView::Guarded { .. } => {}
+            _ => match super::outcome::attempt(super::enclosure::enclosed_sign(self.ctx, value)) {
+                Ok(Some(Some(_))) => return Ok(true),
+                Err(super::outcome::Stop::Error(error)) => return Err(error),
+                _ => {}
+            },
+        }
+        self.require_nonzero(value)
     }
 
     /// Gamma and its logarithmic derivatives are continuous off their
@@ -288,6 +314,10 @@ impl Walk<'_, '_> {
             NodeView::Rational(q) => return Ok(!q.is_zero()),
             _ => {}
         }
+        self.require_nonzero(value)
+    }
+
+    fn require_nonzero(&mut self, value: Expr) -> Result<bool, Error> {
         let zero = self.ctx.integer(Integer::ZERO)?;
         let condition = self
             .ctx

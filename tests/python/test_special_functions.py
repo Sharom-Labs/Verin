@@ -5,7 +5,7 @@ import builtins
 import pytest
 
 import verin
-from verin import Expression, I, Symbol, exact, special
+from verin import Expression, I, Rational, Symbol, exact, special
 
 
 def test_special_functions_use_only_the_approved_full_word_names():
@@ -48,6 +48,50 @@ def test_error_function_chain_rule_has_no_branch_guard(fun, at_zero, derivative)
     assert result == Expression.parse(derivative)
 
 
+@pytest.mark.parametrize("function, constant, cubic", [
+    (special.error_function, "0", "-2/(3*sqrt(pi))"),
+    (special.complementary_error_function, "1", "2/(3*sqrt(pi))"),
+    (special.imaginary_error_function, "0", "2/(3*sqrt(pi))"),
+])
+def test_entire_error_function_series_has_the_normalization_and_cubic(function, constant, cubic):
+    z = Symbol("gaussian_entire_series_z")
+    germ = function(z).series_expansion(z, up_to=3)
+    assert germ.coefficient_of(power=z**0) == Expression.parse(constant)
+    assert germ.coefficient_of(power=z**3) == Expression.parse(cubic)
+
+
+@pytest.mark.parametrize("function, left, right", [
+    (special.error_function, "-1", "1"),
+    (special.complementary_error_function, "2", "0"),
+    (special.imaginary_error_function, "-infinity", "infinity"),
+])
+def test_error_function_real_limits(function, left, right):
+    from verin import infinity
+
+    x = Symbol("gaussian_real_limit_x")
+    f = function(x)
+    assert f.limit(x, to=-infinity) == Expression.parse(left)
+    assert f.limit(x, to=infinity) == Expression.parse(right)
+
+
+@pytest.mark.parametrize("function, offset", [
+    (special.error_function, 0),
+    (special.complementary_error_function, 2),
+    (special.imaginary_error_function, 0),
+])
+def test_error_function_reflection_is_exact(function, offset):
+    z = Symbol("gaussian_reflection_z")
+    assert function(-z) == offset - function(z)
+
+
+def test_error_and_imaginary_error_functions_exchange_under_rotation():
+    z = Symbol("gaussian_rotation_z")
+    erf = special.error_function
+    erfi = special.imaginary_error_function
+    assert erf(I*z) == I*erfi(z)
+    assert erfi(I*z) == I*erf(z)
+
+
 # Decimal references computed independently with mpmath 1.4.1 at 75 digits.
 @pytest.mark.parametrize("fun, reference", [
     (special.error_function, "0.84270079294971486934"),
@@ -78,6 +122,30 @@ def test_complementary_error_function_resolves_a_small_positive_tail(x, referenc
     tail = special.complementary_error_function(x).numeric(bits=30).enclosure
     assert exact(reference).element_of(tail).always()
     assert not exact("0").element_of(tail).always()
+
+
+def dyadic_reference(bits_and_exponent):
+    mantissa, exponent = bits_and_exponent
+    return Rational(mantissa << max(exponent, 0), 1 << max(-exponent, 0))
+
+
+# mpmath 1.4.1 at 100 digits, rounded to 130-bit dyadics. Both rays
+# are outside the bounded Taylor enclosure route at these arguments.
+@pytest.mark.parametrize("z, re, im", [
+    (400 + 3*I, (830525301436694462157080626843538809813, -230957),
+     (1135649986344871561290707247525744432781, -230960)),
+    (3 + 400*I, (840490636469931676123552647238113730628, 230677),
+     (-1127254019794555680064787501719521542305, 230679)),
+])
+def test_complementary_error_function_encloses_large_complex_tails(z, re, im):
+    rect = special.complementary_error_function(z).numeric(bits=24).enclosure
+    assert dyadic_reference(re).element_of(rect.real).always()
+    assert dyadic_reference(im).element_of(rect.imaginary).always()
+
+
+def test_imaginary_error_function_encloses_a_large_real_value():
+    reference = dyadic_reference((1134256390108799248856678785857222780689, 230692))
+    assert reference.element_of(special.imaginary_error_function(400).numeric(bits=24).enclosure).always()
 
 
 # mpmath 1.3.0 at 75 decimal digits, independent of the ball implementation.
