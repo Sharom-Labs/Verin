@@ -366,6 +366,16 @@ fn run_request_with_ctx(
             let (f, g) = (first()?, expressions[1]);
             measure!(|| one(ctx.gcd(f, g, GcdOptions::default())?))
         }
+        "resultant" => {
+            let (f, g) = (first()?, expressions[1]);
+            let x = variable()?;
+            measure!(|| one(ctx.resultant(f, g, x, ResultantOptions::default())?))
+        }
+        "discriminant" => {
+            let f = first()?;
+            let x = variable()?;
+            measure!(|| one(ctx.discriminant(f, x, DiscriminantOptions::default())?))
+        }
         "groebner_basis" => {
             let order = match field(request, "order")?.as_str() {
                 "lexicographic" => GroebnerBasisOrder::Lexicographic,
@@ -737,6 +747,28 @@ fn program(session: &Session<'_, '_>) -> Result<String, Error> {
     {
         json!({"case_solution": code(ctx, test)?, "case_coverage": code(ctx, coverage)?})
             .to_string()
+    } else if print
+        && request["solution_conditions"].as_bool() == Some(true)
+        && request["operation"].as_str() == Some("linear_solve")
+        && let [solution] = results.as_slice()
+    {
+        let (value, conditions) = match ctx.view(*solution)? {
+            NodeView::Guarded { value, conditions } => (value, conditions),
+            _ => (*solution, &[][..]),
+        };
+        let nonzeros = conditions
+            .iter()
+            .map(|&condition| match ctx.view(condition)? {
+                NodeView::Call {
+                    function,
+                    arguments: [left, right],
+                } if function == BuiltinFunction::NotEqual.id() => {
+                    Ok(Some([code(ctx, *left)?, code(ctx, *right)?]))
+                }
+                _ => Ok(None),
+            })
+            .collect::<Result<Vec<_>, Error>>()?;
+        json!({"matrix": code(ctx, value)?, "nonzeros": nonzeros}).to_string()
     } else if print {
         let values = results
             .iter()
