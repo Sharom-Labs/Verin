@@ -1,3 +1,18 @@
+## Next hand-in — error-function family
+
+- Branch: `lane-b-erf-coverage`
+- Code commit: `d8e906a7` (includes `main` at `cb8a86f4`)
+- Scope: certified large-argument paths for `erf`, `erfc`, and `erfi`;
+  real-ray limits, finite Taylor jets, reflection, and imaginary-argument
+  connections. No new public names or catalogue rows.
+- Verification: the full suite on the merged code passed (2,089 passed,
+  one skipped). All 35 cases in the special-function file timed below
+  1 ms in a run capped at 5 s. Scoped Rust and C tests and the
+  warnings-denied Lean checks passed on the original family commit.
+- Remaining: fail closed if an input box or precision request exceeds the
+  certified routes. Complex infinity depends on direction and is not a
+  single limit. See the coverage table and family note below.
+
 ## Special-function coverage audit — baseline
 
 Baseline: `72c4a667`, against `docs/design/special-functions.md` and the delegated Lambert W contract. Audit covers every name in `verin.special`, plus Lambert W; excluded proposals are listed separately. The legacy internal `gamma` head is not an additional `verin.special` export: its exact constructor is not wired to `gamma_function` at this baseline. Ordinary elementary functions listed only to distinguish the namespace are not special-function entries.
