@@ -2288,7 +2288,7 @@ pub struct verin_eigenvalues_options {
     pub ordered: i32,
     /// Order by distance to this point, without by or ordered.
     pub nearest: u64,
-    /// Retain only eigenvalues in this region.
+    /// Retain only eigenvalues in this region, such as a real interval or a ComplexInterval rectangle.
     pub within: u64,
     pub budget: *const crate::CallBudget,
 }

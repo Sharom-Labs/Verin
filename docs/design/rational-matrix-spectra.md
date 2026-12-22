@@ -9,8 +9,9 @@ of them. The default ascending value order requires a real spectrum. On
 other spectra, choose `by="magnitude"`, `"real_part"`, or
 `"imaginary_part"`. `ordered="descending"` reverses the selected order;
 `nearest=z` instead orders by distance from `z` and cannot be combined with
-`by` or `ordered`. `within=` filters by set membership without rounding an
-eigenvalue onto or across a boundary.
+`by` or `ordered`. `within=` accepts a real `Interval` or a
+`ComplexInterval` rectangle, including open sides. Membership is tested
+exactly, without rounding an eigenvalue onto or across a boundary.
 
 The characteristic polynomial is computed over the rationals and factored
 before roots are observed. For real-value order, the factor root lists are

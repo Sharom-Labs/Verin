@@ -720,9 +720,9 @@ const NEAREST: Parameter = Parameter::keyword(
 );
 const WITHIN: Parameter = Parameter::keyword(
     "within",
-    Type::Optional(&Type::SetExpression),
+    Type::Optional(&Type::Expression),
     DefaultValue::Nothing,
-    "Retain only eigenvalues in this region.",
+    "Retain only eigenvalues in this region, such as a real interval or a ComplexInterval rectangle.",
 );
 
 const fn operation_spectrum(

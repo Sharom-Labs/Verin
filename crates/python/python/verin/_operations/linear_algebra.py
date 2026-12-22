@@ -307,7 +307,7 @@ class LinearAlgebraMatrixMethods:
 
     __slots__ = ()
 
-    def eigenvalues(self, *, over: SetExpression | None = None, by: Literal["value", "magnitude", "real_part", "imaginary_part"] | None = None, ordered: Literal["ascending", "descending"] | None = None, nearest: Expression | None = None, within: SetExpression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> MathSequence | Expression:
+    def eigenvalues(self, *, over: SetExpression | None = None, by: Literal["value", "magnitude", "real_part", "imaginary_part"] | None = None, ordered: Literal["ascending", "descending"] | None = None, nearest: Expression | None = None, within: Expression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> MathSequence | Expression:
         """Returns the lazy exact eigenvalue sequence, counted with multiplicity.
 
         Args:
@@ -315,7 +315,7 @@ class LinearAlgebraMatrixMethods:
             by: Order by value (only for real values), magnitude, real part, or imaginary part.
             ordered: Ascending by default; use descending to reverse the order.
             nearest: Order by distance to this point, without by or ordered.
-            within: Retain only eigenvalues in this region.
+            within: Retain only eigenvalues in this region, such as a real interval or a ComplexInterval rectangle.
             budget: Time and/or process memory caps for this call.
         """
         return _verin.call("eigenvalues", self, over, by, ordered, nearest, within, budget=budget)

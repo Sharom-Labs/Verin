@@ -411,7 +411,7 @@ Returns the lazy exact eigenvalue sequence, counted with multiplicity.
 | `by` | `optional[choice[value, magnitude, real_part, imaginary_part]]` | Absent | Order by value (only for real values), magnitude, real part, or imaginary part. |
 | `ordered` | `optional[choice[ascending, descending]]` | Absent | Ascending by default; use descending to reverse the order. |
 | `nearest` | `optional[expression]` | Absent | Order by distance to this point, without by or ordered. |
-| `within` | `optional[expression]` | Absent | Retain only eigenvalues in this region. |
+| `within` | `optional[expression]` | Absent | Retain only eigenvalues in this region, such as a real interval or a ComplexInterval rectangle. |
 
 ## `eigenvectors`
 

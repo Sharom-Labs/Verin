@@ -308,7 +308,7 @@ def test_diagonalization_and_jordan_for_exact_rational_matrices():
 
 
 def test_spectral_orders_do_not_guess_for_nonreal_eigenvalues():
-    from verin import Integer, NotDiagonalizableError, Reals
+    from verin import ComplexInterval, I, Integer, Interval, NotDiagonalizableError, Reals
 
     a = Matrix([[0, -1, 0], [1, 0, 0], [0, 0, 2]])
     with pytest.raises(ValueError, match="not real"):
@@ -324,6 +324,11 @@ def test_spectral_orders_do_not_guess_for_nonreal_eigenvalues():
     assert negative.imaginary_part() == Integer(-1)
     assert positive.imaginary_part() == Integer(1)
     assert real == Integer(2)
+    assert a.eigenvalues(nearest=I)[0] == positive
+    upper_half = ComplexInterval(real=Interval(-1, 1), imaginary=Interval(0, 2, left_open=True))
+    selected = a.eigenvalues(within=upper_half, by="magnitude")
+    assert len(selected) == 1
+    assert selected[:] == [positive]
 
 
 def test_exact_spectrum_can_be_filtered_by_an_open_interval():

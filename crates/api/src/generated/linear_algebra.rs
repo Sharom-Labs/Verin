@@ -616,7 +616,7 @@ pub struct EigenvaluesOptions {
     pub ordered: Option<EigenvaluesOrdered>,
     /// Order by distance to this point, without by or ordered.
     pub nearest: Option<Expr>,
-    /// Retain only eigenvalues in this region.
+    /// Retain only eigenvalues in this region, such as a real interval or a ComplexInterval rectangle.
     pub within: Option<Expr>,
     /// Time and memory caps for this call.
     pub budget: CallBudget,

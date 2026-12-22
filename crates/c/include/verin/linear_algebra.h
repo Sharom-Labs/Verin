@@ -424,7 +424,7 @@ typedef struct verin_eigenvalues_options {
     verin_eigenvalues_by by; /* Order by value (only for real values), magnitude, real part, or imaginary part. Default: absent. */
     verin_eigenvalues_ordered ordered; /* Ascending by default; use descending to reverse the order. Default: absent. */
     verin_expression nearest; /* Order by distance to this point, without by or ordered. Default: absent. VERIN_NO_EXPRESSION when absent. */
-    verin_expression within; /* Retain only eigenvalues in this region. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    verin_expression within; /* Retain only eigenvalues in this region, such as a real interval or a ComplexInterval rectangle. Default: absent. VERIN_NO_EXPRESSION when absent. */
     const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_eigenvalues_options;
 void verin_eigenvalues_options_init(verin_eigenvalues_options* options);

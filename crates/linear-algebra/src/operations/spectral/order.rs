@@ -5,7 +5,7 @@ use std::cmp::Ordering;
 
 use verin_algebraic_numbers::{compare_real, real_embedding_count};
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, StandardDomain, Truth, Value,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeView, StandardDomain, Truth, Value,
 };
 
 use super::core::{Factor, Spectrum};
@@ -122,7 +122,9 @@ impl Order {
                 ctx.run().check()?;
                 let root = factor.eigenvalue(ctx, index)?;
                 if let Some(set) = self.within
-                    && !contains(ctx, set, root)?
+                    && !contains(ctx, set, root, index < real, || {
+                        conjugate_root(ctx, factor, real, index, root)
+                    })?
                 {
                     continue;
                 }
@@ -175,7 +177,10 @@ impl Order {
             if let Some(set) = self.within {
                 for index in 0..count {
                     ctx.run().check()?;
-                    if contains(ctx, set, factor.eigenvalue(ctx, index)?)? {
+                    let root = factor.eigenvalue(ctx, index)?;
+                    if contains(ctx, set, root, index < real_count, || {
+                        conjugate_root(ctx, factor, real_count, index, root)
+                    })? {
                         length += factor.multiplicity;
                     }
                 }
@@ -222,7 +227,7 @@ impl Order {
                 break;
             };
             if match self.within {
-                Some(set) => contains(ctx, set, root)?,
+                Some(set) => contains(ctx, set, root, true, || Ok(root))?,
                 None => true,
             } {
                 let append = factors[factor].multiplicity.min(take - out.len());
@@ -264,12 +269,7 @@ impl Order {
         if self.key == Key::Value {
             return Ok(root);
         }
-        let conjugate = if index < real {
-            root
-        } else {
-            // The non-real roots are in consecutive conjugate pairs.
-            factor.eigenvalue(ctx, real + ((index - real) ^ 1))?
-        };
+        let conjugate = conjugate_root(ctx, factor, real, index, root)?;
         self.score_with_conjugate(ctx, root, conjugate)
     }
 
@@ -306,23 +306,11 @@ impl Order {
         root: Expr,
         conjugate: Expr,
     ) -> Result<Expr, Error> {
-        let half = ctx.rational(verin_kernel::Rational::new(
-            Integer::ONE,
-            Integer::from_i64(2),
-            ctx.run(),
-        )?)?;
         match self.key {
             Key::Value => Ok(root),
             Key::Magnitude => ctx.multiply(root, conjugate),
-            Key::Real => ctx.multiply(half, ctx.add(root, conjugate)?),
-            Key::Imaginary => {
-                let delta = subtract(ctx, root, conjugate)?;
-                let i = ctx.power(ctx.integer(Integer::from_i64(-1))?, half)?;
-                ctx.multiply(
-                    half,
-                    subtract(ctx, ctx.integer(Integer::ZERO)?, ctx.multiply(i, delta)?)?,
-                )
-            }
+            Key::Real => component(ctx, root, conjugate, false),
+            Key::Imaginary => component(ctx, root, conjugate, true),
             Key::Distance(center) => {
                 let center_conjugate =
                     expression_operation(ctx, "conjugate", &[Value::Expr(center)])?;
@@ -367,7 +355,116 @@ fn subtract(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Expr, Error> {
     ctx.add(a, ctx.multiply(ctx.integer(Integer::from_i64(-1))?, b)?)
 }
 
-fn contains(ctx: &Ctx<'_>, set: Expr, root: Expr) -> Result<bool, Error> {
+fn conjugate_root(
+    ctx: &Ctx<'_>,
+    factor: &Factor,
+    real_count: usize,
+    index: usize,
+    root: Expr,
+) -> Result<Expr, Error> {
+    if index < real_count {
+        Ok(root)
+    } else {
+        // The non-real roots are in consecutive conjugate pairs.
+        factor.eigenvalue(ctx, real_count + ((index - real_count) ^ 1))
+    }
+}
+
+fn component(ctx: &Ctx<'_>, root: Expr, conjugate: Expr, imaginary: bool) -> Result<Expr, Error> {
+    let half = ctx.rational(verin_kernel::Rational::new(
+        Integer::ONE,
+        Integer::from_i64(2),
+        ctx.run(),
+    )?)?;
+    if imaginary {
+        let delta = subtract(ctx, root, conjugate)?;
+        let i = ctx.power(ctx.integer(Integer::from_i64(-1))?, half)?;
+        ctx.multiply(
+            half,
+            subtract(ctx, ctx.integer(Integer::ZERO)?, ctx.multiply(i, delta)?)?,
+        )
+    } else {
+        ctx.multiply(half, ctx.add(root, conjugate)?)
+    }
+}
+
+fn interval_contains(ctx: &Ctx<'_>, args: &[Expr], value: Expr) -> Result<bool, Error> {
+    let &[lower, upper, open_left, open_right] = args else {
+        return Err(invalid("within", "expected an interval with two endpoints"));
+    };
+    let compare_endpoint = |endpoint| match ctx.view(endpoint)? {
+        NodeView::Call {
+            function,
+            arguments: [],
+        } if function == BuiltinFunction::Infinity.id() => Ok(Ordering::Less),
+        NodeView::Call {
+            function,
+            arguments: [],
+        } if function == BuiltinFunction::NegativeInfinity.id() => Ok(Ordering::Greater),
+        _ if ctx
+            .facts(endpoint)?
+            .domain
+            .standard
+            .contains(StandardDomain::REALS) =>
+        {
+            compare_real(ctx, value, endpoint)
+        }
+        _ => Err(invalid("within", "interval endpoints must be real")),
+    };
+    let is_open = |flag| -> Result<bool, Error> {
+        Ok(
+            matches!(ctx.view(flag)?, NodeView::Call { function, arguments: [] }
+        if function == BuiltinFunction::True.id()),
+        )
+    };
+    let lower = compare_endpoint(lower)?;
+    if lower.is_lt() || lower.is_eq() && is_open(open_left)? {
+        return Ok(false);
+    }
+    let upper = compare_endpoint(upper)?;
+    Ok(upper.is_lt() || upper.is_eq() && !is_open(open_right)?)
+}
+
+fn contains(
+    ctx: &Ctx<'_>,
+    set: Expr,
+    root: Expr,
+    real: bool,
+    conjugate: impl FnOnce() -> Result<Expr, Error>,
+) -> Result<bool, Error> {
+    if let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(set)?
+    {
+        let interval = ctx.registry().function("Interval");
+        if Some(function) == interval {
+            return if real {
+                interval_contains(ctx, arguments, root)
+            } else {
+                Ok(false)
+            };
+        }
+        if Some(function) == ctx.registry().function("ComplexInterval")
+            && let &[re, im] = arguments
+            && let NodeView::Call {
+                function: re_fn,
+                arguments: re_args,
+            } = ctx.view(re)?
+            && let NodeView::Call {
+                function: im_fn,
+                arguments: im_args,
+            } = ctx.view(im)?
+            && Some(re_fn) == interval
+            && Some(im_fn) == interval
+        {
+            let conjugate = conjugate()?;
+            return Ok(
+                interval_contains(ctx, re_args, component(ctx, root, conjugate, false)?)?
+                    && interval_contains(ctx, im_args, component(ctx, root, conjugate, true)?)?,
+            );
+        }
+    }
     let condition = ctx.construct_builtin(BuiltinFunction::Element, &[root, set])?;
     let proved = |e| -> Result<bool, Error> {
         Ok(matches!(
