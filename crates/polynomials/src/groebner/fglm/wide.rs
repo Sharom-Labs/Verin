@@ -18,6 +18,9 @@ use super::{DEPTH_LIMIT, NORMAL_FORM_LIMIT};
 struct Column {
     numerators: Vec<Integer>,
     denominator: Integer,
+    // Populated before sharing a column in the normal-form cache. A
+    // reduction may reuse the same sparse tail in many different shifts.
+    support: Vec<usize>,
 }
 
 impl Column {
@@ -29,7 +32,18 @@ impl Column {
         Self {
             numerators,
             denominator: Integer::ONE,
+            support: index.into_iter().collect(),
         }
+    }
+
+    fn with_support(mut self) -> Self {
+        self.support = self
+            .numerators
+            .iter()
+            .enumerate()
+            .filter_map(|(i, value)| (!value.is_zero()).then_some(i))
+            .collect();
+        self
     }
 
     fn add_scaled(
@@ -49,15 +63,21 @@ impl Column {
                 scale = Some(multiple);
             }
         }
-        for (out, value) in self.numerators.iter_mut().zip(&other.numerators) {
-            if value.is_zero() {
-                if !out.is_zero()
-                    && let Some(scale) = &scale
-                {
-                    out.multiply_assign(scale, ring.run)?;
+        if let Some(scale) = &scale {
+            for (out, value) in self.numerators.iter_mut().zip(&other.numerators) {
+                if value.is_zero() {
+                    if !out.is_zero() {
+                        out.multiply_assign(scale, ring.run)?;
+                    }
+                } else {
+                    *out = ring.scaled_sum_owned(Some(scale), out, &factor, value)?;
                 }
-            } else {
-                *out = ring.scaled_sum_owned(scale.as_ref(), out, &factor, value)?;
+            }
+        } else {
+            // If no rescaling is needed, zero coordinates are no-ops.
+            for &index in &other.support {
+                let out = &mut self.numerators[index];
+                *out = ring.scaled_sum_owned(None, out, &factor, &other.numerators[index])?;
             }
         }
         Ok(())
@@ -79,10 +99,17 @@ impl Column {
     }
 }
 
+struct LastAction {
+    columns: Vec<Vec<(usize, Integer)>>,
+    denominator: Integer,
+}
+
 pub(super) struct Forms<'a> {
     source: &'a [Element<Integer>],
     positions: HashMap<Vec<u32>, usize>,
     cache: HashMap<Vec<u32>, Rc<Column>>,
+    last_powers: Vec<Rc<Column>>,
+    last_action: Option<LastAction>,
     run: &'a Run,
 }
 
@@ -96,8 +123,48 @@ impl<'a> Forms<'a> {
             source,
             positions,
             cache: HashMap::new(),
+            last_powers: Vec::new(),
+            last_action: None,
             run,
         }
+    }
+
+    pub(super) fn remember_last_axis(
+        &mut self,
+        powers: impl Iterator<Item = (Vec<Integer>, Integer)>,
+        columns: impl Iterator<Item = Vec<Integer>>,
+        denominator: Integer,
+    ) {
+        let columns: Vec<Vec<_>> = columns
+            .map(|column| {
+                column
+                    .into_iter()
+                    .enumerate()
+                    .filter(|(_, coefficient)| !coefficient.is_zero())
+                    .collect()
+            })
+            .collect();
+        // A dense multiplication table is not necessarily cheaper than
+        // reducing a new monomial by a short source rule.
+        let n = self.positions.len();
+        if columns.iter().map(Vec::len).sum::<usize>() <= n * n / 4 {
+            self.last_action = Some(LastAction {
+                columns,
+                denominator,
+            });
+        }
+        self.last_powers = powers
+            .map(|(numerators, denominator)| {
+                Rc::new(
+                    Column {
+                        numerators,
+                        denominator,
+                        support: Vec::new(),
+                    }
+                    .with_support(),
+                )
+            })
+            .collect();
     }
 
     pub(super) fn integral(
@@ -109,10 +176,62 @@ impl<'a> Forms<'a> {
             .map(|column| (column.numerators.clone(), column.denominator.clone())))
     }
 
+    fn last_step(
+        &self,
+        key: &[u32],
+        ring: &Integers<'_>,
+    ) -> Result<Option<Column>, PolynomialError> {
+        let Some(action) = &self.last_action else {
+            return Ok(None);
+        };
+        let mut parent = key.to_vec();
+        let exponent = parent.last_mut().expect("nonempty quotient monomial");
+        if *exponent == 0 {
+            return Ok(None);
+        }
+        *exponent -= 1;
+        parent[0] -= 1;
+        let dimension = self.positions.len();
+        let mut out = Column::unit(dimension, None);
+        if let Some(&index) = self.positions.get(&parent) {
+            for (i, c) in &action.columns[index] {
+                out.numerators[*i] = c.clone();
+            }
+            out.denominator = action.denominator.clone();
+        } else if let Some(before) = self.cache.get(&parent) {
+            let work = before
+                .support
+                .iter()
+                .map(|&i| action.columns[i].len())
+                .sum::<usize>();
+            if work > 4 * dimension {
+                return Ok(None);
+            }
+            for &i in &before.support {
+                let factor = &before.numerators[i];
+                for (j, c) in &action.columns[i] {
+                    let slot = &mut out.numerators[*j];
+                    *slot = ring.scaled_sum_owned(None, slot, factor, c)?;
+                }
+            }
+            out.denominator = before.denominator.multiply(&action.denominator, ring.run)?;
+        } else {
+            return Ok(None);
+        }
+        out.make_primitive(ring)?;
+        Ok(Some(out))
+    }
+
     fn of(&mut self, key: &[u32], depth: usize) -> Result<Option<Rc<Column>>, PolynomialError> {
         let dimension = self.positions.len();
         if let Some(&index) = self.positions.get(key) {
             return Ok(Some(Rc::new(Column::unit(dimension, Some(index)))));
+        }
+        if !self.last_powers.is_empty()
+            && key.last() == key.first()
+            && let Some(column) = self.last_powers.get(key[0] as usize)
+        {
+            return Ok(Some(Rc::clone(column)));
         }
         if let Some(column) = self.cache.get(key) {
             return Ok(Some(Rc::clone(column)));
@@ -121,13 +240,23 @@ impl<'a> Forms<'a> {
             return Ok(None);
         }
         self.run.check()?;
+        let ring = Integers { run: self.run };
+        // Lex traversal visits a standard parent before its child. Apply
+        // the exact multiplication table to that cached parent instead of
+        // recursively expanding the source rules for the child from scratch.
+        if depth == 0
+            && let Some(column) = self.last_step(key, &ring)?
+        {
+            let column = Rc::new(column.with_support());
+            self.cache.insert(key.to_vec(), Rc::clone(&column));
+            return Ok(Some(column));
+        }
         let g = &self
             .source
             .iter()
             .find(|g| divides(g.polynomial.leading(), key))
             .expect("staircase contains every standard monomial")
             .polynomial;
-        let ring = Integers { run: self.run };
         let mut shift = Vec::with_capacity(key.len());
         quotient_into(key, g.leading(), &mut shift);
         let mut out = Column::unit(dimension, None);
@@ -152,7 +281,7 @@ impl<'a> Forms<'a> {
         out.denominator
             .multiply_assign(&g.coefficients[0], self.run)?;
         out.make_primitive(&ring)?;
-        let out = Rc::new(out);
+        let out = Rc::new(out.with_support());
         self.cache.insert(key.to_vec(), Rc::clone(&out));
         Ok(Some(out))
     }
