@@ -26,7 +26,7 @@ const FIRST_OPERATIONS: usize = 32;
 #[derive(Default)]
 pub struct RegistryBuilder {
     functions: Functions,
-    static_notations: super::StaticCatalogues,
+    static_notations: super::static_notation::CatalogueList,
     /// Implemented operations in registration order, numbered by
     /// `operation_names`.
     operation_names: Names,

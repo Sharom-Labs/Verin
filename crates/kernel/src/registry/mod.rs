@@ -21,7 +21,9 @@ use properties::Properties;
 
 pub use builder::RegistryBuilder;
 use static_notation::StaticCatalogues;
-pub use static_notation::{NotationMetadata, StaticNotation, StaticNotations};
+pub use static_notation::{
+    NotationMetadata, StaticCatalogueStorage, StaticNotation, StaticNotations,
+};
 
 /// Identifies a public operation (`simplify`, `derivative`, ...). Resolved by
 /// exact name at startup; the generated API caches the identifier.

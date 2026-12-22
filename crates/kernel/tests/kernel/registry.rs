@@ -400,3 +400,30 @@ fn registrations_across_several_catalogues_reject_duplicate_names_in_their_names
         matches!(build(Some(&OPERATION)), Err(RegistrationError::DuplicateOperation(name)) if name == "form")
     );
 }
+
+#[test]
+fn a_shared_index_never_supplies_an_operation_from_another_registry() {
+    static STORAGE: StaticCatalogueStorage = StaticCatalogueStorage::new();
+    static HEAD: [StaticNotation; 1] = [StaticNotation::head("form", 1)];
+    static FIRST: [StaticNotation; 1] = [StaticNotation::operation("first", nothing, 0)];
+    static SECOND: [StaticNotation; 1] = [StaticNotation::operation("second", nothing, 0)];
+    let build = |catalogue, name| {
+        let mut b = RegistryBuilder::new();
+        b.static_notations(StaticNotations::new(&HEAD)).unwrap();
+        b.static_notations(StaticNotations::new(catalogue)).unwrap();
+        b.finish_with_static_catalogues(&[name], Some(&STORAGE))
+            .unwrap()
+    };
+    for (registry, name, absent) in [
+        (build(&FIRST, "first"), "first", "second"),
+        (build(&SECOND, "second"), "second", "first"),
+        (build(&FIRST, "first"), "first", "second"),
+    ] {
+        assert_eq!(
+            registry.operation_name(registry.operation(name).unwrap()),
+            name
+        );
+        assert_eq!(registry.operation(absent), None);
+        assert!(registry.function("form").is_some());
+    }
+}

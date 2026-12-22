@@ -14,9 +14,19 @@ impl RegistryBuilder {
     /// exactly one implementation and every implementation was declared.
     /// Problems are reported in name order, unimplemented ones first.
     pub fn finish(self, declared_operations: &[&str]) -> Result<Registry, RegistrationError> {
+        self.finish_with_static_catalogues(declared_operations, None)
+    }
+
+    /// Reuse a process-wide index when building from a known set of registrars.
+    #[doc(hidden)]
+    pub fn finish_with_static_catalogues(
+        self,
+        declared_operations: &[&str],
+        storage: Option<&'static crate::StaticCatalogueStorage>,
+    ) -> Result<Registry, RegistrationError> {
         let RegistryBuilder {
             functions,
-            mut static_notations,
+            static_notations,
             operation_names,
             mut operations,
             checkers,
@@ -30,7 +40,7 @@ impl RegistryBuilder {
             properties,
             certificate_kinds,
         } = self;
-        static_notations.index(&functions, &operation_names)?;
+        let static_notations = static_notations.freeze(storage, &functions, &operation_names)?;
         check_declared(&operation_names, &static_notations, declared_operations)?;
         // Catalogue operations intentionally have neither cache entries nor
         // registry-local checkers. A requested policy must never vanish.

@@ -162,16 +162,15 @@ fn inline_probe(hash: u64) -> usize {
     (hash >> 32) as usize & (INLINE_SLOTS - 1)
 }
 
-pub(super) struct StaticCatalogues {
+pub(super) struct CatalogueIndex {
     rows: [Option<&'static StaticNotation>; INLINE_ROWS],
     more_rows: Vec<&'static StaticNotation>,
     len: usize,
     slots: [u16; INLINE_SLOTS],
     more_slots: Vec<Slot>,
-    order_error: Option<RegistrationError>,
 }
 
-impl Default for StaticCatalogues {
+impl Default for CatalogueIndex {
     fn default() -> Self {
         Self {
             rows: [None; INLINE_ROWS],
@@ -179,48 +178,30 @@ impl Default for StaticCatalogues {
             len: 0,
             slots: [VACANT; INLINE_SLOTS],
             more_slots: Vec::new(),
-            order_error: None,
         }
     }
 }
 
-impl StaticCatalogues {
-    pub(super) fn add(&mut self, table: StaticNotations) {
-        assert!(self.len + table.0.len() < STATIC_ID as usize);
-        let mut previous = None;
-        for row in table.0 {
-            if self.order_error.is_none() {
-                self.order_error = match previous {
-                    Some(name) if name == row.name => {
-                        Some(RegistrationError::DuplicateStaticNotations)
-                    }
-                    Some(name) if name > row.name => {
-                        Some(RegistrationError::UnsortedStaticNotations)
-                    }
-                    _ => None,
-                };
+impl CatalogueIndex {
+    fn build(tables: &CatalogueList) -> Result<Self, RegistrationError> {
+        let mut index = Self::default();
+        for table in tables.iter() {
+            for row in table.0 {
+                if let Some(slot) = index.rows.get_mut(index.len) {
+                    *slot = Some(row);
+                } else {
+                    index.more_rows.push(row);
+                }
+                index.len += 1;
             }
-            previous = Some(row.name);
-            if let Some(slot) = self.rows.get_mut(self.len) {
-                *slot = Some(row);
-            } else {
-                self.more_rows.push(row);
-            }
-            self.len += 1;
         }
+        index.index()?;
+        Ok(index)
     }
 
-    /// Index and validate in one pass, including collisions with dynamic
-    /// registrations. Heads and operations have separate namespaces; the
-    /// same spelling may therefore occupy two slots with different kinds.
-    pub(super) fn index(
-        &mut self,
-        functions: &Functions,
-        operations: &Names,
-    ) -> Result<(), RegistrationError> {
-        if let Some(error) = self.order_error.take() {
-            return Err(error);
-        }
+    /// Index and check collisions in one pass. Heads and operations have
+    /// separate namespaces and can occupy separate slots for one spelling.
+    fn index(&mut self) -> Result<(), RegistrationError> {
         if self.len > INLINE_ROWS {
             self.more_slots.resize(index::slot_count(self.len), FREE);
         }
@@ -230,17 +211,11 @@ impl StaticCatalogues {
                 .expect("registered static row");
             let name = row.name;
             let hash = text_hash(name);
-            if row.has_head()
-                && (functions
-                    .find_hashed(hash, name, &crate::Decorations::default())
-                    .is_some()
-                    || self.lookup(name, hash, StaticNotation::has_head).is_some())
-            {
+            if row.has_head() && self.lookup(name, hash, StaticNotation::has_head).is_some() {
                 return Err(RegistrationError::DuplicateFunction(name.into()));
             }
             if row.operation.is_some()
-                && (operations.find_hashed(name, hash).is_some()
-                    || self.operation_id_hashed(name, hash).is_some())
+                && self.lookup(name, hash, |r| r.operation.is_some()).is_some()
             {
                 return Err(RegistrationError::DuplicateOperation(name.into()));
             }
@@ -291,18 +266,6 @@ impl StaticCatalogues {
         .map(|position| STATIC_ID + position)
     }
 
-    pub(super) fn head_id_hashed(&self, name: &str, hash: u64) -> Option<u32> {
-        self.lookup(name, hash, StaticNotation::has_head)
-    }
-
-    pub(super) fn operation_id(&self, name: &str) -> Option<u32> {
-        self.operation_id_hashed(name, text_hash(name))
-    }
-
-    pub(super) fn operation_id_hashed(&self, name: &str, hash: u64) -> Option<u32> {
-        self.lookup(name, hash, |row| row.operation.is_some())
-    }
-
     pub(super) fn get(&self, id: u32) -> Option<&'static StaticNotation> {
         let index = id.checked_sub(STATIC_ID)? as usize;
         if let Some(row) = self.rows.get(index) {
@@ -318,9 +281,183 @@ impl StaticCatalogues {
             .filter_map(|row| *row)
             .chain(self.more_rows.iter().copied())
     }
+}
+
+/// Optional process-wide storage for a fixed set of immutable catalogues.
+/// The registry still validates dynamic entries and declarations on each build.
+#[doc(hidden)]
+#[derive(Default)]
+pub struct StaticCatalogueStorage(OnceLock<CatalogueIndex>);
+
+impl StaticCatalogueStorage {
+    pub const fn new() -> Self {
+        Self(OnceLock::new())
+    }
+}
+
+#[derive(Default)]
+pub(super) struct CatalogueList {
+    tables: [StaticNotations; 4],
+    overflow: Vec<StaticNotations>,
+}
+
+impl CatalogueList {
+    pub(super) fn add(&mut self, table: StaticNotations) {
+        if table.0.is_empty() {
+            return;
+        }
+        if let Some(slot) = self.tables.iter_mut().find(|slot| slot.0.is_empty()) {
+            *slot = table;
+        } else {
+            self.overflow.push(table);
+        }
+    }
+
+    fn iter(&self) -> impl Iterator<Item = StaticNotations> + '_ {
+        self.tables
+            .iter()
+            .take_while(|table| !table.0.is_empty())
+            .chain(&self.overflow)
+            .copied()
+    }
+
+    fn rows(&self) -> impl Iterator<Item = &'static StaticNotation> + '_ {
+        self.iter().flat_map(|table| table.0.iter())
+    }
+
+    pub(super) fn freeze(
+        self,
+        storage: Option<&'static StaticCatalogueStorage>,
+        functions: &Functions,
+        operations: &Names,
+    ) -> Result<StaticCatalogues, RegistrationError> {
+        let Some(first) = self.iter().next() else {
+            return Ok(StaticCatalogues::Empty);
+        };
+        for table in self.iter() {
+            for pair in table.0.windows(2) {
+                match pair[0].name.cmp(pair[1].name) {
+                    std::cmp::Ordering::Less => {}
+                    std::cmp::Ordering::Equal => {
+                        return Err(RegistrationError::DuplicateStaticNotations);
+                    }
+                    std::cmp::Ordering::Greater => {
+                        return Err(RegistrationError::UnsortedStaticNotations);
+                    }
+                }
+            }
+        }
+        for row in self.rows() {
+            let name = row.name;
+            let hash = text_hash(name);
+            if row.has_head()
+                && functions
+                    .find_hashed(hash, name, &crate::Decorations::default())
+                    .is_some()
+            {
+                return Err(RegistrationError::DuplicateFunction(name.into()));
+            }
+            if row.operation.is_some() && operations.find_hashed(name, hash).is_some() {
+                return Err(RegistrationError::DuplicateOperation(name.into()));
+            }
+        }
+        if self.iter().nth(1).is_none() {
+            return Ok(StaticCatalogues::Single(first));
+        }
+        if let Some(storage) = storage {
+            let index = if let Some(index) = storage.0.get() {
+                index
+            } else {
+                let built = CatalogueIndex::build(&self)?;
+                storage.0.get_or_init(|| built)
+            };
+            // Callers can reuse a storage value incorrectly. Compare row
+            // identities so no implementation can come from another set of
+            // registers; a different set gets its own independent index.
+            let mut rows = self.rows();
+            if index
+                .rows()
+                .all(|row| rows.next().is_some_and(|other| std::ptr::eq(row, other)))
+                && rows.next().is_none()
+            {
+                return Ok(StaticCatalogues::Shared(index));
+            }
+        }
+        CatalogueIndex::build(&self).map(|index| StaticCatalogues::Owned(Box::new(index)))
+    }
+}
+
+pub(super) enum StaticCatalogues {
+    Empty,
+    Single(StaticNotations),
+    Shared(&'static CatalogueIndex),
+    Owned(Box<CatalogueIndex>),
+}
+
+impl StaticCatalogues {
+    fn index(&self) -> Option<&CatalogueIndex> {
+        match self {
+            Self::Shared(index) => Some(index),
+            Self::Owned(index) => Some(index),
+            _ => None,
+        }
+    }
+
+    fn lookup(
+        &self,
+        name: &str,
+        hash: u64,
+        matches: impl Fn(&StaticNotation) -> bool,
+    ) -> Option<u32> {
+        match self {
+            Self::Empty => None,
+            Self::Single(table) => table
+                .0
+                .binary_search_by_key(&name, |row| row.name)
+                .ok()
+                .filter(|&i| matches(&table.0[i]))
+                .map(|i| STATIC_ID + i as u32),
+            _ => self.index()?.lookup(name, hash, matches),
+        }
+    }
+
+    pub(super) fn head_id_hashed(&self, name: &str, hash: u64) -> Option<u32> {
+        self.lookup(name, hash, StaticNotation::has_head)
+    }
+
+    pub(super) fn operation_id(&self, name: &str) -> Option<u32> {
+        self.operation_id_hashed(name, text_hash(name))
+    }
+
+    pub(super) fn operation_id_hashed(&self, name: &str, hash: u64) -> Option<u32> {
+        self.lookup(name, hash, |row| row.operation.is_some())
+    }
+
+    pub(super) fn get(&self, id: u32) -> Option<&'static StaticNotation> {
+        match self {
+            Self::Empty => None,
+            Self::Single(table) => table.0.get(id.checked_sub(STATIC_ID)? as usize),
+            _ => self.index()?.get(id),
+        }
+    }
 
     pub(super) fn len(&self) -> usize {
-        self.len
+        match self {
+            Self::Empty => 0,
+            Self::Single(table) => table.0.len(),
+            _ => self.index().map_or(0, |index| index.len),
+        }
+    }
+
+    pub(super) fn rows(&self) -> impl Iterator<Item = &'static StaticNotation> + '_ {
+        let single = if let Self::Single(table) = self {
+            table.0
+        } else {
+            &[]
+        };
+        single
+            .iter()
+            .chain(self.index().into_iter().flat_map(CatalogueIndex::rows))
     }
 
     pub(super) fn head_names(&self) -> impl Iterator<Item = &str> {

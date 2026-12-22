@@ -90,8 +90,8 @@ are symbols.
 **Static notation catalogues:** Special-function declarations generate a
 name-sorted table of ordinary operations and their undecorated heads.
 Spectral and decomposition catalogues use the same mechanism for operation-only
-and head-only entries. The registry builds one inline name index across all
-static rows. It checks namespace collisions as it inserts rows, rather than
+and head-only entries. The standard registry shares one name index
+across all static rows, backed by process-wide static storage. It checks namespace collisions as it inserts rows, rather than
 searching each earlier catalogue. An exact lookup checks the dynamic and
 static indexes with the same name hash; its cost does not depend on which
 catalogue owns the name. Reading a result by identifier directly indexes the
