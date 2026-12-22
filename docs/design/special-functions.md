@@ -195,6 +195,14 @@ endpoint value at zero when $\Re(n)>1$.
 integral. It has poles at the nonpositive integers and no branch cut. In
 particular, real values between its negative-axis poles need not be positive.
 
+The exact constructor recognizes positive integers and positive and
+negative half-integers, using $\Gamma(1/2)=\sqrt{\pi}$ and
+$\Gamma(z+1)=z\Gamma(z)$. It rejects exact poles. The recurrence and
+reflection are identities on their regular domains, not ways of assigning
+values at a pole. For large negative real part, numerical reflection uses
+$\Gamma(z)=\pi/[\sin(\pi z)\Gamma(1-z)]$ only when the denominator
+can be certified nonzero. `log_gamma(1)` is exactly zero.
+
 `log_gamma(z)` is the analytic logarithm of gamma on the plane slit along
 $(-\infty,0]$, normalized to zero at one. It agrees with the real logarithm
 of gamma on the positive real axis. This matches OSR's `LogGamma` and is
