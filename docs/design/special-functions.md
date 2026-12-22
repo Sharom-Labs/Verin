@@ -221,6 +221,40 @@ right half-plane, then uses the differentiated recurrence to shift back.
 The numeric evaluator currently caps the order at 64 and fails closed
 when it cannot enclose the requested result.
 
+## Beta functions: principal branches and parameter poles
+
+`beta_function(a, b)` is the meromorphic quotient
+$\Gamma(a)\Gamma(b)/\Gamma(a+b)$. It has no branch cut. A nonpositive
+integer in either numerator parameter is a pole when the denominator
+is regular. At intersections of singular hyperplanes the evaluator
+must not assign a value by dividing totalized gamma values or silently
+choosing a one-parameter restriction. If only $a+b$ is a nonpositive
+integer, the reciprocal gamma factor vanishes, so the value is zero.
+On the regular domain with all three gamma factors finite, the two
+parameter derivatives are $B(a,b)(\psi(a)-\psi(a+b))$ and
+$B(a,b)(\psi(b)-\psi(a+b))$, where $\psi$ is digamma.
+
+`beta_incomplete(x, alpha=a, beta=b)` is the principal continuation of
+$\int_0^x t^{a-1}(1-t)^{b-1}\,dt$ from $0<x<1$, initially with
+$\operatorname{Re}(a)>0$. Its principal powers give cuts
+$(-\infty,0]$ and $[1,\infty)$, with the convergent endpoint values
+$B_0(a,b)=0$ for $\operatorname{Re}(a)>0$, and $B_1(a,b)=B(a,b)$ when
+both real parts are positive. Special parameters can remove a cut. The
+continuation in $a$ has possible poles at nonpositive integers (a
+vanishing series coefficient can remove a pole). Away from the cuts
+and parameter poles its $x$ derivative is $x^{a-1}(1-x)^{b-1}$;
+parameter derivatives are not silently dropped.
+
+`beta_incomplete_regularized(x, alpha=a, beta=b)` has the same principal
+convention and divides by $B(a,b)$, both for the function and its $x$
+derivative. At singular parameter values the quotient can have
+cancellations; the evaluator must certify the continuation or decline,
+not divide by zero. On positive real parameters it takes the endpoint
+values 0 and 1. The certified incomplete evaluator works first on
+positive real shapes and $0\le x\le1$, with bounded series near zero
+and the complementary identity near one. Unsupported inputs and
+uncertain poles fail closed. Symbolic calls preserve the full arguments.
+
 ## Zeta and polylogarithm: principal branches
 
 `zeta_function(s)` is the meromorphic continuation of the Riemann zeta
