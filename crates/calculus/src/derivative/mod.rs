@@ -16,7 +16,7 @@ mod airy;
 mod applied;
 mod bessel;
 mod beta;
-mod complete_gamma;
+pub(crate) mod complete_gamma;
 mod complex_parts;
 mod cuts;
 mod definedness;

@@ -80,3 +80,44 @@ output conversion dominate. Wall medians at 25 and 33 rose despite
 lower instruction counts, so the gains are not uniform across metrics.
 All 54 timed calls completed within the cap. Full printed factors
 matched at all nine sizes, including the controls 6 and 8.
+
+### Wall-time controls at sizes 25 and 33
+
+The first three expression-level pairs showed lower instruction counts but
+higher individual wall-time medians at sizes 25 and 33. In a repeat,
+16 alternating old/centered pairs per size used the same release binaries
+(`b4fff6c9` and `9a7c743b`), a fresh process for each call, the disk cache
+off, and a five-second process watchdog. Each set included four old/old
+and four centered/centered controls, interleaved with the cross-build
+pairs. All 48 pairs completed. These are medians of within-pair ratios;
+control ranges pool both same-build controls and give second/first ratios.
+
+| Size | Wall, centered/old | Same-build wall range | Instructions, centered/old | Whole-process cycles, centered/old |
+|---:|---:|---:|---:|---:|
+| 25 | 0.985 | 0.471–1.142 | 0.977 | 1.004 |
+| 33 | 1.048 | 0.644–1.657 | 0.981 | 0.993 |
+
+The size-25 slowdown did not recur. The 4.8% size-33 difference is small
+relative to the variation on identical binaries and was not accompanied
+by higher whole-process cycles. Peak physical footprint differed by a
+median of 136 KiB at size 25 and 48 KiB at size 33; median page-fault
+counts did not increase. Process totals include input construction and
+are not a direct measurement of cache or DRAM traffic.
+
+To isolate the factoring operation, eight more alternating pairs per size
+used same-base release polynomial drivers (before and after centering,
+without the expression bridge). Both drivers checked the exact factor
+product and the paired results matched coefficient for coefficient. The
+centering-to-old ratios below are again medians of within-pair ratios.
+The allocation counters exclude input construction and checking.
+
+| Size | Factor wall | Factor cycles | Allocated bytes | Peak live-byte growth |
+|---:|---:|---:|---:|---:|
+| 25 | 0.953 | 0.945 | 0.999 | 1.001 |
+| 33 | 0.793 | 0.948 | 0.979 | 1.001 |
+
+The repeated expression-level observation is consistent with wall-time
+noise, not with a persistent regression in the centering kernel. The
+isolated factor call used fewer instructions and cycles at both sizes,
+with roughly unchanged peak live memory. There is no evidence here for a
+factor-path change to recover the original wall-time medians.

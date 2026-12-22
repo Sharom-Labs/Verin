@@ -4,7 +4,7 @@ use verin_kernel::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, FactBits, 
 
 use super::{Differentiator, named::Named, parameterized_integrals::member};
 
-pub(super) fn conditions(
+pub(crate) fn conditions(
     ctx: &Ctx<'_>,
     f: Named,
     args: &[Expr],
