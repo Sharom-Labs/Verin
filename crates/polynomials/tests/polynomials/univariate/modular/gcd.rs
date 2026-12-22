@@ -58,10 +58,17 @@ fn dense_gcd_recovers_a_planted_divisor_across_degree_drops() {
         // provably coprime regardless of the chosen quotients.
         for i in 0..248 {
             let degree = [1, 3, 22][i % 3];
-            let q = random
+            let mut q = random
                 .modular_polynomial(m, degree)
                 .add(&ModularPolynomial::variable(m).shift(degree))
                 .unwrap();
+            if m.value() == 65_537 && degree == 22 {
+                // Consecutive residues straddle the signed boundary.
+                let mut coefficients = q.coefficients().to_vec();
+                coefficients[0] = 32_768;
+                coefficients[1] = 32_769;
+                q = ModularPolynomial::new(m, coefficients);
+            }
             let c = q.multiply(&a, &run).unwrap().add(&b).unwrap();
             (a, b) = (c, a);
         }

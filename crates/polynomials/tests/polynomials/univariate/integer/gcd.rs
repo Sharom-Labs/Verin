@@ -154,40 +154,65 @@ fn dense_gcd_rejects_extra_common_factors_in_a_prime_image() {
 fn large_dense_products_return_exact_cofactors() {
     let run = run();
     let mut generator = Generator::new(278);
-    let common = generator.small_polynomial_of_degree(10_000, 9);
-    let common = if common.leading_coefficient().is_negative() {
-        common.negate()
-    } else {
-        common
-    };
-    let left = generator.small_polynomial_of_degree(10_000, 9);
-    // The cofactors differ by one, so are coprime over the integers.
-    let right = left.add(&polynomial(&[1]));
-    let f = common.multiply(&left, &run).unwrap();
-    let g = common.multiply(&right, &run).unwrap();
-    assert_eq!(f.gcd(&g, &run).unwrap(), (common, left, right));
+    for (n, leading, constant_difference) in [
+        (10_000, None, 1),
+        (1_100, Some(9), 1),
+        (1_100, Some(5), 127),
+    ] {
+        let mut common = generator.small_polynomial_of_degree(n, 9);
+        let mut left = generator.small_polynomial_of_degree(n, 9);
+        if let Some(leading) = leading {
+            // With leading=9, scaling by gcd(lc(f), lc(g)) alone wraps
+            // the divisor's constant coefficient into another residue mod 127.
+            let mut coefficients = common.coefficients().to_vec();
+            coefficients[0] = Integer::from_i64(-9);
+            coefficients[n] = Integer::from_i64(2);
+            common = IntegerPolynomial::new(coefficients);
+            let mut coefficients = left.coefficients().to_vec();
+            coefficients[n] = Integer::from_i64(leading);
+            left = IntegerPolynomial::new(coefficients);
+        }
+        let common = if common.leading_coefficient().is_negative() {
+            common.negate()
+        } else {
+            common
+        };
+        // The cofactors differ by a nonzero constant, so are coprime over Q.
+        // A difference of 127 still makes them identical in that prime image.
+        let right = left.add(&polynomial(&[constant_difference]));
+        let f = common.multiply(&left, &run).unwrap();
+        let g = common.multiply(&right, &run).unwrap();
+        assert_eq!(f.gcd(&g, &run).unwrap(), (common, left, right));
+    }
 }
 
 #[test]
 #[ignore = "slow: GCD of wide dense products"]
 fn wide_dense_gcd_recovers_the_divisor_and_both_cofactors() {
     let _test = verin_test_support::start();
-    for n in [16_400, 24_400] {
-        assert_dense_gcd(n, 7, 257);
+    // Check a narrow-prime collision, a transform-prime collision, and
+    // wide inputs with both large and small planted common divisors.
+    for (degree, cofactor, prime) in [
+        (16_400, 16_400, 127),
+        (24_400, 24_400, 65_537),
+        (26_000, 26_000, 65_537),
+        (1_024, 50_000, 65_537),
+    ] {
+        assert_dense_gcd(degree, cofactor, 7, 257, prime);
     }
 }
 
 #[test]
 fn dense_gcd_with_coefficients_across_the_balanced_residue_boundary() {
     let _test = verin_test_support::start();
-    assert_dense_gcd(120, 4_100, 29);
+    assert_dense_gcd(120, 120, 4_100, 29, 65_537);
 }
 
-fn assert_dense_gcd(n: usize, bound: i64, difference: usize) {
+fn assert_dense_gcd(degree: usize, n: usize, bound: i64, difference: usize, prime: i64) {
     let run = run();
     let mut generator = Generator::new(320);
     let common = generator
-        .small_polynomial_of_degree(n, 8)
+        .small_polynomial_of_degree(degree, 8)
         .primitive_part(&run)
         .unwrap();
     let common = if common.leading_coefficient().is_negative() {
@@ -218,9 +243,9 @@ fn assert_dense_gcd(n: usize, bound: i64, difference: usize) {
     );
     let shorter = monic(b.coefficients()[..n - difference].to_vec());
     let left = common.multiply(&a, &run).unwrap();
-    // The last pair is coprime over Q but has identical images modulo
-    // 65537. A modular factor is not evidence of exact divisibility.
-    for b in [b, shorter, a.add(&polynomial(&[65_537]))] {
+    // The last pair is coprime over Q but has identical prime images.
+    // A modular factor is not evidence of exact divisibility.
+    for b in [b, shorter, a.add(&polynomial(&[prime]))] {
         let right = common.multiply(&b, &run).unwrap();
         assert_eq!(
             left.gcd(&right, &run).unwrap(),
