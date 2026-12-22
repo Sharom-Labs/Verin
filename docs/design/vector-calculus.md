@@ -78,6 +78,22 @@ separate geometric-algebra layer. Only standard-frame components are
 accepted here. This slice does not define transformation rules for axial
 vectors.
 
+## Differential operators in the standard frame
+
+With no owning chart, give the independent variables in their basis order:
+`f.gradient((x, y, z))`, `F.divergence((x, y, z))`, `F.curl((x, y, z))`,
+and `f.laplacian((x, y, z))`. Other symbols remain parameters. The
+argument must be explicit in this slice; a variable list is not guessed
+from the field's free symbols. Axis order determines orientation.
+
+The gradient is a covector. Pair it with a unit direction `u` using
+`f.gradient((x, y, z)).dot(u)` to differentiate along that direction.
+A two-dimensional curl is a scalar; in three dimensions it is a vector.
+The standard-frame vector Laplacian differentiates each component twice
+along each axis and sums. These operations keep the original field's
+conditions and any conditions introduced by differentiation, including
+when the value simplifies to zero.
+
 ## Later slices
 
 1. Add frames with parent and pose; convert only when components are

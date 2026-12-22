@@ -18,6 +18,38 @@ use crate::{calls, raw};
 /// The operations' descriptions, for `verin_operation_call` and `verin_declared_operation_*`.
 pub(crate) const OPERATIONS: &[OperationInfo] = &[
     OperationInfo {
+        name: c"gradient",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+            ParameterInfo { name: c"variables", kind: c"optional[list[expression]]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"divergence",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+            ParameterInfo { name: c"variables", kind: c"optional[list[expression]]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"curl",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+            ParameterInfo { name: c"variables", kind: c"optional[list[expression]]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"laplacian",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+            ParameterInfo { name: c"variables", kind: c"optional[list[expression]]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"sum",
         parameters: &[
             ParameterInfo { name: c"expression", kind: c"expression", default: None },
@@ -147,6 +179,270 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
 ];
+
+/// Options for `gradient`. Start from `verin_gradient_options_init`.
+#[repr(C)]
+pub struct verin_gradient_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The ordered Cartesian variables; required when a coordinate system cannot be inferred.
+    pub variables: *const Value,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_gradient_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_gradient_options_init(options: *mut verin_gradient_options) {
+    let defaults = verin_gradient_options {
+        size: size_of::<verin_gradient_options>(),
+        variables: std::ptr::null(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_gradient_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_gradient_options` of at least its `size` bytes.
+unsafe fn gradient_options(ctx: &Ctx<'_>, options: *const verin_gradient_options) -> Result<GradientOptions, Error> {
+    let mut chosen = GradientOptions::default();
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_gradient_options, variables)) { chosen.variables = optional_from::<Vec<Expr>>(ctx, raw::object(pointer), "variables")?; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_gradient_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the covector of Cartesian partial derivatives of a scalar field.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_gradient(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_gradient_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = gradient_options(ctx, options)?;
+            ctx.gradient(expression, options)
+        })
+    }
+}
+
+/// Options for `divergence`. Start from `verin_divergence_options_init`.
+#[repr(C)]
+pub struct verin_divergence_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The ordered Cartesian variables; required when a coordinate system cannot be inferred.
+    pub variables: *const Value,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_divergence_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_divergence_options_init(options: *mut verin_divergence_options) {
+    let defaults = verin_divergence_options {
+        size: size_of::<verin_divergence_options>(),
+        variables: std::ptr::null(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_divergence_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_divergence_options` of at least its `size` bytes.
+unsafe fn divergence_options(ctx: &Ctx<'_>, options: *const verin_divergence_options) -> Result<DivergenceOptions, Error> {
+    let mut chosen = DivergenceOptions::default();
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_divergence_options, variables)) { chosen.variables = optional_from::<Vec<Expr>>(ctx, raw::object(pointer), "variables")?; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_divergence_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the sum of diagonal Cartesian partial derivatives of a vector field.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_divergence(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_divergence_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = divergence_options(ctx, options)?;
+            ctx.divergence(expression, options)
+        })
+    }
+}
+
+/// Options for `curl`. Start from `verin_curl_options_init`.
+#[repr(C)]
+pub struct verin_curl_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The ordered Cartesian variables; required when a coordinate system cannot be inferred.
+    pub variables: *const Value,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_curl_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_curl_options_init(options: *mut verin_curl_options) {
+    let defaults = verin_curl_options {
+        size: size_of::<verin_curl_options>(),
+        variables: std::ptr::null(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_curl_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_curl_options` of at least its `size` bytes.
+unsafe fn curl_options(ctx: &Ctx<'_>, options: *const verin_curl_options) -> Result<CurlOptions, Error> {
+    let mut chosen = CurlOptions::default();
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_curl_options, variables)) { chosen.variables = optional_from::<Vec<Expr>>(ctx, raw::object(pointer), "variables")?; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_curl_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the Cartesian curl: a scalar in 2D or a vector in 3D.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_curl(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_curl_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = curl_options(ctx, options)?;
+            ctx.curl(expression, options)
+        })
+    }
+}
+
+/// Options for `laplacian`. Start from `verin_laplacian_options_init`.
+#[repr(C)]
+pub struct verin_laplacian_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The ordered Cartesian variables; required when a coordinate system cannot be inferred.
+    pub variables: *const Value,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_laplacian_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_laplacian_options_init(options: *mut verin_laplacian_options) {
+    let defaults = verin_laplacian_options {
+        size: size_of::<verin_laplacian_options>(),
+        variables: std::ptr::null(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_laplacian_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_laplacian_options` of at least its `size` bytes.
+unsafe fn laplacian_options(ctx: &Ctx<'_>, options: *const verin_laplacian_options) -> Result<LaplacianOptions, Error> {
+    let mut chosen = LaplacianOptions::default();
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_laplacian_options, variables)) { chosen.variables = optional_from::<Vec<Expr>>(ctx, raw::object(pointer), "variables")?; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_laplacian_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the Cartesian Laplacian of a scalar or vector field.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_laplacian(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_laplacian_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = laplacian_options(ctx, options)?;
+            ctx.laplacian(expression, options)
+        })
+    }
+}
 
 /// Options for `sum`. Start from `verin_sum_options_init`.
 #[repr(C)]
