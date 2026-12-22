@@ -52,21 +52,7 @@ impl Plan {
         echelon: &[Option<&Placed>],
         range: Range<usize>,
     ) -> Result<bool, PolynomialError> {
-        if self.entries >= 32_768 && self.targets.len() >= 8 {
-            self.verify_targets::<Inline>(ring, elements, echelon, range)
-        } else {
-            self.verify_targets::<Integer>(ring, elements, echelon, range)
-        }
-    }
-
-    fn verify_targets<C: Cell>(
-        &self,
-        ring: &Integers<'_>,
-        elements: &[Element<Integer>],
-        echelon: &[Option<&Placed>],
-        range: Range<usize>,
-    ) -> Result<bool, PolynomialError> {
-        let mut scratch = vec![C::zero(); self.columns.len()];
+        let mut scratch = vec![Integer::ZERO; self.columns.len()];
         // Normalization is optional for a zero check. On densely populated
         // rows a gcd and a full pass of exact divisions can cost more than the
         // ensuing cancellations save. Give modest coefficients a longer run,
@@ -76,20 +62,20 @@ impl Plan {
         const LARGE_PIVOT_BITS: u64 = 1024;
         for (a, b) in &self.targets[range] {
             ring.run().check()?;
-            scratch.fill(C::zero());
+            scratch.fill(Integer::ZERO);
             let f = &elements[a.element].polynomial;
             let g = &elements[b.element].polynomial;
             let (scale, multiplier) = ring.elimination(&f.coefficients[0], &g.coefficients[0])?;
             let negative = multiplier.negate();
             let mut end = 0;
             for (k, &c) in self.row(a).iter().enumerate().skip(1) {
-                scratch[c as usize] =
-                    C::from_integer(ring.scale(scale.as_ref(), &f.coefficients[k])?);
+                scratch[c as usize] = ring.scale(scale.as_ref(), &f.coefficients[k])?;
                 end = end.max(c as usize + 1);
             }
             for (k, &c) in self.row(b).iter().enumerate().skip(1) {
                 let slot = &mut scratch[c as usize];
-                slot.add_product(ring, None, &negative, &g.coefficients[k])?;
+                *slot = std::mem::replace(slot, Integer::ZERO)
+                    .add_owned(negative.multiply(&g.coefficients[k], ring.run)?);
                 end = end.max(c as usize + 1);
             }
             let mut index = 0;
@@ -108,13 +94,13 @@ impl Plan {
                     || (since_content >= MIN_CONTENT_INTERVAL
                         && scratch[index].bit_length() > LARGE_PIVOT_BITS)
                 {
-                    C::normalize(ring, &mut scratch[index..end])?;
+                    normalize_content(ring, &mut scratch[index..end])?;
                     last_content = steps;
                 }
                 let g = &elements[pivot.element].polynomial;
-                let lead = std::mem::replace(&mut scratch[index], C::zero()).into_integer();
-                let (scale, multiplier) = ring.elimination(&lead, &g.coefficients[0])?;
+                let (scale, multiplier) = ring.elimination(&scratch[index], &g.coefficients[0])?;
                 let negative = multiplier.negate();
+                scratch[index] = Integer::ZERO;
                 end = end.max(self.row(pivot).last().copied().expect("nonzero row") as usize + 1);
                 if let Some(s) = scale.as_ref() {
                     let mut start = index + 1;
@@ -122,18 +108,22 @@ impl Plan {
                         self.row(pivot).iter().zip(&g.coefficients).skip(1)
                     {
                         let column = column as usize;
-                        C::scale_run(&mut scratch[start..column], s, ring)?;
+                        scale_run(&mut scratch[start..column], s, ring)?;
                         let slot = &mut scratch[column];
-                        slot.add_product(ring, Some(s), &negative, coefficient)?;
+                        *slot = if slot.is_zero() {
+                            negative.multiply(coefficient, ring.run)?
+                        } else {
+                            scaled_sum(ring, Some(s), slot, &negative, coefficient)?
+                        };
                         start = column + 1;
                     }
-                    C::scale_run(&mut scratch[start..end], s, ring)?;
+                    scale_run(&mut scratch[start..end], s, ring)?;
                 } else {
                     for (&column, coefficient) in
                         self.row(pivot).iter().zip(&g.coefficients).skip(1)
                     {
                         let slot = &mut scratch[column as usize];
-                        slot.add_product(ring, None, &negative, coefficient)?;
+                        *slot = scaled_sum(ring, None, slot, &negative, coefficient)?;
                     }
                 }
                 steps += 1;
@@ -147,164 +137,17 @@ impl Plan {
     }
 }
 
-trait Cell: Clone {
-    fn zero() -> Self;
-    fn from_integer(value: Integer) -> Self;
-    fn into_integer(self) -> Integer;
-    fn is_zero(&self) -> bool;
-    fn bit_length(&self) -> u64;
-    fn normalize(ring: &Integers<'_>, row: &mut [Self]) -> Result<(), PolynomialError>;
-    fn scale_run(
-        row: &mut [Self],
-        scale: &Integer,
-        ring: &Integers<'_>,
-    ) -> Result<(), PolynomialError>;
-    fn add_product(
-        &mut self,
-        ring: &Integers<'_>,
-        scale: Option<&Integer>,
-        factor: &Integer,
-        value: &Integer,
-    ) -> Result<(), PolynomialError>;
-}
-
-impl Cell for Integer {
-    fn zero() -> Self {
-        Self::ZERO
-    }
-    fn from_integer(value: Integer) -> Self {
-        value
-    }
-    fn into_integer(self) -> Integer {
-        self
-    }
-    fn is_zero(&self) -> bool {
-        self.is_zero()
-    }
-    fn bit_length(&self) -> u64 {
-        self.bit_length()
-    }
-    fn normalize(ring: &Integers<'_>, row: &mut [Self]) -> Result<(), PolynomialError> {
-        normalize_content(ring, row)
-    }
-    fn scale_run(
-        row: &mut [Self],
-        scale: &Integer,
-        ring: &Integers<'_>,
-    ) -> Result<(), PolynomialError> {
-        for value in row {
-            if !value.is_zero() {
-                value.multiply_assign(scale, ring.run)?;
-            }
-        }
-        Ok(())
-    }
-    fn add_product(
-        &mut self,
-        ring: &Integers<'_>,
-        scale: Option<&Integer>,
-        factor: &Integer,
-        value: &Integer,
-    ) -> Result<(), PolynomialError> {
-        *self = if self.is_zero() && scale.is_some() {
-            factor.multiply(value, ring.run)?
-        } else {
-            scaled_sum(ring, scale, self, factor, value)?
-        };
-        Ok(())
-    }
-}
-
-/// Keep medium intermediate coefficients inline. Checked operations promote
-/// to the ordinary exact integers, including when the two products cancel
-/// back into the inline interval after a wide intermediate.
-#[derive(Clone)]
-enum Inline {
-    Word(i128),
-    Wide(Integer),
-}
-
-impl Cell for Inline {
-    fn zero() -> Self {
-        Self::Word(0)
-    }
-    fn from_integer(value: Integer) -> Self {
-        value
-            .to_i128()
-            .map_or_else(|| Self::Wide(value), Self::Word)
-    }
-    fn into_integer(self) -> Integer {
-        match self {
-            Self::Word(v) => Integer::from_i128(v),
-            Self::Wide(v) => v,
+fn scale_run(
+    row: &mut [Integer],
+    scale: &Integer,
+    ring: &Integers<'_>,
+) -> Result<(), PolynomialError> {
+    for value in row {
+        if !value.is_zero() {
+            value.multiply_assign(scale, ring.run)?;
         }
     }
-    fn is_zero(&self) -> bool {
-        matches!(self, Self::Word(0))
-    }
-    fn bit_length(&self) -> u64 {
-        match self {
-            Self::Word(v) => u64::from(128 - v.unsigned_abs().leading_zeros()),
-            Self::Wide(v) => v.bit_length(),
-        }
-    }
-    fn normalize(ring: &Integers<'_>, row: &mut [Self]) -> Result<(), PolynomialError> {
-        let mut values: Vec<_> = row
-            .iter_mut()
-            .map(|v| std::mem::replace(v, Self::zero()).into_integer())
-            .collect();
-        normalize_content(ring, &mut values)?;
-        for (slot, value) in row.iter_mut().zip(values) {
-            *slot = Self::from_integer(value);
-        }
-        Ok(())
-    }
-    fn scale_run(
-        row: &mut [Self],
-        scale: &Integer,
-        ring: &Integers<'_>,
-    ) -> Result<(), PolynomialError> {
-        let word = scale.to_i128();
-        for value in row {
-            if value.is_zero() {
-                continue;
-            }
-            if let (Self::Word(x), Some(s)) = (&*value, word)
-                && let Some(v) = x.checked_mul(s)
-            {
-                *value = Self::Word(v);
-            } else {
-                let mut v = std::mem::replace(value, Self::zero()).into_integer();
-                v.multiply_assign(scale, ring.run)?;
-                *value = Self::from_integer(v);
-            }
-        }
-        Ok(())
-    }
-    fn add_product(
-        &mut self,
-        ring: &Integers<'_>,
-        scale: Option<&Integer>,
-        factor: &Integer,
-        value: &Integer,
-    ) -> Result<(), PolynomialError> {
-        if let Self::Word(a) = *self
-            && let (Some(s), Some(t), Some(b)) = (
-                scale.map_or(Some(1), Integer::to_i128),
-                factor.to_i128(),
-                value.to_i128(),
-            )
-            && let Some(sum) = a
-                .checked_mul(s)
-                .and_then(|v| v.checked_add(t.checked_mul(b)?))
-        {
-            *self = Self::Word(sum);
-        } else {
-            let mut left = std::mem::replace(self, Self::zero()).into_integer();
-            *self = Self::from_integer(scaled_sum(ring, scale, &mut left, factor, value)?);
-        }
-        Ok(())
-    }
+    Ok(())
 }
 
 /// The fit check is only a scheduling decision: both paths compute the
