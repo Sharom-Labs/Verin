@@ -47,6 +47,7 @@ impl Differentiator<'_, '_> {
         let minus_one = ctx.integer(Integer::from_i64(-1))?;
         // The factors of `f′(u)`.
         let outer = match function {
+            Named::LambertW | Named::Lerch => return self.lambert_or_lerch(function, arguments),
             Named::JacobiSn | Named::JacobiCn | Named::JacobiDn | Named::JacobiAmplitude => {
                 return self.jacobi_elliptic(function, arguments);
             }
@@ -193,6 +194,8 @@ impl Differentiator<'_, '_> {
             | Named::SineIntegral
             | Named::CosineIntegral
             | Named::HyperbolicSineIntegral
+            | Named::LambertW
+            | Named::Lerch
             | Named::JacobiSn
             | Named::JacobiCn
             | Named::JacobiDn

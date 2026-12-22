@@ -18,6 +18,15 @@ use crate::{calls, raw};
 /// The operations' descriptions, for `verin_operation_call` and `verin_declared_operation_*`.
 pub(crate) const OPERATIONS: &[OperationInfo] = &[
     OperationInfo {
+        name: c"lerch_transcendent",
+        parameters: &[
+            ParameterInfo { name: c"z", kind: c"expression", default: None },
+            ParameterInfo { name: c"s", kind: c"expression", default: None },
+            ParameterInfo { name: c"a", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"jacobi_sn",
         parameters: &[
             ParameterInfo { name: c"x", kind: c"expression", default: None },
@@ -345,6 +354,73 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
 ];
+
+/// Options for `lerch_transcendent`. Start from `verin_lerch_transcendent_options_init`.
+#[repr(C)]
+pub struct verin_lerch_transcendent_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_lerch_transcendent_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_lerch_transcendent_options_init(options: *mut verin_lerch_transcendent_options) {
+    let defaults = verin_lerch_transcendent_options {
+        size: size_of::<verin_lerch_transcendent_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_lerch_transcendent_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_lerch_transcendent_options` of at least its `size` bytes.
+unsafe fn lerch_transcendent_options(ctx: &Ctx<'_>, options: *const verin_lerch_transcendent_options) -> Result<LerchTranscendentOptions, Error> {
+    let mut chosen = LerchTranscendentOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_lerch_transcendent_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The Lerch transcendent with the required exponent and shift.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_lerch_transcendent(
+    ctx: *const Context,
+    z: u64,
+    s: u64,
+    a: u64,
+    options: *const verin_lerch_transcendent_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let z = Expr::from_bits(z);
+            let s = Expr::from_bits(s);
+            let a = Expr::from_bits(a);
+            let options = lerch_transcendent_options(ctx, options)?;
+            ctx.lerch_transcendent(z, s, a, options)
+        })
+    }
+}
 
 /// Options for `jacobi_sn`. Start from `verin_jacobi_sn_options_init`.
 #[repr(C)]

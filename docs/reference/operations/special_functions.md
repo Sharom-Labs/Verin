@@ -4,6 +4,21 @@
 
 [All areas](index.md) · Implemented by `verin-elementary-functions`.
 
+## `lerch_transcendent`
+
+The Lerch transcendent with the required exponent and shift.
+
+- Python: `special.lerch_transcendent(…)`
+- Rust: `ctx.lerch_transcendent(…)`
+- C: `verin_lerch_transcendent(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `z` | `expression` | Required | A real or complex scalar. |
+| `s` | `expression` | Required | The exponent in the defining series. |
+| `a` | `expression` | Required | The shift in the defining series. |
+
 ## `jacobi_sn`
 
 The Jacobi elliptic sine.

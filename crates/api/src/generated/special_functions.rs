@@ -7,13 +7,14 @@ use verin_kernel::{Ctx, Error, Expr, Value};
 use crate::{CallBudget, OperationCache, TypedCall, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["jacobi_sn", "jacobi_cn", "jacobi_dn", "jacobi_amplitude", "hankel_first_kind", "hankel_second_kind", "spherical_bessel_first_kind", "spherical_bessel_second_kind", "airy_ai", "airy_bi", "bessel_first_kind", "bessel_second_kind", "modified_bessel_first_kind", "modified_bessel_second_kind", "beta_function", "beta_incomplete", "beta_incomplete_regularized", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["lerch_transcendent", "jacobi_sn", "jacobi_cn", "jacobi_dn", "jacobi_amplitude", "hankel_first_kind", "hankel_second_kind", "spherical_bessel_first_kind", "spherical_bessel_second_kind", "airy_ai", "airy_bi", "bessel_first_kind", "bessel_second_kind", "modified_bessel_first_kind", "modified_bessel_second_kind", "beta_function", "beta_incomplete", "beta_incomplete_regularized", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
+    crate::OperationSignature { name: "lerch_transcendent", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "jacobi_sn", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "jacobi_cn", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "jacobi_dn", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -56,6 +57,8 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "polylog", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "zeta_function", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
+
+static LERCH_TRANSCENDENT: OperationCache = OperationCache::new("lerch_transcendent");
 
 static JACOBI_SN: OperationCache = OperationCache::new("jacobi_sn");
 
@@ -138,6 +141,21 @@ static APPELL_F1: OperationCache = OperationCache::new("appell_f1");
 static POLYLOG: OperationCache = OperationCache::new("polylog");
 
 static ZETA_FUNCTION: OperationCache = OperationCache::new("zeta_function");
+
+/// Options for `lerch_transcendent`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LerchTranscendentOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for LerchTranscendentOptions {
+    fn default() -> LerchTranscendentOptions {
+        LerchTranscendentOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
 
 /// Options for `jacobi_sn`.
 #[derive(Clone, Debug, PartialEq)]
@@ -810,6 +828,16 @@ impl Default for ZetaFunctionOptions {
 
 /// Operations owned by `verin-elementary-functions`, as methods on [`Ctx`].
 pub trait SpecialFunctionsOperations {
+    /// The Lerch transcendent with the required exponent and shift.
+    ///
+    /// - `z`: A real or complex scalar.
+    /// - `s`: The exponent in the defining series.
+    /// - `a`: The shift in the defining series.
+    ///
+    /// No claim: Builds the function call; construction itself asserts no value.
+    /// No certificate: Construction is not a verification claim.
+    fn lerch_transcendent(&self, z: Expr, s: Expr, a: Expr, options: LerchTranscendentOptions) -> Result<Expr, Error>;
+
     /// The Jacobi elliptic sine.
     ///
     /// - `x`: A real or complex scalar argument.
@@ -1160,6 +1188,16 @@ pub trait SpecialFunctionsOperations {
 }
 
 macro_rules! methods { () => {
+    fn lerch_transcendent(&self, z: Expr, s: Expr, a: Expr, options: LerchTranscendentOptions) -> Result<Expr, Error> {
+        let LerchTranscendentOptions { budget } = options;
+        let result = self.typed_call(&LERCH_TRANSCENDENT, &[
+            Value::Expr(z),
+            Value::Expr(s),
+            Value::Expr(a),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("lerch_transcendent", result)
+    }
+
     fn jacobi_sn(&self, x: Expr, options: JacobiSnOptions) -> Result<Expr, Error> {
         let JacobiSnOptions { parameter, modulus, budget } = options;
         let result = self.typed_call(&JACOBI_SN, &[

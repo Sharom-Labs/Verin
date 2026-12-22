@@ -2,7 +2,7 @@
 use verin_kernel::{RegistrationError, RegistryBuilder, StaticNotation, StaticNotations};
 
 /// The elementary operations for a registry built from a subset of crates.
-pub const OPERATIONS: &[&str] = &["lambert_w", "log", "sin", "cos", "tan", "sqrt", "arcsin", "arccos", "arctan", "arctan_xy", "sinh", "cosh", "tanh", "arsinh", "arcosh", "artanh", "sec", "csc", "cot", "sech", "csch", "coth", "pi", "e", "i", "magnitude", "conjugate", "real_part", "imaginary_part", "sign", "phase", "jacobi_sn", "jacobi_cn", "jacobi_dn", "jacobi_amplitude", "hankel_first_kind", "hankel_second_kind", "spherical_bessel_first_kind", "spherical_bessel_second_kind", "airy_ai", "airy_bi", "bessel_first_kind", "bessel_second_kind", "modified_bessel_first_kind", "modified_bessel_second_kind", "beta_function", "beta_incomplete", "beta_incomplete_regularized", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"];
+pub const OPERATIONS: &[&str] = &["lambert_w", "log", "sin", "cos", "tan", "sqrt", "arcsin", "arccos", "arctan", "arctan_xy", "sinh", "cosh", "tanh", "arsinh", "arcosh", "artanh", "sec", "csc", "cot", "sech", "csch", "coth", "pi", "e", "i", "magnitude", "conjugate", "real_part", "imaginary_part", "sign", "phase", "lerch_transcendent", "jacobi_sn", "jacobi_cn", "jacobi_dn", "jacobi_amplitude", "hankel_first_kind", "hankel_second_kind", "spherical_bessel_first_kind", "spherical_bessel_second_kind", "airy_ai", "airy_bi", "bessel_first_kind", "bessel_second_kind", "modified_bessel_first_kind", "modified_bessel_second_kind", "beta_function", "beta_incomplete", "beta_incomplete_regularized", "error_function", "complementary_error_function", "imaginary_error_function", "exponential_integral", "generalized_exponential_integral", "logarithmic_integral", "sine_integral", "cosine_integral", "hyperbolic_sine_integral", "hyperbolic_cosine_integral", "fresnel_sine", "fresnel_cosine", "gamma_function", "log_gamma", "gamma_lower", "gamma_upper", "elliptic_integral_first_kind", "elliptic_integral_third_kind", "elliptic_integral_second_kind", "polygamma", "hypergeometric", "appell_f1", "polylog", "zeta_function"];
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.operation("lambert_w", |ctx, args| super::construct_notation(ctx, "lambert_w", 2, args))?;
@@ -33,7 +33,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     builder.static_notations(SPECIAL)
 }
 
-static SPECIAL_ROWS: [StaticNotation; 41] = [
+static SPECIAL_ROWS: [StaticNotation; 42] = [
     StaticNotation::new("airy_ai", 1, |ctx, args| super::construct_notation(ctx, "airy_ai", 1, args), super::special_metadata::metadata),
     StaticNotation::new("airy_bi", 1, |ctx, args| super::construct_notation(ctx, "airy_bi", 1, args), super::special_metadata::metadata),
     StaticNotation::new("appell_f1", 5, |ctx, args| super::hypergeometric_notation::operation(ctx, "appell_f1", args), super::special_metadata::metadata),
@@ -65,6 +65,7 @@ static SPECIAL_ROWS: [StaticNotation; 41] = [
     StaticNotation::new("jacobi_cn", 3, |ctx, args| super::elliptic_notation::operation(ctx, "jacobi_cn", args), super::special_metadata::metadata).with_variable_arity(),
     StaticNotation::new("jacobi_dn", 3, |ctx, args| super::elliptic_notation::operation(ctx, "jacobi_dn", args), super::special_metadata::metadata).with_variable_arity(),
     StaticNotation::new("jacobi_sn", 3, |ctx, args| super::elliptic_notation::operation(ctx, "jacobi_sn", args), super::special_metadata::metadata).with_variable_arity(),
+    StaticNotation::new("lerch_transcendent", 3, |ctx, args| super::construct_notation(ctx, "lerch_transcendent", 3, args), super::special_metadata::metadata),
     StaticNotation::new("log_gamma", 1, |ctx, args| super::construct_notation(ctx, "log_gamma", 1, args), super::special_metadata::metadata),
     StaticNotation::new("logarithmic_integral", 1, |ctx, args| super::construct_notation(ctx, "logarithmic_integral", 1, args), super::special_metadata::metadata),
     StaticNotation::new("modified_bessel_first_kind", 2, |ctx, args| super::construct_notation(ctx, "modified_bessel_first_kind", 2, args), super::special_metadata::metadata),

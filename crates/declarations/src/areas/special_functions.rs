@@ -74,6 +74,16 @@ const POLYGAMMA: &[Parameter] = &[
     ),
 ];
 
+const LERCH: &[Parameter] = &[
+    SCALAR[0],
+    Parameter::required_keyword(
+        "s",
+        Type::Expression,
+        "The exponent in the defining series.",
+    ),
+    Parameter::required_keyword("a", Type::Expression, "The shift in the defining series."),
+];
+
 const POLYLOG: &[Parameter] = &[
     SCALAR[0],
     Parameter::required_keyword("order", Type::Expression, "The order of the polylogarithm."),
@@ -161,6 +171,11 @@ const fn parameterized(
 }
 
 pub const OPERATIONS: &[Operation] = &[
+    parameterized(
+        "lerch_transcendent",
+        LERCH,
+        "The Lerch transcendent with the required exponent and shift.",
+    ),
     parameterized("jacobi_sn", JACOBI_ELLIPTIC, "The Jacobi elliptic sine."),
     parameterized("jacobi_cn", JACOBI_ELLIPTIC, "The Jacobi elliptic cosine."),
     parameterized(

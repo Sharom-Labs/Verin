@@ -6,6 +6,20 @@ use crate::support::with_ctx;
 
 #[test]
 #[rustfmt::skip]
+fn lerch_transcendent_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.lerch_transcendent(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn jacobi_sn_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.jacobi_sn(

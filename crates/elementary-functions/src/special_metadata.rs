@@ -126,6 +126,7 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
             jacobi_amplitude,
             Some(crate::elliptic_notation::construct_jacobi)
         ),
+        "lerch_transcendent" => entry!(lerch_transcendent, None),
         "polylog" => entry!(polylog, None),
         "zeta_function" => entry!(zeta_function, Some(crate::zeta_notation::construct)),
         "sine_integral" => entire!(

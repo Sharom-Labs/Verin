@@ -25,6 +25,7 @@ mod elliptic;
 mod hypergeometric;
 mod integrals;
 mod jacobi_elliptic;
+mod lambert_lerch;
 pub(crate) mod named;
 mod named_rules;
 mod parameterized_integrals;

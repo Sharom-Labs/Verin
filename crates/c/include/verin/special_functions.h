@@ -11,6 +11,22 @@ extern "C" {
 #endif
 
 /*
+ * lerch_transcendent: The Lerch transcendent with the required exponent and shift.
+ *   z (expression): A real or complex scalar.
+ *   s (expression): The exponent in the defining series.
+ *   a (expression): The shift in the defining series.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_lerch_transcendent_options {
+    size_t size; /* sizeof(verin_lerch_transcendent_options), set by verin_lerch_transcendent_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_lerch_transcendent_options;
+void verin_lerch_transcendent_options_init(verin_lerch_transcendent_options* options);
+verin_status verin_lerch_transcendent(verin_context* ctx, verin_expression z, verin_expression s, verin_expression a, const verin_lerch_transcendent_options* options, verin_expression* result);
+
+/*
  * jacobi_sn: The Jacobi elliptic sine.
  *   x (expression): A real or complex scalar argument.
  * Result (expression): an expression.

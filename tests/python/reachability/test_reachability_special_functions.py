@@ -5,6 +5,7 @@ import verin as v
 
 
 @pytest.mark.parametrize("owner, member, mode", [
+    ("verin.special", "lerch_transcendent", "call"),
     ("verin.special", "jacobi_sn", "call"),
     ("verin.special", "jacobi_cn", "call"),
     ("verin.special", "jacobi_dn", "call"),
@@ -49,6 +50,10 @@ import verin as v
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
+
+
+def test_call_lerch_transcendent():
+    v.special.lerch_transcendent(v.Expression.parse("1/2"), s=v.Expression.parse("1/2"), a=v.Expression.parse("1/2"))
 
 
 def test_call_jacobi_sn():

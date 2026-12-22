@@ -18,6 +18,8 @@ mod error_functions;
 mod euler_maclaurin;
 mod hypergeometric;
 mod jacobi;
+mod lambert;
+mod lerch;
 
 mod exponential;
 mod fast_atan;
@@ -79,6 +81,8 @@ pub(crate) use elliptic::{
 };
 pub(crate) use hypergeometric::{appell_f1, hypergeometric};
 pub(crate) use jacobi::{jacobi_amplitude, jacobi_cn, jacobi_dn, jacobi_sn};
+pub(crate) use lambert::lambert_w;
+pub(crate) use lerch::lerch_transcendent;
 
 pub(crate) use error_functions::{
     complementary_error_function, error_function, imaginary_error_function,

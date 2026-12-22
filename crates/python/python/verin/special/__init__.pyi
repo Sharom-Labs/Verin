@@ -5,6 +5,9 @@ from verin._verin import _ExactOperand
 from verin import Expression
 
 
+def lerch_transcendent(z: _ExactOperand, *, s: _ExactOperand, a: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+
+
 def jacobi_sn(x: _ExactOperand, *, parameter: _ExactOperand | None = None, modulus: _ExactOperand | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
 
 

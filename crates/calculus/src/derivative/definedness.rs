@@ -199,6 +199,9 @@ impl Walk<'_> {
             Some(Named::JacobiSn | Named::JacobiCn | Named::JacobiDn | Named::JacobiAmplitude) => {
                 super::jacobi_elliptic::conditions(ctx, arguments, found)
             }
+            Some(named @ (Named::LambertW | Named::Lerch)) => {
+                super::lambert_lerch::conditions(ctx, named, arguments, found)
+            }
             Some(named @ (Named::EllipticFirst | Named::EllipticSecond | Named::EllipticThird)) => {
                 super::elliptic::value_conditions(ctx, named, arguments, found)
             }
