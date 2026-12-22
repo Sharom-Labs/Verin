@@ -528,6 +528,24 @@ versus 37.771 ms, respectively. These are single-call measurements, not
 repeated speed estimates, and they say nothing about rows with poorer
 quality or unresolved correctness.
 
+### First rational fix: zero residuals involving square roots
+
+The exact rational checker now clears denominators and reduces the
+numerator using `D r² = N` for each principal root `r = √(N/D)`.
+`D` is nonzero wherever the original expression is defined; the proof
+never chooses a different root. When the residual vanishes, the answer
+is zero with the original division conditions, not an unguarded zero.
+
+On the quadratic partial-fraction row `f0b264ac`, the value fell from
+111 leaves to one. Both Wolfram references also return zero, but leave
+it defined at source poles. Write `Δ = b² − 4ac`, `s = √(1/Δ)`, and
+`r± = x + (b ± Δs)/(2a)`. Then `r+ r− = (ax² + bx + c)/a` and
+`s(1/r− − 1/r+) = 1/(ax² + bx + c)`. The returned conditions keep
+`a`, `Δ`, both `r±`, and the quadratic nonzero, exactly the source
+restrictions. The first spot remeasurement was 0.217 ms versus the
+baseline Verin call of 2.666 ms. This is one paired input, not a new
+family ranking.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
