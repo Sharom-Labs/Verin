@@ -646,6 +646,32 @@ fn cyclic_six_lexicographic_preserves_the_ideal() {
 }
 
 #[test]
+#[ignore = "slow: lexicographic basis of an 81-dimensional quotient"]
+fn shape_basis_beyond_the_exact_conversion_limit_preserves_the_ideal() {
+    // Coprime cubic leaders: the inputs are their own graded basis, with
+    // 3^4 = 81 standard monomials, above the exact change-of-order limit.
+    let inputs = parse_all(
+        LEX,
+        4,
+        &["x^3 - y - 1", "y^3 - z - 2", "z^3 - w - 3", "w^3 + x - 5"],
+    );
+    let exact = MultivariateIntegerPolynomial::groebner_basis(
+        &inputs,
+        &run().within(std::time::Duration::from_secs(60)),
+    )
+    .unwrap();
+    assert_eq!(exact.len(), 4);
+    let (last, others) = exact.split_last().unwrap();
+    assert_eq!(last.leading_term().unwrap().0.exponents(), &[0, 0, 0, 81]);
+    for (i, g) in others.iter().enumerate() {
+        let mut leader = [0; 4];
+        leader[i] = 1;
+        assert_eq!(g.leading_term().unwrap().0.exponents(), &leader[..]);
+    }
+    assert_same_ideal(&inputs, &exact);
+}
+
+#[test]
 #[ignore = "slow: exact elimination of a polynomial plane curve"]
 fn polynomial_graph_lexicographic_elimination_preserves_the_ideal() {
     // Polynomial graphs must return the entire elimination ideal, not just

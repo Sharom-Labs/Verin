@@ -17,10 +17,10 @@ use crate::{IntegerPolynomial, PolynomialError};
 const STEPS: usize = 40;
 
 /// A point `(real + imaginary i) / 2^precision` with integer parts.
-struct Point {
-    real: Integer,
-    imaginary: Integer,
-    precision: u64,
+pub(super) struct Point {
+    pub(super) real: Integer,
+    pub(super) imaginary: Integer,
+    pub(super) precision: u64,
 }
 
 impl Point {
@@ -80,7 +80,7 @@ fn power_of_two(bits: u64, run: &Run) -> Result<Rational, PolynomialError> {
 /// are the scaled polynomial `Σ c_j D^(n-j) Z^j` and its derivative in `Z`,
 /// and `D z' = Z - V / S`. Returns the step `V / S` (rounded), or `None`
 /// when the slope vanishes.
-fn step(
+pub(super) fn step(
     polynomial: &IntegerPolynomial,
     point: &Point,
     run: &Run,

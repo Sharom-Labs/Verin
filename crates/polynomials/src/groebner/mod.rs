@@ -21,6 +21,7 @@ mod convert;
 mod fglm;
 mod graded;
 mod graph;
+mod lifting;
 mod packed;
 mod pairs;
 mod reduction;
@@ -255,7 +256,7 @@ fn integral_basis(
             Err(error) => return Err(error),
         }
     }
-    if order == MonomialOrder::Lexicographic && (4..=7).contains(&count) && inputs.len() >= count {
+    if order == MonomialOrder::Lexicographic && count >= 4 && inputs.len() >= count {
         // Direct lex is cheaper on small multiaffine systems. Keep the
         // existing pure-power route independent of the larger-system heuristic.
         let mixed = count >= 5 && multilinear_system(inputs);
@@ -263,7 +264,7 @@ fn integral_basis(
             let graded = MonomialOrder::GradedReverseLexicographic;
             let reordered: Vec<_> = inputs.iter().map(|p| p.reordered(graded)).collect();
             match graded_source(&reordered, count, run) {
-                Ok(source) => match lex_from_graded(&source, count + 1, mixed, run) {
+                Ok(source) => match lex_from_graded(&source, &reordered, count + 1, mixed, run) {
                     Ok(Some(result)) => return Ok(result),
                     Ok(None) | Err(PolynomialError::ExponentOverflow) => {}
                     Err(error) => return Err(error),
@@ -317,12 +318,13 @@ fn graded_source(
 
 fn lex_from_graded(
     source: &[reduction::Element<Integer>],
+    generators: &[Sparse<Integer>],
     width: usize,
     mixed: bool,
     run: &Run,
 ) -> Result<Option<Vec<Sparse<Integer>>>, PolynomialError> {
     let limit = if mixed { 192 } else { fglm::DIMENSION_LIMIT };
-    if let Some(basis) = fglm::lex_basis_bounded(source, width, limit, run)? {
+    if let Some(basis) = fglm::lex_basis_bounded(source, generators, width, limit, run)? {
         return Ok(Some(basis));
     }
     if !mixed {

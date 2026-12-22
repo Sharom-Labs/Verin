@@ -10,8 +10,9 @@ use verin_arithmetic::Integer;
 use verin_execution::{Run, map_in_order};
 use verin_number_theory::is_prime_u64;
 
-use super::{Column, crt, reconstruct, word::WideField as Field};
+use super::{Column, crt};
 use crate::PolynomialError;
+use crate::groebner::lifting::{reconstruct, word::WideField as Field};
 
 const WITNESSES: usize = 2;
 
