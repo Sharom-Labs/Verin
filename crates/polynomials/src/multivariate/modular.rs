@@ -15,6 +15,8 @@ use verin_number_theory::{Modulus, remainder_u64};
 use super::{Monomial, MonomialOrder, MultivariateIntegerPolynomial};
 use crate::{ModularPolynomial, PolynomialError};
 
+mod dense_division;
+
 /// Term products between two cancellation checks.
 const PRODUCTS_PER_CHECK: usize = 4096;
 
@@ -193,6 +195,11 @@ impl ModularMultivariate {
         let Some(inverse) = modulus.inverse(*divisor_value) else {
             return Err(PolynomialError::NotInvertible);
         };
+        if let dense_division::Trial::Exact(answer) =
+            dense_division::quotient(self, divisor, inverse, run)?
+        {
+            return Ok(answer);
+        }
         // Vec<u32> orders lexicographically, as the terms are kept.
         let mut remainder: BTreeMap<Vec<u32>, u64> = self.terms.iter().cloned().collect();
         let mut quotient = Vec::new();

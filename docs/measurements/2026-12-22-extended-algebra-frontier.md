@@ -64,6 +64,39 @@ did not split in any of those trials. Adding a comparable operation needs
 a public number-field representation and a decision about explicit field
 selection, normalization and reproducible factor output.
 
+## Wider GCD after dense trial division
+
+The exact leading-cancellation shortcut and the modular-image trial
+quotients previously paid for sparse maps even when updating a large
+fraction of a bounded coefficient box. Both now use mixed-radix
+indexing for dense trials when the box fits. Bounds prevent carries
+between exponent coordinates; unsupported boxes retain sparse division.
+The modular trials keep canonical residues and the integer trials
+bound the size of every intermediate remainder. The same complete
+polynomial checks were used before and after the change.
+
+| Family | Degree of common divisor | Exact pairs | Verin median | Mathematica median | Wall ratio, V/M | Instructions, V / M |
+|---|---:|---:|---:|---:|---:|---:|
+| Five variables, consecutive cofactors | 7 | 3 | 0.0343 s | 0.972 s | 0.035 | 113M / 3,114M |
+| Five variables, consecutive cofactors | 8 | 3 | 0.0739 s | 1.762 s | 0.042 | 213M / 5,530M |
+| Five variables, independent cofactors | 7 | 2 | 0.575 s | 0.928 s | 0.62 | 4,230M / 3,253M |
+| Four variables, consecutive cofactors | 11 | 3 | 0.0487 s | 1.867 s | 0.026 | 149M / 7,604M |
+
+The degree-11 row is from the initial dense-division build, before
+adding periodic cancellation checks inside the integer update loop.
+The final build had one exact confirmation at that size (0.0337 s vs
+2.536 s); the other reference trials were suspended. The earlier
+three-pair median is retained.
+
+The independent-cofactor case does not reduce to a single leading
+cancellation. It leads on wall time through the last checked rung but
+still retires more instructions there; at degree eight the Verin process
+watchdog fired, so that rung is censored. The measured work includes
+exact cofactor recovery: replacing Brown's repeated multiplications and
+trial divisions on this path would need a choice of reconstruction and
+verification strategy for dense support, not a special case for the
+planted input.
+
 ## Dense eliminants after modular reconstruction
 
 The dense integer resultant and discriminant now evaluate Euclidean
@@ -154,6 +187,14 @@ outside the fast evaluator's range falls back to the ordinary fold.
 | 2,048 | 3 | 12.13 ms | 9.53 ms | 1.27 | 41.1M / 35.5M |
 | 4,096 | 3 | 36.34 ms | 35.05 ms | 1.04 | 125.5M / 97.4M |
 
-These short wall measurements vary with load; the larger sums still
-retire more instructions. The small deficit at the new checked frontier
-is not recorded as a win.
+In the 4,096-term retry, five of seven calls produced exact pairs:
+27.64 ms vs 31.16 ms. Pooling the eight exact pairs from both batches
+puts the two medians at 32.69 ms and 32.53 ms, too close to resolve in
+wall time. The instruction deficit persists (125.7M vs 97.5M pooled).
+A repeated-run profile puts most samples in integer arithmetic during
+rational reduction and combination, rather than evaluating the summand. Further investment
+needs a shared arithmetic design decision: improve portable large GCD
+and exact division, or extend the optional native integer backend to
+cover rational reduction with equivalent cancellation and resource
+limits. Recognizing this particular denominator would not address that
+cost for general rational sums.
