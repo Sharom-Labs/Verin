@@ -53,7 +53,6 @@ impl Plan {
         range: Range<usize>,
     ) -> Result<bool, PolynomialError> {
         let mut scratch = vec![Integer::ZERO; self.columns.len()];
-        let mut limbs = Vec::new();
         // Normalization is optional for a zero check. On densely populated
         // rows a gcd and a full pass of exact divisions can cost more than the
         // ensuing cancellations save. Give modest coefficients a longer run,
@@ -111,11 +110,11 @@ impl Plan {
                         let column = column as usize;
                         scale_run(&mut scratch[start..column], s, ring)?;
                         let slot = &mut scratch[column];
-                        if slot.is_zero() {
-                            *slot = negative.multiply(coefficient, ring.run)?;
+                        *slot = if slot.is_zero() {
+                            negative.multiply(coefficient, ring.run)?
                         } else {
-                            assign_sum(ring, Some(s), slot, &negative, coefficient, &mut limbs)?;
-                        }
+                            scaled_sum(ring, Some(s), slot, &negative, coefficient)?
+                        };
                         start = column + 1;
                     }
                     scale_run(&mut scratch[start..end], s, ring)?;
@@ -124,7 +123,7 @@ impl Plan {
                         self.row(pivot).iter().zip(&g.coefficients).skip(1)
                     {
                         let slot = &mut scratch[column as usize];
-                        assign_sum(ring, None, slot, &negative, coefficient, &mut limbs)?;
+                        *slot = scaled_sum(ring, None, slot, &negative, coefficient)?;
                     }
                 }
                 steps += 1;
@@ -153,14 +152,13 @@ fn scale_run(
 
 /// The fit check is only a scheduling decision: both paths compute the
 /// same exact signed sum, and a wide result is never truncated.
-fn assign_sum(
+fn scaled_sum(
     ring: &Integers<'_>,
     scale: Option<&Integer>,
     value: &mut Integer,
     multiplier: &Integer,
     reducer: &Integer,
-    limbs: &mut Vec<u64>,
-) -> Result<(), PolynomialError> {
+) -> Result<Integer, PolynomialError> {
     if let Some(left) = value.to_i64() {
         if let (Some(scale), Some(factor), Some(right)) = (
             scale.map_or(Some(1), Integer::to_i64),
@@ -169,12 +167,10 @@ fn assign_sum(
         ) && let Some(sum) = (i128::from(left) * i128::from(scale))
             .checked_add(i128::from(factor) * i128::from(right))
         {
-            *value = Integer::from_i128(sum);
-            return Ok(());
+            return Ok(Integer::from_i128(sum));
         }
-    } else if value.try_assign_sum_products(scale, multiplier, reducer, limbs) {
-        return Ok(());
+    } else if let Some(result) = value.try_sum_products(scale, multiplier, reducer) {
+        return Ok(result);
     }
-    *value = ring.scaled_sum_owned(scale, value, multiplier, reducer)?;
-    Ok(())
+    ring.scaled_sum_owned(scale, value, multiplier, reducer)
 }
