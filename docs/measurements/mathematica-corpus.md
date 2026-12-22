@@ -43,9 +43,8 @@ families can be compared as graphs when each free parameter appears unchanged
 in an output coordinate. The resulting relation retains the parameter domains,
 restrictions and equations for dependent coordinates. Long flat disjunctions
 in a finite point-set reference remain flat rather than consuming the syntax
-depth limit. An
-explicit real domain applies to free parameters as well as to the requested
-unknowns. The comparison binds both, but the solver solves only for the
+depth limit. An explicit real domain applies to free parameters as well as
+to the requested unknowns. The comparison binds both, but the solver solves only for the
 requested unknowns. For an explicit legacy elimination list, the adapter
 solves for both groups and projects the complete finite tuple set onto the
 requested output variables. Partial or infinite sets are not projected.
@@ -56,6 +55,13 @@ use the first finite case on a dense domain. The comparison must verify that
 all excluded polynomials are nonzero and compare the points on the entire
 remaining domain; it reports this scope as `generic-complex-point-set` and
 makes no claim about exceptional parameter values.
+For bounded integer equations and inequalities, the solver enumerates all
+points only when the input proves a finite box within the search budget. An
+offline replay of 1,205 cached rows recovered five complete integer point
+sets. A separate exact tuple check matched each set to its cached
+Mathematica result: 165550/1 (1 point), 10373/1 (54), 10373/2 (54),
+10373/3 (48), and 121337/1 (168). No new reference evaluations were needed.
+
 Both commands leave the checkpoint unchanged.
 
 Omit the sample seed and count for a full reference pass. References and
