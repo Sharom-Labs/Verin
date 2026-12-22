@@ -2,7 +2,7 @@
 
 import pytest
 
-from verin import Integer, InvalidArgument, Rational, Symbol, exact, special
+from verin import Expression, Integer, InvalidArgument, Rational, Symbol, exact, special
 
 
 def test_hypergeometric_parameter_lists_are_required_keywords():
@@ -38,12 +38,20 @@ def test_appell_with_equal_upper_and_lower_encloses_separable_value_and_derivati
         assert ref.element_of(expr.substitute(point).numeric(bits=32).enclosure).always()
 
 
-def test_pfq_and_appell_repr_reconstruct_their_keyword_groups():
-    p = special.hypergeometric(1, upper=[], lower=[2])
-    f = special.appell_f1(1, 2, upper=3, upper_per_variable=(4, 5), lower=6)
+@pytest.fixture(params=["pfq", "appell"])
+def grouped_expression(request):
+    if request.param == "pfq":
+        return special.hypergeometric(1, upper=[], lower=[2])
+    return special.appell_f1(1, 2, upper=3, upper_per_variable=(4, 5), lower=6)
+
+
+def test_pfq_and_appell_repr_reconstruct_their_keyword_groups(grouped_expression):
     scope = {"special": special, "Integer": Integer}
-    assert eval(repr(p), scope) == p
-    assert eval(repr(f), scope) == f
+    assert eval(repr(grouped_expression), scope) == grouped_expression
+
+
+def test_hypergeometric_math_text_round_trips_parameter_groups(grouped_expression):
+    assert Expression.parse(str(grouped_expression)) == grouped_expression
 
 
 def test_appell_both_argument_derivatives_contribute_to_the_chain_rule():

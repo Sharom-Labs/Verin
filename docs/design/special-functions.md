@@ -640,3 +640,7 @@ $(1-xt)^{-b_1}(1-yt)^{-b_2}$; the tail bound still uses the absolute
 binomial majorant, not the size of the computed shell. With finite
 upper parameters and positive lower parameter, an exact zero Appell
 argument reduces the function to Gauss in the other argument.
+The exact Gauss parameters $(1,1;2)$ admit the logarithm quotient on the
+positive real interior away from zero. Exact, equal, regular Appell
+parameters $a=c$ let the bidisk series separate into two binomial factors;
+equality of rounded parameter boxes is not used for cancellation.
