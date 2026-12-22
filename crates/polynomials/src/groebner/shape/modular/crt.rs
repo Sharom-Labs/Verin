@@ -16,22 +16,6 @@ pub(super) struct Lift {
     pub(super) values: Vec<Integer>,
 }
 
-impl Lift {
-    pub(super) fn centered_values(self) -> Vec<Integer> {
-        let half = self.modulus.shift_right_toward_zero(1);
-        self.values
-            .into_iter()
-            .map(|v| {
-                if v > half {
-                    v.subtract(&self.modulus)
-                } else {
-                    v
-                }
-            })
-            .collect()
-    }
-}
-
 pub(super) fn lift(images: &[(u64, Vec<u64>)], run: &Run) -> Result<Lift, PolynomialError> {
     if images.len() <= BATCH_LIMIT {
         return batch(images, run);
@@ -44,26 +28,35 @@ pub(super) fn lift(images: &[(u64, Vec<u64>)], run: &Run) -> Result<Lift, Polyno
         .divide_floor(&b.modulus, run)?
         .1;
     let modulus = a.modulus.multiply(&b.modulus, run)?;
-    let values = a
-        .values
-        .into_iter()
-        .zip(b.values)
-        .map(|(x, y)| {
-            run.check()?;
-            let digit = y
-                .subtract(&x)
-                .multiply(&inv, run)?
-                .divide_floor(&b.modulus, run)?
-                .1;
-            Ok(x.add_owned(a.modulus.multiply(&digit, run)?))
-        })
-        .collect::<Result<_, PolynomialError>>()?;
+    let merge = |left: &[Integer], right: &[Integer]| {
+        left.iter()
+            .zip(right)
+            .map(|(x, y)| {
+                run.check()?;
+                let digit = y
+                    .subtract(x)
+                    .multiply(&inv, run)?
+                    .divide_floor(&b.modulus, run)?
+                    .1;
+                Ok(x.add(&a.modulus.multiply(&digit, run)?))
+            })
+            .collect::<Result<Vec<_>, PolynomialError>>()
+    };
+    let values = if a.values.len() >= 128 && images.len() >= 256 && run.threads() > 1 {
+        let blocks: Vec<_> = a.values.chunks(32).zip(b.values.chunks(32)).collect();
+        map_in_order(run, &blocks, |_, &(a, b)| merge(a, b))?
+            .into_iter()
+            .flatten()
+            .collect()
+    } else {
+        merge(&a.values, &b.values)?
+    };
     Ok(Lift { modulus, values })
 }
 
-// The sum of up to 256 products of a 58-bit cofactor digit and a 61-bit
+// The sum of up to 96 products of a 58-bit cofactor digit and a 61-bit
 // residue fits in u128, with room for incoming carry.
-const BATCH_LIMIT: usize = 256;
+const BATCH_LIMIT: usize = 96;
 const BITS: usize = 58;
 const MASK: u128 = (1 << BITS) - 1;
 type Part = (Vec<u128>, Vec<u128>);

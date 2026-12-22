@@ -43,7 +43,8 @@ pub(super) fn undo_weighting(
     let mut inverses = Vec::new();
     let mut next = 32;
     let mut trials = 0;
-    while trials < 1024 {
+    let limit = if n > 64 { 2048 } else { 1024 };
+    while trials < limit {
         run.check()?;
         // Don't speculate beyond the next denominator comparison. The
         // initial batch also detects a non-square-free eliminant cheaply.
@@ -52,7 +53,7 @@ pub(super) fn undo_weighting(
         } else {
             next + 1 - inverses.len()
         };
-        let count = remaining.min(1024 - trials);
+        let count = remaining.min(limit - trials);
         let fields: Vec<_> = (0..count).map_while(|_| primes.next()).collect();
         if fields.is_empty() {
             break;
@@ -81,7 +82,7 @@ pub(super) fn undo_weighting(
         for (PrimeImage { field, inverse }, image) in images.into_iter().flatten() {
             let p = field.modulus.value();
             if inverses.len() == next {
-                next += 16;
+                next += if n > 64 { (next / 2).max(16) } else { 16 };
                 let bound = Integer::ONE.shift_left((combined.bit_length() - 1) / 2);
                 let mut d = Integer::ONE;
                 let mut bits = 0;
@@ -176,7 +177,8 @@ fn complete(
 ) -> Result<Option<Vec<Column>>, PolynomialError> {
     let mut samples = Vec::new();
     let residual_overhead = matrix_bits + u64::from((n + 1).ilog2() + 1);
-    let mut next_check = (bits + residual_overhead + 16).div_ceil(61) as usize;
+    let slack = if n > 64 { 128 } else { 16 };
+    let mut next_check = (bits + residual_overhead + slack).div_ceil(61) as usize;
     let mut inverses = inverses.as_slice();
     while !inverses.is_empty() {
         // Keep the same image prefix and certificate regardless of thread
@@ -197,43 +199,102 @@ fn complete(
         }
         if samples.len() >= next_check {
             let lifted = crt::lift(&samples, run)?;
-            let modulus_bits = lifted.modulus.bit_length() - 1;
-            let centered = lifted.centered_values();
-            let bits = centered
-                .iter()
-                .chain(&denominators)
-                .map(Integer::bit_length)
-                .max()
-                .unwrap_or(0);
-            // Every reconstructed relation holds modulo the product: in
-            // each field image f' is invertible modulo f, and all
-            // denominators of the exact multiplication map and coordinates
-            // survive. Thus the certified compact relation can be unweighted
-            // in the quotient, even if the Krylov columns drop rank there.
-            // The residual of the original cleared integer Krylov
-            // equation is a sum of n+1 products, each of magnitude less
-            // than 2^(bits+matrix_bits). It cannot be a nonzero multiple
-            // of the CRT product when this bound fits below the product.
-            if modulus_bits >= bits + residual_overhead {
-                let power = &compact[0];
-                let mut rows = Vec::with_capacity(compact.len());
-                rows.push(Column {
-                    numerators: power.numerators.clone(),
-                    denominator: power.denominator.clone(),
-                });
-                for (denominator, values) in denominators.into_iter().zip(centered.chunks_exact(n))
-                {
-                    rows.push(Column {
-                        denominator,
-                        numerators: values.to_vec(),
-                    });
-                }
+            if let Some(rows) =
+                certify_unweighted(compact, &denominators, lifted, residual_overhead, n, run)?
+            {
                 return Ok(Some(rows));
             }
             // Try again if the projection underestimated coefficient
-            // heights. An incorrect denominator normally never stabilizes.
-            next_check += 8;
+            // heights. A wider row is expensive to re-lift, so grow the
+            // sample geometrically rather than repeating near-identical CRTs.
+            next_check += if n > 64 { (next_check / 4).max(8) } else { 8 };
         }
+    }
+    Ok(None)
+}
+
+fn certify_unweighted(
+    compact: &[Column],
+    denominators: &[Integer],
+    lifted: crt::Lift,
+    residual_overhead: u64,
+    n: usize,
+    run: &Run,
+) -> Result<Option<Vec<Column>>, PolynomialError> {
+    let modulus_bits = lifted.modulus.bit_length() - 1;
+    let Some(bits) = modulus_bits.checked_sub(residual_overhead) else {
+        return Ok(None);
+    };
+    let half = lifted.modulus.shift_right_toward_zero(1);
+    let mut rows = Vec::with_capacity(compact.len());
+    rows.push(Column {
+        numerators: compact[0].numerators.clone(),
+        denominator: compact[0].denominator.clone(),
+    });
+    // The certified compact relations can be unweighted in each field,
+    // where f' is invertible and the input maps specialize. Multiplying
+    // both sides by another integer preserves all of those congruences.
+    // The residual of the cleared Krylov equation is a sum of n+1
+    // products. The height limit therefore makes it too small to be a
+    // nonzero multiple of the product of the primes.
+    for (denominator, values) in denominators.iter().zip(lifted.values.chunks_exact(n)) {
+        let Some(row) = recover_row(denominator, values, &lifted.modulus, &half, bits, run)? else {
+            return Ok(None);
+        };
+        rows.push(row);
+    }
+    Ok(Some(rows))
+}
+
+fn recover_row(
+    denominator: &Integer,
+    values: &[Integer],
+    modulus: &Integer,
+    half: &Integer,
+    bits: u64,
+    run: &Run,
+) -> Result<Option<Column>, PolynomialError> {
+    let bound = Integer::ONE.shift_left(bits);
+    let mut denominator = denominator.clone();
+    let mut scale = Integer::ONE;
+    // The projection can cancel factors that individual coefficients still
+    // need. Discover those factors from the outliers and rescale the same
+    // CRT values instead of generating another set of prime images.
+    let wide = values.len() > 64;
+    'retry: for _ in 0..=4 {
+        if denominator.bit_length() > bits {
+            return Ok(None);
+        }
+        let mut numerators = Vec::with_capacity(values.len());
+        for value in values {
+            let value = if scale == Integer::ONE {
+                value.clone()
+            } else {
+                value.multiply(&scale, run)?.divide_floor(modulus, run)?.1
+            };
+            let centered = if &value > half {
+                value.subtract(modulus)
+            } else {
+                value.clone()
+            };
+            if centered.bit_length() <= bits {
+                numerators.push(centered);
+                continue;
+            }
+            if wide
+                && let Some(q) = reconstruct::fraction(&value, modulus, &bound, run)?
+                && q.denominator() != &Integer::ONE
+            {
+                scale.multiply_assign(q.denominator(), run)?;
+                denominator.multiply_assign(q.denominator(), run)?;
+                continue 'retry;
+            }
+            return Ok(None);
+        }
+        return Ok(Some(Column {
+            denominator,
+            numerators,
+        }));
     }
     Ok(None)
 }
