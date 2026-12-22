@@ -182,7 +182,7 @@ Returns True if the matrix is always invertible on its domain, False if it is ne
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `matrix` | `expression` | Required | A matrix. |
+| `matrix` | `expression` | Required | An explicit matrix or a matrix symbol. |
 
 ## `inverse`
 

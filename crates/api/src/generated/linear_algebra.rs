@@ -1807,7 +1807,7 @@ pub trait LinearAlgebraOperations {
 
     /// Returns True if the matrix is always invertible on its domain, False if it is never invertible, and Unknown otherwise.
     ///
-    /// - `matrix`: A matrix.
+    /// - `matrix`: An explicit matrix or a matrix symbol.
     ///
     /// No claim: The shared determinant and condition rules decide the proposition.
     /// No certificate: No separate invertibility checker is registered.

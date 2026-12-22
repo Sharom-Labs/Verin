@@ -258,7 +258,11 @@ pub const OPERATIONS: &[Operation] = &[
         name: "is_invertible",
         area: Area::LinearAlgebra,
         style: CallStyle::Method,
-        parameters: &[Parameter::required("matrix", Type::Matrix, "A matrix.")],
+        parameters: &[Parameter::required(
+            "matrix",
+            Type::Expression,
+            "An explicit matrix or a matrix symbol.",
+        )],
         result: Type::Truth,
         lazy: LazyForm::No,
         cacheable: false,

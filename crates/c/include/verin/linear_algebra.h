@@ -191,7 +191,7 @@ verin_status verin_determinant_lazy(verin_context* ctx, verin_expression matrix,
 
 /*
  * is_invertible: Returns True if the matrix is always invertible on its domain, False if it is never invertible, and Unknown otherwise.
- *   matrix (expression): A matrix.
+ *   matrix (expression): An explicit matrix or a matrix symbol.
  * Result (truth): a verin_truth.
  * No claim: The shared determinant and condition rules decide the proposition.
  * No certificate: No separate invertibility checker is registered.

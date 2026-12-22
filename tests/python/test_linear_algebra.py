@@ -232,6 +232,8 @@ def test_matrix_symbols_check_shape_before_forcing():
     assert (a*b).inverse().shape() == [m, m]
     assert (a*b).inverse()*a == (a*b).linear_solve(a)
     assert a[0, 1].element_of(Reals).always() is True
+    assert Symbol("abstract_square", domain=Reals**(2, 2)).is_invertible() is Unknown
+    assert Symbol("abstract_rectangle", domain=Reals**(2, 3)).is_invertible() is False
     symA, symB = a, b
     assert eval(repr(a[0, 1])) == a[0, 1]
     assert eval(repr((a*b).inverse())) == (a*b).inverse()
@@ -338,6 +340,8 @@ def test_matrix_entry_domain_stays_with_the_value():
     f = FiniteField(5)
     a = Matrix([[2, 0], [0, 1]], entry_domain=f)
     identity = Matrix(Matrix.identity(2), entry_domain=f)
+    assert a.is_invertible() is True
+    assert Matrix([[5]], entry_domain=f).is_invertible() is False
     assert a * a.inverse() == identity
     assert a**-1 == a.inverse()
     assert a.linear_solve(identity) == a.inverse()
@@ -349,9 +353,12 @@ def test_matrix_entry_domain_stays_with_the_value():
         a * Matrix(identity, entry_domain=FiniteField(3))
     with pytest.raises(InvalidArgument, match="determinant is 1 or -1"):
         Matrix([[2]], entry_domain=Integers).inverse()
+    assert Matrix([[2]], entry_domain=Integers).is_invertible() is False
+    assert Matrix([[-1]], entry_domain=Integers).is_invertible() is True
     ring, x, y = PolynomialRing("x", "y", coefficient_domain=Rationals)
     triangular = Matrix([[1, x+y], [0, 1]], entry_domain=ring)
     assert triangular * triangular.inverse() == Matrix(Matrix.identity(2), entry_domain=ring)
+    assert triangular.is_invertible() is True
 
 
 

@@ -497,6 +497,7 @@ pub(crate) fn dispatch(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Option
                     &guards,
                 )?,
                 "determinant" => ring.scalar(ring.det(&a)?, &guards)?,
+                "is_invertible" => Value::Truth(ring.invertibility(&a, &guards)?),
                 "inverse" => ring.result(&ring.inverse(&a)?, &guards)?,
                 "matrix_power" => ring.result(&ring.power(a, args)?, &guards)?,
                 "exp" => ring.result(&ring.exp(&a)?, &guards)?,
