@@ -70,3 +70,45 @@ change. The local slope at 20–30 is still steeper than Mathematica's.
 The remaining families have no measured wall loss on the comparable
 rungs. A change solely to improve a local slope needs a larger matched
 panel or independent profile evidence, not an extrapolated crossover.
+
+## After the first round of improvements
+
+The largest newly checked univariate GCD size is 24,900. The exact
+balanced-transform implementation and its retuned crossover returned
+0.710 s versus 0.672 s there (1.06×; three checked pairs). The preceding
+16,000 and 24,300 points were 0.98× and 0.89×, with five checked pairs
+each. Fitting these three matched sizes gives wall slopes of 1.09 and
+1.10 (Verin / Mathematica), and instruction slopes of 1.00 and 1.13.
+The upper-size elapsed results are mixed, not a demonstrated wall lead
+for either engine.
+
+Shorter univariate GCDs are the clearest remaining wall deficit in this
+panel. At 9,600, four exact pairs gave 0.272 s vs 0.175 s (1.56×), even
+though Verin retired 610M versus Mathematica's 791M instructions. The
+original 9,600 instruction regression against Verin's own earlier
+release remains fixed. Only one fresh 12,800 pair completed with the
+full check (0.441 s vs 0.316 s). An earlier cutoff recovered time at that
+size but added about 10% instructions at 13,200, so the final cutoff
+kept the packed path there. Repacking the small-prime image into 16-bit
+storage increased instructions by 27–30% in six coefficient-exact
+polynomial API comparisons and was not retained.
+
+The checked frontier also moved from size 29 to 33 for multivariate
+factor (0.086 s vs 1.305 s, two pairs), and from 972 to 1,152 for
+partial fractions (0.129 s vs 2.435 s, two pairs). Three checked dense
+factor pairs at 900 gave 0.316 s vs 2.729 s. These timings confirm the
+wall lead at the extended factoring and partial-fraction rungs; they
+are not precise enough to establish a new slope from the old panels.
+The multivariate GCD still has no checked Mathematica pair at 36, where
+the separate Verin expansion optimization completes and verifies all
+coefficients. No domain-changing simplification has been promoted into
+this comparison.
+
+For crowded univariate factorization, the last checked degree-256
+reference pair before the change was 2.120 s vs 4.340 s; there was only
+one completed pair. A separate capped comparison of the two Verin
+builds cut the degree-256 instruction count from 8.53B to 4.22B and the
+wall median from 3.51 s to 1.36 s, with exact full outputs. The fresh
+Mathematica retries after the change checked both lower degrees (64 and
+128) but were censored at 256, so they do not provide a new matched
+upper slope or ratio for that family.
