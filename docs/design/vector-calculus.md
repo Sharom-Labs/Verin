@@ -170,9 +170,35 @@ can also detect a nonzero constant antisymmetric derivative. It returns
 `Unknown` when neither argument settles the question; zero curl alone is
 not a certificate on a domain with holes.
 
-## Later slices
+## Oriented integrals (next slice)
 
-Oriented `line_integral` and `flux` need curves and surfaces. Keep explicit
-domain holes and distinguish an unevaluated integral from nonexistence.
-Geometry shapes, geometric algebra, tensors and mechanics are outside this
-slice.
+Start with `C = Curve.parametric(t, (x_t, y_t), over=(a, b))` and
+`F.line_integral(along=C)`. The tuple gives the curve's Cartesian components
+in the world frame. The curve binds `t` in its components and traverses the
+interval in increasing parameter order. `C.reversed()` reverses traversal
+of the same path. The field's spatial axes and the curve's bound parameter
+have different roles, even if they have the same printed name.
+
+For a field in an owned Cartesian chart, express the field in the curve's
+frame and substitute the curve for the spatial axes simultaneously. Leave
+other symbols as parameters. An ordinary vector with no chart does not
+specify a map from free symbols to spatial axes; do not choose that map by
+sorting their names. For the first cut, use chart-owned fields or constant
+vectors rather than guessing a basis or variable order.
+
+Integrate the dot product of the pulled-back field and the curve velocity
+using the existing definite integrator. Pull back the field's conditions as
+well as its components. A zero factor in the dot product must not remove a
+condition from the path. Prove existence before returning an exact value:
+keep an unevaluated integral when existence or evaluation is undecided, and
+report nonexistence only when proved.
+
+The direction and measure are separate. Reversal negates the tangential
+integral, while `f.integral(over=C)` uses speed and is unchanged on reversal.
+The scalar measure operation and componentwise vector integral can follow the
+tangential slice. Surface flux needs an oriented surface parameterization:
+`F.flux(through=S)` pairs the field with the ordered area normal, not a unit
+normal alone. Do not infer outward orientation for a generic surface patch;
+`region.boundary` supplies positive orientation for a boundary. Curvilinear
+pullbacks, geometry shapes beyond the required curve and surface,
+geometric algebra, tensors and mechanics are not part of the first cut.
