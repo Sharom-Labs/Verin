@@ -86,7 +86,7 @@ fn exact_point(
     x: Expr,
     degree: &Integer,
 ) -> Result<Option<Expr>, Error> {
-    let Some(point @ (-1 | 0 | 1)) = literal(ctx, x)? else {
+    let Some(point @ -1..=1) = literal(ctx, x)? else {
         return Ok(None);
     };
     let odd = || -> Result<bool, Error> {
