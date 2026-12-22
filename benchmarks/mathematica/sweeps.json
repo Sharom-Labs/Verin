@@ -217,6 +217,14 @@
    "date": "2026-12-20",
    "machine": "Apple M2, 8 cores, Darwin arm64",
    "priority": "nice -n 10; load-governor exemption on the Wolfram kernel only"
+  },
+  "verin-remeasurement-b4fff6c9": {
+   "mathematica": "15.0.0 for Mac OS X ARM (64-bit) (May 26, 2026)",
+   "verin_commit": "b4fff6c9c9485565f0711eed55ad3d938dd01f92",
+   "date": "2026-12-21",
+   "machine": "Apple M2, 8 cores, Darwin arm64",
+   "priority": "background QoS; nice -n 10; load-governor exemption on the Wolfram kernel only",
+   "notes": "Refreshed only Verin: cold sessions, up to three single calls under a five-second process cap. Counts subtract the local harness floor. Reused stored Mathematica measurements; checked answers separately, outside the timed calls."
   }
  },
  "sweeps": {
@@ -225,15 +233,18 @@
    "rows": [
     {
      "n": 10,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 2216,
      "check": true,
      "verin": {
-      "instructions": 3022281.0,
-      "seconds": 0.00035995799999999996,
-      "samples": 6,
-      "spread": 0.013331983359588337
+      "instructions": 1560444,
+      "seconds": 0.00033141700000000003,
+      "wall_range": [
+       0.000325667,
+       0.00034337500000000004
+      ],
+      "samples": 3,
+      "spread": 0.01710410626719062
      },
      "mathematica": {
       "instructions": 4066462.5,
@@ -242,19 +253,24 @@
       "spread": 0.0534521097882988,
       "cycles": 976888.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 20,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 16136,
      "check": true,
      "verin": {
-      "instructions": 28965527.5,
-      "seconds": 0.0030055415,
-      "samples": 6,
-      "spread": 0.006316197763013292
+      "instructions": 7617058,
+      "seconds": 0.001672125,
+      "wall_range": [
+       0.0016560000000000001,
+       0.0016783750000000002
+      ],
+      "samples": 3,
+      "spread": 0.018479706994485274
      },
      "mathematica": {
       "instructions": 28117375.0,
@@ -263,19 +279,24 @@
       "spread": 0.05344958410946968,
       "cycles": 5813150.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 30,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 52756,
      "check": true,
      "verin": {
-      "instructions": 214657930.0,
-      "seconds": 0.0170527085,
-      "samples": 6,
-      "spread": 0.008145699532274443
+      "instructions": 22790741,
+      "seconds": 0.0047220840000000005,
+      "wall_range": [
+       0.004623250000000001,
+       0.0053733750000000005
+      ],
+      "samples": 3,
+      "spread": 0.008151512054829635
      },
      "mathematica": {
       "instructions": 86995168.0,
@@ -284,19 +305,24 @@
       "spread": 0.0549851573365546,
       "cycles": 18352480.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 40,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 123076,
      "check": true,
      "verin": {
-      "instructions": 691238031.0,
-      "seconds": 0.0504156665,
-      "samples": 6,
-      "spread": 0.002977365115490875
+      "instructions": 58993042,
+      "seconds": 0.012366625000000001,
+      "wall_range": [
+       0.011559000000000002,
+       0.012538875000000001
+      ],
+      "samples": 3,
+      "spread": 0.00837839486222799
      },
      "mathematica": {
       "instructions": 206658997.0,
@@ -305,19 +331,24 @@
       "spread": 0.052650018426248335,
       "cycles": 45573059.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 60,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 408816,
      "check": true,
      "verin": {
-      "instructions": 14589571292.0,
-      "seconds": 1.059657375,
-      "samples": 6,
-      "spread": 0.007392249562476041
+      "instructions": 185757510,
+      "seconds": 0.040183292,
+      "wall_range": [
+       0.03792025,
+       0.068014584
+      ],
+      "samples": 3,
+      "spread": 0.038507013794489384
      },
      "mathematica": {
       "instructions": 676359370.0,
@@ -326,19 +357,24 @@
       "spread": 0.06126690756128654,
       "cycles": 145538502.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 80,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "exact independent witness at the stored point",
      "mathematica_leaf_count": 961356,
      "check": true,
      "verin": {
-      "instructions": 114562349311.0,
-      "seconds": 7.215351396,
-      "samples": 2,
-      "spread": 0.0015322823340804595
+      "instructions": 445457548,
+      "seconds": 0.137179459,
+      "wall_range": [
+       0.136352959,
+       0.137338167
+      ],
+      "samples": 3,
+      "spread": 0.004971631999375168
      },
      "mathematica": {
       "instructions": 1560898644.5,
@@ -347,19 +383,24 @@
       "spread": 0.00011873480744764655,
       "cycles": 287462133.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 100,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "exact independent witness at the stored point",
      "mathematica_leaf_count": 1868696,
      "check": true,
      "verin": {
-      "instructions": 1086951771568,
-      "seconds": 208.403092166,
-      "samples": 1,
-      "spread": null
+      "instructions": 862330372,
+      "seconds": 0.28460945800000004,
+      "wall_range": [
+       0.23352904200000002,
+       0.32600329100000003
+      ],
+      "samples": 3,
+      "spread": 0.005104340683016091
      },
      "mathematica": {
       "instructions": 3123201489,
@@ -368,7 +409,9 @@
       "spread": null,
       "cycles": 705697692
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     }
    ]
   },
@@ -377,15 +420,18 @@
    "rows": [
     {
      "n": 5,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "exact independent witness at the stored point",
      "mathematica_leaf_count": 8814,
      "check": true,
      "verin": {
-      "instructions": 9691620,
-      "seconds": 0.000663833,
-      "samples": 15,
-      "spread": 0.010266085546069698
+      "instructions": 10196234,
+      "seconds": 0.002662583,
+      "wall_range": [
+       0.002439625,
+       0.0031723750000000003
+      ],
+      "samples": 3,
+      "spread": 0.0033246588887622624
      },
      "mathematica": {
       "instructions": 32660939.5,
@@ -394,20 +440,24 @@
       "spread": 0.02886999009933563,
       "cycles": 6825035.5
      },
-     "run": "verin-remeasurement-a7bdf8b9",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 10,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "exact independent witness at the stored point",
      "mathematica_leaf_count": 115184,
      "check": true,
      "verin": {
-      "instructions": 388921962,
-      "seconds": 0.018025917,
-      "samples": 15,
-      "spread": 0.0034391937989863377
+      "instructions": 67178637,
+      "seconds": 0.022726541000000003,
+      "wall_range": [
+       0.017667708,
+       0.033064375
+      ],
+      "samples": 3,
+      "spread": 0.003812149389098204
      },
      "mathematica": {
       "instructions": 1209165392.5,
@@ -416,20 +466,24 @@
       "spread": 0.00968129593570054,
       "cycles": 237970586.5
      },
-     "run": "verin-remeasurement-a7bdf8b9",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 15,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "exact independent witness at the stored point",
      "mathematica_leaf_count": 544104,
      "check": true,
      "verin": {
-      "instructions": 1664776368,
-      "seconds": 0.113505708,
-      "samples": 15,
-      "spread": 0.002425638108289149
+      "instructions": 354901246,
+      "seconds": 0.135654208,
+      "wall_range": [
+       0.120274667,
+       0.140195334
+      ],
+      "samples": 3,
+      "spread": 0.002682303910536285
      },
      "mathematica": {
       "instructions": 13418473305.5,
@@ -438,20 +492,24 @@
       "spread": 0.005140431212224988,
       "cycles": 2612585080.5
      },
-     "run": "verin-remeasurement-a7bdf8b9",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 20,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "exact independent witness at the stored point",
      "mathematica_leaf_count": 1660574,
      "check": true,
      "verin": {
-      "instructions": 11623674924,
-      "seconds": 0.774676375,
-      "samples": 1,
-      "spread": null
+      "instructions": 2176604840,
+      "seconds": 0.6231310830000001,
+      "wall_range": [
+       0.46830204200000003,
+       0.6815052500000001
+      ],
+      "samples": 3,
+      "spread": 0.004019994276958421
      },
      "mathematica": {
       "instructions": 84171528073.5,
@@ -460,20 +518,24 @@
       "spread": 0.0023504358246560875,
       "cycles": 17756255434.5
      },
-     "run": "verin-remeasurement-a7bdf8b9",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 25,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "exact independent witness at the stored point",
      "mathematica_leaf_count": 3969594,
      "check": true,
      "verin": {
-      "instructions": 55225443563,
-      "seconds": 5.032122166,
-      "samples": 1,
-      "spread": null
+      "instructions": 9155237860,
+      "seconds": 3.5967499170000004,
+      "wall_range": [
+       3.138491875,
+       3.625182875
+      ],
+      "samples": 3,
+      "spread": 0.0008471198802911277
      },
      "mathematica": {
       "instructions": 382726545373.0,
@@ -482,8 +544,9 @@
       "spread": 0.002849190381966456,
       "cycles": 80608698995.0
      },
-     "run": "verin-remeasurement-a7bdf8b9",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     }
    ]
   },
@@ -492,15 +555,18 @@
    "rows": [
     {
      "n": 2,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 3238,
      "check": true,
      "verin": {
-      "instructions": 1978090,
-      "seconds": 0.00015975,
-      "samples": 15,
-      "spread": 0.042040554272050314
+      "instructions": 2181791,
+      "seconds": 0.00044270800000000004,
+      "wall_range": [
+       0.00043425,
+       0.000462958
+      ],
+      "samples": 3,
+      "spread": 0.0005399233932122738
      },
      "mathematica": {
       "instructions": 3230897.0,
@@ -509,20 +575,24 @@
       "spread": 0.126564232781175,
       "cycles": 1201154.5
      },
-     "run": "verin-remeasurement-a7bdf8b9",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 4,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 132055,
      "check": true,
      "verin": {
-      "instructions": 58290543,
-      "seconds": 0.004492417,
-      "samples": 15,
-      "spread": 0.016143253288959755
+      "instructions": 50547838,
+      "seconds": 0.015589833,
+      "wall_range": [
+       0.013832917,
+       0.018621375000000003
+      ],
+      "samples": 3,
+      "spread": 0.0043138739188014336
      },
      "mathematica": {
       "instructions": 85286241.0,
@@ -531,20 +601,24 @@
       "spread": 0.14003052379808836,
       "cycles": 19707919.5
      },
-     "run": "verin-remeasurement-a7bdf8b9",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 6,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 1486440,
      "check": true,
      "verin": {
-      "instructions": 645542095,
-      "seconds": 0.061706334,
-      "samples": 15,
-      "spread": 0.02632991114235548
+      "instructions": 325171885,
+      "seconds": 0.12998083300000002,
+      "wall_range": [
+       0.102374166,
+       0.14673750000000002
+      ],
+      "samples": 3,
+      "spread": 0.007494614732758953
      },
      "mathematica": {
       "instructions": 1017021002.0,
@@ -553,20 +627,24 @@
       "spread": 0.13091374291993235,
       "cycles": 214368544.0
      },
-     "run": "verin-remeasurement-a7bdf8b9",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 8,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "exact independent witness at the stored point",
      "mathematica_leaf_count": 8332390,
      "check": true,
      "verin": {
-      "instructions": 3949725654,
-      "seconds": 0.466597,
-      "samples": 1,
-      "spread": null
+      "instructions": 1723418962,
+      "seconds": 0.747402542,
+      "wall_range": [
+       0.654673334,
+       0.809590334
+      ],
+      "samples": 3,
+      "spread": 0.011702259546103334
      },
      "mathematica": {
       "instructions": 6454564628.0,
@@ -575,20 +653,24 @@
       "spread": 0.11191722054595563,
       "cycles": 1368220694.0
      },
-     "run": "verin-remeasurement-a7bdf8b9",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 10,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "exact independent witness at the stored point",
      "mathematica_leaf_count": 30893650,
      "check": true,
      "verin": {
-      "instructions": 16369645271,
-      "seconds": 3.198941959,
-      "samples": 1,
-      "spread": null
+      "instructions": 6367463632,
+      "seconds": 2.4064563750000003,
+      "wall_range": [
+       2.39691075,
+       2.617651875
+      ],
+      "samples": 3,
+      "spread": 0.00820066262138959
      },
      "mathematica": {
       "instructions": 27494715734.5,
@@ -597,19 +679,20 @@
       "spread": 0.10358496201604,
       "cycles": 5907867711.5
      },
-     "run": "verin-remeasurement-a7bdf8b9",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 12,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "refreshed Verin call did not complete",
      "mathematica_leaf_count": 88222340,
-     "check": true,
+     "check": false,
      "verin": {
-      "instructions": 56662808042,
-      "seconds": 8.000151208,
-      "samples": 1,
+      "instructions": null,
+      "seconds": null,
+      "wall_range": null,
+      "samples": 0,
       "spread": null
      },
      "mathematica": {
@@ -619,19 +702,20 @@
       "spread": 0.07977185821341923,
       "cycles": 23297765372.5
      },
-     "run": "verin-remeasurement-a7bdf8b9",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_error": "timeout after 5 s"
     },
     {
      "n": 14,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "refreshed Verin call did not complete",
      "mathematica_leaf_count": 211071540,
-     "check": true,
+     "check": false,
      "verin": {
-      "instructions": 203828325123,
-      "seconds": 26.542994167,
-      "samples": 1,
+      "instructions": null,
+      "seconds": null,
+      "wall_range": null,
+      "samples": 0,
       "spread": null
      },
      "mathematica": {
@@ -641,7 +725,9 @@
       "spread": null,
       "cycles": 69822785865
      },
-     "run": "retry-2026-12-20T091742Z"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "retry-2026-12-20T091742Z",
+     "verin_error": "timeout after 5 s"
     }
    ]
   },
@@ -650,15 +736,18 @@
    "rows": [
     {
      "n": 10,
-     "verin_result_length": 210,
      "check_detail": "{{{5, 1}, {10, 1}, {10, 1}}, {{5, 1}, {10, 1}, {10, 1}}}",
      "mathematica_leaf_count": 119,
      "check": true,
      "verin": {
-      "instructions": 23147325.0,
-      "seconds": 0.0017171880000000001,
-      "samples": 6,
-      "spread": 0.0058622756625225595
+      "instructions": 2972378,
+      "seconds": 0.000582041,
+      "wall_range": [
+       0.000581958,
+       0.0008331660000000001
+      ],
+      "samples": 3,
+      "spread": 0.03307150032734733
      },
      "mathematica": {
       "instructions": 4515838.0,
@@ -667,19 +756,24 @@
       "spread": 0.008866128501509576,
       "cycles": 1127885.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 210
     },
     {
      "n": 20,
-     "verin_result_length": 451,
      "check_detail": "{{{10, 1}, {20, 1}, {20, 1}}, {{10, 1}, {20, 1}, {20, 1}}}",
      "mathematica_leaf_count": 235,
      "check": true,
      "verin": {
-      "instructions": 75310325.5,
-      "seconds": 0.005642729,
-      "samples": 6,
-      "spread": 0.040843615793427955
+      "instructions": 5602664,
+      "seconds": 0.002084458,
+      "wall_range": [
+       0.001912208,
+       0.002382084
+      ],
+      "samples": 3,
+      "spread": 0.007922124189492712
      },
      "mathematica": {
       "instructions": 18044156.0,
@@ -688,19 +782,24 @@
       "spread": 0.10099613415002619,
       "cycles": 4528858.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 451
     },
     {
      "n": 40,
-     "verin_result_length": 942,
      "check_detail": "{{{20, 1}, {40, 1}, {40, 1}}, {{20, 1}, {40, 1}, {40, 1}}}",
      "mathematica_leaf_count": 479,
      "check": true,
      "verin": {
-      "instructions": 350669301.0,
-      "seconds": 0.0264237715,
-      "samples": 6,
-      "spread": 0.006094194712527744
+      "instructions": 9395667,
+      "seconds": 0.0017793330000000001,
+      "wall_range": [
+       0.0017445000000000002,
+       0.0039796250000000005
+      ],
+      "samples": 3,
+      "spread": 0.006401461439618922
      },
      "mathematica": {
       "instructions": 41371182.0,
@@ -709,19 +808,24 @@
       "spread": 0.006116842395269248,
       "cycles": 9007604.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 942
     },
     {
      "n": 80,
-     "verin_result_length": 1846,
      "check_detail": "{{{40, 1}, {80, 1}, {80, 1}}, {{40, 1}, {80, 1}, {80, 1}}}",
      "mathematica_leaf_count": 932,
      "check": true,
      "verin": {
-      "instructions": 2197907749.0,
-      "seconds": 0.1823349585,
-      "samples": 6,
-      "spread": 0.003637507080830625
+      "instructions": 47137852,
+      "seconds": 0.015707416000000002,
+      "wall_range": [
+       0.0088435,
+       0.01980275
+      ],
+      "samples": 3,
+      "spread": 0.0027711275431048493
      },
      "mathematica": {
       "instructions": 184387573.0,
@@ -730,19 +834,24 @@
       "spread": 0.0023052909319436618,
       "cycles": 39959085.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 1846
     },
     {
      "n": 120,
-     "verin_result_length": 2855,
      "check_detail": "{{{60, 1}, {120, 1}, {120, 1}}, {{60, 1}, {120, 1}, {120, 1}}}",
      "mathematica_leaf_count": 1425,
      "check": true,
      "verin": {
-      "instructions": 5721598077.5,
-      "seconds": 0.4661253755,
-      "samples": 6,
-      "spread": 0.001849022747963198
+      "instructions": 62107247,
+      "seconds": 0.024573125,
+      "wall_range": [
+       0.024014542,
+       0.027116542
+      ],
+      "samples": 3,
+      "spread": 0.0030960316112546415
      },
      "mathematica": {
       "instructions": 265731985.0,
@@ -751,19 +860,24 @@
       "spread": 0.06256582172447174,
       "cycles": 68789627.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 2855
     },
     {
      "n": 160,
-     "verin_result_length": 3755,
      "check_detail": "{{{80, 1}, {160, 1}, {160, 1}}, {{80, 1}, {160, 1}, {160, 1}}}",
      "mathematica_leaf_count": 1833,
      "check": true,
      "verin": {
-      "instructions": 11555658966.0,
-      "seconds": 0.937294021,
-      "samples": 6,
-      "spread": 0.0013091664477561738
+      "instructions": 115739618,
+      "seconds": 0.040607459000000005,
+      "wall_range": [
+       0.020601584000000003,
+       0.044784542000000004
+      ],
+      "samples": 3,
+      "spread": 0.0024828576849113154
      },
      "mathematica": {
       "instructions": 458562666.5,
@@ -772,19 +886,24 @@
       "spread": 0.0007389349913421267,
       "cycles": 108165628.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 3755
     },
     {
      "n": 240,
-     "verin_result_length": 5832,
      "check_detail": "{{{120, 1}, {240, 1}, {240, 1}}, {{120, 1}, {240, 1}, {240, 1}}}",
      "mathematica_leaf_count": 2781,
      "check": true,
      "verin": {
-      "instructions": 39057743144.0,
-      "seconds": 3.3333610835,
-      "samples": 2,
-      "spread": 0.00015395446628420277
+      "instructions": 122137378,
+      "seconds": 0.052422083,
+      "wall_range": [
+       0.048553625,
+       0.060021083
+      ],
+      "samples": 3,
+      "spread": 0.0014305776238294555
      },
      "mathematica": {
       "instructions": 930276869.0,
@@ -793,19 +912,24 @@
       "spread": 0.00044482241125141854,
       "cycles": 216934195.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 5832
     },
     {
      "n": 320,
-     "verin_result_length": 7833,
      "check_detail": "{{{160, 1}, {320, 1}, {320, 1}}, {{160, 1}, {320, 1}, {320, 1}}}",
      "mathematica_leaf_count": 3701,
      "check": true,
      "verin": {
-      "instructions": 83957583218.5,
-      "seconds": 7.0308484584999995,
-      "samples": 2,
-      "spread": 6.001491237410612e-05
+      "instructions": 214144300,
+      "seconds": 0.09516737500000001,
+      "wall_range": [
+       0.082204417,
+       0.09994841700000001
+      ],
+      "samples": 3,
+      "spread": 0.004916086956318707
      },
      "mathematica": {
       "instructions": 1937703083.0,
@@ -814,7 +938,9 @@
       "spread": 2.9036440357462135e-05,
       "cycles": 456304626.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 7833
     }
    ]
   },
@@ -823,15 +949,18 @@
    "rows": [
     {
      "n": 2,
-     "verin_result_length": 18,
      "check_detail": "{{{4, 1}}, {{4, 1}}}",
      "mathematica_leaf_count": 10,
      "check": true,
      "verin": {
-      "instructions": 411527.0,
-      "seconds": 4.3375500000000005e-05,
-      "samples": 6,
-      "spread": 0.20349576090997676
+      "instructions": 83540,
+      "seconds": 4.9459e-05,
+      "wall_range": [
+       4.6500000000000005e-05,
+       0.00010675
+      ],
+      "samples": 3,
+      "spread": 0.10792434761790759
      },
      "mathematica": {
       "instructions": 316057.5,
@@ -840,19 +969,24 @@
       "spread": 0.03330406650688562,
       "cycles": 149574.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 18
     },
     {
      "n": 3,
-     "verin_result_length": 42,
      "check_detail": "{{{8, 1}}, {{8, 1}}}",
      "mathematica_leaf_count": 20,
      "check": true,
      "verin": {
-      "instructions": 1819995.5,
-      "seconds": 0.0001536245,
-      "samples": 6,
-      "spread": 0.04842264719885296
+      "instructions": 668544,
+      "seconds": 0.000172375,
+      "wall_range": [
+       0.00016641600000000001,
+       0.00017254100000000001
+      ],
+      "samples": 3,
+      "spread": 0.05166750430786904
      },
      "mathematica": {
       "instructions": 1169042.0,
@@ -861,19 +995,24 @@
       "spread": 0.017429656077369335,
       "cycles": 355695.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 42
     },
     {
      "n": 4,
-     "verin_result_length": 114,
      "check_detail": "{{{16, 1}}, {{16, 1}}}",
      "mathematica_leaf_count": 40,
      "check": true,
      "verin": {
-      "instructions": 8928690.0,
-      "seconds": 0.000758313,
-      "samples": 6,
-      "spread": 0.006059791525968535
+      "instructions": 3717863,
+      "seconds": 0.000627667,
+      "wall_range": [
+       0.00062025,
+       0.000628541
+      ],
+      "samples": 3,
+      "spread": 0.008073186128698126
      },
      "mathematica": {
       "instructions": 4830588.0,
@@ -882,19 +1021,24 @@
       "spread": 0.008369374494367974,
       "cycles": 1379279.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 114
     },
     {
      "n": 5,
-     "verin_result_length": 352,
      "check_detail": "{{{32, 1}}, {{32, 1}}}",
      "mathematica_leaf_count": 80,
      "check": true,
      "verin": {
-      "instructions": 1256077992.0,
-      "seconds": 0.087601833,
-      "samples": 6,
-      "spread": 0.005560634008783747
+      "instructions": 14603722,
+      "seconds": 0.004685542,
+      "wall_range": [
+       0.0027106250000000004,
+       0.0050376660000000005
+      ],
+      "samples": 3,
+      "spread": 0.007016019614725616
      },
      "mathematica": {
       "instructions": 27659473.5,
@@ -903,19 +1047,24 @@
       "spread": 0.006678941303781505,
       "cycles": 6306058.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 352
     },
     {
      "n": 6,
-     "verin_error": "timeout after 510 s",
-     "check_detail": "Verin did not answer",
+     "check_detail": "{{{64, 1}}, {{64, 1}}}",
      "mathematica_leaf_count": 160,
-     "check": "Missing[verin failed]",
+     "check": true,
      "verin": {
-      "instructions": null,
-      "seconds": null,
-      "samples": 0,
-      "spread": null
+      "instructions": 90682222,
+      "seconds": 0.033137875000000004,
+      "wall_range": [
+       0.028290542000000002,
+       0.043419125
+      ],
+      "samples": 3,
+      "spread": 0.0075469588735926655
      },
      "mathematica": {
       "instructions": 133720066,
@@ -924,7 +1073,9 @@
       "spread": 0.00043212661890250635,
       "cycles": 28974086
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 1202
     }
    ]
   },
@@ -933,15 +1084,18 @@
    "rows": [
     {
      "n": 2,
-     "verin_result_length": 133,
      "check_detail": "{{{2, 1}, {2, 1}}, {{2, 1}, {2, 1}}}",
      "mathematica_leaf_count": 65,
      "check": true,
      "verin": {
-      "instructions": 3590758.0,
-      "seconds": 0.0003225,
-      "samples": 6,
-      "spread": 0.044675525334762184
+      "instructions": 444783,
+      "seconds": 0.000149208,
+      "wall_range": [
+       0.000143125,
+       0.000150292
+      ],
+      "samples": 3,
+      "spread": 0.028054129766650254
      },
      "mathematica": {
       "instructions": 2918200.5,
@@ -950,19 +1104,24 @@
       "spread": 0.007330202294187805,
       "cycles": 1177445.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 133
     },
     {
      "n": 3,
-     "verin_result_length": 246,
      "check_detail": "{{{1, 1}, {2, 1}, {3, 1}}, {{1, 1}, {2, 1}, {3, 1}}}",
      "mathematica_leaf_count": 120,
      "check": true,
      "verin": {
-      "instructions": 9163169.0,
-      "seconds": 0.00085175,
-      "samples": 6,
-      "spread": 0.015172807573449753
+      "instructions": 863781,
+      "seconds": 0.000231959,
+      "wall_range": [
+       0.00022283400000000001,
+       0.000712625
+      ],
+      "samples": 3,
+      "spread": 0.16335274797662833
      },
      "mathematica": {
       "instructions": 6046053.5,
@@ -971,19 +1130,24 @@
       "spread": 0.005314706527158584,
       "cycles": 2722660.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 246
     },
     {
      "n": 4,
-     "verin_result_length": 713,
      "check_detail": "{{{4, 1}, {4, 1}}, {{4, 1}, {4, 1}}}",
      "mathematica_leaf_count": 369,
      "check": true,
      "verin": {
-      "instructions": 15680551.5,
-      "seconds": 0.001674021,
-      "samples": 6,
-      "spread": 0.02273242749146929
+      "instructions": 1174680,
+      "seconds": 0.00029145800000000003,
+      "wall_range": [
+       0.00028579200000000004,
+       0.00034950000000000004
+      ],
+      "samples": 3,
+      "spread": 0.045815030476385056
      },
      "mathematica": {
       "instructions": 9990907.0,
@@ -992,19 +1156,24 @@
       "spread": 0.010168946623164444,
       "cycles": 3108886.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 713
     },
     {
      "n": 5,
-     "verin_result_length": 1011,
      "check_detail": "{{{1, 1}, {4, 1}, {5, 1}}, {{1, 1}, {4, 1}, {5, 1}}}",
      "mathematica_leaf_count": 521,
      "check": true,
      "verin": {
-      "instructions": 32827261.5,
-      "seconds": 0.002996479,
-      "samples": 6,
-      "spread": 0.04745047039638076
+      "instructions": 2035110,
+      "seconds": 0.00047895800000000003,
+      "wall_range": [
+       0.00044387500000000004,
+       0.000688041
+      ],
+      "samples": 3,
+      "spread": 0.010827424561817298
      },
      "mathematica": {
       "instructions": 19357230.0,
@@ -1013,19 +1182,24 @@
       "spread": 0.004650665410288559,
       "cycles": 5398792.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 1011
     },
     {
      "n": 6,
-     "verin_result_length": 1482,
      "check_detail": "{{{2, 1}, {4, 1}, {6, 1}}, {{2, 1}, {4, 1}, {6, 1}}}",
      "mathematica_leaf_count": 757,
      "check": true,
      "verin": {
-      "instructions": 63550620.0,
-      "seconds": 0.0054626455,
-      "samples": 6,
-      "spread": 0.03010675584282262
+      "instructions": 2751374,
+      "seconds": 0.000640709,
+      "wall_range": [
+       0.000616,
+       0.0009161250000000001
+      ],
+      "samples": 3,
+      "spread": 0.01083713082990535
      },
      "mathematica": {
       "instructions": 27419740.0,
@@ -1034,19 +1208,24 @@
       "spread": 0.004006821363003442,
       "cycles": 7466024.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 1482
     },
     {
      "n": 8,
-     "verin_result_length": 4809,
      "check_detail": "{{{8, 1}, {8, 1}}, {{8, 1}, {8, 1}}}",
      "mathematica_leaf_count": 2377,
      "check": true,
      "verin": {
-      "instructions": 220547313.5,
-      "seconds": 0.021626146,
-      "samples": 6,
-      "spread": 0.021283677980507343
+      "instructions": 4627070,
+      "seconds": 0.001088292,
+      "wall_range": [
+       0.0009417920000000001,
+       0.0011535
+      ],
+      "samples": 3,
+      "spread": 0.007723462147752249
      },
      "mathematica": {
       "instructions": 52187792.0,
@@ -1055,19 +1234,24 @@
       "spread": 0.011070979971714457,
       "cycles": 17195931.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 4809
     },
     {
      "n": 10,
-     "verin_result_length": 7147,
      "check_detail": "{{{2, 1}, {8, 1}, {10, 1}}, {{2, 1}, {8, 1}, {10, 1}}}",
      "mathematica_leaf_count": 3437,
      "check": true,
      "verin": {
-      "instructions": 508761892.0,
-      "seconds": 0.0476231245,
-      "samples": 6,
-      "spread": 0.004561359717563123
+      "instructions": 9183964,
+      "seconds": 0.004346167000000001,
+      "wall_range": [
+       0.0023158750000000002,
+       0.008900042
+      ],
+      "samples": 3,
+      "spread": 0.01731997207306126
      },
      "mathematica": {
       "instructions": 98719572.0,
@@ -1076,19 +1260,24 @@
       "spread": 0.004054272034323649,
       "cycles": 24114432.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 7147
     },
     {
      "n": 12,
-     "verin_result_length": 10870,
      "check_detail": "{{{4, 1}, {8, 1}, {12, 1}}, {{4, 1}, {8, 1}, {12, 1}}}",
      "mathematica_leaf_count": 5085,
      "check": true,
      "verin": {
-      "instructions": 1236024778.0,
-      "seconds": 0.118765375,
-      "samples": 6,
-      "spread": 0.0028665962552410903
+      "instructions": 13899379,
+      "seconds": 0.0032579590000000004,
+      "wall_range": [
+       0.003219375,
+       0.003295333
+      ],
+      "samples": 3,
+      "spread": 0.0033628121083682946
      },
      "mathematica": {
       "instructions": 161625657.5,
@@ -1097,19 +1286,24 @@
       "spread": 0.004993718277681252,
       "cycles": 35043952.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 10870
     },
     {
      "n": 14,
-     "verin_result_length": 21315,
      "check_detail": "{{{2, 1}, {12, 1}, {14, 1}}, {{2, 1}, {12, 1}, {14, 1}}}",
      "mathematica_leaf_count": 9509,
      "check": true,
      "verin": {
-      "instructions": 2740899381.5,
-      "seconds": 0.203063896,
-      "samples": 6,
-      "spread": 0.001686594200138098
+      "instructions": 37742409,
+      "seconds": 0.013056375,
+      "wall_range": [
+       0.007960416,
+       0.014129458000000001
+      ],
+      "samples": 3,
+      "spread": 0.015436746499143708
      },
      "mathematica": {
       "instructions": 249231348.0,
@@ -1118,7 +1312,9 @@
       "spread": 0.004138564463407709,
       "cycles": 52883801.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 21315
     }
    ]
   },
@@ -1127,15 +1323,18 @@
    "rows": [
     {
      "n": 50,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "exact independent witness at the stored point",
      "mathematica_leaf_count": 218,
      "check": true,
      "verin": {
-      "instructions": 1286384,
-      "seconds": 0.00015,
+      "instructions": 834147,
+      "seconds": 0.00021129200000000002,
+      "wall_range": [
+       0.000199542,
+       0.00046137500000000003
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.036989883078162485
      },
      "mathematica": {
       "instructions": 2739608.5,
@@ -1144,20 +1343,24 @@
       "spread": 0.028336895581978227,
       "cycles": 1040943.5
      },
-     "run": "verin-remeasurement-4aadc193",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 100,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "exact independent witness at the stored point",
      "mathematica_leaf_count": 473,
      "check": true,
      "verin": {
-      "instructions": 2309073,
-      "seconds": 0.000248,
+      "instructions": 1631435,
+      "seconds": 0.0006378330000000001,
+      "wall_range": [
+       0.0005135830000000001,
+       0.0007814580000000001
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.032854511519000144
      },
      "mathematica": {
       "instructions": 5720762.5,
@@ -1166,20 +1369,24 @@
       "spread": 0.03233415126043076,
       "cycles": 1414936.0
      },
-     "run": "verin-remeasurement-4aadc193",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 200,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "exact independent witness at the stored point",
      "mathematica_leaf_count": 940,
      "check": true,
      "verin": {
-      "instructions": 4623383,
-      "seconds": 0.000489,
+      "instructions": 3484771,
+      "seconds": 0.004141917,
+      "wall_range": [
+       0.0037366670000000004,
+       0.004673709000000001
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.01922967104581621
      },
      "mathematica": {
       "instructions": 11563946.0,
@@ -1188,20 +1395,24 @@
       "spread": 0.028728169432821634,
       "cycles": 2573754.0
      },
-     "run": "verin-remeasurement-4aadc193",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 400,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "exact independent witness at the stored point",
      "mathematica_leaf_count": 1816,
      "check": true,
      "verin": {
-      "instructions": 9541781,
-      "seconds": 0.000945,
+      "instructions": 6750845,
+      "seconds": 0.001343208,
+      "wall_range": [
+       0.001328125,
+       0.0032881250000000002
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.0021389914892135727
      },
      "mathematica": {
       "instructions": 24276511.5,
@@ -1210,20 +1421,24 @@
       "spread": 0.02596209097011323,
       "cycles": 5221357.5
      },
-     "run": "verin-remeasurement-4aadc193",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 800,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "exact independent witness at the stored point",
      "mathematica_leaf_count": 3732,
      "check": true,
      "verin": {
-      "instructions": 21806260,
-      "seconds": 0.001877,
+      "instructions": 16192813,
+      "seconds": 0.0063030000000000004,
+      "wall_range": [
+       0.005537625,
+       0.006784750000000001
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.011753177165696906
      },
      "mathematica": {
       "instructions": 51117716.0,
@@ -1232,20 +1447,24 @@
       "spread": 0.023584641379517036,
       "cycles": 10585717.5
      },
-     "run": "verin-remeasurement-4aadc193",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 1600,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 7394,
      "check": true,
      "verin": {
-      "instructions": 56124013,
-      "seconds": 0.0053,
+      "instructions": 43348089,
+      "seconds": 0.008057625,
+      "wall_range": [
+       0.007806584,
+       0.009971625000000001
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.0036889976856880587
      },
      "mathematica": {
       "instructions": 107342318.0,
@@ -1254,20 +1473,24 @@
       "spread": 0.017380554424025016,
       "cycles": 23251820.5
      },
-     "run": "verin-remeasurement-4aadc193",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 3200,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 14992,
      "check": true,
      "verin": {
-      "instructions": 160855356,
-      "seconds": 0.012745,
+      "instructions": 133708848,
+      "seconds": 0.02544075,
+      "wall_range": [
+       0.023961417000000002,
+       0.025770542
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.00997728287958924
      },
      "mathematica": {
       "instructions": 229671695.5,
@@ -1276,8 +1499,9 @@
       "spread": 0.022436090737180107,
       "cycles": 47589714.0
      },
-     "run": "verin-remeasurement-4aadc193",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     }
    ]
   },
@@ -1286,15 +1510,18 @@
    "rows": [
     {
      "n": 2,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "exact independent witness at the stored point",
      "mathematica_leaf_count": 32,
      "check": true,
      "verin": {
-      "instructions": 1144194,
-      "seconds": 0.000135,
+      "instructions": 1049542,
+      "seconds": 0.000241875,
+      "wall_range": [
+       0.00023625000000000002,
+       0.000247958
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.01001103338408563
      },
      "mathematica": {
       "instructions": 4946850.0,
@@ -1303,20 +1530,24 @@
       "spread": 0.009828881005084044,
       "cycles": 1277574.5
      },
-     "run": "verin-remeasurement-4aadc193",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 4,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 184,
      "check": true,
      "verin": {
-      "instructions": 5677239,
-      "seconds": 0.000601,
+      "instructions": 5006898,
+      "seconds": 0.000905125,
+      "wall_range": [
+       0.000892458,
+       0.0009063750000000001
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.006320879714346088
      },
      "mathematica": {
       "instructions": 22201753.0,
@@ -1325,20 +1556,24 @@
       "spread": 0.006908508530835381,
       "cycles": 5513102.5
      },
-     "run": "verin-remeasurement-4aadc193",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 6,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 540,
      "check": true,
      "verin": {
-      "instructions": 4668257,
-      "seconds": 0.00039600000000000003,
+      "instructions": 3729821,
+      "seconds": 0.0007612500000000001,
+      "wall_range": [
+       0.0007412920000000001,
+       0.0008085830000000001
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.007041892895128211
      },
      "mathematica": {
       "instructions": 43473227.0,
@@ -1347,20 +1582,24 @@
       "spread": 0.025914915402990443,
       "cycles": 15944282.5
      },
-     "run": "verin-remeasurement-4aadc193",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 8,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 1188,
      "check": true,
      "verin": {
-      "instructions": 10492177,
-      "seconds": 0.000893,
+      "instructions": 7567904,
+      "seconds": 0.0016486250000000001,
+      "wall_range": [
+       0.001594209,
+       0.0023800830000000003
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.028643994426990615
      },
      "mathematica": {
       "instructions": 95835091.5,
@@ -1369,20 +1608,24 @@
       "spread": 0.00917924724890569,
       "cycles": 20540903.0
      },
-     "run": "verin-remeasurement-4aadc193",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 10,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 2216,
      "check": true,
      "verin": {
-      "instructions": 20267841,
-      "seconds": 0.001592,
+      "instructions": 14367362,
+      "seconds": 0.002583708,
+      "wall_range": [
+       0.002372667,
+       0.0027378750000000003
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.015208637465945384
      },
      "mathematica": {
       "instructions": 180122498.5,
@@ -1391,20 +1634,24 @@
       "spread": 0.00878154596550858,
       "cycles": 39478280.0
      },
-     "run": "verin-remeasurement-4aadc193",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 12,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 3712,
      "check": true,
      "verin": {
-      "instructions": 36300795,
-      "seconds": 0.002856,
+      "instructions": 25071918,
+      "seconds": 0.006229917000000001,
+      "wall_range": [
+       0.004387458,
+       0.006649459000000001
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.003466428057079638
      },
      "mathematica": {
       "instructions": 303924928.0,
@@ -1413,20 +1660,24 @@
       "spread": 0.01150281756421112,
       "cycles": 62869948.0
      },
-     "run": "verin-remeasurement-4aadc193",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 16,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "exact independent witness at the stored point",
      "mathematica_leaf_count": 8460,
      "check": true,
      "verin": {
-      "instructions": 95476249,
-      "seconds": 0.007571,
+      "instructions": 66291507,
+      "seconds": 0.012758541,
+      "wall_range": [
+       0.011214875000000001,
+       0.012766042
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.003786488063998907
      },
      "mathematica": {
       "instructions": 714704120.5,
@@ -1435,20 +1686,24 @@
       "spread": 0.00925535310384432,
       "cycles": 147091257.5
      },
-     "run": "verin-remeasurement-4aadc193",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 20,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 16136,
      "check": true,
      "verin": {
-      "instructions": 239886498,
-      "seconds": 0.018928,
+      "instructions": 156079555,
+      "seconds": 0.030391750000000002,
+      "wall_range": [
+       0.028825625,
+       0.032192666
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.006590023914406983
      },
      "mathematica": {
       "instructions": 1553358997.5,
@@ -1457,20 +1712,24 @@
       "spread": 0.009429714588562134,
       "cycles": 340831202.0
      },
-     "run": "verin-remeasurement-4aadc193",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 25,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "exact independent witness at the stored point",
      "mathematica_leaf_count": 30921,
      "check": true,
      "verin": {
-      "instructions": 657731794,
-      "seconds": 0.052717,
+      "instructions": 429885080,
+      "seconds": 0.085956083,
+      "wall_range": [
+       0.08298108400000001,
+       0.16939004200000002
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.005821732636080322
      },
      "mathematica": {
       "instructions": 3127690802.5,
@@ -1479,8 +1738,9 @@
       "spread": 8.76343018884457e-05,
       "cycles": 655474108.5
      },
-     "run": "verin-remeasurement-4aadc193",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     }
    ]
   },
@@ -1489,15 +1749,18 @@
    "rows": [
     {
      "n": 4,
-     "verin_result_length": 257,
      "check_detail": "{7, 7}",
      "mathematica_leaf_count": 129,
      "check": true,
      "verin": {
-      "instructions": 620425.0,
-      "seconds": 5.2167000000000004e-05,
-      "samples": 6,
-      "spread": 0.16453882419309343
+      "instructions": 722897,
+      "seconds": 0.00018083400000000002,
+      "wall_range": [
+       0.000178041,
+       0.000428417
+      ],
+      "samples": 3,
+      "spread": 0.03442122460046175
      },
      "mathematica": {
       "instructions": 4298931.0,
@@ -1506,19 +1769,24 @@
       "spread": 0.017207998918800975,
       "cycles": 1061707.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 257
     },
     {
      "n": 5,
-     "verin_result_length": 2918,
      "check_detail": "{20, 20}",
      "mathematica_leaf_count": 1312,
      "check": true,
      "verin": {
-      "instructions": 15026974.0,
-      "seconds": 0.001101125,
-      "samples": 6,
-      "spread": 0.006788791941744226
+      "instructions": 15443768,
+      "seconds": 0.003401667,
+      "wall_range": [
+       0.0030184160000000003,
+       0.003971792
+      ],
+      "samples": 3,
+      "spread": 0.010989481323469765
      },
      "mathematica": {
       "instructions": 112357390.5,
@@ -1527,19 +1795,24 @@
       "spread": 0.0022002201982432123,
       "cycles": 23988552.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 2918
     },
     {
      "n": 6,
-     "verin_error": "timeout after 1800 s",
-     "check_detail": "Verin did not answer",
+     "check_detail": "{45, 45}",
      "mathematica_leaf_count": 6840,
-     "check": "Missing[verin failed]",
+     "check": true,
      "verin": {
-      "instructions": null,
-      "seconds": null,
-      "samples": 0,
-      "spread": null
+      "instructions": 259311061,
+      "seconds": 0.041060125,
+      "wall_range": [
+       0.039839167,
+       0.042170208
+      ],
+      "samples": 3,
+      "spread": 0.010961641933199293
      },
      "mathematica": {
       "instructions": 2224369572,
@@ -1548,7 +1821,9 @@
       "spread": null,
       "cycles": 446844961
      },
-     "run": "retry-2026-12-20T091742Z"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "retry-2026-12-20T091742Z",
+     "verin_result_length": 20111
     }
    ]
   },
@@ -1557,15 +1832,18 @@
    "rows": [
     {
      "n": 3,
-     "verin_result_length": 455,
      "check_detail": "{7, 7}",
      "mathematica_leaf_count": 192,
      "check": true,
      "verin": {
-      "instructions": 1174586,
-      "seconds": 0.000105958,
-      "samples": 9,
-      "spread": null
+      "instructions": 1346774,
+      "seconds": 0.00031183400000000004,
+      "wall_range": [
+       0.000305667,
+       0.000450917
+      ],
+      "samples": 3,
+      "spread": 0.03406065160153077
      },
      "mathematica": {
       "instructions": 6838756.0,
@@ -1574,20 +1852,24 @@
       "spread": 0.013592384345924902,
       "cycles": 2323465.5
      },
-     "run": "verin-remeasurement-e47b1e0a",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 455
     },
     {
      "n": 4,
-     "verin_result_length": 2098,
      "check_detail": "{13, 13}",
      "mathematica_leaf_count": 721,
      "check": true,
      "verin": {
-      "instructions": 7561069,
-      "seconds": 0.000736416,
+      "instructions": 7167516,
+      "seconds": 0.001312042,
+      "wall_range": [
+       0.001303792,
+       0.00182525
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.004079516529854973
      },
      "mathematica": {
       "instructions": 39757594.5,
@@ -1596,20 +1878,24 @@
       "spread": 0.005726754922257683,
       "cycles": 12615678.5
      },
-     "run": "verin-remeasurement-e47b1e0a",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 2098
     },
     {
      "n": 5,
-     "verin_result_length": 9244,
      "check_detail": "{22, 22}",
      "mathematica_leaf_count": 2417,
      "check": true,
      "verin": {
-      "instructions": 128779052,
-      "seconds": 0.010835667,
+      "instructions": 78554498,
+      "seconds": 0.014768083000000001,
+      "wall_range": [
+       0.012420208,
+       0.021095542000000002
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.004445232404132988
      },
      "mathematica": {
       "instructions": 314294191.0,
@@ -1618,20 +1904,24 @@
       "spread": 0.003948389870177397,
       "cycles": 77756539.5
      },
-     "run": "verin-remeasurement-e47b1e0a",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 9244
     },
     {
      "n": 6,
-     "verin_result_length": 51559,
      "check_detail": "{41, 41}",
      "mathematica_leaf_count": 9650,
      "check": true,
      "verin": {
-      "instructions": 1705010632,
-      "seconds": 0.128668167,
+      "instructions": 704780962,
+      "seconds": 0.137289625,
+      "wall_range": [
+       0.133952917,
+       0.153250458
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.017723597363573505
      },
      "mathematica": {
       "instructions": 3113705996.5,
@@ -1640,20 +1930,24 @@
       "spread": 0.0058296075546000895,
       "cycles": 740077319.5
      },
-     "run": "verin-remeasurement-e47b1e0a",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 51559
     },
     {
      "n": 7,
-     "verin_result_length": 266039,
-     "check_detail": "{74, 74}",
+     "check_detail": "kernel suspended",
      "mathematica_leaf_count": 36839,
-     "check": true,
+     "check": false,
      "verin": {
-      "instructions": 18498198648,
-      "seconds": 1.201625292,
+      "instructions": 5272686097,
+      "seconds": 0.866162084,
+      "wall_range": [
+       0.8350035,
+       0.9664982500000001
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.0010992395324458473
      },
      "mathematica": {
       "instructions": 26242766758.0,
@@ -1662,19 +1956,20 @@
       "spread": 0.004281637223550253,
       "cycles": 5236807281.0
      },
-     "run": "verin-remeasurement-e47b1e0a",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 266039
     },
     {
      "n": 8,
-     "verin_result_length": 1430826,
-     "check_detail": "{143, 143}",
+     "check_detail": "refreshed Verin call did not complete",
      "mathematica_leaf_count": 152310,
-     "check": true,
+     "check": false,
      "verin": {
-      "instructions": 217146791309,
-      "seconds": 15.272124,
-      "samples": 3,
+      "instructions": null,
+      "seconds": null,
+      "wall_range": null,
+      "samples": 0,
       "spread": null
      },
      "mathematica": {
@@ -1684,20 +1979,21 @@
       "spread": 0.0008205674515792676,
       "cycles": 46681241929.5
      },
-     "run": "verin-remeasurement-e47b1e0a",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_error": "timeout after 5 s"
     },
     {
      "n": 9,
-     "verin_result_length": 8089782,
-     "check_detail": "",
+     "check_detail": "refreshed Verin call did not complete",
      "mathematica_leaf_count": 1,
      "mathematica_timeout": 120.0,
-     "check": "Missing[timeout]",
+     "check": false,
      "verin": {
-      "instructions": 2484962777705,
-      "seconds": 188.866731833,
-      "samples": 1,
+      "instructions": null,
+      "seconds": null,
+      "wall_range": null,
+      "samples": 0,
       "spread": null
      },
      "mathematica": {
@@ -1707,7 +2003,9 @@
       "spread": null,
       "cycles": null
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_error": "timeout after 5 s"
     }
    ]
   },
@@ -1716,15 +2014,18 @@
    "rows": [
     {
      "n": 2,
-     "verin_result_length": 110,
      "check_detail": "{3, 3}",
      "mathematica_leaf_count": 51,
      "check": true,
      "verin": {
-      "instructions": 374463,
-      "seconds": 3.6375e-05,
-      "samples": 9,
-      "spread": null
+      "instructions": 406235,
+      "seconds": 0.000128625,
+      "wall_range": [
+       0.000123625,
+       0.00012900000000000002
+      ],
+      "samples": 3,
+      "spread": 0.019104705404507243
      },
      "mathematica": {
       "instructions": 3302150.0,
@@ -1733,20 +2034,24 @@
       "spread": 0.11291734173190195,
       "cycles": 1233115.0
      },
-     "run": "verin-remeasurement-e47b1e0a",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 110
     },
     {
      "n": 3,
-     "verin_result_length": 529,
      "check_detail": "{4, 4}",
      "mathematica_leaf_count": 152,
      "check": true,
      "verin": {
-      "instructions": 1673966,
-      "seconds": 0.000139042,
-      "samples": 9,
-      "spread": null
+      "instructions": 1915916,
+      "seconds": 0.00042916700000000005,
+      "wall_range": [
+       0.00042337500000000003,
+       0.000557875
+      ],
+      "samples": 3,
+      "spread": 0.017832201411752915
      },
      "mathematica": {
       "instructions": 17108501.5,
@@ -1755,20 +2060,24 @@
       "spread": 0.021317355000378027,
       "cycles": 5189873.5
      },
-     "run": "verin-remeasurement-e47b1e0a",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 529
     },
     {
      "n": 4,
-     "verin_result_length": 5499,
      "check_detail": "{5, 5}",
      "mathematica_leaf_count": 389,
      "check": true,
      "verin": {
-      "instructions": 19220633,
-      "seconds": 0.001583916,
+      "instructions": 14539692,
+      "seconds": 0.003622291,
+      "wall_range": [
+       0.002678667,
+       0.004973292000000001
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.008833956042535151
      },
      "mathematica": {
       "instructions": 134962844.5,
@@ -1777,20 +2086,24 @@
       "spread": 0.003255881288127415,
       "cycles": 33399702.0
      },
-     "run": "verin-remeasurement-e47b1e0a",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 5499
     },
     {
      "n": 5,
-     "verin_result_length": 69191,
      "check_detail": "{6, 6}",
      "mathematica_leaf_count": 946,
      "check": true,
      "verin": {
-      "instructions": 593476240,
-      "seconds": 0.047360625,
-      "samples": 1,
-      "spread": null
+      "instructions": 150203385,
+      "seconds": 0.052010042000000006,
+      "wall_range": [
+       0.049831583000000006,
+       0.052690084000000005
+      ],
+      "samples": 3,
+      "spread": 0.006192583476064804
      },
      "mathematica": {
       "instructions": 1276729063,
@@ -1799,7 +2112,9 @@
       "spread": null,
       "cycles": 293481871
      },
-     "run": "retry-2026-12-20T091742Z"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "retry-2026-12-20T091742Z",
+     "verin_result_length": 69191
     }
    ]
   },
@@ -1808,15 +2123,18 @@
    "rows": [
     {
      "n": 3,
-     "verin_result_length": 0,
-     "check_detail": "exact match of every permutation coefficient on both sides",
+     "check_detail": "equal at the point",
      "mathematica_leaf_count": 28,
      "check": true,
      "verin": {
-      "instructions": 402028.0,
-      "seconds": 4.7438e-05,
-      "samples": 36,
-      "spread": null
+      "instructions": 966544,
+      "seconds": 0.000290916,
+      "wall_range": [
+       0.000285583,
+       0.00029516700000000004
+      ],
+      "samples": 3,
+      "spread": 0.01198289989902167
      },
      "mathematica": {
       "instructions": 684428.0,
@@ -1825,20 +2143,24 @@
       "spread": 0.030792135914953802,
       "cycles": 249237.5
      },
-     "run": "verin-remeasurement-a4f0e02e",
-     "mathematica_run": "determinant-symbolic-reference-2026-12-20"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "determinant-symbolic-reference-2026-12-20",
+     "verin_result_length": 0
     },
     {
      "n": 4,
-     "verin_result_length": 0,
-     "check_detail": "exact match of every permutation coefficient on both sides",
+     "check_detail": "equal at the point",
      "mathematica_leaf_count": 133,
      "check": true,
      "verin": {
-      "instructions": 383844.0,
-      "seconds": 3.0062e-05,
-      "samples": 36,
-      "spread": null
+      "instructions": 422410,
+      "seconds": 0.000131167,
+      "wall_range": [
+       0.00012754200000000002,
+       0.00013175
+      ],
+      "samples": 3,
+      "spread": 0.0025023081839918564
      },
      "mathematica": {
       "instructions": 2129115.0,
@@ -1847,20 +2169,24 @@
       "spread": 0.030675656317296154,
       "cycles": 595025.5
      },
-     "run": "verin-remeasurement-a4f0e02e",
-     "mathematica_run": "determinant-symbolic-reference-2026-12-20"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "determinant-symbolic-reference-2026-12-20",
+     "verin_result_length": 0
     },
     {
      "n": 5,
-     "verin_result_length": 0,
-     "check_detail": "exact match of every permutation coefficient on both sides",
+     "check_detail": "equal at the point",
      "mathematica_leaf_count": 781,
      "check": true,
      "verin": {
-      "instructions": 2152741.0,
-      "seconds": 0.000187417,
-      "samples": 36,
-      "spread": null
+      "instructions": 2423440,
+      "seconds": 0.000646958,
+      "wall_range": [
+       0.000634958,
+       0.0008050840000000001
+      ],
+      "samples": 3,
+      "spread": 0.01451985607235995
      },
      "mathematica": {
       "instructions": 14746460.5,
@@ -1869,20 +2195,24 @@
       "spread": 0.08012153153633036,
       "cycles": 3410787.0
      },
-     "run": "verin-remeasurement-a4f0e02e",
-     "mathematica_run": "determinant-symbolic-reference-2026-12-20"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "determinant-symbolic-reference-2026-12-20",
+     "verin_result_length": 0
     },
     {
      "n": 6,
-     "verin_result_length": 0,
-     "check_detail": "exact match of every permutation coefficient on both sides",
+     "check_detail": "equal at the point",
      "mathematica_leaf_count": 4702,
      "check": true,
      "verin": {
-      "instructions": 27942594.0,
-      "seconds": 0.002960646,
-      "samples": 36,
-      "spread": null
+      "instructions": 31142359,
+      "seconds": 0.017396500000000002,
+      "wall_range": [
+       0.013641,
+       0.285806916
+      ],
+      "samples": 3,
+      "spread": 0.037887014275315496
      },
      "mathematica": {
       "instructions": 51453443.5,
@@ -1891,20 +2221,24 @@
       "spread": 0.005031752636730717,
       "cycles": 10981163.5
      },
-     "run": "verin-remeasurement-a4f0e02e",
-     "mathematica_run": "determinant-symbolic-reference-2026-12-20"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "determinant-symbolic-reference-2026-12-20",
+     "verin_result_length": 0
     },
     {
      "n": 7,
-     "verin_result_length": 0,
-     "check_detail": "exact match of every permutation coefficient on both sides",
+     "check_detail": "equal at the point",
      "mathematica_leaf_count": 32932,
      "check": true,
      "verin": {
-      "instructions": 6873362.0,
-      "seconds": 0.000476437,
-      "samples": 16,
-      "spread": null
+      "instructions": 8232289,
+      "seconds": 0.001645542,
+      "wall_range": [
+       0.001601542,
+       0.001760375
+      ],
+      "samples": 3,
+      "spread": 0.004598113598781578
      },
      "mathematica": {
       "instructions": 148254551.0,
@@ -1913,20 +2247,24 @@
       "spread": 0.001472285326337132,
       "cycles": 30715620.5
      },
-     "run": "verin-remeasurement-a4f0e02e",
-     "mathematica_run": "determinant-symbolic-reference-2026-12-20"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "determinant-symbolic-reference-2026-12-20",
+     "verin_result_length": 0
     },
     {
      "n": 8,
-     "verin_result_length": 0,
-     "check_detail": "exact match of every permutation coefficient on both sides",
+     "check_detail": "equal at the point",
      "mathematica_leaf_count": 263477,
      "check": true,
      "verin": {
-      "instructions": 48438738.0,
-      "seconds": 0.003881,
-      "samples": 16,
-      "spread": null
+      "instructions": 59259358,
+      "seconds": 0.022722208,
+      "wall_range": [
+       0.018201208,
+       0.023068208
+      ],
+      "samples": 3,
+      "spread": 0.008253666872327575
      },
      "mathematica": {
       "instructions": 392327631.5,
@@ -1935,20 +2273,24 @@
       "spread": 0.0009334800064929916,
       "cycles": 79390114.5
      },
-     "run": "verin-remeasurement-a4f0e02e",
-     "mathematica_run": "determinant-symbolic-reference-2026-12-20"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "determinant-symbolic-reference-2026-12-20",
+     "verin_result_length": 0
     },
     {
      "n": 9,
-     "verin_result_length": 0,
-     "check_detail": "exact match of every permutation coefficient on both sides",
+     "check_detail": "kernel timeout",
      "mathematica_leaf_count": 2371316,
-     "check": true,
+     "check": false,
      "verin": {
-      "instructions": 425984271.5,
-      "seconds": 0.0529264795,
-      "samples": 16,
-      "spread": null
+      "instructions": 496963079,
+      "seconds": 0.227505583,
+      "wall_range": [
+       0.20850037500000002,
+       0.41234708400000003
+      ],
+      "samples": 3,
+      "spread": 0.020271457630758924
      },
      "mathematica": {
       "instructions": 1194608233.0,
@@ -1957,8 +2299,9 @@
       "spread": 0.0008555181286784251,
       "cycles": 241145440.0
      },
-     "run": "verin-remeasurement-a4f0e02e",
-     "mathematica_run": "determinant-symbolic-reference-2026-12-20"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "determinant-symbolic-reference-2026-12-20",
+     "verin_result_length": 0
     }
    ]
   },
@@ -1967,15 +2310,18 @@
    "rows": [
     {
      "n": 5,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 25,
      "check": true,
      "verin": {
-      "instructions": 396150.5,
-      "seconds": 3.43955e-05,
-      "samples": 4,
-      "spread": 0.024548751042848614
+      "instructions": 494311,
+      "seconds": 0.00014316600000000002,
+      "wall_range": [
+       0.000139958,
+       0.00014612500000000001
+      ],
+      "samples": 3,
+      "spread": 0.025945204537224542
      },
      "mathematica": {
       "instructions": 1294080.5,
@@ -1984,20 +2330,24 @@
       "spread": 0.06870592671785102,
       "cycles": 356645.0
      },
-     "run": "verin-remeasurement-af8f3d93",
-     "mathematica_run": "determinant-reference-2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "determinant-reference-2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 10,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 50,
      "check": true,
      "verin": {
-      "instructions": 1076856.0,
-      "seconds": 9.4479e-05,
-      "samples": 4,
-      "spread": 0.0371163832490138
+      "instructions": 1286287,
+      "seconds": 0.000359958,
+      "wall_range": [
+       0.000327167,
+       0.0005691670000000001
+      ],
+      "samples": 3,
+      "spread": 0.029583599927543388
      },
      "mathematica": {
       "instructions": 5368501.0,
@@ -2006,20 +2356,24 @@
       "spread": 0.44800233808282797,
       "cycles": 1315174.0
      },
-     "run": "verin-remeasurement-af8f3d93",
-     "mathematica_run": "determinant-reference-2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "determinant-reference-2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 20,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 100,
      "check": true,
      "verin": {
-      "instructions": 4739879.5,
-      "seconds": 0.0002816455,
-      "samples": 4,
-      "spread": 0.006357123635737997
+      "instructions": 5425324,
+      "seconds": 0.0023966250000000003,
+      "wall_range": [
+       0.0016645000000000002,
+       0.002443625
+      ],
+      "samples": 3,
+      "spread": 0.0024966250863542898
      },
      "mathematica": {
       "instructions": 30838229.0,
@@ -2028,20 +2382,24 @@
       "spread": 0.05952280852444542,
       "cycles": 7328814.5
      },
-     "run": "verin-remeasurement-af8f3d93",
-     "mathematica_run": "determinant-reference-2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "determinant-reference-2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 40,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 200,
      "check": true,
      "verin": {
-      "instructions": 29230164.0,
-      "seconds": 0.001346333,
-      "samples": 4,
-      "spread": 0.014143232313031155
+      "instructions": 30751441,
+      "seconds": 0.018082917,
+      "wall_range": [
+       0.005486833,
+       0.12048850000000001
+      ],
+      "samples": 3,
+      "spread": 0.012719371427179623
      },
      "mathematica": {
       "instructions": 166031758.0,
@@ -2050,20 +2408,24 @@
       "spread": 0.031692936721178365,
       "cycles": 40109912.5
      },
-     "run": "verin-remeasurement-af8f3d93",
-     "mathematica_run": "determinant-reference-2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "determinant-reference-2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 60,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 300,
      "check": true,
      "verin": {
-      "instructions": 118134934.0,
-      "seconds": 0.0045622085,
-      "samples": 6,
-      "spread": 0.005864454963000191
+      "instructions": 111455916,
+      "seconds": 0.014723625,
+      "wall_range": [
+       0.014433209,
+       0.015142708000000001
+      ],
+      "samples": 3,
+      "spread": 0.0012322540151210996
      },
      "mathematica": {
       "instructions": 937051765.5,
@@ -2072,20 +2434,24 @@
       "spread": 0.013460434593247667,
       "cycles": 201002073.5
      },
-     "run": "verin-remeasurement-af8f3d93",
-     "mathematica_run": "determinant-reference-2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "determinant-reference-2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 80,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "kernel timeout",
      "mathematica_leaf_count": 400,
-     "check": true,
+     "check": false,
      "verin": {
-      "instructions": 312035520.0,
-      "seconds": 0.011426374999999999,
-      "samples": 6,
-      "spread": 0.003614296859537017
+      "instructions": 281653420,
+      "seconds": 0.059243958000000006,
+      "wall_range": [
+       0.057293584,
+       0.064295458
+      ],
+      "samples": 3,
+      "spread": 0.009792169397410478
      },
      "mathematica": {
       "instructions": 2628524126.0,
@@ -2094,20 +2460,24 @@
       "spread": 0.007547849305911221,
       "cycles": 570380789.5
      },
-     "run": "verin-remeasurement-af8f3d93",
-     "mathematica_run": "determinant-reference-2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "determinant-reference-2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 120,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "kernel timeout",
      "mathematica_leaf_count": 600,
-     "check": true,
+     "check": false,
      "verin": {
-      "instructions": 1427662582.5,
-      "seconds": 0.048468417,
-      "samples": 6,
-      "spread": 0.003236397070734324
+      "instructions": 1215325499,
+      "seconds": 0.194995417,
+      "wall_range": [
+       0.137479959,
+       0.22973720800000003
+      ],
+      "samples": 3,
+      "spread": 0.00511407109051367
      },
      "mathematica": {
       "instructions": 11047029268.0,
@@ -2116,8 +2486,9 @@
       "spread": 0.0037107267488412704,
       "cycles": 2182321279.5
      },
-     "run": "verin-remeasurement-af8f3d93",
-     "mathematica_run": "determinant-reference-2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "determinant-reference-2026-12-19",
+     "verin_result_length": 0
     }
    ]
   },
@@ -2126,15 +2497,18 @@
    "rows": [
     {
      "n": 10,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 3,
      "check": true,
      "verin": {
-      "instructions": 541214,
-      "seconds": 3.7291e-05,
-      "samples": 9,
-      "spread": 0.05792163543441227
+      "instructions": 584796,
+      "seconds": 0.00011975000000000001,
+      "wall_range": [
+       0.000110666,
+       0.00013825
+      ],
+      "samples": 3,
+      "spread": 0.0758828719758685
      },
      "mathematica": {
       "instructions": 1597924.0,
@@ -2143,20 +2517,24 @@
       "spread": 0.1670098202417637,
       "cycles": 1155350.0
      },
-     "run": "verin-remeasurement-af8f3d93",
-     "mathematica_run": "determinant-reference-2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "determinant-reference-2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 20,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 3,
      "check": true,
      "verin": {
-      "instructions": 1470539,
-      "seconds": 0.000162208,
-      "samples": 9,
-      "spread": 0.030863513310425632
+      "instructions": 1248560,
+      "seconds": 0.00036012500000000004,
+      "wall_range": [
+       0.000308833,
+       0.00077475
+      ],
+      "samples": 3,
+      "spread": 0.012257320433138976
      },
      "mathematica": {
       "instructions": 8896446.0,
@@ -2165,20 +2543,24 @@
       "spread": 0.1320458753978836,
       "cycles": 3303227.5
      },
-     "run": "verin-remeasurement-af8f3d93",
-     "mathematica_run": "determinant-reference-2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "determinant-reference-2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 40,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 3,
      "check": true,
      "verin": {
-      "instructions": 11272059,
-      "seconds": 0.0006965,
-      "samples": 9,
-      "spread": 0.008011845928059817
+      "instructions": 8887343,
+      "seconds": 0.0011967500000000001,
+      "wall_range": [
+       0.001193042,
+       0.001391
+      ],
+      "samples": 3,
+      "spread": 0.003451875324267332
      },
      "mathematica": {
       "instructions": 22533965.0,
@@ -2187,20 +2569,24 @@
       "spread": 0.2239973302523546,
       "cycles": 8639058.5
      },
-     "run": "verin-remeasurement-af8f3d93",
-     "mathematica_run": "determinant-reference-2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "determinant-reference-2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 80,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 3,
      "check": true,
      "verin": {
-      "instructions": 67233163,
-      "seconds": 0.003378875,
-      "samples": 9,
-      "spread": 0.001628020981252957
+      "instructions": 69390592,
+      "seconds": 0.021027667,
+      "wall_range": [
+       0.020851416,
+       0.022563084
+      ],
+      "samples": 3,
+      "spread": 0.009750990451270397
      },
      "mathematica": {
       "instructions": 145420346.0,
@@ -2209,20 +2595,24 @@
       "spread": 0.03366182335998568,
       "cycles": 48560668.0
      },
-     "run": "verin-remeasurement-af8f3d93",
-     "mathematica_run": "determinant-reference-2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "determinant-reference-2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 120,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "kernel timeout",
      "mathematica_leaf_count": 3,
-     "check": true,
+     "check": false,
      "verin": {
-      "instructions": 263586346,
-      "seconds": 0.012608625,
-      "samples": 9,
-      "spread": 0.0065518188867036385
+      "instructions": 270833400,
+      "seconds": 0.07731470800000001,
+      "wall_range": [
+       0.071764083,
+       0.080633416
+      ],
+      "samples": 3,
+      "spread": 0.004167809435616139
      },
      "mathematica": {
       "instructions": 453182751.0,
@@ -2231,20 +2621,24 @@
       "spread": 0.03115993044492552,
       "cycles": 130026375.5
      },
-     "run": "verin-remeasurement-af8f3d93",
-     "mathematica_run": "determinant-reference-2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "determinant-reference-2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 160,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "kernel startup: kernel timeout",
      "mathematica_leaf_count": 3,
-     "check": true,
+     "check": false,
      "verin": {
-      "instructions": 172445189,
-      "seconds": 0.010885458,
-      "samples": 9,
-      "spread": 0.0018001951912964065
+      "instructions": 178861463,
+      "seconds": 0.031988792,
+      "wall_range": [
+       0.030324584,
+       0.037609875
+      ],
+      "samples": 3,
+      "spread": 0.010977568711936567
      },
      "mathematica": {
       "instructions": 1061027159.0,
@@ -2253,20 +2647,24 @@
       "spread": 0.013654178290454108,
       "cycles": 292964029.5
      },
-     "run": "verin-remeasurement-af8f3d93",
-     "mathematica_run": "determinant-reference-2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "determinant-reference-2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 240,
-     "verin_result_length": 0,
-     "check_detail": "equal at the point",
+     "check_detail": "kernel startup: kernel timeout",
      "mathematica_leaf_count": 3,
-     "check": true,
+     "check": false,
      "verin": {
-      "instructions": 517624619,
-      "seconds": 0.031197625,
-      "samples": 9,
-      "spread": 0.0017736269997621578
+      "instructions": 529886331,
+      "seconds": 0.09973962500000001,
+      "wall_range": [
+       0.08411520800000001,
+       0.12395687500000001
+      ],
+      "samples": 3,
+      "spread": 0.008261334070910389
      },
      "mathematica": {
       "instructions": 3612742095.0,
@@ -2275,8 +2673,9 @@
       "spread": 0.011407326323414181,
       "cycles": 929140420.5
      },
-     "run": "verin-remeasurement-af8f3d93",
-     "mathematica_run": "determinant-reference-2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "determinant-reference-2026-12-19",
+     "verin_result_length": 0
     }
    ]
   },
@@ -2285,15 +2684,18 @@
    "rows": [
     {
      "n": 5,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 81,
      "check": true,
      "verin": {
-      "instructions": 603809.0,
-      "seconds": 5.53535e-05,
-      "samples": 6,
-      "spread": 0.037165726247869776
+      "instructions": 649952,
+      "seconds": 0.000149166,
+      "wall_range": [
+       0.000148416,
+       0.00015375
+      ],
+      "samples": 3,
+      "spread": 0.016768930628723352
      },
      "mathematica": {
       "instructions": 791142.5,
@@ -2302,19 +2704,24 @@
       "spread": 0.1013471024499379,
       "cycles": 509076.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 10,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 311,
      "check": true,
      "verin": {
-      "instructions": 2560815.5,
-      "seconds": 0.000225917,
-      "samples": 6,
-      "spread": 0.09254200468561675
+      "instructions": 2173082,
+      "seconds": 0.0006711670000000001,
+      "wall_range": [
+       0.000598959,
+       0.000905084
+      ],
+      "samples": 3,
+      "spread": 0.020211846584712406
      },
      "mathematica": {
       "instructions": 4183848.0,
@@ -2323,19 +2730,24 @@
       "spread": 0.5072196695482245,
       "cycles": 1728016.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 20,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 1221,
      "check": true,
      "verin": {
-      "instructions": 36213497.0,
-      "seconds": 0.0024681670000000003,
-      "samples": 6,
-      "spread": 0.056309309205901874
+      "instructions": 9217240,
+      "seconds": 0.0015530840000000001,
+      "wall_range": [
+       0.001501708,
+       0.003748042
+      ],
+      "samples": 3,
+      "spread": 0.0016585225078222983
      },
      "mathematica": {
       "instructions": 23751959.0,
@@ -2344,19 +2756,24 @@
       "spread": 0.11052877785786006,
       "cycles": 8462662.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 40,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 4841,
      "check": true,
      "verin": {
-      "instructions": 424814283.5,
-      "seconds": 0.026670771,
-      "samples": 6,
-      "spread": 0.008265649570608187
+      "instructions": 69077646,
+      "seconds": 0.016106042,
+      "wall_range": [
+       0.008204375,
+       0.031181792000000003
+      ],
+      "samples": 3,
+      "spread": 0.0021353796566837267
      },
      "mathematica": {
       "instructions": 211121945.0,
@@ -2365,19 +2782,24 @@
       "spread": 0.03009567764260603,
       "cycles": 76234065.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 60,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 10861,
      "check": true,
      "verin": {
-      "instructions": 1808434856.0,
-      "seconds": 0.12838958350000002,
-      "samples": 6,
-      "spread": 0.006381749368360991
+      "instructions": 247904054,
+      "seconds": 0.041079000000000004,
+      "wall_range": [
+       0.031384208000000004,
+       0.065141375
+      ],
+      "samples": 3,
+      "spread": 0.002767243975768141
      },
      "mathematica": {
       "instructions": 855574060.5,
@@ -2386,19 +2808,24 @@
       "spread": 0.011228693626342124,
       "cycles": 296961869.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 80,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 19281,
      "check": true,
      "verin": {
-      "instructions": 5230475821.0,
-      "seconds": 0.35873041699999997,
-      "samples": 6,
-      "spread": 0.0011089687054305188
+      "instructions": 658814358,
+      "seconds": 0.11920316700000001,
+      "wall_range": [
+       0.09077333400000001,
+       0.1450335
+      ],
+      "samples": 3,
+      "spread": 0.003987989891379993
      },
      "mathematica": {
       "instructions": 2536321900.0,
@@ -2407,19 +2834,24 @@
       "spread": 0.006033840184087044,
       "cycles": 894261893.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 120,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 43321,
      "check": true,
      "verin": {
-      "instructions": 23722363406.0,
-      "seconds": 1.6253455419999998,
-      "samples": 6,
-      "spread": 0.0013019213335290392
+      "instructions": 2878771270,
+      "seconds": 0.466580625,
+      "wall_range": [
+       0.449325167,
+       0.5234480420000001
+      ],
+      "samples": 3,
+      "spread": 0.00467161498384691
      },
      "mathematica": {
       "instructions": 13137810711.0,
@@ -2428,7 +2860,9 @@
       "spread": 0.001112664835988289,
       "cycles": 4046730913.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     }
    ]
   },
@@ -2437,15 +2871,18 @@
    "rows": [
     {
      "n": 2,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 73,
      "check": true,
      "verin": {
-      "instructions": 392932.0,
-      "seconds": 5.2396000000000005e-05,
-      "samples": 6,
-      "spread": 0.15242077509594534
+      "instructions": 449825,
+      "seconds": 0.00018304200000000001,
+      "wall_range": [
+       0.000157958,
+       0.0001975
+      ],
+      "samples": 3,
+      "spread": 0.07973545267604068
      },
      "mathematica": {
       "instructions": 762510.0,
@@ -2454,19 +2891,24 @@
       "spread": 0.057343510249045916,
       "cycles": 309449.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 3,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 256,
      "check": true,
      "verin": {
-      "instructions": 923054.0,
-      "seconds": 9.0104e-05,
-      "samples": 6,
-      "spread": 0.09096325892092987
+      "instructions": 1159374,
+      "seconds": 0.00031187500000000003,
+      "wall_range": [
+       0.000297916,
+       0.000399042
+      ],
+      "samples": 3,
+      "spread": 0.031185795092869083
      },
      "mathematica": {
       "instructions": 1412420.5,
@@ -2475,19 +2917,24 @@
       "spread": 0.07335704912241078,
       "cycles": 472389.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 4,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 613,
      "check": true,
      "verin": {
-      "instructions": 2036730.5,
-      "seconds": 0.0002014585,
-      "samples": 6,
-      "spread": 0.03106154692532959
+      "instructions": 2382253,
+      "seconds": 0.000694209,
+      "wall_range": [
+       0.000625,
+       0.0007130830000000001
+      ],
+      "samples": 3,
+      "spread": 0.015400547297033523
      },
      "mathematica": {
       "instructions": 2522074.0,
@@ -2496,19 +2943,24 @@
       "spread": 0.038226475511820825,
       "cycles": 683818.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 5,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 1206,
      "check": true,
      "verin": {
-      "instructions": 3921780.0,
-      "seconds": 0.0003256875,
-      "samples": 6,
-      "spread": 0.008452794394382143
+      "instructions": 4248278,
+      "seconds": 0.000836709,
+      "wall_range": [
+       0.0008190420000000001,
+       0.00116975
+      ],
+      "samples": 3,
+      "spread": 0.02032282256481332
      },
      "mathematica": {
       "instructions": 4476552.5,
@@ -2517,19 +2969,24 @@
       "spread": 0.045852249024221206,
       "cycles": 1121450.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 6,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 2095,
      "check": true,
      "verin": {
-      "instructions": 7362444.0,
-      "seconds": 0.0006184165000000001,
-      "samples": 6,
-      "spread": 0.003009870092050955
+      "instructions": 7799679,
+      "seconds": 0.0027842920000000003,
+      "wall_range": [
+       0.0021233330000000003,
+       0.0029001250000000004
+      ],
+      "samples": 3,
+      "spread": 0.006318465157348142
      },
      "mathematica": {
       "instructions": 7374165.5,
@@ -2538,19 +2995,24 @@
       "spread": 0.045519320118323894,
       "cycles": 2519541.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 8,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 5001,
      "check": true,
      "verin": {
-      "instructions": 19975694.0,
-      "seconds": 0.0029728755,
-      "samples": 6,
-      "spread": 0.012965206615599939
+      "instructions": 6123590,
+      "seconds": 0.002146166,
+      "wall_range": [
+       0.001471833,
+       0.002550334
+      ],
+      "samples": 3,
+      "spread": 0.015983107948115402
      },
      "mathematica": {
       "instructions": 18606443.0,
@@ -2559,19 +3021,24 @@
       "spread": 0.0974315724934637,
       "cycles": 7161712.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 10,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 9811,
      "check": true,
      "verin": {
-      "instructions": 46679270.5,
-      "seconds": 0.004617938,
-      "samples": 6,
-      "spread": 0.016935740244698124
+      "instructions": 10808747,
+      "seconds": 0.0043586250000000005,
+      "wall_range": [
+       0.004057750000000001,
+       0.0049835420000000005
+      ],
+      "samples": 3,
+      "spread": 0.00329390631495029
      },
      "mathematica": {
       "instructions": 38105969.0,
@@ -2580,19 +3047,24 @@
       "spread": 0.04201158091531539,
       "cycles": 13236057.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     },
     {
      "n": 12,
-     "verin_result_length": 0,
      "check_detail": "equal at the point",
      "mathematica_leaf_count": 17005,
      "check": true,
      "verin": {
-      "instructions": 96369505.0,
-      "seconds": 0.0095448125,
-      "samples": 6,
-      "spread": 0.012472846052285939
+      "instructions": 21654362,
+      "seconds": 0.007537875,
+      "wall_range": [
+       0.007289083,
+       0.008007125
+      ],
+      "samples": 3,
+      "spread": 0.00642854312678434
      },
      "mathematica": {
       "instructions": 74443654.5,
@@ -2601,7 +3073,9 @@
       "spread": 0.027280646196647964,
       "cycles": 21774763.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 0
     }
    ]
   },
@@ -2610,15 +3084,18 @@
    "rows": [
     {
      "n": 2,
-     "verin_result_length": 122,
      "check_detail": "mathematica valid: True, verin valid: True",
      "mathematica_leaf_count": 17,
      "check": true,
      "verin": {
-      "instructions": 797218,
-      "seconds": 5.9541e-05,
-      "samples": 21,
-      "spread": 0.18440627281370967
+      "instructions": 769635,
+      "seconds": 0.00022970800000000002,
+      "wall_range": [
+       0.00022941700000000002,
+       0.000510334
+      ],
+      "samples": 3,
+      "spread": 0.015630786021945467
      },
      "mathematica": {
       "instructions": 20787935.5,
@@ -2627,20 +3104,24 @@
       "spread": 0.014112271995456211,
       "cycles": 6209966.0
      },
-     "run": "verin-remeasurement-df77e9b1",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 163
     },
     {
      "n": 4,
-     "verin_result_length": 252,
      "check_detail": "mathematica valid: True, verin valid: True",
      "mathematica_leaf_count": 39,
      "check": true,
      "verin": {
-      "instructions": 2745111,
-      "seconds": 0.00019525,
-      "samples": 21,
-      "spread": 0.04584331926832831
+      "instructions": 2583661,
+      "seconds": 0.000597209,
+      "wall_range": [
+       0.000565375,
+       0.0006114590000000001
+      ],
+      "samples": 3,
+      "spread": 0.019497139911157074
      },
      "mathematica": {
       "instructions": 53458963.5,
@@ -2649,20 +3130,24 @@
       "spread": 0.11013414055437121,
       "cycles": 14300987.5
      },
-     "run": "verin-remeasurement-df77e9b1",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 315
     },
     {
      "n": 8,
-     "verin_result_length": 534,
      "check_detail": "mathematica valid: True, verin valid: True",
      "mathematica_leaf_count": 81,
      "check": true,
      "verin": {
-      "instructions": 4785323,
-      "seconds": 0.000349,
-      "samples": 21,
-      "spread": 0.028125165218732363
+      "instructions": 4527656,
+      "seconds": 0.001001458,
+      "wall_range": [
+       0.0009083330000000001,
+       0.001480542
+      ],
+      "samples": 3,
+      "spread": 0.016869435310456447
      },
      "mathematica": {
       "instructions": 161833739.0,
@@ -2671,20 +3156,24 @@
       "spread": 0.06735384764236338,
       "cycles": 41658434.5
      },
-     "run": "verin-remeasurement-df77e9b1",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 657
     },
     {
      "n": 16,
-     "verin_result_length": 1360,
      "check_detail": "mathematica valid: True, verin valid: True",
      "mathematica_leaf_count": 161,
      "check": true,
      "verin": {
-      "instructions": 8826453,
-      "seconds": 0.000599042,
-      "samples": 21,
-      "spread": 0.046009875087988344
+      "instructions": 6570369,
+      "seconds": 0.0018672920000000002,
+      "wall_range": [
+       0.001348,
+       0.002602334
+      ],
+      "samples": 3,
+      "spread": 0.00960143943209278
      },
      "mathematica": {
       "instructions": 757644658.5,
@@ -2693,20 +3182,24 @@
       "spread": 0.010780230426451294,
       "cycles": 167436998.0
      },
-     "run": "verin-remeasurement-df77e9b1",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 1691
     },
     {
      "n": 24,
-     "verin_result_length": 2485,
      "check_detail": "mathematica valid: True, verin valid: True",
      "mathematica_leaf_count": 241,
      "check": true,
      "verin": {
-      "instructions": 23987986,
-      "seconds": 0.001641958,
-      "samples": 21,
-      "spread": 0.10314142254376837
+      "instructions": 12926658,
+      "seconds": 0.0028919170000000004,
+      "wall_range": [
+       0.00217575,
+       0.003042625
+      ],
+      "samples": 3,
+      "spread": 0.0035072483545244256
      },
      "mathematica": {
       "instructions": 3711996836.5,
@@ -2715,20 +3208,24 @@
       "spread": 0.0022457004591253777,
       "cycles": 709122244.5
      },
-     "run": "verin-remeasurement-df77e9b1",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 3148
     },
     {
      "n": 32,
-     "verin_result_length": 3976,
      "check_detail": "mathematica valid: True, verin valid: True",
      "mathematica_leaf_count": 321,
      "check": true,
      "verin": {
-      "instructions": 37287725,
-      "seconds": 0.002501625,
-      "samples": 21,
-      "spread": 0.10788990210585388
+      "instructions": 21256496,
+      "seconds": 0.006710084000000001,
+      "wall_range": [
+       0.0061317920000000005,
+       0.007848166
+      ],
+      "samples": 3,
+      "spread": 0.002348693782832316
      },
      "mathematica": {
       "instructions": 16065723550,
@@ -2737,8 +3234,9 @@
       "spread": null,
       "cycles": 3312162143
      },
-     "run": "verin-remeasurement-df77e9b1",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 5102
     }
    ]
   },
@@ -2747,15 +3245,18 @@
    "rows": [
     {
      "n": 2,
-     "verin_result_length": 314,
      "check_detail": "mathematica valid: True, verin valid: True",
      "mathematica_leaf_count": 24,
      "check": true,
      "verin": {
-      "instructions": 813662,
-      "seconds": 6.6292e-05,
-      "samples": 15,
-      "spread": 0.10856350671409012
+      "instructions": 924217,
+      "seconds": 0.000295417,
+      "wall_range": [
+       0.000287667,
+       0.000332666
+      ],
+      "samples": 3,
+      "spread": 0.032333315660716046
      },
      "mathematica": {
       "instructions": 49109125.5,
@@ -2764,20 +3265,24 @@
       "spread": 0.02413581972662087,
       "cycles": 15273804.0
      },
-     "run": "verin-remeasurement-df77e9b1",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 314
     },
     {
      "n": 4,
-     "verin_result_length": 389,
      "check_detail": "mathematica valid: True, verin valid: True",
      "mathematica_leaf_count": 56,
      "check": true,
      "verin": {
-      "instructions": 1348328,
-      "seconds": 0.00010775,
-      "samples": 15,
-      "spread": 0.08311404940044262
+      "instructions": 1516701,
+      "seconds": 0.000445292,
+      "wall_range": [
+       0.00044029100000000004,
+       0.0009034170000000001
+      ],
+      "samples": 3,
+      "spread": 0.06622135806596026
      },
      "mathematica": {
       "instructions": 129285151.5,
@@ -2786,20 +3291,24 @@
       "spread": 0.036152156266762006,
       "cycles": 39496694.5
      },
-     "run": "verin-remeasurement-df77e9b1",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 424
     },
     {
      "n": 8,
-     "verin_result_length": 585,
      "check_detail": "mathematica valid: True, verin valid: True",
      "mathematica_leaf_count": 113,
      "check": true,
      "verin": {
-      "instructions": 2404959,
-      "seconds": 0.00020025,
-      "samples": 15,
-      "spread": 0.08353614344360964
+      "instructions": 2690716,
+      "seconds": 0.000651083,
+      "wall_range": [
+       0.00064125,
+       0.0006595
+      ],
+      "samples": 3,
+      "spread": 0.0050224549896756105
      },
      "mathematica": {
       "instructions": 192351360.5,
@@ -2808,20 +3317,24 @@
       "spread": 0.02576280192205867,
       "cycles": 53072238.5
      },
-     "run": "verin-remeasurement-df77e9b1",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 620
     },
     {
      "n": 12,
-     "verin_result_length": 839,
      "check_detail": "mathematica valid: True, verin valid: True",
      "mathematica_leaf_count": 169,
      "check": true,
      "verin": {
-      "instructions": 3735271,
-      "seconds": 0.000307166,
-      "samples": 15,
-      "spread": 0.04948556610751938
+      "instructions": 4091433,
+      "seconds": 0.0009105830000000001,
+      "wall_range": [
+       0.0009049160000000001,
+       0.001064875
+      ],
+      "samples": 3,
+      "spread": 0.004364241086191561
      },
      "mathematica": {
       "instructions": 319420118.0,
@@ -2830,20 +3343,24 @@
       "spread": 0.04027688387492237,
       "cycles": 85922584.0
      },
-     "run": "verin-remeasurement-df77e9b1",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 874
     },
     {
      "n": 16,
-     "verin_result_length": 1187,
      "check_detail": "mathematica valid: True, verin valid: True",
      "mathematica_leaf_count": 255,
      "check": true,
      "verin": {
-      "instructions": 5457395,
-      "seconds": 0.000436958,
-      "samples": 15,
-      "spread": 0.03297452355931722
+      "instructions": 6015782,
+      "seconds": 0.001617333,
+      "wall_range": [
+       0.001414375,
+       0.002792583
+      ],
+      "samples": 3,
+      "spread": 0.003035183123324615
      },
      "mathematica": {
       "instructions": 796750026.5,
@@ -2852,20 +3369,24 @@
       "spread": 0.008875529042734209,
       "cycles": 204843159.5
      },
-     "run": "verin-remeasurement-df77e9b1",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 1222
     },
     {
      "n": 24,
-     "verin_result_length": 2076,
      "check_detail": "mathematica valid: True, verin valid: True",
      "mathematica_leaf_count": 383,
      "check": true,
      "verin": {
-      "instructions": 11189973,
-      "seconds": 0.001058833,
-      "samples": 15,
-      "spread": 0.020388163581806677
+      "instructions": 11998609,
+      "seconds": 0.004151500000000001,
+      "wall_range": [
+       0.003953792,
+       0.0051786670000000005
+      ],
+      "samples": 3,
+      "spread": 0.004718296929252383
      },
      "mathematica": {
       "instructions": 2194201378.0,
@@ -2874,8 +3395,9 @@
       "spread": 0.020581793655222107,
       "cycles": 517022879.5
      },
-     "run": "verin-remeasurement-df77e9b1",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 2111
     }
    ]
   },
@@ -2884,15 +3406,18 @@
    "rows": [
     {
      "n": 5,
-     "verin_result_length": 56,
      "check_detail": "mathematica valid: True, verin valid: True",
      "mathematica_leaf_count": 27,
      "check": true,
      "verin": {
-      "instructions": 155090.0,
-      "seconds": 1.51875e-05,
-      "samples": 6,
-      "spread": 0.07772906054548971
+      "instructions": 178351,
+      "seconds": 6.5875e-05,
+      "wall_range": [
+       6.4458e-05,
+       7.0375e-05
+      ],
+      "samples": 3,
+      "spread": 0.05006980616873469
      },
      "mathematica": {
       "instructions": 14460187.0,
@@ -2901,19 +3426,24 @@
       "spread": 0.05246363688104448,
       "cycles": 4477382.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 56
     },
     {
      "n": 10,
-     "verin_result_length": 135,
      "check_detail": "mathematica valid: True, verin valid: True",
      "mathematica_leaf_count": 52,
      "check": true,
      "verin": {
-      "instructions": 235357.5,
-      "seconds": 2.0229e-05,
-      "samples": 6,
-      "spread": 0.03594956608563568
+      "instructions": 261027,
+      "seconds": 8.2292e-05,
+      "wall_range": [
+       8.225000000000001e-05,
+       8.3875e-05
+      ],
+      "samples": 3,
+      "spread": 0.043960969554873636
      },
      "mathematica": {
       "instructions": 25087137.5,
@@ -2922,19 +3452,24 @@
       "spread": 15.383022315718563,
       "cycles": 7734870.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 135
     },
     {
      "n": 20,
-     "verin_result_length": 416,
      "check_detail": "mathematica valid: True, verin valid: True",
      "mathematica_leaf_count": 102,
      "check": true,
      "verin": {
-      "instructions": 406348.5,
-      "seconds": 3.4812e-05,
-      "samples": 6,
-      "spread": 0.05403489861535111
+      "instructions": 463637,
+      "seconds": 0.00012416600000000002,
+      "wall_range": [
+       0.000122667,
+       0.000176125
+      ],
+      "samples": 3,
+      "spread": 0.01675880052713653
      },
      "mathematica": {
       "instructions": 48813901.5,
@@ -2943,19 +3478,24 @@
       "spread": 28.228320246026637,
       "cycles": 15296101.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 416
     },
     {
      "n": 40,
-     "verin_result_length": 1515,
      "check_detail": "mathematica valid: True, verin valid: True",
      "mathematica_leaf_count": 202,
      "check": true,
      "verin": {
-      "instructions": 889306.0,
-      "seconds": 7.381250000000001e-05,
-      "samples": 6,
-      "spread": 0.07754473713210076
+      "instructions": 983437,
+      "seconds": 0.000210709,
+      "wall_range": [
+       0.00020825000000000002,
+       0.00021220900000000001
+      ],
+      "samples": 3,
+      "spread": 0.014260191552687157
      },
      "mathematica": {
       "instructions": 88873505.0,
@@ -2964,19 +3504,24 @@
       "spread": 47.27066723654029,
       "cycles": 26042380.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 1515
     },
     {
      "n": 80,
-     "verin_result_length": 6227,
      "check_detail": "mathematica valid: True, verin valid: True",
      "mathematica_leaf_count": 402,
      "check": true,
      "verin": {
-      "instructions": 1832002.0,
-      "seconds": 0.0001949795,
-      "samples": 6,
-      "spread": 0.05422155652668501
+      "instructions": 2064028,
+      "seconds": 0.00045445900000000005,
+      "wall_range": [
+       0.00038283400000000003,
+       0.000541041
+      ],
+      "samples": 3,
+      "spread": 0.024481257037210734
      },
      "mathematica": {
       "instructions": 175047351.0,
@@ -2985,19 +3530,24 @@
       "spread": 18.370076511469176,
       "cycles": 50927356.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 6227
     },
     {
      "n": 160,
-     "verin_result_length": 27184,
      "check_detail": "mathematica valid: True, verin valid: True",
      "mathematica_leaf_count": 802,
      "check": true,
      "verin": {
-      "instructions": 4096896.5,
-      "seconds": 0.00038406249999999996,
-      "samples": 6,
-      "spread": 0.017112221409547445
+      "instructions": 4587737,
+      "seconds": 0.0013315,
+      "wall_range": [
+       0.0008155840000000001,
+       0.0014529170000000002
+      ],
+      "samples": 3,
+      "spread": 0.0073332451271727215
      },
      "mathematica": {
       "instructions": 342817501.0,
@@ -3006,19 +3556,24 @@
       "spread": 9.459386208523817,
       "cycles": 95038309.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 27184
     },
     {
      "n": 320,
-     "verin_result_length": 120806,
      "check_detail": "mathematica valid: True, verin valid: True",
      "mathematica_leaf_count": 1602,
      "check": true,
      "verin": {
-      "instructions": 9983910.5,
-      "seconds": 0.0007182709999999999,
-      "samples": 6,
-      "spread": 0.029488545595435775
+      "instructions": 10741791,
+      "seconds": 0.0018585840000000001,
+      "wall_range": [
+       0.001755875,
+       0.004441167
+      ],
+      "samples": 3,
+      "spread": 0.016669101083795056
      },
      "mathematica": {
       "instructions": 681644676.0,
@@ -3027,7 +3582,9 @@
       "spread": 6.513933627495977,
       "cycles": 181877023.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 120806
     }
    ]
   },
@@ -3036,15 +3593,18 @@
    "rows": [
     {
      "n": 5,
-     "verin_result_length": 119,
-     "check_detail": "mathematica valid: True, verin valid: True",
+     "check_detail": "exact derivative on x > 0: Mathematica True, Verin True",
      "mathematica_leaf_count": 30,
      "check": true,
      "verin": {
-      "instructions": 251076.0,
-      "seconds": 3.62085e-05,
-      "samples": 6,
-      "spread": 0.05893832943013271
+      "instructions": 277708,
+      "seconds": 0.00010979200000000001,
+      "wall_range": [
+       0.00010375,
+       0.00011408300000000001
+      ],
+      "samples": 3,
+      "spread": 0.05526668299076728
      },
      "mathematica": {
       "instructions": 66451683.5,
@@ -3053,19 +3613,24 @@
       "spread": 0.018127832683125327,
       "cycles": 20895985.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 119
     },
     {
      "n": 10,
-     "verin_result_length": 223,
-     "check_detail": "mathematica valid: True, verin valid: True",
+     "check_detail": "exact derivative on x > 0: Mathematica True, Verin True",
      "mathematica_leaf_count": 60,
      "check": true,
      "verin": {
-      "instructions": 427602.0,
-      "seconds": 3.5645499999999996e-05,
-      "samples": 6,
-      "spread": 0.02177492153918831
+      "instructions": 489363,
+      "seconds": 0.00015529200000000002,
+      "wall_range": [
+       0.00014766600000000002,
+       0.000166417
+      ],
+      "samples": 3,
+      "spread": 0.03964950353827323
      },
      "mathematica": {
       "instructions": 142858165.5,
@@ -3074,19 +3639,24 @@
       "spread": 0.0062043145864140335,
       "cycles": 45161170.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 223
     },
     {
      "n": 20,
-     "verin_result_length": 554,
-     "check_detail": "mathematica valid: True, verin valid: True",
+     "check_detail": "exact derivative on x > 0: Mathematica True, Verin True",
      "mathematica_leaf_count": 181,
      "check": true,
      "verin": {
-      "instructions": 781956.0,
-      "seconds": 6.5354e-05,
-      "samples": 6,
-      "spread": 0.02985845750911816
+      "instructions": 851995,
+      "seconds": 0.000219666,
+      "wall_range": [
+       0.00021212500000000002,
+       0.00024375000000000002
+      ],
+      "samples": 3,
+      "spread": 0.017440243193915458
      },
      "mathematica": {
       "instructions": 320869206.5,
@@ -3095,19 +3665,24 @@
       "spread": 0.0014258395344023142,
       "cycles": 98741554.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 554
     },
     {
      "n": 40,
-     "verin_result_length": 1753,
-     "check_detail": "mathematica valid: True, verin valid: True",
+     "check_detail": "exact derivative on x > 0: Mathematica True, Verin True",
      "mathematica_leaf_count": 361,
      "check": true,
      "verin": {
-      "instructions": 1668061.0,
-      "seconds": 0.0001240625,
-      "samples": 6,
-      "spread": 0.05268332513019608
+      "instructions": 1828509,
+      "seconds": 0.00040512500000000005,
+      "wall_range": [
+       0.00038825000000000003,
+       0.000424875
+      ],
+      "samples": 3,
+      "spread": 0.012608086697959922
      },
      "mathematica": {
       "instructions": 849701729.5,
@@ -3116,19 +3691,24 @@
       "spread": 0.001229487905849908,
       "cycles": 241930893.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 1753
     },
     {
      "n": 80,
-     "verin_result_length": 6665,
      "check_detail": "exact derivative on x > 0: Mathematica True, Verin True",
      "mathematica_leaf_count": 721,
      "check": true,
      "verin": {
-      "instructions": 6727288,
-      "seconds": 0.003003958,
-      "samples": 1,
-      "spread": null
+      "instructions": 3630905,
+      "seconds": 0.000759208,
+      "wall_range": [
+       0.000697917,
+       0.0008812910000000001
+      ],
+      "samples": 3,
+      "spread": 0.01604117981605137
      },
      "mathematica": {
       "instructions": 5843474987,
@@ -3137,19 +3717,24 @@
       "spread": null,
       "cycles": 1602419902
      },
-     "run": "retry-2026-12-20T091742Z"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "retry-2026-12-20T091742Z",
+     "verin_result_length": 6665
     },
     {
      "n": 160,
-     "verin_result_length": 28022,
-     "check_detail": "exact derivative on x > 0: Mathematica True, Verin True",
+     "check_detail": "kernel timeout",
      "mathematica_leaf_count": 1441,
-     "check": true,
+     "check": false,
      "verin": {
-      "instructions": 7462256,
-      "seconds": 0.000642084,
-      "samples": 1,
-      "spread": null
+      "instructions": 7277108,
+      "seconds": 0.001525125,
+      "wall_range": [
+       0.0013458340000000002,
+       0.001964042
+      ],
+      "samples": 3,
+      "spread": 0.007817940863320978
      },
      "mathematica": {
       "instructions": 49791966699,
@@ -3158,19 +3743,24 @@
       "spread": null,
       "cycles": 12609940967
      },
-     "run": "retry-2026-12-20T091742Z"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "retry-2026-12-20T091742Z",
+     "verin_result_length": 28022
     },
     {
      "n": 320,
-     "verin_result_length": 122444,
-     "check_detail": "exact derivative on x > 0: Mathematica True, Verin True",
+     "check_detail": "kernel timeout",
      "mathematica_leaf_count": 2881,
-     "check": true,
+     "check": false,
      "verin": {
-      "instructions": 14595203,
-      "seconds": 0.001175583,
-      "samples": 1,
-      "spread": null
+      "instructions": 14661264,
+      "seconds": 0.005882333,
+      "wall_range": [
+       0.005747875,
+       0.005979875
+      ],
+      "samples": 3,
+      "spread": 0.007673144689298276
      },
      "mathematica": {
       "instructions": 1011493057443,
@@ -3179,7 +3769,9 @@
       "spread": null,
       "cycles": 229994924955
      },
-     "run": "retry-2026-12-20T091742Z"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "retry-2026-12-20T091742Z",
+     "verin_result_length": 122444
     }
    ]
   },
@@ -3188,15 +3780,18 @@
    "rows": [
     {
      "n": 1,
-     "verin_result_length": 321,
-     "check_detail": "{2, 2}",
+     "check_detail": "identical exact solution sets",
      "mathematica_leaf_count": 71,
      "check": true,
      "verin": {
-      "instructions": 788223.5,
-      "seconds": 7.722950000000001e-05,
-      "samples": 6,
-      "spread": 0.0975421311341263
+      "instructions": 770800,
+      "seconds": 0.000266709,
+      "wall_range": [
+       0.00026212500000000004,
+       0.000271791
+      ],
+      "samples": 3,
+      "spread": 0.020568240788790867
      },
      "mathematica": {
       "instructions": 11628179.5,
@@ -3205,19 +3800,24 @@
       "spread": 0.014963563298966961,
       "cycles": 3667592.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 301
     },
     {
      "n": 2,
-     "verin_result_length": 961,
-     "check_detail": "{4, 4}",
+     "check_detail": "identical exact solution sets",
      "mathematica_leaf_count": 277,
      "check": true,
      "verin": {
-      "instructions": 1520693.0,
-      "seconds": 0.00011264550000000001,
-      "samples": 6,
-      "spread": 0.06096299516075895
+      "instructions": 1520042,
+      "seconds": 0.000432209,
+      "wall_range": [
+       0.000427209,
+       0.00047570900000000005
+      ],
+      "samples": 3,
+      "spread": 0.036320706927834887
      },
      "mathematica": {
       "instructions": 23316314.5,
@@ -3226,19 +3826,24 @@
       "spread": 0.00948516113041793,
       "cycles": 7467300.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 941
     },
     {
      "n": 3,
-     "verin_result_length": 2545,
-     "check_detail": "{8, 8}",
+     "check_detail": "identical exact solution sets",
      "mathematica_leaf_count": 825,
      "check": true,
      "verin": {
-      "instructions": 2201858.5,
-      "seconds": 0.000153271,
-      "samples": 6,
-      "spread": 0.0349799953085087
+      "instructions": 2178504,
+      "seconds": 0.000594666,
+      "wall_range": [
+       0.000578334,
+       0.000620208
+      ],
+      "samples": 3,
+      "spread": 0.005118191199098097
      },
      "mathematica": {
       "instructions": 35115963.0,
@@ -3247,19 +3852,24 @@
       "spread": 0.004157795701060512,
       "cycles": 11237037.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 2525
     },
     {
      "n": 4,
-     "verin_result_length": 6389,
-     "check_detail": "{16, 16}",
+     "check_detail": "identical exact solution sets",
      "mathematica_leaf_count": 2193,
      "check": true,
      "verin": {
-      "instructions": 2952319.0,
-      "seconds": 0.0002465205,
-      "samples": 6,
-      "spread": 0.040077986152580396
+      "instructions": 2821048,
+      "seconds": 0.000673875,
+      "wall_range": [
+       0.000660833,
+       0.000722125
+      ],
+      "samples": 3,
+      "spread": 0.009376657185556574
      },
      "mathematica": {
       "instructions": 47612077.5,
@@ -3268,19 +3878,24 @@
       "spread": 0.005741883453835846,
       "cycles": 14312997.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 6369
     },
     {
      "n": 5,
-     "verin_result_length": 15497,
-     "check_detail": "{32, 32}",
+     "check_detail": "identical exact solution sets",
      "mathematica_leaf_count": 5473,
      "check": true,
      "verin": {
-      "instructions": 3709418.0,
-      "seconds": 0.00025366699999999996,
-      "samples": 6,
-      "spread": 0.01589305923462926
+      "instructions": 3527150,
+      "seconds": 0.0007978340000000001,
+      "wall_range": [
+       0.0007830830000000001,
+       0.0008325
+      ],
+      "samples": 3,
+      "spread": 0.01037012885757623
      },
      "mathematica": {
       "instructions": 61736334.5,
@@ -3289,19 +3904,24 @@
       "spread": 0.011568195711392617,
       "cycles": 19562960.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 15477
     },
     {
      "n": 6,
-     "verin_result_length": 36621,
-     "check_detail": "{64, 64}",
+     "check_detail": "identical exact solution sets",
      "mathematica_leaf_count": 13121,
      "check": true,
      "verin": {
-      "instructions": 4591219.0,
-      "seconds": 0.0002992505,
-      "samples": 6,
-      "spread": 0.009628597546751745
+      "instructions": 4321469,
+      "seconds": 0.0009529590000000001,
+      "wall_range": [
+       0.0009393330000000001,
+       0.000955083
+      ],
+      "samples": 3,
+      "spread": 0.002912666965793345
      },
      "mathematica": {
       "instructions": 79336477.0,
@@ -3310,7 +3930,9 @@
       "spread": 0.00461114500962779,
       "cycles": 22432092.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 36601
     }
    ]
   },
@@ -3319,15 +3941,18 @@
    "rows": [
     {
      "n": 2,
-     "verin_result_length": 494,
-     "check_detail": "{4, 4}",
+     "check_detail": "identical exact solution sets",
      "mathematica_leaf_count": 113,
      "check": true,
      "verin": {
-      "instructions": 2434004.5,
-      "seconds": 0.000186146,
-      "samples": 6,
-      "spread": 0.043937470123822694
+      "instructions": 2376101,
+      "seconds": 0.000676375,
+      "wall_range": [
+       0.0006597080000000001,
+       0.0006792090000000001
+      ],
+      "samples": 3,
+      "spread": 0.008451240077757638
      },
      "mathematica": {
       "instructions": 22979027.5,
@@ -3336,19 +3961,24 @@
       "spread": 0.008347089536317409,
       "cycles": 6904154.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 474
     },
     {
      "n": 3,
-     "verin_error": "timeout after 1800 s",
-     "check_detail": "Verin did not answer",
+     "check_detail": "identical exact solution sets",
      "mathematica_leaf_count": 2101,
-     "check": "Missing[verin failed]",
+     "check": true,
      "verin": {
-      "instructions": null,
-      "seconds": null,
-      "samples": 0,
-      "spread": null
+      "instructions": 11959159,
+      "seconds": 0.004241917,
+      "wall_range": [
+       0.0036764590000000004,
+       0.00678075
+      ],
+      "samples": 3,
+      "spread": 0.017235158425437776
      },
      "mathematica": {
       "instructions": 895707862,
@@ -3357,7 +3987,9 @@
       "spread": null,
       "cycles": 279327832
      },
-     "run": "retry-2026-12-20T091742Z"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "retry-2026-12-20T091742Z",
+     "verin_result_length": 20034
     }
    ]
   },
@@ -3366,15 +3998,18 @@
    "rows": [
     {
      "n": 10,
-     "verin_result_length": 103,
      "check_detail": "same terms",
      "mathematica_leaf_count": 34,
      "check": true,
      "verin": {
-      "instructions": 166616,
-      "seconds": 1.3709e-05,
-      "samples": 15,
-      "spread": null
+      "instructions": 186564,
+      "seconds": 6.1791e-05,
+      "wall_range": [
+       5.7792000000000005e-05,
+       6.8292e-05
+      ],
+      "samples": 3,
+      "spread": 0.04418858943847687
      },
      "mathematica": {
       "instructions": 2030744.0,
@@ -3383,20 +4018,24 @@
       "spread": 0.08033114956882798,
       "cycles": 850360.5
      },
-     "run": "verin-remeasurement-c1845ec4",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 103
     },
     {
      "n": 20,
-     "verin_result_length": 360,
      "check_detail": "same terms",
      "mathematica_leaf_count": 64,
      "check": true,
      "verin": {
-      "instructions": 584718,
-      "seconds": 4.6292e-05,
-      "samples": 15,
-      "spread": null
+      "instructions": 601334,
+      "seconds": 0.00014287500000000002,
+      "wall_range": [
+       0.00013625,
+       0.00015925000000000002
+      ],
+      "samples": 3,
+      "spread": 0.021891328280123856
      },
      "mathematica": {
       "instructions": 4578014.0,
@@ -3405,20 +4044,24 @@
       "spread": 0.015324985899999432,
       "cycles": 1543826.0
      },
-     "run": "verin-remeasurement-c1845ec4",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 360
     },
     {
      "n": 40,
-     "verin_result_length": 1481,
      "check_detail": "same terms",
      "mathematica_leaf_count": 124,
      "check": true,
      "verin": {
-      "instructions": 985163,
-      "seconds": 6.7375e-05,
-      "samples": 15,
-      "spread": null
+      "instructions": 1156816,
+      "seconds": 0.000228208,
+      "wall_range": [
+       0.00022491600000000003,
+       0.000233834
+      ],
+      "samples": 3,
+      "spread": 0.006555925920803308
      },
      "mathematica": {
       "instructions": 14587118.5,
@@ -3427,20 +4070,24 @@
       "spread": 0.06649791732342478,
       "cycles": 4303819.5
      },
-     "run": "verin-remeasurement-c1845ec4",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 1481
     },
     {
      "n": 80,
-     "verin_result_length": 6764,
      "check_detail": "same terms",
      "mathematica_leaf_count": 244,
      "check": true,
      "verin": {
-      "instructions": 4568519,
-      "seconds": 0.000337792,
-      "samples": 15,
-      "spread": null
+      "instructions": 4908499,
+      "seconds": 0.000746917,
+      "wall_range": [
+       0.000746666,
+       0.0007503750000000001
+      ],
+      "samples": 3,
+      "spread": 0.007232964700614179
      },
      "mathematica": {
       "instructions": 50972396.0,
@@ -3449,20 +4096,24 @@
       "spread": 0.03489987011793599,
       "cycles": 13731674.0
      },
-     "run": "verin-remeasurement-c1845ec4",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 6764
     },
     {
      "n": 160,
-     "verin_result_length": 32336,
      "check_detail": "same terms",
      "mathematica_leaf_count": 484,
      "check": true,
      "verin": {
-      "instructions": 26073870,
-      "seconds": 0.00186825,
+      "instructions": 26029534,
+      "seconds": 0.006910958,
+      "wall_range": [
+       0.004427417,
+       0.007064833
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.0032236458785624054
      },
      "mathematica": {
       "instructions": 239243975.5,
@@ -3471,20 +4122,24 @@
       "spread": 1.72495237607352,
       "cycles": 75280017.0
      },
-     "run": "verin-remeasurement-c1845ec4",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 32336
     },
     {
      "n": 320,
-     "verin_result_length": 153571,
      "check_detail": "same terms",
      "mathematica_leaf_count": 964,
      "check": true,
      "verin": {
-      "instructions": 132494152,
-      "seconds": 0.009993083,
+      "instructions": 133197287,
+      "seconds": 0.021300458,
+      "wall_range": [
+       0.020118209,
+       0.022278250000000003
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.007334443681274079
      },
      "mathematica": {
       "instructions": 1472960580.5,
@@ -3493,20 +4148,24 @@
       "spread": 0.007035899084605544,
       "cycles": 637031246.0
      },
-     "run": "verin-remeasurement-c1845ec4",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 153571
     },
     {
      "n": 640,
-     "verin_result_length": 718647,
-     "check_detail": "same terms",
+     "check_detail": "kernel timeout",
      "mathematica_leaf_count": 1924,
-     "check": true,
+     "check": false,
      "verin": {
-      "instructions": 773076422,
-      "seconds": 0.0595215,
+      "instructions": 767810634,
+      "seconds": 0.254598458,
+      "wall_range": [
+       0.242724917,
+       0.282278125
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.0020791454680477895
      },
      "mathematica": {
       "instructions": 12083690762.5,
@@ -3515,8 +4174,9 @@
       "spread": 0.004134815428664856,
       "cycles": 5410544118.0
      },
-     "run": "verin-remeasurement-c1845ec4",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 718647
     }
    ]
   },
@@ -3525,15 +4185,18 @@
    "rows": [
     {
      "n": 10,
-     "verin_result_length": 51,
      "check_detail": "same terms",
      "mathematica_leaf_count": 24,
      "check": true,
      "verin": {
-      "instructions": 149616,
-      "seconds": 1.3875e-05,
-      "samples": 15,
-      "spread": null
+      "instructions": 167029,
+      "seconds": 5.9792000000000006e-05,
+      "wall_range": [
+       5.7666000000000007e-05,
+       6.0083e-05
+      ],
+      "samples": 3,
+      "spread": 0.04645301115375174
      },
      "mathematica": {
       "instructions": 4184475.5,
@@ -3542,20 +4205,24 @@
       "spread": 0.14398507053034484,
       "cycles": 1557299.0
      },
-     "run": "verin-remeasurement-c1845ec4",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 51
     },
     {
      "n": 20,
-     "verin_result_length": 178,
      "check_detail": "same terms",
      "mathematica_leaf_count": 44,
      "check": true,
      "verin": {
-      "instructions": 546763,
-      "seconds": 5.125e-05,
-      "samples": 15,
-      "spread": null
+      "instructions": 561886,
+      "seconds": 0.000146667,
+      "wall_range": [
+       0.000140958,
+       0.000147334
+      ],
+      "samples": 3,
+      "spread": 0.018423666010543065
      },
      "mathematica": {
       "instructions": 7952519.0,
@@ -3564,20 +4231,24 @@
       "spread": 0.13168909121751235,
       "cycles": 2573711.5
      },
-     "run": "verin-remeasurement-c1845ec4",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 178
     },
     {
      "n": 40,
-     "verin_result_length": 717,
      "check_detail": "same terms",
      "mathematica_leaf_count": 84,
      "check": true,
      "verin": {
-      "instructions": 886547,
-      "seconds": 6.05e-05,
-      "samples": 15,
-      "spread": null
+      "instructions": 1076004,
+      "seconds": 0.00020808300000000002,
+      "wall_range": [
+       0.00020275000000000002,
+       0.00020854100000000002
+      ],
+      "samples": 3,
+      "spread": 0.023682068096401127
      },
      "mathematica": {
       "instructions": 21970052.0,
@@ -3586,20 +4257,24 @@
       "spread": 0.017368734493664377,
       "cycles": 6288137.5
      },
-     "run": "verin-remeasurement-c1845ec4",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 717
     },
     {
      "n": 80,
-     "verin_result_length": 3299,
      "check_detail": "same terms",
      "mathematica_leaf_count": 164,
      "check": true,
      "verin": {
-      "instructions": 3688851,
-      "seconds": 0.000246416,
-      "samples": 15,
-      "spread": null
+      "instructions": 3993295,
+      "seconds": 0.000600541,
+      "wall_range": [
+       0.000596167,
+       0.0006320830000000001
+      ],
+      "samples": 3,
+      "spread": 0.012342939852928472
      },
      "mathematica": {
       "instructions": 66712882.0,
@@ -3608,20 +4283,24 @@
       "spread": 0.06659183154461833,
       "cycles": 18612466.0
      },
-     "run": "verin-remeasurement-c1845ec4",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 3299
     },
     {
      "n": 160,
-     "verin_result_length": 15921,
      "check_detail": "same terms",
      "mathematica_leaf_count": 324,
      "check": true,
      "verin": {
-      "instructions": 19931650,
-      "seconds": 0.001418167,
+      "instructions": 19876686,
+      "seconds": 0.0053505,
+      "wall_range": [
+       0.00467475,
+       0.007004584
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.007913441908776946
      },
      "mathematica": {
       "instructions": 278640397.0,
@@ -3630,20 +4309,24 @@
       "spread": 0.0018605593646207732,
       "cycles": 86960732.5
      },
-     "run": "verin-remeasurement-c1845ec4",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 15921
     },
     {
      "n": 320,
-     "verin_result_length": 76705,
      "check_detail": "same terms",
      "mathematica_leaf_count": 644,
      "check": true,
      "verin": {
-      "instructions": 96004389,
-      "seconds": 0.006944417,
+      "instructions": 96011460,
+      "seconds": 0.031527291,
+      "wall_range": [
+       0.026136125000000003,
+       0.0374895
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.002900247532950754
      },
      "mathematica": {
       "instructions": 1646734888.0,
@@ -3652,20 +4335,24 @@
       "spread": 0.00785995432192483,
       "cycles": 632959003.5
      },
-     "run": "verin-remeasurement-c1845ec4",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 76705
     },
     {
      "n": 640,
-     "verin_result_length": 363585,
-     "check_detail": "same terms",
+     "check_detail": "kernel startup: kernel timeout",
      "mathematica_leaf_count": 1284,
-     "check": true,
+     "check": false,
      "verin": {
-      "instructions": 536246093,
-      "seconds": 0.044984417,
+      "instructions": 536293491,
+      "seconds": 0.15696875000000002,
+      "wall_range": [
+       0.13148858300000002,
+       0.16511225000000002
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.0005058014026875445
      },
      "mathematica": {
       "instructions": 13695551367.5,
@@ -3674,8 +4361,9 @@
       "spread": 0.001161151864081751,
       "cycles": 5886761589.0
      },
-     "run": "verin-remeasurement-c1845ec4",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 363585
     }
    ]
   },
@@ -3684,15 +4372,18 @@
    "rows": [
     {
      "n": 10,
-     "verin_result_length": 130,
      "check_detail": "same terms",
      "mathematica_leaf_count": 35,
      "check": true,
      "verin": {
-      "instructions": 290328,
-      "seconds": 4.9875e-05,
-      "samples": 15,
-      "spread": null
+      "instructions": 308535,
+      "seconds": 9.075000000000001e-05,
+      "wall_range": [
+       8.9208e-05,
+       9.170800000000001e-05
+      ],
+      "samples": 3,
+      "spread": 0.022597112159074336
      },
      "mathematica": {
       "instructions": 2796915.0,
@@ -3701,20 +4392,24 @@
       "spread": 0.051231088538622016,
       "cycles": 1055538.0
      },
-     "run": "verin-remeasurement-c1845ec4",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 130
     },
     {
      "n": 20,
-     "verin_result_length": 376,
      "check_detail": "same terms",
      "mathematica_leaf_count": 65,
      "check": true,
      "verin": {
-      "instructions": 726359,
-      "seconds": 6.8375e-05,
-      "samples": 15,
-      "spread": null
+      "instructions": 773975,
+      "seconds": 0.000190208,
+      "wall_range": [
+       0.000181625,
+       0.000190917
+      ],
+      "samples": 3,
+      "spread": 0.01538550986788979
      },
      "mathematica": {
       "instructions": 4202134.5,
@@ -3723,20 +4418,24 @@
       "spread": 0.10095845337649235,
       "cycles": 1692919.5
      },
-     "run": "verin-remeasurement-c1845ec4",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 376
     },
     {
      "n": 40,
-     "verin_result_length": 1188,
      "check_detail": "same terms",
      "mathematica_leaf_count": 125,
      "check": true,
      "verin": {
-      "instructions": 2725112,
-      "seconds": 0.000291,
-      "samples": 15,
-      "spread": null
+      "instructions": 2861518,
+      "seconds": 0.000630167,
+      "wall_range": [
+       0.0006099170000000001,
+       0.000632208
+      ],
+      "samples": 3,
+      "spread": 0.005547754723192375
      },
      "mathematica": {
       "instructions": 7769167.5,
@@ -3745,20 +4444,24 @@
       "spread": 0.18520967658375237,
       "cycles": 2906696.0
      },
-     "run": "verin-remeasurement-c1845ec4",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 1188
     },
     {
      "n": 80,
-     "verin_result_length": 4013,
      "check_detail": "same terms",
      "mathematica_leaf_count": 245,
      "check": true,
      "verin": {
-      "instructions": 3083685,
-      "seconds": 0.000277083,
-      "samples": 15,
-      "spread": null
+      "instructions": 2139475,
+      "seconds": 0.00041529200000000005,
+      "wall_range": [
+       0.00041358300000000003,
+       0.000426542
+      ],
+      "samples": 3,
+      "spread": 0.01978803211068136
      },
      "mathematica": {
       "instructions": 21551579.0,
@@ -3767,20 +4470,24 @@
       "spread": 0.031232653533181953,
       "cycles": 6753308.0
      },
-     "run": "verin-remeasurement-c1845ec4",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 4013
     },
     {
      "n": 160,
-     "verin_result_length": 14905,
      "check_detail": "same terms",
      "mathematica_leaf_count": 485,
      "check": true,
      "verin": {
-      "instructions": 15526364,
-      "seconds": 0.001384,
+      "instructions": 7679733,
+      "seconds": 0.001177083,
+      "wall_range": [
+       0.001165666,
+       0.001302042
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.010990225832069943
      },
      "mathematica": {
       "instructions": 70400489.5,
@@ -3789,20 +4496,24 @@
       "spread": 0.014436405303687555,
       "cycles": 19435077.0
      },
-     "run": "verin-remeasurement-c1845ec4",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 14905
     },
     {
      "n": 320,
-     "verin_result_length": 57172,
      "check_detail": "same terms",
      "mathematica_leaf_count": 965,
      "check": true,
      "verin": {
-      "instructions": 77937328,
-      "seconds": 0.00643425,
+      "instructions": 26365662,
+      "seconds": 0.006669459000000001,
+      "wall_range": [
+       0.003791041,
+       0.008525125
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.0024671483689656646
      },
      "mathematica": {
       "instructions": 264651204.0,
@@ -3811,20 +4522,24 @@
       "spread": 0.007151480784497017,
       "cycles": 67550350.0
      },
-     "run": "verin-remeasurement-c1845ec4",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 57172
     },
     {
      "n": 640,
-     "verin_result_length": 224059,
      "check_detail": "same terms",
      "mathematica_leaf_count": 1925,
      "check": true,
      "verin": {
-      "instructions": 524022014,
-      "seconds": 0.043394125,
+      "instructions": 96471277,
+      "seconds": 0.031243333,
+      "wall_range": [
+       0.029117292000000003,
+       0.031554375
+      ],
       "samples": 3,
-      "spread": null
+      "spread": 0.010396120287699727
      },
      "mathematica": {
       "instructions": 1064817415.0,
@@ -3833,8 +4548,9 @@
       "spread": 0.005468067969192634,
       "cycles": 267785398.5
      },
-     "run": "verin-remeasurement-c1845ec4",
-     "mathematica_run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 224059
     }
    ]
   },
@@ -3843,15 +4559,18 @@
    "rows": [
     {
      "n": 0,
-     "verin_result_length": 11,
      "check_detail": "{-1, -1}",
      "mathematica_leaf_count": 1,
      "check": true,
      "verin": {
-      "instructions": 609361.0,
-      "seconds": 0.00010706250000000001,
-      "samples": 6,
-      "spread": 0.3288789403982204
+      "instructions": 639688,
+      "seconds": 0.00020354200000000002,
+      "wall_range": [
+       0.00019216600000000002,
+       0.00020383300000000003
+      ],
+      "samples": 3,
+      "spread": 0.017041120046022436
      },
      "mathematica": {
       "instructions": 147984753.0,
@@ -3860,19 +4579,24 @@
       "spread": 0.009300032416177361,
       "cycles": 45505850.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 11
     },
     {
      "n": 1,
-     "verin_result_length": 10,
      "check_detail": "{1, 1}",
      "mathematica_leaf_count": 1,
      "check": true,
      "verin": {
-      "instructions": 1469310.0,
-      "seconds": 0.0001635835,
-      "samples": 6,
-      "spread": 0.06294723373556295
+      "instructions": 1632727,
+      "seconds": 0.000637541,
+      "wall_range": [
+       0.000561375,
+       0.000813542
+      ],
+      "samples": 3,
+      "spread": 0.026107855140510325
      },
      "mathematica": {
       "instructions": 436676218.5,
@@ -3881,19 +4605,24 @@
       "spread": 0.02102605915096336,
       "cycles": 138117990.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 10
     },
     {
      "n": 2,
-     "verin_result_length": 8,
      "check_detail": "{Infinity, Infinity}",
      "mathematica_leaf_count": 2,
      "check": true,
      "verin": {
-      "instructions": 2559480.5,
-      "seconds": 0.0003025625,
-      "samples": 6,
-      "spread": 0.020929247165586924
+      "instructions": 2949008,
+      "seconds": 0.001318542,
+      "wall_range": [
+       0.000756417,
+       0.005416209
+      ],
+      "samples": 3,
+      "spread": 0.04275742893881604
      },
      "mathematica": {
       "instructions": 626439112.0,
@@ -3902,19 +4631,24 @@
       "spread": 0.006987845931305771,
       "cycles": 178867358.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 8
     },
     {
      "n": 3,
-     "verin_result_length": 8,
      "check_detail": "{Infinity, Infinity}",
      "mathematica_leaf_count": 2,
      "check": true,
      "verin": {
-      "instructions": 3488531.5,
-      "seconds": 0.000416729,
-      "samples": 6,
-      "spread": 0.025198281855846796
+      "instructions": 3506769,
+      "seconds": 0.0031251250000000003,
+      "wall_range": [
+       0.00100625,
+       0.025062958000000003
+      ],
+      "samples": 3,
+      "spread": 0.055858255847476695
      },
      "mathematica": {
       "instructions": 262044327.5,
@@ -3923,19 +4657,24 @@
       "spread": 0.011299592050890702,
       "cycles": 104024455.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 8
     },
     {
      "n": 4,
-     "verin_result_length": 10,
      "check_detail": "{1, 1}",
      "mathematica_leaf_count": 1,
      "check": true,
      "verin": {
-      "instructions": 1755950.5,
-      "seconds": 0.000181979,
-      "samples": 6,
-      "spread": 0.03433752830731846
+      "instructions": 1792978,
+      "seconds": 0.000447,
+      "wall_range": [
+       0.00044262500000000004,
+       0.0005325
+      ],
+      "samples": 3,
+      "spread": 0.027767211867630277
      },
      "mathematica": {
       "instructions": 348635497.0,
@@ -3944,19 +4683,24 @@
       "spread": 0.005049362486459604,
       "cycles": 97123903.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 10
     },
     {
      "n": 5,
-     "verin_result_length": 10,
      "check_detail": "{1, 1}",
      "mathematica_leaf_count": 1,
      "check": true,
      "verin": {
-      "instructions": 1248657.0,
-      "seconds": 0.0001439375,
-      "samples": 6,
-      "spread": 0.062302938276884684
+      "instructions": 1335147,
+      "seconds": 0.00042104100000000004,
+      "wall_range": [
+       0.000418792,
+       0.000864375
+      ],
+      "samples": 3,
+      "spread": 0.010575614520348695
      },
      "mathematica": {
       "instructions": 222631704.0,
@@ -3965,19 +4709,24 @@
       "spread": 0.019984947876067104,
       "cycles": 72663222.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 10
     },
     {
      "n": 6,
-     "verin_result_length": 10,
      "check_detail": "{0, 0}",
      "mathematica_leaf_count": 1,
      "check": true,
      "verin": {
-      "instructions": 2577992.0,
-      "seconds": 0.000294521,
-      "samples": 6,
-      "spread": 0.03757381714140308
+      "instructions": 2813316,
+      "seconds": 0.000604667,
+      "wall_range": [
+       0.0005937080000000001,
+       0.000614375
+      ],
+      "samples": 3,
+      "spread": 0.004990907526918413
      },
      "mathematica": {
       "instructions": 615877896.0,
@@ -3986,19 +4735,24 @@
       "spread": 0.0422050120142646,
       "cycles": 179826336.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 10
     },
     {
      "n": 7,
-     "verin_result_length": 14,
      "check_detail": "{1/3, 1/3}",
      "mathematica_leaf_count": 3,
      "check": true,
      "verin": {
-      "instructions": 1675076.5,
-      "seconds": 0.000328,
-      "samples": 6,
-      "spread": 0.03878628826802836
+      "instructions": 1878428,
+      "seconds": 0.00047820800000000004,
+      "wall_range": [
+       0.00045979200000000005,
+       0.000482166
+      ],
+      "samples": 3,
+      "spread": 0.01109810969597983
      },
      "mathematica": {
       "instructions": 1174385755.0,
@@ -4007,19 +4761,24 @@
       "spread": 0.008862382701499985,
       "cycles": 317505192.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 14
     },
     {
      "n": 8,
-     "verin_result_length": 7,
      "check_detail": "{-E^2, -E^2}",
      "mathematica_leaf_count": 5,
      "check": true,
      "verin": {
-      "instructions": 2242067.0,
-      "seconds": 0.0002318955,
-      "samples": 6,
-      "spread": 0.020100648196507954
+      "instructions": 2541072,
+      "seconds": 0.000726084,
+      "wall_range": [
+       0.000673291,
+       0.0008025420000000001
+      ],
+      "samples": 3,
+      "spread": 0.03441460926726988
      },
      "mathematica": {
       "instructions": 567290536.0,
@@ -4028,19 +4787,24 @@
       "spread": 0.0018301274816260992,
       "cycles": 150613869.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 7
     },
     {
      "n": 9,
-     "verin_result_length": 8,
      "check_detail": "{Infinity, Infinity}",
      "mathematica_leaf_count": 2,
      "check": true,
      "verin": {
-      "instructions": 428650.0,
-      "seconds": 5.5228999999999996e-05,
-      "samples": 6,
-      "spread": 0.22308876705937244
+      "instructions": 517162,
+      "seconds": 0.000188125,
+      "wall_range": [
+       0.00018079100000000002,
+       0.00019150000000000002
+      ],
+      "samples": 3,
+      "spread": 0.021012758091275074
      },
      "mathematica": {
       "instructions": 49702936.5,
@@ -4049,19 +4813,24 @@
       "spread": 0.0037142272267957446,
       "cycles": 16715565.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 8
     },
     {
      "n": 10,
-     "verin_result_length": 8,
      "check_detail": "{Infinity, Infinity}",
      "mathematica_leaf_count": 2,
      "check": true,
      "verin": {
-      "instructions": 6311346.5,
-      "seconds": 0.0009877290000000001,
-      "samples": 6,
-      "spread": 0.014414832080602768
+      "instructions": 6703378,
+      "seconds": 0.0018702500000000002,
+      "wall_range": [
+       0.0013617500000000001,
+       0.00247925
+      ],
+      "samples": 3,
+      "spread": 0.009360206152778494
      },
      "mathematica": {
       "instructions": 4396949971.0,
@@ -4070,19 +4839,24 @@
       "spread": 0.0029166761242642304,
       "cycles": 1138980504.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 8
     },
     {
      "n": 11,
-     "verin_result_length": 10,
      "check_detail": "{1, 1}",
      "mathematica_leaf_count": 1,
      "check": true,
      "verin": {
-      "instructions": 1842941.0,
-      "seconds": 0.00017635399999999999,
-      "samples": 6,
-      "spread": 0.0629374461797746
+      "instructions": 2067456,
+      "seconds": 0.000504709,
+      "wall_range": [
+       0.000497625,
+       0.000670875
+      ],
+      "samples": 3,
+      "spread": 0.002680589091134225
      },
      "mathematica": {
       "instructions": 831654322.0,
@@ -4091,19 +4865,24 @@
       "spread": 0.0015511985759871997,
       "cycles": 214813658.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 10
     },
     {
      "n": 12,
-     "verin_result_length": 10,
      "check_detail": "{1, 1}",
      "mathematica_leaf_count": 1,
      "check": true,
      "verin": {
-      "instructions": 1379113.5,
-      "seconds": 0.00012512500000000002,
-      "samples": 6,
-      "spread": 0.08656937953257654
+      "instructions": 1571033,
+      "seconds": 0.00038254200000000004,
+      "wall_range": [
+       0.000371458,
+       0.0008395000000000001
+      ],
+      "samples": 3,
+      "spread": 0.06060025473685149
      },
      "mathematica": {
       "instructions": 142933166.0,
@@ -4112,19 +4891,24 @@
       "spread": 0.0030953487730062596,
       "cycles": 39687962.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 10
     },
     {
      "n": 13,
-     "verin_result_length": 10,
      "check_detail": "{1, 1}",
      "mathematica_leaf_count": 1,
      "check": true,
      "verin": {
-      "instructions": 727358.0,
-      "seconds": 7.10415e-05,
-      "samples": 6,
-      "spread": 0.16661121483506058
+      "instructions": 881747,
+      "seconds": 0.000248166,
+      "wall_range": [
+       0.000244667,
+       0.00029833400000000003
+      ],
+      "samples": 3,
+      "spread": 0.012163352979936422
      },
      "mathematica": {
       "instructions": 231923776.5,
@@ -4133,19 +4917,24 @@
       "spread": 0.0008829409519381468,
       "cycles": 62471167.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 10
     },
     {
      "n": 14,
-     "verin_result_length": 1,
      "check_detail": "{E, E}",
      "mathematica_leaf_count": 1,
      "check": true,
      "verin": {
-      "instructions": 2035688.0,
-      "seconds": 0.0001927715,
-      "samples": 6,
-      "spread": 0.024769512813358433
+      "instructions": 2295136,
+      "seconds": 0.0005364160000000001,
+      "wall_range": [
+       0.000530417,
+       0.0007105000000000001
+      ],
+      "samples": 3,
+      "spread": 0.022240512109086345
      },
      "mathematica": {
       "instructions": 2928772110.0,
@@ -4154,19 +4943,24 @@
       "spread": 0.000898352927841832,
       "cycles": 694884167.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 1
     },
     {
      "n": 15,
-     "verin_result_length": 8,
      "check_detail": "{Infinity, Infinity}",
      "mathematica_leaf_count": 2,
      "check": true,
      "verin": {
-      "instructions": 1146491.5,
-      "seconds": 0.00011056250000000001,
-      "samples": 6,
-      "spread": 0.05635977240127816
+      "instructions": 1191942,
+      "seconds": 0.000328416,
+      "wall_range": [
+       0.000313334,
+       0.0005340830000000001
+      ],
+      "samples": 3,
+      "spread": 0.020369279713274638
      },
      "mathematica": {
       "instructions": 166193311.0,
@@ -4175,7 +4969,9 @@
       "spread": 0.0042183226014433275,
       "cycles": 46098409.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 8
     }
    ]
   },
@@ -4184,15 +4980,18 @@
    "rows": [
     {
      "n": 1000,
-     "verin_result_length": 31,
-     "check_detail": "{1000000 + 1000*x + 1000*y + x*y, 1000000 + 1000*x + 1000*y + x*y}",
+     "check_detail": "kernel startup: kernel suspended",
      "mathematica_leaf_count": 11,
-     "check": true,
+     "check": false,
      "verin": {
-      "instructions": 59569778.0,
-      "seconds": 0.005327167,
-      "samples": 6,
-      "spread": 0.03848161059119609
+      "instructions": 33395576,
+      "seconds": 0.008390583,
+      "wall_range": [
+       0.008252,
+       0.034666625
+      ],
+      "samples": 3,
+      "spread": 0.010026058541406802
      },
      "mathematica": {
       "instructions": 56688917.0,
@@ -4201,19 +5000,24 @@
       "spread": 0.06264522569729106,
       "cycles": 11602193.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 31
     },
     {
      "n": 10000,
-     "verin_result_length": 35,
      "check_detail": "{100000000 + 10000*x + 10000*y + x*y, 100000000 + 10000*x + 10000*y + x*y}",
      "mathematica_leaf_count": 11,
      "check": true,
      "verin": {
-      "instructions": 536467704.5,
-      "seconds": 0.0501774585,
-      "samples": 6,
-      "spread": 0.020563537949188887
+      "instructions": 320925389,
+      "seconds": 0.142869834,
+      "wall_range": [
+       0.11514837500000001,
+       0.160004
+      ],
+      "samples": 3,
+      "spread": 0.004386754829173082
      },
      "mathematica": {
       "instructions": 569193326.5,
@@ -4222,19 +5026,24 @@
       "spread": 0.06128209937823296,
       "cycles": 116510315.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 35
     },
     {
      "n": 100000,
-     "verin_result_length": 39,
      "check_detail": "{10000000000 + 100000*x + 100000*y + x*y, 10000000000 + 100000*x + 100000*y + x*y}",
      "mathematica_leaf_count": 11,
      "check": true,
      "verin": {
-      "instructions": 5363495823.5,
-      "seconds": 0.5295586875,
-      "samples": 6,
-      "spread": 0.020918963991433413
+      "instructions": 3123541287,
+      "seconds": 1.438587333,
+      "wall_range": [
+       1.353210167,
+       1.488616167
+      ],
+      "samples": 3,
+      "spread": 0.004284609925183294
      },
      "mathematica": {
       "instructions": 5691826568.5,
@@ -4243,7 +5052,9 @@
       "spread": 0.004106150586060325,
       "cycles": 1170499150.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 39
     }
    ]
   },
@@ -4252,15 +5063,18 @@
    "rows": [
     {
      "n": 1000,
-     "verin_result_length": 39,
      "check_detail": "{1000 + x, 1000 + x}",
      "mathematica_leaf_count": 3,
      "check": true,
      "verin": {
-      "instructions": 184740165.5,
-      "seconds": 0.014455083,
-      "samples": 6,
-      "spread": 0.0665639600718015
+      "instructions": 146017807,
+      "seconds": 0.049034083000000006,
+      "wall_range": [
+       0.045806625000000004,
+       0.07907625
+      ],
+      "samples": 3,
+      "spread": 0.015622026154659342
      },
      "mathematica": {
       "instructions": 410428571.5,
@@ -4269,19 +5083,24 @@
       "spread": 0.0015338137832346303,
       "cycles": 88989276.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 39
     },
     {
      "n": 10000,
-     "verin_result_length": 41,
      "check_detail": "{10000 + x, 10000 + x}",
      "mathematica_leaf_count": 3,
      "check": true,
      "verin": {
-      "instructions": 1782667089.0,
-      "seconds": 0.1460803545,
-      "samples": 6,
-      "spread": 0.0057043516777461525
+      "instructions": 1325493081,
+      "seconds": 0.37536020800000003,
+      "wall_range": [
+       0.270133958,
+       0.5894672910000001
+      ],
+      "samples": 3,
+      "spread": 0.008323979323736658
      },
      "mathematica": {
       "instructions": 4113199955.0,
@@ -4290,19 +5109,21 @@
       "spread": 0.10130179435927764,
       "cycles": 890962845.0
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_result_length": 41
     },
     {
      "n": 100000,
-     "verin_result_length": 43,
-     "check_detail": "{100000 + x, 100000 + x}",
+     "check_detail": "refreshed Verin call did not complete",
      "mathematica_leaf_count": 3,
-     "check": true,
+     "check": false,
      "verin": {
-      "instructions": 17921274125.5,
-      "seconds": 1.5425475204999999,
-      "samples": 6,
-      "spread": 0.0021631071947524516
+      "instructions": 12775936879,
+      "seconds": 4.365890917000001,
+      "wall_range": null,
+      "samples": 1,
+      "spread": null
      },
      "mathematica": {
       "instructions": 41203681421.5,
@@ -4311,7 +5132,9 @@
       "spread": 0.004430927642905594,
       "cycles": 9282646079.5
      },
-     "run": "2026-12-19"
+     "run": "verin-remeasurement-b4fff6c9",
+     "mathematica_run": "2026-12-19",
+     "verin_error": "timeout after 5 s"
     }
    ]
   }
