@@ -126,7 +126,7 @@ pub(super) fn basis(
     // Leave matrices averaging at most two entries per column on that
     // path rather than paying for modular images and certification.
     let solutions = if width >= 5 && (65..=WIDE_LIMIT).contains(&n) && !allow_exact {
-        modular::wide::solve(&powers, &denominator, staircase, source, run)?
+        modular::wide::solve(&powers, &columns, &denominator, staircase, source, run)?
     } else if width >= 5
         && (32..=64).contains(&n)
         && powers[..n]

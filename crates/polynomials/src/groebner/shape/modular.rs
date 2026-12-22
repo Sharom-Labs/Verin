@@ -152,7 +152,6 @@ fn image(
     reduced: &impl ImageField,
     run: &Run,
 ) -> Result<Option<Vec<u64>>, PolynomialError> {
-    let field = reduced.modulus();
     let width = columns.len();
     let mut rows = vec![vec![0; width]; n];
     for (j, column) in columns.iter().enumerate() {
@@ -163,6 +162,17 @@ fn image(
             row[j] = reduced.multiply_add(reduced.residue(value), scale, 0);
         }
     }
+    solve_image(rows, n, reduced, run)
+}
+
+fn solve_image(
+    mut rows: Vec<Vec<u64>>,
+    n: usize,
+    reduced: &impl ImageField,
+    run: &Run,
+) -> Result<Option<Vec<u64>>, PolynomialError> {
+    let field = reduced.modulus();
+    let width = rows[0].len();
     for k in 0..n {
         run.check()?;
         let Some(i) = (k..n).find(|&i| rows[i][k] != 0) else {

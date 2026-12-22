@@ -5,7 +5,8 @@ use verin_arithmetic::Integer;
 use verin_execution::{Run, map_in_order};
 
 use super::{
-    Column, certify, cleared, crt, derivative, image, lcm, matches_image, reconstruct, verifies,
+    Column, certify, cleared, crt, derivative, lcm, matches_image, reconstruct, solve_image,
+    verifies,
 };
 use crate::PolynomialError;
 use crate::groebner::{lifting::word::WideField, reduction::Element};
@@ -14,12 +15,15 @@ const TRIAL_LIMIT: usize = 256;
 
 pub(in crate::groebner::shape) fn solve(
     columns: &[Column],
+    operator_columns: &[Column],
     operator_denominator: &Integer,
     staircase: &[Vec<u32>],
     source: &[Element<Integer>],
     run: &Run,
 ) -> Result<Option<Vec<Column>>, PolynomialError> {
     let n = staircase.len();
+    let operator = Operator::new(operator_columns, operator_denominator);
+    let variables = &columns[n + 1..];
     let mut primes = derivative::Primes::new();
     let mut trials = 0;
     let mut samples = Vec::new();
@@ -40,7 +44,7 @@ pub(in crate::groebner::shape) fn solve(
             break;
         }
         trials += fields.len();
-        let make = |field: &WideField| Ok((*field, image(columns, n, field, run)?));
+        let make = |field: &WideField| Ok((*field, operator.image(variables, field, run)?));
         let images = if fields.len() >= 8 && run.threads() > 1 {
             let blocks: Vec<_> = fields.chunks(4).collect();
             map_in_order(run, &blocks, |_, block| {
@@ -108,4 +112,84 @@ pub(in crate::groebner::shape) fn solve(
         }
     }
     Ok(None)
+}
+
+/// Specialize multiplication by the last variable before taking its powers.
+/// This reduces the few coefficients of the quotient map once per prime,
+/// instead of reducing every limb of every growing exact Krylov column.
+/// The separately computed exact columns are still used by the certificate.
+struct Operator<'a> {
+    columns: Vec<Vec<(usize, &'a Integer)>>,
+    denominator: &'a Integer,
+}
+
+impl<'a> Operator<'a> {
+    fn new(columns: &'a [Column], denominator: &'a Integer) -> Self {
+        let columns = columns
+            .iter()
+            .map(|col| {
+                col.numerators
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, value)| !value.is_zero())
+                    .collect()
+            })
+            .collect();
+        Self {
+            columns,
+            denominator,
+        }
+    }
+
+    fn image(
+        &self,
+        variables: &[Column],
+        field: &WideField,
+        run: &Run,
+    ) -> Result<Option<Vec<u64>>, PolynomialError> {
+        let n = self.columns.len();
+        let Some(inverse) = field.inverse(field.residue(self.denominator)) else {
+            return Ok(None);
+        };
+        let columns: Vec<Vec<(usize, u64)>> = self
+            .columns
+            .iter()
+            .map(|col| {
+                col.iter()
+                    .map(|&(i, c)| (i, field.multiply(field.residue(c), inverse)))
+                    .collect()
+            })
+            .collect();
+        let mut matrix = vec![vec![0; n + 1 + variables.len()]; n];
+        let mut power = vec![0; n];
+        power[0] = 1;
+        let mut next = vec![0; n];
+        for k in 0..=n {
+            run.check()?;
+            for (row, &value) in matrix.iter_mut().zip(&power) {
+                row[k] = value;
+            }
+            if k == n {
+                break;
+            }
+            next.fill(0);
+            for (&factor, column) in power.iter().zip(&columns) {
+                if factor != 0 {
+                    for &(i, value) in column {
+                        next[i] = field.multiply_add(factor, value, next[i]);
+                    }
+                }
+            }
+            std::mem::swap(&mut power, &mut next);
+        }
+        for (j, variable) in variables.iter().enumerate() {
+            let Some(scale) = field.inverse(field.residue(&variable.denominator)) else {
+                return Ok(None);
+            };
+            for (row, value) in matrix.iter_mut().zip(&variable.numerators) {
+                row[n + 1 + j] = field.multiply(field.residue(value), scale);
+            }
+        }
+        solve_image(matrix, n, field, run)
+    }
 }
