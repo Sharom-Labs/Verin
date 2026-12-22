@@ -171,6 +171,11 @@ size, not by absolute size across unrelated workload families. A fit over
 three points is a local signal, not a claim about asymptotic complexity.
 An item number (such as the Gruntz suite index) is not a size.
 
+The [five-second algebra and simplification ranking](../measurements/2026-12-22-algebra-gap-ranking.md)
+reports elapsed ratios and local slopes on matched, checked sizes for
+factoring, GCD, partial fractions, and simplification. It keeps domain
+changes and censored observations out of the ranking.
+
 For an extended pass, copy the existing results to a working store and
 run the following. `--only NAME` can restrict the families; `--prebuilt`
 uses a release sweep example already built from this revision.
