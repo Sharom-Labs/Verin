@@ -42,3 +42,11 @@ def test_airy_ai_encloses_tiny_positive_tail_without_cancellation():
 def test_airy_is_continuous_at_nonzero_finite_arguments():
     x = Symbol("airy_finite_limit_x")
     assert special.airy_ai(x).limit(x, to=-4) == special.airy_ai(-4)
+
+
+@pytest.mark.parametrize("fn,grows", [(special.airy_ai, False), (special.airy_bi, True)])
+def test_airy_positive_ray_distinguishes_decaying_and_growing_solutions(fn, grows):
+    from verin import infinity
+
+    x = Symbol("airy_ray_x", domain=Reals)
+    assert fn(2*x).limit(x, to=infinity) == (infinity if grows else exact("0"))

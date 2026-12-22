@@ -593,6 +593,17 @@ $\nu F_\nu/x-F_{\nu+1}$, equivalently
 $(F_{\nu-1}-F_{\nu+1}-F_\nu/x)/2$. The composition rule is
 guarded on the principal slit plane and excludes the quotient at zero.
 
+Along the positive real ray with fixed real order, the cylindrical,
+Hankel and spherical limits are zero except for $I_\nu$, which diverges
+to $+\infty$. The Hankel rotation of the bounded $K_\nu$ tail gives
+$O(x^{-1/2})$ there, and the spherical scale can only decrease that
+bound. For $I_\nu$ the power-series coefficients are eventually positive
+and a later positive power dominates any finite initial part. Along
+that ray $\operatorname{Ai}$ tends to zero by its $K_{1/3}$ connection,
+and $\operatorname{Bi}$ tends to $+\infty$ by its positive linear term
+and nonnegative higher terms. These are not direction-independent
+limits at complex infinity.
+
 Certified evaluation starts with bounded power series and connection
 formulas whose denominators are certified nonzero, using integer-order
 formulas where they are supported. Airy uses bounded entire series;

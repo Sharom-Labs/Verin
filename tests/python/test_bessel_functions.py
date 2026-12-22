@@ -143,3 +143,20 @@ def test_cylindrical_half_order_has_an_exact_elementary_value(fn, order, element
 
     equal = fn(1, order=order) == Expression.parse(elementary)
     assert equal
+
+
+@pytest.mark.parametrize("fn,grows", [
+    (special.bessel_first_kind, False),
+    (special.bessel_second_kind, False),
+    (special.modified_bessel_first_kind, True),
+    (special.modified_bessel_second_kind, False),
+    (special.hankel_first_kind, False),
+    (special.hankel_second_kind, False),
+    (special.spherical_bessel_first_kind, False),
+    (special.spherical_bessel_second_kind, False),
+])
+def test_bessel_families_have_their_fixed_order_positive_ray_limits(fn, grows):
+    from verin import infinity
+
+    x = Symbol("bessel_ray_x", domain=Reals)
+    assert fn(x, order=Rational(1, 4)).limit(x, to=infinity) == (infinity if grows else exact("0"))
