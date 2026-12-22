@@ -43,8 +43,7 @@ time is for the operation alone. Simplification also has its own 4.5 s
 budget. The Mathematica figures are stored completed observations from
 the [wave panel](2026-12-21-wave-simplification.md) and the
 [previous factoring calibration](2026-12-21-factor-scaling-follow-up.md).
-A fresh reference kernel was suspended during startup; there are no new
-Mathematica measurements in this comparison.
+Mathematica was not remeasured for this comparison.
 
 The workloads are the two strategies for `44ba894f` in the
 [real simplification fixture](../../benchmarks/mathematica/real-simplify.json)
