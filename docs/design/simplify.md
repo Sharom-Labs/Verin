@@ -543,8 +543,24 @@ it defined at source poles. Write `Δ = b² − 4ac`, `s = √(1/Δ)`, and
 `s(1/r− − 1/r+) = 1/(ax² + bx + c)`. The returned conditions keep
 `a`, `Δ`, both `r±`, and the quadratic nonzero, exactly the source
 restrictions. The first spot remeasurement was 0.217 ms versus the
-baseline Verin call of 2.666 ms. This is one paired input, not a new
-family ranking.
+baseline Verin call of 2.666 ms.
+
+Remeasuring Verin on all 183 inputs changed only that one answer, with
+no new wrong-value or domain-change witness. Unchanged answers reuse
+exactly the same value-and-condition audits, and the changed answer is
+checked by the identity above. Wolfram results and times are reused from
+the baseline. The revised quality ranking is:
+
+| Family | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify |
+|---|---:|---:|
+| All (183 distinct inputs) | 41 / 98 / 40 | 53 / 104 / 18 |
+| Rational | 27 / 23 / 4 | 28 / 23 / 0 |
+| Assumptions | 15 / 13 / 4 | 17 / 14 / 1 |
+| Radical | 15 / 22 / 26 | 25 / 23 / 12 |
+
+Other families are unchanged. These are value-size counts, so they include
+reference domain extensions only on the shared domain. The Verin rerun was
+under shared machine load and does not give a revised speed ranking.
 
 The largest remaining measured rational deficit with no *sampled* domain
 witness was `a12a204` (96 vs 46 leaves). In fact the Wolfram result extends
@@ -553,7 +569,10 @@ The source has the form `1/(1/a − 1/T)` with `T = a(1 − s − P/s)`.
 On its domain, `T = a(s − B)/s`, so the value reduces to `a(1 − s/B)`.
 At `a = c = d = 1`, `b = 1/π`, the source is undefined because `s = 0`,
 whereas both Wolfram results are 1. A valid reduction can match the value
-size only by retaining the source conditions separately.
+size only by retaining the source conditions separately. Reclassifying
+this exact witness leaves 15 larger, seven equal, and four smaller
+rational answers with symbolic agreement and no known domain difference
+against `Simplify`. Rational remains the leading group to address.
 
 ## OpenSymbolicRules search moves
 
