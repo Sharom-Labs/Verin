@@ -8,12 +8,27 @@ use verin_test_support::RunningTest;
 pub struct Session {
     pub workspace: *mut WorkspaceHandle,
     pub ctx: *mut Context,
-    _test: RunningTest,
+    _test: Option<RunningTest>,
 }
 
 impl Session {
     pub fn new() -> Session {
         let test = verin_test_support::start();
+        let mut session = Self::within(&test);
+        session._test = Some(test);
+        session
+    }
+
+    /// Run work in two live workspaces with one measurement. Both sessions
+    /// are freed before the guard checks both workspaces for leaks.
+    pub fn with_pair<T>(run: impl FnOnce(&Session, &Session) -> T) -> T {
+        let test = verin_test_support::start();
+        let first = Self::within(&test);
+        let second = Self::within(&test);
+        run(&first, &second)
+    }
+
+    fn within(test: &RunningTest) -> Session {
         verin_use_cache(false);
         let mut workspace = std::ptr::null_mut();
         assert_eq!(unsafe { verin_workspace_new(&mut workspace) }, OK);
@@ -30,7 +45,7 @@ impl Session {
         Session {
             workspace,
             ctx,
-            _test: test,
+            _test: None,
         }
     }
 
