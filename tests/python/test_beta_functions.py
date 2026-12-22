@@ -34,14 +34,14 @@ def test_complete_beta_numerator_pole_and_incomplete_cut_do_not_return_finite_va
 
 def test_complete_beta_chain_rule_includes_both_parameters():
     # B(t, 1) = 1/t, and the other parameter contributes the same slope by symmetry.
-    t = Symbol("t", domain=Reals)
+    t = Symbol("beta_t", domain=Reals)
     p = special.beta_function(t, t).derivative(t).substitute({t: 1})
     assert Rational(-2, 1).element_of(p.numeric(bits=16).enclosure).always()
 
 
 def test_regularized_beta_derivative_respects_the_real_branch():
     # I_x(2,2) = 3*x² - 2*x³.
-    x = Symbol("x", domain=Reals)
+    x = Symbol("beta_x", domain=Reals)
     d = special.beta_incomplete_regularized(x, alpha=2, beta=2).derivative(x)
     p = d.substitute({x: Rational(1, 4)})
     assert Rational(9, 8).element_of(p.numeric(bits=24).enclosure).always()
@@ -49,6 +49,6 @@ def test_regularized_beta_derivative_respects_the_real_branch():
 
 
 def test_incomplete_beta_does_not_ignore_a_varying_shape():
-    x = Symbol("x", domain=Reals)
+    x = Symbol("beta_x", domain=Reals)
     with pytest.raises(InvalidArgument):
         special.beta_incomplete(x, alpha=x, beta=2).derivative(x)
