@@ -274,12 +274,14 @@ impl<'a> NormalForms<'a> {
         })))
     }
 
-    pub(super) fn remember_last_powers(
+    pub(super) fn remember_last_axis(
         &mut self,
         powers: impl Iterator<Item = (Vec<Integer>, Integer)>,
+        columns: impl Iterator<Item = Vec<Integer>>,
+        denominator: Integer,
     ) {
         if let FormKind::Wide(forms) = &mut self.0 {
-            forms.remember_last_powers(powers);
+            forms.remember_last_axis(powers, columns, denominator);
         }
     }
 

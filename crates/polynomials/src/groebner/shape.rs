@@ -145,11 +145,13 @@ pub(super) fn basis(
             // Failure to span does not invalidate the exact images of the
             // powers. The general traversal can reuse them when reducing
             // pure powers or mixed monomials with pure powers in their tails.
-            forms.remember_last_powers(
+            forms.remember_last_axis(
                 powers
                     .into_iter()
                     .take(n + 1)
                     .map(|column| (column.numerators, column.denominator)),
+                columns.into_iter().map(|column| column.numerators),
+                denominator,
             );
             return Ok(None);
         };
