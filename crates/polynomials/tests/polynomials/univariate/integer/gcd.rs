@@ -173,7 +173,7 @@ fn large_dense_products_return_exact_cofactors() {
 fn wide_dense_gcd_recovers_the_divisor_and_both_cofactors() {
     let _test = verin_test_support::start();
     let run = run();
-    let n = 8100;
+    let n = 16_400;
     let mut generator = Generator::new(320);
     let common = generator
         .small_polynomial_of_degree(n, 8)
