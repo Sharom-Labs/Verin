@@ -6,6 +6,7 @@
 //! so the checks are independent recomputations (the pseudo-division
 //! identity, the Sylvester determinant at sample points).
 
+mod modular;
 mod pseudo_division;
 mod recursive;
 mod subresultants;
@@ -157,6 +158,9 @@ fn resultant_of(
     let (Some(m), Some(n)) = (degree(a), degree(b)) else {
         return Ok(None);
     };
+    if let Some(resultant) = modular::resultant(a, b, run)? {
+        return Ok(Some(resultant));
+    }
     let swapped = m < n;
     let (f, g) = if swapped { (b, a) } else { (a, b) };
     let sequence = subresultants::sequence(f, g, run)?;

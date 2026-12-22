@@ -64,6 +64,27 @@ did not split in any of those trials. Adding a comparable operation needs
 a public number-field representation and a decision about explicit field
 selection, normalization and reproducible factor output.
 
+## Dense integer eliminants after modular reconstruction
+
+The dense integer resultant and discriminant now evaluate Euclidean
+resultants over word-size prime fields and lift to a signed integer. A
+Sylvester row-norm bound determines how many primes are needed; reduced
+inputs that lose degree are rejected rather than interpreted as zero
+resultants. The same method can interpolate one polynomial coefficient
+variable before lifting.
+
+| Family | Degree | Exact pairs | Verin median | Mathematica median | Wall ratio, V/M | Instructions, V / M |
+|---|---:|---:|---:|---:|---:|---:|
+| Discriminant | 256 | 3 | 0.0437 s | 0.0929 s | 0.471 | 202M / 296M |
+| Discriminant | 512 | 2 | 0.609 s | 0.711 s | 0.856 | 1,607M / 2,433M |
+| Resultant | 256 | 3 | 0.0336 s | 0.0884 s | 0.380 | 136M / 213M |
+
+The 512-degree resultant had one exact pair (0.411 s vs 0.653 s),
+not enough to move the frontier. The discriminant at 1,024 and 1,280
+hit the Verin watchdog with the Mathematica side also aborting. Such
+calls and kernel suspensions are excluded from medians, not counted as
+losses or claimed as ties.
+
 ## Repeated versus distinct polynomial sums
 
 At degree 32, Verin retired about 9.35M instructions in each repeated
