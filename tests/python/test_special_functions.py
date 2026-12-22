@@ -15,7 +15,7 @@ def test_special_functions_use_only_the_approved_full_word_names():
         "sine_integral", "cosine_integral",
         "hyperbolic_sine_integral", "hyperbolic_cosine_integral",
         "fresnel_sine", "fresnel_cosine",
-        "gamma_lower", "gamma_upper",
+        "gamma_function", "log_gamma", "gamma_lower", "gamma_upper",
         "polylog", "zeta_function",
     }
     assert set(special.__all__) == names
