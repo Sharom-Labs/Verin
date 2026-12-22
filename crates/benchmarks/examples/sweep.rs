@@ -23,8 +23,12 @@ use serde_json::{Value, json};
 use verin::*;
 use verin_benchmarks::session::{self, Session};
 
+#[path = "sweep/numeric_solution.rs"]
+mod numeric_solution;
 #[path = "sweep/rational_point.rs"]
 mod rational_point;
+#[path = "sweep/real_solution.rs"]
+mod real_solution;
 
 thread_local! {
     static REQUEST: RefCell<Value> = const { RefCell::new(Value::Null) };
@@ -456,16 +460,56 @@ fn run_request(
             })
         }
         "derivative" => {
-            let (e, x) = (first()?, variable()?);
-            let order = request
-                .get("derivative_order")
-                .and_then(Value::as_u64)
-                .ok_or_else(|| invalid("derivative_order must be a nonnegative integer"))?;
-            let options = DerivativeOptions {
-                order: Integer::from_u64(order),
-                ..Default::default()
+            first()?;
+            let order = |value: &Value| {
+                value
+                    .as_u64()
+                    .map(Integer::from_u64)
+                    .ok_or_else(|| invalid("derivative orders must be nonnegative integers"))
             };
-            measure!(|| one(ctx.derivative(e, x, options)?))
+            if let ([e], [x], None) = (
+                expressions.as_slice(),
+                variables.as_slice(),
+                request.get("derivative_orders"),
+            ) {
+                let options = DerivativeOptions {
+                    order: order(&request["derivative_order"])?,
+                    ..Default::default()
+                };
+                return measure!(|| one(ctx.derivative(*e, *x, options)?));
+            }
+            let orders = match request.get("derivative_orders") {
+                Some(Value::Array(orders)) => orders.iter().map(order).collect::<Result<_, _>>()?,
+                Some(_) => return Err(invalid("derivative_orders must be an array")),
+                None => vec![order(&request["derivative_order"])?],
+            };
+            if orders.is_empty() || orders.len() != variables.len() {
+                return Err(invalid("each derivative variable needs one order"));
+            }
+            measure!(|| {
+                expressions
+                    .iter()
+                    .map(|&initial| {
+                        variables
+                            .iter()
+                            .zip(&orders)
+                            .try_fold(initial, |value, (&x, order)| {
+                                ctx.force(ctx.derivative(
+                                    value,
+                                    x,
+                                    DerivativeOptions {
+                                        order: order.clone(),
+                                        ..Default::default()
+                                    },
+                                )?)
+                            })
+                    })
+                    .collect()
+            })
+        }
+        "jacobian" => {
+            let column = matrix(ctx, request, "matrix")?;
+            measure!(|| one(ctx.jacobian(column, &variables, JacobianOptions::default())?))
         }
         "sum" | "product" => {
             let (e, x) = (first()?, variable()?);
@@ -501,10 +545,21 @@ fn run_request(
         }
         "solve" => {
             let zero = ctx.integer(Integer::from_i64(0))?;
-            let parts = expressions
+            let mut parts = expressions
                 .iter()
                 .map(|&e| ctx.construct_builtin(BuiltinFunction::Equal, &[e, zero]))
                 .collect::<Result<Vec<_>, _>>()?;
+            if let Some(restrictions) = request.get("restrictions") {
+                let restrictions = restrictions
+                    .as_array()
+                    .ok_or_else(|| invalid("restrictions must be an array of predicates"))?;
+                for predicate in restrictions {
+                    let text = predicate
+                        .as_str()
+                        .ok_or_else(|| invalid("a restriction must be a predicate in text form"))?;
+                    parts.push(parse(ctx, text)?);
+                }
+            }
             let system = ctx.construct_builtin(BuiltinFunction::And, &parts)?;
             measure!(|| one(ctx.solve(system, &variables, SolveOptions::default())?))
         }
@@ -611,7 +666,36 @@ fn program(session: &Session<'_, '_>) -> Result<String, Error> {
         .get("print")
         .and_then(Value::as_bool)
         .unwrap_or(true);
-    let printed = if print {
+    let printed = if print
+        && request["numeric_solution_points"].as_bool() == Some(true)
+        && request["operation"].as_str() == Some("solve")
+        && let [solution] = results.as_slice()
+        && let Some(points) =
+            numeric_solution::enclose(ctx, *solution, texts(&request, "variables").len())?
+    {
+        json!({"numeric_solution": points}).to_string()
+    } else if print
+        && request["real_solution_predicate"].as_bool() == Some(true)
+        && request["operation"].as_str() == Some("solve")
+        && let [solution] = results.as_slice()
+        && let [variable] = texts(&request, "variables").as_slice()
+        && request["symbol_domains"][variable].as_str() == Some("Reals")
+        && let Some(test) = real_solution::predicate(ctx, *solution, parse(ctx, variable)?)?
+    {
+        json!({"real_solution": code(ctx, test)?}).to_string()
+    } else if print
+        && request["reduce_case_predicate"].as_bool() == Some(true)
+        && request["operation"].as_str() == Some("solve")
+        && let [solution] = results.as_slice()
+        && let Some((test, coverage)) = real_solution::case_predicate(
+            ctx,
+            *solution,
+            &symbols(ctx, &texts(&request, "variables"))?,
+        )?
+    {
+        json!({"case_solution": code(ctx, test)?, "case_coverage": code(ctx, coverage)?})
+            .to_string()
+    } else if print {
         let values = results
             .iter()
             .map(|&e| code(ctx, e))

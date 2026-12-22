@@ -1,6 +1,6 @@
-//! A residual written in both angle and exponential coordinates can be
-//! identically zero without having a cheap-looking rewrite in either
-//! coordinate system. Ask the independent Euler checker directly.
+//! A residual mixing exponentials or tangent and circular coordinates
+//! can vanish without a cheap local rewrite. Propose a guarded zero and
+//! let the independent Euler checker verify the identity and its domain.
 
 use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView};
 
@@ -11,15 +11,24 @@ struct Scan {
     exponentials: u32,
     circular: bool,
     poles: Vec<Expr>,
+    tangents: Vec<Expr>,
 }
 
 pub(super) fn prove(ctx: &Ctx<'_>, input: Expr) -> Result<Option<Rewrite>, Error> {
     let mut scan = Scan::default();
-    if !scan.read(ctx, input, &mut 768)?
-        || scan.exponentials < 2
-        || (scan.exponentials < 3 && !scan.circular)
-    {
+    if !scan.read(ctx, input, &mut 768)? {
         return Ok(None);
+    }
+    let exponential = scan.exponentials >= 3 || (scan.exponentials >= 2 && scan.circular);
+    let half_angle = !scan.tangents.is_empty() && scan.circular;
+    if !exponential && !half_angle {
+        return Ok(None);
+    }
+    for angle in scan.tangents {
+        let pole = ctx.construct_builtin(B::Cos, &[angle])?;
+        if !scan.poles.contains(&pole) {
+            scan.poles.push(pole);
+        }
     }
     let zero = integer(ctx, 0)?;
     let conditions = scan
@@ -82,6 +91,15 @@ impl Scan {
                 arguments: [_],
             } if function == B::Sin.id() || function == B::Cos.id() => {
                 self.circular = true;
+                Ok(true)
+            }
+            NodeView::Call {
+                function,
+                arguments: [angle],
+            } if function == B::Tan.id() => {
+                if !self.tangents.contains(angle) {
+                    self.tangents.push(*angle);
+                }
                 Ok(true)
             }
             _ => Ok(false),

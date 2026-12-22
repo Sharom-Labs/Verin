@@ -3,7 +3,7 @@
 //! free of the unknowns says where the equations are defined: `d ≠ 0` is
 //! recorded beside the answer (a guard on the solution), not as a case.
 
-use verin_kernel::{Error, Expr, Truth};
+use verin_kernel::{BuiltinFunction, Error, Expr, Truth};
 
 use crate::build::{self, mentions};
 use crate::operation::Solver;
@@ -22,22 +22,41 @@ pub(crate) fn solve(
     let mut denominators = Vec::new();
     let mut parameter_denominators = Vec::new();
     for &form in forms {
-        let (numerator, denominator) = match polynomial::read(ctx, form, unknowns)? {
-            Some(_) => (form, build::integer(ctx, 1)?),
-            None => polynomial::fraction(ctx, form)?,
-        };
-        let Some(p) = polynomial::read(ctx, numerator, unknowns)? else {
-            return Ok(None);
-        };
-        if polynomial::read(ctx, denominator, unknowns)?.is_none() {
-            return Ok(None);
+        if let Some(p) = polynomial::read(ctx, form, unknowns)? {
+            numerators.push(form);
+            polynomials.push(p);
+            continue;
         }
-        numerators.push(numerator);
+        let fraction = polynomial::fraction(ctx, form)?;
+        let Some(p) = polynomial::read(ctx, fraction.numerator, unknowns)? else {
+            return Ok(None);
+        };
+        numerators.push(fraction.numerator);
         polynomials.push(p);
-        if mentions(ctx, denominator, unknowns)? {
-            denominators.push(denominator);
-        } else if build::rational_value(ctx, denominator)?.is_none() {
-            parameter_denominators.push(denominator);
+        let mut excluded = vec![fraction.denominator];
+        for guard in fraction.guards {
+            let Some(&[left, right]) =
+                build::builtin_arguments(ctx, guard, BuiltinFunction::NotEqual)?
+            else {
+                return Ok(None);
+            };
+            excluded.push(build::subtract(ctx, left, right)?);
+        }
+        for d in excluded {
+            if polynomial::read(ctx, d, unknowns)?.is_none() {
+                return Ok(None);
+            }
+            if mentions(ctx, d, unknowns)? {
+                if !denominators.contains(&d) {
+                    denominators.push(d);
+                }
+            } else if let Some(number) = build::rational_value(ctx, d)? {
+                if number.is_zero() {
+                    return Ok(None);
+                }
+            } else {
+                parameter_denominators.push(d);
+            }
         }
     }
     let inner = solver.solve_polynomials(&numerators, &polynomials, unknowns, depth)?;
@@ -88,16 +107,15 @@ fn nonzero_at(
     let ctx = solver.ctx;
     let values = value::element_values(ctx, element, unknowns.len())?;
     let replacements: Vec<(Expr, Expr)> = unknowns.iter().copied().zip(values).collect();
-    let zero = build::integer(ctx, 0)?;
     let mut result = Truth::True;
     for &d in denominators {
         let Some(at) = build::substitute(ctx, d, &replacements)? else {
             return Ok(Truth::False);
         };
         let at = build::expand(ctx, at)?;
-        match build::decide(ctx, build::not_equal(ctx, at, zero)?)? {
-            Truth::True => {}
-            Truth::False => return Ok(Truth::False),
+        match build::algebraic_zero(ctx, at)? {
+            Truth::False => {}
+            Truth::True => return Ok(Truth::False),
             Truth::Unknown | Truth::UnknownWith(_) => result = Truth::Unknown,
         }
     }

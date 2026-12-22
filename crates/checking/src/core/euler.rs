@@ -14,6 +14,7 @@ use ArithmeticError::NotDetermined as Decline;
 
 /// Basis zero is the constant one. A scale is a literal, not a proposed
 /// value for a subexpression. Sums and scales can nest in either order.
+#[derive(Clone)]
 pub(crate) enum Linear {
     Basis(usize),
     Sum(Box<Linear>, Box<Linear>),

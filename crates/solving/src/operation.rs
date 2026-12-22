@@ -141,9 +141,11 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Er
     let selection = selection(method, exclude)?;
     let mut input = equations::read(ctx, *expression)?;
     let unknowns = unknown_arguments(ctx, vars, &input.equations, for_all)?;
+    let ordinary = matches!((modulus, for_all), (Value::Nothing, Value::Nothing));
     let solver = Solver {
         ctx,
         selection,
+        ordinary,
         definedness: RefCell::new(Vec::new()),
         next_integer_parameter: Cell::new(2 + unknowns.len() as u32),
     };
@@ -173,8 +175,13 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Er
             crate::function::unsolved(ctx, &input.equations, &unknowns)?,
         )?
     } else {
+        // Squaring preserves equality over the reals, not congruence.
+        // Universal preparation also changes the original form indices.
         let cases = if input.local.is_empty() {
-            solver.solve(&input.forms, &unknowns, 0)?
+            if ordinary {
+                equations::lower_magnitudes(ctx, &mut input.forms, &input.magnitudes, &[])?;
+            }
+            solver.solve_qualified(&input.forms, &input.constraints, &unknowns, &[])?
         } else {
             let local = unknowns
                 .iter()
@@ -186,12 +193,15 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Er
                         .map_or(*x, |(_, u)| *u)
                 })
                 .collect::<Vec<_>>();
-            let forms = input
+            let mut forms = input
                 .forms
                 .iter()
                 .map(|&f| verin_rewriting::substitute_exact(ctx, f, &input.local))
                 .collect::<Result<Vec<_>, _>>()?;
-            solver.solve(&forms, &local, 0)?
+            if ordinary {
+                equations::lower_magnitudes(ctx, &mut forms, &input.magnitudes, &input.local)?;
+            }
+            solver.solve_qualified(&forms, &input.constraints, &local, &input.local)?
         };
         crate::request::filter(
             ctx,
@@ -277,6 +287,7 @@ fn unknown_arguments(
 pub(crate) struct Solver<'c, 'w> {
     pub(crate) ctx: &'c Ctx<'w>,
     selection: Selection,
+    ordinary: bool,
     /// Distinct in independent blocks. Start after the inverse and local
     /// domain slots; the restriction pass starts after the integer slots.
     pub(crate) next_integer_parameter: Cell<u32>,
@@ -298,6 +309,29 @@ impl Solver<'_, '_> {
     fn only(&self, m: Method) -> bool {
         self.selection.allowed == m.bit()
     }
+    fn solve_qualified(
+        &self,
+        forms: &[Expr],
+        constraints: &[Expr],
+        unknowns: &[Expr],
+        local: &[(Expr, Expr)],
+    ) -> Result<Vec<Case>, Error> {
+        use crate::diophantine::{self, bounded};
+        let ctx = self.ctx;
+        if !constraints.is_empty()
+            && self.ordinary
+            && self.selection.automatic
+            && self.allows(Method::Polynomial)
+            && (2..=bounded::MAX_UNKNOWNS).contains(&unknowns.len())
+            && bounded::has_order(ctx, constraints)?
+            && diophantine::all_integer(ctx, unknowns)?
+            && let Some(cases) = bounded::solve_qualified(ctx, forms, constraints, unknowns, local)?
+        {
+            return Ok(cases);
+        }
+        self.solve(forms, unknowns, 0)
+    }
+
     /// The cases of `forms = 0` solved for `unknowns`.
     pub(crate) fn solve(
         &self,
@@ -425,8 +459,13 @@ impl Solver<'_, '_> {
                 result.push(form);
                 continue;
             }
-            let (numerator, denominator) = polynomial::fraction(ctx, form)?;
-            if mentions(ctx, denominator, unknowns)?
+            let polynomial::Fraction {
+                numerator,
+                denominator,
+                guards,
+            } = polynomial::fraction(ctx, form)?;
+            if !guards.is_empty()
+                || mentions(ctx, denominator, unknowns)?
                 || build::rational_value(ctx, denominator)?.is_some()
             {
                 result.push(form);
@@ -468,6 +507,17 @@ impl Solver<'_, '_> {
             && let ([form], [p], [x, y]) = (forms, polynomials, unknowns)
             && crate::diophantine::all_integer(ctx, unknowns)?
             && let Some(cases) = crate::diophantine::solve_quadratic(self, *form, p, [*x, *y])?
+        {
+            return Ok(cases);
+        }
+        if depth == 0
+            && self.ordinary
+            && self.selection.automatic
+            && self.allows(Method::Polynomial)
+            && (2..=crate::diophantine::bounded::MAX_UNKNOWNS).contains(&unknowns.len())
+            && crate::diophantine::all_integer(ctx, unknowns)?
+            && let Some(cases) =
+                crate::diophantine::bounded::solve_equations(ctx, forms, polynomials, unknowns)?
         {
             return Ok(cases);
         }

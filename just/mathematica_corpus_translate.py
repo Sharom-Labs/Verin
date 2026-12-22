@@ -82,6 +82,8 @@ def matrix_rows(node, *, allow_vector=False, element=scalar):
 
 RELATION = dict(zip('Equal Unequal Less Greater LessEqual GreaterEqual Element'.split(),
                     ('==', '!=', '<', '>', '<=', '>=', '∈')))
+SOLVE_RESTRICTIONS = (set(RELATION) | set(RELATION.values())) - {'Equal', '=='} | {'True', 'False'}
+SOLVE_DOMAINS = {'Complexes', 'Reals', 'Integers'}
 
 
 def is_condition(node):
@@ -135,21 +137,186 @@ def _equation_side(node, scalar):
     return scalar(node)
 
 
-def _equation_differences(node, scalar):
-    """Turn a conjunction of scalar or vector equalities into scalar residuals."""
+def _explicit_polynomial(node):
+    """Plain integer-coefficient polynomial syntax for implicit zero equations."""
+    if node.kind == 'integer':
+        return True
+    if node.kind == 'symbol':
+        return node.name not in WOLFRAM_CONSTANTS
+    if node.kind == 'prefix':
+        return _explicit_polynomial(node.args[0])
+    if node.name in {'+', '-', '*', 'Plus', 'Times'} and node.args:
+        return all(map(_explicit_polynomial, node.args))
+    if node.name in {'^', 'Power'} and len(node.args) == 2:
+        base, exponent = node.args
+        return exponent.kind == 'integer' and _explicit_polynomial(base)
+    return False
+
+
+def _solve_clauses(node, scalar, ordered, *, implicit_zero):
+    """Yield (is_equation, residual or predicate) for the full conjunction."""
     if node.name in {'List', 'And', '&&'} and node.args:
         for child in node.args:
-            yield from _equation_differences(child, scalar)
+            yield from _solve_clauses(child, scalar, ordered, implicit_zero=implicit_zero)
         return
-    if node.name not in {'==', 'Equal'} or len(node.args) != 2:
-        raise UnsupportedOperation('requires a conjunction of explicit equations')
+    if node.name not in {'==', 'Equal'}:
+        if node.name in SOLVE_RESTRICTIONS:
+            if RELATION.get(node.name, node.name) in {'<', '<=', '>', '>='}:
+                # An ordered bare symbol must be real. A real expression such
+                # as x^2, on the other hand, need not have real inputs.
+                ordered.update(symbol(arg) for arg in node.args
+                               if arg.kind == 'symbol' and arg.name not in WOLFRAM_CONSTANTS)
+            yield False, condition(node, scalar)
+            return
+        if implicit_zero and _explicit_polynomial(node):
+            yield True, scalar(node)
+            return
+        raise UnsupportedOperation('requires a conjunction of explicit equations or restrictions')
+    if len(node.args) != 2:
+        raise UnsupportedOperation('requires two sides to an equation')
     left, right = (_equation_side(arg, scalar) for arg in node.args)
     if isinstance(left, str) and isinstance(right, str):
-        yield f'({left}-{right})'
+        yield True, f'({left}-{right})'
     elif isinstance(left, tuple) and isinstance(right, tuple) and len(left) == len(right):
-        yield from (f'({a}-{b})' for a, b in zip(left, right))
+        yield from ((True, f'({a}-{b})') for a, b in zip(left, right))
     else:
         raise UnsupportedOperation('vector equations require two vectors of the same length')
+
+
+def _elementary_variables(node):
+    """Free symbols only in the grammar without nested operations or binders."""
+    if node.kind == 'call' and node.name in OPERATIONS:
+        raise UnsupportedOperation('cannot infer symbol scope through nested operations')
+    if node.kind == 'symbol' and node.name not in WOLFRAM_CONSTANTS:
+        yield symbol(node)
+    for arg in node.args:
+        yield from _elementary_variables(arg)
+
+
+def _solve_request(head, args, scalar):
+    """Lower the shared fragment of Solve and Reduce to the existing solver."""
+    if not args:
+        raise UnsupportedOperation('requires a formula')
+    formula, *spec = args
+    domain = None
+    if spec and spec[-1].kind == 'symbol' and spec[-1].name in SOLVE_DOMAINS:
+        domain = spec.pop().name
+    eliminated = []
+    if head in {'Solve', 'Reduce'} and len(spec) == 2 and spec[-1].name == 'List':
+        eliminated = list(map(symbol, list_args(spec.pop())))
+        if not eliminated:
+            raise UnsupportedOperation('requires a nonempty elimination list')
+    if len(spec) == 1:
+        node = spec[0]
+        variables = list_args(node) if node.name == 'List' else (node,)
+        variables = list(map(symbol, variables))
+    elif not spec:
+        # With no variable list, solve for all free variables. Infer only in
+        # the elementary grammar, where there are no binders to inspect.
+        variables = list(dict.fromkeys(_elementary_variables(formula)))
+    else:
+        raise UnsupportedOperation('requires explicit variables and an optional supported domain')
+    if not variables:
+        raise UnsupportedOperation('requires nonempty variables')
+    unknowns = variables + eliminated
+    if eliminated and len(unknowns) != len(set(unknowns)):
+        raise UnsupportedOperation('kept and eliminated variables must be distinct')
+    comparison_symbols = None
+    if head == 'Reduce':
+        try:
+            comparison_symbols = list(dict.fromkeys([*unknowns, *_elementary_variables(formula)]))
+        except UnsupportedOperation:
+            if eliminated or domain in {'Reals', 'Integers'}:
+                raise
+        if domain == 'Integers' and set(comparison_symbols) - set(unknowns):
+            raise UnsupportedOperation('integer-domain Reduce with free parameters is not compared')
+
+    equations, restrictions = [], []
+    ordered = set()
+    for equality, clause in _solve_clauses(formula, scalar, ordered, implicit_zero=head == 'NSolve'):
+        (equations if equality else restrictions).append(clause)
+    request = dict(operation='solve', expressions=equations, variables=unknowns)
+    if eliminated:
+        request['retained_variables'] = variables
+    if head == 'NSolve':
+        if not equations or set(_elementary_variables(formula)) - set(variables):
+            raise UnsupportedOperation('numerical comparison requires explicit equations without free parameters')
+        request['numeric_solution_points'] = True
+    if restrictions:
+        request['restrictions'] = restrictions
+    # Reduce over Reals constrains both unknowns and free parameters.
+    # Only the requested unknowns go to solve as elimination variables.
+    domain_symbols = comparison_symbols if head == 'Reduce' and domain == 'Reals' else unknowns
+    domains = (dict.fromkeys(domain_symbols, domain) if domain in {'Reals', 'Integers'}
+               else {var: 'Reals' for var in unknowns if var in ordered})
+    if domains:
+        request['symbol_domains'] = domains
+    if head == 'Solve' and not domains and not restrictions and not eliminated:
+        try:
+            parameters = sorted(set(_elementary_variables(formula)) - set(unknowns))
+        except UnsupportedOperation:
+            pass  # Generic comparison needs an enumerable parameter scope.
+        else:
+            if parameters:
+                request['generic_solve_parameters'] = parameters
+    if comparison_symbols is not None:
+        request['comparison_symbols'] = [name for name in comparison_symbols if name not in eliminated]
+        all_real = all(domains.get(name) == 'Reals' for name in request['comparison_symbols'])
+        if not eliminated:
+            request['reduce_case_predicate'] = True
+        if all_real:
+            request['comparison_over_reals'] = True
+            if len(unknowns) == 1:
+                request['real_solution_predicate'] = True
+    return request
+
+
+def _derivative_spec(node):
+    if node.kind == 'symbol':
+        return symbol(node), 1
+    spec = list_args(node)
+    if len(spec) != 2 or spec[1].kind != 'integer' or not 0 <= int(spec[1].name) <= 1000:
+        raise UnsupportedOperation('requires a fixed derivative order from 0 to 1000')
+    return symbol(spec[0]), int(spec[1].name)
+
+
+def _derivative_request(args, scalar):
+    value, *specs = args
+    if (len(specs) == 1 and specs[0].name == 'List' and len(specs[0].args) == 1
+            and specs[0].args[0].name == 'List'):
+        variables = list_args(specs[0].args[0])
+        if not variables:
+            raise UnsupportedOperation('requires a nonempty list of differentiation variables')
+        components = list_args(value)
+        if not components or any(component.name == 'List' for component in components):
+            raise UnsupportedOperation('requires a nonempty flat vector for a Jacobian')
+        # Wolfram orders the Jacobian by component first, then variable,
+        # matching the native API's rows and columns.
+        return dict(operation='jacobian', matrix=matrix_rows(value, allow_vector=True, element=scalar),
+                    variables=list(map(symbol, variables)))
+
+    # D[D[f,x],y] applies the same ordered scalar derivatives as D[f,x,y].
+    # In particular, a vector result need not pass through a scalar temporary.
+    groups = [specs]
+    while value.kind == 'call' and value.name == 'D' and len(value.args) >= 2:
+        value, *inner = value.args
+        groups.append(inner)
+    variables, orders = zip(*(_derivative_spec(spec) for group in reversed(groups) for spec in group))
+    if sum(orders) > 1000:
+        raise UnsupportedOperation('requires a total derivative order at most 1000')
+    vector = value.name == 'List'
+    components = list_args(value) if vector else (value,)
+    if not components or any(component.name == 'List' for component in components):
+        raise UnsupportedOperation('requires a scalar or a nonempty flat vector')
+    request = dict(operation='derivative', expressions=list(map(scalar, components)),
+                   variables=list(variables))
+    if len(orders) == 1:
+        request['derivative_order'] = orders[0]
+    else:
+        request['derivative_orders'] = list(orders)
+    if vector:
+        request['list_result'] = True
+    return request
 
 
 NESTED_SCALAR = frozenset({'D', 'Integrate', 'Sum', 'Product', 'Limit', 'Expand', 'Factor',
@@ -231,24 +398,10 @@ def translate_call(expr, scalar):
             else:
                 raise UnsupportedOperation('requires unit-step lower and upper bounds')
         request.update(operation=head.lower(), expressions=[scalar(args[0])], variables=[symbol(var)])
-    elif head == 'D' and len(args) == 2:
-        var, order = args[1], 1
-        if var.kind != 'symbol':
-            spec = list_args(var)
-            if len(spec) != 2 or spec[1].kind != 'integer' or int(spec[1].name) > 1000:
-                raise UnsupportedOperation('requires a fixed derivative order at most 1000')
-            var, order = spec[0], int(spec[1].name)
-        request.update(operation='derivative', expressions=[scalar(args[0])], variables=[symbol(var)],
-                       derivative_order=order)
-    elif head == 'Solve' and (len(args) == 2 or len(args) == 3 and args[2].kind == 'symbol' and args[2].name in {'Complexes', 'Reals', 'Integers'}):
-        eqs, variables = args[:2]
-        variables = list_args(variables) if variables.name == 'List' else (variables,)
-        if not variables:
-            raise UnsupportedOperation('requires explicit variables')
-        differences = list(_equation_differences(eqs, scalar))
-        request.update(operation='solve', expressions=differences, variables=list(map(symbol, variables)))
-        if len(args) == 3 and args[2].name != 'Complexes':
-            request['symbol_domains'] = dict.fromkeys(request['variables'], args[2].name)
+    elif head == 'D' and len(args) >= 2:
+        request.update(_derivative_request(args, scalar))
+    elif head in {'Solve', 'Reduce', 'NSolve'}:
+        request.update(_solve_request(head, args, scalar))
     elif head == 'Series' and len(args) == 2:
         spec = list_args(args[1])
         if len(spec) != 3 or spec[2].kind != 'integer':
