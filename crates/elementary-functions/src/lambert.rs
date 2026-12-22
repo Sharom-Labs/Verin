@@ -11,7 +11,13 @@ pub(super) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     let mut descriptor = super::descriptor(NAME, 2, Some(construct), None);
     // In math text the omitted branch has the same default as in Python.
     descriptor.arity = None;
-    builder.function(descriptor)?;
+    let id = builder.function(descriptor)?;
+    let enclosure = builder.property_key(super::ENCLOSURE);
+    builder.function_property(
+        id,
+        enclosure,
+        verin_kernel::PropertyValue::Native(super::enclosure::lambert_w),
+    )?;
     Ok(())
 }
 

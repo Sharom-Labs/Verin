@@ -320,6 +320,122 @@ reciprocal of $(1-n\sin^2\phi)\sqrt{1-m\sin^2\phi}$. The enclosure
 majorant includes the geometric series of this extra factor, and the
 complete evaluator rejects the singular endpoint $n=1$.
 
+## Exact orthogonal polynomials and spherical harmonics
+
+Degrees are nonnegative exact integers for the polynomial constructions.
+An unresolved, noninteger, or negative degree stays a named call; no
+analytic continuation in the degree is implied. Chebyshev first and
+second kind use $T_0=U_0=1$, $T_1=x$, $U_1=2x$; physicists' and
+probabilists' Hermite use $H_1=2x$ and $He_1=x$ respectively. Legendre
+uses $P_0=1$, $P_1=x$; generalized Laguerre, Gegenbauer and Jacobi take
+the normalization of their standard polynomial recurrences. Their
+coefficients are polynomial in the shape parameters: apparent poles
+from hypergeometric quotients or a degenerate three-term recurrence
+(e.g. at special Jacobi $\alpha+\beta$) must not turn into parameter
+poles. The Bernoulli polynomial uses the generating series
+$t e^{xt}/(e^t-1)$, hence $B_1(x)=x-1/2$.
+
+`associated_legendre` requires the phase keyword explicitly. At
+nonnegative integer degree and integer $0\le m\le l$, the Ferrers
+normalization is $(1-x^2)^{m/2}P_l^{(m)}(x)$ multiplied by $(-1)^m$
+when `condon_shortley_phase=True`. The polynomial factor is exact; for
+odd $m$ the principal square root is unavoidable outside a purely
+polynomial representation. Off the real Ferrers interval this choice
+has cuts where $1-x^2$ is nonpositive real; endpoint values are evaluated
+as finite limits. For order $-s$ with $0<s\le l$, multiply the same
+unphased derivative factor by $(l-s)!/(l+s)!$. The sign is $+1$ with
+`condon_shortley_phase=True` and $(-1)^s$ with it disabled; switching
+phase multiplies either signed order by $(-1)^{|m|}$.
+Out-of-range degree or order stays unevaluated rather than inventing a
+factorial at a negative argument.
+
+`spherical_harmonic` uses $\theta=$ `polar`, $\phi=$ `azimuth`, with
+$Y_l^m(\theta,\phi)=$ $( (2l+1)/(4\pi)\cdot(l-m)!/(l+m)!)^{1/2}$
+$P_l^m(\cos\theta)e^{im\phi}$ on the angular domain with the
+Condon–Shortley phase. The angular formula uses $\sin^{|m|}\theta$
+on the real polar range $[0,\pi]$ and for the entire continuation in the
+angles; it does not reapply a principal square root outside that range.
+No parameter pole is added for an unsupported order. `degree` and
+`order` remain exact and discrete.
+
+Exact construction exposes derivatives through the resulting polynomial,
+principal power, or entire angular expression. The finite constructor
+polls the run budget instead of imposing a polynomial-degree cutoff.
+Expansions whose indices do not fit in native integers stay named.
+Chebyshev values at $x=\pm 1$ require no expansion and work at any
+nonnegative integer degree. A retained call is not silently differentiated
+as a polynomial or evaluated numerically. No integration rules or
+compiled-expression operations are added.
+
+## Lambert W and Lerch transcendent
+
+`lambert_w(z, branch=0)` follows the branch and integer-selection contract
+in [elementary function rules](elementary-function-rules.md#lambert-w-approved-2026-12-19).
+The certified numerical routes are the two real inverse branches of
+$w e^w$: branch zero on $[-1/e,\infty)$ and branch minus one on
+$[-1/e,0)$. They meet at $w=-1$; this is a branch point, not a pole.
+Other branches remain symbolic. Ambiguous real-domain boundaries are not
+crossed. With branch fixed, the derivative on the open real branch is
+$e^{-W}/(1+W)$; this form is also valid at $W_0(0)=0$, and does not divide
+by zero there. The derivative is not finite at the meeting point.
+
+`lerch_transcendent(z, s=, a=)` uses the principal powers in
+$\Phi(z,s,a)=\sum_{n\ge0} z^n(a+n)^{-s}$, starting at $|z|<1$,
+$\operatorname{Re}a>0$. In $a$ the principal powers exclude the
+nonpositive real axis: at $a=-n$ the term is a pole for positive integer
+$s$, and in general has a branch singularity; apparent singularities can
+be removable for nonpositive integer $s$. The continuation in $z$ has
+the principal cut $[1,\infty)$ in general; its endpoint, including any
+parameter-dependent removability, is not evaluated by the disk route.
+The numerical series certifies only the open disk and the right half-plane
+in $a$. The tail ratio is bounded by $|z|\exp(|s|/(n+\operatorname{Re}a))$,
+using the horizontal segment difference of principal logarithms. A bound
+strictly below one makes a certified geometric tail possible; otherwise
+return no enclosure.
+
+With $s,a$ fixed within the series domain, the argument derivative is
+$\Phi(z,s-1,a+1)-a\Phi(z,s,a+1)$, including at zero. Varying $s$ or $a$
+is not this derivative rule.
+
+## Jacobi elliptic functions and amplitude
+
+All four functions take `x` and exactly one of `parameter=m` and
+`modulus=k` (with $m=k^2$). At real $0\le m<1$, define
+$A=\operatorname{am}(x\mid m)$ as the increasing real inverse of
+$\int_0^A(1-m\sin^2 t)^{-1/2}\,dt$, with $A(0)=0$. Do not reduce
+amplitude into a principal `arcsin` range: it is unwrapped on the real
+line. Then $\operatorname{sn}=\sin A$, $\operatorname{cn}=\cos A$, and
+$\operatorname{dn}=\sqrt{1-m\sin^2 A}$, positive there. At $m=0$ these
+are $\sin x,\cos x,1,x$; at $m=1$ the real limits are
+$\tanh x,\operatorname{sech}x,\operatorname{sech}x,\arcsin(\tanh x)$.
+
+The complex argument functions sn, cn and dn continue meromorphically
+from zero; do not certify across poles. The amplitude is the analytic
+continuation of the local inverse at zero, with the square-root branch
+fixed by $A'(0)=1$. It is not a single-valued inverse globally. This
+implementation certifies the real branch only, on $0\le m\le1$; it does
+not choose a complex continuation across a cut in the argument or
+parameter. Neither real parameter endpoint is a pole of the four functions
+at finite real $x$. Other parameter regions and ambiguous boxes fail closed.
+
+On that real branch with fixed parameter,
+$\operatorname{sn}'=\operatorname{cn}\operatorname{dn}$,
+$\operatorname{cn}'=-\operatorname{sn}\operatorname{dn}$,
+$\operatorname{dn}'=-m\operatorname{sn}\operatorname{cn}$, and
+$A'=\operatorname{dn}$. Differentiation retains the real-argument and
+parameter guards; it does not silently discard a varying parameter.
+
+For $0<m<1$ the real descending Landen transformation uses the
+arithmetic/geometric mean iteration. From $a_0=1$, $b_0=\sqrt{1-m}$,
+set $a_j=(a_{j-1}+b_{j-1})/2$, $b_j=\sqrt{a_{j-1}b_{j-1}}$, and
+$k_j=(a_{j-1}-b_{j-1})/(2a_j)$. Starting at the amplitude for
+argument $2^j a_j x$ and parameter $k_j^2$, recover the preceding phase
+by halving the sum of the current phase and $\arcsin(k_j\sin(\text{phase}))$.
+For the terminal phase approximation $u=2^j a_j x$, the error is at most
+$|u|k_j^2$: the derivative of the terminal amplitude is between
+$\sqrt{1-k_j^2}$ and 1, and $1-\sqrt{1-k_j^2}\le k_j^2$. Widen before
+descending and leave all arithmetic rounded outward.
+
 ## Cylindrical Bessel, Airy, Hankel and spherical Bessel functions
 
 The cylindrical functions take a required `order=`. `bessel_first_kind`

@@ -6,6 +6,218 @@ use crate::support::with_ctx;
 
 #[test]
 #[rustfmt::skip]
+fn chebyshev_first_kind_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.chebyshev_first_kind(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn chebyshev_second_kind_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.chebyshev_second_kind(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn hermite_physicists_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.hermite_physicists(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn hermite_probabilists_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.hermite_probabilists(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn legendre_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.legendre(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn associated_legendre_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.associated_legendre(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1", Default::default())?,
+            ctx.parse("1", Default::default())?,
+            true,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn laguerre_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.laguerre(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn gegenbauer_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.gegenbauer(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn jacobi_polynomial_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.jacobi_polynomial(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn spherical_harmonic_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.spherical_harmonic(
+            ctx.parse("1", Default::default())?,
+            ctx.parse("1", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn bernoulli_polynomial_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.bernoulli_polynomial(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn lerch_transcendent_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.lerch_transcendent(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn jacobi_sn_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.jacobi_sn(
+            ctx.parse("1/2", Default::default())?,
+            JacobiSnOptions { parameter: Some(ctx.parse("1/4", Default::default())?), ..Default::default() },
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn jacobi_cn_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.jacobi_cn(
+            ctx.parse("1/2", Default::default())?,
+            JacobiCnOptions { parameter: Some(ctx.parse("1/4", Default::default())?), ..Default::default() },
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn jacobi_dn_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.jacobi_dn(
+            ctx.parse("1/2", Default::default())?,
+            JacobiDnOptions { parameter: Some(ctx.parse("1/4", Default::default())?), ..Default::default() },
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn jacobi_amplitude_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.jacobi_amplitude(
+            ctx.parse("1/2", Default::default())?,
+            JacobiAmplitudeOptions { parameter: Some(ctx.parse("1/4", Default::default())?), ..Default::default() },
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn hankel_first_kind_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.hankel_first_kind(

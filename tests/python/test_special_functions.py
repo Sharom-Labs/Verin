@@ -20,8 +20,12 @@ def test_special_functions_use_only_the_approved_full_word_names():
         "airy_ai", "airy_bi", "hankel_first_kind", "hankel_second_kind",
         "spherical_bessel_first_kind", "spherical_bessel_second_kind",
         "beta_function", "beta_incomplete", "beta_incomplete_regularized",
-        "polylog", "zeta_function",
+        "polylog", "zeta_function", "lerch_transcendent",
         "hypergeometric", "appell_f1",
+        "chebyshev_first_kind", "chebyshev_second_kind", "hermite_physicists", "hermite_probabilists",
+        "legendre", "associated_legendre", "laguerre", "gegenbauer", "jacobi_polynomial",
+        "spherical_harmonic", "bernoulli_polynomial",
+        "jacobi_sn", "jacobi_cn", "jacobi_dn", "jacobi_amplitude",
         "elliptic_integral_first_kind", "elliptic_integral_second_kind", "elliptic_integral_third_kind",
     }
     assert set(special.__all__) == names
