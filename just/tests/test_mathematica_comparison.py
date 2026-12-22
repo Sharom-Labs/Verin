@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import bench_mathematica as bench
-from mathematica_checks import _solution_code
+from mathematica_checks import _solution_code, check_code as sweep_check_code
 from mathematica_inputs import Random, multiply
 from mathematica_kernel import Session
 from mathematica_local_data import encode
@@ -140,6 +140,15 @@ class ComparisonTests(unittest.TestCase):
             with self.subTest(kind=kind):
                 self.assertEqual(check_code(kind, "matrix((1,),)  (x > 0)"),
                                  'ok = False; detail = "expected a nonzero determinant condition";')
+
+    def test_polynomial_solve_sweep_refuses_unchecked_conditions(self):
+        for result in ('{"matrix": "matrix((1,),)", "nonzeros": []}',
+                       '{"matrix": "matrix((1,),)", "nonzeros": [null]}'):
+            with self.subTest(result=result):
+                self.assertEqual(
+                    sweep_check_code("exact_polynomial_linear_solve", {}, {"result": result}),
+                    'ok = Missing["untranslated"]; detail = "expected one nonzero determinant condition";',
+                )
 
     def test_span_checks_keep_single_vectors_in_a_basis_list(self):
         for source, wolfram in (("Vector(1, 2)", "List[1,2]"),

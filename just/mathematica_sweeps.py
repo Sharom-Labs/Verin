@@ -18,6 +18,7 @@ from mathematica_inputs import (
     wolfram_matrix, wolfram_name,
 )
 
+from mathematica_extended_algebra import EXTENDED_ALGEBRA_SWEEPS
 from mathematica_matrix_sweeps import MATRIX_SWEEPS
 from mathematica_real_matrix_sweeps import REAL_MATRIX_SWEEPS
 from mathematica_simplify_ladders import SIMPLIFY_SWEEPS
@@ -265,11 +266,15 @@ def series_tan(n):
 
 
 def series_log_quotient(n):
-    return _series("log(1 + x)/(1 - x - x**2)", n)
+    item = _series("log(1 + x)/(1 - x - x**2)", n)
+    item["verin"]["series_cutoff"] = True
+    item.update(check="series_exact_cutoff", cutoff=n + 1)
+    return item
 
 
 SWEEPS = {
     **SIMPLIFY_SWEEPS,
+    **EXTENDED_ALGEBRA_SWEEPS,
     **MATRIX_SWEEPS,
     **REAL_MATRIX_SWEEPS,
     "determinant_gaussian_dense": (partial(dense_exact_square, gaussian=True, operation="determinant"),

@@ -1258,3 +1258,286 @@ fn frame_z_axis_reaches_the_public_rust_api() {
         Ok(())
     });
 }
+
+#[test]
+#[rustfmt::skip]
+fn rotation_from_reflections_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.rotation_from_reflections(
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn rotation_to_reflections_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.rotation_to_reflections(
+            ctx.parse("rotation_identity(3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn rotation_angle_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.rotation_angle(
+            ctx.parse("rotation_identity(3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn rotation_axis_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.rotation_axis(
+            ctx.parse("rotation_quaternion(1,0,0,1)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn rotation_to_quaternion_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.rotation_to_quaternion(
+            ctx.parse("rotation_identity(3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn rotation_to_axis_angle_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.rotation_to_axis_angle(
+            ctx.parse("rotation_quaternion(1,0,0,1)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn rotation_to_euler_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.rotation_to_euler(
+            ctx.parse("rotation_identity(3)", Default::default())?,
+            "zyx",
+            RotationToEulerAxes::Moving,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn rotation_slerp_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.rotation_slerp(
+            ctx.parse("rotation_identity(3)", Default::default())?,
+            ctx.parse("rotation_identity(3)", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn vector_slerp_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.vector_slerp(
+            ctx.parse("Vector(1,0,0)", Default::default())?,
+            ctx.parse("Vector(0,1,0)", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn rotation_translation_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.rotation_translation(
+            ctx.parse("rotation_identity(3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn rotation_to_homogeneous_matrix_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.rotation_to_homogeneous_matrix(
+            ctx.parse("rotation_identity(3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn rigid_transform_linear_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.rigid_transform_linear(
+            ctx.parse("rigid_transform(rotation_identity(3), Vector(1, 0, 0))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn rigid_transform_to_homogeneous_matrix_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.rigid_transform_to_homogeneous_matrix(
+            ctx.parse("rigid_transform(rotation_identity(3), Vector(1, 0, 0))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn affine_transform_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.affine_transform(
+            ctx.parse("matrix((2,0,0),(0,1,0),(0,0,1))", Default::default())?,
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn affine_transform_linear_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.affine_transform_linear(
+            ctx.parse("affine_transform(matrix((2,0,0),(0,1,0),(0,0,1)), Vector(1,0,0))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn affine_transform_translation_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.affine_transform_translation(
+            ctx.parse("affine_transform(matrix((2,0,0),(0,1,0),(0,0,1)), Vector(1,0,0))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn affine_transform_to_homogeneous_matrix_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.affine_transform_to_homogeneous_matrix(
+            ctx.parse("affine_transform(matrix((2,0,0),(0,1,0),(0,0,1)), Vector(1,0,0))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn affine_transform_inverse_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.affine_transform_inverse(
+            ctx.parse("affine_transform(matrix((2,0,0),(0,1,0),(0,0,1)), Vector(1,0,0))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn affine_transform_apply_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.affine_transform_apply(
+            ctx.parse("affine_transform(matrix((2,0,0),(0,1,0),(0,0,1)), Vector(1,0,0))", Default::default())?,
+            ctx.parse("Point(1, 2, 3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn reflection_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.reflection(
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn scaling_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.scaling(ctx.parse("2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn scaling_along_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.scaling_along(
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn frame_tree_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.frame_tree(
+            &[ctx.parse("frame_world", Default::default())?],
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}

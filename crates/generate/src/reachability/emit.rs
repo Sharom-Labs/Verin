@@ -368,6 +368,10 @@ fn rust_input(input: &Input, kind: Type, nested: bool) -> String {
                     .iter()
                     .map(|item| rust_input(item, *inner, true))
                     .collect::<Vec<_>>(),
+                Type::ExpressionOrTuple => inputs
+                    .iter()
+                    .map(|item| rust_input(item, Type::Expression, true))
+                    .collect::<Vec<_>>(),
                 Type::Mapping(key, value) => inputs
                     .iter()
                     .map(|item| match item {

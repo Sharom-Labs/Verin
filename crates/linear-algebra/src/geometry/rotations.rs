@@ -5,6 +5,9 @@
 use super::*;
 use crate::matrix::{self, Dense};
 
+mod conversions;
+pub(super) use conversions::{from_mirrors, vector_slerp};
+
 const AXIS_ANGLE: &str = "rotation_axis_angle";
 const IDENTITY: &str = "rotation_identity";
 const INVERSE: &str = "rotation_inverse";
@@ -13,9 +16,16 @@ const PLANAR: &str = "rotation_planar";
 const PRODUCT: &str = "rotation_product";
 const QUATERNION: &str = "rotation_quaternion";
 
-static ROWS: [N; 18] = [
+static ROWS: [N; 26] = [
+    N::operation("rotation.angle", conversions::angle, 0),
+    N::operation("rotation.axis", conversions::axis, 0),
     N::operation("rotation.axis_angle", axis_angle, 0),
     N::operation("rotation.euler", euler, 0),
+    N::operation(
+        "rotation.from_reflections",
+        conversions::from_reflections,
+        0,
+    ),
     N::operation("rotation.from_to", from_to, 0),
     N::operation(
         "rotation.identity",
@@ -27,7 +37,12 @@ static ROWS: [N; 18] = [
     N::operation("rotation.matrix", |ctx, args| unary(ctx, args, MATRIX), 0),
     N::operation("rotation.planar", |ctx, args| unary(ctx, args, PLANAR), 0),
     N::operation("rotation.quaternion", quaternion, 0),
+    N::operation("rotation.slerp", conversions::slerp, 0),
+    N::operation("rotation.to_axis_angle", conversions::to_axis_angle, 0),
+    N::operation("rotation.to_euler", conversions::to_euler, 0),
     N::operation("rotation.to_matrix", to_matrix, 0),
+    N::operation("rotation.to_quaternion", conversions::to_quaternion, 0),
+    N::operation("rotation.to_reflections", conversions::to_reflections, 0),
     N::operation("rotation_apply", apply_operation, 0),
     N::head(AXIS_ANGLE, 2).with_metadata(metadata),
     N::head(IDENTITY, 1).with_metadata(metadata),
@@ -106,7 +121,7 @@ pub(super) fn require_real(c: &mut Construction<'_, '_>, item: Expr) -> Result<(
     require(c, condition, "give real rotation parameters")
 }
 
-fn sum_products(
+pub(super) fn sum_products(
     ctx: &Ctx<'_>,
     a: impl Iterator<Item = Expr>,
     b: impl Iterator<Item = Expr>,
@@ -446,7 +461,11 @@ fn to_matrix(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     )?))
 }
 
-fn apply_dense(ctx: &Ctx<'_>, matrix: &Dense, values: &[Expr]) -> Result<Vec<Expr>, Error> {
+pub(super) fn apply_dense(
+    ctx: &Ctx<'_>,
+    matrix: &Dense,
+    values: &[Expr],
+) -> Result<Vec<Expr>, Error> {
     if matrix.columns != values.len() {
         return Err(invalid(
             "value",
