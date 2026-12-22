@@ -62,7 +62,64 @@ const fn discrete(name: &'static str, documentation: &'static str, lazy: LazyFor
     }
 }
 
+const FIELD_PARAMETERS: &[Parameter] = &[
+    Parameter::required(
+        "expression",
+        Type::Expression,
+        "The field to differentiate.",
+    ),
+    Parameter::option(
+        "variables",
+        Type::Optional(&Type::List(&Type::Expression)),
+        DefaultValue::Nothing,
+        "The ordered Cartesian variables; required when a coordinate system cannot be inferred.",
+    ),
+];
+
+const fn field_operation(
+    name: &'static str,
+    result: Type,
+    documentation: &'static str,
+) -> Operation {
+    Operation {
+        name,
+        area: Area::Calculus,
+        style: CallStyle::Method,
+        parameters: FIELD_PARAMETERS,
+        result,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "Combines scalar partial derivatives in the standard frame.",
+        },
+        certificate: Certification::None {
+            reason: "There is no separate checker for the combined result.",
+        },
+        documentation,
+    }
+}
+
 pub const OPERATIONS: &[Operation] = &[
+    field_operation(
+        "gradient",
+        Type::Covector,
+        "Returns the covector of Cartesian partial derivatives of a scalar field.",
+    ),
+    field_operation(
+        "divergence",
+        Type::Expression,
+        "Returns the sum of diagonal Cartesian partial derivatives of a vector field.",
+    ),
+    field_operation(
+        "curl",
+        Type::Expression,
+        "Returns the Cartesian curl: a scalar in 2D or a vector in 3D.",
+    ),
+    field_operation(
+        "laplacian",
+        Type::Expression,
+        "Returns the Cartesian Laplacian of a scalar or vector field.",
+    ),
     discrete(
         "sum",
         "Sums this expression over a countable set or inclusive integer range.",

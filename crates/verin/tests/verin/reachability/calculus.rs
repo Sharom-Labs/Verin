@@ -6,6 +6,54 @@ use crate::support::with_ctx;
 
 #[test]
 #[rustfmt::skip]
+fn gradient_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.gradient(
+            ctx.parse("x^2 + y^2", Default::default())?,
+            GradientOptions { variables: Some(vec![ctx.parse("x", Default::default())?, ctx.parse("y", Default::default())?, ctx.parse("z", Default::default())?]), ..Default::default() },
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn divergence_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.divergence(
+            ctx.parse("Vector(y, 0, x)", Default::default())?,
+            DivergenceOptions { variables: Some(vec![ctx.parse("x", Default::default())?, ctx.parse("y", Default::default())?, ctx.parse("z", Default::default())?]), ..Default::default() },
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn curl_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.curl(
+            ctx.parse("Vector(y, 0, x)", Default::default())?,
+            CurlOptions { variables: Some(vec![ctx.parse("x", Default::default())?, ctx.parse("y", Default::default())?, ctx.parse("z", Default::default())?]), ..Default::default() },
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn laplacian_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.laplacian(
+            ctx.parse("x^2 + y^2", Default::default())?,
+            LaplacianOptions { variables: Some(vec![ctx.parse("x", Default::default())?, ctx.parse("y", Default::default())?, ctx.parse("z", Default::default())?]), ..Default::default() },
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn sum_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let observed = ctx.sum(

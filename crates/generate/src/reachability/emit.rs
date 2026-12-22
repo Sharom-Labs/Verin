@@ -125,7 +125,7 @@ impl Call<'_> {
                 "{} {{ {}: {}, ..Default::default() }}",
                 names::options_struct(op),
                 names::rust_parameter(field),
-                rust_input(&input, Type::Optional(&Type::Expression), false)
+                rust_input(&input, option_kind(op, field), false)
             )
         } else {
             "Default::default()".into()
@@ -213,12 +213,20 @@ impl Call<'_> {
             }
         }
         if let Some((option, input)) = fixtures::option(op) {
+            let argument = match shapes::argument(option_kind(op, option)) {
+                Argument::Expression { .. } => c_expr(&input),
+                Argument::Value { .. } => {
+                    values.value("option_value", &input);
+                    "option_value".to_owned()
+                }
+                kind => panic!("no C option probe for {kind:?}"),
+            };
             writeln!(
                 values.out,
                 "    {} options;\n    {}(&options);\n    options.{option} = {};",
                 c_names::options_struct(op),
                 c_names::options_init(op),
-                c_expr(&input)
+                argument
             )
             .unwrap();
             arguments.push("&options".into());
@@ -316,6 +324,14 @@ fn python_input(input: &Input) -> String {
             "v.PolynomialRing(\"reachability_ring_x\", coefficient_domain=v.Rationals)[1]".into()
         }
     }
+}
+
+fn option_kind(op: &Operation, name: &str) -> Type {
+    op.parameters
+        .iter()
+        .find(|parameter| parameter.name == name)
+        .expect("reachability option must be declared")
+        .kind
 }
 
 fn rust_input(input: &Input, kind: Type, nested: bool) -> String {

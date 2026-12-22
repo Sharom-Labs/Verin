@@ -15,6 +15,7 @@ mod jacobian;
 mod limit;
 mod matrices;
 mod series;
+mod vector_calculus;
 
 use verin_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
 
@@ -25,6 +26,10 @@ pub const OPERATIONS: &[&str] = &[
     "sum",
     "product",
     "jacobian",
+    "gradient",
+    "divergence",
+    "curl",
+    "laplacian",
     "series_expansion",
     "series_add",
     "series_multiply",
@@ -46,11 +51,18 @@ pub const SERIES_FROM_PARTS: &str = series::reading::SERIES_FROM_PARTS;
 /// `limit(...)`, the proved nonexistence `no_limit(...)`, and its evidence.
 pub use limit::heads::{LIMIT, NO_LIMIT, ONE_SIDED_LIMITS, OSCILLATION_BOUNDS};
 
+/// Immutable calculus rows in registration order.
+#[doc(hidden)]
+pub const STATIC_NOTATIONS: &[verin_kernel::StaticNotations] = &[vector_calculus::NOTATIONS];
+
 /// Registers this area's operations (`derivative_of`, the head of a
 /// derivative of an undefined function, is registered by `verin-sets`).
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.operation_with_structural_query("derivative", derivative::derivative_operation)?;
     builder.operation("jacobian", jacobian::jacobian_operation)?;
+    for &table in STATIC_NOTATIONS {
+        builder.static_notations(table)?;
+    }
     verin_discrete::register(builder)?;
     series::node::register(builder)?;
     series::reading::register(builder)?;
