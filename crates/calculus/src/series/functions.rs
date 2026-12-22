@@ -94,6 +94,20 @@ impl Expander<'_, '_> {
             Named::LambertW => self.lambert_series(e, arguments[0], arguments[1], bound),
             Named::Lerch => self.lerch_series(e, arguments, bound),
             Named::ZetaFunction => self.zeta_series(e, arguments, bound),
+            Named::BetaIncomplete | Named::BetaRegularized => {
+                self.beta_endpoint_series(e, named, arguments, bound)
+            }
+            Named::ExponentialIntegral
+            | Named::LogarithmicIntegral
+            | Named::SineIntegral
+            | Named::HyperbolicSineIntegral
+            | Named::CosineIntegral
+            | Named::HyperbolicCosineIntegral
+            | Named::FresnelSine
+            | Named::FresnelCosine => self.integral_origin_series(e, named, arguments[0], bound),
+            Named::GeneralizedExponentialIntegral => {
+                self.generalized_exponential_integral_series(e, arguments[0], arguments[1], bound)
+            }
             Named::ArctanXY => Err(self.no_rule(e)),
             inverse => self.inverse(inverse, arguments[0], bound),
         }

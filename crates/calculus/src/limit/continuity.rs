@@ -185,6 +185,7 @@ impl Walk<'_, '_> {
                     | Named::BesselY
                     | Named::BesselI
                     | Named::BesselK => self.cylindrical_value(named, u, arguments[1]),
+                    Named::BetaIncomplete | Named::BetaRegularized => self.beta_regular(&arguments),
                     Named::GeneralizedExponentialIntegral
                     | Named::GammaLower
                     | Named::GammaUpper
@@ -201,8 +202,6 @@ impl Walk<'_, '_> {
                     | Named::EllipticSecond
                     | Named::EllipticThird
                     | Named::Beta
-                    | Named::BetaIncomplete
-                    | Named::BetaRegularized
                     | Named::Hypergeometric
                     | Named::AppellF1
                     | Named::ZetaFunction => Ok(false),
@@ -210,6 +209,34 @@ impl Walk<'_, '_> {
             }
             _ => Ok(false),
         }
+    }
+
+    /// Incomplete beta is jointly analytic in this positive-shape,
+    /// two-slit chart. Do not replace a boundary limit by substitution.
+    fn beta_regular(&mut self, arguments: &[Expr]) -> Result<bool, Error> {
+        let ctx = self.ctx;
+        let [x, a, b] = arguments else {
+            return Ok(false);
+        };
+        for &shape in [a, b] {
+            let shape = match super::outcome::attempt(self.at_point(shape)) {
+                Ok(Some(shape)) => shape,
+                Err(super::outcome::Stop::Error(error)) => return Err(error),
+                _ => return Ok(false),
+            };
+            if !ctx.facts(shape)?.bits.contains(FactBits::POSITIVE) {
+                return Ok(false);
+            }
+        }
+        let x = match super::outcome::attempt(self.at_point(*x)) {
+            Ok(Some(x)) => x,
+            Err(super::outcome::Stop::Error(error)) => return Err(error),
+            _ => return Ok(false),
+        };
+        let one = ctx.integer(Integer::ONE)?;
+        let minus = ctx.integer(Integer::from_i64(-1))?;
+        let complement = ctx.add(one, ctx.multiply(minus, x)?)?;
+        Ok(self.require_off_cut(x)? && self.require_off_cut(complement)?)
     }
 
     /// The single-valued integer extensions do not need the principal

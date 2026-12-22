@@ -166,8 +166,8 @@ verin_status verin_derivative_lazy(verin_context* ctx, verin_expression expressi
 
 /*
  * jacobian: Returns the Jacobian matrix of this vector of expressions with respect to `variables`.
- *   matrix (expression): A column or row vector: an explicit matrix with one column or one row.
- *   variables (list[expression]): The symbols (or calls of undefined functions such as `q(t)`, taken as independent variables) to differentiate with respect to, one column each.
+ *   matrix (expression): A Vector, or an explicit matrix with one column or one row.
+ *   variables (expression_or_tuple): An ordered sequence of scalar variables (including independent calls such as `q(t)`) or a vector symbol of known dimension. Each variable gives one column.
  * Result (expression): an expression.
  * Claim (jacobian): The result is the matrix whose entry in row `i` and column `j` is the derivative of entry `i` of `matrix` with respect to `variables[j]`, each as `derivative` claims; guards of all entries are on the matrix.
  * Certificate: jacobian, checked by taylor_at_points.

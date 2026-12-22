@@ -1,8 +1,8 @@
-"""Certified beta values and the real incomplete branch."""
+"""Certified beta values, endpoint germs, and principal branches."""
 
 import pytest
 
-from verin import InvalidArgument, PrecisionNotReached, Rational, Reals, Symbol, Undefined, special
+from verin import Integer, PrecisionNotReached, Rational, Reals, Symbol, Undefined, exact, special
 
 
 @pytest.mark.parametrize("fun,x,a,b,ref", [
@@ -48,7 +48,77 @@ def test_regularized_beta_derivative_respects_the_real_branch():
     assert d.allows(x.equal_to(2)) is False
 
 
-def test_incomplete_beta_does_not_ignore_a_varying_shape():
-    x = Symbol("beta_x", domain=Reals)
-    with pytest.raises(InvalidArgument):
-        special.beta_incomplete(x, alpha=x, beta=2).derivative(x)
+@pytest.mark.parametrize("vary,reference", [
+    ("alpha", "-0.149143397569993163677154015182272071009437516795031906765085"),
+    ("beta", "0.173286795139986327354308030364544142018875033590063813530170"),
+    ("x_and_alpha", "-0.024143397569993163677154015182272071009437516795031906765085"),
+])
+def test_incomplete_beta_shape_partials_enclose_the_analytic_slope(vary, reference):
+    shape = Symbol("beta_varying_shape")
+    q = Rational(1, 2)
+    if vary == "beta":
+        # I_x(1,b) = 1-(1-x)^b.
+        value = special.beta_incomplete_regularized(q, alpha=1, beta=shape)
+    else:
+        # B_x(a,1) = x^a/a, including the path x=a/4.
+        x = shape / 4 if vary == "x_and_alpha" else q
+        value = special.beta_incomplete(x, alpha=shape, beta=1)
+    derivative = value.derivative(shape).substitute({shape: 2})
+    assert exact(reference).element_of(derivative.numeric(bits=18).enclosure).always()
+
+
+def test_incomplete_beta_complex_chart_agrees_with_its_polynomial_case():
+    from verin import I
+
+    z = Rational(1, 4) + I/8
+    rect = special.beta_incomplete(z, alpha=2, beta=2).numeric(bits=18).enclosure
+    # B_z(2,2) has derivative z(1-z) and is zero at zero.
+    assert Rational(17, 768).element_of(rect.real).always()
+    assert Rational(37, 1536).element_of(rect.imaginary).always()
+
+
+def test_incomplete_beta_endpoint_jet_keeps_the_noninteger_shape():
+    x = Symbol("beta_origin_puiseux_x")
+    value = special.beta_incomplete(x, alpha=Rational(1,2), beta=2)
+    germ = value.series_expansion(x, up_to=2, side="right")
+    assert germ.coefficient_of(power=x**Rational(1,2)) == Integer(2)
+    assert germ.coefficient_of(power=x**Rational(3,2)) == Rational(-2,3)
+
+
+def test_regularized_beta_endpoint_jet_respects_the_reflected_normalization():
+    x = Symbol("beta_complement_jet_x")
+    value = special.beta_incomplete_regularized(1-x, alpha=2, beta=2)
+    germ = value.series_expansion(x, up_to=2, side="right")
+    # I_x(2,2)=3x²-2x³; the reflected germ is 1−3x²+O(x³).
+    assert germ.without_big_o() == 1-3*x**2
+
+
+def test_complete_beta_positive_integer_special_value_is_exact():
+    assert special.beta_function(3, 4) == Rational(1, 60)
+
+
+def test_regularized_beta_uses_principal_branches_in_the_reflected_complex_disk():
+    from verin import I
+
+    z = exact("0.8") + I/8
+    a = Rational(5, 4) - 3*I/8
+    b = Rational(3, 4) + I/8
+    rect = special.beta_incomplete_regularized(z, alpha=a, beta=b).numeric(bits=16).enclosure
+    # mpmath 1.4.1, 75 decimal places.
+    assert exact("0.66430440255524035923156227247605623227488693745273891065269647").element_of(rect.real).always()
+    assert exact("0.32054418160346900957874324881972257008505726813561981482968156").element_of(rect.imaginary).always()
+
+
+def test_incomplete_beta_is_continuous_inside_both_argument_cuts():
+    x = Symbol("beta_limit_x", domain=Reals)
+    q = Rational(1, 4)
+    assert special.beta_incomplete(x, alpha=2, beta=3).limit(x, to=q) == special.beta_incomplete(q, alpha=2, beta=3)
+
+
+@pytest.mark.parametrize("fun", [special.beta_incomplete, special.beta_incomplete_regularized])
+def test_incomplete_beta_keyword_shapes_round_trip(fun):
+    from verin import Expression
+
+    x = Symbol("beta_round_trip_x")
+    value = fun(x, alpha=Rational(3, 2), beta=Rational(5, 4))
+    assert Expression.parse(str(value)) == value

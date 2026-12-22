@@ -243,13 +243,19 @@ fn form(py: Python<'_>, name: Option<&str>) -> PyResult<Option<ToTextForm>> {
 impl Expression {
     fn __getattr__(slf: &Bound<'_, Self>, name: &Bound<'_, PyString>) -> PyResult<Py<PyAny>> {
         let class = slf.get_type().name()?;
-        let hint = if matches!(name.to_str(), Ok("determinant")) {
-            "; did you mean 'det'?"
-        } else {
-            ""
-        };
+        if matches!(name.to_str(), Ok("determinant")) {
+            let error = PyAttributeError::new_err(format!(
+                "{class} has no attribute {name:?}; did you mean 'det'?"
+            ));
+            // Keep the missing name but do not let Python's generic hint
+            // search this instance for a different, unrelated method.
+            let value = error.value(slf.py());
+            value.setattr("name", name)?;
+            value.setattr("obj", slf.py().None())?;
+            return Err(error);
+        }
         Err(PyAttributeError::new_err(format!(
-            "{class} has no attribute {name:?}{hint}"
+            "{class} has no attribute {name:?}"
         )))
     }
 

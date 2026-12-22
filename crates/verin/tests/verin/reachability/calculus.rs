@@ -136,7 +136,7 @@ fn derivative_reaches_the_public_rust_api() {
 fn jacobian_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.jacobian(
-            ctx.parse("matrix((x,), (x^2,))", Default::default())?,
+            ctx.parse("Vector(x, x^2)", Default::default())?,
             &[ctx.parse("x", Default::default())?],
             Default::default(),
         )?;
