@@ -224,9 +224,12 @@ eliminants with word-prime images and a bounded, exact CRT lift. The
 integer discriminant now leads at degree 512 (0.609 s vs 0.711 s,
 two exact pairs); the integer resultant leads at degree 256 (0.0336 s
 vs 0.0884 s, three pairs). The checked degree-256 discriminant fell
-from 1.255 s to 0.0437 s. Larger censored calls do not move the frontier.
-The polynomial-entry solve is the largest loss in the baseline after
-these two replacements.
+from 1.255 s to 0.0437 s. Interpolation extends the same improvement
+to polynomial coefficients: the discriminant leads at degree 40
+(0.0354 s vs 2.195 s, two pairs) and the resultant at degree 48
+(0.0678 s vs 3.633 s, three pairs). Larger censored calls do not move
+the frontier. The polynomial-entry solve is the largest checked loss
+after these changes.
 
 The separate degree-32 polynomial sum controls, with seven distinct
 sums rather than repeated evaluations, have a ratio of 0.126 (2.18 ms

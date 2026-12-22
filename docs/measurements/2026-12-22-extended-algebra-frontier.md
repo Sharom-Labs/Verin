@@ -64,7 +64,7 @@ did not split in any of those trials. Adding a comparable operation needs
 a public number-field representation and a decision about explicit field
 selection, normalization and reproducible factor output.
 
-## Dense integer eliminants after modular reconstruction
+## Dense eliminants after modular reconstruction
 
 The dense integer resultant and discriminant now evaluate Euclidean
 resultants over word-size prime fields and lift to a signed integer. A
@@ -78,6 +78,17 @@ variable before lifting.
 | Discriminant | 256 | 3 | 0.0437 s | 0.0929 s | 0.471 | 202M / 296M |
 | Discriminant | 512 | 2 | 0.609 s | 0.711 s | 0.856 | 1,607M / 2,433M |
 | Resultant | 256 | 3 | 0.0336 s | 0.0884 s | 0.380 | 136M / 213M |
+| Discriminant (polynomial coefficients) | 40 | 2 | 0.0354 s | 2.195 s | 0.0161 | 95.2M / 9,729M |
+| Resultant (polynomial coefficients) | 48 | 3 | 0.0678 s | 3.633 s | 0.0187 | 134M / 13,826M |
+
+The polynomial-coefficient comparisons check the whole eliminant, not
+point values. The largest rungs now checked have degree 40 and 48 in the
+eliminated variable (previously 24 and 32). At the old frontiers the
+new medians are 7.22 ms vs 385 ms and 10.6 ms vs 639 ms, respectively.
+The Laurent quotient still leads at order 384 (2.58 s vs 4.01 s, three
+complete exact checks). The Taylor quotient still leads at order 1,920
+(0.207 s vs 3.267 s, one exact repeat; the two other repeat kernels were
+suspended, so the original three-pair frontier is retained).
 
 The 512-degree resultant had one exact pair (0.411 s vs 0.653 s),
 not enough to move the frontier. The discriminant at 1,024 and 1,280
