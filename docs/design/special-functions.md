@@ -320,6 +320,36 @@ reciprocal of $(1-n\sin^2\phi)\sqrt{1-m\sin^2\phi}$. The enclosure
 majorant includes the geometric series of this extra factor, and the
 complete evaluator rejects the singular endpoint $n=1$.
 
+## Lambert W and Lerch transcendent
+
+`lambert_w(z, branch=0)` follows the branch and integer-selection contract
+in [elementary function rules](elementary-function-rules.md#lambert-w-approved-2026-12-19).
+The certified numerical routes are the two real inverse branches of
+$w e^w$: branch zero on $[-1/e,\infty)$ and branch minus one on
+$[-1/e,0)$. They meet at $w=-1$; this is a branch point, not a pole.
+Other branches remain symbolic. Ambiguous real-domain boundaries are not
+crossed. With branch fixed, the derivative on the open real branch is
+$e^{-W}/(1+W)$; this form is also valid at $W_0(0)=0$, and does not divide
+by zero there. The derivative is not finite at the meeting point.
+
+`lerch_transcendent(z, s=, a=)` uses the principal powers in
+$\Phi(z,s,a)=\sum_{n\ge0} z^n(a+n)^{-s}$, starting at $|z|<1$,
+$\operatorname{Re}a>0$. In $a$ the principal powers exclude the
+nonpositive real axis: at $a=-n$ the term is a pole for positive integer
+$s$, and in general has a branch singularity; apparent singularities can
+be removable for nonpositive integer $s$. The continuation in $z$ has
+the principal cut $[1,\infty)$ in general; its endpoint, including any
+parameter-dependent removability, is not evaluated by the disk route.
+The numerical series certifies only the open disk and the right half-plane
+in $a$. The tail ratio is bounded by $|z|\exp(|s|/(n+\operatorname{Re}a))$,
+using the horizontal segment difference of principal logarithms. A bound
+strictly below one makes a certified geometric tail possible; otherwise
+return no enclosure.
+
+With $s,a$ fixed within the series domain, the argument derivative is
+$\Phi(z,s-1,a+1)-a\Phi(z,s,a+1)$, including at zero. Varying $s$ or $a$
+is not this derivative rule.
+
 ## Jacobi elliptic functions and amplitude
 
 All four functions take `x` and exactly one of `parameter=m` and
