@@ -18,6 +18,9 @@ use super::{DEPTH_LIMIT, NORMAL_FORM_LIMIT};
 struct Column {
     numerators: Vec<Integer>,
     denominator: Integer,
+    // Populated before sharing a column in the normal-form cache. A
+    // reduction may reuse the same sparse tail in many different shifts.
+    support: Vec<usize>,
 }
 
 impl Column {
@@ -29,6 +32,7 @@ impl Column {
         Self {
             numerators,
             denominator: Integer::ONE,
+            support: index.into_iter().collect(),
         }
     }
 
@@ -49,15 +53,21 @@ impl Column {
                 scale = Some(multiple);
             }
         }
-        for (out, value) in self.numerators.iter_mut().zip(&other.numerators) {
-            if value.is_zero() {
-                if !out.is_zero()
-                    && let Some(scale) = &scale
-                {
-                    out.multiply_assign(scale, ring.run)?;
+        if let Some(scale) = &scale {
+            for (out, value) in self.numerators.iter_mut().zip(&other.numerators) {
+                if value.is_zero() {
+                    if !out.is_zero() {
+                        out.multiply_assign(scale, ring.run)?;
+                    }
+                } else {
+                    *out = ring.scaled_sum_owned(Some(scale), out, &factor, value)?;
                 }
-            } else {
-                *out = ring.scaled_sum_owned(scale.as_ref(), out, &factor, value)?;
+            }
+        } else {
+            // If no rescaling is needed, zero coordinates are no-ops.
+            for &index in &other.support {
+                let out = &mut self.numerators[index];
+                *out = ring.scaled_sum_owned(None, out, &factor, &other.numerators[index])?;
             }
         }
         Ok(())
@@ -152,6 +162,12 @@ impl<'a> Forms<'a> {
         out.denominator
             .multiply_assign(&g.coefficients[0], self.run)?;
         out.make_primitive(&ring)?;
+        out.support.extend(
+            out.numerators
+                .iter()
+                .enumerate()
+                .filter_map(|(i, value)| (!value.is_zero()).then_some(i)),
+        );
         let out = Rc::new(out);
         self.cache.insert(key.to_vec(), Rc::clone(&out));
         Ok(Some(out))
