@@ -389,6 +389,22 @@ def test_spectral_orders_do_not_guess_for_nonreal_eigenvalues():
     selected = a.eigenvalues(within=upper_half, by="magnitude")
     assert len(selected) == 1
     assert selected[:] == [positive]
+    with pytest.raises(ValueError, match="not real"):
+        a.eigenvalues(within=upper_half)[0]
+
+
+@pytest.mark.parametrize("rectangle", [False, True])
+def test_spectral_filter_applies_before_value_order_and_extrema(rectangle):
+    from verin import ComplexInterval, Interval
+
+    a = Matrix([[0, -1, 0], [1, 0, 0], [0, 0, 2]])
+    region = Interval(1, 3)
+    if rectangle:
+        region = ComplexInterval(real=region, imaginary=Interval(-1, 1))
+    levels = a.eigenvalues(within=region, ordered="descending")
+    assert len(levels) == 1
+    assert levels[:] == [Integer(2)]
+    assert levels.minimum() == levels.maximum() == Integer(2)
 
 
 def test_exact_spectrum_can_be_filtered_by_an_open_interval():

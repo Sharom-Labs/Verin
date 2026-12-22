@@ -6,13 +6,18 @@ according to their algebraic multiplicity. `len(levels)` needs a known finite
 sequence; it raises rather than attempting to enumerate an infinite sequence. For example, `Matrix([[2, 1], [0, 2]]).eigenvalues()[:2]` returns two
 exact integers, both equal to 2.
 `over=Reals` retains real eigenvalues, while `over=Complexes` retains all
-of them. The default ascending value order requires a real spectrum. On
-other spectra, choose `by="magnitude"`, `"real_part"`, or
+of them. The default ascending value order requires that the eigenvalues
+selected by the filters be real. For a nonreal selection, choose
+`by="magnitude"`, `"real_part"`, or
 `"imaginary_part"`. `ordered="descending"` reverses the selected order;
 `nearest=z` instead orders by distance from `z` and cannot be combined with
 `by` or `ordered`. `within=` accepts a real `Interval` or a
 `ComplexInterval` rectangle, including open sides. Membership is tested
 exactly, without rounding an eigenvalue onto or across a boundary.
+`levels.minimum()` and `levels.maximum()` use value order regardless of the
+sequence's presentation order; pass `by=` to compare another exact score.
+Both preserve the original `over=` and `within=` filters and raise on an
+empty selection.
 
 The characteristic polynomial is computed over the rationals and factored
 before roots are observed. For real-value order, the factor root lists are

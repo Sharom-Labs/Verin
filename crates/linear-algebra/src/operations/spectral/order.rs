@@ -90,11 +90,17 @@ impl Order {
             Value::Text(s) if s == "descending" => true,
             _ => return Err(invalid("ordered", "use ascending or descending")),
         };
+        let within = optional_expr(within, "within")?;
+        // A real interval excludes non-real eigenvalues before ordering.
+        let real_only = real_only
+            || matches!(within.map(|set| ctx.view(set)).transpose()?,
+                Some(NodeView::Call { function, .. })
+                    if Some(function) == ctx.registry().function("Interval"));
         Ok(Self {
             key,
             descending,
             real_only,
-            within: optional_expr(within, "within")?,
+            within,
         })
     }
 
@@ -152,10 +158,24 @@ impl Order {
             ctx.run().check()?;
             let real = real_embedding_count(ctx, &factor.polynomial)?;
             if self.key == Key::Value && !self.real_only && real != factor.degree() {
-                return Err(invalid(
-                    "by",
-                    "this spectrum is not real; use magnitude, real_part, or imaginary_part",
-                ));
+                let not_real = || {
+                    invalid(
+                        "by",
+                        "this spectrum is not real; use magnitude, real_part, or imaginary_part",
+                    )
+                };
+                let Some(set) = self.within else {
+                    return Err(not_real());
+                };
+                for index in real..factor.degree() {
+                    ctx.run().check()?;
+                    let root = factor.eigenvalue(ctx, index)?;
+                    if contains(ctx, set, root, false, || {
+                        conjugate_root(ctx, factor, real, index, root)
+                    })? {
+                        return Err(not_real());
+                    }
+                }
             }
             real_counts.push(real);
         }
@@ -169,7 +189,7 @@ impl Order {
         let counts = self.real_counts(ctx, spectrum)?;
         let mut length = 0;
         for (factor, real_count) in spectrum.factors.iter().zip(counts) {
-            let count = if self.real_only {
+            let count = if self.real_only || self.key == Key::Value {
                 real_count
             } else {
                 factor.degree()
