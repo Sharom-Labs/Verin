@@ -74,7 +74,7 @@ impl Expander<'_, '_> {
             return Err(self.no_rule(e));
         }
         let mut coef = Rational::ONE;
-        let mut coefficients = vec![ctx.integer(Integer::ONE)?];
+        let mut coefficients = vec![Coefficient::one()];
         for k in 1..=last {
             ctx.check()?;
             for upper in &mut a {
@@ -86,13 +86,18 @@ impl Expander<'_, '_> {
                 *lower = lower.add(&Rational::ONE, ctx.run())?;
             }
             coef = coef.divide(&Rational::from_integer(Integer::from_i64(k)), ctx.run())?;
-            coefficients.push(ctx.rational(coef.clone())?);
+            coefficients.push(Coefficient::Rational(coef.clone()));
         }
-        let mut polynomial = ctx.integer(Integer::ZERO)?;
+        // Compose directly in the truncated series ring. Constructing a
+        // symbolic polynomial first normalizes each Horner expression and
+        // then visits all those nodes again during expansion.
+        let argument = self.expand(z, bound)?;
+        let arithmetic = &self.arithmetic;
+        let mut finite = Series::constant(Coefficient::zero());
         for c in coefficients.into_iter().rev() {
-            polynomial = ctx.add(c, ctx.multiply(z, polynomial)?)?;
+            let product = Series::multiply(arithmetic, &argument, &finite)?.truncated_to(bound);
+            finite = Series::add(arithmetic, &product, &Series::constant(c))?;
         }
-        let finite = self.expand(polynomial, bound)?;
         if stop == Some(last) {
             return Ok(finite.truncated_to(bound));
         }

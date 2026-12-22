@@ -91,12 +91,29 @@ pub(super) fn pfq(
         }
         term = product(&term, z, w, run)?;
         for u in a {
-            term = product(&term, &add(u, &real(k), w)?, w, run)?;
+            if is_real(u) {
+                let factor = u.real.add(&exact(integer(k)), w)?;
+                term = scaled(&term, &factor, w, run)?;
+            } else {
+                term = product(&term, &add(u, &real(k), w)?, w, run)?;
+            }
         }
-        for l in b {
-            term = quotient(&term, &add(l, &real(k), w)?, w, run)?;
+        if let [l] = b
+            && is_real(l)
+        {
+            // In particular ₂F₁ needs just one real division per
+            // component, not a division for the parameter and the index.
+            let denominator =
+                l.real
+                    .add(&exact(integer(k)), w)?
+                    .multiply(&exact(integer(k + 1)), w, run)?;
+            term = quotient(&term, &Complex::real(denominator), w, run)?;
+        } else {
+            for l in b {
+                term = quotient(&term, &add(l, &real(k), w)?, w, run)?;
+            }
+            term = quotient(&term, &real(k + 1), w, run)?;
         }
-        term = quotient(&term, &real(k + 1), w, run)?;
         // A geometric bound cannot be smaller than its first term.
         if term_count.is_none()
             && k > 0
