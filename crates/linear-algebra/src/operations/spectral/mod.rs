@@ -9,8 +9,8 @@ pub(super) mod singular;
 use std::sync::Mutex;
 
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, Facts, Integer, NodeView, PendingSpec, Truth,
-    Value,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, Facts, Integer, NodeView, PendingSpec, Rational,
+    Truth, Value,
 };
 
 use self::core::{Spectrum, SpectrumMemo, evaluate};
@@ -90,6 +90,57 @@ fn with_spectrum<T>(
         body(ctx, &spectrum)
     })?
     .ok_or_else(|| internal("missing matrix spectrum memo"))
+}
+
+/// For each rational irreducible characteristic factor, its exponent in
+/// the minimal polynomial is the size of the largest Jordan block at a
+/// root. Compute that size in the residue field, without any embeddings.
+pub(crate) fn minimal_polynomial(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    use verin_polynomials::RationalPolynomial;
+
+    let name = "minimal_polynomial";
+    let (matrix, guards) = source(ctx, name, args)?;
+    let variable = super::expression(name, args, 1)?;
+    let polynomial = with_spectrum(ctx, matrix, name, |ctx, spectrum| {
+        let run = ctx.run();
+        let mut result = RationalPolynomial::constant(Rational::ONE);
+        for factor in &spectrum.factors {
+            let exponent = if factor.multiplicity == 1 {
+                1
+            } else {
+                factor
+                    .chains(ctx, &spectrum.matrix, true)?
+                    .iter()
+                    .map(Vec::len)
+                    .max()
+                    .ok_or_else(|| internal("characteristic factor has no Jordan block"))?
+            };
+            let polynomial = RationalPolynomial::from_integer_polynomial(&factor.polynomial);
+            let leading = polynomial.coefficient(factor.degree());
+            let monic = polynomial.scale(&leading.reciprocal()?, run)?;
+            for _ in 0..exponent {
+                result = result.multiply(&monic, run)?;
+            }
+        }
+        Ok(result)
+    })?;
+    let mut terms = Vec::new();
+    for (power, coefficient) in polynomial.coefficients().iter().enumerate() {
+        if coefficient.is_zero() {
+            continue;
+        }
+        let coefficient = super::rational_expression(ctx, coefficient)?;
+        terms.push(match power {
+            0 => coefficient,
+            1 => ctx.multiply(coefficient, variable)?,
+            _ => {
+                let power = ctx.integer(Integer::from_u64(power as u64))?;
+                ctx.multiply(coefficient, ctx.power(variable, power)?)?
+            }
+        });
+    }
+    let result = crate::symbolic::sum(ctx, &terms)?;
+    Ok(Value::Expr(with_guards(ctx, result, &guards)?))
 }
 
 pub(crate) fn eigenvalues(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {

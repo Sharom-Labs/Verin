@@ -807,3 +807,11 @@ def test_svd_orders_singular_values_of_a_nondiagonal_gram_matrix(a_rows):
     assert s == Matrix([[4, 0], [0, 2]])
     assert u.transpose() * u == v.transpose() * v == Matrix.identity(2)
     assert u * s * v.transpose() == a
+
+
+def test_matrix_minimal_polynomial_uses_the_biggest_jordan_block():
+    x = Symbol("matrix_minpoly_x")
+    a = Matrix([[2, 1, 0], [0, 2, 0], [0, 0, 2]])
+    assert a.minimal_polynomial(x) == (x**2 - 4*x + 4)
+    with pytest.raises(ShapeMismatch):
+        Matrix([[1, 2]]).minimal_polynomial(x)

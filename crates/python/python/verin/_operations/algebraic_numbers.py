@@ -47,7 +47,7 @@ class AlgebraicNumbersMethods:
         return _verin.call("real_roots", self, variable, budget=budget)
 
     def minimal_polynomial(self, variable: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
-        """Returns the minimal polynomial over the rationals in primitive integer form (proposed name).
+        """Returns the minimal polynomial: primitive integer form for an algebraic scalar, or the monic polynomial of least degree annihilating a square exact rational matrix. The algebraic-value checker covers scalar inputs only.
 
         Args:
             variable: The polynomial's variable, a symbol.
