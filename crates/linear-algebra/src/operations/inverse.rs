@@ -47,16 +47,33 @@ fn is_invertible(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     if !dense.is_square() {
         return Ok(Value::Truth(Truth::False));
     }
+    dense_invertibility(ctx, &dense, &guards).map(Value::Truth)
+}
+
+fn dense_invertibility(ctx: &Ctx<'_>, dense: &Dense, guards: &[Expr]) -> Result<Truth, Error> {
     for &entry in &dense.entries {
         if !ctx.facts(entry)?.is_finite_scalar() {
-            return Ok(Value::Truth(Truth::Unknown));
+            return Ok(Truth::Unknown);
         }
     }
-    if let Some(truth) = triangular_invertibility(ctx, &dense)? {
-        return Ok(Value::Truth(truth));
+    if let Some(truth) = triangular_invertibility(ctx, dense)? {
+        return Ok(truth);
     }
-    let determinant = super::determinant::determinant_of(ctx, &dense)?;
-    determinant_nonzero(ctx, determinant, &guards).map(Value::Truth)
+    let determinant = super::determinant::determinant_of(ctx, dense)?;
+    determinant_nonzero(ctx, determinant, guards)
+}
+
+/// The inversion algorithm checks the unconditioned entries. Also reject
+/// an inverse when the conditions inherited from the input prove singularity.
+pub(crate) fn check_input_conditions(
+    ctx: &Ctx<'_>,
+    dense: &Dense,
+    guards: &[Expr],
+) -> Result<(), Error> {
+    if !guards.is_empty() && dense_invertibility(ctx, dense, guards)? == Truth::False {
+        return Err(singular());
+    }
+    Ok(())
 }
 
 /// No determinant arithmetic is needed for a triangular matrix whose
@@ -148,6 +165,7 @@ pub(crate) fn inverse_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Va
     if !dense.is_square() {
         return Err(not_square("inverse", &dense));
     }
+    check_input_conditions(ctx, &dense, &guards)?;
     let (inverse, added) = inverse_of(ctx, &dense)?;
     guards.extend(added);
     let inverse = with_guards(ctx, inverse, &guards)?;
