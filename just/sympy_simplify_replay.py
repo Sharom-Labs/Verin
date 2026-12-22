@@ -388,7 +388,31 @@ def native_result(text):
             return ('And' if isinstance(n.op, ast.BitAnd) else 'Or') + '[' + convert(n.left) + ',' + convert(n.right) + ']'
         if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.Invert):
             return 'Not[' + convert(n.operand) + ']'
-        return condition(ast.unparse(n))
+        raw = ast.unparse(n)
+        if 'Piecewise' not in raw:
+            return condition(raw)
+        # Translate a nested branch list before handing the surrounding
+        # scalar syntax to the ordinary converter. The placeholders exist
+        # only in the inert translation, never in either engine.
+        parts = {}
+        occupied = {part.id for part in ast.walk(n) if isinstance(part, ast.Name)}
+
+        class NestedBranches(ast.NodeTransformer):
+            def visit_Call(self, call):
+                if isinstance(call.func, ast.Name) and call.func.id == 'Piecewise':
+                    name = 'verinAuditBranch'
+                    while name in occupied:
+                        name += 'X'
+                    occupied.add(name)
+                    parts[name] = convert(call)
+                    return ast.copy_location(ast.Name(id=name, ctx=ast.Load()), call)
+                return self.generic_visit(call)
+
+        translated = condition(ast.unparse(NestedBranches().visit(n)))
+        if parts:
+            translated = re.sub(r'\b(?:' + '|'.join(parts) + r')\b',
+                                lambda m: f'({parts[m[0]]})', translated)
+        return translated
 
     return wolfram_expression(convert(node), held=True)
 
