@@ -37,5 +37,6 @@ def test_cosine_integrals_distinguish_real_paths_from_complex_derivatives(fun, n
     )
     x = Symbol("ci_real", domain=Reals)
     derivative = fun(x).derivative(x)
-    assert derivative.allows(x.equal_to(-1)) is True
+    on_negative_axis = derivative.substitute({x: -1})
+    assert on_negative_axis == Expression.parse(f"-{numerator}(-1)")
     assert derivative.allows(x.equal_to(0)) is False

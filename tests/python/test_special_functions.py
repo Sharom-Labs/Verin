@@ -99,7 +99,8 @@ def test_exponential_integral_derivative_retains_the_complex_branch_guard():
     )
     x = Symbol("ei_real", domain=Reals)
     derivative = special.exponential_integral(x).derivative(x)
-    assert derivative.allows(x.equal_to(-1)) is True
+    on_negative_axis = derivative.substitute({x: -1})
+    assert on_negative_axis == Expression.parse("-exp(-1)")
     assert derivative.allows(x.equal_to(0)) is False
 
 
