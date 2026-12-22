@@ -61,7 +61,8 @@ fn an_infinite_family_has_no_graph_predicate() {
                 ..Default::default()
             },
         )?)?;
-        assert!(real_solution::predicate(ctx, periodic, x)?.is_none());
+        let predicate = session.measure(|| real_solution::predicate(ctx, periodic, x))?;
+        assert!(predicate.is_none());
         Ok(String::new())
     })
     .unwrap();
