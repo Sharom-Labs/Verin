@@ -911,3 +911,119 @@ fn left_polar_uses_the_gram_matrix_on_the_row_side() {
     }
     assert_eq!(p, session.parse("matrix((3,0,0),(0,2,0),(0,0,0))"));
 }
+
+#[test]
+fn matrix_invertibility_exposes_all_three_truth_values() {
+    let session = Session::new();
+    for (value, expected) in [
+        ("matrix((1, 2), (3, 4))", 1),
+        ("matrix((1, 2), (2, 4))", 0),
+        ("matrix((x, 0), (0, 1))", 2),
+    ] {
+        let matrix = session.parse(value);
+        let mut truth = -1;
+        assert_eq!(
+            unsafe { verin_is_invertible(session.ctx, matrix, std::ptr::null(), &mut truth) },
+            OK,
+            "{}",
+            session.message(),
+        );
+        assert_eq!(truth, expected);
+    }
+}
+
+#[test]
+fn matrix_norm_uses_frobenius_by_default_and_accepts_an_induced_order() {
+    let session = Session::new();
+    let a = session.parse("matrix((3,), (-4,))");
+    let mut value = 0;
+    unsafe {
+        assert_eq!(
+            verin_norm(session.ctx, a, std::ptr::null(), &mut value),
+            OK,
+            "{}",
+            session.message()
+        );
+        assert_eq!(value, session.integer(5));
+        let mut options = MaybeUninit::<verin_norm_options>::uninit();
+        verin_norm_options_init(options.as_mut_ptr());
+        let mut options = options.assume_init();
+        options.p = session.integer(1);
+        assert_eq!(
+            verin_norm(session.ctx, a, &options, &mut value),
+            OK,
+            "{}",
+            session.message()
+        );
+        assert_eq!(value, session.integer(7));
+    }
+}
+
+#[test]
+fn the_minimal_polynomial_call_accepts_a_matrix_as_well_as_a_scalar() {
+    let session = Session::new();
+    let x = session.symbol("x");
+    let mut result = 0;
+    for (value, expected) in [("matrix((2,0),(0,2))", "x - 2"), ("2^(1/2)", "x^2 - 2")] {
+        let value = session.parse(value);
+        assert_eq!(
+            unsafe {
+                verin_minimal_polynomial(session.ctx, value, x, std::ptr::null(), &mut result)
+            },
+            OK,
+            "{}",
+            session.message()
+        );
+        assert_eq!(result, session.parse(expected));
+    }
+}
+
+#[test]
+fn spectral_factor_solves_use_the_original_system_coordinates() {
+    let session = Session::new();
+    let a = session.parse("matrix((1,3),(3,1))");
+    let b = session.parse("matrix((7,),(5,))");
+    let expected = session.parse("matrix((1,),(2,))");
+    for kind in [13, 12] {
+        // VERIN_DECOMPOSITION_KIND_SVD, VERIN_DECOMPOSITION_KIND_POLAR
+        let mut d = 0;
+        let mut x = 0;
+        // SAFETY: handles and output slots belong to this live context.
+        unsafe {
+            assert_eq!(
+                verin_decomposition(session.ctx, a, kind, std::ptr::null(), &mut d),
+                OK,
+                "{}",
+                session.message()
+            );
+            assert_eq!(
+                verin_decomposition_solve(session.ctx, d, b, std::ptr::null(), &mut x),
+                OK,
+                "{}",
+                session.message()
+            );
+        }
+        assert_eq!(x, expected);
+    }
+}
+
+#[test]
+fn diagonalizability_distinguishes_defective_and_undecided_symbolic_matrices() {
+    let session = Session::new();
+    for (matrix, expected) in [
+        ("matrix((x,0),(0,x))", 1),
+        ("matrix((x,1),(0,x))", 0),
+        ("matrix((x,x),(0,x))", 2),
+    ] {
+        let a = session.parse(matrix);
+        let mut result = 0;
+        // SAFETY: the handle and output slot belong to this live context.
+        assert_eq!(
+            unsafe { verin_is_diagonalizable(session.ctx, a, std::ptr::null(), &mut result) },
+            OK,
+            "{}",
+            session.message()
+        );
+        assert_eq!(result, expected);
+    }
+}
