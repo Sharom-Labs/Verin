@@ -47,3 +47,9 @@ class SetsOperatorMethods:
 
 
 OPERATOR_METHODS: tuple[type, ...] = (SetsOperatorMethods,)
+
+
+def EuclideanSpace(dimension: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> SetExpression | Expression: ...
+
+
+def UnitVectors(dimension: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> SetExpression | Expression: ...

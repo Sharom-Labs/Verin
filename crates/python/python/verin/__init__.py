@@ -86,7 +86,7 @@ from verin._reports import Evidence, Report, Step
 _interrupts.install()
 
 
-def _mix_in(target: type, mixins: tuple[type, ...]) -> None:
+def _mix_in(target: type, mixins: tuple[type, ...], *, constructors=True) -> None:
     """Copies the generated methods onto the native class.
 
     The native class cannot have Python base classes, and native fast paths
@@ -96,7 +96,8 @@ def _mix_in(target: type, mixins: tuple[type, ...]) -> None:
     for mixin in mixins:
         for name, value in vars(mixin).items():
             if name == "__new__":
-                setattr(target, name, staticmethod(value))
+                if constructors:
+                    setattr(target, name, staticmethod(value))
                 continue
             if (name.startswith("__") and name != "__getitem__") or hasattr(target, name):
                 continue
@@ -122,6 +123,8 @@ from verin._operations.linear_algebra import FRAME_METHODS, POINT_METHODS, VECTO
 _mix_in(Frame, FRAME_METHODS)
 _mix_in(Point, POINT_METHODS)
 _mix_in(Vector, VECTOR_METHODS)
+# Declared geometric dimensions belong to symbols, not to a separate class.
+_mix_in(Symbol, VECTOR_METHODS + POINT_METHODS, constructors=False)
 _mix_in(SeriesExpansion, SERIESEXPANSION_METHODS)
 SeriesExpansion.__add__ = SeriesExpansion.__radd__ = SeriesExpansion.series_add
 SeriesExpansion.__mul__ = SeriesExpansion.__rmul__ = SeriesExpansion.series_multiply

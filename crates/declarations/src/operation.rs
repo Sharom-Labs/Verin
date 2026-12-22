@@ -178,6 +178,8 @@ pub enum CallStyle {
     Constructor { on: Type },
     /// A free function, allowed only for the reasons the principles list.
     Function,
+    /// A free constructor with its approved Python spelling.
+    NamedFunction { python: &'static str },
     /// Mathematical notation taking expressions or exact Python numbers.
     MathFunction,
     /// A nullary constructor in Rust and C, exposed as a value in Python.

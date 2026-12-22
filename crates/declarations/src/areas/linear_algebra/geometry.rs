@@ -87,8 +87,8 @@ pub(crate) const OPERATIONS: &[Operation] = &[
         "vector.dimension",
         CallStyle::Property,
         &[VECTOR],
-        Type::Integer,
-        "The number of components of the vector.",
+        Type::Expression,
+        "The number of components of the vector, possibly symbolic.",
     ),
     operation(
         "vector.component",

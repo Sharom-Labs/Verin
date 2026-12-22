@@ -326,8 +326,8 @@ class LinearAlgebraVectorMethods:
         return _verin.call("vector.components", self, frame, budget=budget)
 
     @property
-    def dimension(self) -> int | Expression:
-        """The number of components of the vector."""
+    def dimension(self) -> Expression:
+        """The number of components of the vector, possibly symbolic."""
         return _verin.call("vector.dimension", self)
 
     def __getitem__(self, index: int, /) -> Expression:

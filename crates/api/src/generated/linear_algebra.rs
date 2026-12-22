@@ -45,7 +45,7 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "point", parameters: &[crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "vector.components", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "point.coordinates", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
-    crate::OperationSignature { name: "vector.dimension", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "vector.dimension", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "vector.component", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "vector.dot", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "vector.cross", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -955,13 +955,13 @@ pub trait LinearAlgebraOperations {
     /// No certificate: The result is built directly from the input components.
     fn point_coordinates(&self, point: Expr, options: PointCoordinatesOptions) -> Result<Vec<Expr>, Error>;
 
-    /// The number of components of the vector.
+    /// The number of components of the vector, possibly symbolic.
     ///
     /// - `vector`: A vector.
     ///
     /// No claim: The result is built directly from the input components.
     /// No certificate: The result is built directly from the input components.
-    fn vector_dimension(&self, vector: Expr, options: VectorDimensionOptions) -> Result<Integer, Error>;
+    fn vector_dimension(&self, vector: Expr, options: VectorDimensionOptions) -> Result<Expr, Error>;
 
     /// Returns a single component in the standard frame.
     ///
@@ -1222,10 +1222,10 @@ macro_rules! methods { () => {
         into_list("point.coordinates", result)?.into_iter().map(|item| into_expression("point.coordinates", item)).collect()
     }
 
-    fn vector_dimension(&self, vector: Expr, options: VectorDimensionOptions) -> Result<Integer, Error> {
+    fn vector_dimension(&self, vector: Expr, options: VectorDimensionOptions) -> Result<Expr, Error> {
         let VectorDimensionOptions { budget } = options;
-        let result = self.typed_call(&VECTOR_DIMENSION, &[Value::Expr(vector)], budget, crate::CallResultKind::Other)?;
-        into_integer("vector.dimension", result)
+        let result = self.typed_call(&VECTOR_DIMENSION, &[Value::Expr(vector)], budget, crate::CallResultKind::Expression)?;
+        into_expression("vector.dimension", result)
     }
 
     fn vector_component(&self, vector: Expr, index: &Integer, options: VectorComponentOptions) -> Result<Expr, Error> {

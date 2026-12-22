@@ -648,6 +648,8 @@ const CONDITIONS: [BuiltinFunction; 15] = [
 /// The functions whose calls are sets, by registered name.
 const SETS: &[(&str, Kind)] = &[
     ("Functions", Kind::SetExpression),
+    ("EuclideanSpace", Kind::SetExpression),
+    ("UnitVectors", Kind::SetExpression),
     ("Naturals", Kind::SetExpression),
     ("Integers", Kind::SetExpression),
     ("Rationals", Kind::SetExpression),

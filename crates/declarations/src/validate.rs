@@ -158,6 +158,14 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
                 report("the Python constant name must be a Python identifier".to_owned());
             }
         }
+        CallStyle::NamedFunction { python } => {
+            if !python.is_ascii()
+                || !is_snake_case(&python.to_ascii_lowercase())
+                || RESERVED.contains(&python)
+            {
+                report("the Python function name must be a Python identifier".to_owned());
+            }
+        }
         CallStyle::Function => {}
     }
 

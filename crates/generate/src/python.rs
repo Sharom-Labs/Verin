@@ -232,7 +232,7 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
     for operation in operations.iter().filter(|operation| {
         matches!(
             operation.style,
-            CallStyle::Function | CallStyle::MathFunction
+            CallStyle::Function | CallStyle::NamedFunction { .. } | CallStyle::MathFunction
         )
     }) {
         if operation.name == "arctan_xy" {
@@ -254,7 +254,7 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
             stub,
         );
         if !matches!(operation.name, "polynomial_ring" | "finite_field") {
-            exported.push(identifier(operation));
+            exported.push(member(operation));
         }
     }
 
@@ -315,7 +315,10 @@ pub(crate) fn on(operation: &Operation) -> Option<&'static str> {
         CallStyle::Static { on }
         | CallStyle::Constructor { on }
         | CallStyle::ClassConstant { on, .. } => Some(class_name(on)),
-        CallStyle::Function | CallStyle::MathFunction | CallStyle::Constant { .. } => None,
+        CallStyle::Function
+        | CallStyle::NamedFunction { .. }
+        | CallStyle::MathFunction
+        | CallStyle::Constant { .. } => None,
     }
 }
 
@@ -637,7 +640,9 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
 /// The actual Python member in the standard binding (before any adapters
 /// for a public overload or for display of the constructor as a class).
 pub(crate) fn member(operation: &Operation) -> String {
-    if matches!(operation.style, CallStyle::Constructor { .. }) {
+    if let CallStyle::NamedFunction { python } = operation.style {
+        python.to_owned()
+    } else if matches!(operation.style, CallStyle::Constructor { .. }) {
         "__new__".to_owned()
     } else if operation.style == CallStyle::Callable {
         "__call__".to_owned()

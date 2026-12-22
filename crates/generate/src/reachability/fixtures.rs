@@ -51,6 +51,7 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
         ("element_of", "set") => E("Reals"),
         ("arcosh", _) => E("2"),
         ("phase", _) => E("I"),
+        ("unit_vectors" | "euclidean_space", "dimension") => E("3"),
         ("matrix_add" | "matrix_multiply", "other") => MATRIX,
         ("linear_solve", "right_side") => E("matrix((4,), (9,))"),
         ("complex_interval", _) => INTERVAL,

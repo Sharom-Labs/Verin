@@ -37,13 +37,28 @@ ordered component data as a slice. The root is a class value in Python and
 a nullary operation in the handle-based Rust and C APIs. No second
 arithmetic implementation lives in a binding.
 
+## Standard-frame symbols
+
+`Symbol("u", domain=Reals**3)` is a vector symbol and
+`Symbol("p", domain=EuclideanSpace(3))` is a point symbol. Both keep the
+`Symbol` class. The domain, not the symbol name, determines which affine
+operations are valid. `Symbol("n", domain=UnitVectors(3))` is a real
+vector and supplies the exact identities `n.dot(n) == Integer(1)` and
+`n.norm() == Integer(1)`.
+
+Components project from the whole value: substituting `Vector(2, 5, 9)`
+for `u` in `u[1]` gives `Integer(5)`. `str(u[1])` uses square brackets,
+while pretty and LaTeX output use a subscript. The `dimension` property returns an exact expression. For symbolic dimensions,
+a projection carries its index bound when the bound cannot be proved;
+enumerating a component list requires a known size.
+
 ## Scope and representation
 
 The initial cross product computes the three oriented minors directly.
 It does not expose a bivector or a dual operation; those require the
-separate geometric-algebra layer. Only explicit finite scalar components
-and the standard frame are accepted here. This slice does not give shape
-semantics to symbols or define transformation rules for axial vectors.
+separate geometric-algebra layer. Only standard-frame components are
+accepted here. This slice does not define transformation rules for axial
+vectors.
 
 ## Later slices
 

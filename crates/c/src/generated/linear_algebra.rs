@@ -253,7 +253,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         parameters: &[
             ParameterInfo { name: c"vector", kind: c"expression", default: None },
         ],
-        result: c"integer",
+        result: c"expression",
     },
     OperationInfo {
         name: c"vector.component",
@@ -2569,7 +2569,7 @@ unsafe fn vector_dimension_options(ctx: &Ctx<'_>, options: *const verin_vector_d
     Ok(chosen)
 }
 
-/// The number of components of the vector.
+/// The number of components of the vector, possibly symbolic.
 ///
 /// # Safety
 ///
@@ -2586,8 +2586,7 @@ pub unsafe extern "C" fn verin_vector_dimension(
         calls::expression(ctx, result, |ctx| {
             let vector = Expr::from_bits(vector);
             let options = vector_dimension_options(ctx, options)?;
-            let value = ctx.vector_dimension(vector, options)?;
-            ctx.integer(value)
+            ctx.vector_dimension(vector, options)
         })
     }
 }

@@ -475,9 +475,9 @@ void verin_point_coordinates_options_init(verin_point_coordinates_options* optio
 verin_status verin_point_coordinates(verin_context* ctx, verin_expression point, const verin_point_coordinates_options* options, verin_value** result);
 
 /*
- * vector.dimension: The number of components of the vector.
+ * vector.dimension: The number of components of the vector, possibly symbolic.
  *   vector (expression): A vector.
- * Result (integer): an integer expression.
+ * Result (expression): an expression.
  * No claim: The result is built directly from the input components.
  * No certificate: The result is built directly from the input components.
  */

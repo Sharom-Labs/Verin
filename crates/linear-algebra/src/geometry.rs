@@ -1,18 +1,21 @@
 //! Explicit standard-frame vectors and points. The registered heads keep
 //! ordered components as expression children, including for substitution.
 
+use std::borrow::Cow;
+
 use verin_kernel::{
-    BuiltinFunction as F, Construction, Ctx, Error, ErrorKind, Expr, Facts, FunctionDescriptor,
-    FunctionId, Integer, NodeView, RegistrationError, RegistryBuilder, RuleOutcome, Shape, Truth,
-    Value,
+    BuiltinFunction as F, Construction, Ctx, Error, ErrorKind, Expr, FactBits, Facts,
+    FunctionDescriptor, FunctionId, Integer, NodeView, PropertyValue, RegistrationError,
+    RegistryBuilder, RuleOutcome, Shape, Truth, Value,
 };
 
 use crate::matrix::split_guards;
-use crate::operations::{expression, invalid, size};
+use crate::operations::{expression, invalid};
 
 const VECTOR: &str = "Vector";
 const POINT: &str = "Point";
 const WORLD: &str = "frame_world";
+const COMPONENT: &str = "vector_component";
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     for name in [VECTOR, POINT, WORLD] {
@@ -25,6 +28,18 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
             facts: (name != WORLD).then_some(facts),
         })?;
     }
+    let projection = builder.function(FunctionDescriptor {
+        name: COMPONENT.into(),
+        arity: Some(2),
+        decorations: Default::default(),
+        properties: Default::default(),
+        construct: Some(construct_component),
+        facts: Some(component_facts),
+    })?;
+    // Construction has discharged or retained the index bound. The scalar
+    // call has no additional definedness condition beyond its arguments.
+    let total = builder.property_key(verin_core_functions::TOTAL);
+    builder.function_property(projection, total, PropertyValue::Flag(true))?;
     builder.operation("frame.world", |ctx, _| {
         Ok(Value::Expr(make(ctx, WORLD, &[])?))
     })?;
@@ -37,9 +52,10 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         components(ctx, args, POINT)
     })?;
     builder.operation("vector.dimension", |ctx, args| {
-        let value = expression("dimension", args, 0)?;
-        let (entries, _) = entries(ctx, value, VECTOR)?;
-        Ok(Value::Integer(Integer::from_u64(entries.len() as u64)))
+        let (value, guards) = split_guards(ctx, ctx.force(expression("dimension", args, 0)?)?)?;
+        Ok(Value::Expr(
+            ctx.guarded(dimension(ctx, value, VECTOR)?, &guards)?,
+        ))
     })?;
     builder.operation("vector.component", component)?;
     builder.operation("vector.dot", |ctx, args| products(ctx, args, false))?;
@@ -49,12 +65,6 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
 }
 
 fn validate(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
-    if c.arguments().is_empty() {
-        return Err(invalid(
-            "components",
-            "give at least one finite scalar component",
-        ));
-    }
     for &e in c.arguments() {
         if !is_scalar(c.ctx(), e)? {
             return Err(invalid("components", "give finite scalar components"));
@@ -116,17 +126,130 @@ fn construct(ctx: &Ctx<'_>, args: &[Value], name: &str) -> Result<Value, Error> 
     ))
 }
 
-fn entries<'w>(ctx: &Ctx<'w>, value: Expr, name: &str) -> Result<(&'w [Expr], Vec<Expr>), Error> {
-    let (value, guards) = split_guards(ctx, ctx.force(value)?)?;
+fn head(ctx: &Ctx<'_>, e: Expr, name: &str) -> Result<bool, Error> {
+    Ok(matches!(ctx.view(e)?, NodeView::Call { function, .. }
+        if Some(function) == ctx.registry().function(name)))
+}
+
+fn geometry_kind(ctx: &Ctx<'_>, value: Expr) -> Result<Option<&'static str>, Error> {
+    let facts = ctx.facts(value)?;
+    if !facts.domain.shape.as_ref().is_some_and(|s| s.0.len() == 1) {
+        return Ok(None);
+    }
+    let point_domain = match facts.domain.custom {
+        Some(domain) => head(ctx, domain, "EuclideanSpace")?,
+        None => false,
+    };
+    if head(ctx, value, POINT)? || point_domain {
+        return Ok(Some(POINT));
+    }
+    Ok(Some(VECTOR))
+}
+
+fn dimension(ctx: &Ctx<'_>, value: Expr, name: &str) -> Result<Expr, Error> {
+    if geometry_kind(ctx, value)? == Some(name)
+        && let Some(shape) = &ctx.facts(value)?.domain.shape
+        && let [n] = shape.0.as_slice()
+    {
+        return Ok(*n);
+    }
+    Err(invalid("value", format!("use a {name} in Frame.world")))
+}
+
+fn explicit_entries<'w>(ctx: &Ctx<'w>, value: Expr) -> Result<Option<&'w [Expr]>, Error> {
     if let NodeView::Call {
         function,
         arguments,
     } = ctx.view(value)?
-        && Some(function) == ctx.registry().function(name)
+        && [VECTOR, POINT]
+            .iter()
+            .any(|name| Some(function) == ctx.registry().function(name))
     {
-        return Ok((arguments, guards));
+        return Ok(Some(arguments));
     }
-    Err(invalid("value", format!("use a {name} in Frame.world")))
+    Ok(None)
+}
+
+fn construct_component(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
+    let ctx = c.ctx();
+    let &[value, i] = c.arguments() else {
+        unreachable!()
+    };
+    let Some(kind) = geometry_kind(ctx, value)? else {
+        return Err(invalid("value", "use a vector or point"));
+    };
+    let NodeView::Integer(index) = ctx.view(i)? else {
+        return Err(invalid("index", "use a nonnegative integer index"));
+    };
+    if index.is_negative() {
+        return Err(invalid("index", "use a nonnegative integer index"));
+    }
+    let n = dimension(ctx, value, kind)?;
+    let condition = ctx.construct_builtin(F::Less, &[i, n])?;
+    match verin_core_functions::decide(ctx, condition)? {
+        Truth::False => {
+            return Err(invalid(
+                "index",
+                "use a zero-based index below the vector's dimension",
+            ));
+        }
+        Truth::True => {}
+        Truth::Unknown | Truth::UnknownWith(_) => c.require(condition),
+    }
+    if let Some(entries) = explicit_entries(ctx, value)? {
+        let i = index
+            .to_i64()
+            .and_then(|i| usize::try_from(i).ok())
+            .and_then(|i| entries.get(i))
+            .copied()
+            .ok_or_else(|| {
+                invalid(
+                    "index",
+                    "use a zero-based index below the vector's dimension",
+                )
+            })?;
+        return Ok(RuleOutcome::Replace(i));
+    }
+    Ok(RuleOutcome::Keep)
+}
+
+fn component_facts(ctx: &Ctx<'_>, _: FunctionId, args: &[Expr]) -> Facts {
+    let mut f = Facts::default();
+    if let Ok(value) = ctx.facts(args[0]) {
+        f.domain.standard = value.domain.standard;
+        f.bits = FactBits(FactBits::SCALAR);
+    }
+    f
+}
+
+fn entries<'w>(
+    ctx: &Ctx<'w>,
+    value: Expr,
+    name: &str,
+) -> Result<(Cow<'w, [Expr]>, Vec<Expr>), Error> {
+    let (value, guards) = split_guards(ctx, ctx.force(value)?)?;
+    let n = dimension(ctx, value, name)?;
+    if let Some(entries) = explicit_entries(ctx, value)? {
+        return Ok((Cow::Borrowed(entries), guards));
+    }
+    let NodeView::Integer(n) = ctx.view(n)? else {
+        return Err(invalid(
+            "dimension",
+            "give a known dimension to enumerate the components",
+        ));
+    };
+    let n = n
+        .to_i64()
+        .and_then(|i| u32::try_from(i).ok())
+        .ok_or_else(|| invalid("dimension", "the component list is too large"))?;
+    let entries = (0..n)
+        .map(|i| {
+            ctx.check()?;
+            let i = ctx.integer(Integer::from_u64(u64::from(i)))?;
+            make(ctx, COMPONENT, &[value, i])
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok((Cow::Owned(entries), guards))
 }
 
 fn components(ctx: &Ctx<'_>, args: &[Value], name: &str) -> Result<Value, Error> {
@@ -141,15 +264,16 @@ fn components(ctx: &Ctx<'_>, args: &[Value], name: &str) -> Result<Value, Error>
 }
 
 fn component(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
-    let (values, guards) = entries(ctx, expression("component", args, 0)?, VECTOR)?;
-    let index = size(args, 1, "index")?;
-    let value = *values.get(index).ok_or_else(|| {
-        invalid(
-            "index",
-            "use a zero-based index below the vector's dimension",
-        )
-    })?;
-    Ok(Value::Expr(ctx.guarded(value, &guards)?))
+    let value = expression("component", args, 0)?;
+    let (value, guards) = split_guards(ctx, ctx.force(value)?)?;
+    dimension(ctx, value, VECTOR)?;
+    let Some(Value::Integer(index)) = args.get(1) else {
+        return Err(invalid("index", "use a nonnegative integer index"));
+    };
+    let i = ctx.integer(index.clone())?;
+    Ok(Value::Expr(
+        ctx.guarded(make(ctx, COMPONENT, &[value, i])?, &guards)?,
+    ))
 }
 
 fn matching(a: &[Expr], b: &[Expr]) -> Result<(), Error> {
@@ -171,11 +295,30 @@ fn subtract(ctx: &Ctx<'_>, x: Expr, y: Expr) -> Result<Expr, Error> {
     ctx.add(x, negate(ctx, y)?)
 }
 
+fn unit_vector(ctx: &Ctx<'_>, value: Expr) -> Result<bool, Error> {
+    match ctx.facts(value)?.domain.custom {
+        Some(domain) => head(ctx, domain, "UnitVectors"),
+        None => Ok(false),
+    }
+}
+
 fn products(ctx: &Ctx<'_>, args: &[Value], cross: bool) -> Result<Value, Error> {
-    let (a, mut guards) = entries(ctx, expression("vector product", args, 0)?, VECTOR)?;
-    let (b, other) = entries(ctx, expression("vector product", args, 1)?, VECTOR)?;
+    let left = expression("vector product", args, 0)?;
+    let right = expression("vector product", args, 1)?;
+    if !cross {
+        let (left, mut guards) = split_guards(ctx, ctx.force(left)?)?;
+        let (right, other) = split_guards(ctx, ctx.force(right)?)?;
+        if left == right && unit_vector(ctx, left)? {
+            guards.extend(other);
+            return Ok(Value::Expr(
+                ctx.guarded(ctx.integer(Integer::ONE)?, &guards)?,
+            ));
+        }
+    }
+    let (a, mut guards) = entries(ctx, left, VECTOR)?;
+    let (b, other) = entries(ctx, right, VECTOR)?;
     guards.extend(other);
-    matching(a, b)?;
+    matching(&a, &b)?;
     let result = if cross {
         if a.len() != 3 {
             return Err(Error::new(
@@ -192,7 +335,7 @@ fn products(ctx: &Ctx<'_>, args: &[Value], cross: bool) -> Result<Value, Error> 
     } else {
         let terms = a
             .iter()
-            .zip(b)
+            .zip(b.iter())
             .map(|(&x, &y)| ctx.multiply(x, y))
             .collect::<Result<Vec<_>, _>>()?;
         ctx.construct_builtin(F::Add, &terms)?
@@ -201,7 +344,8 @@ fn products(ctx: &Ctx<'_>, args: &[Value], cross: bool) -> Result<Value, Error> 
 }
 
 fn norm(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
-    let (values, mut guards) = entries(ctx, expression("norm", args, 0)?, VECTOR)?;
+    let value = expression("norm", args, 0)?;
+    let (plain, mut guards) = split_guards(ctx, ctx.force(value)?)?;
     guards.extend(frame_guards(ctx, args.get(2))?);
     let two = ctx.integer(Integer::from_i64(2))?;
     let p = match args.get(1) {
@@ -219,6 +363,11 @@ fn norm(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         }
     };
     let one = ctx.integer(Integer::ONE)?;
+    if p == two && unit_vector(ctx, plain)? {
+        return Ok(Value::Expr(ctx.guarded(one, &guards)?));
+    }
+    let (values, extra) = entries(ctx, plain, VECTOR)?;
+    guards.extend(extra);
     let minus_one = ctx.integer(Integer::from_i64(-1))?;
     let infinity = ctx.construct_builtin(F::Infinity, &[])?;
     let absolute = |x| ctx.construct_builtin(F::Magnitude, &[x]);
@@ -295,29 +444,22 @@ pub fn geometry_binary(
             .domain
             .shape
             .as_ref()
-            .is_some_and(|shape| shape.0.len() == 1)
+            .is_some_and(|s| s.0.len() == 1)
         {
             return Ok(None);
         }
-        let (value, guards) = split_guards(ctx, ctx.force(expr)?)?;
-        if let NodeView::Call {
-            function,
-            arguments,
-        } = ctx.view(value)?
-        {
-            for name in [VECTOR, POINT] {
-                if Some(function) == ctx.registry().function(name) {
-                    return Ok(Some((name, arguments, guards)));
-                }
-            }
-        }
-        Ok(None)
+        let (value, _) = split_guards(ctx, ctx.force(expr)?)?;
+        let Some(kind) = geometry_kind(ctx, value)? else {
+            return Ok(None);
+        };
+        let (values, guards) = entries(ctx, expr, kind)?;
+        Ok(Some((kind, values, guards)))
     };
     let (a_kind, b_kind) = (geometry(a)?, geometry(b)?);
     let (head, terms, guards) = match (op, a_kind, b_kind) {
         (_, None, None) => return Ok(None),
         (Add | Subtract, Some((ak, a, mut guards)), Some((bk, b, right))) => {
-            matching(a, b)?;
+            matching(&a, &b)?;
             guards.extend(right);
             let head = match (op, ak, bk) {
                 (Add, VECTOR, VECTOR) | (Subtract, VECTOR, VECTOR) | (Subtract, POINT, POINT) => {
@@ -333,7 +475,7 @@ pub fn geometry_binary(
             };
             let terms = a
                 .iter()
-                .zip(b)
+                .zip(b.iter())
                 .map(|(&x, &y)| {
                     if matches!(op, Add) {
                         ctx.add(x, y)

@@ -462,12 +462,12 @@ Returns the point's coordinates in the given frame.
 
 ## `vector.dimension`
 
-The number of components of the vector.
+The number of components of the vector, possibly symbolic.
 
 - Python: `value.dimension`
 - Rust: `ctx.vector_dimension(…)`
 - C: `verin_vector_dimension(…)`
-- Result: `integer`
+- Result: `expression`
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |

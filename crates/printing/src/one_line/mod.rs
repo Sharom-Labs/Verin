@@ -418,6 +418,17 @@ impl<'w> Printer<'_, 'w> {
                     return Ok(());
                 }
                 let descriptor = self.ctx.registry().function_descriptor(function);
+                if let [value, index] = arguments
+                    && descriptor
+                        .is_some_and(|d| d.name == "vector_component" && d.decorations.is_empty())
+                {
+                    self.expression(*value, level::ATOM)?;
+                    self.out.push('[');
+                    self.expression(*index, level::SUM)?;
+                    self.out.push(']');
+                    return Ok(());
+                }
+
                 if let [x, y] = arguments
                     && descriptor.is_some_and(|d| d.name == "arctan_xy" && d.decorations.is_empty())
                 {

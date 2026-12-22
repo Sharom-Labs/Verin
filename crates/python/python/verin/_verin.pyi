@@ -61,7 +61,7 @@ class Integer(Number):
 class Rational(Number):
     def __new__(cls, numerator: int, denominator: int) -> Rational | Integer: ...  # type: ignore[misc]
 
-class Symbol(Expression):
+class Symbol(Expression, LinearAlgebraVectorMethods, LinearAlgebraPointMethods):
     def __new__(
         cls,
         name: str,

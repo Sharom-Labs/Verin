@@ -12,6 +12,7 @@ mod algebra;
 pub mod derivative_of;
 mod domain;
 pub mod finite;
+mod geometry;
 pub use domain::MEMBER_FACTS_FROM;
 mod functions;
 mod interval;
@@ -29,6 +30,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     functions::register(builder)?;
     derivative_of::register(builder)?;
     finite::register(builder)?;
+    geometry::register(builder)?;
     builder.domain_facts(domain::facts)?;
     builder.application_facts(functions::application_facts)
 }
@@ -36,5 +38,6 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
 /// Registers the operations declared for this area in the public API.
 pub fn register_operations(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     operator_api::register(builder)?;
+    geometry::register_operations(builder)?;
     algebra::register(builder)
 }

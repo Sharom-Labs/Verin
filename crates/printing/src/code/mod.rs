@@ -403,6 +403,19 @@ impl<'w> Printer<'_, 'w> {
             self.out.push(')');
             return Ok(());
         }
+        if let [value, index] = arguments
+            && self
+                .ctx
+                .registry()
+                .function_descriptor(function)
+                .is_some_and(|d| d.name == "vector_component" && d.decorations.is_empty())
+        {
+            self.receiver(*value)?;
+            self.out.push('[');
+            self.expression(*index, level::SUM)?;
+            self.out.push(']');
+            return Ok(());
+        }
         if crate::rings::write(self.ctx, self.out, function, arguments, true)? {
             return Ok(());
         }
