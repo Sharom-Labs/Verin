@@ -4,9 +4,9 @@
 use std::borrow::Cow;
 
 use verin_kernel::{
-    BuiltinFunction as F, Construction, Ctx, Error, ErrorKind, Expr, FactBits, Facts,
-    FunctionDescriptor, FunctionId, Integer, NodeView, PropertyValue, RegistrationError,
-    RegistryBuilder, RuleOutcome, Shape, Truth, Value,
+    BuiltinFunction as F, Construction, Ctx, Error, ErrorKind, Expr, FactBits, Facts, FunctionId,
+    Integer, NodeView, NotationMetadata, PropertyValue, RegistrationError, RegistryBuilder,
+    RuleOutcome, Shape, StaticNotation as N, StaticNotations, Truth, Value,
 };
 
 use crate::matrix::split_guards;
@@ -18,50 +18,67 @@ const WORLD: &str = "frame_world";
 const COMPONENT: &str = "vector_component";
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    for name in [VECTOR, POINT, WORLD] {
-        builder.function(FunctionDescriptor {
-            name: name.into(),
-            decorations: Default::default(),
-            arity: (name == WORLD).then_some(0),
-            properties: Default::default(),
-            construct: (name != WORLD).then_some(validate),
-            facts: (name != WORLD).then_some(facts),
-        })?;
+    static ROWS: [N; 14] = [
+        N::head(POINT, 0)
+            .with_variable_arity()
+            .with_metadata(geometric_value),
+        N::head(VECTOR, 0)
+            .with_variable_arity()
+            .with_metadata(geometric_value),
+        N::operation(
+            "frame.world",
+            |ctx, _| Ok(Value::Expr(make(ctx, WORLD, &[])?)),
+            0,
+        ),
+        N::head(WORLD, 0),
+        N::operation("point", |ctx, args| construct(ctx, args, POINT), 0),
+        N::operation(
+            "point.coordinates",
+            |ctx, args| components(ctx, args, POINT),
+            0,
+        ),
+        N::operation("vector", |ctx, args| construct(ctx, args, VECTOR), 0),
+        N::operation("vector.component", component, 0),
+        N::operation(
+            "vector.components",
+            |ctx, args| components(ctx, args, VECTOR),
+            0,
+        ),
+        N::operation("vector.cross", |ctx, args| products(ctx, args, true), 0),
+        N::operation(
+            "vector.dimension",
+            |ctx, args| {
+                let (value, guards) =
+                    split_guards(ctx, ctx.force(expression("dimension", args, 0)?)?)?;
+                Ok(Value::Expr(
+                    ctx.guarded(dimension(ctx, value, VECTOR)?, &guards)?,
+                ))
+            },
+            0,
+        ),
+        N::operation("vector.dot", |ctx, args| products(ctx, args, false), 0),
+        N::operation("vector.norm", norm, 0),
+        N::head(COMPONENT, 2).with_metadata(projection),
+    ];
+    builder.static_notations(StaticNotations::new(&ROWS))
+}
+
+fn geometric_value(_: &str) -> NotationMetadata {
+    NotationMetadata {
+        construct: Some(validate),
+        facts: Some(facts),
+        properties: &[],
     }
-    let projection = builder.function(FunctionDescriptor {
-        name: COMPONENT.into(),
-        arity: Some(2),
-        decorations: Default::default(),
-        properties: Default::default(),
+}
+
+fn projection(_: &str) -> NotationMetadata {
+    NotationMetadata {
         construct: Some(construct_component),
         facts: Some(component_facts),
-    })?;
-    // Construction has discharged or retained the index bound. The scalar
-    // call has no additional definedness condition beyond its arguments.
-    let total = builder.property_key(verin_core_functions::TOTAL);
-    builder.function_property(projection, total, PropertyValue::Flag(true))?;
-    builder.operation("frame.world", |ctx, _| {
-        Ok(Value::Expr(make(ctx, WORLD, &[])?))
-    })?;
-    builder.operation("vector", |ctx, args| construct(ctx, args, VECTOR))?;
-    builder.operation("point", |ctx, args| construct(ctx, args, POINT))?;
-    builder.operation("vector.components", |ctx, args| {
-        components(ctx, args, VECTOR)
-    })?;
-    builder.operation("point.coordinates", |ctx, args| {
-        components(ctx, args, POINT)
-    })?;
-    builder.operation("vector.dimension", |ctx, args| {
-        let (value, guards) = split_guards(ctx, ctx.force(expression("dimension", args, 0)?)?)?;
-        Ok(Value::Expr(
-            ctx.guarded(dimension(ctx, value, VECTOR)?, &guards)?,
-        ))
-    })?;
-    builder.operation("vector.component", component)?;
-    builder.operation("vector.dot", |ctx, args| products(ctx, args, false))?;
-    builder.operation("vector.cross", |ctx, args| products(ctx, args, true))?;
-    builder.operation("vector.norm", norm)?;
-    Ok(())
+        // Construction discharges or retains the index bound. The call has
+        // no additional definedness condition beyond its arguments.
+        properties: &[(verin_core_functions::TOTAL, PropertyValue::Flag(true))],
+    }
 }
 
 fn validate(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {

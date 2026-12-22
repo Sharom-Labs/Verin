@@ -103,7 +103,11 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
     }
 
     match operation.style {
-        CallStyle::Method | CallStyle::Property | CallStyle::Callable | CallStyle::Index | CallStyle::Protocol { .. } => {
+        CallStyle::Method
+        | CallStyle::Property
+        | CallStyle::Callable
+        | CallStyle::Index
+        | CallStyle::Protocol { .. } => {
             if operation.style == CallStyle::Index
                 && (!matches!(operation.parameters, [_, index] if index.kind == Type::Integer && index.default.is_none() && !index.keyword_only)
                     || operation.lazy != LazyForm::No)

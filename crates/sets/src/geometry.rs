@@ -2,35 +2,44 @@
 //! rank one; only a unit-vector domain promises unit length.
 
 use verin_kernel::{
-    Construction, Ctx, Error, ErrorKind, Expr, Facts, FunctionDescriptor, NodeView,
-    RegistrationError, RegistryBuilder, RuleOutcome, Shape, StandardDomain, Value,
+    Construction, Ctx, Error, ErrorKind, Expr, Facts, NodeView, NotationMetadata,
+    RegistrationError, RegistryBuilder, RuleOutcome, Shape, StandardDomain, StaticNotation as N,
+    StaticNotations, Value,
 };
 
 const EUCLIDEAN: &str = "EuclideanSpace";
 const UNIT_VECTORS: &str = "UnitVectors";
 
 pub(super) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    for head in [EUCLIDEAN, UNIT_VECTORS] {
-        builder.function(FunctionDescriptor {
-            name: head.into(),
-            decorations: Default::default(),
-            arity: Some(1),
-            properties: Default::default(),
-            construct: Some(validate),
-            facts: None,
-        })?;
-    }
-    Ok(())
+    static HEADS: [N; 2] = [
+        N::head(EUCLIDEAN, 1).with_metadata(domain),
+        N::head(UNIT_VECTORS, 1).with_metadata(domain),
+    ];
+    builder.static_notations(StaticNotations::new(&HEADS))
 }
 
 pub(super) fn register_operations(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    builder.operation("euclidean_space", |ctx, args| {
-        construct(ctx, EUCLIDEAN, args)
-    })?;
-    builder.operation("unit_vectors", |ctx, args| {
-        construct(ctx, UNIT_VECTORS, args)
-    })?;
-    Ok(())
+    static OPERATIONS: [N; 2] = [
+        N::operation(
+            "euclidean_space",
+            |ctx, args| construct(ctx, EUCLIDEAN, args),
+            0,
+        ),
+        N::operation(
+            "unit_vectors",
+            |ctx, args| construct(ctx, UNIT_VECTORS, args),
+            0,
+        ),
+    ];
+    builder.static_notations(StaticNotations::new(&OPERATIONS))
+}
+
+fn domain(_: &str) -> NotationMetadata {
+    NotationMetadata {
+        construct: Some(validate),
+        facts: None,
+        properties: &[],
+    }
 }
 
 fn construct(ctx: &Ctx<'_>, name: &str, args: &[Value]) -> Result<Value, Error> {
