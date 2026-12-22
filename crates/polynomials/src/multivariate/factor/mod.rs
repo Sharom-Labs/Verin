@@ -7,7 +7,7 @@
 mod diophantine;
 mod hensel;
 mod leading;
-mod linear_projection;
+pub(super) mod linear_projection;
 mod wang;
 
 use std::cmp::Ordering;

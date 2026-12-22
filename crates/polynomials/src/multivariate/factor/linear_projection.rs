@@ -14,59 +14,11 @@ pub(super) fn try_split(
     order: crate::MonomialOrder,
     run: &Run,
 ) -> Result<Option<MultivariateIntegerFactorization>, PolynomialError> {
-    if input.terms().len() < 16 {
-        return Ok(None);
-    }
-    let Some((monomial, leading)) = input.leading_term() else {
+    let Some((weights, restricted)) = project(input, run)? else {
         return Ok(None);
     };
-    let degree = monomial.exponents()[0];
-    if !(2..=256).contains(&degree) || monomial.total_degree() != u64::from(degree) {
-        return Ok(None);
-    }
-    let count = input.variable_count();
-    let mut weights = vec![Integer::ZERO; count];
-    weights[0] = Integer::ONE;
-    let scale = leading.multiply(&Integer::from_u64(u64::from(degree)), run)?;
-    // In F(x0 + w1*x1 + ...) the coefficients of x0^(d-1)*xi give wi
-    // after division by d*lc(F). Only try an integral triangular change.
-    for (m, c) in &input.terms()[1..] {
-        let e = m.exponents();
-        if e[0] < degree - 1 {
-            break;
-        }
-        if e[0] == degree - 1 && m.total_degree() == u64::from(degree) {
-            let i = e[1..]
-                .iter()
-                .position(|&x| x == 1)
-                .expect("degree one in other variables")
-                + 1;
-            let (weight, remainder) = c.divide_floor(&scale, run)?;
-            if !remainder.is_zero() {
-                return Ok(None);
-            }
-            weights[i] = weight;
-        }
-    }
-    if weights.iter().any(Integer::is_zero) {
-        return Ok(None);
-    }
-    for (i, weight) in weights.iter().enumerate().skip(1) {
-        if !proportional(input, i, weight, run)? {
-            return Ok(None);
-        }
-    }
-    // In coordinates t=x0+sum(wi*xi), xi, the verified identities give
-    // zero derivatives in every coordinate except t. In characteristic
-    // zero the polynomial is therefore its restriction F(t,0,...,0).
-    let mut coeffs = vec![Integer::ZERO; degree as usize + 1];
-    for (m, c) in input.terms() {
-        let e = m.exponents()[0];
-        if m.total_degree() == u64::from(e) {
-            coeffs[e as usize] = c.clone();
-        }
-    }
-    let restricted = IntegerPolynomial::new(coeffs);
+    let degree = restricted.degree().unwrap_or(0);
+    let count = weights.len();
     let factored = restricted.factor(run)?;
     if !factored.check(&restricted, run)? {
         return Ok(None);
@@ -364,4 +316,115 @@ impl Substitution {
         }
         Ok(())
     }
+}
+
+type Poly = MultivariateIntegerPolynomial;
+type Gcd = (Poly, Poly, Poly);
+
+/// GCD and exact cofactors in a common integral linear coordinate. The
+/// triangular coordinate change is an automorphism over the integers;
+/// extra coordinate variables cannot occur in factors of a univariate
+/// polynomial since their degrees add in a product.
+pub(in crate::multivariate) fn try_gcd(
+    a: &Poly,
+    b: &Poly,
+    run: &Run,
+) -> Result<Option<Gcd>, PolynomialError> {
+    if a.variable_count() > 16 {
+        return Ok(None);
+    }
+    let Some((weights, left)) = project(a, run)? else {
+        return Ok(None);
+    };
+    let Some((other_weights, right)) = project(b, run)? else {
+        return Ok(None);
+    };
+    if weights != other_weights {
+        return Ok(None);
+    }
+    let (g, l, r) = left.gcd(&right, run)?;
+    if g.coefficients() == [Integer::ONE] {
+        let one = Poly::constant(a.variable_count(), a.order(), Integer::ONE);
+        return Ok(Some((one, a.clone(), b.clone())));
+    }
+    let degree = [&g, &l, &r]
+        .iter()
+        .filter_map(|p| p.degree())
+        .max()
+        .unwrap_or(0);
+    // The lifted cofactors can be denser than the inputs when their
+    // product has cancellations. Bound the number of generated terms.
+    let mut terms = 1;
+    for i in 1..=weights.len() {
+        terms = terms * (degree + i) / i;
+        if terms > 1 << 17 {
+            return Ok(None);
+        }
+    }
+    let substitution = Substitution::new(&weights, degree, a.order(), run)?;
+    Ok(Some((
+        substitution.expand(&g, run)?,
+        substitution.expand(&l, run)?,
+        substitution.expand(&r, run)?,
+    )))
+}
+
+fn project(
+    input: &MultivariateIntegerPolynomial,
+    run: &Run,
+) -> Result<Option<(Vec<Integer>, IntegerPolynomial)>, PolynomialError> {
+    if input.terms().len() < 16 {
+        return Ok(None);
+    }
+    let Some((monomial, leading)) = input.leading_term() else {
+        return Ok(None);
+    };
+    let degree = monomial.exponents()[0];
+    if !(2..=256).contains(&degree) || monomial.total_degree() != u64::from(degree) {
+        return Ok(None);
+    }
+    let count = input.variable_count();
+    let mut weights = vec![Integer::ZERO; count];
+    weights[0] = Integer::ONE;
+    let scale = leading.multiply(&Integer::from_u64(u64::from(degree)), run)?;
+    // In F(x0 + w1*x1 + ...) the coefficients of x0^(d-1)*xi give wi
+    // after division by d*lc(F). Only try an integral triangular change.
+    for (m, c) in &input.terms()[1..] {
+        let e = m.exponents();
+        if e[0] < degree - 1 {
+            break;
+        }
+        if e[0] == degree - 1 && m.total_degree() == u64::from(degree) {
+            let i = e[1..]
+                .iter()
+                .position(|&x| x == 1)
+                .expect("degree one in other variables")
+                + 1;
+            let (weight, remainder) = c.divide_floor(&scale, run)?;
+            if !remainder.is_zero() {
+                return Ok(None);
+            }
+            weights[i] = weight;
+        }
+    }
+    if weights.iter().any(Integer::is_zero) {
+        return Ok(None);
+    }
+    for (i, weight) in weights.iter().enumerate().skip(1) {
+        if !proportional(input, i, weight, run)? {
+            return Ok(None);
+        }
+    }
+    // In coordinates t=x0+sum(wi*xi), xi, the verified identities give
+    // zero derivatives in every coordinate except t. In characteristic
+    // zero the polynomial is therefore its restriction F(t,0,...,0).
+    let mut coeffs = vec![Integer::ZERO; degree as usize + 1];
+    for (m, c) in input.terms() {
+        let e = m.exponents()[0];
+        if m.total_degree() == u64::from(e) {
+            coeffs[e as usize] = c.clone();
+        }
+    }
+    let restricted = IntegerPolynomial::new(coeffs);
+    Ok(Some((weights, restricted)))
 }

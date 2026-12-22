@@ -282,6 +282,11 @@ fn primitive_gcd(
     // a proof from univariate images modulo a prime that the two are
     // coprime.
     let (used, grid) = size(left, right);
+    if grid >= 1024
+        && let Some(result) = super::factor::linear_projection::try_gcd(left, right, run)?
+    {
+        return Ok(result);
+    }
     // A cheap fraction-free first step can settle dense inputs before
     // paying for evaluation, interpolation, or sparse heap division.
     if grid >= 1024
