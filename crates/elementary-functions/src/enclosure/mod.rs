@@ -9,6 +9,7 @@ mod complex;
 
 mod constants;
 mod dyadic_series;
+mod elliptic;
 mod error_functions;
 mod euler_maclaurin;
 
@@ -38,6 +39,7 @@ mod logarithm;
 mod near_zero;
 pub(crate) mod parts;
 mod point_angle;
+mod polylog;
 mod seeded_constants;
 mod series_multiply;
 mod short_fixed;
@@ -45,14 +47,21 @@ mod short_series;
 pub(crate) mod small_root;
 mod square_root;
 mod trigonometric;
+mod zeta;
+
+pub(crate) use polylog::polylog;
+pub(crate) use zeta::zeta_function;
 
 use std::sync::Mutex;
 
 use verin_arithmetic::{Ball, Dyadic, Integer};
 use verin_kernel::{Ctx, Error, ErrorKind, Value};
 
-pub(crate) use complete_gamma::{gamma_function, log_gamma};
+pub(crate) use complete_gamma::{gamma_function, log_gamma, polygamma};
 use complex::Complex;
+pub(crate) use elliptic::{
+    elliptic_integral_first_kind, elliptic_integral_second_kind, elliptic_integral_third_kind,
+};
 
 pub(crate) use error_functions::{
     complementary_error_function, error_function, imaginary_error_function,

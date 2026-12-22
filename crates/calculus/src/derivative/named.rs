@@ -24,6 +24,9 @@ pub(crate) enum Named {
     ExponentialIntegral,
     LogarithmicIntegral,
     GeneralizedExponentialIntegral,
+    GammaFunction,
+    LogGamma,
+    Polygamma,
     GammaLower,
     GammaUpper,
     SineIntegral,
@@ -32,6 +35,11 @@ pub(crate) enum Named {
     HyperbolicCosineIntegral,
     FresnelSine,
     FresnelCosine,
+    EllipticFirst,
+    EllipticSecond,
+    EllipticThird,
+    Polylog,
+    ZetaFunction,
 }
 
 const NAMES: &[(&str, Named)] = &[
@@ -53,6 +61,9 @@ const NAMES: &[(&str, Named)] = &[
     ("imaginary_error_function", Named::ImaginaryErrorFunction),
     ("exponential_integral", Named::ExponentialIntegral),
     ("logarithmic_integral", Named::LogarithmicIntegral),
+    ("gamma_function", Named::GammaFunction),
+    ("log_gamma", Named::LogGamma),
+    ("polygamma", Named::Polygamma),
     ("gamma_lower", Named::GammaLower),
     ("gamma_upper", Named::GammaUpper),
     (
@@ -68,6 +79,11 @@ const NAMES: &[(&str, Named)] = &[
     ),
     ("fresnel_sine", Named::FresnelSine),
     ("fresnel_cosine", Named::FresnelCosine),
+    ("elliptic_integral_first_kind", Named::EllipticFirst),
+    ("elliptic_integral_second_kind", Named::EllipticSecond),
+    ("elliptic_integral_third_kind", Named::EllipticThird),
+    ("polylog", Named::Polylog),
+    ("zeta_function", Named::ZetaFunction),
 ];
 
 impl Named {

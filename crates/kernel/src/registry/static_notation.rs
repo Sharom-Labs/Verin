@@ -21,6 +21,9 @@ pub struct NotationMetadata {
 pub struct StaticNotation {
     pub(super) name: &'static str,
     pub(super) operation: Option<OperationEntry>,
+    /// Whether the name is a function head. An operation alone has none.
+    has_head: bool,
+    /// `None` lets the construction rule validate the argument count.
     arity: Option<u32>,
     metadata: fn(&str) -> NotationMetadata,
     descriptor: OnceLock<FunctionEntry>,
@@ -43,6 +46,7 @@ impl StaticNotation {
                 pending_facts: None,
                 structural_prefix: 0,
             }),
+            has_head: true,
             arity: Some(arity),
             metadata,
             descriptor: OnceLock::new(),
@@ -54,6 +58,7 @@ impl StaticNotation {
         Self {
             name,
             operation: None,
+            has_head: true,
             arity: Some(arity),
             metadata: empty_metadata,
             descriptor: OnceLock::new(),
@@ -77,6 +82,7 @@ impl StaticNotation {
                 pending_facts: None,
                 structural_prefix,
             }),
+            has_head: false,
             arity: None,
             metadata: empty_metadata,
             descriptor: OnceLock::new(),
@@ -84,7 +90,13 @@ impl StaticNotation {
     }
 
     pub(super) fn has_head(&self) -> bool {
-        self.arity.is_some()
+        self.has_head
+    }
+
+    /// Let the construction rule validate arity for an overloaded head.
+    pub const fn with_variable_arity(mut self) -> Self {
+        self.arity = None;
+        self
     }
 
     pub(super) fn entry(&self) -> &FunctionEntry {

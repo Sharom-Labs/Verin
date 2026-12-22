@@ -50,6 +50,20 @@ pub fn output(operations: &[&Operation]) -> OutputFile {
     .unwrap();
     for operation in special {
         assert!(matches!(operation.style, CallStyle::MathFunction));
+        if operation.name.starts_with("elliptic_integral_") {
+            writeln!(
+                contents,
+                "    StaticNotation::new({0:?}, {1}, |ctx, args| super::elliptic_notation::operation(ctx, {0:?}, args), super::special_metadata::metadata).with_variable_arity(),",
+                operation.name, operation.parameters.len()
+            ).unwrap();
+            continue;
+        }
+        if operation.name == "zeta_function" {
+            contents.push_str(
+                "    StaticNotation::new(\"zeta_function\", 2, super::zeta_notation::operation, super::special_metadata::metadata).with_variable_arity(),\n",
+            );
+            continue;
+        }
         writeln!(
             contents,
             "    StaticNotation::new({0:?}, {1}, |ctx, args| super::construct_notation(ctx, {0:?}, {1}, args), super::special_metadata::metadata),",

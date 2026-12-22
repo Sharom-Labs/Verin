@@ -13,10 +13,12 @@
 //! [`definedness`]).
 
 mod applied;
+mod complete_gamma;
 mod complex_parts;
 mod cuts;
 mod definedness;
 pub(crate) mod dependence;
+mod elliptic;
 mod integrals;
 pub(crate) mod named;
 mod named_rules;
@@ -24,6 +26,7 @@ mod parameterized_integrals;
 mod piecewise;
 mod rules;
 mod trigonometric_integrals;
+mod zeta_polylog;
 
 use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, Integer, NodeView, Value};
 

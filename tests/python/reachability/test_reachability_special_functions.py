@@ -21,6 +21,12 @@ import verin as v
     ("verin.special", "log_gamma", "call"),
     ("verin.special", "gamma_lower", "call"),
     ("verin.special", "gamma_upper", "call"),
+    ("verin.special", "elliptic_integral_first_kind", "call"),
+    ("verin.special", "elliptic_integral_third_kind", "call"),
+    ("verin.special", "elliptic_integral_second_kind", "call"),
+    ("verin.special", "polygamma", "call"),
+    ("verin.special", "polylog", "call"),
+    ("verin.special", "zeta_function", "call"),
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
@@ -88,3 +94,27 @@ def test_call_gamma_lower():
 
 def test_call_gamma_upper():
     v.special.gamma_upper(v.Expression.parse("1/2"), s=v.Expression.parse("1/2"))
+
+
+def test_call_elliptic_integral_first_kind():
+    v.special.elliptic_integral_first_kind(parameter=v.Expression.parse("1/4"))
+
+
+def test_call_elliptic_integral_third_kind():
+    v.special.elliptic_integral_third_kind(characteristic=v.Expression.parse("1/2"), parameter=v.Expression.parse("1/4"))
+
+
+def test_call_elliptic_integral_second_kind():
+    v.special.elliptic_integral_second_kind(parameter=v.Expression.parse("1/4"))
+
+
+def test_call_polygamma():
+    v.special.polygamma(v.Expression.parse("1/2"), order=v.Expression.parse("1/2"))
+
+
+def test_call_polylog():
+    v.special.polylog(v.Expression.parse("1/2"), order=v.Expression.parse("1/2"))
+
+
+def test_call_zeta_function():
+    v.special.zeta_function(v.Expression.parse("1/2"))

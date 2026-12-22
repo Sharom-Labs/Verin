@@ -132,6 +132,58 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         ],
         result: c"expression",
     },
+    OperationInfo {
+        name: c"elliptic_integral_first_kind",
+        parameters: &[
+            ParameterInfo { name: c"phi", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"parameter", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"modulus", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"elliptic_integral_third_kind",
+        parameters: &[
+            ParameterInfo { name: c"phi", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"characteristic", kind: c"expression", default: None },
+            ParameterInfo { name: c"parameter", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"modulus", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"elliptic_integral_second_kind",
+        parameters: &[
+            ParameterInfo { name: c"phi", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"parameter", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"modulus", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"polygamma",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"order", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"polylog",
+        parameters: &[
+            ParameterInfo { name: c"z", kind: c"expression", default: None },
+            ParameterInfo { name: c"order", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"zeta_function",
+        parameters: &[
+            ParameterInfo { name: c"s", kind: c"expression", default: None },
+            ParameterInfo { name: c"a", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
 ];
 
 /// Options for `error_function`. Start from `verin_error_function_options_init`.
@@ -1144,6 +1196,424 @@ pub unsafe extern "C" fn verin_gamma_upper(
             let s = Expr::from_bits(s);
             let options = gamma_upper_options(ctx, options)?;
             ctx.gamma_upper(x, s, options)
+        })
+    }
+}
+
+/// Options for `elliptic_integral_first_kind`. Start from `verin_elliptic_integral_first_kind_options_init`.
+#[repr(C)]
+pub struct verin_elliptic_integral_first_kind_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The amplitude, or omit it for the complete integral.
+    pub phi: u64,
+    /// The parameter m. Supply exactly one of parameter and modulus.
+    pub parameter: u64,
+    /// The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+    pub modulus: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_elliptic_integral_first_kind_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_elliptic_integral_first_kind_options_init(options: *mut verin_elliptic_integral_first_kind_options) {
+    let defaults = verin_elliptic_integral_first_kind_options {
+        size: size_of::<verin_elliptic_integral_first_kind_options>(),
+        phi: 0,
+        parameter: 0,
+        modulus: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_elliptic_integral_first_kind_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_elliptic_integral_first_kind_options` of at least its `size` bytes.
+unsafe fn elliptic_integral_first_kind_options(ctx: &Ctx<'_>, options: *const verin_elliptic_integral_first_kind_options) -> Result<EllipticIntegralFirstKindOptions, Error> {
+    let mut chosen = EllipticIntegralFirstKindOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_elliptic_integral_first_kind_options, phi)) { chosen.phi = optional_expression(bits); }
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_elliptic_integral_first_kind_options, parameter)) { chosen.parameter = optional_expression(bits); }
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_elliptic_integral_first_kind_options, modulus)) { chosen.modulus = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_elliptic_integral_first_kind_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The complete or incomplete elliptic integral of the first kind.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_elliptic_integral_first_kind(
+    ctx: *const Context,
+    options: *const verin_elliptic_integral_first_kind_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let options = elliptic_integral_first_kind_options(ctx, options)?;
+            ctx.elliptic_integral_first_kind(options)
+        })
+    }
+}
+
+/// Options for `elliptic_integral_third_kind`. Start from `verin_elliptic_integral_third_kind_options_init`.
+#[repr(C)]
+pub struct verin_elliptic_integral_third_kind_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The amplitude, or omit it for the complete integral.
+    pub phi: u64,
+    /// The parameter m. Supply exactly one of parameter and modulus.
+    pub parameter: u64,
+    /// The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+    pub modulus: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_elliptic_integral_third_kind_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_elliptic_integral_third_kind_options_init(options: *mut verin_elliptic_integral_third_kind_options) {
+    let defaults = verin_elliptic_integral_third_kind_options {
+        size: size_of::<verin_elliptic_integral_third_kind_options>(),
+        phi: 0,
+        parameter: 0,
+        modulus: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_elliptic_integral_third_kind_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_elliptic_integral_third_kind_options` of at least its `size` bytes.
+unsafe fn elliptic_integral_third_kind_options(ctx: &Ctx<'_>, options: *const verin_elliptic_integral_third_kind_options) -> Result<EllipticIntegralThirdKindOptions, Error> {
+    let mut chosen = EllipticIntegralThirdKindOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_elliptic_integral_third_kind_options, phi)) { chosen.phi = optional_expression(bits); }
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_elliptic_integral_third_kind_options, parameter)) { chosen.parameter = optional_expression(bits); }
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_elliptic_integral_third_kind_options, modulus)) { chosen.modulus = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_elliptic_integral_third_kind_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The complete or incomplete Legendre elliptic integral of the third kind.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_elliptic_integral_third_kind(
+    ctx: *const Context,
+    characteristic: u64,
+    options: *const verin_elliptic_integral_third_kind_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let characteristic = Expr::from_bits(characteristic);
+            let options = elliptic_integral_third_kind_options(ctx, options)?;
+            ctx.elliptic_integral_third_kind(characteristic, options)
+        })
+    }
+}
+
+/// Options for `elliptic_integral_second_kind`. Start from `verin_elliptic_integral_second_kind_options_init`.
+#[repr(C)]
+pub struct verin_elliptic_integral_second_kind_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The amplitude, or omit it for the complete integral.
+    pub phi: u64,
+    /// The parameter m. Supply exactly one of parameter and modulus.
+    pub parameter: u64,
+    /// The modulus k, using parameter k². Supply exactly one of parameter and modulus.
+    pub modulus: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_elliptic_integral_second_kind_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_elliptic_integral_second_kind_options_init(options: *mut verin_elliptic_integral_second_kind_options) {
+    let defaults = verin_elliptic_integral_second_kind_options {
+        size: size_of::<verin_elliptic_integral_second_kind_options>(),
+        phi: 0,
+        parameter: 0,
+        modulus: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_elliptic_integral_second_kind_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_elliptic_integral_second_kind_options` of at least its `size` bytes.
+unsafe fn elliptic_integral_second_kind_options(ctx: &Ctx<'_>, options: *const verin_elliptic_integral_second_kind_options) -> Result<EllipticIntegralSecondKindOptions, Error> {
+    let mut chosen = EllipticIntegralSecondKindOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_elliptic_integral_second_kind_options, phi)) { chosen.phi = optional_expression(bits); }
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_elliptic_integral_second_kind_options, parameter)) { chosen.parameter = optional_expression(bits); }
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_elliptic_integral_second_kind_options, modulus)) { chosen.modulus = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_elliptic_integral_second_kind_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The complete or incomplete elliptic integral of the second kind.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_elliptic_integral_second_kind(
+    ctx: *const Context,
+    options: *const verin_elliptic_integral_second_kind_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let options = elliptic_integral_second_kind_options(ctx, options)?;
+            ctx.elliptic_integral_second_kind(options)
+        })
+    }
+}
+
+/// Options for `polygamma`. Start from `verin_polygamma_options_init`.
+#[repr(C)]
+pub struct verin_polygamma_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_polygamma_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_polygamma_options_init(options: *mut verin_polygamma_options) {
+    let defaults = verin_polygamma_options {
+        size: size_of::<verin_polygamma_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_polygamma_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_polygamma_options` of at least its `size` bytes.
+unsafe fn polygamma_options(ctx: &Ctx<'_>, options: *const verin_polygamma_options) -> Result<PolygammaOptions, Error> {
+    let mut chosen = PolygammaOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_polygamma_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The order-n derivative of digamma, defined off the nonpositive integers.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_polygamma(
+    ctx: *const Context,
+    x: u64,
+    order: u64,
+    options: *const verin_polygamma_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let order = Expr::from_bits(order);
+            let options = polygamma_options(ctx, options)?;
+            ctx.polygamma(x, order, options)
+        })
+    }
+}
+
+/// Options for `polylog`. Start from `verin_polylog_options_init`.
+#[repr(C)]
+pub struct verin_polylog_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_polylog_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_polylog_options_init(options: *mut verin_polylog_options) {
+    let defaults = verin_polylog_options {
+        size: size_of::<verin_polylog_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_polylog_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_polylog_options` of at least its `size` bytes.
+unsafe fn polylog_options(ctx: &Ctx<'_>, options: *const verin_polylog_options) -> Result<PolylogOptions, Error> {
+    let mut chosen = PolylogOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_polylog_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The polylogarithm of the required order, on the principal branch.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_polylog(
+    ctx: *const Context,
+    z: u64,
+    order: u64,
+    options: *const verin_polylog_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let z = Expr::from_bits(z);
+            let order = Expr::from_bits(order);
+            let options = polylog_options(ctx, options)?;
+            ctx.polylog(z, order, options)
+        })
+    }
+}
+
+/// Options for `zeta_function`. Start from `verin_zeta_function_options_init`.
+#[repr(C)]
+pub struct verin_zeta_function_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The Hurwitz shift, with positive real part. Omit it for Riemann zeta.
+    pub a: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_zeta_function_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_zeta_function_options_init(options: *mut verin_zeta_function_options) {
+    let defaults = verin_zeta_function_options {
+        size: size_of::<verin_zeta_function_options>(),
+        a: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_zeta_function_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_zeta_function_options` of at least its `size` bytes.
+unsafe fn zeta_function_options(ctx: &Ctx<'_>, options: *const verin_zeta_function_options) -> Result<ZetaFunctionOptions, Error> {
+    let mut chosen = ZetaFunctionOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_zeta_function_options, a)) { chosen.a = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_zeta_function_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Riemann zeta, or Hurwitz zeta with the supplied shift, continued away from the pole at one.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_zeta_function(
+    ctx: *const Context,
+    s: u64,
+    options: *const verin_zeta_function_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let s = Expr::from_bits(s);
+            let options = zeta_function_options(ctx, options)?;
+            ctx.zeta_function(s, options)
         })
     }
 }

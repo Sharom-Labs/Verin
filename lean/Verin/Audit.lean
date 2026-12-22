@@ -10,6 +10,7 @@ import all Verin.Extracted.Polynomials.Model
 import all Verin.Extracted.Translation.Model
 import all Verin.GammaBranch
 import all Verin.GammaSegment
+import all Verin.HurwitzBranch
 import all Verin.MustFail
 import all Verin.MustFail.ComplexParts
 import all Verin.MustFail.CutDerivatives
@@ -25,6 +26,7 @@ import all Verin.MustFail.Rubi
 import all Verin.MustFail.SeriesIntegral
 import all Verin.MustFail.SeriesValuation
 import all Verin.MustFail.Translation
+import all Verin.PolylogBranch
 import all Verin.Replay.Basis
 import all Verin.Replay.Isolation
 import all Verin.Replay.Minimal
@@ -40,6 +42,8 @@ import all Verin.Rules.CutDerivatives
 import all Verin.Rules.Derivatives
 import all Verin.Rules.Domains
 import all Verin.Rules.Elementary
+import all Verin.Rules.EllipticCentral
+import all Verin.Rules.EllipticCompleteSeries
 import all Verin.Rules.ErrorFunctions
 import all Verin.Rules.ExponentialIntegrals
 import all Verin.Rules.Facts
@@ -61,6 +65,7 @@ import all Verin.Rules.Membership
 import all Verin.Rules.PathDerivatives
 import all Verin.Rules.Piecewise
 import all Verin.Rules.PiecewiseDerivatives
+import all Verin.Rules.Polylog
 import all Verin.Rules.Powers
 import all Verin.Rules.Products
 import all Verin.Rules.Radicals
@@ -72,6 +77,7 @@ import all Verin.Rules.SeriesValuation
 import all Verin.Rules.Simplification
 import all Verin.Rules.TrigonometricIntegrals
 import all Verin.Rules.Winding
+import all Verin.Rules.Zeta
 import all Verin.Theory.ArgumentPrinciple
 import all Verin.Theory.Buchberger
 import all Verin.Theory.CertificateExamples
