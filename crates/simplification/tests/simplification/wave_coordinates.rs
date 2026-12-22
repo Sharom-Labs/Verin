@@ -153,9 +153,13 @@ fn a_shifted_half_angle_residual_keeps_the_poles_of_both_coordinates() {
         declare(ctx, &[("x", "Complexes")]);
         let source = parse(
             ctx,
-            "-1/(2+cos(x+pi/3)+sin(x)) + (4/3)*             (1+(2/3-sqrt(3)/3+tan(x/2))^2/(8/9+4*sqrt(3)/9))^(-1)*             (8/9+4*sqrt(3)/9)^(-1)*(1/2+tan(x/2)^2/2)",
+            "-1/(2+cos(x+pi/3)+sin(x)) + (4/3)*\
+             (1+(2/3-sqrt(3)/3+tan(x/2))^2/(8/9+4*sqrt(3)/9))^(-1)*\
+             (8/9+4*sqrt(3)/9)^(-1)*(1/2+tan(x/2)^2/2)",
         );
         let zero = parse(ctx, "0");
+        let x = parse(ctx, "x");
+        let pi_at = [(x, parse(ctx, "pi"))];
         for strategy in [SimplifyStrategy::Passes, SimplifyStrategy::Search] {
             let output = ctx.simplify(
                 source,
@@ -167,11 +171,11 @@ fn a_shifted_half_angle_residual_keeps_the_poles_of_both_coordinates() {
             )?;
             assert!(verin_checking::exact_simplification(ctx, source, output)?);
             assert_eq!(
-                ctx.substitute_exact(output, &[(parse(ctx, "x"), zero)], Default::default())?,
+                ctx.substitute_exact(output, &[(x, zero)], Default::default())?,
                 zero
             );
             assert!(
-                matches!(ctx.substitute_exact(output, &[(parse(ctx, "x"), parse(ctx, "pi"))], Default::default()),
+                matches!(ctx.substitute_exact(output, &pi_at, Default::default()),
                 Err(error) if matches!(error.kind, verin::ErrorKind::Undefined { .. }))
             );
             assert!(
