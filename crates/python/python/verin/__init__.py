@@ -54,6 +54,8 @@ from verin._verin import (
     Frame,
     Rotation,
     RigidTransform,
+    Transform,
+    AffineTransform,
     PolynomialRing,
     Indeterminate,
     _RingElement,
@@ -142,10 +144,16 @@ _mix_in(NoLimit, NOLIMIT_METHODS)
 from verin._operations.calculus import SERIESEXPANSION_METHODS
 
 from verin._operations.linear_algebra import (
-    FRAME_METHODS, POINT_METHODS, RIGIDTRANSFORM_METHODS, ROTATION_METHODS, VECTOR_METHODS,
+    AFFINETRANSFORM_METHODS, FRAME_METHODS, POINT_METHODS, RIGIDTRANSFORM_METHODS,
+    ROTATION_METHODS, SCALING_METHODS, VECTOR_METHODS, Reflection,
 )
 
+class Scaling(*SCALING_METHODS):
+    """Constructs an affine scaling, with an identity returned as a Rotation."""
+
+
 _mix_in(Frame, FRAME_METHODS)
+_mix_in(AffineTransform, AFFINETRANSFORM_METHODS, override_inherited=True)
 _mix_in(Rotation, ROTATION_METHODS, override_inherited=True)
 _mix_in(RigidTransform, RIGIDTRANSFORM_METHODS, override_inherited=True)
 _mix_in(Point, POINT_METHODS)
@@ -364,6 +372,10 @@ __all__ = [
     "Frame",
     "Rotation",
     "RigidTransform",
+    "Transform",
+    "AffineTransform",
+    "Reflection",
+    "Scaling",
     "Ring",
     "Field",
     "PolynomialRing",

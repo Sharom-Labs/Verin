@@ -94,6 +94,29 @@ import verin as v
     ("Frame", "x_axis", "property"),
     ("Frame", "y_axis", "property"),
     ("Frame", "z_axis", "property"),
+    ("Rotation", "from_reflections", "call"),
+    ("Rotation", "to_reflections", "call"),
+    ("Rotation", "angle", "property"),
+    ("Rotation", "axis", "property"),
+    ("Rotation", "to_quaternion", "call"),
+    ("Rotation", "to_axis_angle", "call"),
+    ("Rotation", "to_euler", "call"),
+    ("Rotation", "slerp", "call"),
+    ("Vector", "slerp", "call"),
+    ("Rotation", "translation", "property"),
+    ("Rotation", "to_homogeneous_matrix", "call"),
+    ("RigidTransform", "linear", "property"),
+    ("RigidTransform", "to_homogeneous_matrix", "call"),
+    ("AffineTransform", "__new__", "constructor"),
+    ("AffineTransform", "linear", "property"),
+    ("AffineTransform", "translation", "property"),
+    ("AffineTransform", "to_homogeneous_matrix", "call"),
+    ("AffineTransform", "inverse", "call"),
+    ("AffineTransform", "__call__", "call"),
+    ("verin", "Reflection", "call"),
+    ("Scaling", "__new__", "constructor"),
+    ("Scaling", "along", "call"),
+    ("Frame", "tree", "call"),
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
@@ -453,3 +476,95 @@ def test_call_frame_y_axis():
 
 def test_call_frame_z_axis():
     v.Expression.parse("frame_child(reachability_frame, frame_world, rigid_transform(rotation_identity(3), Vector(1, 0, 0)))").z_axis
+
+
+def test_call_rotation_from_reflections():
+    v.Rotation.from_reflections(v.Expression.parse("Vector(1, 2, 3)"), v.Expression.parse("Vector(1, 2, 3)"))
+
+
+def test_call_rotation_to_reflections():
+    v.Expression.parse("rotation_identity(3)").to_reflections()
+
+
+def test_call_rotation_angle():
+    v.Expression.parse("rotation_identity(3)").angle
+
+
+def test_call_rotation_axis():
+    v.Expression.parse("rotation_quaternion(1,0,0,1)").axis
+
+
+def test_call_rotation_to_quaternion():
+    v.Expression.parse("rotation_identity(3)").to_quaternion()
+
+
+def test_call_rotation_to_axis_angle():
+    v.Expression.parse("rotation_quaternion(1,0,0,1)").to_axis_angle()
+
+
+def test_call_rotation_to_euler():
+    v.Expression.parse("rotation_identity(3)").to_euler("zyx", axes="moving")
+
+
+def test_call_rotation_slerp():
+    v.Expression.parse("rotation_identity(3)").slerp(v.Expression.parse("rotation_identity(3)"), v.Expression.parse("1/2"))
+
+
+def test_call_vector_slerp():
+    v.Expression.parse("Vector(1,0,0)").slerp(v.Expression.parse("Vector(0,1,0)"), v.Expression.parse("1/2"))
+
+
+def test_call_rotation_translation():
+    v.Expression.parse("rotation_identity(3)").translation
+
+
+def test_call_rotation_to_homogeneous_matrix():
+    v.Expression.parse("rotation_identity(3)").to_homogeneous_matrix()
+
+
+def test_call_rigid_transform_linear():
+    v.Expression.parse("rigid_transform(rotation_identity(3), Vector(1, 0, 0))").linear
+
+
+def test_call_rigid_transform_to_homogeneous_matrix():
+    v.Expression.parse("rigid_transform(rotation_identity(3), Vector(1, 0, 0))").to_homogeneous_matrix()
+
+
+def test_call_affine_transform():
+    v.AffineTransform(linear=v.Expression.parse("matrix((2,0,0),(0,1,0),(0,0,1))"), translation=v.Expression.parse("Vector(1, 2, 3)"))
+
+
+def test_call_affine_transform_linear():
+    v.Expression.parse("affine_transform(matrix((2,0,0),(0,1,0),(0,0,1)), Vector(1,0,0))").linear
+
+
+def test_call_affine_transform_translation():
+    v.Expression.parse("affine_transform(matrix((2,0,0),(0,1,0),(0,0,1)), Vector(1,0,0))").translation
+
+
+def test_call_affine_transform_to_homogeneous_matrix():
+    v.Expression.parse("affine_transform(matrix((2,0,0),(0,1,0),(0,0,1)), Vector(1,0,0))").to_homogeneous_matrix()
+
+
+def test_call_affine_transform_inverse():
+    v.Expression.parse("affine_transform(matrix((2,0,0),(0,1,0),(0,0,1)), Vector(1,0,0))").inverse()
+
+
+def test_call_affine_transform_apply():
+    v.Expression.parse("affine_transform(matrix((2,0,0),(0,1,0),(0,0,1)), Vector(1,0,0))")(v.Expression.parse("Point(1, 2, 3)"))
+
+
+def test_call_reflection():
+    v.Reflection(v.Expression.parse("Vector(1, 2, 3)"))
+
+
+def test_call_scaling():
+    v.Scaling(v.Expression.parse("2"))
+
+
+def test_call_scaling_along():
+    v.Scaling.along(v.Expression.parse("Vector(1, 2, 3)"), v.Expression.parse("1/2"))
+
+
+def test_call_frame_tree():
+    v.Frame.tree(*[v.Expression.parse("frame_world")])

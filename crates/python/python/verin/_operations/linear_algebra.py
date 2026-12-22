@@ -14,7 +14,7 @@ from verin import _verin
 from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
-    from verin import Condition, EigenDecomposition, Eigenspace, Expression, Frame, Function, JordanDecomposition, LazyExpression, MathSequence, Matrix, MatrixDecomposition, Point, RigidTransform, Rotation, RowReduction, SetExpression, Subspace, Vector
+    from verin import AffineTransform, Condition, EigenDecomposition, Eigenspace, Expression, Frame, Function, JordanDecomposition, LazyExpression, MathSequence, Matrix, MatrixDecomposition, Point, RigidTransform, Rotation, RowReduction, SetExpression, Subspace, Vector
 from verin._predicates import _Unknown, _decision
 
 
@@ -612,6 +612,16 @@ class LinearAlgebraVectorMethods:
         """
         return _verin.call("vector.apply_each", self, f, frame, with_index, budget=budget)
 
+    def slerp(self, other: Vector, t: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Vector | Expression:
+        """Interpolates along the shortest spherical path between two real unit vectors.
+
+        Args:
+            other: The second vector.
+            t: The interpolation parameter; may extrapolate outside zero to one.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("vector.slerp", self, other, t, budget=budget)
+
 
 VECTOR_METHODS = (LinearAlgebraVectorMethods,)
 
@@ -764,6 +774,16 @@ class LinearAlgebraFrameMethods:
         """The frame's third unit axis."""
         return _verin.call("frame.z_axis", self)
 
+    @staticmethod
+    def tree(*things: Expression, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Collects an immutable tree of (frame, children) pairs rooted at Frame.world.
+
+        Args:
+            things: Frames and expressions containing frames.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("frame.tree", list(things), budget=budget)
+
 
 FRAME_METHODS = (LinearAlgebraFrameMethods,)
 
@@ -880,6 +900,85 @@ class LinearAlgebraRotationMethods:
         """
         return _verin.call("rotation_apply", self, value, budget=budget)
 
+    @staticmethod
+    def from_reflections(n1: Vector, n2: Vector, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Rotation | Expression:
+        """Composes two reflections in three dimensions, first n1, then n2.
+
+        Args:
+            n1: The normal of the first mirror.
+            n2: The normal of the second mirror.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("rotation.from_reflections", n1, n2, budget=budget)
+
+    def to_reflections(self, *, first: AffineTransform | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[AffineTransform] | Expression:
+        """Returns the first and second mirrors. The canonical first normal is perpendicular to the axis and a coordinate direction.
+
+        Args:
+            first: An optional first reflection whose mirror contains the rotation axis.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("rotation.to_reflections", self, first, budget=budget)
+
+    @property
+    def angle(self) -> Expression:
+        """The principal angle of a two- or three-dimensional rotation."""
+        return _verin.call("rotation.angle", self)
+
+    @property
+    def axis(self) -> Vector | Expression:
+        """The unit axis of a nonidentity three-dimensional rotation."""
+        return _verin.call("rotation.axis", self)
+
+    def to_quaternion(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
+        """Returns the unit quaternion components in scalar-first order with nonnegative scalar part.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("rotation.to_quaternion", self, budget=budget)
+
+    def to_axis_angle(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
+        """Returns the unit axis and the principal angle. The identity has no unique axis.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("rotation.to_axis_angle", self, budget=budget)
+
+    def to_euler(self, seq: str, *, axes: Literal["moving", "fixed"], budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
+        """Returns three Euler angles. At gimbal lock the last fixed-axis angle (first moving-axis angle) is zero.
+
+        Args:
+            seq: Three ordered axis letters, with distinct adjacent axes.
+            axes: Whether the axes move with earlier rotations.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("rotation.to_euler", self, seq, axes, budget=budget)
+
+    def slerp(self, other: Rotation, t: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Rotation | Expression:
+        """Interpolates along the shortest spherical path between two rotations.
+
+        Args:
+            other: The destination rotation.
+            t: The interpolation parameter; may extrapolate outside zero to one.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("rotation.slerp", self, other, t, budget=budget)
+
+    @property
+    def translation(self) -> Vector | Expression:
+        """The zero translation of a rotation."""
+        return _verin.call("rotation.translation", self)
+
+    def to_homogeneous_matrix(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix | Expression:
+        """Returns the homogeneous matrix of the rotation.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("rotation.to_homogeneous_matrix", self, budget=budget)
+
 
 ROTATION_METHODS = (LinearAlgebraRotationMethods,)
 
@@ -936,8 +1035,107 @@ class LinearAlgebraRigidTransformMethods:
         """The translation of the transform."""
         return _verin.call("rigid_transform.translation", self)
 
+    @property
+    def linear(self) -> Matrix | Expression:
+        """The linear part of the rigid transform."""
+        return _verin.call("rigid_transform.linear", self)
+
+    def to_homogeneous_matrix(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix | Expression:
+        """Returns the homogeneous matrix of the rigid transform.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("rigid_transform.to_homogeneous_matrix", self, budget=budget)
+
 
 RIGIDTRANSFORM_METHODS = (LinearAlgebraRigidTransformMethods,)
+
+
+class LinearAlgebraAffineTransformMethods:
+    """`AffineTransform` methods owned by `verin-linear-algebra`."""
+
+    __slots__ = ()
+
+    def __new__(cls, *, linear: Matrix, translation: Vector, budget: timedelta | dict[str, int | timedelta] | None = None) -> AffineTransform | Expression:
+        """Constructs an invertible affine map.
+
+        Args:
+            linear: An invertible real square matrix.
+            translation: The displacement after the linear part.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("affine_transform", linear, translation, budget=budget)
+
+    @property
+    def linear(self) -> Matrix | Expression:
+        """The linear part of the affine transform."""
+        return _verin.call("affine_transform.linear", self)
+
+    @property
+    def translation(self) -> Vector | Expression:
+        """The translation of the affine transform."""
+        return _verin.call("affine_transform.translation", self)
+
+    def to_homogeneous_matrix(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix | Expression:
+        """Returns the homogeneous matrix of the affine transform.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("affine_transform.to_homogeneous_matrix", self, budget=budget)
+
+    def inverse(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> AffineTransform | Expression:
+        """Reverses the affine transform.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("affine_transform.inverse", self, budget=budget)
+
+    def __call__(self, value: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Applies the map; a covector uses the inverse transpose.
+
+        Args:
+            value: A point, vector or covector.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("affine_transform_apply", self, value, budget=budget)
+
+
+AFFINETRANSFORM_METHODS = (LinearAlgebraAffineTransformMethods,)
+
+
+class LinearAlgebraScalingMethods:
+    """`Scaling` methods owned by `verin-linear-algebra`."""
+
+    __slots__ = ()
+
+    def __new__(cls, factors: Expression | tuple[Expression | int, ...], *, frame: Frame | None = None, about: Point | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> AffineTransform | Expression:
+        """Scales along the axes of the frame about a fixed point.
+
+        Args:
+            factors: A uniform scale factor or per-axis factors.
+            frame: The frame; defaults to Frame.world.
+            about: The fixed point; defaults to the origin.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("scaling", factors, frame, about, budget=budget)
+
+    @staticmethod
+    def along(direction: Vector, k: Expression, *, about: Point | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> AffineTransform | Expression:
+        """Scales one direction, leaving orthogonal directions unchanged.
+
+        Args:
+            direction: A nonzero real direction.
+            k: The nonzero factor along the direction.
+            about: The fixed point; defaults to the origin.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("scaling.along", direction, k, about, budget=budget)
+
+
+SCALING_METHODS = (LinearAlgebraScalingMethods,)
 
 
 @_WithLazy.deferred_by_default
@@ -951,4 +1149,14 @@ def exp(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timede
     """
     return _verin._defer("exp", expression, budget=budget)
 
-__all__ = ["LinearAlgebraMethods", "LinearAlgebraMatrixMethods", "LinearAlgebraMathSequenceMethods", "LinearAlgebraEigenspaceMethods", "LinearAlgebraEigenDecompositionMethods", "LinearAlgebraVectorMethods", "LinearAlgebraPointMethods", "LinearAlgebraFrameMethods", "LinearAlgebraRotationMethods", "LinearAlgebraRigidTransformMethods", "exp"]
+
+def Reflection(normal: Vector, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> AffineTransform | Expression:
+    """Reflects across the hyperplane perpendicular to the normal.
+
+    Args:
+        normal: A nonzero real normal to the mirror through the origin.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("reflection", normal, budget=budget)
+
+__all__ = ["LinearAlgebraMethods", "LinearAlgebraMatrixMethods", "LinearAlgebraMathSequenceMethods", "LinearAlgebraEigenspaceMethods", "LinearAlgebraEigenDecompositionMethods", "LinearAlgebraVectorMethods", "LinearAlgebraPointMethods", "LinearAlgebraFrameMethods", "LinearAlgebraRotationMethods", "LinearAlgebraRigidTransformMethods", "LinearAlgebraAffineTransformMethods", "LinearAlgebraScalingMethods", "exp", "Reflection"]

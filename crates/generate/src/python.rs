@@ -49,6 +49,8 @@ const RECEIVERS: &[&str] = &[
     "Frame",
     "Rotation",
     "RigidTransform",
+    "AffineTransform",
+    "Scaling",
 ];
 
 // Preserve the existing wire representation for legacy predicates while
@@ -349,6 +351,8 @@ fn class_name(kind: Type) -> &'static str {
         Type::Frame => "Frame",
         Type::Rotation => "Rotation",
         Type::RigidTransform => "RigidTransform",
+        Type::AffineTransform => "AffineTransform",
+        Type::Scaling => "Scaling",
         Type::Solution => "Solution",
         Type::SetExpression => "SetExpression",
         Type::Interval => "Interval",
@@ -567,6 +571,8 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         | Type::Frame
         | Type::Rotation
         | Type::RigidTransform
+        | Type::AffineTransform
+        | Type::Scaling
         | Type::Solution
         | Type::SetExpression
         | Type::Interval
@@ -739,9 +745,13 @@ pub(crate) fn member(operation: &Operation) -> String {
         "__getitem__".to_owned()
     } else if matches!(
         on(operation),
-        Some("Vector" | "Point" | "Frame" | "Rotation")
+        Some("Vector" | "Point" | "Frame" | "Rotation" | "Scaling")
     ) {
         identifier(operation).split_once('_').unwrap().1.to_owned()
+    } else if on(operation) == Some("AffineTransform") {
+        identifier(operation)
+            .trim_start_matches("affine_transform_")
+            .to_owned()
     } else if on(operation) == Some("RigidTransform") {
         identifier(operation)
             .trim_start_matches("rigid_transform_")
@@ -1012,6 +1022,8 @@ fn hint(kind: Type) -> String {
         | Type::Frame
         | Type::Rotation
         | Type::RigidTransform
+        | Type::AffineTransform
+        | Type::Scaling
         | Type::Solution
         | Type::SetExpression
         | Type::Interval

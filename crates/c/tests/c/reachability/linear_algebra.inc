@@ -213,6 +213,52 @@ CHECK_C_SYMBOL(verin_frame_y_axis);
 CHECK_C_SYMBOL(verin_frame_y_axis_options_init);
 CHECK_C_SYMBOL(verin_frame_z_axis);
 CHECK_C_SYMBOL(verin_frame_z_axis_options_init);
+CHECK_C_SYMBOL(verin_rotation_from_reflections);
+CHECK_C_SYMBOL(verin_rotation_from_reflections_options_init);
+CHECK_C_SYMBOL(verin_rotation_to_reflections);
+CHECK_C_SYMBOL(verin_rotation_to_reflections_options_init);
+CHECK_C_SYMBOL(verin_rotation_angle);
+CHECK_C_SYMBOL(verin_rotation_angle_options_init);
+CHECK_C_SYMBOL(verin_rotation_axis);
+CHECK_C_SYMBOL(verin_rotation_axis_options_init);
+CHECK_C_SYMBOL(verin_rotation_to_quaternion);
+CHECK_C_SYMBOL(verin_rotation_to_quaternion_options_init);
+CHECK_C_SYMBOL(verin_rotation_to_axis_angle);
+CHECK_C_SYMBOL(verin_rotation_to_axis_angle_options_init);
+CHECK_C_SYMBOL(verin_rotation_to_euler);
+CHECK_C_SYMBOL(verin_rotation_to_euler_options_init);
+CHECK_C_SYMBOL(verin_rotation_slerp);
+CHECK_C_SYMBOL(verin_rotation_slerp_options_init);
+CHECK_C_SYMBOL(verin_vector_slerp);
+CHECK_C_SYMBOL(verin_vector_slerp_options_init);
+CHECK_C_SYMBOL(verin_rotation_translation);
+CHECK_C_SYMBOL(verin_rotation_translation_options_init);
+CHECK_C_SYMBOL(verin_rotation_to_homogeneous_matrix);
+CHECK_C_SYMBOL(verin_rotation_to_homogeneous_matrix_options_init);
+CHECK_C_SYMBOL(verin_rigid_transform_linear);
+CHECK_C_SYMBOL(verin_rigid_transform_linear_options_init);
+CHECK_C_SYMBOL(verin_rigid_transform_to_homogeneous_matrix);
+CHECK_C_SYMBOL(verin_rigid_transform_to_homogeneous_matrix_options_init);
+CHECK_C_SYMBOL(verin_affine_transform);
+CHECK_C_SYMBOL(verin_affine_transform_options_init);
+CHECK_C_SYMBOL(verin_affine_transform_linear);
+CHECK_C_SYMBOL(verin_affine_transform_linear_options_init);
+CHECK_C_SYMBOL(verin_affine_transform_translation);
+CHECK_C_SYMBOL(verin_affine_transform_translation_options_init);
+CHECK_C_SYMBOL(verin_affine_transform_to_homogeneous_matrix);
+CHECK_C_SYMBOL(verin_affine_transform_to_homogeneous_matrix_options_init);
+CHECK_C_SYMBOL(verin_affine_transform_inverse);
+CHECK_C_SYMBOL(verin_affine_transform_inverse_options_init);
+CHECK_C_SYMBOL(verin_affine_transform_apply);
+CHECK_C_SYMBOL(verin_affine_transform_apply_options_init);
+CHECK_C_SYMBOL(verin_reflection);
+CHECK_C_SYMBOL(verin_reflection_options_init);
+CHECK_C_SYMBOL(verin_scaling);
+CHECK_C_SYMBOL(verin_scaling_options_init);
+CHECK_C_SYMBOL(verin_scaling_along);
+CHECK_C_SYMBOL(verin_scaling_along_options_init);
+CHECK_C_SYMBOL(verin_frame_tree);
+CHECK_C_SYMBOL(verin_frame_tree_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_exp(ctx, parse(ctx, "1/2"), NULL, &result), "verin_exp");
@@ -683,4 +729,110 @@ CHECK_C_SYMBOL(verin_frame_z_axis_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_frame_z_axis(ctx, parse(ctx, "frame_child(reachability_frame, frame_world, rigid_transform(rotation_identity(3), Vector(1, 0, 0)))"), NULL, &result), "verin_frame_z_axis");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_rotation_from_reflections(ctx, parse(ctx, "Vector(1, 2, 3)"), parse(ctx, "Vector(1, 2, 3)"), NULL, &result), "verin_rotation_from_reflections");
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_rotation_to_reflections(ctx, parse(ctx, "rotation_identity(3)"), NULL, &result), "verin_rotation_to_reflections");
+    verin_value_free(result);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_rotation_angle(ctx, parse(ctx, "rotation_identity(3)"), NULL, &result), "verin_rotation_angle");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_rotation_axis(ctx, parse(ctx, "rotation_quaternion(1,0,0,1)"), NULL, &result), "verin_rotation_axis");
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_rotation_to_quaternion(ctx, parse(ctx, "rotation_identity(3)"), NULL, &result), "verin_rotation_to_quaternion");
+    verin_value_free(result);
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_rotation_to_axis_angle(ctx, parse(ctx, "rotation_quaternion(1,0,0,1)"), NULL, &result), "verin_rotation_to_axis_angle");
+    verin_value_free(result);
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_rotation_to_euler(ctx, parse(ctx, "rotation_identity(3)"), "zyx", VERIN_NUL_TERMINATED, VERIN_ROTATION_TO_EULER_AXES_MOVING, NULL, &result), "verin_rotation_to_euler");
+    verin_value_free(result);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_rotation_slerp(ctx, parse(ctx, "rotation_identity(3)"), parse(ctx, "rotation_identity(3)"), parse(ctx, "1/2"), NULL, &result), "verin_rotation_slerp");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_vector_slerp(ctx, parse(ctx, "Vector(1,0,0)"), parse(ctx, "Vector(0,1,0)"), parse(ctx, "1/2"), NULL, &result), "verin_vector_slerp");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_rotation_translation(ctx, parse(ctx, "rotation_identity(3)"), NULL, &result), "verin_rotation_translation");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_rotation_to_homogeneous_matrix(ctx, parse(ctx, "rotation_identity(3)"), NULL, &result), "verin_rotation_to_homogeneous_matrix");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_rigid_transform_linear(ctx, parse(ctx, "rigid_transform(rotation_identity(3), Vector(1, 0, 0))"), NULL, &result), "verin_rigid_transform_linear");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_rigid_transform_to_homogeneous_matrix(ctx, parse(ctx, "rigid_transform(rotation_identity(3), Vector(1, 0, 0))"), NULL, &result), "verin_rigid_transform_to_homogeneous_matrix");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_affine_transform(ctx, parse(ctx, "matrix((2,0,0),(0,1,0),(0,0,1))"), parse(ctx, "Vector(1, 2, 3)"), NULL, &result), "verin_affine_transform");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_affine_transform_linear(ctx, parse(ctx, "affine_transform(matrix((2,0,0),(0,1,0),(0,0,1)), Vector(1,0,0))"), NULL, &result), "verin_affine_transform_linear");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_affine_transform_translation(ctx, parse(ctx, "affine_transform(matrix((2,0,0),(0,1,0),(0,0,1)), Vector(1,0,0))"), NULL, &result), "verin_affine_transform_translation");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_affine_transform_to_homogeneous_matrix(ctx, parse(ctx, "affine_transform(matrix((2,0,0),(0,1,0),(0,0,1)), Vector(1,0,0))"), NULL, &result), "verin_affine_transform_to_homogeneous_matrix");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_affine_transform_inverse(ctx, parse(ctx, "affine_transform(matrix((2,0,0),(0,1,0),(0,0,1)), Vector(1,0,0))"), NULL, &result), "verin_affine_transform_inverse");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_affine_transform_apply(ctx, parse(ctx, "affine_transform(matrix((2,0,0),(0,1,0),(0,0,1)), Vector(1,0,0))"), parse(ctx, "Point(1, 2, 3)"), NULL, &result), "verin_affine_transform_apply");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_reflection(ctx, parse(ctx, "Vector(1, 2, 3)"), NULL, &result), "verin_reflection");
+}
+{
+    verin_value* a0 = verin_value_new_expression(parse(ctx, "2"));
+    CHECK(a0 != NULL);
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_scaling(ctx, a0, NULL, &result), "verin_scaling");
+    verin_value_free(a0);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_scaling_along(ctx, parse(ctx, "Vector(1, 2, 3)"), parse(ctx, "1/2"), NULL, &result), "verin_scaling_along");
+}
+{
+    verin_value* a0_0 = verin_value_new_expression(parse(ctx, "frame_world"));
+    CHECK(a0_0 != NULL);
+    const verin_value* a0_items[] = { a0_0 };
+    verin_value* a0 = NULL;
+    CHECK(verin_value_new_list(a0_items, 1, &a0) == VERIN_OK);
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_frame_tree(ctx, a0, NULL, &result), "verin_frame_tree");
+    verin_value_free(a0);
+    verin_value_free(a0_0);
 }

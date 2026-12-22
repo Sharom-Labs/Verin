@@ -124,12 +124,13 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
             }
         }
         CallStyle::Static { on } => {
-            if !on.is_expression() {
+            if !on.is_expression() && on != Type::Scaling {
                 report("static methods live on an expression class".to_owned());
             }
         }
         CallStyle::Constructor { on } => {
-            if !on.is_expression() || operation.result != on {
+            let scaling_factory = on == Type::Scaling && operation.result == Type::AffineTransform;
+            if !scaling_factory && (!on.is_expression() || operation.result != on) {
                 report("a constructor must return an instance of its class".to_owned());
             }
         }

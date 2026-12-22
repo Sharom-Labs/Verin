@@ -50,3 +50,87 @@ def test_rotation_rejects_reflection_and_zero_quaternion():
 def test_rigid_identity_preserves_points():
     point = Point(2, -1, 3)
     assert RigidTransform.identity(3) * point == point
+
+
+def test_rotation_coordinates_reconstruct_a_half_turn():
+    from verin import pi
+
+    r = Rotation.matrix(Matrix([[-1, 0, 0], [0, 1, 0], [0, 0, -1]]))
+    w, x, y, z = r.to_quaternion()
+    axis, theta = r.to_axis_angle()
+    assert theta == r.angle == pi
+    assert axis == Vector(0, 1, 0)
+    assert Rotation.quaternion(w=w, x=x, y=y, z=z).to_matrix() == r.to_matrix()
+    assert Rotation.quaternion(w=-1, x=0, y=0, z=-1).to_quaternion() == Rotation.quaternion(w=1, x=0, y=0, z=1).to_quaternion()
+
+
+@pytest.mark.parametrize("seq,axes", [("xyz", "fixed"), ("zyx", "moving"), ("xyx", "fixed")])
+def test_euler_coordinates_reconstruct_the_rotation(seq, axes):
+    from verin import pi
+
+    r = Rotation.euler(seq, (pi / 2, pi / 2, 0), axes=axes)
+    angles = r.to_euler(seq, axes=axes)
+    assert Rotation.euler(seq, angles, axes=axes).to_matrix() == r.to_matrix()
+
+
+def test_affine_application_moves_points_and_preserves_normal_pairing():
+    from verin import AffineTransform, Symbol, Transform
+
+    t = AffineTransform(linear=Matrix([[2, 1], [0, 3]]), translation=Vector(5, 7))
+    assert isinstance(t, Transform)
+    assert t.to_homogeneous_matrix() == Matrix([[2, 1, 5], [0, 3, 7], [0, 0, 1]])
+    assert t(Point(1, 2)) == Point(9, 13)
+    assert t.inverse() * t(Point(1, 2)) == Point(1, 2)
+    x, y = Symbol("affine_normal_x", "affine_normal_y")
+    covector = (2 * x - y).gradient((x, y))
+    v = Vector(4, 9)
+    assert (t * covector).dot(t * v) == covector.dot(v)
+
+
+def test_reflection_composition_and_scaling_about_a_point():
+    from verin import AffineTransform, Reflection, RigidTransform, Scaling
+
+    x = Reflection(Vector(1, 0, 0))
+    y = Reflection(Vector(0, 1, 0))
+    turn = x * y
+    assert isinstance(turn, Rotation) and isinstance(turn, RigidTransform)
+    assert isinstance(turn, AffineTransform)
+    assert turn(Vector(3, 5, 7)) == Vector(-3, -5, 7)
+    assert Scaling((2, -3), about=Point(1, 1)) * Point(3, 5) == Point(5, -11)
+    assert Scaling.along(Vector(1, 0, 0), 2) * Vector(3, 5, 7) == Vector(6, 5, 7)
+    with pytest.raises(InvalidArgument, match="nonzero scale factors"):
+        Scaling(0)
+
+
+def test_spherical_interpolation_has_no_arbitrary_antipodal_path():
+    a, b = Vector(1, 0, 0), Vector(0, 1, 0)
+    assert a.slerp(b, 0) == a
+    assert a.slerp(b, 1) == b
+    with pytest.raises(InvalidArgument, match="opposite"):
+        a.slerp(-a, 0)
+
+
+def test_frame_tree_collects_shared_ancestors_once():
+    root = Frame("transform_tree_root")
+    a = Frame("transform_tree_a", parent=root)
+    b = Frame("transform_tree_b", parent=root)
+    world, children = Frame.tree(a, b, root).arguments
+    (subtree,) = children.arguments
+    parent, branches = subtree.arguments
+    assert world == Frame.world
+    assert parent == root
+    assert [branch.arguments[0] for branch in branches.arguments] == [a, b]
+    assert all(not branch.arguments[1].arguments for branch in branches.arguments)
+
+
+def test_canonical_mirror_pair_reconstructs_the_rotation():
+    from verin import Reflection
+
+    r = Rotation.quaternion(w=1, x=0, y=0, z=1)
+    v = Vector(1, 2, 3)
+    first, second = r.to_reflections(first=Reflection(Vector(1, 0, 0)))
+    assert (second * first) * v == r * v
+    canonical_first, canonical_second = r.to_reflections()
+    assert (canonical_second * canonical_first) * v == r * v
+    with pytest.raises(InvalidArgument, match="contains the rotation axis|contain the rotation axis"):
+        r.to_reflections(first=Reflection(Vector(0, 0, 1)))
