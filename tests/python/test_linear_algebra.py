@@ -796,8 +796,9 @@ def test_polar_rank_deficient_partial_isometry_and_positive_factor(side):
         assert p[1, 1] == sqrt(2)
 
 
-def test_svd_orders_singular_values_of_a_nondiagonal_gram_matrix():
-    a = Matrix([[3, 1], [1, 3]])
+@pytest.mark.parametrize("a_rows", [[[3, 1], [1, 3]], [[1, 3], [3, 1]]])
+def test_svd_orders_singular_values_of_a_nondiagonal_gram_matrix(a_rows):
+    a = Matrix(a_rows)
     u, s, v = a.decomposition("svd")
     assert s == Matrix([[4, 0], [0, 2]])
     assert u.transpose() * u == v.transpose() * v == Matrix.identity(2)
