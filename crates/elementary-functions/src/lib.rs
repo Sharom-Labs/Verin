@@ -22,6 +22,7 @@
 
 mod angles;
 mod bessel;
+mod beta_notation;
 mod complex_parts;
 mod compositions;
 mod constants;

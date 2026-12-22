@@ -21,6 +21,7 @@ mod airy;
 pub(crate) mod arithmetic;
 mod bessel;
 mod bessel_log;
+mod beta;
 mod branches;
 mod coefficient;
 mod elliptic;

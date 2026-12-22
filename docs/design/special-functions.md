@@ -322,8 +322,12 @@ both real parts are positive. Special parameters can remove a cut. The
 continuation in $a$ has possible poles at nonpositive integers (a
 vanishing series coefficient can remove a pole). Away from the cuts
 and parameter poles its $x$ derivative is $x^{a-1}(1-x)^{b-1}$.
-The guarded derivative rule covers positive real shapes and $0<x<1$;
-parameter derivatives are not silently dropped.
+The guarded derivative rules cover positive real shapes and $0<x<1$.
+The first shape derivative differentiates the locally uniformly convergent
+Gauss series, producing a factor of $\log x$ and squaring the term's
+$a+k$ denominator. The second shape derivative uses
+$B_x(a,b)=B(a,b)-B_{1-x}(b,a)$. The regularized derivatives also
+differentiate the normalization $B(a,b)$.
 
 `beta_incomplete_regularized(x, alpha=a, beta=b)` has the same principal
 convention and divides by $B(a,b)$, both for the function and its $x$
@@ -332,8 +336,12 @@ cancellations; the evaluator must certify the continuation or decline,
 not divide by zero. On positive real parameters it takes the endpoint
 values 0 and 1. The certified incomplete evaluator works first on
 positive real shapes and $0\le x\le1$, with bounded series near zero
-and the complementary identity near one. Unsupported inputs and
-uncertain poles fail closed. Symbolic calls preserve the full arguments.
+and the complementary identity near one. For complex boxes off both
+cuts, it also uses the Gauss series in a certified disk about zero or
+its reflection about one. The first chart requires $\Re a>0$; the
+reflected and regularized charts also require $\Re b>0$. Unsupported
+inputs and uncertain poles fail closed. Symbolic calls preserve the
+full arguments except at exact specializations.
 
 ## Zeta and polylogarithm: principal branches
 

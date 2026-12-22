@@ -9,8 +9,8 @@ use super::{
     complex::Complex,
     gamma::{add, binary, negate, power, quotient, real, small_integer},
     hypergeometric::pfq,
-    integrals::{product, undefined},
-    intervals::{check, is_real, lower, upper},
+    integrals::{norm, product, undefined},
+    intervals::{check, is_real, lower, negative, positive, upper},
     {decode, encode, invalid, precision},
 };
 
@@ -62,6 +62,69 @@ fn central(x: &Complex, a: &Complex, b: &Complex, w: u64, run: &Run) -> Result<C
     quotient(&product(&power(x, a, w, run)?, &f, w, run)?, a, w, run)
 }
 
+/// The principal continuation uses the Gauss expansion in the disk at
+/// zero, or its reflected disk at one when both endpoint integrals converge.
+/// The cuts of x and 1-x have to be excluded independently before applying
+/// the connection; an ambiguous box isn't replaced by a real convention.
+fn complex_incomplete(
+    x: &Complex,
+    a: &Complex,
+    b: &Complex,
+    bits: u64,
+    regularized: bool,
+    run: &Run,
+) -> Result<Complex, Error> {
+    let w = bits + 24;
+    let b_right = positive(&b.real)?;
+    if !positive(&a.real)? || (regularized && !b_right) {
+        return Err(ArithmeticError::NotDetermined.into());
+    }
+    if small_integer(x) == Some(0) {
+        return Ok(real(0));
+    }
+    if small_integer(x) == Some(1) && b_right {
+        return if regularized {
+            Ok(real(1))
+        } else {
+            complete(a, b, w, run)
+        };
+    }
+    let reflected = add(&real(1), &negate(x), w)?;
+    let certified_slit = |z: &Complex| -> Result<bool, Error> {
+        Ok(positive(&z.real)? || positive(&z.imaginary)? || negative(&z.imaginary)?)
+    };
+    if !certified_slit(x)? || !certified_slit(&reflected)? {
+        return Err(ArithmeticError::NotDetermined.into());
+    }
+    let (r, s) = (norm(x)?, norm(&reflected)?);
+    let complement = b_right && s < Dyadic::ONE && s < r;
+    if !complement && r >= Dyadic::ONE {
+        return Err(ArithmeticError::NotDetermined.into());
+    }
+    let total = if complement || regularized {
+        Some(complete(a, b, w, run)?)
+    } else {
+        None
+    };
+    let mut part = if complement {
+        central(&reflected, b, a, w, run)?
+    } else {
+        central(x, a, b, w, run)?
+    };
+    if regularized {
+        part = quotient(&part, total.as_ref().expect("normalizing beta"), w, run)?;
+    }
+    if complement {
+        let whole = if regularized {
+            real(1)
+        } else {
+            total.expect("complement total")
+        };
+        part = add(&whole, &negate(&part), w)?;
+    }
+    Ok(part)
+}
+
 fn incomplete(ctx: &Ctx<'_>, args: &[Value], regularized: bool) -> Result<Value, Error> {
     let [p, x, a, b] = args else {
         return Err(invalid("expected the precision, argument and two shapes"));
@@ -73,12 +136,21 @@ fn incomplete(ctx: &Ctx<'_>, args: &[Value], regularized: bool) -> Result<Value,
     for z in [&x, &a, &b] {
         check(&z.real)?;
         check(&z.imaginary)?;
-        if !is_real(z) {
-            return Err(ArithmeticError::NotDetermined.into());
-        }
     }
-    if bits > 450
-        || lower(&a.real)? <= Dyadic::ZERO
+    if bits > 450 {
+        return Err(ArithmeticError::NotDetermined.into());
+    }
+    if [&x, &a, &b].iter().any(|z| !is_real(z)) {
+        return Ok(encode(&complex_incomplete(
+            &x,
+            &a,
+            &b,
+            bits,
+            regularized,
+            ctx.run(),
+        )?));
+    }
+    if lower(&a.real)? <= Dyadic::ZERO
         || lower(&b.real)? <= Dyadic::ZERO
         || lower(&x.real)? < Dyadic::ZERO
         || upper(&x.real)? > Dyadic::ONE
