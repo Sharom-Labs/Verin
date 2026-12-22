@@ -46,6 +46,8 @@ pub fn argument(kind: Type) -> Argument {
         | Type::Frame
         | Type::Rotation
         | Type::RigidTransform
+        | Type::AffineTransform
+        | Type::Scaling
         | Type::Solution
         | Type::SetExpression
         | Type::Interval
@@ -90,6 +92,8 @@ pub fn argument(kind: Type) -> Argument {
             | Type::Frame
             | Type::Rotation
             | Type::RigidTransform
+            | Type::AffineTransform
+            | Type::Scaling
             | Type::Solution
             | Type::SetExpression
             | Type::Interval
@@ -168,6 +172,8 @@ pub fn output(kind: Type) -> Output {
         | Type::Frame
         | Type::Rotation
         | Type::RigidTransform
+        | Type::AffineTransform
+        | Type::Scaling
         | Type::Solution
         | Type::SetExpression
         | Type::Interval
@@ -211,6 +217,8 @@ pub fn output(kind: Type) -> Output {
             | Type::Frame
             | Type::Rotation
             | Type::RigidTransform
+            | Type::AffineTransform
+            | Type::Scaling
             | Type::Solution
             | Type::SetExpression
             | Type::Interval
@@ -266,6 +274,8 @@ pub fn spelling(kind: Type) -> String {
         | Type::Frame
         | Type::Rotation
         | Type::RigidTransform
+        | Type::AffineTransform
+        | Type::Scaling
         | Type::Solution
         | Type::SetExpression
         | Type::Interval

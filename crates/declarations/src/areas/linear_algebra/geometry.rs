@@ -521,3 +521,241 @@ pub(crate) const PLACEMENTS: &[Operation] = &[
         "The frame's third unit axis.",
     ),
 ];
+
+const AFFINE: Parameter =
+    Parameter::required("transform", Type::AffineTransform, "An affine transform.");
+const ABOUT: Parameter = Parameter::keyword(
+    "about",
+    Type::Optional(&Type::Point),
+    DefaultValue::Nothing,
+    "The fixed point; defaults to the origin.",
+);
+const SEQUENCE: Parameter = Parameter::required(
+    "seq",
+    Type::Text,
+    "Three ordered axis letters, with distinct adjacent axes.",
+);
+const EULER_AXES: Parameter = Parameter::required_keyword(
+    "axes",
+    Type::Choice(&["moving", "fixed"]),
+    "Whether the axes move with earlier rotations.",
+);
+const EXPRS: Type = Type::List(&Type::Expression);
+
+pub(crate) const COMPLETION: &[Operation] = &[
+    operation(
+        "rotation.from_reflections",
+        ST_ROTATION,
+        &[
+            Parameter::required("n1", Type::Vector, "The normal of the first mirror."),
+            Parameter::required("n2", Type::Vector, "The normal of the second mirror."),
+        ],
+        Type::Rotation,
+        "Composes two reflections in three dimensions, first n1, then n2.",
+    ),
+    operation(
+        "rotation.to_reflections",
+        CallStyle::Method,
+        &[
+            ROTATION,
+            Parameter::keyword(
+                "first",
+                Type::Optional(&Type::AffineTransform),
+                DefaultValue::Nothing,
+                "An optional first reflection whose mirror contains the rotation axis.",
+            ),
+        ],
+        Type::List(&Type::AffineTransform),
+        "Returns the first and second mirrors. The canonical first normal is perpendicular to the axis and a coordinate direction.",
+    ),
+    operation(
+        "rotation.angle",
+        CallStyle::Property,
+        &[ROTATION],
+        Type::Expression,
+        "The principal angle of a two- or three-dimensional rotation.",
+    ),
+    operation(
+        "rotation.axis",
+        CallStyle::Property,
+        &[ROTATION],
+        Type::Vector,
+        "The unit axis of a nonidentity three-dimensional rotation.",
+    ),
+    operation(
+        "rotation.to_quaternion",
+        CallStyle::Method,
+        &[ROTATION],
+        EXPRS,
+        "Returns the unit quaternion components in scalar-first order with nonnegative scalar part.",
+    ),
+    operation(
+        "rotation.to_axis_angle",
+        CallStyle::Method,
+        &[ROTATION],
+        EXPRS,
+        "Returns the unit axis and the principal angle. The identity has no unique axis.",
+    ),
+    operation(
+        "rotation.to_euler",
+        CallStyle::Method,
+        &[ROTATION, SEQUENCE, EULER_AXES],
+        EXPRS,
+        "Returns three Euler angles. At gimbal lock the last fixed-axis angle (first moving-axis angle) is zero.",
+    ),
+    operation(
+        "rotation.slerp",
+        CallStyle::Method,
+        &[
+            ROTATION,
+            Parameter::required("other", Type::Rotation, "The destination rotation."),
+            T,
+        ],
+        Type::Rotation,
+        "Interpolates along the shortest spherical path between two rotations.",
+    ),
+    operation(
+        "vector.slerp",
+        CallStyle::Method,
+        &[VECTOR, OTHER, T],
+        Type::Vector,
+        "Interpolates along the shortest spherical path between two real unit vectors.",
+    ),
+    operation(
+        "rotation.translation",
+        CallStyle::Property,
+        &[ROTATION],
+        Type::Vector,
+        "The zero translation of a rotation.",
+    ),
+    operation(
+        "rotation.to_homogeneous_matrix",
+        CallStyle::Method,
+        &[ROTATION],
+        Type::Matrix,
+        "Returns the homogeneous matrix of the rotation.",
+    ),
+    operation(
+        "rigid_transform.linear",
+        CallStyle::Property,
+        &[RIGID],
+        Type::Matrix,
+        "The linear part of the rigid transform.",
+    ),
+    operation(
+        "rigid_transform.to_homogeneous_matrix",
+        CallStyle::Method,
+        &[RIGID],
+        Type::Matrix,
+        "Returns the homogeneous matrix of the rigid transform.",
+    ),
+    operation(
+        "affine_transform",
+        CallStyle::Constructor {
+            on: Type::AffineTransform,
+        },
+        &[
+            Parameter::required_keyword(
+                "linear",
+                Type::Matrix,
+                "An invertible real square matrix.",
+            ),
+            Parameter::required_keyword(
+                "translation",
+                Type::Vector,
+                "The displacement after the linear part.",
+            ),
+        ],
+        Type::AffineTransform,
+        "Constructs an invertible affine map.",
+    ),
+    operation(
+        "affine_transform.linear",
+        CallStyle::Property,
+        &[AFFINE],
+        Type::Matrix,
+        "The linear part of the affine transform.",
+    ),
+    operation(
+        "affine_transform.translation",
+        CallStyle::Property,
+        &[AFFINE],
+        Type::Vector,
+        "The translation of the affine transform.",
+    ),
+    operation(
+        "affine_transform.to_homogeneous_matrix",
+        CallStyle::Method,
+        &[AFFINE],
+        Type::Matrix,
+        "Returns the homogeneous matrix of the affine transform.",
+    ),
+    operation(
+        "affine_transform.inverse",
+        CallStyle::Method,
+        &[AFFINE],
+        Type::AffineTransform,
+        "Reverses the affine transform.",
+    ),
+    operation(
+        "affine_transform_apply",
+        CallStyle::Callable,
+        &[AFFINE, VALUE],
+        Type::Expression,
+        "Applies the map; a covector uses the inverse transpose.",
+    ),
+    operation(
+        "reflection",
+        CallStyle::NamedFunction {
+            python: "Reflection",
+        },
+        &[Parameter::required(
+            "normal",
+            Type::Vector,
+            "A nonzero real normal to the mirror through the origin.",
+        )],
+        Type::AffineTransform,
+        "Reflects across the hyperplane perpendicular to the normal.",
+    ),
+    operation(
+        "scaling",
+        CallStyle::Constructor { on: Type::Scaling },
+        &[
+            Parameter::required(
+                "factors",
+                Type::ExpressionOrTuple,
+                "A uniform scale factor or per-axis factors.",
+            ),
+            FRAME_KEYWORD,
+            ABOUT,
+        ],
+        Type::AffineTransform,
+        "Scales along the axes of the frame about a fixed point.",
+    ),
+    operation(
+        "scaling.along",
+        CallStyle::Static { on: Type::Scaling },
+        &[
+            Parameter::required("direction", Type::Vector, "A nonzero real direction."),
+            Parameter::required(
+                "k",
+                Type::Expression,
+                "The nonzero factor along the direction.",
+            ),
+            ABOUT,
+        ],
+        Type::AffineTransform,
+        "Scales one direction, leaving orthogonal directions unchanged.",
+    ),
+    operation(
+        "frame.tree",
+        CallStyle::Static { on: Type::Frame },
+        &[Parameter::variadic(
+            "things",
+            &Type::Expression,
+            "Frames and expressions containing frames.",
+        )],
+        Type::Expression,
+        "Collects an immutable tree of (frame, children) pairs rooted at Frame.world.",
+    ),
+];

@@ -12,10 +12,12 @@ use verin_kernel::{
 use crate::matrix::split_guards;
 use crate::operations::{expression, invalid};
 
+mod affine;
 mod frames;
 mod operations;
 mod rotations;
 
+pub(crate) use affine::NOTATIONS as AFFINE_NOTATIONS;
 pub(crate) use frames::NOTATIONS as FRAME_NOTATIONS;
 pub(crate) use rotations::NOTATIONS as ROTATION_NOTATIONS;
 
@@ -25,7 +27,7 @@ const POINT: &str = "Point";
 const WORLD: &str = "frame_world";
 const COMPONENT: &str = "vector_component";
 
-static ROWS: [N; 27] = [
+static ROWS: [N; 28] = [
     N::head(COVECTOR, 0)
         .with_variable_arity()
         .with_metadata(geometric_value),
@@ -79,6 +81,7 @@ static ROWS: [N; 27] = [
     N::operation("vector.norm", norm, 0),
     N::operation("vector.normalize", operations::normalize, 0),
     N::operation("vector.outer", operations::outer, 0),
+    N::operation("vector.slerp", rotations::vector_slerp, 0),
     N::head(COMPONENT, 2).with_metadata(projection),
 ];
 pub(crate) const NOTATIONS: StaticNotations = StaticNotations::new(&ROWS);
@@ -503,12 +506,22 @@ pub fn transform_binary(
 ) -> Result<Option<Expr>, Error> {
     let is_transform = |value| {
         let (value, _) = split_guards(ctx, value)?;
-        Ok::<_, Error>(frames::is_rigid(ctx, value)? || rotations::parts(ctx, value)?.is_some())
+        Ok::<_, Error>((
+            affine::is_affine(ctx, value)?,
+            frames::is_rigid(ctx, value)? || rotations::parts(ctx, value)?.is_some(),
+        ))
     };
-    let (left, right) = (is_transform(a)?, is_transform(b)?);
+    let ((a_affine, a_orthogonal), (b_affine, b_orthogonal)) = (is_transform(a)?, is_transform(b)?);
+    let (left, right) = (a_affine || a_orthogonal, b_affine || b_orthogonal);
     match (op, left, right) {
         (_, false, false) => Ok(None),
+        (GeometryArithmetic::Multiply, true, true) if a_affine || b_affine => {
+            affine::compose(ctx, a, b).map(Some)
+        }
         (GeometryArithmetic::Multiply, true, true) => frames::compose(ctx, a, b).map(Some),
+        (GeometryArithmetic::Multiply, true, false) if a_affine => {
+            affine::apply(ctx, a, b).map(Some)
+        }
         (GeometryArithmetic::Multiply, true, false) => frames::apply(ctx, a, b).map(Some),
         (GeometryArithmetic::Multiply, false, true) => Err(Error::new(
             ErrorKind::InvalidArgument {
