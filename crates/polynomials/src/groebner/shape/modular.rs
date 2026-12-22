@@ -67,7 +67,7 @@ pub(super) fn solve(
                 }
             }
         }
-        accumulate(&mut lifted, &mut combined, &image, field, run)?;
+        accumulate(lifted.iter_mut().zip(image), &mut combined, field, run)?;
         images += 1;
         if !images.is_multiple_of(4) {
             continue;
