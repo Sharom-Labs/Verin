@@ -398,6 +398,43 @@ only on the original domain, not a reason to remove the guard. Unchecked
 results, sampled domain differences, and larger Verin values are excluded
 from the wall ranking.
 
+### Scalar quality frontier
+
+The fixed quality panel compares the default Verin simplifier with both
+Mathematica `Simplify` and `FullSimplify` on the **same input and declared
+symbol domains**. The 183 inputs come from stored SymPy test fixtures (78),
+the captured real-source corpus (87), and textbook and Verin test expressions
+(18) in `benchmarks/mathematica/simplify-textbook.json`. The panel excludes
+special-function, matrix and calculus expressions. These are inputs to the
+scalar simplifier, not timing proxies for the operations from which they were
+collected.
+
+```sh
+cargo build --release --locked -p verin-benchmarks --example sweep
+uv run just/simplify_frontier.py --revision "$(git rev-parse HEAD)" \
+  --output target/simplify-frontier.json
+```
+
+Each operation is attempted with a five-second outer watchdog and a shorter
+engine limit. Each input uses one Wolfram session under the shared license
+lock and closes it before the next admission wait. Kernel startup and the
+correctness audit are outside the timed simplification. The runner writes
+full expressions, conditions, timings, audits, and per-input comparisons
+outside the tracked tree. The
+size measure counts every occurrence of a head or atomic value in the held
+expression. Rationals count as one atom, exponential spellings as one head,
+and square-root spellings as the corresponding half power. Only value size
+is compared; retained conditions are reported, not counted as extra value
+size. Verin's output is not pre-simplified by Mathematica to count its size.
+
+The audit separately checks exact symbolic equality and agreement at exact
+substitutions (evaluated at up to 70 digits), including poles, negative and
+complex values, and piecewise boundaries where applicable. It keeps the
+source held until after substitution, checks ordered piecewise branches in
+order, and reports witnessed domain changes before any size gaps. A sampled
+agreement or lack of witnesses does not certify equality on the entire
+domain. Timeouts, missing translations and unresolved checks are not wins.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when

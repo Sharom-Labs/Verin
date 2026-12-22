@@ -18,6 +18,7 @@ from mathematica_report import ranked_gaps, report
 from mathematica_verin import to_wolfram
 from mathematica_workloads import translate
 from mathematica_workload_run import _printed_tex, check_code
+from sympy_simplify_replay import native_result
 
 
 class ComparisonTests(unittest.TestCase):
@@ -64,6 +65,11 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(to_wolfram("abs(x) * x.sign()"), "Abs[x]*Sign[x]")
         self.assertEqual(to_wolfram("2 + (x**3 + x).sign()"), "2+Sign[(x^3+x)]")
         self.assertEqual(to_wolfram("1 + Function(\"f\", codomain=Complexes)(x).sign()"), "1+Sign[f[x]]")
+
+    def test_piecewise_result_translates_inside_scalar_arithmetic(self):
+        result = '2*Piecewise((x, x.greater_than(1)), otherwise=5)'
+        self.assertEqual(native_result(result),
+                         'ToExpression["2*(Piecewise[{{x,Greater[x, 1]}},5])", InputForm, HoldComplete]')
 
     def test_exact_solution_tuples_translate_indexed_roots_and_keep_their_indices(self):
         source = ('FiniteSet(Tuple(Expression.parse("root((t ↦ t⁵ − 2·t − 1), 4)"), '
