@@ -336,24 +336,6 @@ class LinearAlgebraMatrixMethods:
         """
         return _decision(_verin.call("is_diagonalizable", self, budget=budget))
 
-    def diagonalize(self, *, over: SetExpression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> EigenDecomposition | Expression:
-        """Returns the exact eigenvector and diagonal matrices of a diagonalizable rational matrix.
-
-        Args:
-            over: Use Complexes for all eigenvalues or Reals for the real ones.
-            budget: Time and/or process memory caps for this call.
-        """
-        return _verin.call("diagonalize", self, over, budget=budget)
-
-    def jordan_form(self, *, over: SetExpression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> JordanDecomposition | Expression:
-        """Returns the exact change of basis and Jordan form of a rational matrix.
-
-        Args:
-            over: Use Complexes for all eigenvalues or Reals for the real ones.
-            budget: Time and/or process memory caps for this call.
-        """
-        return _verin.call("jordan_form", self, over, budget=budget)
-
     def decomposition(self, kind: Literal["eigen", "jordan"], *, over: SetExpression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> MatrixDecomposition | Expression:
         """Returns the requested exact decomposition of a rational matrix.
 
@@ -372,23 +354,6 @@ class LinearAlgebraMathSequenceMethods:
     """`MathSequence` methods owned by `verin-linear-algebra`."""
 
     __slots__ = ()
-
-    def math_sequence_prefix(self, count: int, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
-        """Observes at most the requested number of terms of a mathematical sequence.
-
-        Args:
-            count: The largest number of terms requested.
-            budget: Time and/or process memory caps for this call.
-        """
-        return _verin.call("math_sequence_prefix", self, count, budget=budget)
-
-    def math_sequence_length(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> int | Expression:
-        """Returns the exact length of this finite mathematical sequence.
-
-        Args:
-            budget: Time and/or process memory caps for this call.
-        """
-        return _verin.call("math_sequence_length", self, budget=budget)
 
     def minimum(self, *, by: Literal["value", "magnitude", "real_part", "imaginary_part"] | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Returns the mathematical minimum of a sequence, independently of its current ordering.
@@ -469,43 +434,6 @@ class LinearAlgebraEigenDecompositionMethods:
 EIGENDECOMPOSITION_METHODS = (LinearAlgebraEigenDecompositionMethods,)
 
 
-class LinearAlgebraJordanDecompositionMethods:
-    """`JordanDecomposition` methods owned by `verin-linear-algebra`."""
-
-    __slots__ = ()
-
-    @property
-    def jordan_p(self) -> Matrix | Expression:
-        """Returns the change of basis P."""
-        return _verin.call("jordan_p", self)
-
-    @property
-    def jordan_j(self) -> Matrix | Expression:
-        """Returns the Jordan matrix J in A·P = P·J."""
-        return _verin.call("jordan_j", self)
-
-
-JORDANDECOMPOSITION_METHODS = (LinearAlgebraJordanDecompositionMethods,)
-
-
-class LinearAlgebraMatrixDecompositionMethods:
-    """`MatrixDecomposition` methods owned by `verin-linear-algebra`."""
-
-    __slots__ = ()
-
-    def decomposition_solve(self, right_side: Matrix, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix | Expression:
-        """Solves the original system using the existing change of basis and diagonal or Jordan factors.
-
-        Args:
-            right_side: The right side of the original linear system.
-            budget: Time and/or process memory caps for this call.
-        """
-        return _verin.call("decomposition.solve", self, right_side, budget=budget)
-
-
-MATRIXDECOMPOSITION_METHODS = (LinearAlgebraMatrixDecompositionMethods,)
-
-
 @_WithLazy.deferred_by_default
 def exp(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
     """[deferred] Deferred: computed when observed.
@@ -517,4 +445,4 @@ def exp(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timede
     """
     return _verin._defer("exp", expression, budget=budget)
 
-__all__ = ["LinearAlgebraMethods", "LinearAlgebraMatrixMethods", "LinearAlgebraMathSequenceMethods", "LinearAlgebraEigenspaceMethods", "LinearAlgebraEigenDecompositionMethods", "LinearAlgebraJordanDecompositionMethods", "LinearAlgebraMatrixDecompositionMethods", "exp"]
+__all__ = ["LinearAlgebraMethods", "LinearAlgebraMatrixMethods", "LinearAlgebraMathSequenceMethods", "LinearAlgebraEigenspaceMethods", "LinearAlgebraEigenDecompositionMethods", "exp"]

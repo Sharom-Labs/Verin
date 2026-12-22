@@ -167,8 +167,22 @@ fn length(ctx: &Ctx<'_>, sequence: Expr) -> Result<usize, Error> {
     {
         return Ok(length);
     }
-    let (parts, _) = fields(ctx, sequence, "math_sequence")?;
-    Ok(tuple(ctx, parts[0])?.len())
+    // Only a finite, materialized tuple or a provider with an exact size
+    // can answer len(). Never force or enumerate a stream to find its end.
+    let (value, _) = split_guards(ctx, sequence)?;
+    if let NodeView::Call {
+        function,
+        arguments: [entries],
+    } = ctx.view(value)?
+        && Some(function) == ctx.registry().function("math_sequence")
+        && let Ok(terms) = tuple(ctx, *entries)
+    {
+        return Ok(terms.len());
+    }
+    Err(invalid(
+        "sequence",
+        "len() requires a known finite sequence; use a bounded slice instead",
+    ))
 }
 
 pub(crate) fn is_diagonalizable(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
@@ -222,14 +236,6 @@ pub(crate) fn eigenvectors(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error
     })
 }
 
-pub(crate) fn diagonalize(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
-    decompose(ctx, args, false)
-}
-
-pub(crate) fn jordan_form(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
-    decompose(ctx, args, true)
-}
-
 fn decomposition(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let [matrix, Value::Text(kind), over] = args else {
         return Err(invalid("kind", "use eigen or jordan"));
@@ -239,17 +245,12 @@ fn decomposition(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         "jordan" => true,
         _ => return Err(invalid("kind", "use eigen or jordan")),
     };
-    decompose(ctx, &[matrix.clone(), over.clone()], jordan)
-}
-
-fn decompose(ctx: &Ctx<'_>, args: &[Value], jordan: bool) -> Result<Value, Error> {
-    let name = if jordan { "jordan_form" } else { "diagonalize" };
-    let (matrix, guards) = source(ctx, name, args)?;
-    let over = args.get(1).cloned().unwrap_or(Value::Nothing);
+    let name = "decomposition";
+    let (matrix, guards) = source(ctx, name, std::slice::from_ref(matrix))?;
     let order = Order::parse(
         ctx,
         &[
-            over,
+            over.clone(),
             Value::Nothing,
             Value::Nothing,
             Value::Nothing,
@@ -282,7 +283,7 @@ fn decompose(ctx: &Ctx<'_>, args: &[Value], jordan: bool) -> Result<Value, Error
             if !jordan && chains.len() != factor.multiplicity {
                 return Err(Error::new(
                     ErrorKind::NotDiagonalizable,
-                    "the matrix has fewer independent eigenvectors than its dimension; use jordan_form",
+                    "the matrix has fewer independent eigenvectors than its dimension; use decomposition(\"jordan\")",
                 ));
             }
             for index in 0..factor.degree() {
@@ -366,16 +367,14 @@ pub(crate) fn register(
     }
     builder.operation("eigenvalues", eigenvalues)?;
     builder.operation("eigenvectors", eigenvectors)?;
-    builder.operation("diagonalize", diagonalize)?;
-    builder.operation("jordan_form", jordan_form)?;
     builder.operation("decomposition", decomposition)?;
     builder.operation("is_diagonalizable", is_diagonalizable)?;
-    builder.operation_with_structural_query("math_sequence_prefix", |ctx, args| {
+    builder.operation_with_structural_query("sequence.prefix", |ctx, args| {
         let count = crate::operations::size(args, 1, "count")?;
         values(ctx, receiver(args)?, count)
             .map(|list| Value::List(list.into_iter().map(Value::Expr).collect()))
     })?;
-    builder.operation_with_structural_query("math_sequence_length", |ctx, args| {
+    builder.operation_with_structural_query("sequence.len", |ctx, args| {
         let length = length(ctx, receiver(args)?)?;
         Ok(crate::operations::integer_value(length))
     })?;
@@ -408,10 +407,10 @@ pub(crate) fn register(
     builder.operation("diagonal_matrix", |ctx, args| {
         factor_value(ctx, args, "eigen_decomposition", 1)
     })?;
-    builder.operation("jordan_p", |ctx, args| {
+    builder.operation("jordan.p", |ctx, args| {
         factor_value(ctx, args, "jordan_decomposition", 0)
     })?;
-    builder.operation("jordan_j", |ctx, args| {
+    builder.operation("jordan.j", |ctx, args| {
         factor_value(ctx, args, "jordan_decomposition", 1)
     })?;
     Ok(())

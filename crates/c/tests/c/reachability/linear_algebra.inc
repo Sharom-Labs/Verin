@@ -67,16 +67,12 @@ CHECK_C_SYMBOL(verin_eigenvectors);
 CHECK_C_SYMBOL(verin_eigenvectors_options_init);
 CHECK_C_SYMBOL(verin_is_diagonalizable);
 CHECK_C_SYMBOL(verin_is_diagonalizable_options_init);
-CHECK_C_SYMBOL(verin_diagonalize);
-CHECK_C_SYMBOL(verin_diagonalize_options_init);
-CHECK_C_SYMBOL(verin_jordan_form);
-CHECK_C_SYMBOL(verin_jordan_form_options_init);
 CHECK_C_SYMBOL(verin_decomposition);
 CHECK_C_SYMBOL(verin_decomposition_options_init);
-CHECK_C_SYMBOL(verin_math_sequence_prefix);
-CHECK_C_SYMBOL(verin_math_sequence_prefix_options_init);
-CHECK_C_SYMBOL(verin_math_sequence_length);
-CHECK_C_SYMBOL(verin_math_sequence_length_options_init);
+CHECK_C_SYMBOL(verin_sequence_prefix);
+CHECK_C_SYMBOL(verin_sequence_prefix_options_init);
+CHECK_C_SYMBOL(verin_sequence_len);
+CHECK_C_SYMBOL(verin_sequence_len_options_init);
 CHECK_C_SYMBOL(verin_minimum);
 CHECK_C_SYMBOL(verin_minimum_options_init);
 CHECK_C_SYMBOL(verin_maximum);
@@ -239,24 +235,16 @@ CHECK_C_SYMBOL(verin_jordan_j_options_init);
 }
 {
     verin_expression result = VERIN_NO_EXPRESSION;
-    check_operation_status(ctx, verin_diagonalize(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_diagonalize");
-}
-{
-    verin_expression result = VERIN_NO_EXPRESSION;
-    check_operation_status(ctx, verin_jordan_form(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_jordan_form");
-}
-{
-    verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_decomposition(ctx, parse(ctx, "matrix((2,0),(0,3))"), VERIN_DECOMPOSITION_KIND_EIGEN, NULL, &result), "verin_decomposition");
 }
 {
     verin_value* result = NULL;
-    check_operation_status(ctx, verin_math_sequence_prefix(ctx, parse(ctx, "math_sequence((1, 2))"), 1, NULL, &result), "verin_math_sequence_prefix");
+    check_operation_status(ctx, verin_sequence_prefix(ctx, parse(ctx, "math_sequence((1, 2))"), 1, NULL, &result), "verin_sequence_prefix");
     verin_value_free(result);
 }
 {
     verin_expression result = VERIN_NO_EXPRESSION;
-    check_operation_status(ctx, verin_math_sequence_length(ctx, parse(ctx, "math_sequence((1, 2))"), NULL, &result), "verin_math_sequence_length");
+    check_operation_status(ctx, verin_sequence_len(ctx, parse(ctx, "math_sequence((1, 2))"), NULL, &result), "verin_sequence_len");
 }
 {
     verin_expression result = VERIN_NO_EXPRESSION;

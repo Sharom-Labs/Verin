@@ -2,7 +2,8 @@
 
 For an explicit square matrix of integers or rationals, `A.eigenvalues()`
 returns a `MathSequence`. A term is an exact algebraic value; values repeat
-according to their algebraic multiplicity. For example, `Matrix([[2, 1], [0, 2]]).eigenvalues()[:2]` returns two
+according to their algebraic multiplicity. `len(levels)` needs a known finite
+sequence; it raises rather than attempting to enumerate an infinite sequence. For example, `Matrix([[2, 1], [0, 2]]).eigenvalues()[:2]` returns two
 exact integers, both equal to 2.
 `over=Reals` retains real eigenvalues, while `over=Complexes` retains all
 of them. The default ascending value order requires a real spectrum. On
@@ -29,13 +30,12 @@ orders and the optional result cache.
 both the root's `algebraic_multiplicity` and the `dimension` of its null space.
 The basis vectors are exact column matrices. `A.is_diagonalizable()` reports
 whether an eigenbasis exists over the complex numbers; it can be unknown
-outside the exact-rational slice. `A.diagonalize()` unpacks as `V, D`, with
+outside the exact-rational slice. `A.decomposition("eigen")` unpacks as `V, D`, with
 A·V = V·D. A proved shortage of independent eigenvectors raises
-`NotDiagonalizableError`. For defective matrices use `P, J = A.jordan_form()`;
+`NotDiagonalizableError`. For defective matrices use `P, J = A.decomposition("jordan")`;
 then A·P = P·J and the Jordan blocks have ones on the superdiagonal.
 The two decompositions also accept `over=Reals` where their forms exist over
-that field, and are available as `A.decomposition("eigen")` and
-`A.decomposition("jordan")`. Use `d.solve(b)` to solve with the computed
+that field. Use `d.solve(b)` to solve with the computed
 factors and the existing matrix-system solver. Other decomposition kinds
 and algorithm choices are outside this slice. A finite rational matrix
 needs no boundary conditions; `given=` is not inferred or silently ignored.
@@ -48,4 +48,5 @@ descending chain length. At each length, a chain is kept only if its bottom
 extends the span of the bottoms already kept. Independence of these bottoms
 implies independence of all the chain vectors; the engine checks the chain
 relations in the residue field before evaluating any embedding. No separate
-spectral certificate checker is installed for these operations.
+spectral certificate checker is installed for these operations, so the results
+do not expose an `evidence` attribute.

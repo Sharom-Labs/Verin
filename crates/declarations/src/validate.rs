@@ -103,7 +103,10 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
     }
 
     match operation.style {
-        CallStyle::Method | CallStyle::Property | CallStyle::Callable => {
+        CallStyle::Method
+        | CallStyle::Property
+        | CallStyle::Callable
+        | CallStyle::Protocol { .. } => {
             if operation.style == CallStyle::Property && operation.parameters.len() != 1 {
                 report("a property takes only the receiver".to_owned());
             }

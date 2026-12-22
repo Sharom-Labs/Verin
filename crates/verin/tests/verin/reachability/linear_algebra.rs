@@ -361,30 +361,6 @@ fn is_diagonalizable_reaches_the_public_rust_api() {
 
 #[test]
 #[rustfmt::skip]
-fn diagonalize_reaches_the_public_rust_api() {
-    with_ctx(|ctx| {
-        let _ = ctx.diagonalize(
-            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
-            Default::default(),
-        )?;
-        Ok(())
-    });
-}
-
-#[test]
-#[rustfmt::skip]
-fn jordan_form_reaches_the_public_rust_api() {
-    with_ctx(|ctx| {
-        let _ = ctx.jordan_form(
-            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
-            Default::default(),
-        )?;
-        Ok(())
-    });
-}
-
-#[test]
-#[rustfmt::skip]
 fn decomposition_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.decomposition(
@@ -398,9 +374,9 @@ fn decomposition_reaches_the_public_rust_api() {
 
 #[test]
 #[rustfmt::skip]
-fn math_sequence_prefix_reaches_the_public_rust_api() {
+fn sequence_prefix_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
-        let _ = ctx.math_sequence_prefix(
+        let _ = ctx.sequence_prefix(
             ctx.parse("math_sequence((1, 2))", Default::default())?,
             &Integer::from_i64(1),
             Default::default(),
@@ -411,9 +387,9 @@ fn math_sequence_prefix_reaches_the_public_rust_api() {
 
 #[test]
 #[rustfmt::skip]
-fn math_sequence_length_reaches_the_public_rust_api() {
+fn sequence_len_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
-        let _ = ctx.math_sequence_length(
+        let _ = ctx.sequence_len(
             ctx.parse("math_sequence((1, 2))", Default::default())?,
             Default::default(),
         )?;

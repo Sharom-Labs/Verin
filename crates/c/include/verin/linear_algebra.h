@@ -459,36 +459,6 @@ void verin_is_diagonalizable_options_init(verin_is_diagonalizable_options* optio
 verin_status verin_is_diagonalizable(verin_context* ctx, verin_expression matrix, const verin_is_diagonalizable_options* options, verin_truth* result);
 
 /*
- * diagonalize: Returns the exact eigenvector and diagonal matrices of a diagonalizable rational matrix.
- *   matrix (expression): A square exact rational matrix.
- * Result (expression): an expression.
- * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
- * No certificate: Spectral claim checking is not yet registered.
- */
-typedef struct verin_diagonalize_options {
-    size_t size; /* sizeof(verin_diagonalize_options), set by verin_diagonalize_options_init */
-    verin_expression over; /* Use Complexes for all eigenvalues or Reals for the real ones. Default: absent. VERIN_NO_EXPRESSION when absent. */
-    const verin_call_budget* budget; /* NULL inherits the scope limits. */
-} verin_diagonalize_options;
-void verin_diagonalize_options_init(verin_diagonalize_options* options);
-verin_status verin_diagonalize(verin_context* ctx, verin_expression matrix, const verin_diagonalize_options* options, verin_expression* result);
-
-/*
- * jordan_form: Returns the exact change of basis and Jordan form of a rational matrix.
- *   matrix (expression): A square exact rational matrix.
- * Result (expression): an expression.
- * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
- * No certificate: Spectral claim checking is not yet registered.
- */
-typedef struct verin_jordan_form_options {
-    size_t size; /* sizeof(verin_jordan_form_options), set by verin_jordan_form_options_init */
-    verin_expression over; /* Use Complexes for all eigenvalues or Reals for the real ones. Default: absent. VERIN_NO_EXPRESSION when absent. */
-    const verin_call_budget* budget; /* NULL inherits the scope limits. */
-} verin_jordan_form_options;
-void verin_jordan_form_options_init(verin_jordan_form_options* options);
-verin_status verin_jordan_form(verin_context* ctx, verin_expression matrix, const verin_jordan_form_options* options, verin_expression* result);
-
-/*
  * decomposition: Returns the requested exact decomposition of a rational matrix.
  *   matrix (expression): A square exact rational matrix.
  *   kind (choice[eigen, jordan]): The decomposition kind.
@@ -508,33 +478,33 @@ void verin_decomposition_options_init(verin_decomposition_options* options);
 verin_status verin_decomposition(verin_context* ctx, verin_expression matrix, verin_decomposition_kind kind, const verin_decomposition_options* options, verin_expression* result);
 
 /*
- * math_sequence_prefix: Observes at most the requested number of terms of a mathematical sequence.
+ * sequence.prefix: Observes at most the requested number of terms of a mathematical sequence.
  *   sequence (expression): The mathematical sequence.
  *   count (integer): The largest number of terms requested.
  * Result (list[expression]): a verin_value, freed with verin_value_free.
  * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
  * No certificate: Spectral claim checking is not yet registered.
  */
-typedef struct verin_math_sequence_prefix_options {
-    size_t size; /* sizeof(verin_math_sequence_prefix_options), set by verin_math_sequence_prefix_options_init */
+typedef struct verin_sequence_prefix_options {
+    size_t size; /* sizeof(verin_sequence_prefix_options), set by verin_sequence_prefix_options_init */
     const verin_call_budget* budget; /* NULL inherits the scope limits. */
-} verin_math_sequence_prefix_options;
-void verin_math_sequence_prefix_options_init(verin_math_sequence_prefix_options* options);
-verin_status verin_math_sequence_prefix(verin_context* ctx, verin_expression sequence, int64_t count, const verin_math_sequence_prefix_options* options, verin_value** result);
+} verin_sequence_prefix_options;
+void verin_sequence_prefix_options_init(verin_sequence_prefix_options* options);
+verin_status verin_sequence_prefix(verin_context* ctx, verin_expression sequence, int64_t count, const verin_sequence_prefix_options* options, verin_value** result);
 
 /*
- * math_sequence_length: Returns the exact length of this finite mathematical sequence.
+ * sequence.len: Returns the exact length of this finite mathematical sequence.
  *   sequence (expression): The mathematical sequence.
  * Result (integer): an integer expression.
  * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
  * No certificate: Spectral claim checking is not yet registered.
  */
-typedef struct verin_math_sequence_length_options {
-    size_t size; /* sizeof(verin_math_sequence_length_options), set by verin_math_sequence_length_options_init */
+typedef struct verin_sequence_len_options {
+    size_t size; /* sizeof(verin_sequence_len_options), set by verin_sequence_len_options_init */
     const verin_call_budget* budget; /* NULL inherits the scope limits. */
-} verin_math_sequence_length_options;
-void verin_math_sequence_length_options_init(verin_math_sequence_length_options* options);
-verin_status verin_math_sequence_length(verin_context* ctx, verin_expression sequence, const verin_math_sequence_length_options* options, verin_expression* result);
+} verin_sequence_len_options;
+void verin_sequence_len_options_init(verin_sequence_len_options* options);
+verin_status verin_sequence_len(verin_context* ctx, verin_expression sequence, const verin_sequence_len_options* options, verin_expression* result);
 
 /*
  * minimum: Returns the mathematical minimum of a sequence, independently of its current ordering.
@@ -693,7 +663,7 @@ void verin_diagonal_matrix_options_init(verin_diagonal_matrix_options* options);
 verin_status verin_diagonal_matrix(verin_context* ctx, verin_expression decomposition, const verin_diagonal_matrix_options* options, verin_expression* result);
 
 /*
- * jordan_p: Returns the change of basis P.
+ * jordan.p: Returns the change of basis P.
  *   decomposition (expression): The Jordan decomposition.
  * Result (expression): an expression.
  * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.
@@ -707,7 +677,7 @@ void verin_jordan_p_options_init(verin_jordan_p_options* options);
 verin_status verin_jordan_p(verin_context* ctx, verin_expression decomposition, const verin_jordan_p_options* options, verin_expression* result);
 
 /*
- * jordan_j: Returns the Jordan matrix J in A·P = P·J.
+ * jordan.j: Returns the Jordan matrix J in A·P = P·J.
  *   decomposition (expression): The Jordan decomposition.
  * Result (expression): an expression.
  * No claim: Spectral results use exact characteristic factors and residue-field elimination; no spectral claim checker is registered.

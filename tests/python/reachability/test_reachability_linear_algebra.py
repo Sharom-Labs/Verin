@@ -34,23 +34,16 @@ import verin as v
     ("Matrix", "eigenvalues", "call"),
     ("Matrix", "eigenvectors", "call"),
     ("Matrix", "is_diagonalizable", "call"),
-    ("Matrix", "diagonalize", "call"),
-    ("Matrix", "jordan_form", "call"),
     ("Matrix", "decomposition", "call"),
-    ("MathSequence", "math_sequence_prefix", "call"),
-    ("MathSequence", "math_sequence_length", "call"),
     ("MathSequence", "minimum", "call"),
     ("MathSequence", "maximum", "call"),
     ("Eigenspace", "contains", "call"),
-    ("MatrixDecomposition", "decomposition_solve", "call"),
     ("Eigenspace", "eigenvalue", "property"),
     ("Eigenspace", "algebraic_multiplicity", "property"),
     ("Eigenspace", "basis", "property"),
     ("Eigenspace", "dimension", "property"),
     ("EigenDecomposition", "eigenvector_matrix", "property"),
     ("EigenDecomposition", "diagonal_matrix", "property"),
-    ("JordanDecomposition", "jordan_p", "property"),
-    ("JordanDecomposition", "jordan_j", "property"),
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
@@ -172,24 +165,8 @@ def test_call_is_diagonalizable():
     v.Expression.parse("matrix((2,0),(0,3))").is_diagonalizable()
 
 
-def test_call_diagonalize():
-    v.Expression.parse("matrix((2,0),(0,3))").diagonalize()
-
-
-def test_call_jordan_form():
-    v.Expression.parse("matrix((2,0),(0,3))").jordan_form()
-
-
 def test_call_decomposition():
     v.Expression.parse("matrix((2,0),(0,3))").decomposition("eigen")
-
-
-def test_call_math_sequence_prefix():
-    v.Expression.parse("math_sequence((1, 2))").math_sequence_prefix(1)
-
-
-def test_call_math_sequence_length():
-    v.Expression.parse("math_sequence((1, 2))").math_sequence_length()
 
 
 def test_call_minimum():
@@ -202,10 +179,6 @@ def test_call_maximum():
 
 def test_call_contains():
     v.Expression.parse("eigenspace(2, 1, (matrix((1,), (0,)),), matrix((2,0),(0,3)))").contains(v.Expression.parse("matrix((1,),(0,))"))
-
-
-def test_call_decomposition_solve():
-    v.Expression.parse("eigen_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))").decomposition_solve(v.Expression.parse("matrix((4,), (9,))"))
 
 
 def test_call_eigenvalue():
@@ -230,11 +203,3 @@ def test_call_eigenvector_matrix():
 
 def test_call_diagonal_matrix():
     v.Expression.parse("eigen_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))").diagonal_matrix
-
-
-def test_call_jordan_p():
-    v.Expression.parse("jordan_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))").jordan_p
-
-
-def test_call_jordan_j():
-    v.Expression.parse("jordan_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))").jordan_j

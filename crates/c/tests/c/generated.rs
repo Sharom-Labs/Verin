@@ -822,7 +822,7 @@ fn the_c_spectrum_preserves_repeated_eigenvalues_and_detects_defectiveness() {
             OK
         );
         assert_eq!(
-            verin_math_sequence_prefix(session.ctx, sequence, 3, std::ptr::null(), &mut prefix),
+            verin_sequence_prefix(session.ctx, sequence, 3, std::ptr::null(), &mut prefix),
             OK
         );
         assert_eq!(verin_value_list_length(prefix), 2);
@@ -835,7 +835,13 @@ fn the_c_spectrum_preserves_repeated_eigenvalues_and_detects_defectiveness() {
         }
         verin_value_free(prefix);
         assert_eq!(
-            verin_diagonalize(session.ctx, matrix, std::ptr::null(), &mut value),
+            verin_decomposition(
+                session.ctx,
+                matrix,
+                1, // VERIN_DECOMPOSITION_KIND_EIGEN
+                std::ptr::null(),
+                &mut value
+            ),
             MATHEMATICAL_ERROR
         );
     }

@@ -58,11 +58,9 @@ pub const OPERATIONS: &[&str] = &[
     "eigenvalues",
     "eigenvectors",
     "is_diagonalizable",
-    "diagonalize",
-    "jordan_form",
     "decomposition",
-    "math_sequence_prefix",
-    "math_sequence_length",
+    "sequence.prefix",
+    "sequence.len",
     "minimum",
     "maximum",
     "eigenvalue",
@@ -73,8 +71,8 @@ pub const OPERATIONS: &[&str] = &[
     "dimension",
     "eigenvector_matrix",
     "diagonal_matrix",
-    "jordan_p",
-    "jordan_j",
+    "jordan.p",
+    "jordan.j",
 ];
 
 /// Registers the `matrix` function and this area's operations.

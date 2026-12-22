@@ -439,34 +439,6 @@ Decides whether an exact rational matrix has an eigenvector basis over the compl
 | --- | --- | --- | --- |
 | `matrix` | `expression` | Required | A square exact rational matrix. |
 
-## `diagonalize`
-
-Returns the exact eigenvector and diagonal matrices of a diagonalizable rational matrix.
-
-- Python: `value.diagonalize(…)`
-- Rust: `ctx.diagonalize(…)`
-- C: `verin_diagonalize(…)`
-- Result: `expression`
-
-| Parameter | Type | Default | Description |
-| --- | --- | --- | --- |
-| `matrix` | `expression` | Required | A square exact rational matrix. |
-| `over` | `optional[expression]` | Absent | Use Complexes for all eigenvalues or Reals for the real ones. |
-
-## `jordan_form`
-
-Returns the exact change of basis and Jordan form of a rational matrix.
-
-- Python: `value.jordan_form(…)`
-- Rust: `ctx.jordan_form(…)`
-- C: `verin_jordan_form(…)`
-- Result: `expression`
-
-| Parameter | Type | Default | Description |
-| --- | --- | --- | --- |
-| `matrix` | `expression` | Required | A square exact rational matrix. |
-| `over` | `optional[expression]` | Absent | Use Complexes for all eigenvalues or Reals for the real ones. |
-
 ## `decomposition`
 
 Returns the requested exact decomposition of a rational matrix.
@@ -482,13 +454,13 @@ Returns the requested exact decomposition of a rational matrix.
 | `kind` | `choice[eigen, jordan]` | Required | The decomposition kind. |
 | `over` | `optional[expression]` | Absent | Use Complexes for all eigenvalues or Reals for the real ones. |
 
-## `math_sequence_prefix`
+## `sequence.prefix`
 
 Observes at most the requested number of terms of a mathematical sequence.
 
-- Python: `value.math_sequence_prefix(…)`
-- Rust: `ctx.math_sequence_prefix(…)`
-- C: `verin_math_sequence_prefix(…)`
+- Python: `sequence[:count]`
+- Rust: `ctx.sequence_prefix(…)`
+- C: `verin_sequence_prefix(…)`
 - Result: `list[expression]`
 
 | Parameter | Type | Default | Description |
@@ -496,13 +468,13 @@ Observes at most the requested number of terms of a mathematical sequence.
 | `sequence` | `expression` | Required | The mathematical sequence. |
 | `count` | `integer` | Required | The largest number of terms requested. |
 
-## `math_sequence_length`
+## `sequence.len`
 
 Returns the exact length of this finite mathematical sequence.
 
-- Python: `value.math_sequence_length(…)`
-- Rust: `ctx.math_sequence_length(…)`
-- C: `verin_math_sequence_length(…)`
+- Python: `len(sequence)`
+- Rust: `ctx.sequence_len(…)`
+- C: `verin_sequence_len(…)`
 - Result: `integer`
 
 | Parameter | Type | Default | Description |
@@ -555,7 +527,7 @@ Returns the condition that the vector belongs to this eigenspace.
 
 Solves the original system using the existing change of basis and diagonal or Jordan factors.
 
-- Python: `value.decomposition_solve(…)`
+- Python: `decomposition.solve(b)`
 - Rust: `ctx.decomposition_solve(…)`
 - C: `verin_decomposition_solve(…)`
 - Result: `expression`
@@ -643,11 +615,11 @@ Returns the diagonal matrix D in A·V = V·D.
 | --- | --- | --- | --- |
 | `decomposition` | `expression` | Required | The eigen decomposition. |
 
-## `jordan_p`
+## `jordan.p`
 
 Returns the change of basis P.
 
-- Python: `value.jordan_p`
+- Python: `decomposition.P`
 - Rust: `ctx.jordan_p(…)`
 - C: `verin_jordan_p(…)`
 - Result: `expression`
@@ -656,11 +628,11 @@ Returns the change of basis P.
 | --- | --- | --- | --- |
 | `decomposition` | `expression` | Required | The Jordan decomposition. |
 
-## `jordan_j`
+## `jordan.j`
 
 Returns the Jordan matrix J in A·P = P·J.
 
-- Python: `value.jordan_j`
+- Python: `decomposition.J`
 - Rust: `ctx.jordan_j(…)`
 - C: `verin_jordan_j(…)`
 - Result: `expression`

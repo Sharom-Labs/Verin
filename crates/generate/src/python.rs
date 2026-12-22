@@ -315,7 +315,10 @@ pub(crate) fn on(operation: &Operation) -> Option<&'static str> {
             Some(class_name(operation.parameters[0].kind))
         }
         CallStyle::Static { on } | CallStyle::Constructor { on } => Some(class_name(on)),
-        CallStyle::Function | CallStyle::MathFunction | CallStyle::Constant { .. } => None,
+        CallStyle::Function
+        | CallStyle::MathFunction
+        | CallStyle::Constant { .. }
+        | CallStyle::Protocol { .. } => None,
     }
 }
 

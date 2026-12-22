@@ -237,22 +237,6 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"truth",
     },
     OperationInfo {
-        name: c"diagonalize",
-        parameters: &[
-            ParameterInfo { name: c"matrix", kind: c"expression", default: None },
-            ParameterInfo { name: c"over", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
-        ],
-        result: c"expression",
-    },
-    OperationInfo {
-        name: c"jordan_form",
-        parameters: &[
-            ParameterInfo { name: c"matrix", kind: c"expression", default: None },
-            ParameterInfo { name: c"over", kind: c"optional[expression]", default: Some(DefaultValue::Nothing) },
-        ],
-        result: c"expression",
-    },
-    OperationInfo {
         name: c"decomposition",
         parameters: &[
             ParameterInfo { name: c"matrix", kind: c"expression", default: None },
@@ -262,7 +246,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
     OperationInfo {
-        name: c"math_sequence_prefix",
+        name: c"sequence.prefix",
         parameters: &[
             ParameterInfo { name: c"sequence", kind: c"expression", default: None },
             ParameterInfo { name: c"count", kind: c"integer", default: None },
@@ -270,7 +254,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"list[expression]",
     },
     OperationInfo {
-        name: c"math_sequence_length",
+        name: c"sequence.len",
         parameters: &[
             ParameterInfo { name: c"sequence", kind: c"expression", default: None },
         ],
@@ -351,14 +335,14 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
     OperationInfo {
-        name: c"jordan_p",
+        name: c"jordan.p",
         parameters: &[
             ParameterInfo { name: c"decomposition", kind: c"expression", default: None },
         ],
         result: c"expression",
     },
     OperationInfo {
-        name: c"jordan_j",
+        name: c"jordan.j",
         parameters: &[
             ParameterInfo { name: c"decomposition", kind: c"expression", default: None },
         ],
@@ -2506,140 +2490,6 @@ pub unsafe extern "C" fn verin_is_diagonalizable(
     }
 }
 
-/// Options for `diagonalize`. Start from `verin_diagonalize_options_init`.
-#[repr(C)]
-pub struct verin_diagonalize_options {
-    /// The struct's size, set by the init function.
-    pub size: usize,
-    /// Use Complexes for all eigenvalues or Reals for the real ones.
-    pub over: u64,
-    pub budget: *const crate::CallBudget,
-}
-
-/// Fills `options` with the declared defaults.
-///
-/// # Safety
-///
-/// `options` is null or valid for one write of `verin_diagonalize_options`.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn verin_diagonalize_options_init(options: *mut verin_diagonalize_options) {
-    let defaults = verin_diagonalize_options {
-        size: size_of::<verin_diagonalize_options>(),
-        over: 0,
-        budget: std::ptr::null(),
-    };
-    // SAFETY: `options` is null or writable, as the header's contract requires.
-    unsafe { raw::clear(options, defaults) }
-}
-
-/// `verin_diagonalize_options` (null for the defaults) as the typed API's options.
-///
-/// # Safety
-///
-/// `options` is null or an initialized `verin_diagonalize_options` of at least its `size` bytes.
-unsafe fn diagonalize_options(ctx: &Ctx<'_>, options: *const verin_diagonalize_options) -> Result<DiagonalizeOptions, Error> {
-    let mut chosen = DiagonalizeOptions::default();
-    let _ = ctx;
-    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
-    unsafe {
-        let size = raw::options_size(options);
-        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_diagonalize_options, over)) { chosen.over = optional_expression(bits); }
-        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_diagonalize_options, budget)) {
-            chosen.budget = crate::CallBudget::read(budget)?;
-        }
-    }
-    Ok(chosen)
-}
-
-/// Returns the exact eigenvector and diagonal matrices of a diagonalizable rational matrix.
-///
-/// # Safety
-///
-/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn verin_diagonalize(
-    ctx: *const Context,
-    matrix: u64,
-    options: *const verin_diagonalize_options,
-    result: *mut u64,
-) -> Status {
-    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
-    unsafe {
-        calls::expression(ctx, result, |ctx| {
-            let matrix = Expr::from_bits(matrix);
-            let options = diagonalize_options(ctx, options)?;
-            ctx.diagonalize(matrix, options)
-        })
-    }
-}
-
-/// Options for `jordan_form`. Start from `verin_jordan_form_options_init`.
-#[repr(C)]
-pub struct verin_jordan_form_options {
-    /// The struct's size, set by the init function.
-    pub size: usize,
-    /// Use Complexes for all eigenvalues or Reals for the real ones.
-    pub over: u64,
-    pub budget: *const crate::CallBudget,
-}
-
-/// Fills `options` with the declared defaults.
-///
-/// # Safety
-///
-/// `options` is null or valid for one write of `verin_jordan_form_options`.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn verin_jordan_form_options_init(options: *mut verin_jordan_form_options) {
-    let defaults = verin_jordan_form_options {
-        size: size_of::<verin_jordan_form_options>(),
-        over: 0,
-        budget: std::ptr::null(),
-    };
-    // SAFETY: `options` is null or writable, as the header's contract requires.
-    unsafe { raw::clear(options, defaults) }
-}
-
-/// `verin_jordan_form_options` (null for the defaults) as the typed API's options.
-///
-/// # Safety
-///
-/// `options` is null or an initialized `verin_jordan_form_options` of at least its `size` bytes.
-unsafe fn jordan_form_options(ctx: &Ctx<'_>, options: *const verin_jordan_form_options) -> Result<JordanFormOptions, Error> {
-    let mut chosen = JordanFormOptions::default();
-    let _ = ctx;
-    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
-    unsafe {
-        let size = raw::options_size(options);
-        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_jordan_form_options, over)) { chosen.over = optional_expression(bits); }
-        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_jordan_form_options, budget)) {
-            chosen.budget = crate::CallBudget::read(budget)?;
-        }
-    }
-    Ok(chosen)
-}
-
-/// Returns the exact change of basis and Jordan form of a rational matrix.
-///
-/// # Safety
-///
-/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn verin_jordan_form(
-    ctx: *const Context,
-    matrix: u64,
-    options: *const verin_jordan_form_options,
-    result: *mut u64,
-) -> Status {
-    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
-    unsafe {
-        calls::expression(ctx, result, |ctx| {
-            let matrix = Expr::from_bits(matrix);
-            let options = jordan_form_options(ctx, options)?;
-            ctx.jordan_form(matrix, options)
-        })
-    }
-}
-
 /// Options for `decomposition`. Start from `verin_decomposition_options_init`.
 #[repr(C)]
 pub struct verin_decomposition_options {
@@ -2719,9 +2569,9 @@ pub unsafe extern "C" fn verin_decomposition(
     }
 }
 
-/// Options for `math_sequence_prefix`. Start from `verin_math_sequence_prefix_options_init`.
+/// Options for `sequence.prefix`. Start from `verin_sequence_prefix_options_init`.
 #[repr(C)]
-pub struct verin_math_sequence_prefix_options {
+pub struct verin_sequence_prefix_options {
     /// The struct's size, set by the init function.
     pub size: usize,
     pub budget: *const crate::CallBudget,
@@ -2731,29 +2581,29 @@ pub struct verin_math_sequence_prefix_options {
 ///
 /// # Safety
 ///
-/// `options` is null or valid for one write of `verin_math_sequence_prefix_options`.
+/// `options` is null or valid for one write of `verin_sequence_prefix_options`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn verin_math_sequence_prefix_options_init(options: *mut verin_math_sequence_prefix_options) {
-    let defaults = verin_math_sequence_prefix_options {
-        size: size_of::<verin_math_sequence_prefix_options>(),
+pub unsafe extern "C" fn verin_sequence_prefix_options_init(options: *mut verin_sequence_prefix_options) {
+    let defaults = verin_sequence_prefix_options {
+        size: size_of::<verin_sequence_prefix_options>(),
         budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
 }
 
-/// `verin_math_sequence_prefix_options` (null for the defaults) as the typed API's options.
+/// `verin_sequence_prefix_options` (null for the defaults) as the typed API's options.
 ///
 /// # Safety
 ///
-/// `options` is null or an initialized `verin_math_sequence_prefix_options` of at least its `size` bytes.
-unsafe fn math_sequence_prefix_options(ctx: &Ctx<'_>, options: *const verin_math_sequence_prefix_options) -> Result<MathSequencePrefixOptions, Error> {
-    let mut chosen = MathSequencePrefixOptions::default();
+/// `options` is null or an initialized `verin_sequence_prefix_options` of at least its `size` bytes.
+unsafe fn sequence_prefix_options(ctx: &Ctx<'_>, options: *const verin_sequence_prefix_options) -> Result<SequencePrefixOptions, Error> {
+    let mut chosen = SequencePrefixOptions::default();
     let _ = ctx;
     // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
     unsafe {
         let size = raw::options_size(options);
-        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_math_sequence_prefix_options, budget)) {
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_sequence_prefix_options, budget)) {
             chosen.budget = crate::CallBudget::read(budget)?;
         }
     }
@@ -2766,11 +2616,11 @@ unsafe fn math_sequence_prefix_options(ctx: &Ctx<'_>, options: *const verin_math
 ///
 /// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn verin_math_sequence_prefix(
+pub unsafe extern "C" fn verin_sequence_prefix(
     ctx: *const Context,
     sequence: u64,
     count: i64,
-    options: *const verin_math_sequence_prefix_options,
+    options: *const verin_sequence_prefix_options,
     result: *mut *mut Value,
 ) -> Status {
     // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
@@ -2778,15 +2628,15 @@ pub unsafe extern "C" fn verin_math_sequence_prefix(
         calls::value(ctx, result, |ctx| {
             let sequence = Expr::from_bits(sequence);
             let count = Integer::from_i64(count);
-            let options = math_sequence_prefix_options(ctx, options)?;
-            Ok(ctx.math_sequence_prefix(sequence, &count, options)?.into_value())
+            let options = sequence_prefix_options(ctx, options)?;
+            Ok(ctx.sequence_prefix(sequence, &count, options)?.into_value())
         })
     }
 }
 
-/// Options for `math_sequence_length`. Start from `verin_math_sequence_length_options_init`.
+/// Options for `sequence.len`. Start from `verin_sequence_len_options_init`.
 #[repr(C)]
-pub struct verin_math_sequence_length_options {
+pub struct verin_sequence_len_options {
     /// The struct's size, set by the init function.
     pub size: usize,
     pub budget: *const crate::CallBudget,
@@ -2796,29 +2646,29 @@ pub struct verin_math_sequence_length_options {
 ///
 /// # Safety
 ///
-/// `options` is null or valid for one write of `verin_math_sequence_length_options`.
+/// `options` is null or valid for one write of `verin_sequence_len_options`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn verin_math_sequence_length_options_init(options: *mut verin_math_sequence_length_options) {
-    let defaults = verin_math_sequence_length_options {
-        size: size_of::<verin_math_sequence_length_options>(),
+pub unsafe extern "C" fn verin_sequence_len_options_init(options: *mut verin_sequence_len_options) {
+    let defaults = verin_sequence_len_options {
+        size: size_of::<verin_sequence_len_options>(),
         budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
 }
 
-/// `verin_math_sequence_length_options` (null for the defaults) as the typed API's options.
+/// `verin_sequence_len_options` (null for the defaults) as the typed API's options.
 ///
 /// # Safety
 ///
-/// `options` is null or an initialized `verin_math_sequence_length_options` of at least its `size` bytes.
-unsafe fn math_sequence_length_options(ctx: &Ctx<'_>, options: *const verin_math_sequence_length_options) -> Result<MathSequenceLengthOptions, Error> {
-    let mut chosen = MathSequenceLengthOptions::default();
+/// `options` is null or an initialized `verin_sequence_len_options` of at least its `size` bytes.
+unsafe fn sequence_len_options(ctx: &Ctx<'_>, options: *const verin_sequence_len_options) -> Result<SequenceLenOptions, Error> {
+    let mut chosen = SequenceLenOptions::default();
     let _ = ctx;
     // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
     unsafe {
         let size = raw::options_size(options);
-        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_math_sequence_length_options, budget)) {
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_sequence_len_options, budget)) {
             chosen.budget = crate::CallBudget::read(budget)?;
         }
     }
@@ -2831,18 +2681,18 @@ unsafe fn math_sequence_length_options(ctx: &Ctx<'_>, options: *const verin_math
 ///
 /// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn verin_math_sequence_length(
+pub unsafe extern "C" fn verin_sequence_len(
     ctx: *const Context,
     sequence: u64,
-    options: *const verin_math_sequence_length_options,
+    options: *const verin_sequence_len_options,
     result: *mut u64,
 ) -> Status {
     // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
     unsafe {
         calls::expression(ctx, result, |ctx| {
             let sequence = Expr::from_bits(sequence);
-            let options = math_sequence_length_options(ctx, options)?;
-            let value = ctx.math_sequence_length(sequence, options)?;
+            let options = sequence_len_options(ctx, options)?;
+            let value = ctx.sequence_len(sequence, options)?;
             ctx.integer(value)
         })
     }
@@ -3514,7 +3364,7 @@ pub unsafe extern "C" fn verin_diagonal_matrix(
     }
 }
 
-/// Options for `jordan_p`. Start from `verin_jordan_p_options_init`.
+/// Options for `jordan.p`. Start from `verin_jordan_p_options_init`.
 #[repr(C)]
 pub struct verin_jordan_p_options {
     /// The struct's size, set by the init function.
@@ -3577,7 +3427,7 @@ pub unsafe extern "C" fn verin_jordan_p(
     }
 }
 
-/// Options for `jordan_j`. Start from `verin_jordan_j_options_init`.
+/// Options for `jordan.j`. Start from `verin_jordan_j_options_init`.
 #[repr(C)]
 pub struct verin_jordan_j_options {
     /// The struct's size, set by the init function.

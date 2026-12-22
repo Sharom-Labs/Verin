@@ -261,6 +261,7 @@ def test_exact_matrix_spectrum_order_and_multiplicity():
     a = Matrix([[-3, 0, 0], [0, Rational(1, 2), 1], [0, 0, Rational(1, 2)]])
     levels = a.eigenvalues(ordered="descending")
     assert isinstance(levels, MathSequence)
+    assert len(levels) == 3
     assert levels[:2] == [Rational(1, 2), Rational(1, 2)]
     assert levels[-1] == Integer(-3)
     assert levels.minimum() == Integer(-3)
@@ -278,7 +279,7 @@ def test_diagonalization_and_jordan_for_exact_rational_matrices():
     a = Matrix([[2, 1], [0, 3]])
     assert bool(a.is_diagonalizable())
     result = a.decomposition("eigen")
-    assert result == a.diagonalize()
+    assert (result.V, result.D) == tuple(result)
     v, d = result
     assert a * v == v * d
     assert v.rank() == 2
@@ -297,9 +298,9 @@ def test_diagonalization_and_jordan_for_exact_rational_matrices():
     assert space.contains(Matrix([[0], [1]])).always() is False
     assert Matrix([[Symbol("spectral_t"), 1], [0, 0]]).is_diagonalizable() is Unknown
     with pytest.raises(NotDiagonalizableError):
-        a.diagonalize()
+        a.decomposition("eigen")
     form = a.decomposition("jordan")
-    assert form == a.jordan_form()
+    assert (form.P, form.J) == tuple(form)
     p, j = form
     right = Matrix([[5], [4]])
     assert a * form.solve(right) == right
@@ -315,7 +316,7 @@ def test_spectral_orders_do_not_guess_for_nonreal_eigenvalues():
         a.eigenvalues()[0]
     assert a.eigenvalues(over=Reals)[:] == [Integer(2)]
     with pytest.raises(NotDiagonalizableError, match="non-real"):
-        a.diagonalize(over=Reals)
+        a.decomposition("eigen", over=Reals)
     low, high, last = a.eigenvalues(by="real_part")[:3]
     assert low == high.conjugate()
     assert last == Integer(2)

@@ -538,18 +538,6 @@ pub const OPERATIONS: &[Operation] = &[
         "Decides whether an exact rational matrix has an eigenvector basis over the complex numbers.",
     ),
     operation_spectrum(
-        "diagonalize",
-        &[SPECTRAL_MATRIX, OVER],
-        Type::EigenDecomposition,
-        "Returns the exact eigenvector and diagonal matrices of a diagonalizable rational matrix.",
-    ),
-    operation_spectrum(
-        "jordan_form",
-        &[SPECTRAL_MATRIX, OVER],
-        Type::JordanDecomposition,
-        "Returns the exact change of basis and Jordan form of a rational matrix.",
-    ),
-    operation_spectrum(
         "decomposition",
         &[
             SPECTRAL_MATRIX,
@@ -563,8 +551,9 @@ pub const OPERATIONS: &[Operation] = &[
         Type::MatrixDecomposition,
         "Returns the requested exact decomposition of a rational matrix.",
     ),
-    operation_spectrum(
-        "math_sequence_prefix",
+    spectral_protocol(
+        "sequence.prefix",
+        "sequence[:count]",
         &[
             SEQUENCE,
             Parameter::required(
@@ -576,8 +565,9 @@ pub const OPERATIONS: &[Operation] = &[
         Type::List(&Type::Expression),
         "Observes at most the requested number of terms of a mathematical sequence.",
     ),
-    operation_spectrum(
-        "math_sequence_length",
+    spectral_protocol(
+        "sequence.len",
+        "len(sequence)",
         &[SEQUENCE],
         Type::Integer,
         "Returns the exact length of this finite mathematical sequence.",
@@ -607,8 +597,9 @@ pub const OPERATIONS: &[Operation] = &[
         Type::Condition,
         "Returns the condition that the vector belongs to this eigenspace.",
     ),
-    operation_spectrum(
+    spectral_protocol(
         "decomposition.solve",
+        "decomposition.solve(b)",
         &[
             Parameter::required(
                 "decomposition",
@@ -660,15 +651,17 @@ pub const OPERATIONS: &[Operation] = &[
         Type::Matrix,
         "Returns the diagonal matrix D in A·V = V·D.",
     ),
-    spectral_property(
-        "jordan_p",
-        JORDAN,
+    spectral_protocol(
+        "jordan.p",
+        "decomposition.P",
+        &[JORDAN],
         Type::Matrix,
         "Returns the change of basis P.",
     ),
-    spectral_property(
-        "jordan_j",
-        JORDAN,
+    spectral_protocol(
+        "jordan.j",
+        "decomposition.J",
+        &[JORDAN],
         Type::Matrix,
         "Returns the Jordan matrix J in A·P = P·J.",
     ),
@@ -758,11 +751,23 @@ const fn spectral_property(
     let parameters = match parameter.kind {
         Type::Eigenspace => &[SPACE] as &'static [Parameter],
         Type::EigenDecomposition => &[EIGEN],
-        Type::JordanDecomposition => &[JORDAN],
         _ => panic!("invalid spectral property receiver"),
     };
     Operation {
         style: CallStyle::Property,
+        ..operation_spectrum(name, parameters, result, documentation)
+    }
+}
+
+const fn spectral_protocol(
+    name: &'static str,
+    python: &'static str,
+    parameters: &'static [Parameter],
+    result: Type,
+    documentation: &'static str,
+) -> Operation {
+    Operation {
+        style: CallStyle::Protocol { python },
         ..operation_spectrum(name, parameters, result, documentation)
     }
 }

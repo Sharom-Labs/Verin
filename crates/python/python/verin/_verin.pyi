@@ -134,9 +134,7 @@ class InfiniteValue(Expression): ...
 from verin._operations.linear_algebra import (
     LinearAlgebraEigenDecompositionMethods,
     LinearAlgebraEigenspaceMethods,
-    LinearAlgebraJordanDecompositionMethods,
     LinearAlgebraMathSequenceMethods,
-    LinearAlgebraMatrixDecompositionMethods,
     LinearAlgebraMatrixMethods,
 )
 
@@ -157,7 +155,7 @@ class Subspace(Expression):
 
 class Eigenspace(Subspace, LinearAlgebraEigenspaceMethods): ...
 
-class MatrixDecomposition(Expression, LinearAlgebraMatrixDecompositionMethods):
+class MatrixDecomposition(Expression):
     @property
     def generic(self) -> MatrixDecomposition: ...
     @property
@@ -165,8 +163,6 @@ class MatrixDecomposition(Expression, LinearAlgebraMatrixDecompositionMethods):
     def when(self, condition: Condition) -> MatrixDecomposition: ...
     @property
     def kind(self) -> Literal["eigen", "jordan"]: ...
-    @property
-    def evidence(self) -> None: ...
     def solve(self, right_side: Matrix, *, budget: Any = ...) -> Matrix: ...
 
 class EigenDecomposition(MatrixDecomposition, LinearAlgebraEigenDecompositionMethods):
@@ -174,7 +170,7 @@ class EigenDecomposition(MatrixDecomposition, LinearAlgebraEigenDecompositionMet
     D: Matrix
     def __iter__(self) -> Iterator[Matrix]: ...
 
-class JordanDecomposition(MatrixDecomposition, LinearAlgebraJordanDecompositionMethods):
+class JordanDecomposition(MatrixDecomposition):
     P: Matrix
     J: Matrix
     def __iter__(self) -> Iterator[Matrix]: ...

@@ -9,11 +9,8 @@ fn rational_spectrum_counts_algebraic_multiplicity() {
             &[&["-1/2", "0", "0"], &["0", "2/3", "1"], &["0", "0", "2/3"]],
         );
         let seq = ctx.eigenvalues(a, EigenvaluesOptions::default())?;
-        let terms = ctx.math_sequence_prefix(
-            seq,
-            &Integer::from_i64(3),
-            MathSequencePrefixOptions::default(),
-        )?;
+        let terms =
+            ctx.sequence_prefix(seq, &Integer::from_i64(3), SequencePrefixOptions::default())?;
         assert_eq!(
             terms,
             vec![
@@ -54,13 +51,17 @@ fn jordan_chains_for_repeated_nonreal_roots() {
             Truth::False
         );
         assert!(matches!(
-            ctx.diagonalize(a, DiagonalizeOptions::default()),
+            ctx.decomposition(a, DecompositionKind::Eigen, DecompositionOptions::default()),
             Err(Error {
                 kind: ErrorKind::NotDiagonalizable,
                 ..
             })
         ));
-        let form = ctx.jordan_form(a, JordanFormOptions::default())?;
+        let form = ctx.decomposition(
+            a,
+            DecompositionKind::Jordan,
+            DecompositionOptions::default(),
+        )?;
         let p = ctx.jordan_p(form, JordanPOptions::default())?;
         let j = ctx.jordan_j(form, JordanJOptions::default())?;
         assert_eq!(product(ctx, a, p)?, product(ctx, p, j)?);
@@ -142,7 +143,11 @@ fn jordan_chains_of_different_lengths_survive_a_change_of_basis() {
             ],
         );
         let a = product(ctx, product(ctx, s, j)?, crate::support::inverse(ctx, s)?)?;
-        let result = ctx.jordan_form(a, JordanFormOptions::default())?;
+        let result = ctx.decomposition(
+            a,
+            DecompositionKind::Jordan,
+            DecompositionOptions::default(),
+        )?;
         let p = ctx.jordan_p(result, JordanPOptions::default())?;
         let form = ctx.jordan_j(result, JordanJOptions::default())?;
         assert_eq!(form, j);

@@ -174,6 +174,8 @@ pub enum CallStyle {
     Static { on: Type },
     /// Constructs an instance of the class in Python.
     Constructor { on: Type },
+    /// Rust/C operation backing a hand-written Python protocol or member.
+    Protocol { python: &'static str },
     /// A free function, allowed only for the reasons the principles list.
     Function,
     /// Mathematical notation taking expressions or exact Python numbers.
