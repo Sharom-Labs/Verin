@@ -335,6 +335,7 @@ pub const KNOWN_THEOREMS: &[&str] = &[
     "Verin.Rules.hermiteProbabilistsDerivative",
     "Verin.Rules.hermiteProbabilistsStep",
     "Verin.Rules.holdValue",
+    "Verin.Rules.hurwitzZetaZeroOrder",
     "Verin.Rules.hyperbolicSineIntegralZero",
     "Verin.Rules.idealMembershipCertificate",
     "Verin.Rules.imaginaryErrorFunctionAtBot",
@@ -697,6 +698,13 @@ pub const KNOWN_THEOREMS: &[&str] = &[
     "Verin.Rules.zeroNatural",
     "Verin.Rules.zeroPowerInfinity",
     "Verin.Rules.zeroProduct",
+    "Verin.Rules.zetaAtTop",
+    "Verin.Rules.zetaLaurentConstantAtOne",
+    "Verin.Rules.zetaLeftReflection",
+    "Verin.Rules.zetaNonpositiveInteger",
+    "Verin.Rules.zetaPositiveEven",
+    "Verin.Rules.zetaSlopeAtZero",
+    "Verin.Rules.zetaTrivialZero",
 ];
 
 /// The Lean modules of the rule library, sorted.

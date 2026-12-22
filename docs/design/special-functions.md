@@ -349,6 +349,14 @@ would not implement that derivative. The `s` derivative differentiates the
 meromorphic continuation (equivalently differentiates the Dirichlet
 series on $\Re s>1$), and keeps the pole guard.
 
+Far to the left, the Riemann specialization can use the functional equation
+with the gamma and zeta factors at $1-s$ in the right half-plane. The
+trigonometric factor is multiplied, not inverted. Exact negative even
+zeros and bounded integer Bernoulli values normalize before enclosure.
+The order series at zero has constant $-1/2$ and linear coefficient
+$-\log(2\pi)/2$. The first two Laurent terms at one are
+$(s-1)^{-1}-\psi(1)$. The limit along the positive real ray is one.
+
 `polylog(z, order=s)` continues $\sum_{n\ge1}z^n n^{-s}$ from the unit disk
 on the complex plane slit along $[1,\infty)$, with value zero at zero.
 At $z=1$ the convergent endpoint equals $\zeta(s)$ for $\Re s>1$;

@@ -116,13 +116,20 @@ pub(super) fn at_top(method: &mut Gruntz<'_, '_>, e: Expr) -> Result<Option<Answ
         return Ok(None);
     };
     let Some(
-        head @ (Named::GammaFunction | Named::LogGamma | Named::GammaLower | Named::GammaUpper),
+        head @ (Named::GammaFunction
+        | Named::LogGamma
+        | Named::GammaLower
+        | Named::GammaUpper
+        | Named::ZetaFunction),
     ) = NamedFunctions::default().of(ctx, function)
     else {
         return Ok(None);
     };
     let x = arguments[0];
     let shape = arguments.get(1).copied();
+    if head == Named::ZetaFunction && shape.is_some() {
+        return Ok(None);
+    }
     if let Some(shape) = shape
         && (method.mentions(shape)? || !ctx.facts(shape)?.is_finite_scalar())
     {
@@ -137,6 +144,10 @@ pub(super) fn at_top(method: &mut Gruntz<'_, '_>, e: Expr) -> Result<Option<Answ
     let (outcome, theorem) = match head {
         Named::GammaFunction => (Outcome::PositiveInfinity, "Verin.Rules.gammaFunctionAtTop"),
         Named::LogGamma => (Outcome::PositiveInfinity, "Verin.Rules.logGammaAtTop"),
+        Named::ZetaFunction => (
+            Outcome::Value(ctx.integer(Integer::ONE)?),
+            "Verin.Rules.zetaAtTop",
+        ),
         Named::GammaUpper => (
             Outcome::Value(ctx.integer(Integer::ZERO)?),
             "Verin.Rules.gammaUpperAtTop",

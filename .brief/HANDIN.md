@@ -118,3 +118,16 @@ without making the tests spend time materializing very large powers of ten.
 The whole Python suite passed (1,990 passed, 1 skipped). The special-function
 file passed its capped timing run with no case reaching 1 ms. The Lean
 normalizations, rotations and limits passed warnings-denied checking.
+
+
+### Zeta follow-up
+
+| Head | Added after baseline | Still uncovered |
+|---|---|---|
+| `zeta_function(s)` | Exact negative even zeros, bounded integer Bernoulli values, certified functional equation on the far left, regular Taylor jets including the exact slope at zero, pole residue and Laurent constant with signed real limits, and the positive-real infinity limit | The `s` derivatives other than the exact zero slope remain formal; Laurent coefficients above the constant and boxes that outgrow the enclosure budgets remain uncovered |
+| `zeta_function(s, a=)` | Exact order-zero on the positive real shift, Riemann specialization at one, certified shift-identity and text round-trip regressions | Only `Re(a)>0` is in the contract; Euler–Maclaurin work limits remain on that half-plane. The `s` partial is formal, and general Hurwitz Taylor and Laurent jets and explicit symbolic shift reductions remain uncovered |
+
+Far-left enclosures multiply the analytic functional-equation factors,
+without dividing by a trigonometric factor at its zeros. The right-tail
+shortcut uses an integral test for the omitted Dirichlet series, not a
+comparison to an unproved approximation.
