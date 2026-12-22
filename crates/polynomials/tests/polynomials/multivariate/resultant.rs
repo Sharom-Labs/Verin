@@ -337,6 +337,36 @@ fn resultant_edge_cases() {
 }
 
 #[test]
+fn dense_resultant_of_linear_powers_preserves_sign() {
+    let _test = verin_test_support::start();
+    // The resultant of (x-c)^m and B(x) is B(c)^m. These answers span
+    // several word primes. Both degrees are odd, so order matters.
+    let root = sparse(2, "x - 2");
+    let a = product(&[&root; 33]);
+    let b = sparse(2, "-5*x^5 + 2*x^4 + x^3 - x^2 + x + 1");
+    let value = sparse(2, "-121");
+    let expected = product(&[&value; 33]);
+    assert_eq!(a.resultant(&b, 0, &run()).unwrap(), expected);
+    assert_eq!(b.resultant(&a, 0, &run()).unwrap(), expected.negate());
+}
+
+#[test]
+fn dense_resultant_keeps_the_fibre_where_the_degree_drops() {
+    let _test = verin_test_support::start();
+    let root = sparse(2, "x - 2");
+    // The second input drops degree at y=0; the resultant still has
+    // that fibre (with the formal degree), not a hole at that point.
+    let factor = sparse(2, "x*y - 1");
+    let other = sparse(2, "x - 1");
+    let b = product(&[&factor, &other, &other, &other, &other]);
+    let a = product(&[&root; 9]);
+    let value = sparse(2, "2*y - 1");
+    let expected = product(&[&value; 9]);
+    assert_eq!(a.resultant(&b, 0, &run()).unwrap(), expected);
+    assert_eq!(b.resultant(&a, 0, &run()).unwrap(), expected.negate());
+}
+
+#[test]
 fn subresultant_edge_cases() {
     let _test = verin_test_support::start();
     let zero = Polynomial::zero(2, MonomialOrder::Lexicographic);
