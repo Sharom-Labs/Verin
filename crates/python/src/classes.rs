@@ -273,7 +273,7 @@ pub(crate) struct ImageSet {}
 ///
 /// Deferred operations
 /// -------------------
-/// `inverse()`, `determinant()`, `exp(A)` and integer powers defer work.
+/// `inverse()`, `det()`, `exp(A)` and integer powers defer work.
 /// Shapes are checked immediately; `evaluate()` forces a result now.
 #[pyclass(module = "verin", name = "Matrix", extends = Expression, subclass, frozen)]
 pub(crate) struct Matrix {}
@@ -692,7 +692,9 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
             Some("rigid_transform") => Kind::RigidTransform,
             Some("math_sequence" | "eigenspace_cases") => Kind::MathSequence,
             Some("row_reduction" | "row_reduction_cases") => Kind::RowReduction,
-            Some("subspace" | "subspace_cases") => Kind::Subspace,
+            Some("subspace" | "row_subspace" | "column_subspace" | "subspace_cases") => {
+                Kind::Subspace
+            }
             Some("eigenspace") => Kind::Eigenspace,
             Some(
                 "eigen_decomposition"

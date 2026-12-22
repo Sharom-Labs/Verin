@@ -9,8 +9,13 @@ inconsistent systems and families of solutions.
 ## Parameters and conditions
 
 When the rank depends on a parameter, `A.rank()` returns a scalar
-`Piecewise`. `A.null_space()`, `A.row_reduce()`, and the supported symbolic
-factorizations retain guarded alternatives. For example, with
+`Piecewise`. `A.null_space()`, `A.row_space()`, `A.column_space()`,
+`A.row_reduce()`, and the supported symbolic factorizations retain guarded
+alternatives. Each subspace has a list of standard-frame `Vector`s as its
+`.basis`, a `.dimension`, and a condition-valued `.contains(v)`. The row
+space and null space use the column count as ambient dimension; the column
+space uses the row count. `A.row(i)` and `A.column(j)` also return `Vector`s,
+with indices starting at zero. For example, with
 `A = Matrix([[x, 0]])`, `A.null_space().when(x.equal_to(0)).basis` has two
 vectors, and `A.null_space().generic` has one vector and condition `x ≠ 0`.
 Use `.cases` to enumerate the alternatives. A plain factor or basis accessor

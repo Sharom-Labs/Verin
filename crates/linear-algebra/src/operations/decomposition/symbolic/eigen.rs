@@ -4,7 +4,7 @@
 use verin_kernel::{BuiltinFunction as F, Error, ErrorKind, Expr, Value};
 
 use super::{Branch, Dense, Result, Stop, set};
-use crate::matrix::{read_dense, split_guards};
+use crate::matrix::split_guards;
 use crate::operations::{parameter_cases, spectral};
 use crate::symbolic::subtract;
 
@@ -93,9 +93,11 @@ fn assemble(
     let mut d = p.clone();
     if basis.len() == n {
         for (j, (&column, &lambda)) in basis.iter().zip(&diagonal).enumerate() {
-            let v = read_dense(ctx, "decomposition", column)?;
-            for (i, v) in v.entries.into_iter().enumerate() {
-                set(&mut p, i, j, v);
+            let Some(components) = crate::geometry::explicit_vector(ctx, column)? else {
+                return Err(super::super::internal("expected an explicit eigenvector").into());
+            };
+            for (i, &component) in components.iter().enumerate() {
+                set(&mut p, i, j, component);
             }
             set(&mut d, j, j, lambda);
         }

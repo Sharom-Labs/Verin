@@ -29,6 +29,7 @@ const RECEIVERS: &[&str] = &[
     "SeriesExpansion",
     "Matrix",
     "MathSequence",
+    "Subspace",
     "Eigenspace",
     "EigenDecomposition",
     "JordanDecomposition",
@@ -325,9 +326,11 @@ pub(crate) fn on(operation: &Operation) -> Option<&'static str> {
         _ => {}
     }
     match operation.style {
-        CallStyle::Method | CallStyle::Property | CallStyle::Callable | CallStyle::Index => {
-            Some(class_name(operation.parameters[0].kind))
-        }
+        CallStyle::Method
+        | CallStyle::NamedMethod { .. }
+        | CallStyle::Property
+        | CallStyle::Callable
+        | CallStyle::Index => Some(class_name(operation.parameters[0].kind)),
         CallStyle::Static { on }
         | CallStyle::Constructor { on }
         | CallStyle::ClassConstant { on, .. } => Some(class_name(on)),
@@ -732,7 +735,8 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
 /// The actual Python member in the standard binding (before any adapters
 /// for a public overload or for display of the constructor as a class).
 pub(crate) fn member(operation: &Operation) -> String {
-    if let CallStyle::NamedFunction { python } = operation.style {
+    if let CallStyle::NamedFunction { python } | CallStyle::NamedMethod { python } = operation.style
+    {
         python.to_owned()
     } else if matches!(operation.style, CallStyle::Constructor { .. }) {
         "__new__".to_owned()

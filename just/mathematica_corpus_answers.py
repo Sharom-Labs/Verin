@@ -22,7 +22,7 @@ class ConditionalAnswer(ValueError):
 
 
 CALLS = {key: value for key, value in NAMES.items() if value in FUNCTIONS}
-CALLS.update({'Matrix': 'List', 'matrix': 'List', 'Integer': 'Identity', 'Tuple': 'List',
+CALLS.update({'Matrix': 'List', 'matrix': 'List', 'Vector': 'List', 'Integer': 'Identity', 'Tuple': 'List',
               'FiniteSet': 'List', 'conjugate': 'Conjugate', 'real_part': 'Re',
               'imaginary_part': 'Im', 'phase': 'Arg', 'lambert_w': 'ProductLog',
               'complementary_error_function': 'Erfc', 'imaginary_error_function': 'Erfi'})

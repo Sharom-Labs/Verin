@@ -51,7 +51,7 @@ def test_jacobian_of_a_vector(f):
 
 
 def test_jacobian_in_a_vector_symbol_coordinates():
-    q = Symbol("jacobian_q", domain=Reals**(2,))
+    q = Symbol("jacobian_q", domain=Reals**2)
     u, v = q[0], q[1]
     f = Vector(u * v, u + v**2, v)
     assert f.jacobian(q) == Matrix([[v, u], [1, 2 * v], [0, 1]])
