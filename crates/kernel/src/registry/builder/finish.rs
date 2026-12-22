@@ -41,19 +41,6 @@ impl RegistryBuilder {
         Ok(())
     }
 
-    /// Freeze a fixed subset of the engine with its own immutable index,
-    /// retaining the checked builder's namespace and declaration validation.
-    #[doc(hidden)]
-    pub fn finish_indexed<const N: usize, const S: usize>(
-        mut self,
-        declared: &[&str],
-        index: &'static crate::StaticCatalogueIndex<N, S>,
-    ) -> Result<Registry, RegistrationError> {
-        self.validate_static_index(index)?;
-        self.static_notations.index = Some(index.borrowed());
-        self.finish_inner(Some(declared))
-    }
-
     fn finish_inner(self, declared: Option<&[&str]>) -> Result<Registry, RegistrationError> {
         let RegistryBuilder {
             functions,

@@ -38,36 +38,44 @@ const STATIC_ROWS: usize = static_row_count(STATIC_AREAS);
 static STATIC_INDEX: StaticCatalogueIndex<STATIC_ROWS, { (4 * STATIC_ROWS).next_power_of_two() }> =
     StaticCatalogueIndex::new(STATIC_AREAS);
 
+fn builder() -> RegistryBuilder {
+    let mut builder = RegistryBuilder::new();
+    for register in AREAS {
+        register(&mut builder).unwrap();
+    }
+    for operation in verin_api::cacheable_operations() {
+        builder.cacheable_if_registered(operation);
+    }
+    builder
+}
+
 /// Cached: generated operation handles remember the registry they last
 /// resolved against, so the tests share one.
 pub fn registry() -> Arc<Registry> {
     static REGISTRY: OnceLock<Arc<Registry>> = OnceLock::new();
     REGISTRY
-        .get_or_init(|| {
-            let mut builder = RegistryBuilder::new();
-            for register in AREAS {
-                register(&mut builder).unwrap();
-            }
-            let operations: Vec<&str> = [
-                verin_elementary_functions::OPERATIONS,
-                verin_conditions::OPERATIONS,
-                verin_algebra::OPERATIONS,
-                verin_algebraic_numbers::OPERATIONS,
-                verin_linear_algebra::OPERATIONS,
-                verin_calculus::OPERATIONS,
-                verin_solving::OPERATIONS,
-                verin_rewriting::OPERATION_NAMES,
-                verin_simplification::OPERATIONS,
-                verin_printing::OPERATIONS,
-                verin_parsing::OPERATIONS,
-            ]
-            .concat();
-            for operation in verin_api::cacheable_operations() {
-                if operations.contains(&operation) {
-                    builder.cacheable(operation);
-                }
-            }
-            Arc::new(builder.finish_indexed(&operations, &STATIC_INDEX).unwrap())
-        })
+        .get_or_init(|| Arc::new(builder().finish_prevalidated(&STATIC_INDEX).unwrap()))
         .clone()
+}
+
+#[test]
+fn the_fixed_solver_registry_matches_its_declarations() {
+    let _test = verin_test_support::start();
+    let builder = builder();
+    builder.validate_static_index(&STATIC_INDEX).unwrap();
+    let operations = [
+        verin_elementary_functions::OPERATIONS,
+        verin_conditions::OPERATIONS,
+        verin_algebra::OPERATIONS,
+        verin_algebraic_numbers::OPERATIONS,
+        verin_linear_algebra::OPERATIONS,
+        verin_calculus::OPERATIONS,
+        verin_solving::OPERATIONS,
+        verin_rewriting::OPERATION_NAMES,
+        verin_simplification::OPERATIONS,
+        verin_printing::OPERATIONS,
+        verin_parsing::OPERATIONS,
+    ]
+    .concat();
+    assert!(builder.finish(&operations).is_ok());
 }
