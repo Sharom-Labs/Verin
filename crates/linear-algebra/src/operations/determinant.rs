@@ -54,7 +54,10 @@ pub(crate) fn determinant_of(ctx: &Ctx<'_>, dense: &Dense) -> Result<Expr, Error
         }
     }
     if (upper || lower)
-        && dense.entries.iter().all(|&e| crate::symbolic::is_number(ctx, e) == Ok(true))
+        && dense
+            .entries
+            .iter()
+            .all(|&e| crate::symbolic::is_number(ctx, e) == Ok(true))
     {
         let mut d = crate::symbolic::integer(ctx, 1)?;
         for i in 0..dense.rows {

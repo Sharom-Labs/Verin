@@ -49,7 +49,10 @@ impl Factor {
         // general residue-field elimination. The exact residual must vanish.
         if self.degree() == 1 && self.multiplicity == 1 && matrix.rows >= 4 {
             let run = ctx.run();
-            let root = modulus.coefficient(0).negate().divide(&modulus.coefficient(1), run)?;
+            let root = modulus
+                .coefficient(0)
+                .negate()
+                .divide(&modulus.coefficient(1), run)?;
             let mut shift = matrix.clone();
             for i in 0..matrix.rows {
                 shift.set(i, i, matrix.get(i, i).subtract(&root, run)?);

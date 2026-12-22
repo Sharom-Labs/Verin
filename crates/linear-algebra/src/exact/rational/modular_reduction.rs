@@ -26,7 +26,8 @@ pub(crate) fn try_simple_kernel(
     if image.pivots.len() + 1 != n {
         return Ok(None);
     }
-    let free = (0..n).find(|&j| image.pivots.binary_search(&j).is_err())
+    let free = (0..n)
+        .find(|&j| image.pivots.binary_search(&j).is_err())
         .expect("a rank n-1 image has one free column");
     let Some(columns) = image.coordinates(&[free], run)? else {
         return Ok(None);
