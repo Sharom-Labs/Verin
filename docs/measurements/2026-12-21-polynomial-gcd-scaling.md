@@ -54,12 +54,18 @@ processes reached the watchdog, so there is no comparable sample there.
 Fresh Mathematica multivariate calls at sizes 20, 25 and 30 produced
 1.57B, 3.14B and 5.53B instructions, with coefficient-exact GCD checks;
 their fit was 3.11 versus 4.52 before and 3.46 after. The local fit gap
-has narrowed but not vanished.
+has narrowed but not vanished. Fresh univariate reference attempts did
+not finish kernel startup within budget. The original univariate fit
+uses the stored points only; the extended sizes compare Verin against
+its own old path, not against an extrapolated reference.
 
 ## Exact comparisons
 
 On the actual sweep inputs, the complete printed GCD agreed with the
 old binary at univariate sizes 800 through 24300 (seven sizes) and
-multivariate sizes 10 through 30 (six sizes). A separate polynomial
-API comparison checks the full integer coefficient streams of the GCD
-and both cofactors against the old path and against planted answers.
+multivariate sizes 10 through 30 (six sizes). A separately built
+polynomial API driver compared the GCD and both cofactors, coefficient
+for coefficient, against the old path and against the planted answers.
+All five dense sizes (3200 through 24300) and all five multivariate
+sizes (12 through 30) matched. The preceding wide-only prototype also
+matched the old triples at 3200, 6400, 9600 and 12800.
