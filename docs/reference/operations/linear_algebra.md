@@ -159,7 +159,7 @@ Returns the Frobenius norm by default or the indicated induced norm. The spectra
 
 Returns the determinant of a square matrix.
 
-- Python: `value.determinant(…)`
+- Python: `value.det(…)`
 - Rust: `ctx.determinant(…)`
 - C: `verin_determinant(…)`
 - Result: `expression`

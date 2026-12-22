@@ -239,7 +239,7 @@ pub const OPERATIONS: &[Operation] = &[
     Operation {
         name: "determinant",
         area: Area::LinearAlgebra,
-        style: CallStyle::Method,
+        style: CallStyle::NamedMethod { python: "det" },
         parameters: &[MATRIX],
         result: Type::Expression,
         lazy: LazyForm::DeferredByDefault,

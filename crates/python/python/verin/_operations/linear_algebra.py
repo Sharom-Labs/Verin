@@ -108,7 +108,7 @@ class LinearAlgebraMethods:
         return _verin.call("trace", self, budget=budget)
 
     @_WithLazy.unary_deferred("determinant")
-    def determinant(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
+    def det(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
         """[deferred] Deferred: computed when observed.
         Returns the determinant of a square matrix.
 

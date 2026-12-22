@@ -177,6 +177,8 @@ pub enum CallStyle {
     /// A method on the first parameter, which must be an expression:
     /// `e.simplify()`.
     Method,
+    /// A method with an approved Python spelling distinct from its wire name.
+    NamedMethod { python: &'static str },
     /// A read-only property on its only argument.
     Property,
     /// Applications of the receiver with `receiver(argument)`.

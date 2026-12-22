@@ -156,7 +156,7 @@ def test_default_deferred_observations_agree_after_save(tmp_path):
     m = Matrix([[1, 1], [0, 1]])
     x = Symbol("x")
     ring, t = PolynomialRing("x", coefficient_domain=Rationals)
-    answers = [(x+1).expand(), m.inverse(), m.determinant(), m**3,
+    answers = [(x+1).expand(), m.inverse(), m.det(), m**3,
                exp(Matrix([[0, 1], [0, 0]])), m.adjugate(), m.cofactor_matrix()]
     path = tmp_path / "pending.verin"
     save(path, values=answers, polynomial=ring(x+3), include_cache=False)

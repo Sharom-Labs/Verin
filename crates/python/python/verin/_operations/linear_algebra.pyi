@@ -8,7 +8,7 @@ from verin import CholeskyDecomposition, Condition, EigenDecomposition, Eigenspa
 from verin._predicates import _Unknown, _decision
 
 
-class _DeterminantCall(Protocol):
+class _DetCall(Protocol):
     def __call__(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]: ...
     def lazy(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]: ...
 
@@ -81,7 +81,7 @@ class LinearAlgebraMethods:
     def matrix_add(self, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
     def matrix_multiply(self, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
     def trace(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
-    determinant: _DeterminantCall
+    det: _DetCall
     inverse: _InverseCall
     linear_solve: _LinearSolveCall
     row_reduce: _RowReduceCall
