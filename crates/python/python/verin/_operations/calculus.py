@@ -114,22 +114,22 @@ class CalculusMethods:
         return _verin._defer("derivative", self, variable, order, budget=budget)
 
     @_WithLazy
-    def jacobian(self, variables: list[Expression], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix | Expression:
+    def jacobian(self, variables: Expression | list[Expression] | tuple[Expression, ...], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix | Expression:
         """Returns the Jacobian matrix of this vector of expressions with respect to `variables`.
 
         Args:
-            variables: The symbols (or calls of undefined functions such as `q(t)`, taken as independent variables) to differentiate with respect to, one column each.
+            variables: An ordered sequence of scalar variables (including independent calls such as `q(t)`) or a vector symbol of known dimension. Each variable gives one column.
             budget: Time and/or process memory caps for this call.
         """
         return _verin.call("jacobian", self, variables, budget=budget)
 
     @jacobian._deferred
-    def jacobian(self, variables: list[Expression], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix | Expression]:
+    def jacobian(self, variables: Expression | list[Expression] | tuple[Expression, ...], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix | Expression]:
         """[deferred] Deferred: computed when observed.
         Returns the Jacobian matrix of this vector of expressions with respect to `variables`.
 
         Args:
-            variables: The symbols (or calls of undefined functions such as `q(t)`, taken as independent variables) to differentiate with respect to, one column each.
+            variables: An ordered sequence of scalar variables (including independent calls such as `q(t)`) or a vector symbol of known dimension. Each variable gives one column.
             budget: Time and/or process memory caps for this call.
         """
         return _verin._defer("jacobian", self, variables, budget=budget)

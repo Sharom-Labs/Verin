@@ -71,7 +71,7 @@ def test_call_derivative():
 
 
 def test_call_jacobian():
-    v.Expression.parse("matrix((x,), (x^2,))").jacobian([v.Expression.parse("x")])
+    v.Expression.parse("Vector(x, x^2)").jacobian([v.Expression.parse("x")])
 
 
 def test_call_series_expansion():

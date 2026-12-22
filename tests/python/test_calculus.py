@@ -4,7 +4,7 @@ tested in Rust (crates/calculus/tests)."""
 
 import pytest
 
-from verin import Expression, InvalidArgument, Matrix, PositiveReals, ShapeMismatch, Symbol
+from verin import Expression, InvalidArgument, Matrix, PositiveReals, Reals, ShapeMismatch, Symbol, Vector
 
 x = Symbol("x")
 y = Symbol("y")
@@ -45,9 +45,23 @@ def test_the_variable_must_be_a_symbol():
         (x**2).derivative(2 * x)
 
 
-def test_jacobian_of_a_column_vector():
-    f = Matrix([[x * y], [x + y**2]])
+@pytest.mark.parametrize("f", [Matrix([[x * y], [x + y**2]]), Vector(x * y, x + y**2)])
+def test_jacobian_of_a_vector(f):
     assert f.jacobian([x, y]) == Matrix([[y, x], [1, 2 * y]])
+
+
+def test_jacobian_in_a_vector_symbol_coordinates():
+    q = Symbol("jacobian_q", domain=Reals**(2,))
+    u, v = q[0], q[1]
+    f = Vector(u * v, u + v**2, v)
+    assert f.jacobian(q) == Matrix([[v, u], [1, 2 * v], [0, 1]])
+
+
+@pytest.mark.parametrize("f, variables, shape", [(Vector(), [x, y], (0, 2)), (Vector(x), [], (1, 0))])
+def test_jacobian_preserves_empty_axes(f, variables, shape):
+    from verin import Integer
+
+    assert f.jacobian(variables).shape() == [Integer(n) for n in shape]
 
 
 def test_jacobian_needs_a_vector():
