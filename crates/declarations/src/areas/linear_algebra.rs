@@ -412,8 +412,8 @@ pub const OPERATIONS: &[Operation] = &[
         area: Area::LinearAlgebra,
         style: CallStyle::Method,
         parameters: &[MATRIX],
-        result: Type::List(&Type::Expression),
-        lazy: LazyForm::No,
+        result: Type::Subspace,
+        lazy: LazyForm::Yes,
         cacheable: true,
         claim: Claim::Kind {
             kind: "row_space",
@@ -423,15 +423,15 @@ pub const OPERATIONS: &[Operation] = &[
             kind: "row_space",
             checker: AT_POINTS,
         },
-        documentation: "Returns a basis of the row space as row vectors: the nonzero rows of echelon_form.",
+        documentation: "Returns the row subspace, including its basis and any parameter cases.",
     },
     Operation {
         name: "column_space",
         area: Area::LinearAlgebra,
         style: CallStyle::Method,
         parameters: &[MATRIX],
-        result: Type::List(&Type::Expression),
-        lazy: LazyForm::No,
+        result: Type::Subspace,
+        lazy: LazyForm::Yes,
         cacheable: true,
         claim: Claim::Kind {
             kind: "column_space",
@@ -441,7 +441,7 @@ pub const OPERATIONS: &[Operation] = &[
             kind: "column_space",
             checker: AT_POINTS,
         },
-        documentation: "Returns a basis of the column space as column vectors: the matrix's columns at its pivot columns.",
+        documentation: "Returns the column subspace, including its basis and any parameter cases.",
     },
     Operation {
         name: "cofactor",

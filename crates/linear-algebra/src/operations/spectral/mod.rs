@@ -387,7 +387,7 @@ pub(crate) fn register(
         N::operation(
             "basis",
             |ctx, args| {
-                let (vectors, _, _, guards) = space_fields(ctx, receiver(args)?)?;
+                let (vectors, _, _, guards, _) = space_fields(ctx, receiver(args)?)?;
                 let basis = tuple(ctx, vectors)?
                     .iter()
                     .map(|&e| with_guards(ctx, e, &guards).map(Value::Expr))
@@ -405,7 +405,7 @@ pub(crate) fn register(
         N::operation(
             "dimension",
             |ctx, args| {
-                let (vectors, _, _, guards) = space_fields(ctx, receiver(args)?)?;
+                let (vectors, _, _, guards, _) = space_fields(ctx, receiver(args)?)?;
                 let dimension =
                     ctx.integer(Integer::from_u64(tuple(ctx, vectors)?.len() as u64))?;
                 Ok(Value::Expr(with_guards(ctx, dimension, &guards)?))
@@ -584,22 +584,43 @@ fn extreme(ctx: &Ctx<'_>, args: &[Value], descending: bool) -> Result<Value, Err
     })
 }
 
-fn space_fields(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Expr, Option<Expr>, Vec<Expr>), Error> {
-    if let Some((vectors, matrix, guards)) = super::parameter_cases::subspace_fields(ctx, e)? {
-        return Ok((vectors, matrix, None, guards));
+fn space_fields(
+    ctx: &Ctx<'_>,
+    e: Expr,
+) -> Result<(Expr, Expr, Option<Expr>, Vec<Expr>, Option<&'static str>), Error> {
+    if let Some(fields) = super::parameter_cases::subspace_fields(ctx, e)? {
+        return Ok((
+            fields.basis,
+            fields.source,
+            None,
+            fields.guards,
+            Some(fields.head),
+        ));
     }
     let (parts, guards) = fields(ctx, e, "eigenspace")?;
-    Ok((parts[2], parts[3], Some(parts[0]), guards))
+    Ok((parts[2], parts[3], Some(parts[0]), guards, None))
 }
 
 fn contains_vector(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
-    let (_, source, eigenvalue, guards) = space_fields(ctx, receiver(args)?)?;
+    let (basis, source, eigenvalue, guards, head) = space_fields(ctx, receiver(args)?)?;
     let Some(Value::Expr(vector)) = args.get(1) else {
         return Err(invalid("vector", "expected a column vector"));
     };
     let (column, mut vector_guards) = split_guards(ctx, ctx.force(*vector)?)?;
     let dense = matrix::read_dense(ctx, "contains", column)?;
     let matrix = matrix::read_dense(ctx, "contains", source)?;
+    if let Some(head @ (super::spaces::ROW | super::spaces::COLUMN)) = head {
+        vector_guards.extend(guards);
+        return super::spaces::contains(
+            ctx,
+            tuple(ctx, basis)?,
+            &matrix,
+            &dense,
+            head == super::spaces::ROW,
+            &vector_guards,
+        )
+        .map(Value::Expr);
+    }
     if dense.columns != 1 || dense.rows != matrix.columns {
         return Err(invalid(
             "vector",

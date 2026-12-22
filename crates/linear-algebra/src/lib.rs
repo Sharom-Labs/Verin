@@ -176,14 +176,6 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         operations::pending::facts,
     )?;
     builder.operation(
-        "row_space",
-        strict!("row_space", echelon::row_space_operation),
-    )?;
-    builder.operation(
-        "column_space",
-        strict!("column_space", echelon::column_space_operation),
-    )?;
-    builder.operation(
         "cofactor",
         strict!("cofactor", cofactor::cofactor_operation),
     )?;

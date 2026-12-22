@@ -644,7 +644,9 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
             ) => Kind::Matrix,
             Some("math_sequence" | "eigenspace_cases") => Kind::MathSequence,
             Some("row_reduction" | "row_reduction_cases") => Kind::RowReduction,
-            Some("subspace" | "subspace_cases") => Kind::Subspace,
+            Some("subspace" | "row_subspace" | "column_subspace" | "subspace_cases") => {
+                Kind::Subspace
+            }
             Some("eigenspace") => Kind::Eigenspace,
             Some(
                 "eigen_decomposition"
