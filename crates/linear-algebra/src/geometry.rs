@@ -208,7 +208,7 @@ fn geometry_kind(ctx: &Ctx<'_>, value: Expr) -> Result<Option<&'static str>, Err
     if head(ctx, value, POINT)? || point_domain {
         return Ok(Some(POINT));
     }
-    if head(ctx, value, COVECTOR)? {
+    if head(ctx, value, COVECTOR)? || head(ctx, value, "coordinate_covector")? {
         return Ok(Some(COVECTOR));
     }
     Ok(Some(VECTOR))
@@ -293,6 +293,12 @@ fn component_facts(ctx: &Ctx<'_>, _: FunctionId, args: &[Expr]) -> Facts {
 
 fn entries<'w>(ctx: &Ctx<'w>, value: Expr, name: &str) -> Result<Components<'w>, Error> {
     let (value, guards) = split_guards(ctx, ctx.force(value)?)?;
+    if is_chart_field(ctx, value)? {
+        return Err(invalid(
+            "value",
+            "this operation needs a geometric value in the standard frame, not a chart field",
+        ));
+    }
     let n = dimension(ctx, value, name)?;
     if let Some(entries) = explicit_entries(ctx, value)? {
         return Ok((Cow::Borrowed(entries), guards));
@@ -317,9 +323,46 @@ fn entries<'w>(ctx: &Ctx<'w>, value: Expr, name: &str) -> Result<Components<'w>,
     Ok((Cow::Owned(entries), guards))
 }
 
+fn is_chart_field(ctx: &Ctx<'_>, value: Expr) -> Result<bool, Error> {
+    Ok(head(ctx, value, "coordinate_vector")? || head(ctx, value, "coordinate_covector")?)
+}
+
+fn chart_components<'w>(ctx: &Ctx<'w>, value: Expr) -> Result<&'w [Expr], Error> {
+    if let NodeView::Call {
+        arguments: &[_, components],
+        ..
+    } = ctx.view(value)?
+        && let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(components)?
+        && function == F::Tuple.id()
+    {
+        return Ok(arguments);
+    }
+    Err(invalid("value", "give a coordinate field"))
+}
+
 fn components(ctx: &Ctx<'_>, args: &[Value], name: &str) -> Result<Value, Error> {
+    let value = ctx.force(expression(name, args, 0)?)?;
+    let (plain, _) = split_guards(ctx, value)?;
+    if is_chart_field(ctx, plain)? {
+        if !matches!(args.get(1), None | Some(Value::Nothing)) {
+            return Err(invalid(
+                "frame",
+                "use in_coordinates to change the basis of a coordinate field",
+            ));
+        }
+        let (_, guards) = split_guards(ctx, value)?;
+        return Ok(Value::List(
+            chart_components(ctx, plain)?
+                .iter()
+                .map(|&e| ctx.guarded(e, &guards).map(Value::Expr))
+                .collect::<Result<_, _>>()?,
+        ));
+    }
     let frame = frames::argument(ctx, args.get(1))?;
-    let value = frames::from_world(ctx, frame, expression(name, args, 0)?)?;
+    let value = frames::from_world(ctx, frame, value)?;
     let (values, guards) = entries(ctx, value, name)?;
     Ok(Value::List(
         values
@@ -336,6 +379,20 @@ fn component(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let Some(Value::Integer(index)) = args.get(1) else {
         return Err(invalid("index", "use a nonnegative integer index"));
     };
+    if is_chart_field(ctx, value)? {
+        let values = chart_components(ctx, value)?;
+        let Some(e) = index
+            .to_i64()
+            .and_then(|i| usize::try_from(i).ok())
+            .and_then(|i| values.get(i))
+        else {
+            return Err(invalid(
+                "index",
+                "use a zero-based index below the vector's dimension",
+            ));
+        };
+        return Ok(Value::Expr(ctx.guarded(*e, &guards)?));
+    }
     let i = ctx.integer(index.clone())?;
     Ok(Value::Expr(
         ctx.guarded(make(ctx, COMPONENT, &[value, i])?, &guards)?,
@@ -371,9 +428,39 @@ fn unit_vector(ctx: &Ctx<'_>, value: Expr) -> Result<bool, Error> {
 fn products(ctx: &Ctx<'_>, args: &[Value], cross: bool) -> Result<Value, Error> {
     let left = expression("vector product", args, 0)?;
     let right = expression("vector product", args, 1)?;
+    let dot = |a: &[Expr], b: &[Expr]| -> Result<Expr, Error> {
+        let terms = a
+            .iter()
+            .zip(b.iter())
+            .map(|(&x, &y)| ctx.multiply(x, y))
+            .collect::<Result<Vec<_>, _>>()?;
+        ctx.construct_builtin(F::Add, &terms)
+    };
     if !cross {
         let (left, mut guards) = split_guards(ctx, ctx.force(left)?)?;
         let (right, other) = split_guards(ctx, ctx.force(right)?)?;
+        let left_field = is_chart_field(ctx, left)?;
+        let right_field = is_chart_field(ctx, right)?;
+        if left_field || right_field {
+            let chart = |field| match ctx.view(field)? {
+                NodeView::Call {
+                    arguments: &[chart, _],
+                    ..
+                } => Ok(chart),
+                _ => Err(invalid("value", "give a coordinate field")),
+            };
+            if !left_field || !right_field || chart(left)? != chart(right)? {
+                return Err(invalid(
+                    "value",
+                    "use in_coordinates to put both fields in the same basis",
+                ));
+            }
+            guards.extend(other);
+            let a = chart_components(ctx, left)?;
+            let b = chart_components(ctx, right)?;
+            matching(a, b)?;
+            return Ok(Value::Expr(ctx.guarded(dot(a, b)?, &guards)?));
+        }
         if left == right && unit_vector(ctx, left)? {
             guards.extend(other);
             return Ok(Value::Expr(
@@ -399,12 +486,7 @@ fn products(ctx: &Ctx<'_>, args: &[Value], cross: bool) -> Result<Value, Error> 
             &[component(1, 2)?, component(2, 0)?, component(0, 1)?],
         )?
     } else {
-        let terms = a
-            .iter()
-            .zip(b.iter())
-            .map(|(&x, &y)| ctx.multiply(x, y))
-            .collect::<Result<Vec<_>, _>>()?;
-        ctx.construct_builtin(F::Add, &terms)?
+        dot(&a, &b)?
     };
     Ok(Value::Expr(ctx.guarded(result, &guards)?))
 }

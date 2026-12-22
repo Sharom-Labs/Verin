@@ -137,6 +137,24 @@ only when it encounters a covector.
 returns nested `(frame, children)` expressions. It does not enumerate frames
 that merely exist in the workspace.
 
+### Owned coordinates
+
+Use `X = Coordinates.cartesian("x", "y")`, then `x, y = X` to introduce a chart.
+`(x**2 + y**2).gradient()` infers `X`; a plain parameter is not a chart
+coordinate and is held fixed. Pass an explicit tuple of variables to keep
+plain Cartesian partial derivatives. A chart argument chooses the axes and
+orthonormal basis; `Vector(X, (f, g)).in_coordinates(S)` also changes the
+components and translates the argument of the field between frame origins.
+
+`Coordinates.polar(radius="r", azimuth="phi")`,
+`Coordinates.cylindrical(radius="r", azimuth="phi")` and
+`Coordinates.spherical(radius="r", polar="theta", azimuth="phi")` use
+nonnegative radius, polar angle from positive z, and azimuth from positive x
+toward positive y. Cylindrical charts use `z` for their axial coordinate.
+Metric operations retain their chart's singular axes, origin, or angular
+seam as exclusions. Hessians use the Euclidean orthonormal basis rather than
+just taking twice the partial derivatives of a scalar in curvilinear axes.
+
 ## Later slices
 
 1. Add `Coordinates` and chart-owned coordinates. A Cartesian fast path

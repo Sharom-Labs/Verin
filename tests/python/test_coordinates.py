@@ -1,0 +1,137 @@
+"""Exact vector calculus in orthonormal chart bases."""
+
+import pytest
+
+from verin import Coordinates, Integer, InvalidArgument, Undefined, Vector
+
+
+@pytest.mark.parametrize("coefficient", [-2, 0, 5])
+def test_local_laplacian_agrees_in_cartesian_and_polar_charts(coefficient):
+    cart = Coordinates.cartesian("chart_metric_x", "chart_metric_y")
+    x, y = cart
+    polar = Coordinates.polar(radius="chart_metric_r", azimuth="chart_metric_a")
+    r, a = polar
+    lhs = (coefficient * (x**2 + y**2)).laplacian(cart)
+    rhs = (coefficient * r**2).laplacian(polar)
+    assert rhs.substitute({r: Integer(2), a: Integer(0)}).simplify() == lhs
+    with pytest.raises(Undefined):
+        rhs.substitute({r: Integer(0), a: Integer(0)})
+
+
+@pytest.mark.parametrize("coefficient", [-3, 0, 7])
+def test_cylindrical_differential_identities(coefficient):
+    chart = Coordinates.cylindrical(radius="chart_identity_r", azimuth="chart_identity_a")
+    r, a, z = chart
+    scalar = coefficient * r**2 * z
+    gradient = scalar.gradient(chart)
+    point = {r: Integer(2), a: Integer(0), z: Integer(5)}
+    assert gradient.curl().substitute(point).components() == [Integer(0)] * 3
+    curl = Vector(chart, (r, coefficient * r * z, z)).curl()
+    assert curl.divergence().substitute(point) == Integer(0)
+
+
+def test_spherical_laplacian_does_not_fill_in_the_axis_or_origin():
+    chart = Coordinates.spherical(radius="chart_sphere_r", polar="chart_sphere_p", azimuth="chart_sphere_a")
+    r, p, a = chart
+    answer = (r**2).laplacian()
+    assert answer.substitute({r: Integer(2), p: Integer(1), a: Integer(0)}).simplify() == Integer(6)
+    for point in ({r: Integer(2), p: Integer(0), a: Integer(0)}, {r: Integer(0), p: Integer(1), a: Integer(0)}):
+        with pytest.raises(Undefined):
+            answer.substitute(point)
+
+
+def test_a_chart_owns_its_axes_and_inference_cannot_guess_between_charts():
+    x, y = Coordinates.cartesian("chart_owned_x", "chart_owned_y")
+    u, v = Coordinates.cartesian("chart_owned_x", "chart_other_y")
+    assert x != u
+    with pytest.raises(InvalidArgument, match="more than one coordinate system"):
+        (x + v).laplacian()
+    assert (x**2 + 3 * y**2).laplacian() == Integer(8)
+
+
+def test_conversion_changes_the_basis_not_just_the_scalar_coordinates():
+    polar = Coordinates.polar(radius="chart_conversion_r", azimuth="chart_conversion_a")
+    cartesian = Coordinates.cartesian("chart_conversion_x", "chart_conversion_y")
+    x, y = cartesian
+    radial = Vector(polar, (1, 0)).in_coordinates(cartesian)
+    assert radial.substitute({x: Integer(0), y: Integer(2)}).components() == [Integer(0), Integer(1)]
+
+
+def test_inferred_jacobian_and_hessian_exclude_parameters():
+    from verin import Matrix, Symbol
+
+    cart = Coordinates.cartesian("jet_x", "jet_y")
+    x, y = cart
+    parameter = Symbol("jet_parameter")
+    assert (x*x + parameter*x*y).hessian() == Matrix([[2, parameter], [parameter, 0]])
+    field = Vector(cart, (parameter*x+y, x*x))
+    assert field.jacobian() == Matrix([[parameter, 1], [2*x, 0]])
+    with pytest.raises(InvalidArgument, match="variables"):
+        (parameter**2).hessian()
+
+
+def test_polar_hessian_contains_change_of_basis_terms():
+    from verin import Matrix, pi
+
+    chart = Coordinates.polar(radius="hessian_r", azimuth="hessian_phi")
+    r, phi = chart
+    evaluation = {r: Integer(1), phi: Integer(0)}
+    hessian = (r**2).hessian()
+    assert hessian.substitute(evaluation).simplify() == Matrix([[2, 0], [0, 2]])
+    with pytest.raises(Undefined):
+        hessian.substitute({r: Integer(1), phi: pi})
+
+
+def test_cartesian_field_changes_both_origin_and_basis_between_frames():
+    from verin import Frame, RigidTransform, Rotation
+
+    rotation = Rotation.quaternion(w=1, x=0, y=0, z=1)
+    pose = RigidTransform(rotation=rotation, translation=Vector(2, 3, 5))
+    child = Frame("chart_moving_frame", pose=pose)
+    local = Coordinates.cartesian("local_a", "local_b", "local_c", frame=child)
+    world = Coordinates.cartesian("world_a", "world_b", "world_c")
+    a, _, _ = local
+    x, y, z = world
+    field = Vector(local, (a, 0, 0)).in_coordinates(world)
+    assert field.substitute({x: Integer(2), y: Integer(7), z: Integer(5)}).components() == [Integer(0), Integer(4), Integer(0)]
+
+
+def test_conservativity_needs_a_potential_not_only_zero_curl():
+    chart = Coordinates.cartesian("potential_x", "potential_y")
+    x, y = chart
+    field = Vector(chart, (2*x*y, x*x))
+    assert field.is_conservative() is True
+    assert field.potential().gradient().components() == field.components()
+    twisting = Vector(chart, (-y, x))
+    assert twisting.is_conservative() is False
+    with pytest.raises(InvalidArgument, match="not conservative"):
+        twisting.potential()
+    vortex = Vector(chart, (-y/(x*x+y*y), x/(x*x+y*y)))
+    assert vortex.is_conservative() is not True
+
+
+def test_frame_tree_finds_the_frame_in_an_owned_coordinate_expression():
+    from verin import Frame
+
+    child = Frame("chart_tree_frame")
+    x, _, _ = Coordinates.cartesian("tree_x", "tree_y", "tree_z", frame=child)
+    world, descendants = Frame.tree(1 + x).arguments
+    (branch,) = descendants.arguments
+    assert world == Frame.world
+    assert branch.arguments[0] == child
+
+
+def test_directional_derivative_pairs_in_the_local_basis():
+    chart = Coordinates.polar(radius="direction_r", azimuth="direction_phi")
+    r, phi = chart
+    direction = Vector(chart, (1, 0))
+    derivative = (r**2).gradient().dot(direction)
+    assert derivative.substitute({r: Integer(2), phi: Integer(0)}) == Integer(4)
+
+
+def test_polar_basis_is_undefined_even_for_constant_components_at_origin():
+    chart = Coordinates.polar(radius="pole_basis_r", azimuth="pole_basis_phi")
+    r, phi = chart
+    radial = Vector(chart, (1, 0))
+    with pytest.raises(Undefined):
+        radial.substitute({r: Integer(0), phi: Integer(0)})
