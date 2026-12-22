@@ -6,11 +6,11 @@ pub(super) mod parameters;
 pub(super) mod schur;
 pub(super) mod singular;
 
-use std::sync::Mutex;
+use std::sync::{Arc, LazyLock, Mutex};
 
 use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, Facts, Integer, NodeView, PendingSpec, Rational,
-    Truth, Value,
+    Settings, Truth, Value,
 };
 
 use self::core::{Spectrum, SpectrumMemo, evaluate};
@@ -71,13 +71,22 @@ fn with_spectrum<T>(
     name: &str,
     body: impl FnOnce(&Ctx<'_>, &Spectrum) -> Result<T, Error>,
 ) -> Result<T, Error> {
-    let memo = pending(
-        ctx,
-        SPECTRUM,
-        vec![Value::Expr(source)],
+    // The characteristic factors and their exact embeddings do not depend
+    // on working precision or rounding. Use one key per explicit rational
+    // matrix; the user-facing sequence still captures its own settings.
+    static EXACT_SETTINGS: LazyLock<Arc<Settings>> =
+        LazyLock::new(|| Arc::new(Settings::default()));
+    let operation = operation(ctx, SPECTRUM)?;
+    let memo = ctx.unbounded_pending(
+        PendingSpec {
+            operation,
+            arguments: vec![Value::Expr(source)],
+            settings: Arc::clone(&EXACT_SETTINGS),
+            facts: Facts::default(),
+        },
         "matrix spectrum memo",
     )?;
-    ctx.with_unbounded::<SpectrumMemo, _>(memo, operation(ctx, SPECTRUM)?, |ctx, _, state| {
+    ctx.with_unbounded::<SpectrumMemo, _>(memo, operation, |ctx, _, state| {
         let spectrum = state.get(ctx, || {
             let dense = matrix::read_dense(ctx, name, source)?;
             rational_matrix(ctx, &dense)?.ok_or_else(|| {

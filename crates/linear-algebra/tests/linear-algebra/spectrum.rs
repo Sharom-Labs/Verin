@@ -283,3 +283,51 @@ fn a_symbolic_triangular_matrix_needs_a_basis_not_just_a_split_polynomial() {
         Ok(())
     });
 }
+
+#[test]
+fn exact_spectrum_consumers_agree_across_precision_settings() {
+    use std::sync::Arc;
+
+    with_ctx(|ctx| {
+        let a = integers(
+            ctx,
+            &[&[0, 2, 0, 0], &[1, 0, 0, 0], &[0, 0, 0, 3], &[0, 0, 1, 0]],
+        );
+        let eigenvalues = ctx.eigenvalues(a, Default::default())?;
+        let count = Integer::from_i64(4);
+        let values = ctx.sequence_prefix(eigenvalues, &count, Default::default())?;
+        for (i, kind) in [DecompositionKind::Eigen, DecompositionKind::Jordan]
+            .into_iter()
+            .enumerate()
+        {
+            let settings = Arc::new(Settings {
+                precision_bits: 128 << i,
+                ..Settings::default()
+            });
+            ctx.with_settings(settings, |ctx| -> Result<(), Error> {
+                let spaces = ctx.eigenvectors(a, Default::default())?;
+                let spaces = ctx.sequence_prefix(spaces, &count, Default::default())?;
+                let roots = spaces
+                    .into_iter()
+                    .map(|space| ctx.eigenvalue(space, Default::default()))
+                    .collect::<Result<Vec<_>, _>>()?;
+                assert_eq!(roots.len(), values.len());
+                assert!(roots.iter().all(|root| values.contains(root)));
+                let d = ctx.decomposition(a, kind, Default::default())?;
+                let (basis, normal) = match kind {
+                    DecompositionKind::Eigen => (
+                        ctx.eigenvector_matrix(d, Default::default())?,
+                        ctx.diagonal_matrix(d, Default::default())?,
+                    ),
+                    _ => (
+                        ctx.jordan_p(d, Default::default())?,
+                        ctx.jordan_j(d, Default::default())?,
+                    ),
+                };
+                assert_eq!(product(ctx, a, basis)?, product(ctx, basis, normal)?);
+                Ok(())
+            })?;
+        }
+        Ok(())
+    });
+}
