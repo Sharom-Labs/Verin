@@ -12,6 +12,8 @@ def test_special_functions_use_only_the_approved_full_word_names():
     names = {
         "error_function", "complementary_error_function", "imaginary_error_function",
         "exponential_integral", "logarithmic_integral",
+        "sine_integral", "cosine_integral",
+        "hyperbolic_sine_integral", "hyperbolic_cosine_integral",
     }
     assert set(special.__all__) == names
     for name in names:
