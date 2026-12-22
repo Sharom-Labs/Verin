@@ -47,6 +47,8 @@ pub fn argument(kind: Type) -> Argument {
         | Type::ImageSet
         | Type::SeriesExpansion
         | Type::MathSequence
+        | Type::Subspace
+        | Type::RowReduction
         | Type::Eigenspace
         | Type::EigenDecomposition
         | Type::JordanDecomposition
@@ -83,6 +85,8 @@ pub fn argument(kind: Type) -> Argument {
             | Type::ImageSet
             | Type::SeriesExpansion
             | Type::MathSequence
+            | Type::Subspace
+            | Type::RowReduction
             | Type::Eigenspace
             | Type::EigenDecomposition
             | Type::JordanDecomposition
@@ -153,6 +157,8 @@ pub fn output(kind: Type) -> Output {
         | Type::ImageSet
         | Type::SeriesExpansion
         | Type::MathSequence
+        | Type::Subspace
+        | Type::RowReduction
         | Type::Eigenspace
         | Type::EigenDecomposition
         | Type::JordanDecomposition
@@ -188,6 +194,8 @@ pub fn output(kind: Type) -> Output {
             | Type::ImageSet
             | Type::SeriesExpansion
             | Type::MathSequence
+            | Type::Subspace
+            | Type::RowReduction
             | Type::Eigenspace
             | Type::EigenDecomposition
             | Type::JordanDecomposition
@@ -235,6 +243,8 @@ pub fn spelling(kind: Type) -> String {
         | Type::ImageSet
         | Type::SeriesExpansion
         | Type::MathSequence
+        | Type::Subspace
+        | Type::RowReduction
         | Type::Eigenspace
         | Type::EigenDecomposition
         | Type::JordanDecomposition

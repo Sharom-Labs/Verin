@@ -42,8 +42,8 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     static ROWS: [StaticNotation; 19] = [
         StaticNotation::head(CHOLESKY, 1),
         StaticNotation::operation("decomposition", decompose, 0),
-        StaticNotation::operation("decomposition.factor", factor, 0),
-        StaticNotation::operation("decomposition.solve", solve, 0),
+        StaticNotation::operation("decomposition.factor", factor, 1),
+        StaticNotation::operation("decomposition.solve", solve, 1),
         StaticNotation::head(HERMITE, 2),
         StaticNotation::head(HESSENBERG, 2),
         StaticNotation::head(LDL, 2),
@@ -136,8 +136,24 @@ fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
             other => other,
         };
     }
-    let a = rational_matrix(ctx, &dense)?
-        .ok_or_else(|| invalid("matrix", "expected exact rational entries"))?;
+    let Some(a) = rational_matrix(ctx, &dense)? else {
+        if kind == "rank" {
+            if pivoting.is_some() {
+                return Err(invalid(
+                    "pivoting",
+                    "rank decomposition does not use pivoting",
+                ));
+            }
+            let pending = super::parameter_cases::defer(ctx, "decomposition", args)?;
+            return super::parameter_cases::construct(
+                ctx,
+                "rank_decomposition_deferred",
+                &[pending],
+            )
+            .map(Value::Expr);
+        }
+        return unevaluated(ctx, args);
+    };
     match kind.as_str() {
         "lu" => {
             let pivot = match pivoting {
@@ -301,12 +317,37 @@ fn publish_factors(
     )?))
 }
 
+pub(crate) fn rank_cases(ctx: &Ctx<'_>, args: &[Value], take: usize) -> Result<Expr, Error> {
+    let (dense, guards) = matrix_argument(ctx, "decomposition", args, 0)?;
+    let cases = crate::symbolic::reduction_cases::reduce_cases(ctx, &dense, &guards, take)?;
+    let mut values = Vec::with_capacity(cases.len());
+    for case in cases {
+        let rank = case.pivots.len();
+        let columns = (0..dense.rows)
+            .flat_map(|i| case.pivots.iter().map(move |&j| (i, j)))
+            .map(|(i, j)| dense.entry(i, j))
+            .collect::<Vec<_>>();
+        let c = build(ctx, dense.rows, rank, &columns)?;
+        let f = build(
+            ctx,
+            rank,
+            dense.columns,
+            &case.reduced[..rank * dense.columns],
+        )?;
+        let Value::Expr(decomposition) = publish_factors(ctx, RANK, &[c, f], &case.guards)? else {
+            return Err(internal("rank decomposition returned a non-expression"));
+        };
+        values.push(decomposition);
+    }
+    super::parameter_cases::join_as(ctx, "rank_decomposition_cases", &values)
+}
+
 fn parts<'a>(ctx: &Ctx<'a>, args: &[Value]) -> Result<(&'a str, &'a [Expr], Vec<Expr>), Error> {
     let bad = || invalid("decomposition", "expected a matrix decomposition");
     let Some(Value::Expr(value)) = args.first() else {
         return Err(bad());
     };
-    let (value, guards) = split_guards(ctx, ctx.force(*value)?)?;
+    let (value, guards) = super::parameter_cases::single(ctx, *value)?;
     let NodeView::Call {
         function,
         arguments,

@@ -134,14 +134,14 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         parameters: &[
             ParameterInfo { name: c"matrix", kind: c"expression", default: None },
         ],
-        result: c"integer",
+        result: c"expression",
     },
     OperationInfo {
         name: c"null_space",
         parameters: &[
             ParameterInfo { name: c"matrix", kind: c"expression", default: None },
         ],
-        result: c"list[expression]",
+        result: c"expression",
     },
     OperationInfo {
         name: c"characteristic_polynomial",
@@ -227,7 +227,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         parameters: &[
             ParameterInfo { name: c"matrix", kind: c"expression", default: None },
         ],
-        result: c"list[expression]",
+        result: c"expression",
     },
     OperationInfo {
         name: c"is_diagonalizable",
@@ -344,6 +344,49 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
             ParameterInfo { name: c"decomposition", kind: c"expression", default: None },
         ],
         result: c"expression",
+    },
+    OperationInfo {
+        name: c"matrix_cases",
+        parameters: &[
+            ParameterInfo { name: c"answer", kind: c"expression", default: None },
+        ],
+        result: c"list[expression]",
+    },
+    OperationInfo {
+        name: c"matrix_condition",
+        parameters: &[
+            ParameterInfo { name: c"answer", kind: c"expression", default: None },
+        ],
+        result: c"condition",
+    },
+    OperationInfo {
+        name: c"matrix_generic",
+        parameters: &[
+            ParameterInfo { name: c"answer", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"matrix_when",
+        parameters: &[
+            ParameterInfo { name: c"answer", kind: c"expression", default: None },
+            ParameterInfo { name: c"condition", kind: c"condition", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"row_reduction.matrix",
+        parameters: &[
+            ParameterInfo { name: c"answer", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"row_reduction.pivot_columns",
+        parameters: &[
+            ParameterInfo { name: c"answer", kind: c"expression", default: None },
+        ],
+        result: c"list[integer]",
     },
     OperationInfo {
         name: c"jordan.p",
@@ -1335,7 +1378,7 @@ unsafe fn row_reduce_options(ctx: &Ctx<'_>, options: *const verin_row_reduce_opt
     Ok(chosen)
 }
 
-/// Returns the reduced row echelon form of a matrix.
+/// Returns the reduced row echelon form and pivot columns, including parameter cases.
 ///
 /// # Safety
 ///
@@ -1357,7 +1400,7 @@ pub unsafe extern "C" fn verin_row_reduce(
     }
 }
 
-/// Returns the reduced row echelon form of a matrix.
+/// Returns the reduced row echelon form and pivot columns, including parameter cases.
 ///
 /// The lazy form: returns a pending value, computed when observed.
 ///
@@ -1485,7 +1528,7 @@ unsafe fn rank_options(ctx: &Ctx<'_>, options: *const verin_rank_options) -> Res
     Ok(chosen)
 }
 
-/// Returns the rank of a matrix.
+/// Returns the rank, as an integer or a piecewise expression when it depends on parameters.
 ///
 /// # Safety
 ///
@@ -1502,8 +1545,31 @@ pub unsafe extern "C" fn verin_rank(
         calls::expression(ctx, result, |ctx| {
             let matrix = Expr::from_bits(matrix);
             let options = rank_options(ctx, options)?;
-            let value = ctx.rank(matrix, options)?;
-            ctx.integer(value)
+            ctx.rank(matrix, options)
+        })
+    }
+}
+
+/// Returns the rank, as an integer or a piecewise expression when it depends on parameters.
+///
+/// The lazy form: returns a pending value, computed when observed.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_rank_lazy(
+    ctx: *const Context,
+    matrix: u64,
+    options: *const verin_rank_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let matrix = Expr::from_bits(matrix);
+            let options = rank_options(ctx, options)?;
+            ctx.lazy().rank(matrix, options)
         })
     }
 }
@@ -1549,7 +1615,7 @@ unsafe fn null_space_options(ctx: &Ctx<'_>, options: *const verin_null_space_opt
     Ok(chosen)
 }
 
-/// Returns a basis of the null space as column vectors.
+/// Returns the null subspace, including its basis and any parameter cases.
 ///
 /// # Safety
 ///
@@ -1559,14 +1625,38 @@ pub unsafe extern "C" fn verin_null_space(
     ctx: *const Context,
     matrix: u64,
     options: *const verin_null_space_options,
-    result: *mut *mut Value,
+    result: *mut u64,
 ) -> Status {
     // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
     unsafe {
-        calls::value(ctx, result, |ctx| {
+        calls::expression(ctx, result, |ctx| {
             let matrix = Expr::from_bits(matrix);
             let options = null_space_options(ctx, options)?;
-            Ok(ctx.null_space(matrix, options)?.into_value())
+            ctx.null_space(matrix, options)
+        })
+    }
+}
+
+/// Returns the null subspace, including its basis and any parameter cases.
+///
+/// The lazy form: returns a pending value, computed when observed.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_null_space_lazy(
+    ctx: *const Context,
+    matrix: u64,
+    options: *const verin_null_space_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let matrix = Expr::from_bits(matrix);
+            let options = null_space_options(ctx, options)?;
+            ctx.lazy().null_space(matrix, options)
         })
     }
 }
@@ -2416,7 +2506,7 @@ unsafe fn eigenvectors_options(ctx: &Ctx<'_>, options: *const verin_eigenvectors
     Ok(chosen)
 }
 
-/// Returns an eigenspace for each distinct eigenvalue of an exact rational matrix.
+/// Returns one eigenspace per distinct eigenvalue, with cases when multiplicities or bases depend on parameters.
 ///
 /// # Safety
 ///
@@ -2426,14 +2516,14 @@ pub unsafe extern "C" fn verin_eigenvectors(
     ctx: *const Context,
     matrix: u64,
     options: *const verin_eigenvectors_options,
-    result: *mut *mut Value,
+    result: *mut u64,
 ) -> Status {
     // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
     unsafe {
-        calls::value(ctx, result, |ctx| {
+        calls::expression(ctx, result, |ctx| {
             let matrix = Expr::from_bits(matrix);
             let options = eigenvectors_options(ctx, options)?;
-            Ok(ctx.eigenvectors(matrix, options)?.into_value())
+            ctx.eigenvectors(matrix, options)
         })
     }
 }
@@ -3482,6 +3572,386 @@ pub unsafe extern "C" fn verin_diagonal_matrix(
             let decomposition = Expr::from_bits(decomposition);
             let options = diagonal_matrix_options(ctx, options)?;
             ctx.diagonal_matrix(decomposition, options)
+        })
+    }
+}
+
+/// Options for `matrix_cases`. Start from `verin_matrix_cases_options_init`.
+#[repr(C)]
+pub struct verin_matrix_cases_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_matrix_cases_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_matrix_cases_options_init(options: *mut verin_matrix_cases_options) {
+    let defaults = verin_matrix_cases_options {
+        size: size_of::<verin_matrix_cases_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_matrix_cases_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_matrix_cases_options` of at least its `size` bytes.
+unsafe fn matrix_cases_options(ctx: &Ctx<'_>, options: *const verin_matrix_cases_options) -> Result<MatrixCasesOptions, Error> {
+    let mut chosen = MatrixCasesOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_matrix_cases_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the disjoint cases of a structured matrix answer.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_matrix_cases(
+    ctx: *const Context,
+    answer: u64,
+    options: *const verin_matrix_cases_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let answer = Expr::from_bits(answer);
+            let options = matrix_cases_options(ctx, options)?;
+            Ok(ctx.matrix_cases(answer, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `matrix_condition`. Start from `verin_matrix_condition_options_init`.
+#[repr(C)]
+pub struct verin_matrix_condition_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_matrix_condition_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_matrix_condition_options_init(options: *mut verin_matrix_condition_options) {
+    let defaults = verin_matrix_condition_options {
+        size: size_of::<verin_matrix_condition_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_matrix_condition_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_matrix_condition_options` of at least its `size` bytes.
+unsafe fn matrix_condition_options(ctx: &Ctx<'_>, options: *const verin_matrix_condition_options) -> Result<MatrixConditionOptions, Error> {
+    let mut chosen = MatrixConditionOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_matrix_condition_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the condition carried by a selected matrix answer.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_matrix_condition(
+    ctx: *const Context,
+    answer: u64,
+    options: *const verin_matrix_condition_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let answer = Expr::from_bits(answer);
+            let options = matrix_condition_options(ctx, options)?;
+            ctx.matrix_condition(answer, options)
+        })
+    }
+}
+
+/// Options for `matrix_generic`. Start from `verin_matrix_generic_options_init`.
+#[repr(C)]
+pub struct verin_matrix_generic_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_matrix_generic_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_matrix_generic_options_init(options: *mut verin_matrix_generic_options) {
+    let defaults = verin_matrix_generic_options {
+        size: size_of::<verin_matrix_generic_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_matrix_generic_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_matrix_generic_options` of at least its `size` bytes.
+unsafe fn matrix_generic_options(ctx: &Ctx<'_>, options: *const verin_matrix_generic_options) -> Result<MatrixGenericOptions, Error> {
+    let mut chosen = MatrixGenericOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_matrix_generic_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the generic case with its conditions.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_matrix_generic(
+    ctx: *const Context,
+    answer: u64,
+    options: *const verin_matrix_generic_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let answer = Expr::from_bits(answer);
+            let options = matrix_generic_options(ctx, options)?;
+            ctx.matrix_generic(answer, options)
+        })
+    }
+}
+
+/// Options for `matrix_when`. Start from `verin_matrix_when_options_init`.
+#[repr(C)]
+pub struct verin_matrix_when_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_matrix_when_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_matrix_when_options_init(options: *mut verin_matrix_when_options) {
+    let defaults = verin_matrix_when_options {
+        size: size_of::<verin_matrix_when_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_matrix_when_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_matrix_when_options` of at least its `size` bytes.
+unsafe fn matrix_when_options(ctx: &Ctx<'_>, options: *const verin_matrix_when_options) -> Result<MatrixWhenOptions, Error> {
+    let mut chosen = MatrixWhenOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_matrix_when_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Restricts a structured matrix answer to a condition.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_matrix_when(
+    ctx: *const Context,
+    answer: u64,
+    condition: u64,
+    options: *const verin_matrix_when_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let answer = Expr::from_bits(answer);
+            let condition = Expr::from_bits(condition);
+            let options = matrix_when_options(ctx, options)?;
+            ctx.matrix_when(answer, condition, options)
+        })
+    }
+}
+
+/// Options for `row_reduction.matrix`. Start from `verin_row_reduction_matrix_options_init`.
+#[repr(C)]
+pub struct verin_row_reduction_matrix_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_row_reduction_matrix_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_row_reduction_matrix_options_init(options: *mut verin_row_reduction_matrix_options) {
+    let defaults = verin_row_reduction_matrix_options {
+        size: size_of::<verin_row_reduction_matrix_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_row_reduction_matrix_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_row_reduction_matrix_options` of at least its `size` bytes.
+unsafe fn row_reduction_matrix_options(ctx: &Ctx<'_>, options: *const verin_row_reduction_matrix_options) -> Result<RowReductionMatrixOptions, Error> {
+    let mut chosen = RowReductionMatrixOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_row_reduction_matrix_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the reduced matrix after selecting a case.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_row_reduction_matrix(
+    ctx: *const Context,
+    answer: u64,
+    options: *const verin_row_reduction_matrix_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let answer = Expr::from_bits(answer);
+            let options = row_reduction_matrix_options(ctx, options)?;
+            ctx.row_reduction_matrix(answer, options)
+        })
+    }
+}
+
+/// Options for `row_reduction.pivot_columns`. Start from `verin_row_reduction_pivot_columns_options_init`.
+#[repr(C)]
+pub struct verin_row_reduction_pivot_columns_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_row_reduction_pivot_columns_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_row_reduction_pivot_columns_options_init(options: *mut verin_row_reduction_pivot_columns_options) {
+    let defaults = verin_row_reduction_pivot_columns_options {
+        size: size_of::<verin_row_reduction_pivot_columns_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_row_reduction_pivot_columns_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_row_reduction_pivot_columns_options` of at least its `size` bytes.
+unsafe fn row_reduction_pivot_columns_options(ctx: &Ctx<'_>, options: *const verin_row_reduction_pivot_columns_options) -> Result<RowReductionPivotColumnsOptions, Error> {
+    let mut chosen = RowReductionPivotColumnsOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_row_reduction_pivot_columns_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the zero-based pivot columns after selecting a case.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_row_reduction_pivot_columns(
+    ctx: *const Context,
+    answer: u64,
+    options: *const verin_row_reduction_pivot_columns_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let answer = Expr::from_bits(answer);
+            let options = row_reduction_pivot_columns_options(ctx, options)?;
+            Ok(ctx.row_reduction_pivot_columns(answer, options)?.into_value())
         })
     }
 }

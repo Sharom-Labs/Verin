@@ -58,9 +58,39 @@ def test_rank_null_space_and_row_reduce():
         "matrix((-2,), (1,), (0,))",
         "matrix((-3,), (0,), (1,))",
     ]
-    assert str(m.row_reduce()) == "matrix((1, 2, 3), (0, 0, 0))"
+    assert str(m.row_reduce().matrix) == "matrix((1, 2, 3), (0, 0, 0))"
     assert m.pivot_columns() == [0]
 
+
+
+def test_matrix_parameter_cases_specialize_rank_null_space_and_rank_decomposition():
+    from verin import RankDecomposition, RowReduction, Subspace
+
+    x = Symbol("matrix_parameter_x")
+    a = Matrix([[x, 0]])
+    assert a.rank().substitute({x: 0}) == 0
+    assert a.rank().substitute({x: 2}) == 1
+    space = a.null_space()
+    reduction = a.row_reduce()
+    factors = a.decomposition("rank")
+    assert isinstance(space, Subspace)
+    assert isinstance(reduction, RowReduction)
+    assert isinstance(factors, RankDecomposition)
+    for answer in (space, reduction, factors):
+        assert len(answer.cases) == 2
+        assert answer.generic.condition.substitute({x: 2}).always() is True
+        assert answer.generic.condition.substitute({x: 0}).always() is False
+    with pytest.raises(ShapeMismatch, match="cases"):
+        _ = space.basis
+    with pytest.raises(ShapeMismatch, match="cases"):
+        _ = reduction.matrix
+    with pytest.raises(ShapeMismatch, match="cases"):
+        _ = factors.C
+    zero = x.equal_to(0)
+    assert len(space.when(zero).basis) == 2
+    assert reduction.when(zero).pivot_columns == []
+    assert factors.when(zero).C.shape()[1].substitute({x: 0}) == 0
+    assert space.generic.contains(Matrix([[0], [1]])).always() is True
 
 def test_characteristic_polynomial():
     x = Symbol("x")
@@ -186,7 +216,7 @@ def test_matrix_entry_domain_stays_with_the_value():
     assert a * a.inverse() == identity
     assert a**-1 == a.inverse()
     assert a.linear_solve(identity) == a.inverse()
-    assert a.row_reduce() == identity
+    assert a.row_reduce().matrix == identity
     assert a.transpose().rank() == 2
     with pytest.raises(InvalidArgument, match="Matrix\\(M, entry_domain="):
         a + Matrix.identity(2)

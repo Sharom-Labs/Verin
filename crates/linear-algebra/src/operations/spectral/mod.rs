@@ -2,6 +2,7 @@
 
 mod core;
 mod order;
+pub(super) mod parameters;
 pub(super) mod schur;
 pub(super) mod singular;
 
@@ -164,21 +165,9 @@ fn length(ctx: &Ctx<'_>, sequence: Expr) -> Result<usize, Error> {
         return Ok(length);
     }
     // Only a finite, materialized tuple or a provider with an exact size
-    // can answer len(). Never force or enumerate a stream to find its end.
-    let (value, _) = split_guards(ctx, sequence)?;
-    if let NodeView::Call {
-        function,
-        arguments: [entries],
-    } = ctx.view(value)?
-        && Some(function) == ctx.registry().function("math_sequence")
-        && let Ok(terms) = tuple(ctx, *entries)
-    {
-        return Ok(terms.len());
-    }
-    Err(invalid(
-        "sequence",
-        "len() requires a known finite sequence; use a bounded slice instead",
-    ))
+    // can answer len(). Never enumerate an unbounded stream to find its end.
+    let (items, _) = sequence_fields(ctx, sequence)?;
+    Ok(items.len())
 }
 
 pub(crate) fn is_diagonalizable(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
@@ -203,6 +192,15 @@ pub(crate) fn is_diagonalizable(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, 
 pub(crate) fn eigenvectors(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let name = "eigenvectors";
     let (matrix, guards) = source(ctx, name, args)?;
+    let dense = matrix::read_dense(ctx, name, matrix)?;
+    if !dense.entries.iter().all(|&e| {
+        matches!(
+            ctx.view(e),
+            Ok(NodeView::Integer(_) | NodeView::Rational(_))
+        )
+    }) {
+        return super::parameter_cases::defer(ctx, name, args).map(Value::Expr);
+    }
     with_spectrum(ctx, matrix, name, |ctx, spectrum| {
         let mut results = Vec::new();
         for factor in &spectrum.factors {
@@ -219,17 +217,39 @@ pub(crate) fn eigenvectors(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error
                         matrix::build(ctx, entries.len(), 1, &entries)
                     })
                     .collect::<Result<_, Error>>()?;
-                let multiplicity = ctx.integer(Integer::from_u64(factor.multiplicity as u64))?;
-                let basis = ctx.construct_builtin(BuiltinFunction::Tuple, &basis)?;
-                let space = ctx.construct(
-                    result_head(ctx, "eigenspace")?,
-                    &[lambda, multiplicity, basis, matrix],
-                )?;
-                results.push(Value::Expr(with_guards(ctx, space, &guards)?));
+                results.push(eigenspace(
+                    ctx,
+                    matrix,
+                    lambda,
+                    factor.multiplicity,
+                    &basis,
+                )?);
             }
         }
-        Ok(Value::List(results))
+        with_guards(ctx, sequence(ctx, &results)?, &guards).map(Value::Expr)
     })
+}
+
+fn eigenspace(
+    ctx: &Ctx<'_>,
+    matrix: Expr,
+    root: Expr,
+    multiplicity: usize,
+    basis: &[Expr],
+) -> Result<Expr, Error> {
+    let multiplicity = ctx.integer(Integer::from_u64(multiplicity as u64))?;
+    let basis = ctx.construct_builtin(BuiltinFunction::Tuple, basis)?;
+    ctx.construct(
+        result_head(ctx, "eigenspace")?,
+        &[root, multiplicity, basis, matrix],
+    )
+}
+
+fn sequence(ctx: &Ctx<'_>, entries: &[Expr]) -> Result<Expr, Error> {
+    ctx.construct(
+        result_head(ctx, "math_sequence")?,
+        &[ctx.construct_builtin(BuiltinFunction::Tuple, entries)?],
+    )
 }
 
 pub(super) fn real_domain(ctx: &Ctx<'_>, over: &Value) -> Result<bool, Error> {
@@ -363,30 +383,30 @@ pub(crate) fn register(
         N::operation(
             "basis",
             |ctx, args| {
-                let (parts, guards) = fields(ctx, receiver(args)?, "eigenspace")?;
-                let basis = tuple(ctx, parts[2])?
+                let (vectors, _, _, guards) = space_fields(ctx, receiver(args)?)?;
+                let basis = tuple(ctx, vectors)?
                     .iter()
                     .map(|&e| with_guards(ctx, e, &guards).map(Value::Expr))
                     .collect::<Result<Vec<_>, _>>()?;
                 Ok(Value::List(basis))
             },
-            0,
+            1,
         ),
-        N::operation("contains", contains_vector, 0),
+        N::operation("contains", contains_vector, 1),
         N::operation(
             "diagonal_matrix",
             |ctx, args| factor_value(ctx, args, "eigen_decomposition", 1),
-            0,
+            1,
         ),
         N::operation(
             "dimension",
             |ctx, args| {
-                let (parts, guards) = fields(ctx, receiver(args)?, "eigenspace")?;
+                let (vectors, _, _, guards) = space_fields(ctx, receiver(args)?)?;
                 let dimension =
-                    ctx.integer(Integer::from_u64(tuple(ctx, parts[2])?.len() as u64))?;
+                    ctx.integer(Integer::from_u64(tuple(ctx, vectors)?.len() as u64))?;
                 Ok(Value::Expr(with_guards(ctx, dimension, &guards)?))
             },
-            0,
+            1,
         ),
         N::head("eigen_decomposition", 2),
         N::head("eigenspace", 4),
@@ -462,12 +482,28 @@ fn factor_value(ctx: &Ctx<'_>, args: &[Value], head: &str, index: usize) -> Resu
     Ok(Value::Expr(with_guards(ctx, parts[index], &guards)?))
 }
 
+fn sequence_fields<'a>(ctx: &Ctx<'a>, e: Expr) -> Result<(&'a [Expr], Vec<Expr>), Error> {
+    let (value, guards) = super::parameter_cases::single(ctx, e)?;
+    match ctx.view(value)? {
+        NodeView::Call {
+            function,
+            arguments: [items],
+        } if Some(function) == ctx.registry().function("math_sequence") => {
+            Ok((tuple(ctx, *items)?, guards))
+        }
+        _ => Err(invalid(
+            "sequence",
+            "expected a finite mathematical sequence",
+        )),
+    }
+}
+
 fn values(ctx: &Ctx<'_>, sequence: Expr, take: usize) -> Result<Vec<Expr>, Error> {
-    if matches!(ctx.view(sequence)?, NodeView::Pending(_)) {
+    if ctx.pending_operation(sequence)? == Some(operation(ctx, SPECTRUM)?) {
         return prefix(ctx, sequence, take);
     }
-    let (parts, guards) = fields(ctx, sequence, "math_sequence")?;
-    tuple(ctx, parts[0])?
+    let (items, guards) = sequence_fields(ctx, sequence)?;
+    items
         .iter()
         .take(take)
         .map(|&e| with_guards(ctx, e, &guards))
@@ -544,14 +580,22 @@ fn extreme(ctx: &Ctx<'_>, args: &[Value], descending: bool) -> Result<Value, Err
     })
 }
 
+fn space_fields(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Expr, Option<Expr>, Vec<Expr>), Error> {
+    if let Some((vectors, matrix, guards)) = super::parameter_cases::subspace_fields(ctx, e)? {
+        return Ok((vectors, matrix, None, guards));
+    }
+    let (parts, guards) = fields(ctx, e, "eigenspace")?;
+    Ok((parts[2], parts[3], Some(parts[0]), guards))
+}
+
 fn contains_vector(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
-    let (space, guards) = fields(ctx, receiver(args)?, "eigenspace")?;
+    let (_, source, eigenvalue, guards) = space_fields(ctx, receiver(args)?)?;
     let Some(Value::Expr(vector)) = args.get(1) else {
         return Err(invalid("vector", "expected a column vector"));
     };
     let (column, mut vector_guards) = split_guards(ctx, ctx.force(*vector)?)?;
     let dense = matrix::read_dense(ctx, "contains", column)?;
-    let matrix = matrix::read_dense(ctx, "contains", space[3])?;
+    let matrix = matrix::read_dense(ctx, "contains", source)?;
     if dense.columns != 1 || dense.rows != matrix.rows {
         return Err(invalid(
             "vector",
@@ -559,24 +603,27 @@ fn contains_vector(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         ));
     }
     let multiply = operation(ctx, "matrix_multiply")?;
-    let Value::Expr(left) = ctx.call(multiply, &[Value::Expr(space[3]), Value::Expr(column)])?
-    else {
+    let Value::Expr(left) = ctx.call(multiply, &[Value::Expr(source), Value::Expr(column)])? else {
         return Err(internal(
             "matrix-vector product did not return an expression",
         ));
     };
-    let Value::Expr(right) = ctx.call(multiply, &[Value::Expr(space[0]), Value::Expr(column)])?
-    else {
-        return Err(internal(
-            "scalar-vector product did not return an expression",
-        ));
-    };
     let left = matrix::read_dense(ctx, "contains", left)?;
-    let right = matrix::read_dense(ctx, "contains", right)?;
+    let right = if let Some(lambda) = eigenvalue {
+        let Value::Expr(right) = ctx.call(multiply, &[Value::Expr(lambda), Value::Expr(column)])?
+        else {
+            return Err(internal(
+                "scalar-vector product did not return an expression",
+            ));
+        };
+        matrix::read_dense(ctx, "contains", right)?.entries
+    } else {
+        vec![ctx.integer(Integer::ZERO)?; left.rows]
+    };
     let equalities = left
         .entries
         .into_iter()
-        .zip(right.entries)
+        .zip(right)
         .map(|(a, b)| ctx.construct_builtin(BuiltinFunction::Equal, &[a, b]))
         .collect::<Result<Vec<_>, _>>()?;
     let condition = ctx.construct_builtin(BuiltinFunction::And, &equalities)?;

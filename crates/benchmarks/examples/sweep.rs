@@ -435,11 +435,14 @@ fn run_request(
         "matrix_rank" => {
             let m = matrix(ctx, request, "matrix")?;
             let rank = measure!(|| ctx.rank(m, RankOptions::default()))?;
-            Ok(vec![ctx.integer(rank)?])
+            Ok(vec![rank])
         }
         "null_space" => {
             let m = matrix(ctx, request, "matrix")?;
-            measure!(|| ctx.null_space(m, NullSpaceOptions::default()))
+            measure!(|| {
+                let space = ctx.null_space(m, NullSpaceOptions::default())?;
+                ctx.basis(space, Default::default())
+            })
         }
         "characteristic_polynomial" | "matrix_spectrum" => {
             let m = matrix(ctx, request, "matrix")?;

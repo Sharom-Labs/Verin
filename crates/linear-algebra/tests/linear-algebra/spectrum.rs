@@ -20,6 +20,7 @@ fn rational_spectrum_counts_algebraic_multiplicity() {
             ]
         );
         let spaces = ctx.eigenvectors(a, EigenvectorsOptions::default())?;
+        let spaces = ctx.sequence_prefix(spaces, &Integer::from_i64(3), Default::default())?;
         let two_thirds = crate::support::parse(ctx, "2/3");
         let space = spaces
             .into_iter()
@@ -92,6 +93,7 @@ fn irreducible_cubic_eigenspaces_satisfy_the_eigenvalue_equation() {
             Truth::True
         );
         let spaces = ctx.eigenvectors(a, EigenvectorsOptions::default())?;
+        let spaces = ctx.sequence_prefix(spaces, &Integer::from_i64(3), Default::default())?;
         assert_eq!(spaces.len(), 3);
         let zero = ctx.integer(Integer::ZERO)?;
         for space in spaces {
@@ -185,6 +187,35 @@ fn a_singular_value_can_be_an_exact_root_of_an_algebraic_number() {
         }
         assert!(verin_algebraic_numbers::compare_real(ctx, values[0], values[1])?.is_gt());
         assert!(verin_algebraic_numbers::compare_real(ctx, values[1], zero)?.is_gt());
+        Ok(())
+    });
+}
+
+#[test]
+fn eigenspaces_expose_eigenvalue_collisions_and_geometric_multiplicity() {
+    with_ctx(|ctx| {
+        let matrix = crate::support::matrix(ctx, &[&["x", "1"], &["0", "0"]]);
+        let vectors = ctx.eigenvectors(matrix, Default::default())?;
+        let generic = ctx.matrix_generic(vectors, Default::default())?;
+        assert_eq!(
+            ctx.sequence_len(generic, Default::default())?,
+            Integer::from_i64(2)
+        );
+        let zero = crate::support::parse(ctx, "x = 0");
+        let exceptional = ctx.matrix_when(vectors, zero, Default::default())?;
+        assert_eq!(
+            ctx.sequence_len(exceptional, Default::default())?,
+            Integer::ONE
+        );
+        let space = ctx.sequence_prefix(exceptional, &Integer::ONE, Default::default())?[0];
+        assert_eq!(ctx.basis(space, Default::default())?.len(), 1);
+        let multiplicity = ctx.algebraic_multiplicity(space, Default::default())?;
+        assert_eq!(
+            crate::support::text(ctx, multiplicity)
+                .split_whitespace()
+                .next(),
+            Some("2")
+        );
         Ok(())
     });
 }

@@ -192,7 +192,7 @@ Returns every solution of `matrix * x = right_side`, with fresh parameters for a
 
 ## `row_reduce`
 
-Returns the reduced row echelon form of a matrix.
+Returns the reduced row echelon form and pivot columns, including parameter cases.
 
 - Python: `value.row_reduce(…)`
 - Rust: `ctx.row_reduce(…)`
@@ -223,27 +223,29 @@ Returns the pivot columns of the reduced row echelon form, counted from 0.
 
 ## `rank`
 
-Returns the rank of a matrix.
+Returns the rank, as an integer or a piecewise expression when it depends on parameters.
 
 - Python: `value.rank(…)`
 - Rust: `ctx.rank(…)`
 - C: `verin_rank(…)`
-- Result: `integer`
+- Result: `expression`
+- Lazy entry points: Python `.lazy(…)`, Rust `ctx.lazy().rank(…)`, C `verin_rank_lazy(…)`.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `matrix` | `expression` | Required | An explicit matrix. |
 
-**Claim:** The result is the rank of `matrix` over the field of its entries (for symbolic entries, the rank for all values outside a proper algebraic subset).
+**Claim:** At every parameter value where `matrix` is defined, the result is its rank.
 
 ## `null_space`
 
-Returns a basis of the null space as column vectors.
+Returns the null subspace, including its basis and any parameter cases.
 
 - Python: `value.null_space(…)`
 - Rust: `ctx.null_space(…)`
 - C: `verin_null_space(…)`
-- Result: `list[expression]`
+- Result: `expression`
+- Lazy entry points: Python `.lazy(…)`, Rust `ctx.lazy().null_space(…)`, C `verin_null_space_lazy(…)`.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -415,12 +417,12 @@ Returns the lazy exact eigenvalue sequence, counted with multiplicity.
 
 ## `eigenvectors`
 
-Returns an eigenspace for each distinct eigenvalue of an exact rational matrix.
+Returns one eigenspace per distinct eigenvalue, with cases when multiplicities or bases depend on parameters.
 
 - Python: `value.eigenvectors(…)`
 - Rust: `ctx.eigenvectors(…)`
 - C: `verin_eigenvectors(…)`
-- Result: `list[expression]`
+- Result: `expression`
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -631,6 +633,85 @@ Returns the diagonal matrix D in A·V = V·D.
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `decomposition` | `expression` | Required | The eigen decomposition. |
+
+## `matrix_cases`
+
+Returns the disjoint cases of a structured matrix answer.
+
+- Python: `result.cases`
+- Rust: `ctx.matrix_cases(…)`
+- C: `verin_matrix_cases(…)`
+- Result: `list[expression]`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `answer` | `expression` | Required | A structured matrix answer. |
+
+## `matrix_condition`
+
+Returns the condition carried by a selected matrix answer.
+
+- Python: `result.condition`
+- Rust: `ctx.matrix_condition(…)`
+- C: `verin_matrix_condition(…)`
+- Result: `condition`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `answer` | `expression` | Required | A structured matrix answer. |
+
+## `matrix_generic`
+
+Returns the generic case with its conditions.
+
+- Python: `result.generic`
+- Rust: `ctx.matrix_generic(…)`
+- C: `verin_matrix_generic(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `answer` | `expression` | Required | A structured matrix answer. |
+
+## `matrix_when`
+
+Restricts a structured matrix answer to a condition.
+
+- Python: `result.when(condition)`
+- Rust: `ctx.matrix_when(…)`
+- C: `verin_matrix_when(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `answer` | `expression` | Required | A structured matrix answer. |
+| `condition` | `condition` | Required | The selecting condition. |
+
+## `row_reduction.matrix`
+
+Returns the reduced matrix after selecting a case.
+
+- Python: `result.matrix`
+- Rust: `ctx.row_reduction_matrix(…)`
+- C: `verin_row_reduction_matrix(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `answer` | `expression` | Required | A row reduction. |
+
+## `row_reduction.pivot_columns`
+
+Returns the zero-based pivot columns after selecting a case.
+
+- Python: `result.pivot_columns`
+- Rust: `ctx.row_reduction_pivot_columns(…)`
+- C: `verin_row_reduction_pivot_columns(…)`
+- Result: `list[integer]`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `answer` | `expression` | Required | A row reduction. |
 
 ## `jordan.p`
 

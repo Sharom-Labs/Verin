@@ -32,7 +32,11 @@ fn numeric_results_are_proved_exactly() {
                 vec![expr(a), expr(b)],
                 expr(solve(ctx, a, b)?),
             ),
-            ("row_reduce", vec![expr(a)], expr(row_reduce(ctx, a)?)),
+            (
+                "row_reduce",
+                vec![expr(a)],
+                expr(ctx.row_reduce(a, Default::default())?),
+            ),
         ];
         for (operation, inputs, output) in cases {
             assert_eq!(
@@ -43,7 +47,7 @@ fn numeric_results_are_proved_exactly() {
         }
         let rank = ctx.rank(a, RankOptions::default())?;
         assert_eq!(
-            check(ctx, "rank", &[expr(a)], &Value::Integer(rank))?,
+            check(ctx, "rank", &[expr(a)], &expr(rank))?,
             EvidenceLevel::VerinProved
         );
         Ok(())
@@ -71,9 +75,9 @@ fn wrong_results_are_refuted() {
 fn null_spaces_and_families_check_with_their_parameters() {
     with_ctx(|ctx| {
         let a = integers(ctx, &[&[1, 2, 3], &[2, 4, 6]]);
-        let basis: Vec<Value> = null_space(ctx, a)?.into_iter().map(expr).collect();
+        let space = ctx.null_space(a, Default::default())?;
         assert_eq!(
-            check(ctx, "null_space", &[expr(a)], &Value::List(basis))?,
+            check(ctx, "null_space", &[expr(a)], &expr(space))?,
             EvidenceLevel::VerinProved
         );
         let b = integers(ctx, &[&[1], &[2]]);

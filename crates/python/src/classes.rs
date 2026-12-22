@@ -64,6 +64,8 @@ pub(crate) enum Kind {
     FiniteSet,
     ImageSet,
     MathSequence,
+    Subspace,
+    RowReduction,
     Eigenspace,
     EigenDecomposition,
     JordanDecomposition,
@@ -281,6 +283,9 @@ pub(crate) struct MathSequence {}
 #[pyclass(module = "verin", extends = Expression, subclass, frozen)]
 pub(crate) struct Subspace {}
 
+#[pyclass(module = "verin", extends = Expression, subclass, frozen)]
+pub(crate) struct RowReduction {}
+
 #[pyclass(module = "verin", extends = Subspace, subclass, frozen)]
 pub(crate) struct Eigenspace {}
 
@@ -485,6 +490,8 @@ fn wrap_class(py: Python<'_>, expression: Expression, kind: Kind) -> PyResult<Py
                 .add_subclass(ImageSet {}),
         )),
         Kind::MathSequence => any(Py::new(py, base.add_subclass(MathSequence {}))),
+        Kind::RowReduction => any(Py::new(py, base.add_subclass(RowReduction {}))),
+        Kind::Subspace => any(Py::new(py, base.add_subclass(Subspace {}))),
         Kind::Eigenspace => any(Py::new(
             py,
             base.add_subclass(Subspace {}).add_subclass(Eigenspace {}),
@@ -621,13 +628,17 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
                 "matrix_in_ring" | "matrix_add" | "matrix_multiply" | "matrix_exp" | "matrix_power"
                 | "inverse" | "transpose" | "linear_solve",
             ) => Kind::Matrix,
-            Some("math_sequence") => Kind::MathSequence,
+            Some("math_sequence" | "eigenspace_cases") => Kind::MathSequence,
+            Some("row_reduction" | "row_reduction_cases") => Kind::RowReduction,
+            Some("subspace" | "subspace_cases") => Kind::Subspace,
             Some("eigenspace") => Kind::Eigenspace,
             Some("eigen_decomposition") => Kind::EigenDecomposition,
             Some("jordan_decomposition") => Kind::JordanDecomposition,
             Some("lu_decomposition" | "pluq_decomposition") => Kind::LUDecomposition,
             Some("ldl_decomposition" | "pldl_decomposition") => Kind::LDLDecomposition,
-            Some("rank_decomposition") => Kind::RankDecomposition,
+            Some(
+                "rank_decomposition" | "rank_decomposition_cases" | "rank_decomposition_deferred",
+            ) => Kind::RankDecomposition,
             Some("qr_decomposition" | "qrp_decomposition") => Kind::QRDecomposition,
             Some("cholesky_decomposition" | "p_cholesky_decomposition") => {
                 Kind::CholeskyDecomposition
@@ -685,6 +696,8 @@ fn pending_class(class: verin::PendingClass) -> Kind {
         verin::PendingClass::Solution => Kind::LazySolution,
         verin::PendingClass::SeriesExpansion => Kind::LazySeriesExpansion,
         verin::PendingClass::MathSequence => Kind::MathSequence,
+        verin::PendingClass::Subspace => Kind::Subspace,
+        verin::PendingClass::RowReduction => Kind::RowReduction,
         verin::PendingClass::Expression => Kind::LazyExpression,
     }
 }

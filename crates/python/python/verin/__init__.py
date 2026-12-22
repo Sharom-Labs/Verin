@@ -32,6 +32,7 @@ from verin._verin import (
     MathSequence,
     Eigenspace,
     Subspace,
+    RowReduction,
     MatrixDecomposition,
     EigenDecomposition,
     JordanDecomposition,
@@ -146,7 +147,7 @@ _mix_in(Matrix, MATRIX_METHODS)
 _mix_in(MathSequence, MATHSEQUENCE_METHODS)
 _mix_in(Eigenspace, EIGENSPACE_METHODS)
 _mix_in(EigenDecomposition, EIGENDECOMPOSITION_METHODS)
-_install_spectral(MathSequence, Subspace, MatrixDecomposition, EigenDecomposition, JordanDecomposition)
+_install_spectral(MathSequence, Subspace, RowReduction, MatrixDecomposition, EigenDecomposition, JordanDecomposition)
 _install_decomposition(LUDecomposition, "lu", "PLUQ", optional="Q", aliases={
     "permutation": "P", "lower": "L", "upper": "U",
 })
@@ -319,6 +320,7 @@ __all__ = [
     "MathSequence",
     "Eigenspace",
     "Subspace",
+    "RowReduction",
     "MatrixDecomposition",
     "EigenDecomposition",
     "JordanDecomposition",
