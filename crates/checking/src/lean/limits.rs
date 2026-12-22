@@ -11,6 +11,21 @@ fn scalar(q: &Rational) -> String {
     format!("({} / {} : ℝ)", q.numerator(), q.denominator())
 }
 
+/// A proof that `fun t => c₁ * t^k₁ + c₂ * t^k₂ + …` is continuous, built
+/// from its terms (the sum associates to the left, as Lean parses it).
+/// Direct, so Lean checks it instead of searching for it with `fun_prop`.
+fn continuity(exponents: &[u32]) -> String {
+    let term = |k: u32| format!("(continuous_const.mul (continuous_pow {k}))");
+    let Some((&first, rest)) = exponents.split_first() else {
+        return "continuous_const".into();
+    };
+    let mut proof = term(first);
+    for &k in rest {
+        proof = format!("({proof}.add {})", term(k));
+    }
+    proof
+}
+
 pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> {
     binds(ctx, c, &c.payload)?;
     let &[f, x, to, side, result] = c.payload.as_slice() else {
@@ -60,6 +75,7 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
     for g in [&reading.numerator, &reading.denominator] {
         let mut direct = vec![];
         let mut reversed = vec![];
+        let mut exponents = vec![];
         for (m, a) in g.terms() {
             if !a.imaginary.is_zero() || m[0] > d {
                 return Err(unsupported("non-real coefficient or pole at infinity"));
@@ -68,15 +84,20 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
             let q = scalar(&a.real);
             direct.push(format!("{q} * x^{k}"));
             reversed.push(format!("{q} * t^{}", d - k));
+            exponents.push(d - k);
         }
         if direct.is_empty() {
             direct.push("0".into());
             reversed.push("0".into());
         }
-        polys.push((format!("({})", direct.join(" + ")), reversed.join(" + ")));
+        polys.push((
+            format!("({})", direct.join(" + ")),
+            reversed.join(" + "),
+            continuity(&exponents),
+        ));
     }
-    let (p, a) = &polys[0];
-    let (q, b) = &polys[1];
+    let (p, a, continuous_a) = &polys[0];
+    let (q, b, continuous_b) = &polys[1];
     Ok(LeanClaim {
         imports: vec![
             "Verin.Rules.Limits".into(),
@@ -88,7 +109,8 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
         proof: format!(
             "  refine Verin.Rules.limitRational (p := fun x => {p}) (q := fun x => {q})
     tendsto_inv_{direction}_zero (Filter.eventually_ne_{direction} 0) {d}
-    (fun t => {a}) (fun t => {b}) (by fun_prop) (by fun_prop) (by norm_num) ?_ ?_ (by norm_num)
+    (fun t => {a}) (fun t => {b}) {continuous_a}.continuousAt {continuous_b}.continuousAt
+    (by norm_num) ?_ ?_ (by norm_num)
   all_goals intro x hx; field_simp <;> ring1\n"
         ),
     })

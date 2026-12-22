@@ -8,7 +8,9 @@
 //!   number read from Cauchy indices computed by Sturm sequences along the
 //!   edges ([`IntegerPolynomial::complex_root_count`]); a quadtree search
 //!   finds disjoint isolating boxes in the upper half-plane, and the lower
-//!   half-plane holds their conjugates.
+//!   half-plane holds their conjugates. From degree 24, numerical
+//!   approximations certified by Gerschgorin discs usually give the boxes
+//!   first; the search runs when they do not certify.
 //! - Refinement shrinks an interval or a box to any width, keeping exactly
 //!   one root inside.
 //!
@@ -25,6 +27,7 @@ mod complex;
 mod descartes;
 mod edges;
 mod gaussian;
+mod inclusion;
 mod newton;
 mod order;
 mod real;

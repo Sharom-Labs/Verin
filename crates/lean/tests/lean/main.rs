@@ -5,7 +5,9 @@
 
 use std::path::PathBuf;
 
-use verin_lean::{LeanClaim, LeanProject, Verdict, VerdictCache, check, standard_axioms_only};
+use verin_lean::{
+    LeanClaim, LeanProject, Verdict, VerdictCache, check_fresh, standard_axioms_only,
+};
 
 fn claim(statement: &str, proof: &str) -> LeanClaim {
     LeanClaim {
@@ -100,7 +102,7 @@ fn scratch_cache(name: &str) -> (VerdictCache, PathBuf) {
 
 #[test]
 #[ignore = "slow: runs Lean"]
-fn lean_accepts_true_claims_and_rejects_false_ones_and_extra_axioms() {
+fn fresh_lean_accepts_true_claims_and_rejects_false_ones_and_extra_axioms() {
     let project = project();
     let (cache, folder) = scratch_cache("verdicts");
     let claims = [
@@ -112,7 +114,7 @@ fn lean_accepts_true_claims_and_rejects_false_ones_and_extra_axioms() {
         // `decide +native` trusts compiled code: the axiom check rejects it.
         claim(": (2 : ℕ) + 2 = 4", "decide +native"),
     ];
-    let checked = check(&project, &claims, Some(&cache)).unwrap();
+    let checked = check_fresh(&project, &claims, Some(&cache)).unwrap();
     assert_eq!(checked.verdicts[0], Verdict::Accepted);
     assert!(matches!(&checked.verdicts[1], Verdict::Rejected(reason) if reason.contains("error")));
     assert!(
@@ -123,7 +125,7 @@ fn lean_accepts_true_claims_and_rejects_false_ones_and_extra_axioms() {
     // The first run failed, so the accepted claim was checked again alone.
     assert_eq!(checked.lean_runs, 2);
     // Repeats are answered from the cache, without Lean.
-    let again = check(&project, &claims, Some(&cache)).unwrap();
+    let again = check_fresh(&project, &claims, Some(&cache)).unwrap();
     assert_eq!(again.verdicts, checked.verdicts);
     assert_eq!((again.cached, again.lean_runs), (3, 0));
     let _ = std::fs::remove_dir_all(folder);
@@ -181,4 +183,5 @@ fn a_project_whose_build_is_stale_is_refused() {
     let _ = std::fs::remove_dir_all(root);
 }
 
+mod resident;
 mod translation;

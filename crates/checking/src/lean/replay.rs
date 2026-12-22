@@ -19,7 +19,8 @@ pub struct LeanCertification {
     pub reasons: Vec<Option<String>>,
     /// Claims answered from the verdict cache.
     pub cached: usize,
-    /// Lean processes started.
+    /// Lean runs: fresh Lean processes started, or 1 when the resident
+    /// checker checked any claim.
     pub lean_runs: usize,
 }
 

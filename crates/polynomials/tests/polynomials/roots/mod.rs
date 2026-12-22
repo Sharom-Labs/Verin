@@ -177,6 +177,27 @@ fn random_square_free_polynomials_are_isolated() {
 }
 
 #[test]
+#[ignore = "slow: the independent check counts roots in every box, about 10 s in a debug build"]
+fn high_degree_roots_are_isolated_in_root_order() {
+    let _guard = verin_test_support::start();
+    // Degree 25 with a root at zero: three real roots and eleven
+    // conjugate pairs with distinct real parts.
+    let mut coefficients = vec![0; 26];
+    coefficients[1] = 1;
+    coefficients[2] = -3;
+    coefficients[25] = 1;
+    let p = polynomial(&coefficients);
+    let isolation = isolate(&p);
+    assert_isolation(&p, &isolation);
+    assert_eq!(isolation.real.len(), 3);
+    assert_eq!(isolation.complex.len(), 22);
+    let upper: Vec<_> = isolation.complex.iter().skip(1).step_by(2).collect();
+    for pair in upper.windows(2) {
+        assert!(pair[0].real_upper <= pair[1].real_lower);
+    }
+}
+
+#[test]
 fn high_precision_refinement_keeps_one_root() {
     let _guard = verin_test_support::start();
     let p = polynomial(&[-1, -1, 0, 1]);
