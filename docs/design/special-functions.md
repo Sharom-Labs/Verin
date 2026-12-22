@@ -188,3 +188,26 @@ branch, shape pole, or accuracy cannot be resolved may be declined rather
 than assigned a value by totalization. The generalized exponential integral
 uses the same upper enclosure and a principal power, with the convergent
 endpoint value at zero when $\Re(n)>1$.
+
+## Complete gamma and logarithmic gamma
+
+`gamma_function(z)` is the meromorphic continuation of the complete gamma
+integral. It has poles at the nonpositive integers and no branch cut. In
+particular, real values between its negative-axis poles need not be positive.
+
+`log_gamma(z)` is the analytic logarithm of gamma on the plane slit along
+$(-\infty,0]$, normalized to zero at one. It agrees with the real logarithm
+of gamma on the positive real axis. This matches OSR's `LogGamma` and is
+not the composition of the principal logarithm with `gamma_function`.
+Neither the cut nor a pole is assigned a finite value by totalization.
+
+Writing $\psi$ for digamma (polygamma of order zero), the derivatives
+with respect to the argument are $\Gamma(z)\psi(z)$ and $\psi(z)$,
+respectively, on the same domains. The chain rules preserve those domains.
+
+For certified evaluation, shift to the right half-plane and use the
+Euler–Maclaurin expansion of the logarithmic gamma function with the
+periodic Bernoulli remainder bound. Shift back by subtracting principal
+logarithms for `log_gamma`; for `gamma_function`, exponentiate first and
+shift back by dividing by the product of the intervening arguments, so
+negative real nonintegers are handled without crossing a logarithmic cut.
