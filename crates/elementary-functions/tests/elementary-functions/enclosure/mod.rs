@@ -4,6 +4,7 @@
 mod boxes;
 mod constants;
 mod error_functions;
+mod integrals;
 
 mod hyperbolic;
 mod inverse_hyperbolic;

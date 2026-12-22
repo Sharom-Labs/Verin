@@ -5,6 +5,7 @@ mod functions;
 mod index;
 mod names;
 mod properties;
+mod static_notation;
 mod suggest;
 
 use crate::{
@@ -19,6 +20,7 @@ use names::Names;
 use properties::Properties;
 
 pub use builder::RegistryBuilder;
+pub use static_notation::{NotationMetadata, StaticNotation, StaticNotations};
 
 /// Identifies a public operation (`simplify`, `derivative`, ...). Resolved by
 /// exact name at startup; the generated API caches the identifier.
@@ -123,6 +125,10 @@ pub enum RegistrationError {
         key: String,
     },
     UnknownOperation(String),
+    /// A static notation operation cannot carry a registry-local checker or cache policy.
+    StaticNotationPolicy(String),
+    DuplicateStaticNotations,
+    UnsortedStaticNotations,
     /// A declared operation has no implementation.
     Unimplemented(String),
     /// An implementation exists for an operation nobody declared.
@@ -159,14 +165,15 @@ pub(crate) struct OperationEntry {
 
 /// The frozen registry, shared by every workspace in the process.
 ///
-/// Every lookup by name is a hash and a probe of an open-addressing index,
-/// confirmed by comparing the name; none allocates.
+/// Dynamic names use an open-addressing index. Immutable notation names
+/// use a sorted catalogue. Neither lookup allocates.
 pub struct Registry {
     /// Process-unique; see [`Registry::id`].
     id: u64,
     functions: Functions,
-    /// In registration order. Identifiers follow name order instead, so
-    /// they do not depend on registration order.
+    static_notations: StaticNotations,
+    /// Dynamic operations in registration order. Their identifiers follow
+    /// name order instead; catalogue identifiers occupy a separate range.
     operation_names: Names,
     /// Each operation's name number, by identifier.
     operation_numbers: Vec<u32>,
@@ -200,7 +207,13 @@ impl Registry {
 
     /// The function with this exact name and decorations.
     pub fn decorated_function(&self, name: &str, decorations: &Decorations) -> Option<FunctionId> {
-        self.functions.find(name, decorations)
+        self.functions.find(name, decorations).or_else(|| {
+            decorations
+                .is_empty()
+                .then(|| self.static_notations.lookup(name))
+                .flatten()
+                .map(FunctionId)
+        })
     }
 
     /// `None` if no crate registered the function (for example, a built-in
@@ -210,22 +223,31 @@ impl Registry {
     }
 
     pub(crate) fn function_entry(&self, id: FunctionId) -> Option<&FunctionEntry> {
-        self.functions.entry(id)
+        self.functions
+            .entry(id)
+            .or_else(|| self.static_notations.get(id.0).map(StaticNotation::entry))
     }
 
     pub fn operation(&self, name: &str) -> Option<OperationId> {
-        let number = self.operation_names.find(name)?;
-        Some(OperationId(self.operation_ids[number as usize]))
+        match self.operation_names.find(name) {
+            Some(number) => Some(OperationId(self.operation_ids[number as usize])),
+            None => self.static_notations.lookup(name).map(OperationId),
+        }
     }
 
     /// Panics if `id` came from another registry.
     pub fn operation_name(&self, id: OperationId) -> &str {
+        if let Some(row) = self.static_notations.get(id.0) {
+            return row.name;
+        }
         self.operation_names
             .get(self.operation_numbers[id.0 as usize])
     }
 
     pub(crate) fn operation_entry(&self, id: OperationId) -> Option<&OperationEntry> {
-        self.operations.get(id.0 as usize)
+        self.operations
+            .get(id.0 as usize)
+            .or_else(|| self.static_notations.get(id.0).map(|row| &row.operation))
     }
 
     /// Whether calls to the operation may be answered from a result cache.
@@ -264,6 +286,14 @@ impl Registry {
     }
 
     pub fn property(&self, function: FunctionId, key: PropertyKey) -> Option<&PropertyValue> {
+        if let Some(row) = self.static_notations.get(function.0)
+            && (key.0 as usize) < self.property_keys.len()
+        {
+            let name = self.property_keys.get(key.0);
+            if let Some((_, value)) = row.properties().iter().find(|(k, _)| *k == name) {
+                return Some(value);
+            }
+        }
         self.properties.get(function, key)
     }
 
@@ -282,19 +312,22 @@ impl Registry {
 
     /// Exact function names close to `name`, for "did you mean" messages.
     pub fn suggest_function(&self, name: &str) -> Vec<String> {
-        let mut names: Vec<&str> = self
-            .functions
-            .entries()
-            .map(|entry| entry.descriptor.name.as_str())
-            .collect();
-        // Sort so suggestions never depend on registration order.
-        names.sort_unstable();
-        names.dedup();
-        suggest::suggestions(name, names.into_iter())
+        suggest::suggestions(
+            name,
+            self.functions
+                .entries()
+                .map(|entry| entry.descriptor.name.as_str())
+                .chain(self.static_notations.names()),
+        )
     }
 
     /// Exact names that are close to `name`, for "did you mean" messages.
     pub fn suggest_operation(&self, name: &str) -> Vec<String> {
-        suggest::suggestions(name, self.operation_names.iter())
+        suggest::suggestions(
+            name,
+            self.operation_names
+                .iter()
+                .chain(self.static_notations.names()),
+        )
     }
 }

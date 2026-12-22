@@ -136,7 +136,11 @@ impl Walk<'_, '_> {
                     | Named::Cosh
                     | Named::ErrorFunction
                     | Named::ComplementaryErrorFunction
-                    | Named::ImaginaryErrorFunction => Ok(true),
+                    | Named::ImaginaryErrorFunction
+                    | Named::SineIntegral
+                    | Named::HyperbolicSineIntegral
+                    | Named::FresnelSine
+                    | Named::FresnelCosine => Ok(true),
                     Named::Tanh => {
                         let cosh = Named::Cosh.call(ctx, &[u])?;
                         self.nonzero(cosh)
@@ -152,7 +156,14 @@ impl Walk<'_, '_> {
                         let w = ctx.add(u, minus_one)?;
                         self.function_cut(w, u)
                     }
-                    Named::ArctanXY => Ok(false),
+                    Named::GeneralizedExponentialIntegral
+                    | Named::GammaLower
+                    | Named::GammaUpper
+                    | Named::ArctanXY
+                    | Named::ExponentialIntegral
+                    | Named::LogarithmicIntegral
+                    | Named::CosineIntegral
+                    | Named::HyperbolicCosineIntegral => Ok(false),
                 }
             }
             _ => Ok(false),

@@ -1,0 +1,87 @@
+//! The hooks of the generated special-notation catalogue. No hook is needed
+//! to resolve names; this metadata is read only for a used head or fingerprint.
+
+use verin_kernel::{ConstructRule, NotationMetadata, PropertyValue, RuleOutcome};
+
+use crate::{ENCLOSURE, POINT_ENCLOSURE, TOTAL, enclosure, error_functions, integrals};
+
+pub(super) fn metadata(name: &str) -> NotationMetadata {
+    macro_rules! entry {
+        ($enclosure:ident, $construct:expr $(, $key:expr => $value:expr)*) => {{
+            static PROPERTIES: &[(&str, PropertyValue)] = &[
+                (ENCLOSURE, PropertyValue::Native(enclosure::$enclosure)),
+                $(($key, $value),)*
+            ];
+            NotationMetadata { construct: $construct, facts: None, properties: PROPERTIES }
+        }};
+    }
+    macro_rules! unary {
+        ($enclosure:ident, $construct:expr) => {
+            entry!($enclosure, $construct, POINT_ENCLOSURE => PropertyValue::Native(enclosure::$enclosure))
+        };
+    }
+    macro_rules! entire {
+        ($enclosure:ident, $construct:expr) => {
+            entry!($enclosure, $construct,
+                POINT_ENCLOSURE => PropertyValue::Native(enclosure::$enclosure),
+                TOTAL => PropertyValue::Flag(true))
+        };
+    }
+    macro_rules! erf {
+        ($enclosure:ident, $complement:expr, $theorem:literal) => {{
+            let construct: ConstructRule = |c| {
+                let result = error_functions::zero_rule(c, $complement)?;
+                if matches!(result, RuleOutcome::Replace(_)) {
+                    c.cite($theorem);
+                }
+                Ok(result)
+            };
+            NotationMetadata {
+                facts: Some(error_functions::infer),
+                ..entire!($enclosure, Some(construct))
+            }
+        }};
+    }
+    match name {
+        "complementary_error_function" => erf!(
+            complementary_error_function,
+            true,
+            "Verin.Rules.complementaryErrorFunctionZero"
+        ),
+        "error_function" => erf!(error_function, false, "Verin.Rules.errorFunctionZero"),
+        "imaginary_error_function" => erf!(
+            imaginary_error_function,
+            false,
+            "Verin.Rules.imaginaryErrorFunctionZero"
+        ),
+        "cosine_integral" => unary!(cosine_integral, None),
+        "exponential_integral" => unary!(exponential_integral, None),
+        "fresnel_cosine" => entire!(
+            fresnel_cosine,
+            Some(|c| integrals::zero(c, "Verin.Rules.fresnelCosineZero"))
+        ),
+        "fresnel_sine" => entire!(
+            fresnel_sine,
+            Some(|c| integrals::zero(c, "Verin.Rules.fresnelSineZero"))
+        ),
+        "gamma_function" => unary!(gamma_function, None),
+        "log_gamma" => unary!(log_gamma, None),
+        "gamma_lower" => entry!(gamma_lower, None),
+        "gamma_upper" => entry!(gamma_upper, None),
+        "generalized_exponential_integral" => entry!(generalized_exponential_integral, None),
+        "hyperbolic_cosine_integral" => unary!(hyperbolic_cosine_integral, None),
+        "hyperbolic_sine_integral" => entire!(
+            hyperbolic_sine_integral,
+            Some(|c| integrals::zero(c, "Verin.Rules.hyperbolicSineIntegralZero"))
+        ),
+        "logarithmic_integral" => unary!(
+            logarithmic_integral,
+            Some(|c| integrals::zero(c, "Verin.Rules.logarithmicIntegralZero"))
+        ),
+        "sine_integral" => entire!(
+            sine_integral,
+            Some(|c| integrals::zero(c, "Verin.Rules.sineIntegralZero"))
+        ),
+        _ => unreachable!("special notation {name} has no metadata"),
+    }
+}

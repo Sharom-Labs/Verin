@@ -14,7 +14,7 @@ extern "C" {
  * error_function: The entire primitive of 2 exp(-z²)/√π with value zero at zero.
  *   z (expression): A real or complex scalar.
  * Result (expression): an expression.
- * No claim: Constructs an entire function of its argument.
+ * No claim: Builds the function call; construction itself asserts no value.
  * No certificate: Construction is not a verification claim.
  */
 typedef struct verin_error_function_options {
@@ -28,7 +28,7 @@ verin_status verin_error_function(verin_context* ctx, verin_expression z, const 
  * complementary_error_function: One minus the error function, with no branch cut.
  *   z (expression): A real or complex scalar.
  * Result (expression): an expression.
- * No claim: Constructs an entire function of its argument.
+ * No claim: Builds the function call; construction itself asserts no value.
  * No certificate: Construction is not a verification claim.
  */
 typedef struct verin_complementary_error_function_options {
@@ -42,7 +42,7 @@ verin_status verin_complementary_error_function(verin_context* ctx, verin_expres
  * imaginary_error_function: The entire primitive of 2 exp(z²)/√π with value zero at zero.
  *   z (expression): A real or complex scalar.
  * Result (expression): an expression.
- * No claim: Constructs an entire function of its argument.
+ * No claim: Builds the function call; construction itself asserts no value.
  * No certificate: Construction is not a verification claim.
  */
 typedef struct verin_imaginary_error_function_options {
@@ -51,6 +51,191 @@ typedef struct verin_imaginary_error_function_options {
 } verin_imaginary_error_function_options;
 void verin_imaginary_error_function_options_init(verin_imaginary_error_function_options* options);
 verin_status verin_imaginary_error_function(verin_context* ctx, verin_expression z, const verin_imaginary_error_function_options* options, verin_expression* result);
+
+/*
+ * exponential_integral: The exponential integral Ei, with a real principal value on the negative axis.
+ *   z (expression): A real or complex scalar.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_exponential_integral_options {
+    size_t size; /* sizeof(verin_exponential_integral_options), set by verin_exponential_integral_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_exponential_integral_options;
+void verin_exponential_integral_options_init(verin_exponential_integral_options* options);
+verin_status verin_exponential_integral(verin_context* ctx, verin_expression z, const verin_exponential_integral_options* options, verin_expression* result);
+
+/*
+ * generalized_exponential_integral: The generalized exponential integral of the required order on its principal branch.
+ *   z (expression): A real or complex scalar.
+ *   order (expression): The order n of the exponential integral Eₙ.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_generalized_exponential_integral_options {
+    size_t size; /* sizeof(verin_generalized_exponential_integral_options), set by verin_generalized_exponential_integral_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_generalized_exponential_integral_options;
+void verin_generalized_exponential_integral_options_init(verin_generalized_exponential_integral_options* options);
+verin_status verin_generalized_exponential_integral(verin_context* ctx, verin_expression z, verin_expression order, const verin_generalized_exponential_integral_options* options, verin_expression* result);
+
+/*
+ * logarithmic_integral: The logarithmic integral li, with a real principal value for positive real arguments other than one.
+ *   z (expression): A real or complex scalar.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_logarithmic_integral_options {
+    size_t size; /* sizeof(verin_logarithmic_integral_options), set by verin_logarithmic_integral_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_logarithmic_integral_options;
+void verin_logarithmic_integral_options_init(verin_logarithmic_integral_options* options);
+verin_status verin_logarithmic_integral(verin_context* ctx, verin_expression z, const verin_logarithmic_integral_options* options, verin_expression* result);
+
+/*
+ * sine_integral: The entire sine integral, normalized to zero at zero.
+ *   z (expression): A real or complex scalar.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_sine_integral_options {
+    size_t size; /* sizeof(verin_sine_integral_options), set by verin_sine_integral_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_sine_integral_options;
+void verin_sine_integral_options_init(verin_sine_integral_options* options);
+verin_status verin_sine_integral(verin_context* ctx, verin_expression z, const verin_sine_integral_options* options, verin_expression* result);
+
+/*
+ * cosine_integral: The cosine integral with the principal logarithm.
+ *   z (expression): A real or complex scalar.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_cosine_integral_options {
+    size_t size; /* sizeof(verin_cosine_integral_options), set by verin_cosine_integral_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_cosine_integral_options;
+void verin_cosine_integral_options_init(verin_cosine_integral_options* options);
+verin_status verin_cosine_integral(verin_context* ctx, verin_expression z, const verin_cosine_integral_options* options, verin_expression* result);
+
+/*
+ * hyperbolic_sine_integral: The entire hyperbolic sine integral, normalized to zero at zero.
+ *   z (expression): A real or complex scalar.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_hyperbolic_sine_integral_options {
+    size_t size; /* sizeof(verin_hyperbolic_sine_integral_options), set by verin_hyperbolic_sine_integral_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_hyperbolic_sine_integral_options;
+void verin_hyperbolic_sine_integral_options_init(verin_hyperbolic_sine_integral_options* options);
+verin_status verin_hyperbolic_sine_integral(verin_context* ctx, verin_expression z, const verin_hyperbolic_sine_integral_options* options, verin_expression* result);
+
+/*
+ * hyperbolic_cosine_integral: The hyperbolic cosine integral with the principal logarithm.
+ *   z (expression): A real or complex scalar.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_hyperbolic_cosine_integral_options {
+    size_t size; /* sizeof(verin_hyperbolic_cosine_integral_options), set by verin_hyperbolic_cosine_integral_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_hyperbolic_cosine_integral_options;
+void verin_hyperbolic_cosine_integral_options_init(verin_hyperbolic_cosine_integral_options* options);
+verin_status verin_hyperbolic_cosine_integral(verin_context* ctx, verin_expression z, const verin_hyperbolic_cosine_integral_options* options, verin_expression* result);
+
+/*
+ * fresnel_sine: The Fresnel integral of sine with phase πz²/2.
+ *   z (expression): A real or complex scalar.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_fresnel_sine_options {
+    size_t size; /* sizeof(verin_fresnel_sine_options), set by verin_fresnel_sine_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_fresnel_sine_options;
+void verin_fresnel_sine_options_init(verin_fresnel_sine_options* options);
+verin_status verin_fresnel_sine(verin_context* ctx, verin_expression z, const verin_fresnel_sine_options* options, verin_expression* result);
+
+/*
+ * fresnel_cosine: The Fresnel integral of cosine with phase πz²/2.
+ *   z (expression): A real or complex scalar.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_fresnel_cosine_options {
+    size_t size; /* sizeof(verin_fresnel_cosine_options), set by verin_fresnel_cosine_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_fresnel_cosine_options;
+void verin_fresnel_cosine_options_init(verin_fresnel_cosine_options* options);
+verin_status verin_fresnel_cosine(verin_context* ctx, verin_expression z, const verin_fresnel_cosine_options* options, verin_expression* result);
+
+/*
+ * gamma_function: The meromorphic complete gamma function, with poles at nonpositive integers.
+ *   z (expression): A real or complex scalar.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_gamma_function_options {
+    size_t size; /* sizeof(verin_gamma_function_options), set by verin_gamma_function_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_gamma_function_options;
+void verin_gamma_function_options_init(verin_gamma_function_options* options);
+verin_status verin_gamma_function(verin_context* ctx, verin_expression z, const verin_gamma_function_options* options, verin_expression* result);
+
+/*
+ * log_gamma: The analytic logarithm of gamma on the nonpositive-real slit, normalized at one.
+ *   z (expression): A real or complex scalar.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_log_gamma_options {
+    size_t size; /* sizeof(verin_log_gamma_options), set by verin_log_gamma_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_log_gamma_options;
+void verin_log_gamma_options_init(verin_log_gamma_options* options);
+verin_status verin_log_gamma(verin_context* ctx, verin_expression z, const verin_log_gamma_options* options, verin_expression* result);
+
+/*
+ * gamma_lower: The lower incomplete gamma function on its principal branch.
+ *   x (expression): A real or complex scalar argument.
+ *   s (expression): The shape s of the incomplete gamma function.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_gamma_lower_options {
+    size_t size; /* sizeof(verin_gamma_lower_options), set by verin_gamma_lower_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_gamma_lower_options;
+void verin_gamma_lower_options_init(verin_gamma_lower_options* options);
+verin_status verin_gamma_lower(verin_context* ctx, verin_expression x, verin_expression s, const verin_gamma_lower_options* options, verin_expression* result);
+
+/*
+ * gamma_upper: The upper incomplete gamma function on its principal branch.
+ *   x (expression): A real or complex scalar argument.
+ *   s (expression): The shape s of the incomplete gamma function.
+ * Result (expression): an expression.
+ * No claim: Builds the function call; construction itself asserts no value.
+ * No certificate: Construction is not a verification claim.
+ */
+typedef struct verin_gamma_upper_options {
+    size_t size; /* sizeof(verin_gamma_upper_options), set by verin_gamma_upper_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_gamma_upper_options;
+void verin_gamma_upper_options_init(verin_gamma_upper_options* options);
+verin_status verin_gamma_upper(verin_context* ctx, verin_expression x, verin_expression s, const verin_gamma_upper_options* options, verin_expression* result);
 
 #ifdef __cplusplus
 }

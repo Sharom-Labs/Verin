@@ -9,7 +9,14 @@ from verin import Expression, I, Symbol, exact, special
 
 
 def test_special_functions_use_only_the_approved_full_word_names():
-    names = {"error_function", "complementary_error_function", "imaginary_error_function"}
+    names = {
+        "error_function", "complementary_error_function", "imaginary_error_function",
+        "exponential_integral", "logarithmic_integral", "generalized_exponential_integral",
+        "sine_integral", "cosine_integral",
+        "hyperbolic_sine_integral", "hyperbolic_cosine_integral",
+        "fresnel_sine", "fresnel_cosine",
+        "gamma_lower", "gamma_upper",
+    }
     assert set(special.__all__) == names
     for name in names:
         assert callable(getattr(special, name))
@@ -60,3 +67,54 @@ def test_complementary_error_function_resolves_a_small_positive_tail(x, referenc
     tail = special.complementary_error_function(x).numeric(bits=30).enclosure
     assert exact(reference).element_of(tail).always()
     assert not exact("0").element_of(tail).always()
+
+
+# mpmath 1.3.0 at 75 decimal digits, independent of the ball implementation.
+@pytest.mark.parametrize("fun, argument, reference", [
+    (special.exponential_integral, "1", "1.895117816355936755466520934331634269017060581732707591646"),
+    (special.exponential_integral, "-1", "-0.219383934395520273677163775460121649031047293406908207578"),
+    (special.logarithmic_integral, "2", "1.045163780117492784844588889194613136522615578151201575833"),
+    (special.logarithmic_integral, "0.5", "-0.378671043061087976727207184636560980551234040978213996944"),
+])
+def test_exponential_and_logarithmic_integral_real_principal_values(fun, argument, reference):
+    enclosure = fun(exact(argument)).numeric(bits=40).enclosure
+    assert exact(reference).element_of(enclosure).always()
+
+
+@pytest.mark.parametrize("fun, argument", [
+    (special.exponential_integral, 0),
+    (special.logarithmic_integral, 1),
+])
+def test_exponential_and_logarithmic_integral_singularities_are_not_finite(fun, argument):
+    from verin import Undefined
+
+    with pytest.raises(Undefined):
+        fun(argument).numeric(bits=32)
+
+
+def test_exponential_integral_derivative_retains_the_complex_branch_guard():
+    from verin import NonpositiveReals, Reals
+
+    z = Symbol("z")
+    assert special.exponential_integral(z).derivative(z) == Expression.parse("exp(z)/z").assume(
+        ~z.element_of(NonpositiveReals)
+    )
+    x = Symbol("ei_real", domain=Reals)
+    derivative = special.exponential_integral(x).derivative(x)
+    on_negative_axis = derivative.substitute({x: -1})
+    assert on_negative_axis == Expression.parse("-exp(-1)")
+    assert derivative.allows(x.equal_to(0)) is False
+
+
+@pytest.mark.parametrize("fun, re, im", [
+    (special.exponential_integral, "1.764625985563854068426738161351238", "2.387769851510522419262792089103796"),
+    (special.logarithmic_integral, "0.613911669221195508573360572483673", "2.059584214192577631503059203576739"),
+])
+def test_exponential_and_logarithmic_integral_complex_principal_branch(fun, re, im):
+    rect = fun(1 + I).numeric(bits=36).enclosure
+    assert exact(re).element_of(rect.real).always()
+    assert exact(im).element_of(rect.imaginary).always()
+
+
+def test_logarithmic_integral_has_a_continuous_real_endpoint_at_zero():
+    assert special.logarithmic_integral(0) == Expression.parse("0")

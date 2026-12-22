@@ -4,10 +4,14 @@
 
 mod balls;
 mod chudnovsky;
+mod complete_gamma;
 mod complex;
+
 mod constants;
 mod dyadic_series;
 mod error_functions;
+mod euler_maclaurin;
+
 mod exponential;
 mod fast_atan;
 mod fast_constants;
@@ -20,8 +24,10 @@ mod fast_root;
 mod fast_series;
 mod fast_trigonometric;
 mod fixed;
+mod gamma;
 mod hooks;
 mod hyperbolic;
+mod integrals;
 mod intervals;
 mod inverse_hyperbolic;
 mod inverse_hyperbolic_tangent;
@@ -45,12 +51,19 @@ use std::sync::Mutex;
 use verin_arithmetic::{Ball, Dyadic, Integer};
 use verin_kernel::{Ctx, Error, ErrorKind, Value};
 
+pub(crate) use complete_gamma::{gamma_function, log_gamma};
 use complex::Complex;
+
 pub(crate) use error_functions::{
     complementary_error_function, error_function, imaginary_error_function,
 };
+pub(crate) use gamma::{gamma_lower, gamma_upper, generalized_exponential_integral};
 pub(crate) use hooks::{
     arccos, arcosh, arcsin, arctan, arctan_xy, arsinh, artanh, cosh, sinh, tanh,
+};
+pub(crate) use integrals::{
+    cosine_integral, exponential_integral, fresnel_cosine, fresnel_sine,
+    hyperbolic_cosine_integral, hyperbolic_sine_integral, logarithmic_integral, sine_integral,
 };
 
 /// The largest working precision accepted, in bits.
