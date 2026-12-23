@@ -1468,6 +1468,42 @@ Excess excludes witnessed reference domain extensions. Rational remains
 first. Besides the reciprocal notation gap, `9356d371` and `3e4f8c5f`
 each have five excess leaves against `Simplify`.
 
+### Separate an affine polynomial part from a proper fraction
+
+At `5613c565`, all 183 Verin calls completed, with no wrong-value or
+changed-domain witnesses. The only change was `9356d371`: 47 to 30
+leaves, against 42 for `Simplify` and 40 for `FullSimplify`.
+The independent audit proved value equality and matched all 47 defined
+and three undefined probes. The changed call took 0.919 ms (unpaired);
+the longest Verin call took 268.142 ms.
+
+Write the denominator as `D = x + yz`. The numerator is
+`D [ab − c(d+e)] + y(f−ce)` by distributivity. Taking the coefficient of
+`x` gives the polynomial part `ab − c(d+e)`; evaluating the numerator
+at `x = −yz` gives the remainder `y(f−ce)`. Neither operation expands
+polynomials in the other variables. The remainder stays over the
+original denominator, so the pole at `D = 0` remains excluded. An
+independent rational-function check verifies value and domain before
+accepting a smaller result.
+
+| Family | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify | Excess vs Simplify | Excess vs FullSimplify |
+|---|---:|---:|---:|---:|
+| All (183 distinct inputs) | 32 / 104 / 46 | 48 / 108 / 22 | 75 | 299 |
+| Assumptions | 13 / 14 / 5 | 16 / 14 / 2 | 33 | 43 |
+| Rational | 19 / 29 / 9 | 24 / 27 / 3 | 33 | 132 |
+| Exponential and logarithmic | 12 / 23 / 10 | 17 / 23 / 3 | 29 | 61 |
+| Trigonometric | 12 / 44 / 9 | 16 / 46 / 3 | 27 | 56 |
+| Radical | 11 / 27 / 28 | 24 / 26 / 13 | 25 | 230 |
+| Complex | 2 / 14 / 10 | 7 / 18 / 1 | 8 | 87 |
+| Hyperbolic | 2 / 6 / 3 | 4 / 6 / 1 | 7 | 23 |
+| Piecewise | 1 / 2 / 1 | 1 / 2 / 1 | 5 | 5 |
+| Algebraic | 0 / 3 / 4 | 0 / 4 / 3 | 0 | 0 |
+
+Excess excludes witnessed reference domain extensions. Rational and
+assumptions now tie for the largest excess against `Simplify`. They
+share the reciprocal notation gap and the remaining integer phase
+selector gap.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
