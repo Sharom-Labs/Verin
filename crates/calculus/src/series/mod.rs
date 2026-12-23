@@ -20,6 +20,7 @@
 mod airy;
 pub(crate) mod arithmetic;
 mod bessel;
+mod bessel_composed_origin;
 mod bessel_log;
 mod bessel_regular;
 mod beta;

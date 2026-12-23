@@ -28,7 +28,7 @@ impl Expander<'_, '_> {
                 Named::BesselY | Named::BesselK => {
                     self.bessel_second_series(e, head, x, order, bound)
                 }
-                _ => Err(self.no_rule(e)),
+                _ => self.bessel_composed_origin(e, head, x, order, bound),
             };
         }
         if leading.logs != 0 || leading.coefficient_logs != 0 {
