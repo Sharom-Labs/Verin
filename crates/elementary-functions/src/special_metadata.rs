@@ -200,7 +200,8 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
         ),
         "elliptic_integral_third_kind" => entry!(
             elliptic_integral_third_kind,
-            Some(crate::elliptic_notation::construct_third)
+            Some(crate::elliptic_notation::construct_third),
+            crate::FIRST_PARTIAL_ENCLOSURE => PropertyValue::Native(enclosure::elliptic_third_partial)
         ),
         "jacobi_sn" => entry!(jacobi_sn, Some(crate::elliptic_notation::construct_jacobi)),
         "jacobi_cn" => entry!(jacobi_cn, Some(crate::elliptic_notation::construct_jacobi)),

@@ -82,6 +82,7 @@ pub(crate) use complete_gamma::{gamma_function, log_gamma, polygamma};
 use complex::Complex;
 pub(crate) use elliptic::{
     elliptic_integral_first_kind, elliptic_integral_second_kind, elliptic_integral_third_kind,
+    elliptic_third_partial,
 };
 pub(crate) use hypergeometric::{appell_f1, hypergeometric};
 pub(crate) use jacobi::{jacobi_amplitude, jacobi_cn, jacobi_dn, jacobi_sn};
