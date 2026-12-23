@@ -220,45 +220,7 @@ pub(crate) fn prepare(
             .equations
             .push(ctx.construct_builtin(F::Element, &[*x, *set])?);
     }
-    for &c in &input.constraints {
-        if let NodeView::Call {
-            function,
-            arguments,
-        } = ctx.view(c)?
-            && [F::Less, F::LessOrEqual, F::Greater, F::GreaterOrEqual]
-                .iter()
-                .any(|f| function == f.id())
-        {
-            let [left, right] = arguments else {
-                return Err(invalid("expression", "expected two sides of an inequality"));
-            };
-            // An order comparison needs real operands, not necessarily
-            // real unknowns. In particular, |z| is real for complex z.
-            if ctx.facts(*left)?.domain.standard.contains(D::REALS)
-                && ctx.facts(*right)?.domain.standard.contains(D::REALS)
-            {
-                continue;
-            }
-            for &x in vars {
-                if build::mentions(ctx, c, &[x])?
-                    && !ctx.facts(x)?.domain.standard.contains(D::REALS)
-                    && !domains.iter().any(|(u, d)| {
-                        *u == x
-                            && ctx
-                                .domain_facts(*d)
-                                .ok()
-                                .flatten()
-                                .is_some_and(|f| f.domain.standard.contains(D::REALS))
-                    })
-                {
-                    return Err(invalid(
-                        "domain",
-                        "order comparisons need real operands; constrain the unknown to Reals or compare a real-valued expression",
-                    ));
-                }
-            }
-        }
-    }
+    input.constraints = qualify_order(ctx, &input.constraints, vars, &domains)?;
     if function {
         for (point, v) in mapping(given, "given")? {
             if !build::mentions(ctx, point, vars)? {
@@ -399,6 +361,76 @@ pub(crate) fn prepare(
     }
 
     Ok(unsupported)
+}
+
+/// Order is real-valued, but a compound operand can be real at only some
+/// complex candidates. Check those operands without narrowing an unknown.
+fn qualify_order(
+    ctx: &Ctx<'_>,
+    constraints: &[Expr],
+    vars: &[Expr],
+    domains: &[(Expr, Expr)],
+) -> Result<Vec<Expr>, Error> {
+    let mut qualified = Vec::with_capacity(constraints.len());
+    for &test in constraints {
+        if let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(test)?
+            && [F::Less, F::LessOrEqual, F::Greater, F::GreaterOrEqual]
+                .iter()
+                .any(|f| function == f.id())
+        {
+            let &[left, right] = arguments else {
+                return Err(invalid("expression", "expected two sides of an inequality"));
+            };
+            let mut unknown_operands = Vec::new();
+            for operand in [left, right] {
+                if !ctx.facts(operand)?.domain.standard.contains(D::REALS) {
+                    unknown_operands.push(operand);
+                }
+            }
+            if !unknown_operands.is_empty() {
+                let mut qualify = false;
+                for &x in vars {
+                    if !build::mentions(ctx, test, &[x])?
+                        || ctx.facts(x)?.domain.standard.contains(D::REALS)
+                    {
+                        continue;
+                    }
+                    let mut requested_real = false;
+                    for &(v, set) in domains {
+                        if v == x
+                            && ctx
+                                .domain_facts(set)?
+                                .is_some_and(|f| f.domain.standard.contains(D::REALS))
+                        {
+                            requested_real = true;
+                            break;
+                        }
+                    }
+                    if requested_real {
+                        continue;
+                    }
+                    if arguments.contains(&x) {
+                        return Err(invalid(
+                            "domain",
+                            "order comparisons need real operands; constrain the unknown to Reals or compare a real-valued expression",
+                        ));
+                    }
+                    qualify = true;
+                }
+                if qualify {
+                    let reals = build::call(ctx, "Reals", &[])?;
+                    for operand in unknown_operands {
+                        qualified.push(member(ctx, operand, reals)?);
+                    }
+                }
+            }
+        }
+        qualified.push(test);
+    }
+    Ok(qualified)
 }
 
 pub(crate) fn filter(

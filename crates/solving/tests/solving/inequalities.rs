@@ -232,3 +232,22 @@ fn a_real_magnitude_bound_filters_complex_roots_without_changing_their_domain() 
         Ok(())
     });
 }
+
+#[test]
+fn order_on_a_compound_operand_tests_its_reality_at_complex_candidates() {
+    with_ctx(|ctx| {
+        let retained = solve_with(ctx, "z^2 + 1 = 0 ∧ z^2 < 0", "z", "auto")?;
+        let rejected = solve_with(ctx, "z^2 + 1 = 0 ∧ z^2 > 0", "z", "auto")?;
+        assert!(ctx.is_complete(retained, Default::default())?);
+        assert!(ctx.is_complete(rejected, Default::default())?);
+        let roots = ctx.solution_values(retained, Default::default())?;
+        assert_eq!(roots.len(), 2);
+        assert!(roots.contains(&vec![parse(ctx, "I")]));
+        assert!(roots.contains(&vec![parse(ctx, "-I")]));
+        assert!(
+            ctx.solution_values(rejected, Default::default())?
+                .is_empty()
+        );
+        Ok(())
+    });
+}
