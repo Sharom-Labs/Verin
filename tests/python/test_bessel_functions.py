@@ -34,9 +34,10 @@ def test_cylindrical_negative_integer_is_not_a_parameter_pole():
     assert exact("0.44005058574493351595968220371891491312737230199276525113675817").element_of(value).always()
 
 
-def test_noninteger_cylindrical_does_not_certify_a_value_on_the_cut():
+@pytest.mark.parametrize("twice_order", [1, 3])
+def test_noninteger_cylindrical_does_not_certify_a_value_on_the_cut(twice_order):
     with pytest.raises(PrecisionNotReached):
-        special.bessel_first_kind(-1, order=Rational(1, 2)).numeric(bits=16)
+        special.bessel_first_kind(-1, order=Rational(twice_order, 2)).numeric(bits=16)
 
 
 def test_second_kind_origin_is_not_finite():
@@ -137,6 +138,11 @@ def test_k_zero_has_the_normalized_logarithmic_germ():
     (special.bessel_second_kind, Rational(-1, 2), "sqrt(2/pi)*sin(1)"),
     (special.modified_bessel_first_kind, Rational(-1, 2), "sqrt(2/pi)*cosh(1)"),
     (special.modified_bessel_second_kind, Rational(1, 2), "sqrt(pi/2)*exp(-1)"),
+    (special.bessel_first_kind, Rational(3, 2), "sqrt(2/pi)*(sin(1)-cos(1))"),
+    (special.bessel_first_kind, Rational(-3, 2), "sqrt(2/pi)*(-cos(1)-sin(1))"),
+    (special.bessel_second_kind, Rational(-3, 2), "sqrt(2/pi)*(cos(1)-sin(1))"),
+    (special.modified_bessel_first_kind, Rational(-3, 2), "sqrt(2/pi)*(sinh(1)-cosh(1))"),
+    (special.modified_bessel_second_kind, Rational(-5, 2), "7*sqrt(pi/2)*exp(-1)"),
 ])
 def test_cylindrical_half_order_has_an_exact_elementary_value(fn, order, elementary):
     from verin import Expression
@@ -162,18 +168,22 @@ def test_bessel_families_have_their_fixed_order_positive_ray_limits(fn, grows):
     assert fn(x, order=Rational(1, 4)).limit(x, to=infinity) == (infinity if grows else exact("0"))
 
 
-@pytest.mark.parametrize("fun,vary_x,reference", [
-    (special.bessel_first_kind, False,
+@pytest.mark.parametrize("fun,order,vary_x,reference", [
+    (special.bessel_first_kind, Rational(1, 4), False,
      "-1.193252928061363578900453314094549560000506194171140586675678117"),
-    (special.modified_bessel_first_kind, True,
+    (special.modified_bessel_first_kind, 0, True,
      "-2.145246936933735234563367868820119077887162711976006415032302176"),
+    (special.bessel_first_kind, -1, False,
+     "8.185342278658728083379993464158460293907994569681120744604214144"),
+    (special.modified_bessel_first_kind, Rational(-3, 2), False,
+     "13.47640274459046802678724555918473897994043070259510279850979399"),
 ])
-def test_first_kind_order_derivative_encloses_reference(fun, vary_x, reference):
+def test_first_kind_order_derivative_encloses_reference(fun, order, vary_x, reference):
     t = Symbol("bessel_order_partial_t", domain=Reals)
     quarter = Rational(1, 4)
     eighth = Rational(1, 8)
     derivative = (fun(t, order=t - eighth) if vary_x else fun(quarter, order=t)).derivative(t)
-    enclosure = derivative.substitute({t: eighth if vary_x else quarter}).numeric(bits=12).enclosure
+    enclosure = derivative.substitute({t: eighth if vary_x else order}).numeric(bits=12).enclosure
     assert exact(reference).element_of(enclosure).always()
 
 

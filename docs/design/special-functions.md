@@ -619,6 +619,8 @@ $Y_{-1/2}$ and $Y_{1/2}$, and hyperbolic cosine and sine for
 $I_{-1/2}$ and $I_{1/2}$. Both $K_{\pm1/2}$ reduce to
 $\sqrt{\pi/(2x)}e^{-x}$. This reduction leaves an argument not certified
 positive as a named Bessel value, subject to its principal domain.
+On that axis the adjacent-order recurrence continues the bases through
+orders $\pm 33/2$; larger orders remain in the Bessel form.
 
 `airy_ai(x)` and `airy_bi(x)` are entire solutions of $f''=xf$.
 Their values and slopes at zero are $(3^{-2/3}/\Gamma(2/3),-3^{-1/3}/\Gamma(1/3))$
@@ -661,12 +663,15 @@ bounded Laplace moments on the growing positive real ray for Bi, and
 a bounded Hankel connection on the negative real ray for both functions.
 Hankel and spherical enclosures compose the cylindrical enclosures.
 For the first-kind $J$ and $I$, the order partial differentiates the
-principal first-kind series on the argument slit plane, where
-$\Re\nu>-1$. The initial term acquires the factor
+principal first-kind series on the argument slit plane. In the right
+half-plane of $\nu+1$, the initial term acquires the factor
 $\log(x/2)-\psi(\nu+1)$; each subsequent ratio differentiates its
-factor $1/(\nu+j)$. When successive undifferentiated terms contract by
-at most one half, the differentiated tail is bounded by a geometric sum
-and its first moment. The chain rule retains both partials if both
+factor $1/(\nu+j)$. For other orders a bounded prefix starts with a
+right-half-plane reciprocal gamma and uses its recurrence backwards.
+Multiplying by the intervening parameters, instead of dividing by them,
+retains the derivative at their removable zeros. When successive
+undifferentiated terms contract by at most one half, the differentiated
+tail is bounded by a geometric sum and its first moment. The chain rule retains both partials if both
 argument and order vary; an integer order does not remove the cut for a
 varying order.
 Unsupported regions, ambiguous cuts or removable parameter singularities

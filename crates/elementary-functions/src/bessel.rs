@@ -102,7 +102,7 @@ pub(super) enum HalfFamily {
     K,
 }
 
-/// Exact elementary bases on the certified positive real axis. For an
+/// Exact bounded half-order reductions on the certified positive real axis. For an
 /// undecided argument keep the principal head, rather than transferring
 /// its slit or origin exclusions to a totalized elementary expression.
 pub(super) fn cylindrical_half(
@@ -116,7 +116,11 @@ pub(super) fn cylindrical_half(
     let NodeView::Rational(order) = ctx.view(order)? else {
         return Ok(RuleOutcome::Keep);
     };
-    let Some(sign @ (-1 | 1)) = order.numerator().to_i64() else {
+    let Some(mut twice_order) = order
+        .numerator()
+        .to_i64()
+        .filter(|n| n.unsigned_abs() <= 33)
+    else {
         return Ok(RuleOutcome::Keep);
     };
     if order.denominator().to_i64() != Some(2) || !ctx.facts(x)?.bits.contains(FactBits::POSITIVE) {
@@ -133,14 +137,47 @@ pub(super) fn cylindrical_half(
     let minus = int(-1)?;
     let two = int(2)?;
     let pi = ctx.construct(ctx.registry().function("pi").expect("registered pi"), &[])?;
-    let value = match (family, sign) {
-        (HalfFamily::J, -1) => ctx.construct_builtin(B::Cos, &[x])?,
-        (HalfFamily::J, _) | (HalfFamily::Y, -1) => ctx.construct_builtin(B::Sin, &[x])?,
-        (HalfFamily::Y, _) => ctx.multiply(minus, ctx.construct_builtin(B::Cos, &[x])?)?,
-        (HalfFamily::I, -1) => unary("cosh")?,
-        (HalfFamily::I, _) => unary("sinh")?,
-        (HalfFamily::K, _) => ctx.construct_builtin(B::Exp, &[ctx.multiply(minus, x)?])?,
+    if matches!(family, HalfFamily::K) {
+        twice_order = twice_order.abs();
+    }
+    let base = |sign| -> Result<_, Error> {
+        Ok(match (family, sign) {
+            (HalfFamily::J, -1) => ctx.construct_builtin(B::Cos, &[x])?,
+            (HalfFamily::J, _) | (HalfFamily::Y, -1) => ctx.construct_builtin(B::Sin, &[x])?,
+            (HalfFamily::Y, _) => ctx.multiply(minus, ctx.construct_builtin(B::Cos, &[x])?)?,
+            (HalfFamily::I, -1) => unary("cosh")?,
+            (HalfFamily::I, _) => unary("sinh")?,
+            (HalfFamily::K, _) => ctx.construct_builtin(B::Exp, &[ctx.multiply(minus, x)?])?,
+        })
     };
+    // Walk away from zero; the signed order matters for J and Y. The
+    // I recurrence changes direction and sign together, and K is even
+    // in order, so their updates do not depend on the direction.
+    let direction = twice_order.signum();
+    let mut value = base(direction)?;
+    if twice_order.unsigned_abs() > 1 {
+        let mut adjacent = base(-direction)?;
+        let inverse = ctx.power(x, minus)?;
+        for k in 0..(twice_order.abs() - 1) / 2 {
+            ctx.check()?;
+            let weight = ctx.multiply(int(2 * k + 1)?, inverse)?;
+            let multiple = ctx.multiply(weight, value)?;
+            let next = match family {
+                HalfFamily::J | HalfFamily::Y => {
+                    let signed = if direction < 0 {
+                        ctx.multiply(minus, multiple)?
+                    } else {
+                        multiple
+                    };
+                    ctx.add(signed, ctx.multiply(minus, adjacent)?)?
+                }
+                HalfFamily::I => ctx.add(adjacent, ctx.multiply(minus, multiple)?)?,
+                HalfFamily::K => ctx.add(adjacent, multiple)?,
+            };
+            adjacent = value;
+            value = next;
+        }
+    }
     let (numerator, denominator) = if matches!(family, HalfFamily::K) {
         (pi, two)
     } else {
