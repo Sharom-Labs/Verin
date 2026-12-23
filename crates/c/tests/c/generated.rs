@@ -848,6 +848,37 @@ fn the_c_spectrum_preserves_repeated_eigenvalues_and_detects_defectiveness() {
 }
 
 #[test]
+fn eigenvalue_prefix_preserves_multiplicity_for_a_symbolic_triangular_matrix() {
+    let session = Session::new();
+    let matrix = session.parse("matrix((3,x,0),(0,2,x),(0,0,2))");
+    let mut sequence = 0;
+    let mut prefix = std::ptr::null_mut();
+    // SAFETY: output slots and handles are valid for this live context.
+    unsafe {
+        assert_eq!(
+            verin_eigenvalues(session.ctx, matrix, std::ptr::null(), &mut sequence),
+            OK
+        );
+        assert_eq!(
+            verin_sequence_prefix(session.ctx, sequence, 5, std::ptr::null(), &mut prefix),
+            OK,
+            "{}",
+            session.message()
+        );
+        assert_eq!(verin_value_list_length(prefix), 3);
+        for (index, expected) in [2, 2, 3].into_iter().enumerate() {
+            let mut value = 0;
+            assert_eq!(
+                verin_value_expression(verin_value_list_item(prefix, index), &mut value),
+                OK
+            );
+            assert_eq!(value, session.integer(expected));
+        }
+        verin_value_free(prefix);
+    }
+}
+
+#[test]
 fn left_polar_uses_the_gram_matrix_on_the_row_side() {
     let session = Session::new();
     let matrix = session.parse("matrix((0,2,0),(3,0,0))");
@@ -1009,12 +1040,25 @@ fn spectral_factor_solves_use_the_original_system_coordinates() {
 
 #[test]
 fn diagonalizability_distinguishes_defective_and_undecided_symbolic_matrices() {
-    let session = Session::new();
-    for (matrix, expected) in [
+    check_diagonalizability([
         ("matrix((x,0),(0,x))", 1),
         ("matrix((x,1),(0,x))", 0),
         ("matrix((x,x),(0,x))", 2),
-    ] {
+    ]);
+}
+
+#[test]
+fn quadratic_diagonalizability_distinguishes_symbolic_root_collisions() {
+    check_diagonalizability([
+        ("matrix((x,1),(2,x))", 1),
+        ("matrix((x+1,1),(-1,x-1))", 0),
+        ("matrix((x,1),(x,x))", 2),
+    ]);
+}
+
+fn check_diagonalizability<const N: usize>(examples: [(&str, i32); N]) {
+    let session = Session::new();
+    for (matrix, expected) in examples {
         let a = session.parse(matrix);
         let mut result = 0;
         // SAFETY: the handle and output slot belong to this live context.

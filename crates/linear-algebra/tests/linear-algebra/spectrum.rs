@@ -284,6 +284,21 @@ fn a_symbolic_triangular_matrix_needs_a_basis_not_just_a_split_polynomial() {
 }
 
 #[test]
+fn symbolic_quadratic_diagonalizability_distinguishes_root_collisions() {
+    with_ctx(|ctx| {
+        for (rows, expected) in [
+            ([&["x", "1"][..], &["2", "x"][..]], Truth::True),
+            ([&["x + 1", "1"][..], &["-1", "x - 1"][..]], Truth::False),
+            ([&["x", "1"][..], &["x", "x"][..]], Truth::Unknown),
+        ] {
+            let a = matrix(ctx, &rows);
+            assert_eq!(ctx.is_diagonalizable(a, Default::default())?, expected);
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn exact_spectrum_consumers_agree_across_precision_settings() {
     use std::sync::Arc;
 

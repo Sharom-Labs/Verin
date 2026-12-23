@@ -10,7 +10,7 @@ use super::{eigenspace, sequence, singular, source};
 use crate::matrix::{Dense, read_dense, with_guards};
 use crate::operations::{parameter_cases, reduction::Reduced};
 use crate::symbolic::{
-    integer, is_zero,
+    expand, integer, is_zero,
     reduction_cases::{conjunction, reduce_cases, under},
     subtract,
 };
@@ -55,6 +55,18 @@ pub(super) fn diagonalizable(ctx: &Ctx<'_>, a: &Dense) -> Result<Truth, Error> {
         return Ok(Truth::True);
     }
     if !upper && !lower {
+        if a.rows == 2 {
+            // A complex 2×2 matrix with distinct roots has a basis. With
+            // a double root it has a basis only if it is scalar.
+            let delta = expand(ctx, discriminant(ctx, a)?)?;
+            let facts = ctx.facts(delta)?.bits;
+            if facts.contains(FactBits::NONZERO) {
+                return Ok(Truth::True);
+            }
+            if facts.contains(FactBits::ZERO) && off_diagonal_nonzero {
+                return Ok(Truth::False);
+            }
+        }
         return Ok(Truth::Unknown);
     }
     // A triangular matrix with distinct diagonal entries has n distinct
@@ -82,7 +94,25 @@ pub(super) fn diagonalizable(ctx: &Ctx<'_>, a: &Dense) -> Result<Truth, Error> {
     })
 }
 
+fn discriminant(ctx: &Ctx<'_>, a: &Dense) -> Result<Expr, Error> {
+    let difference = subtract(ctx, a.entry(0, 0), a.entry(1, 1))?;
+    let product = ctx.multiply(a.entry(0, 1), a.entry(1, 0))?;
+    ctx.add(
+        ctx.multiply(difference, difference)?,
+        ctx.multiply(integer(ctx, 4)?, product)?,
+    )
+}
+
 pub(super) fn roots(ctx: &Ctx<'_>, dense: &Dense) -> Result<Vec<Expr>, Error> {
+    for &entry in &dense.entries {
+        ctx.check()?;
+        if !ctx.facts(entry)?.is_finite_scalar() {
+            return Err(Error::new(
+                ErrorKind::PrecisionNotReached,
+                "the matrix entries must be finite scalars to compute an exact spectrum",
+            ));
+        }
+    }
     let n = dense.rows;
     let mut upper = true;
     let mut lower = true;
@@ -97,17 +127,8 @@ pub(super) fn roots(ctx: &Ctx<'_>, dense: &Dense) -> Result<Vec<Expr>, Error> {
         return Ok((0..n).map(|i| dense.entry(i, i)).collect());
     }
     if n == 2 {
-        let a = dense.entry(0, 0);
-        let b = dense.entry(0, 1);
-        let c = dense.entry(1, 0);
-        let d = dense.entry(1, 1);
-        let difference = subtract(ctx, a, d)?;
-        let trace = ctx.add(a, d)?;
-        let discr = ctx.add(
-            ctx.multiply(difference, difference)?,
-            ctx.multiply(integer(ctx, 4)?, ctx.multiply(b, c)?)?,
-        )?;
-        let root = singular::root(ctx, discr)?;
+        let trace = ctx.add(dense.entry(0, 0), dense.entry(1, 1))?;
+        let root = singular::root(ctx, discriminant(ctx, dense)?)?;
         let half = ctx.rational(verin_kernel::Rational::new(
             verin_kernel::Integer::ONE,
             verin_kernel::Integer::from_i64(2),
@@ -183,7 +204,10 @@ fn matrices_at(
 pub(crate) fn cases(ctx: &Ctx<'_>, args: &[Value], take: usize) -> Result<Expr, Error> {
     let (matrix, guards) = source(ctx, "eigenvectors", args)?;
     let dense = read_dense(ctx, "eigenvectors", matrix)?;
-    let roots = roots(ctx, &dense)?;
+    let roots = match super::remembered_symbolic_roots(ctx, matrix)? {
+        Some(roots) => roots,
+        None => roots(ctx, &dense)?,
+    };
     let mut out = Vec::new();
     let mut pending = vec![(
         0,

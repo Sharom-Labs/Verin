@@ -33,11 +33,21 @@ orders and the optional result cache. Changing working precision or rounding
 does not discard this exact spectrum: eigenspaces, eigen decompositions, and
 Jordan decompositions can still reuse the observed factors and embeddings.
 
+Triangular symbolic matrices and symbolic 2×2 matrices also share an
+exact root list with `eigenvectors()` and the eigen and Jordan decompositions.
+For example, a symbolic upper entry of a triangular matrix does not change
+its eigenvalues. If an ordering or filter depends on parameters and cannot be
+proved, observing the ordered sequence raises rather than choosing a branch.
+Without a filter, the length of the sequence does not depend on ordering.
+
 `A.eigenvectors()` gives one `Eigenspace` per distinct eigenvalue. It states
 both the root's `algebraic_multiplicity` and the `dimension` of its null space.
 The basis vectors are exact column matrices. `A.is_diagonalizable()` reports
-whether an eigenbasis exists over the complex numbers; it can be unknown
-outside the exact-rational slice. `A.decomposition("eigen")` unpacks as `V, D`, with
+whether an eigenbasis exists over the complex numbers. Outside the
+exact-rational slice it can prove, for example, that a symbolic 2×2 matrix
+with nonzero discriminant has an eigenbasis, or that one with zero
+discriminant and a provably nonzero off-diagonal entry does not. It returns
+unknown when the available facts do not settle the question. `A.decomposition("eigen")` unpacks as `V, D`, with
 A·V = V·D. A proved shortage of independent eigenvectors raises
 `NotDiagonalizableError`. For defective matrices use `P, J = A.decomposition("jordan")`;
 then A·P = P·J and the Jordan blocks have ones on the superdiagonal.
