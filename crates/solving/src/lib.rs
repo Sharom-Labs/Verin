@@ -41,6 +41,7 @@ mod rational;
 mod reading;
 mod request;
 mod resultant;
+mod same_trig;
 mod separable;
 mod univariate;
 mod value;
