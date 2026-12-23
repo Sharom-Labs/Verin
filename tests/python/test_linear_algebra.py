@@ -1129,3 +1129,12 @@ def test_symbolic_diagonalizability_uses_proved_structure():
     assert Matrix([[x, 1], [0, x + 1]]).is_diagonalizable() is True
     assert Matrix([[x, 1], [0, x]]).is_diagonalizable() is False
     assert Matrix([[x, x], [0, x]]).is_diagonalizable() is Unknown
+
+
+@pytest.mark.parametrize("offset, expected", [(0, False), (2, True)])
+def test_symbolic_diagonalizability_of_independent_blocks(offset, expected):
+    x = Symbol("block_diagonalizability_x")
+    # The interleaved coordinates form two independent blocks. A shared
+    # eigenvalue across blocks does not make either block defective.
+    a = Matrix([[x, 0, 1, 0], [0, x + 1, 0, 1], [0, 0, x + offset, 0], [0, 0, 0, x]])
+    assert a.is_diagonalizable() is expected
