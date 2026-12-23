@@ -94,3 +94,8 @@ A declared integer, rational, real or complex entry domain is also kept
 in the scoped minimal polynomial when all entries are exact rationals.
 Extending the coefficient field in characteristic zero does not change
 which matrix powers are linearly independent.
+
+For symbolic matrices of order three through eight, the same degree-change
+logic applies when exact entry arithmetic proves A² = A or A² = c·I. The
+exhibited quadratic is minimal unless the matrix is scalar. Undecided
+relations outside this fragment do not produce a generic polynomial.

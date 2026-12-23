@@ -98,25 +98,26 @@ pub(super) fn diagonalizable(ctx: &Ctx<'_>, a: &Dense) -> Result<Truth, Error> {
     })
 }
 
-/// An idempotent, or a matrix squaring to a nonzero scalar times I, is
-/// annihilated by a polynomial with distinct roots. A nonzero matrix
-/// squaring to zero instead has a nontrivial Jordan block.
-pub(super) fn square_relation_diagonalizable(ctx: &Ctx<'_>, a: &Dense) -> Result<Truth, Error> {
+pub(super) enum SquareRelation {
+    Idempotent,
+    ScalarSquare(Expr),
+}
+
+/// A uniform annihilating relation in the finite entry domain.
+pub(super) fn square_relation(ctx: &Ctx<'_>, a: &Dense) -> Result<Option<SquareRelation>, Error> {
     // This fallback is cubic; keep it to bounded dense symbolic problems.
-    if !(3..=8).contains(&a.rows) {
-        return Ok(Truth::Unknown);
+    if !a.is_square() || !(3..=8).contains(&a.rows) {
+        return Ok(None);
     }
-    let mut nonzero = false;
     for &entry in &a.entries {
         ctx.check()?;
         let facts = ctx.facts(entry)?;
         if !facts.is_finite_scalar() {
-            return Ok(Truth::Unknown);
+            return Ok(None);
         }
-        nonzero |= facts.bits.contains(FactBits::NONZERO);
     }
     let Some(square) = crate::domain::power::power(ctx, a, 2)? else {
-        return Ok(Truth::Unknown);
+        return Ok(None);
     };
     let zero = integer(ctx, 0)?;
     let scalar = square[0];
@@ -131,20 +132,38 @@ pub(super) fn square_relation_diagonalizable(ctx: &Ctx<'_>, a: &Dense) -> Result
         let diagonal = index / a.rows == index % a.rows;
         scalar_square = scalar_square && equal(computed, if diagonal { scalar } else { zero })?;
         if !idempotent && !scalar_square {
-            return Ok(Truth::Unknown);
+            return Ok(None);
         }
     }
-    if idempotent {
+    Ok(Some(if idempotent {
+        SquareRelation::Idempotent
+    } else {
+        SquareRelation::ScalarSquare(scalar)
+    }))
+}
+
+/// An idempotent, or a matrix squaring to a nonzero scalar times I, is
+/// annihilated by a polynomial with distinct roots. A nonzero matrix
+/// squaring to zero instead has a nontrivial Jordan block.
+pub(super) fn square_relation_diagonalizable(ctx: &Ctx<'_>, a: &Dense) -> Result<Truth, Error> {
+    let scalar = match square_relation(ctx, a)? {
+        Some(SquareRelation::Idempotent) => return Ok(Truth::True),
+        Some(SquareRelation::ScalarSquare(value)) => value,
+        None => return Ok(Truth::Unknown),
+    };
+    let facts = normalized_zero_facts(ctx, scalar)?;
+    if facts.contains(FactBits::NONZERO) {
         return Ok(Truth::True);
     }
-    let facts = normalized_zero_facts(ctx, scalar)?;
-    Ok(if facts.contains(FactBits::NONZERO) {
-        Truth::True
-    } else if facts.contains(FactBits::ZERO) && nonzero {
-        Truth::False
-    } else {
-        Truth::Unknown
-    })
+    if facts.contains(FactBits::ZERO) {
+        for &entry in &a.entries {
+            ctx.check()?;
+            if ctx.facts(entry)?.bits.contains(FactBits::NONZERO) {
+                return Ok(Truth::False);
+            }
+        }
+    }
+    Ok(Truth::Unknown)
 }
 
 fn normalized_zero_facts(ctx: &Ctx<'_>, value: Expr) -> Result<FactBits, Error> {
