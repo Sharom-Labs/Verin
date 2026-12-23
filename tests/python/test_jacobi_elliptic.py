@@ -45,11 +45,43 @@ def test_amplitude_chain_rule_at_origin():
     assert Rational(2, 1).element_of(value).always()
 
 
-def test_jacobi_does_not_drop_a_varying_parameter():
-    x = Symbol("jacobi_x", domain=Reals)
-    with pytest.raises(InvalidArgument):
-        special.jacobi_dn(x, parameter=x).derivative(x)
+@pytest.mark.parametrize("fn,reference", [
+    (special.jacobi_sn, "0.95917711766090922333477044195843103217365628489841556572769659356"),
+    (special.jacobi_cn, "-0.24426180810935341245016349839485738296641501107193830519680738442"),
+    (special.jacobi_dn, "-0.090317491230807283635399794572372203563128043107457784482351623694"),
+])
+def test_jacobi_chain_rule_retains_a_varying_parameter(fn, reference):
+    x = Symbol("jacobi_both_arguments_x", domain=Reals)
+    d = fn(x, parameter=x).derivative(x)
+    enclosure = d.substitute({x: Rational(1, 4)}).numeric(bits=16).enclosure
+    assert exact(reference).element_of(enclosure).always()
 
+
+def test_jacobi_amplitude_parameter_derivative_uses_the_unwrapped_phase():
+    m = Symbol("jacobi_amp_parameter", domain=Reals)
+    d = special.jacobi_amplitude(5, parameter=m).derivative(m)
+    enclosure = d.substitute({m: Rational(1, 4)}).numeric(bits=16).enclosure
+    reference = exact("-1.3750054959553697214764190911430678142229057891229407221693863784")
+    assert reference.element_of(enclosure).always()
+
+
+def test_jacobi_amplitude_parameter_derivative_at_the_unit_endpoint():
+    m = Symbol("jacobi_amp_unit_parameter", domain=Reals)
+    d = special.jacobi_amplitude(log(2), parameter=m).derivative(m)
+    enclosure = d.substitute({m: 1}).numeric(bits=16).enclosure
+    reference = exact("-0.048870563888010938116553575708364686384899973127948949175863998101")
+    assert reference.element_of(enclosure).always()
+
+
+def test_jacobi_dn_parameter_derivative_at_zero_matches_the_radicand_identity():
+    from verin import Expression
+
+    m = Symbol("jacobi_dn_zero_parameter", domain=Reals)
+    at = Expression.parse("pi/2")
+    d = special.jacobi_dn(at, parameter=m).derivative(m)
+    enclosure = d.substitute({m: 0}).numeric(bits=16).enclosure
+    # At m=0, differentiating dn²=1−m sn² leaves only −sin²(x).
+    assert Rational(-1, 2).element_of(enclosure).always()
 
 
 @pytest.mark.parametrize("fn,power,expected", [
