@@ -429,7 +429,7 @@ size as their alternate spellings. Only value size
 is compared; retained conditions are reported, not counted as extra value
 size. Verin's output is not pre-simplified by Mathematica to count its size.
 
-**Known domain-change witness outside the scored panel.** With real `x`,
+**Fixed domain-change witness outside the scored panel.** For real `x`,
 `Piecewise((7, abs(1/x) >= 0), otherwise=3)` was constructed as the
 unconditional value `7`. At `x = 0` the first test is undefined, so the
 source selects neither branch. The sign fact holds only where `1/x` is
@@ -950,6 +950,19 @@ shortening: it is undefined where `cos(u)=0` and `sin(u)≠0`, where the
 cotangent is zero. A compact reciprocal-function notation that round-trips
 through the existing names is a possible output improvement, not a reason
 to remove these gaps from the ranking.
+
+### Recheck after preserving partial piecewise tests
+
+The 183-input rerun after the piecewise construction fix above returned
+identical Verin values and condition lists. One Verin call hit the
+five-second watchdog during the initial sweep; a separate capped retry
+completed in 0.064 ms with the same value and conditions as before.
+The reference results and earlier independent audits therefore still
+apply. The size counts are unchanged: 40 larger, 101 equal, and 41
+smaller against `Simplify`; 52 larger, 107 equal, and 19 smaller against
+`FullSimplify`. There were no wrong-value or domain-change witnesses in
+the scored panel. The remaining size ranking is unchanged, headed by the
+same-domain ordered phase example `3e4f8c5f`.
 
 ## OpenSymbolicRules search moves
 
