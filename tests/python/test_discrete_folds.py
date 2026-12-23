@@ -355,6 +355,9 @@ def test_log_power_series_parameter_boundary_is_not_discarded():
         with pytest.raises(Undefined):
             answer.substitute({x: outside}).evaluate()
     assert (1 / k).sum(k, (1, infinity)).evaluate() == infinity
+    assert (2**k / k).sum(k, (1, infinity)).evaluate() == infinity
+    oscillation = ((-2)**k / k).sum(k, (1, infinity)).evaluate()
+    assert oscillation.bounds == [-infinity, infinity]
 
 
 @pytest.mark.parametrize(("factor", "first", "value"), [
