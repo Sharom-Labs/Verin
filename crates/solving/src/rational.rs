@@ -66,7 +66,6 @@ pub(crate) fn solve(
         return Ok(Some(cases));
     }
     let inner = solver.solve_polynomials(&numerators, &polynomials, unknowns, depth)?;
-    let zero = build::integer(ctx, 0)?;
     let mut cases = Vec::with_capacity(inner.len());
     for case in inner {
         let set = match value::finite_members(ctx, case.set)? {

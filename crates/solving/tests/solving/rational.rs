@@ -70,7 +70,6 @@ fn symbolic_affine_fractions_preserve_poles_in_finite_and_degenerate_cases() {
             ("2", "6", "1", "FiniteSet(5/2)"),
             ("2", "0", "1", "FiniteSet()"),
             ("2", "0", "0", "ImageSet(x, x, where=1+2*x != 0)"),
-            ("0", "4", "4", "ImageSet(x, x)"),
         ] {
             let replacement = [
                 (parse(ctx, "a"), parse(ctx, a)),
@@ -83,6 +82,43 @@ fn symbolic_affine_fractions_preserve_poles_in_finite_and_degenerate_cases() {
                 parse(ctx, expected),
                 "{a}, {b}, {y}: {}",
                 text(ctx, actual)
+            );
+        }
+        // A constant nonzero denominator may leave a vacuous restriction
+        // after specializing the symbolic family.
+        let actual = ctx.force(ctx.substitute(
+            set,
+            &[
+                (parse(ctx, "a"), parse(ctx, "0")),
+                (parse(ctx, "b"), parse(ctx, "4")),
+                (parse(ctx, "y"), parse(ctx, "4")),
+            ],
+            Default::default(),
+        )?)?;
+        let unrestricted = parse(ctx, "ImageSet(x, x)");
+        if actual != unrestricted {
+            let NodeView::Call {
+                function,
+                arguments: [element, parameter, restriction],
+            } = ctx.view(actual)?
+            else {
+                panic!(
+                    "expected an everywhere-defined identity family: {}",
+                    text(ctx, actual)
+                );
+            };
+            let NodeView::Call {
+                function: expected,
+                arguments,
+            } = ctx.view(unrestricted)?
+            else {
+                unreachable!();
+            };
+            assert_eq!(function, expected);
+            assert_eq!(&[*element, *parameter], arguments);
+            assert_eq!(
+                verin_core_functions::decide(ctx, *restriction)?,
+                Truth::True
             );
         }
         Ok(())
