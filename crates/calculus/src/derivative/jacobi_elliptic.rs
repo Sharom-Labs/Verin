@@ -1,6 +1,6 @@
-//! Fixed-parameter Jacobi derivatives on the certified real branch.
+//! Jacobi argument and parameter derivatives on the certified real branch.
 
-use verin_kernel::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, Integer};
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, Integer};
 
 use super::{Differentiator, named::Named, parameterized_integrals::member};
 
@@ -24,31 +24,40 @@ impl Differentiator<'_, '_> {
         let &[x, m] = args else {
             unreachable!("Jacobi arity is checked at construction")
         };
-        if self.mentions(m)? {
-            return Err(Error::new(
-                ErrorKind::InvalidArgument {
-                    parameter: "parameter".into(),
-                },
-                "the Jacobi derivative requires a fixed parameter",
-            ));
-        }
         let mut guards = Vec::new();
         conditions(ctx, args, &mut guards)?;
         self.definedness.add_conditions(&guards);
         let dx = self.argument(x)?;
+        let argument = if dx == self.zero {
+            self.zero
+        } else {
+            let slope = self.jacobi_x_partial(f, args)?;
+            ctx.multiply(slope, dx)?
+        };
+        let dm = self.argument(m)?;
+        if dm == self.zero {
+            return Ok(argument);
+        }
+        let partial = self.jacobi_m_partial(f, x, m)?;
+        ctx.add(argument, ctx.multiply(dm, partial)?)
+    }
+
+    fn jacobi_x_partial(&mut self, f: Named, args: &[Expr]) -> Result<Expr, Error> {
+        let ctx = self.ctx;
+        let m = args[1];
         let minus = ctx.integer(Integer::from_i64(-1))?;
         let sn = || Named::JacobiSn.call(ctx, args);
         let cn = || Named::JacobiCn.call(ctx, args);
         let dn = || Named::JacobiDn.call(ctx, args);
         let at_one = m == self.one;
-        let slope = match f {
+        match f {
             Named::JacobiSn => {
                 self.cite(if at_one {
                     "Verin.Rules.derivativeJacobiSnAtOne"
                 } else {
                     "Verin.Rules.derivativeJacobiSn"
                 });
-                self.multiply(&[cn()?, dn()?])?
+                self.multiply(&[cn()?, dn()?])
             }
             Named::JacobiCn => {
                 self.cite(if at_one {
@@ -56,7 +65,7 @@ impl Differentiator<'_, '_> {
                 } else {
                     "Verin.Rules.derivativeJacobiCn"
                 });
-                self.multiply(&[minus, sn()?, dn()?])?
+                self.multiply(&[minus, sn()?, dn()?])
             }
             Named::JacobiDn => {
                 self.cite(if at_one {
@@ -64,7 +73,7 @@ impl Differentiator<'_, '_> {
                 } else {
                     "Verin.Rules.derivativeJacobiDn"
                 });
-                self.multiply(&[minus, m, sn()?, cn()?])?
+                self.multiply(&[minus, m, sn()?, cn()?])
             }
             Named::JacobiAmplitude => {
                 self.cite(if at_one {
@@ -72,10 +81,68 @@ impl Differentiator<'_, '_> {
                 } else {
                     "Verin.Rules.derivativeJacobiAmplitude"
                 });
-                dn()?
+                dn()
             }
             _ => unreachable!("not a Jacobi elliptic function"),
-        };
-        ctx.multiply(slope, dx)
+        }
+    }
+
+    fn jacobi_m_partial(&mut self, f: Named, x: Expr, m: Expr) -> Result<Expr, Error> {
+        let ctx = self.ctx;
+        let args = [x, m];
+        let sn = Named::JacobiSn.call(ctx, &args)?;
+        let cn = Named::JacobiCn.call(ctx, &args)?;
+        let dn = Named::JacobiDn.call(ctx, &args)?;
+        let amplitude = self.jacobi_amplitude_m_partial(x, m, sn, cn, dn)?;
+        let minus = ctx.integer(Integer::from_i64(-1))?;
+        let two = ctx.integer(Integer::from_i64(2))?;
+        match f {
+            Named::JacobiSn => ctx.multiply(cn, amplitude),
+            Named::JacobiCn => self.multiply(&[minus, sn, amplitude]),
+            Named::JacobiDn => {
+                let radicand_slope = ctx.add(
+                    ctx.multiply(sn, sn)?,
+                    self.multiply(&[two, m, sn, cn, amplitude])?,
+                )?;
+                let reciprocal = ctx.power(ctx.multiply(two, dn)?, minus)?;
+                self.multiply(&[minus, radicand_slope, reciprocal])
+            }
+            Named::JacobiAmplitude => Ok(amplitude),
+            _ => unreachable!("not a Jacobi elliptic function"),
+        }
+    }
+
+    fn jacobi_amplitude_m_partial(
+        &mut self,
+        x: Expr,
+        m: Expr,
+        sn: Expr,
+        cn: Expr,
+        dn: Expr,
+    ) -> Result<Expr, Error> {
+        let ctx = self.ctx;
+        let minus = ctx.integer(Integer::from_i64(-1))?;
+        let twice = ctx.integer(Integer::from_i64(2))?;
+        let quarter = ctx.power(ctx.integer(Integer::from_i64(4))?, minus)?;
+        let delta = ctx.add(self.one, ctx.multiply(minus, m)?)?;
+        let boundary = ctx.multiply(sn, cn)?;
+        let x_dn = ctx.multiply(x, dn)?;
+        let origin = ctx.multiply(quarter, ctx.add(boundary, ctx.multiply(minus, x)?)?)?;
+        let sn_over_dn = ctx.multiply(sn, ctx.power(dn, minus)?)?;
+        let unit = ctx.multiply(quarter, ctx.add(x_dn, ctx.multiply(minus, sn_over_dn)?)?)?;
+        let phi = Named::JacobiAmplitude.call(ctx, &[x, m])?;
+        let e = Named::EllipticSecond.call(ctx, &[phi, m])?;
+        // Implicitly differentiate F(am(x|m)|m)=x. At fixed real x,
+        // dn is positive; use the removable endpoint partials directly.
+        let numerator = ctx.add(
+            ctx.add(ctx.multiply(delta, x_dn)?, self.multiply(&[minus, dn, e])?)?,
+            ctx.multiply(m, boundary)?,
+        )?;
+        let denominator = self.multiply(&[twice, m, delta])?;
+        let interior = ctx.multiply(numerator, ctx.power(denominator, minus)?)?;
+        let zero = ctx.construct_builtin(B::Equal, &[m, self.zero])?;
+        let one = ctx.construct_builtin(B::Equal, &[m, self.one])?;
+        let always = ctx.construct_builtin(B::True, &[])?;
+        ctx.construct_builtin(B::Piecewise, &[origin, zero, unit, one, interior, always])
     }
 }

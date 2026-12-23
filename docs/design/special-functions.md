@@ -642,7 +642,18 @@ $\operatorname{sn}'=\operatorname{cn}\operatorname{dn}$,
 $\operatorname{cn}'=-\operatorname{sn}\operatorname{dn}$,
 $\operatorname{dn}'=-m\operatorname{sn}\operatorname{cn}$, and
 $A'=\operatorname{dn}$. Differentiation retains the real-argument and
-parameter guards; it does not silently discard a varying parameter.
+parameter guards. For $0<m<1$ use implicit differentiation of
+$F(A\mid m)=x$. The partial at fixed $x$ is
+$\big[(1-m)x\operatorname{dn}-E(A\mid m)\operatorname{dn}+m\operatorname{sn}\operatorname{cn}\big]/[2m(1-m)]$.
+Here the incomplete second-kind integral uses the unwrapped real amplitude.
+At the endpoints the removable parameter partials of $A$ are
+$(\operatorname{sn}\operatorname{cn}-x)/4$ at zero and
+$(x\operatorname{dn}-\operatorname{sn}/\operatorname{dn})/4$ at one,
+obtained by taking the parameter derivative of the original integrand at
+fixed amplitude before using the inverse rule. The other parameter partials
+follow from $\operatorname{sn}=\sin A$, $\operatorname{cn}=\cos A$, and
+$\operatorname{dn}^2=1-m\operatorname{sn}^2$. The chain rule retains both
+contributions when $x$ and $m$ vary together.
 
 For $0<m<1$ the real descending Landen transformation uses the
 arithmetic/geometric mean iteration. From $a_0=1$, $b_0=\sqrt{1-m}$,
