@@ -526,8 +526,14 @@ principal power, or entire angular expression. The finite constructor
 polls the run budget instead of imposing a polynomial-degree cutoff.
 Expansions whose indices do not fit in native integers stay named.
 Chebyshev values at $x=\pm 1$ require no expansion and work at any
-nonnegative integer degree. A retained call is not silently differentiated
-as a polynomial or evaluated numerically. No integration rules or
+nonnegative integer degree. Laguerre at zero and Jacobi and Gegenbauer
+at $\pm1$ use the endpoint binomial when the effective shape shift is a
+small integer. With degree $n$ and shift $a$, a nonnegative $a$ uses
+$\binom{n+a}{a}$; for negative $a$ the same polynomial normalization
+vanishes once $n\ge-a$. This avoids work proportional to the degree,
+without dividing by any expression that could vanish for a shape.
+A retained call is not silently differentiated as a polynomial or
+evaluated numerically. No integration rules or
 compiled-expression operations are added.
 
 ## Lambert W and Lerch transcendent
