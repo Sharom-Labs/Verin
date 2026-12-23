@@ -3,6 +3,7 @@
 
 pub(crate) mod compact;
 mod field;
+mod laurent_square;
 
 use verin_kernel::{
     BuiltinFunction as B, Ctx, Error, Expr, FunctionId, Integer, NodeView, Rational,
@@ -93,6 +94,13 @@ pub(super) fn denest(
     if let Some(terms) = arguments_of(ctx, base, B::Add.id())?
         && let Some(output) = field::nested::recover(ctx, terms, exponent)?
         && let Some(rewrite) = tools.best(node, vec![Rewrite::new(output, &[])])?
+    {
+        return Ok(Some(rewrite));
+    }
+    if !tools.exploring
+        && let Some(output) = laurent_square::recover(tools, base, exponent)?
+        && let Some(rewrite) = tools.best(node, vec![Rewrite::new(output, &[])])?
+        && verin_checking::exact_simplification(ctx, node, output)?
     {
         return Ok(Some(rewrite));
     }

@@ -1131,6 +1131,41 @@ def test_two_axis_spectral_norm_with_symbolic_coupling():
         assert norm.substitute({x: value}).evaluate() == Integer(expected)
 
 
+def test_matrix_minimal_polynomial_over_a_finite_field():
+    from verin import FiniteField, PolynomialRing
+
+    field = FiniteField(3)
+    variable = Symbol("finite_minimal_t")
+    _, t = PolynomialRing("finite_minimal_t", coefficient_domain=field)
+    a = Matrix([[2, 1, 0], [0, 2, 0], [0, 0, 2]], entry_domain=field)
+    # The repeated eigenvalue needs a square factor, not the cube in the
+    # characteristic polynomial and not merely its distinct-root factor.
+    assert a.minimal_polynomial(variable) == (t - 2)**2
+
+
+@pytest.mark.parametrize("domain, scale", [("Integers", 1), ("Rationals", 2), ("Reals", 2), ("Complexes", 2)])
+def test_declared_characteristic_zero_minimal_polynomial_preserves_its_ring(domain, scale):
+    import verin
+    from verin import PolynomialRing, Rational
+
+    domain = getattr(verin, domain)
+    variable = Symbol("strict_minimal_t")
+    ring, t = PolynomialRing("strict_minimal_t", coefficient_domain=domain)
+    a = Rational(1, scale)
+    matrix = Matrix([[a, 1, 0], [0, a, 0], [0, 0, a]], entry_domain=domain)
+    polynomial = matrix.minimal_polynomial(variable)
+    assert polynomial.ring == ring
+    assert polynomial == (t - a)**2
+
+
+def test_square_zero_matrix_minimal_polynomial_preserves_degree_change():
+    x, t = Symbol("square_zero_parameter"), Symbol("square_zero_variable")
+    row = [x, -x, 0]
+    result = Matrix([row, row, row]).minimal_polynomial(t)
+    assert result.substitute({x: 0}).evaluate() == t
+    assert result.substitute({x: 1}).evaluate() == t**2
+
+
 def test_matrix_minimal_polynomial_uses_the_biggest_jordan_block():
     x = Symbol("matrix_minpoly_x")
     a = Matrix([[2, 1, 0], [0, 2, 0], [0, 0, 2]])
@@ -1193,6 +1228,24 @@ def test_symbolic_diagonalizability_uses_proved_structure():
     assert Matrix([[x, 1], [0, x + 1]]).is_diagonalizable() is True
     assert Matrix([[x, 1], [0, x]]).is_diagonalizable() is False
     assert Matrix([[x, x], [0, x]]).is_diagonalizable() is Unknown
+
+
+@pytest.mark.parametrize(
+    "relation, expected",
+    [("projection", True), ("involution", True), ("square_zero", False), ("may_vanish", Unknown)],
+)
+def test_symbolic_diagonalizability_uses_exact_square_relations(relation, expected):
+    x, y = Symbol("square_relation_x"), Symbol("square_relation_y")
+    if relation == "square_zero":
+        row = [1, x, -1 - x]
+    elif relation == "may_vanish":
+        row = [x, -x, 0]
+    else:
+        row = [x, y, 1 - x - y]
+    matrix = Matrix([row, row, row])
+    if relation == "involution":
+        matrix = 2 * matrix - Matrix.identity(3)
+    assert matrix.is_diagonalizable() is expected
 
 
 @pytest.mark.parametrize("offset, expected", [(0, False), (2, True)])

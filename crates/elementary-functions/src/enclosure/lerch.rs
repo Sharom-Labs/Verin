@@ -1,8 +1,8 @@
-//! Lerch transcendent by its absolutely convergent disk series.
+//! Lerch transcendent by certified defining-disk and left Euler series.
 
 use verin_arithmetic::{ArithmeticError, Dyadic};
 use verin_execution::Run;
-use verin_kernel::{Ctx, Error, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, Value};
 
 use super::{
     balls::exact,
@@ -12,6 +12,8 @@ use super::{
     intervals::{check, is_real, lower, magnitude, quotient_up, root, upper},
     {decode, encode, invalid, precision},
 };
+
+mod euler;
 
 fn lerch(
     z: &Complex,
@@ -34,8 +36,20 @@ fn lerch(
         radius = upper(&root(&exact(square), w, run)?)?;
     }
     let a_min = lower(&a.real)?;
-    if radius >= Dyadic::ONE || a_min <= Dyadic::ZERO {
+    if a_min <= Dyadic::ZERO {
         return Err(ArithmeticError::NotDetermined.into());
+    }
+    if radius >= Dyadic::ONE {
+        return euler::enclose(z, s, a, bits, run, order_partial);
+    }
+    // The defining disk route gets slow near -1; on the overlapping
+    // left chart its Euler image is bounded away from the unit circle.
+    if upper(&z.real)? <= Dyadic::power_of_two(-1).negate() {
+        match euler::enclose(z, s, a, bits, run, order_partial) {
+            Ok(value) => return Ok(value),
+            Err(error) if error.kind == ErrorKind::PrecisionNotReached => {}
+            Err(error) => return Err(error),
+        }
     }
     let mut sum = real(0);
     let mut z_power = real(1);

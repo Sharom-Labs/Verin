@@ -223,6 +223,19 @@ fn quadratic(
             }
             let greater = ctx.construct_builtin(BuiltinFunction::Greater, &[discriminant, zero])?;
             let less = ctx.construct_builtin(BuiltinFunction::Less, &[discriminant, zero])?;
+            // A closed transcendental coefficient may have no algebraic
+            // sign, but certified enclosures can still separate it from zero.
+            // An overlapping enclosure does not prove a double root.
+            let prove = |order| match build::decide(ctx, order)? {
+                Truth::Unknown | Truth::UnknownWith(_) => build::decide_real_order(ctx, order),
+                decided => Ok(decided),
+            };
+            if prove(greater)? == Truth::True {
+                return value::always(ctx, pair);
+            }
+            if prove(less)? == Truth::True {
+                return value::always(ctx, value::empty_set(ctx)?);
+            }
             push(greater, pair)?;
             push(build::equal(ctx, discriminant, zero)?, double)?;
             push(less, value::empty_set(ctx)?)?;

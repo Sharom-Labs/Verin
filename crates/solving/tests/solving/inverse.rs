@@ -8,6 +8,26 @@ fn sine_zero_is_a_family_over_the_integers() {
 }
 
 #[test]
+fn equal_trigonometric_values_give_complete_periodic_families() {
+    use crate::engine::Truth;
+    use verin_api::RewritingOperations;
+
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        for equation in ["cos(2*x) = cos(x)", "sin(9*x-pi/3) = sin(7*x-pi/3)"] {
+            let answer = solve_with(ctx, equation, "x", "auto")?;
+            assert!(ctx.is_complete(answer, Default::default())?, "{equation}");
+            assert_eq!(
+                ctx.solution_is_finite(answer, Default::default())?,
+                Truth::False,
+                "{equation}"
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn a_complex_exponential_has_every_logarithm() {
     assert_eq!(
         solved("exp(x) - a", "x"),
@@ -45,6 +65,34 @@ fn cosine_of_a_general_value_has_two_families() {
         solved("cos(x) - a", "x"),
         "union(ImageSet(2·_0·π + arccos(a), _0), ImageSet(2·_0·π - arccos(a), _0))"
     );
+}
+
+#[test]
+fn reciprocal_trigonometric_kernels_keep_their_poles_excluded() {
+    use verin_api::RewritingOperations;
+
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        for (equation, equivalent) in [
+            ("sec(x) = -4", "cos(x) = -1/4"),
+            ("csc(x) = 1/2", "sin(x) = 2"),
+            ("(cos(x)^2-cos(x))/cos(x)^2 = 0", "cos(x) = 1"),
+        ] {
+            let answer = solve_with(ctx, equation, "x", "auto")?;
+            assert!(
+                ctx.is_complete(answer, Default::default())?,
+                "{equation}: {}",
+                cases_text(ctx, answer)
+            );
+            let expectation = solve_with(ctx, equivalent, "x", "auto")?;
+            assert_eq!(
+                cases_text(ctx, answer),
+                cases_text(ctx, expectation),
+                "{equation}"
+            );
+        }
+        Ok(())
+    });
 }
 
 #[test]
@@ -125,6 +173,53 @@ fn lambert_w_cases_can_be_specialized_without_evaluating_unreachable_branches() 
                 "{input}: {}",
                 text(ctx, observed)
             );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn real_hyperbolic_kernels_respect_their_ranges_and_symmetric_preimages() {
+    use verin_api::{RewritingOperations, SimplificationOperations};
+
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        for (residual, count) in [
+            ("sinh(2*x-1)-3/2", 1),
+            ("cosh(x)-5/4", 2),
+            ("cosh(x)-1", 1),
+            ("cosh(x)-3/4", 0),
+            ("tanh(x)-1/2", 1),
+            ("tanh(x)+1", 0),
+        ] {
+            let result = solve_with(ctx, residual, "x", "auto")?;
+            assert!(ctx.is_complete(result, Default::default())?, "{residual}");
+            let values = ctx.solution_values(result, Default::default())?;
+            assert_eq!(values.len(), count, "{residual}");
+            let equation = parse(ctx, residual);
+            for tuple in values {
+                let value = ctx.substitute(equation, &[(x, tuple[0])], Default::default())?;
+                assert_eq!(
+                    ctx.force(ctx.simplify(value, Default::default())?)?,
+                    parse(ctx, "0"),
+                    "{residual}"
+                );
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn neither_endpoint_of_the_real_tanh_range_is_a_complex_preimage() {
+    use verin_api::RewritingOperations;
+
+    with_ctx(|ctx| {
+        for residual in ["tanh(z)-1", "tanh(z)+1"] {
+            let result = solve_with(ctx, residual, "z", "auto")?;
+            assert!(ctx.is_complete(result, Default::default())?);
+            assert!(ctx.solution_values(result, Default::default())?.is_empty());
         }
         Ok(())
     });

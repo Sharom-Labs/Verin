@@ -16,6 +16,7 @@ pub mod modular;
 pub mod multimodular;
 pub mod rational;
 
+pub(crate) mod finite_minimal;
 mod residual;
 
 pub(crate) mod integer_forms;

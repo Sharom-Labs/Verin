@@ -226,7 +226,8 @@ integer shapes in the local chart, the upper partial instead matches
 Laurent coefficients of the complete gamma and the lower series. The
 residues cancel before evaluation; the coefficient of degree one is
 finite, including the contribution from the square of the principal
-logarithm. Boxes not certified to be at the removable shape need not
+logarithm. The convergent local chart accepts an argument norm bound of
+32, with extra working precision to handle cancellation. Boxes not certified to be at the removable shape need not
 be enclosed by this route. The integer-shape removal of the argument
 cut does not extend to a shape neighborhood.
 
@@ -265,6 +266,15 @@ upper expansion subtracts it from the complete value. For nonpositive
 integer upper shapes, $\Gamma(n,x)=x^n E_{1-n}(x)$ gives the logarithmic
 and polar terms as $x$ approaches zero through positive reals; it does
 not supply a lower-gamma value at a shape pole.
+At a positive rational argument center $c$ and fixed rational shape, the
+signed argument derivative fixes the regular germ. Write it as
+$f(c)\sum b_k w^k$ with $w=x-c$ and $b_0=1$. The differential equation
+$(c+w)f'=(a-1-c-w)f$ gives
+$c(k+1)b_{k+1}=(a-1-c-k)b_k-b_{k-1}$, with $b_{-1}=0$.
+The degree-$k+1$ coefficient is $f(c)b_k/(k+1)$ and the constant is
+the corresponding incomplete gamma value. This also applies to the upper
+function at a nonpositive integer shape, without using the meromorphic
+lower value there.
 Along the positive real tail, the upper value tends to zero for any fixed
 finite shape. The lower value tends to complete gamma when the shape is
 not a pole. At finite points, substitution gives the limit jointly in
@@ -326,6 +336,14 @@ the recurrence to obtain a Laurent expansion on the punctured neighborhood.
 At zero approached from the positive ray,
 $\log\Gamma(z)=\log\Gamma(1+z)-\log z$ gives the logarithmic expansion.
 This does not assign a value at zero or define an expansion across the cut.
+At a nonpositive rational center, a one-sided path whose leading displacement
+has nonzero imaginary part fixes the lateral chart. Shift to a positive
+center by the same recurrence: for each factor with negative real center
+use $\operatorname{Log}w=\operatorname{Log}(-w)\pm i\pi$ with the certified
+side. At a pole, keep the logarithm of the vanishing factor as well. In
+particular, for $z=-1+it$ and $t\to0^+$ the constant including the log term
+is $-\log t-3i\pi/2$, not a phase wrapped into the principal range. A
+path on the removed negative real axis is not assigned a boundary value.
 
 `polygamma(x, order=n)` requires a nonnegative integer order (zero is
 digamma). It is meromorphic, with poles at the nonpositive integers and
@@ -400,7 +418,10 @@ full arguments except at exact specializations.
 series, with a simple pole at one and no cut in `s`. `zeta_function(s, a=a)`
 is the Hurwitz continuation in `s` of the series of principal powers
 $(n+a)^{-s}$, $n=0,1,\ldots$, on $\Re a>0$, the branch supported by OSR.
-At `a=1` the definitions agree. The closed left half-plane is not assigned
+At `a=1` the definitions agree. For exact integers $-63\le s\le0$,
+a certified right-half-plane shift normalizes to $-B_{1-s}(a)/(1-s)$,
+the terminating Euler–Maclaurin value. This polynomial is not a domain
+extension in the shift. The closed left half-plane is not assigned
 Hurwitz values by this contract. The fixed-`s` partial derivative in `a` is
 $-s\,\zeta(s+1,a)$ for $s\ne0,1$, and $-1$ at zero, since
 $\zeta(0,a)=1/2-a$. In particular, multiplying zero by a call at the pole
@@ -437,6 +458,16 @@ At $z=1$ the convergent endpoint equals $\zeta(s)$ for $\Re s>1$;
 this extension does not certify a derivative on the cut. For fixed order,
 its derivative in `z` is $\operatorname{Li}_{s-1}(z)/z$, with the removable
 value one at zero. The fixed-order rule never drops a varying order.
+For fixed rational order, the identity $\operatorname{Li}_s(z)=z\Phi(z,s,1)$
+shares the Lerch Taylor jet at nonzero rational centers inside the disk.
+It also gives a left-hand germ at one from the Lerch Mellin expansion,
+including fractional powers for nonintegral order. This does not make
+both lateral values on the cut equal.
+At fixed positive real order $s$, $\operatorname{Li}_s(-r)$ tends to
+$-\infty$ as $r$ tends to positive infinity. In the Mellin integral
+for its negative, the factor $r/(e^t+r)$ is at least $1/2$ on
+$0\le t\le\log r$, giving the lower bound
+$(\log r)^s/(2\Gamma(s+1))$.
 
 Hurwitz evaluation uses a finite sum followed by an Euler–Maclaurin
 correction with a periodic Bernoulli remainder bound, uniform on a
@@ -614,9 +645,10 @@ $\operatorname{Re}a>0$. In $a$ the principal powers exclude the
 nonpositive real axis: at $a=-n$ the term is a pole for positive integer
 $s$, and in general has a branch singularity; apparent singularities can
 be removable for nonpositive integer $s$. The continuation in $z$ has
-the principal cut $[1,\infty)$ in general; its endpoint, including any
-parameter-dependent removability, is not evaluated by the disk route.
-The numerical series certifies only the open disk and the right half-plane
+the principal cut $[1,\infty)$ in general. At zero, the value is $a^{-s}$
+for finite $s$ and $\Re a>0$. At one, the convergent defining sum equals
+$\zeta(s,a)$ when $\Re s>1$ and $\Re a>0$; this value does not define
+a derivative across the cut. The defining series certifies the open disk and the right half-plane
 in $a$. The tail ratio is bounded by $|z|\exp(|s|/(n+\operatorname{Re}a))$,
 using the horizontal segment difference of principal logarithms. A bound
 strictly below one makes a certified geometric tail possible; otherwise
@@ -630,6 +662,23 @@ is bounded by $|\log(a+N)|+(n-N)/(\operatorname{Re}a+N)$, by integrating
 $1/(a+t)$ along the horizontal segment. The geometric majorant and
 its first moment then enclose the differentiated tail on the same disk
 and right half-plane. The chain rule uses each varying argument.
+
+For real positive $s$ and $a$, the Mellin representation also certifies
+a left continuation outside the disk. With $u=z/(z-1)$, it gives
+$(1-u)\sum_{k\ge0}u^k\Delta^k(a^{-s})$, where
+$\Delta f(a)=f(a)-f(a+1)$. The factor inserted in the positive Mellin
+measure by $\Delta^k$ is $(1-e^{-t})^k\in[0,1]$, so every coefficient
+is bounded by $a^{-s}$. The order partial inserts $\log t-\psi(s)$.
+The normalized measure is Gamma with shape $s$ and rate $a$, making
+the mean of this factor $-\log a$ and its variance $\psi_1(s)$.
+The decreasing series for $\psi_1(s)$ bounds it by $s^{-2}+s^{-1}$;
+thus the partial coefficients are bounded by
+$a^{-s}(1+1/s+|\log a|)$. Both bounds give geometric remainders when
+the enclosure proves $|u|<1$. Use the same chart in the overlap near the
+negative rim of the disk. All three derivative identities continue on the
+principal slit domain. A shifted order or shift still needs a certified
+numerical chart. Other exterior charts, uncertain inputs, and the work cap
+still fail closed.
 At a nonzero rational argument center $z_0$ inside the disk, with
 fixed rational order and positive rational shift, the argument jets
 use finite combinations of values at shifted orders. The $k$th Taylor
@@ -667,11 +716,31 @@ $\tanh x,\operatorname{sech}x,\operatorname{sech}x,\arcsin(\tanh x)$.
 The complex argument functions sn, cn and dn continue meromorphically
 from zero; do not certify across poles. The amplitude is the analytic
 continuation of the local inverse at zero, with the square-root branch
-fixed by $A'(0)=1$. It is not a single-valued inverse globally. This
-implementation certifies the real branch only, on $0\le m\le1$; it does
-not choose a complex continuation across a cut in the argument or
-parameter. Neither real parameter endpoint is a pole of the four functions
-at finite real $x$. Other parameter regions and ambiguous boxes fail closed.
+fixed by $A'(0)=1$. It is not a single-valued inverse globally. Its
+certified enclosure remains real only, on $0\le m\le1$. Neither real
+parameter endpoint is a pole of the four functions at finite real $x$.
+Other parameter regions and unresolved boxes fail closed.
+
+The sn, cn and dn enclosures extend to complex arguments at real
+$0\le m\le1$. Compute the real triples $(s,c,d)$ at $x=\Re z$ with
+parameter $m$, and $(t,u,v)$ at $y=\Im z$ with parameter $1-m$.
+Combine imaginary-argument transformation and addition formulas, clearing
+the common factor $u^2$ before interval division. The common denominator
+is $u^2+ms^2t^2$, and the three numerators are $sv+itucd$,
+$cu-istdv$, and $dvu-imstc$, respectively. The cleared form covers
+regular points where $u=0$. A box whose denominator cannot be separated
+from zero is not certified. At $m=0$ use the trigonometric values; at
+$m=1$ use the hyperbolic values with the same pole check through division.
+This continuation does not select a branch of the complex amplitude.
+
+At fixed rational $0<m<1$, the first imaginary pole pair $\pm iK(1-m)$
+uses exact quarter-period translations. With $k=\sqrt m$, the three
+functions at $w+iK(1-m)$ are $1/(k\operatorname{sn}w)$,
+$-i\operatorname{dn}w/(k\operatorname{sn}w)$, and
+$-i\operatorname{cn}w/\operatorname{sn}w$. Conjugation reverses the two
+imaginary signs at the lower pole. The origin Taylor jets thus give
+Laurent germs, not a finite value at either pole. The amplitude has no
+such meromorphic chart here.
 
 On that real branch with fixed parameter,
 $\operatorname{sn}'=\operatorname{cn}\operatorname{dn}$,
@@ -694,7 +763,13 @@ At a fixed rational parameter in $[0,1]$, the coupled system gives Taylor
 jets at rational real argument centers. At a nonzero center the seeds
 are the values of the three Jacobi functions there, and the amplitude
 uses its unwrapped value. Along real argument paths with a fixed
-parameter, continuity gives finite limits by substitution.
+parameter, continuity gives finite limits by substitution. On unbounded
+real paths at fixed rational $0\le m<1$, the unwrapped amplitude tends
+to the corresponding signed infinity. If the argument eventually varies
+continuously, sn and cn oscillate over $[-1,1]$, and dn over
+$[\sqrt{1-m},1]$ (constant at $m=0$). At $m=1$, the real endpoint
+formulas instead give sn tending to $\pm1$, cn and dn to zero, and
+the amplitude to $\pm\pi/2$.
 
 For $0<m<1$ the real descending Landen transformation uses the
 arithmetic/geometric mean iteration. From $a_0=1$, $b_0=\sqrt{1-m}$,

@@ -9,7 +9,7 @@ use verin_kernel::{
     Value,
 };
 
-use crate::{build, domain, polynomial, value};
+use crate::{build, domain, magnitude, polynomial, value};
 
 struct Constraint {
     test: Expr,
@@ -227,14 +227,58 @@ pub(crate) fn restrict(
     next: &mut u32,
 ) -> Result<Option<Expr>, Error> {
     let [x] = free else { return Ok(None) };
-    if domain::of(ctx, *x)? != domain::Domain::Reals {
-        return Ok(None);
+    match domain::of(ctx, *x)? {
+        domain::Domain::Reals => {}
+        domain::Domain::Other(set) if build::is_call(ctx, set, "Integers")? => {
+            return crate::integer_window::restrict(ctx, element, *x, test);
+        }
+        _ => return Ok(None),
     }
+    const MAX_MAGNITUDE_SPLITS: u8 = 15;
+    let mut splits = MAX_MAGNITUDE_SPLITS;
+    restrict_real(ctx, element, *x, test, next, &mut splits)
+}
+
+fn restrict_real(
+    ctx: &Ctx<'_>,
+    element: Expr,
+    x: Expr,
+    test: Expr,
+    next: &mut u32,
+    splits: &mut u8,
+) -> Result<Option<Expr>, Error> {
     let mut points = Vec::new();
     let mut constraints = Vec::new();
     let mut cache = Bounds::new();
-    if !cuts(ctx, test, *x, &mut points, &mut constraints, &mut cache)? {
-        return Ok(None);
+    if !cuts(ctx, test, x, &mut points, &mut constraints, &mut cache)? {
+        let Some(remains) = splits.checked_sub(1) else {
+            return Ok(None);
+        };
+        let Some((magnitude, argument)) = magnitude::innermost(ctx, test, x, &mut 256)? else {
+            return Ok(None);
+        };
+        *splits = remains;
+        let zero = build::integer(ctx, 0)?;
+        let mut sets = Vec::new();
+        for (order, replacement) in [
+            (F::GreaterOrEqual, argument),
+            (F::Less, build::negate(ctx, argument)?),
+        ] {
+            let cut = ctx.construct_builtin(order, &[argument, zero])?;
+            let rewritten =
+                verin_rewriting::substitute_exact(ctx, test, &[(magnitude, replacement)])?;
+            let Some(qualification) = build::qualification(ctx, &[cut, rewritten])? else {
+                continue;
+            };
+            if build::is_builtin(ctx, qualification, F::True)? {
+                sets.push(value::image_set(ctx, element, &[x])?);
+            } else if let Some(set) = restrict_real(ctx, element, x, qualification, next, splits)? {
+                sets.push(set);
+            } else {
+                return Ok(None);
+            }
+        }
+        return value::union(ctx, &sets).map(Some);
     }
     let one = build::integer(ctx, 1)?;
     let mut included = vec![true; 2 * points.len() + 1];
@@ -262,7 +306,7 @@ pub(crate) fn restrict(
             build::divide(ctx, mid, build::integer(ctx, 2)?)?
         };
         for constraint in &constraints {
-            let Some(at) = build::substitute(ctx, constraint.test, &[(*x, t)])? else {
+            let Some(at) = build::substitute(ctx, constraint.test, &[(x, t)])? else {
                 return Ok(None);
             };
             let holds = match build::decide(ctx, at)? {
@@ -298,7 +342,7 @@ pub(crate) fn restrict(
         }
         let end = i - 1;
         if start == end && start % 2 == 1 {
-            let Some(point) = build::substitute(ctx, element, &[(*x, points[start / 2])])? else {
+            let Some(point) = build::substitute(ctx, element, &[(x, points[start / 2])])? else {
                 return Ok(None);
             };
             sets.push(value::finite_set(ctx, &[point])?);
@@ -332,7 +376,7 @@ pub(crate) fn restrict(
             },
         )?;
         *next += 1;
-        let Some(body) = build::substitute(ctx, element, &[(*x, variable)])? else {
+        let Some(body) = build::substitute(ctx, element, &[(x, variable)])? else {
             return Ok(None);
         };
         sets.push(value::image_set(ctx, body, &[variable])?);

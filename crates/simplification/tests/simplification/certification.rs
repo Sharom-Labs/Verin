@@ -167,6 +167,121 @@ fn assert_algebraic_zero(input: &str) {
     });
 }
 
+/// Cancel periodic exponential factors on the selected branch only. The
+/// argument's cancellation must not create a value at its original pole.
+#[test]
+fn ordered_piecewise_simplifies_an_integer_phase_without_hoisting_its_pole() {
+    with_ctx(|ctx| {
+        declare(
+            ctx,
+            &[
+                ("n", "Integers"),
+                ("a", "Integers"),
+                ("b", "Integers"),
+                ("x", "Reals"),
+            ],
+        );
+        let input = parse(
+            ctx,
+            "piecewise(exp(n*(2*pi*I*a/n+2*pi*I*b/n)), x>0, 3, true)",
+        );
+        let options = SimplifyOptions {
+            checked: true,
+            ..Default::default()
+        };
+        let (output, recording) = record(ctx, |ctx| ctx.simplify(input, options));
+        let output = output?;
+        assert!(verin_simplification::size(ctx, output)? < verin_simplification::size(ctx, input)?);
+        let (_, evidence) = recording.certify(ctx, output)?;
+        assert_eq!(evidence, EvidenceLevel::VerinProved);
+        let at = |n, x| {
+            ctx.substitute_exact(
+                output,
+                &[
+                    (parse(ctx, "n"), parse(ctx, n)),
+                    (parse(ctx, "x"), parse(ctx, x)),
+                ],
+                Default::default(),
+            )
+        };
+        assert_eq!(at("0", "-1")?, parse(ctx, "3"));
+        assert_eq!(at("3", "1")?, parse(ctx, "1"));
+        assert!(
+            matches!(at("0", "1"), Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }))
+        );
+
+        // With the real phase variable x=1/2, the same division
+        // produces an odd multiple of πi, not a period.
+        let nonperiodic = parse(ctx, "exp(n*(2*pi*I*x/n+2*pi*I*b/n))");
+        let claimed = ctx.guarded(parse(ctx, "1"), &[parse(ctx, "n != 0")])?;
+        assert!(!verin_checking::exact_simplification(
+            ctx,
+            nonperiodic,
+            claimed
+        )?);
+        Ok(())
+    });
+}
+
+/// The geometric sum contracts even when its remaining pole is written
+/// using another rational spelling of the exponential's phase.
+#[test]
+fn ordered_geometric_quotient_preserves_the_selector_pole() {
+    with_ctx(|ctx| {
+        declare(
+            ctx,
+            &[("n", "Integers"), ("a", "Integers"), ("b", "Integers")],
+        );
+        let input = parse(
+            ctx,
+            "piecewise(n, exp(2*pi*I*a/n-2*pi*I*b/n)=1, (1-exp(n*(2*pi*I*a/n-2*pi*I*b/n)))/(1-exp(2*pi*I*a/n-2*pi*I*b/n)), true)/n",
+        );
+        let output = ctx.simplify(input, SimplifyOptions::default())?;
+        assert!(
+            verin_simplification::size(ctx, output)? < verin_simplification::size(ctx, input)?,
+            "result: {}",
+            text(ctx, output)
+        );
+        let at_pole = ctx.substitute_exact(
+            output,
+            &[(parse(ctx, "n"), parse(ctx, "0"))],
+            Default::default(),
+        );
+        assert!(matches!(at_pole, Err(error) if matches!(error.kind, ErrorKind::Undefined { .. })));
+        Ok(())
+    });
+}
+
+#[test]
+fn lifting_a_strict_scalar_into_piecewise_keeps_the_pole_on_both_branches() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("n", "Integers")]);
+        let input = parse(ctx, "Piecewise((n, x>0), otherwise=0)/n");
+        let (output, recording) =
+            record(ctx, |ctx| ctx.simplify(input, SimplifyOptions::default()));
+        let output = output?;
+        assert!(verin_simplification::size(ctx, output)? < verin_simplification::size(ctx, input)?);
+        assert_eq!(
+            recording.certify(ctx, output)?.1,
+            EvidenceLevel::VerinProved
+        );
+        let x = parse(ctx, "x");
+        let n = parse(ctx, "n");
+        let zero = parse(ctx, "0");
+        let one = parse(ctx, "1");
+        let at = |point, scale| {
+            ctx.substitute_exact(output, &[(x, point), (n, scale)], Default::default())
+        };
+        for (point, value) in [(one, one), (zero, zero)] {
+            assert_eq!(at(point, one)?, value);
+            assert!(
+                matches!(at(point, zero), Err(e) if matches!(e.kind, ErrorKind::Undefined { .. }))
+            );
+        }
+        Ok(())
+    });
+}
+
 #[test]
 fn a_rational_coefficient_cancels_a_power_offset() {
     with_ctx(|ctx| {
@@ -204,6 +319,61 @@ fn positive_rational_power_offset_cancellation_keeps_the_exponent_pole() {
         };
         assert_eq!(at("1")?, parse(ctx, "(7/5)**x"));
         assert!(matches!(at("0"), Err(e) if matches!(e.kind, ErrorKind::Undefined { .. })));
+        Ok(())
+    });
+}
+
+/// Clearing the Laurent denominator of an exact square must not select a
+/// sign for that denominator or define the result at a former pole.
+#[test]
+fn principal_square_root_of_laurent_square_keeps_sign_and_poles() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("y", "Reals")]);
+        let input = parse(ctx, "sqrt(1/x**4 + 2/x**2/y + 1/y**2)");
+        let output = ctx.simplify(
+            input,
+            SimplifyOptions {
+                method: methods(&["radicals.denest"]),
+                checked: true,
+                ..Default::default()
+            },
+        )?;
+        assert!(verin_simplification::size(ctx, output)? < verin_simplification::size(ctx, input)?);
+        let (x, y) = (parse(ctx, "x"), parse(ctx, "y"));
+        let (zero, one, negative_half) = (parse(ctx, "0"), parse(ctx, "1"), parse(ctx, "-1/2"));
+        let at = |a, b| ctx.substitute_exact(output, &[(x, a), (y, b)], Default::default());
+        // The signed square root is 1 + 1 / (-1/2) = -1, not +1.
+        assert_eq!(at(one, negative_half)?, one);
+        for (a, b) in [(zero, negative_half), (one, zero)] {
+            assert!(
+                matches!(at(a, b), Err(err) if matches!(err.kind, ErrorKind::Undefined { .. }))
+            );
+        }
+        Ok(())
+    });
+}
+
+/// Explicit nonzero guards must remain part of an exact proof, not force
+/// replay to fall back to samples even for a small rational square.
+#[test]
+fn guarded_laurent_square_replays_exactly() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let input = ctx.guarded(
+            parse(ctx, "sqrt(1/x**4 + 2/x**3 + 3/x**2 + 2/x + 1)"),
+            &[parse(ctx, "x != 0")],
+        )?;
+        let (result, trace) = record(ctx, |ctx| {
+            ctx.simplify(
+                input,
+                SimplifyOptions {
+                    method: methods(&["radicals.denest"]),
+                    checked: true,
+                    ..Default::default()
+                },
+            )
+        });
+        assert_eq!(trace.certify(ctx, result?)?.1, EvidenceLevel::VerinProved);
         Ok(())
     });
 }

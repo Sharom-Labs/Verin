@@ -2,7 +2,7 @@
 
 import pytest
 
-from verin import I, PrecisionNotReached, Rational, Reals, Symbol, exact, exp, lambert_w, special
+from verin import I, PrecisionNotReached, Rational, Reals, Symbol, exact, exp, lambert_w, log, special
 
 
 @pytest.mark.parametrize("w,k", [(2, 0), (-2, -1)])
@@ -33,10 +33,10 @@ def test_lerch_certifies_values_in_the_open_disk(s, a, reference):
     assert reference.element_of(enclosure).always()
 
 
-@pytest.mark.parametrize("z,a", [(1, 2), (0, -1)])
-def test_lerch_declines_outside_the_open_series_domain(z, a):
+@pytest.mark.parametrize("z,s,a", [(1, 1, 2), (0, 2, -1)])
+def test_lerch_declines_divergent_endpoint_and_unsupported_shift(z, s, a):
     with pytest.raises(PrecisionNotReached):
-        special.lerch_transcendent(z, s=2, a=a).numeric(bits=12)
+        special.lerch_transcendent(z, s=s, a=a).numeric(bits=12)
 
 
 def test_lerch_argument_derivative_at_zero_is_the_linear_coefficient():
@@ -194,3 +194,65 @@ def test_lerch_endpoint_integer_pole_cancellation_matches_the_polylog_connection
     # For a=2, z² Phi(z,s,2) = Li_s(z) - z. Expand the known
     # logarithmic germs for Li_1 and Li_2 before evaluating the jet.
     assert exact(reference).element_of(value.numeric(bits=16).enclosure).always()
+
+
+# Continuation values and order partial from mpmath at 90 digits.
+@pytest.mark.parametrize("z,real,imaginary", [
+    (-1, "0.525886877561904315051277280008141666848533621579942695684318847", None),
+    (Rational(-1023, 1024), "0.526089005277487473572873645118549901616554972943879423432247075489", None),
+    (-1 + I/8, "0.524507302011576531236160824784682120654417637336505184915227428",
+     "0.025784770880524636196206121117999969158156387519123076899728242"),
+])
+def test_lerch_left_continuation_encloses_values(z, real, imaginary):
+    value = special.lerch_transcendent(z, s=Rational(1, 2), a=Rational(5, 4))
+    box = value.numeric(bits=12).enclosure
+    if imaginary is None:
+        assert exact(real).element_of(box).always()
+    else:
+        assert exact(real).element_of(box.real).always()
+        assert exact(imaginary).element_of(box.imaginary).always()
+
+
+def test_lerch_left_continuation_encloses_order_partial():
+    s = Symbol("lerch_left_order_s")
+    value = special.lerch_transcendent(-1, s=s, a=Rational(5, 4))
+    slope = value.derivative(s).substitute({s: Rational(1, 2)})
+    box = slope.numeric(bits=12).enclosure
+    assert exact("0.030634915714328007587675736942966736972020820617723933736520067").element_of(box).always()
+
+
+def test_lerch_at_minus_one_matches_its_log_connection():
+    # Φ(−1,1,2) = 1 − log(2) by the alternating harmonic series.
+    value = special.lerch_transcendent(-1, s=1, a=2)
+    box = (value + log(2)).numeric(bits=12).enclosure
+    assert exact("1").element_of(box).always()
+
+
+def test_lerch_shift_derivative_uses_the_left_chart():
+    from verin import Expression
+
+    a = Symbol("lerch_left_shift_a")
+    value = special.lerch_transcendent(-1, s=1, a=a)
+    slope = value.derivative(a).substitute({a: 2})
+    # −Φ(−1,2,2) = π²/12 − 1 by the alternating sum of reciprocal squares.
+    box = (slope - Expression.parse("pi^2/12")).numeric(bits=12).enclosure
+    assert exact("-1").element_of(box).always()
+
+
+def test_lerch_exact_endpoints_use_the_defining_sum():
+    assert special.lerch_transcendent(0, s=3, a=2) == Rational(1, 8)
+    assert special.lerch_transcendent(1, s=2, a=1) == special.zeta_function(2)
+    # At a=2 the inverse-square sum is π²/6 − 1.
+    endpoint = special.lerch_transcendent(1, s=2, a=2)
+    ref = exact("0.64493406684822643647241516664602518921894990120679843773555823")
+    assert ref.element_of(endpoint.numeric(bits=16).enclosure).always()
+
+
+def test_lerch_argument_derivative_uses_the_left_chart():
+    from verin import Expression
+
+    z = Symbol("lerch_left_argument")
+    slope = special.lerch_transcendent(z, s=2, a=1).derivative(z).substitute({z: -1})
+    # Φ(z,2,1)=Li₂(z)/z and Li₂(−1)=−π²/12, Li₁(−1)=−log(2).
+    residual = 1 + slope - Expression.parse("pi^2/12") + log(2)
+    assert exact("1").element_of(residual.numeric(bits=12).enclosure).always()

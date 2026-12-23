@@ -1,7 +1,7 @@
-//! Local jets of the fixed-parameter real Jacobi functions from the
-//! polynomial differential system. At zero the seeds are exact scalars.
+//! Jacobi jets from the polynomial differential system and quarter-period
+//! translations. At zero the seeds are exact scalars.
 
-use verin_kernel::{Error, Expr, Rational};
+use verin_kernel::{Error, ErrorKind, Expr, Integer, Rational};
 
 use super::{
     coefficient::Coefficient,
@@ -25,8 +25,9 @@ impl Expander<'_, '_> {
         if m.signum() < 0 || m > Rational::ONE {
             return Err(self.no_rule(e));
         }
+        let argument = x;
         let x = self.expand(
-            x,
+            argument,
             if bound.numerator < 0 {
                 Bound::new(0, 1)
             } else {
@@ -38,7 +39,7 @@ impl Expander<'_, '_> {
         }
         let (center, x) = self.split_constant(x, head.name())?;
         let Coefficient::Rational(center) = center else {
-            return Err(self.no_rule(e));
+            return self.jacobi_imaginary_quarter_period(e, head, argument, &center, &m, bound);
         };
         let v = x.valuation().unwrap_or(x.order);
         let count = if x.is_zero_exactly() {
@@ -126,5 +127,58 @@ impl Expander<'_, '_> {
             _ => unreachable!(),
         });
         Ok(result.truncated_to(bound))
+    }
+
+    /// Shift through the poles ±iK(1−m). The principal positive root
+    /// k=sqrt(m) and the odd origin of sn fix the Laurent normalization.
+    fn jacobi_imaginary_quarter_period(
+        &mut self,
+        e: Expr,
+        head: Named,
+        x: Expr,
+        center: &Coefficient,
+        m: &Rational,
+        bound: Bound,
+    ) -> Result<Series, Error> {
+        if m.signum() <= 0 || *m >= Rational::ONE || head == Named::JacobiAmplitude {
+            return Err(self.no_rule(e));
+        }
+        let ctx = self.ctx;
+        let i = ctx.registry().function("I").ok_or_else(|| {
+            Error::new(ErrorKind::Internal, "the imaginary unit is not registered")
+        })?;
+        let i = ctx.construct(i, &[])?;
+        let complementary = ctx.rational(Rational::ONE.add(&m.negate(), ctx.run())?)?;
+        let k_prime = Named::EllipticFirst.call(ctx, &[complementary])?;
+        let upper = ctx.multiply(i, k_prime)?;
+        let minus = ctx.integer(Integer::from_i64(-1))?;
+        let lower = ctx.multiply(minus, upper)?;
+        let (pole, phase) = if *center == self.arithmetic.read(upper)? {
+            (upper, ctx.multiply(minus, i)?)
+        } else if *center == self.arithmetic.read(lower)? {
+            (lower, i)
+        } else {
+            return Err(self.no_rule(e));
+        };
+        let w = ctx.add(x, ctx.multiply(minus, pole)?)?;
+        let m = ctx.rational(m.clone())?;
+        let args = &[w, m];
+        let sn = Named::JacobiSn.call(ctx, args)?;
+        let numerator = match head {
+            Named::JacobiSn => ctx.integer(Integer::ONE)?,
+            Named::JacobiCn => ctx.multiply(phase, Named::JacobiDn.call(ctx, args)?)?,
+            Named::JacobiDn => ctx.multiply(phase, Named::JacobiCn.call(ctx, args)?)?,
+            _ => unreachable!(),
+        };
+        let denominator = if head == Named::JacobiDn {
+            sn
+        } else {
+            let half = ctx.rational(Rational::from_i128_ratio(1, 2)?)?;
+            ctx.multiply(ctx.power(m, half)?, sn)?
+        };
+        self.expand(
+            ctx.multiply(numerator, ctx.power(denominator, minus)?)?,
+            bound,
+        )
     }
 }

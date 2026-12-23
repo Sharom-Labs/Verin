@@ -48,8 +48,11 @@ exact-rational slice it can prove, for example, that a symbolic 2×2 matrix
 with nonzero discriminant has an eigenbasis, or that one with zero
 discriminant and a provably nonzero off-diagonal entry does not. For a
 triangular 3×3 matrix with a proved double root and a distinct simple root,
-it tests whether the double root has a two-dimensional eigenspace. It
-returns unknown when the available facts do not settle the question.
+it tests whether the double root has a two-dimensional eigenspace. For
+small finite symbolic matrices it can also prove diagonalizability when
+A² = A or A² = c·I with c nonzero, and disprove it when A² = 0 and A is
+provably nonzero. It returns unknown when the available facts do not
+settle the question.
 `A.decomposition("eigen")` unpacks as `V, D`, with
 A·V = V·D. A proved shortage of independent eigenvectors raises
 `NotDiagonalizableError`. For defective matrices use `P, J = A.decomposition("jordan")`;
@@ -81,3 +84,18 @@ choose `t` distinct from the entry symbols. A symbolic 2×2 matrix has the
 linear polynomial precisely on the scalar-matrix case and its characteristic
 polynomial otherwise. When neither case can be ruled out, the expression is
 `Piecewise`, so specializing the parameters also specializes the degree.
+
+For a matrix in a declared finite field, `A.minimal_polynomial(t)` returns
+a scoped polynomial over that field. It finds the first exact linear
+dependence of I, A, A², … in the field arithmetic. Unlike the characteristic
+polynomial, its degree can be smaller than the matrix order.
+
+A declared integer, rational, real or complex entry domain is also kept
+in the scoped minimal polynomial when all entries are exact rationals.
+Extending the coefficient field in characteristic zero does not change
+which matrix powers are linearly independent.
+
+For symbolic matrices of order three through eight, the same degree-change
+logic applies when exact entry arithmetic proves A² = A or A² = c·I. The
+exhibited quadratic is minimal unless the matrix is scalar. Undecided
+relations outside this fragment do not produce a generic polynomial.

@@ -242,3 +242,47 @@ def test_incomplete_gamma_fixed_integer_shape_is_continuous_across_the_negative_
 def test_lower_gamma_coupled_shape_and_argument_have_their_regular_limit():
     t = Symbol("gamma_joint_continuity_t")
     assert special.gamma_lower(1 + t, s=2 + t).limit(t, to=0) == special.gamma_lower(1, s=2)
+
+
+# This annulus lies beyond the old local chart but not in the right-tail
+# chart. Independent normalized horizontal-ray quadrature used 100 digits.
+@pytest.mark.parametrize("shape,z,real,imaginary", [
+    (0, 18, "2.792999504435877562019099534493804407112563875775615349741393241", None),
+    (-1, -18 + 2*I, "3.149826039672962358951333373646141334301009793323052721089483346",
+     "3.47501741398058451583329746612398319631992456563639538368616723"),
+])
+def test_upper_gamma_shape_derivative_encloses_the_middle_annulus(shape, z, real, imaginary):
+    from verin import exp
+
+    s = Symbol("upper_gamma_middle_shape")
+    partial = special.gamma_upper(z, s=s).derivative(s).substitute({s: shape})
+    box = (exp(z)*z**(1-shape)*partial).numeric(bits=16).enclosure
+    if imaginary is None:
+        assert exact(real).element_of(box).always()
+    else:
+        assert exact(real).element_of(box.real).always()
+        assert exact(imaginary).element_of(box.imaginary).always()
+
+
+@pytest.mark.parametrize("fun,shape,reference", [
+    (special.gamma_lower, "1/2", "0.0607283376210163019838208904266302091636166634843110027015322952"),
+    (special.gamma_upper, "1/2", "-0.0607283376210163019838208904266302091636166634843110027015322952"),
+    (special.gamma_upper, "-1", "-0.104678346736300413573637751716450318654352122416308820892169656"),
+])
+def test_incomplete_gamma_regular_argument_jet_encloses_cubic_coefficient(fun, shape, reference):
+    # mpmath at 90 digits: differentiate three times at 3/2 and divide by 3!.
+    x = Symbol("incomplete_gamma_regular_argument_x")
+    at = Expression.parse("3/4")
+    jet = fun(2*x, s=Expression.parse(shape)).series_expansion(x, at=at, up_to=3)
+    cubic = jet.coefficient_of(power=(x - at)**3) / 8
+    assert exact(reference).element_of(cubic.numeric(bits=16).enclosure).always()
+
+
+def test_incomplete_gamma_regular_argument_jets_cancel_in_the_complement():
+    x = Symbol("incomplete_gamma_regular_complement_x")
+    at = Expression.parse("3/2")
+    shape = Expression.parse("1/2")
+    upper = special.gamma_upper(x, s=shape).series_expansion(x, at=at, up_to=2)
+    lower = special.gamma_lower(x, s=shape).series_expansion(x, at=at, up_to=2)
+    quadratic = (x - at)**2
+    assert upper.coefficient_of(power=quadratic) + lower.coefficient_of(power=quadratic) == exact("0")
