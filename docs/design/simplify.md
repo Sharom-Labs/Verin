@@ -810,6 +810,18 @@ still have only sampled value agreement. This does not change the size
 ranking or prove the reference results' domains; it supplies additional
 exact evidence about Verin's results only.
 
+One of the two remaining sampled-value cases, `08f01f2c`, has an exact
+zero residual that neither returned form exposes. Name `caseVar0` through
+`caseVar5` in order `a` through `f`. Let `s = b − c`, `u = a√s`,
+`t = f s`, and `L = log(d exp(t)/e)`. The source and returned
+forms both require `a`, `s`, `d`, and `e` to be nonzero. In this domain,
+write `p = u/2` and `q = L/u`. The difference `(p+q)² − (p−q)² = 2L`
+implies `exp(−(p+q)²/2) = (e/d) exp(−t) exp(−(p−q)²/2)`, so the two
+terms cancel. This uses only `exp(log(w)) = w` for `w ≠ 0`; it does not
+split a complex logarithm, square away a branch choice, or define the
+answer at a pole. The two squared numerators in Wolfram `Simplify` are
+just the same `(p ± q)²/2` written over `8u²`. `FullSimplify` timed out.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
