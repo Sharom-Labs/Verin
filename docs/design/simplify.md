@@ -1061,6 +1061,15 @@ counts and largest same-domain gap remain unchanged. The fix addresses the
 off-panel witness above, where exact substitution had reached an inactive
 reciprocal.
 
+A separate off-panel regression affected membership tests: `FiniteSet()`
+is a valid set operand, but it does not serve as a declared symbol
+domain. Looking up its domain facts while deciding an ordered test
+raised an error. Piecewise construction now proves finite-set test
+definedness from the tested value and all set members. Qualification
+falls back to that ordered decision path when the set is not a symbol
+domain. In particular, solving `x = 2 ∧ x ∈ FiniteSet()` over the reals
+returns the empty set rather than raising or admitting `2`.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
