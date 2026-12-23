@@ -87,7 +87,10 @@ fn right_tail(z: &Complex, a: i64, bits: u64, run: &Run) -> Result<Option<Comple
 
 fn at_integer(z: &Complex, n: i64, bits: u64, run: &Run) -> Result<Complex, Error> {
     let z_size = norm(z)?;
-    let Some(bound) = (0..=4).find(|&k| z_size <= Dyadic::power_of_two(k)) else {
+    // Bridge to the right-tail threshold with the convergent series.
+    // The extra work bits below accommodate cancellation as exp(|z|)
+    // grows, and the geometric tail still certifies the actual error.
+    let Some(bound) = (0..=5).find(|&k| z_size <= Dyadic::power_of_two(k)) else {
         return Err(ArithmeticError::NotDetermined.into());
     };
     let limit = 1_i64 << bound;
@@ -119,26 +122,45 @@ fn at_integer(z: &Complex, n: i64, bits: u64, run: &Run) -> Result<Complex, Erro
     let half_residue = residue.divide(&exact(integer(2)), w, run)?;
     let constant = scaled(&difference, &half_residue, w, run)?;
 
-    let mut sum = real(0);
+    let mut plain = real(0);
+    let mut slope = real(0);
     let mut term = real(1);
     let ratio = negate(z);
     let bound = norm(&log)?.add(&Dyadic::ONE)?.multiply_by_power_of_two(1)?;
     let tolerance = Dyadic::power_of_two(-(bits as i64) - 12);
+    // In the bridge on the positive ray the actual partial is tiny.
+    // Also target accuracy after scaling by exp(z) z^(1+n): this
+    // removes exp(-z)/z from the series sum, independently of n.
+    let scaled_tolerance = if limit == 32 && is_real(z) && lower(&z.real)? >= integer(16) {
+        let exp = complex::exp(&ratio, w, run)?.real;
+        let factor = exp.divide(&z.real, w, run)?;
+        Some(tolerance.multiply(&lower(&factor)?, run)?)
+    } else {
+        None
+    };
     for k in 0..=512 {
         run.check()?;
         if k > n && k >= 2 * limit {
             let tail = norm(&term)?.multiply(&bound, run)?;
             // All omitted denominators k−n are ≥1, and the exponential
             // terms contract by at least a factor two from this term on.
-            if tail.multiply(&scale_bound, run)? <= tolerance {
+            if tail.multiply(&scale_bound, run)? <= tolerance
+                && scaled_tolerance
+                    .as_ref()
+                    .is_none_or(|target| tail <= *target)
+            {
+                let sum = add(&product(&log, &slope, w, run)?, &negate(&plain), w)?;
                 let sum = widened(sum, &tail, is_real(z))?;
                 return add(&constant, &negate(&product(&scale, &sum, w, run)?), w);
             }
         }
         if k != n {
             let inv = unit.divide(&exact(integer(k - n)), w, run)?;
-            let factor = scaled(&add(&log, &Complex::real(inv.negate()), w)?, &inv, w, run)?;
-            sum = add(&sum, &product(&term, &factor, w, run)?, w)?;
+            // Hoist the common logarithm out of the sum. Each stream
+            // still encloses its own roundoff before multiplying by Log(z).
+            let weighted = scaled(&term, &inv, w, run)?;
+            slope = add(&slope, &weighted, w)?;
+            plain = add(&plain, &scaled(&weighted, &inv, w, run)?, w)?;
         }
         let inv = unit.divide(&exact(integer(k + 1)), w, run)?;
         term = scaled(&product(&term, &ratio, w, run)?, &inv, w, run)?;

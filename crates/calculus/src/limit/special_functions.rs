@@ -1,9 +1,9 @@
 //! Limits of special functions along a real tail, after resolving the
 //! tendency and real domain of the argument.
 
-use verin_kernel::{BuiltinFunction, Expr, Integer, NodeView, Rational};
+use verin_kernel::{BuiltinFunction, Expr, FactBits, Integer, NodeView, Rational};
 
-use super::{Answer, Outcome, Stop, attempt, gruntz::Gruntz, soften};
+use super::{Answer, Evidence, Outcome, Stop, attempt, gruntz::Gruntz, soften};
 use crate::derivative::{
     complete_gamma,
     named::{Named, NamedFunctions},
@@ -136,6 +136,15 @@ pub(super) fn at_top(method: &mut Gruntz<'_, '_>, e: Expr) -> Result<Option<Answ
         }));
     }
     if let Some(head) = named
+        && let Some(outcome) = jacobi_at_top(method, head, arguments)?
+    {
+        return Ok(Some(Answer {
+            outcome,
+            conditions: Vec::new(),
+            cites: method.cites.clone(),
+        }));
+    }
+    if let Some(head) = named
         && let Some(outcome) = bessel_airy_at_top(method, head, arguments)?
     {
         return Ok(Some(Answer {
@@ -143,6 +152,24 @@ pub(super) fn at_top(method: &mut Gruntz<'_, '_>, e: Expr) -> Result<Option<Answ
             conditions: Vec::new(),
             cites: method.cites.clone(),
         }));
+    }
+    if named == Some(Named::Polylog) {
+        let &[z, s] = arguments else { return Ok(None) };
+        if !method.mentions(s)?
+            && ctx.facts(s)?.is_finite_scalar()
+            && ctx.facts(s)?.bits.contains(FactBits::POSITIVE)
+            && super::outcome::is_real(ctx, z)?
+            && matches!(soften(method.limit(z))?, Some(Outcome::NegativeInfinity))
+        {
+            // For fixed s>0, the Mellin integral for -Li_s(-r) on
+            // [0, log r] bounds it below by (log r)^s/(2 Γ(s+1)).
+            return Ok(Some(Answer {
+                outcome: Outcome::NegativeInfinity,
+                conditions: Vec::new(),
+                cites: method.cites.clone(),
+            }));
+        }
+        return Ok(None);
     }
     if named == Some(Named::LambertW) {
         let &[z, k] = arguments else {
@@ -285,6 +312,71 @@ fn integral_real_tail(
         (Named::ExponentialIntegral, -1) => Outcome::Value(ctx.integer(Integer::ZERO)?),
         _ => return Ok(None),
     }))
+}
+
+/// Real Jacobi limits at fixed rational parameter. For m<1 the phase
+/// advances without bound. An eventually continuous argument is required
+/// to infer oscillation: a discontinuous one could hit just period points.
+fn jacobi_at_top(
+    method: &mut Gruntz<'_, '_>,
+    head: Named,
+    arguments: &[Expr],
+) -> Result<Option<Outcome>, Stop> {
+    if !matches!(
+        head,
+        Named::JacobiSn | Named::JacobiCn | Named::JacobiDn | Named::JacobiAmplitude
+    ) {
+        return Ok(None);
+    }
+    let &[x, m] = arguments else { return Ok(None) };
+    let ctx = method.ctx;
+    let parameter = match ctx.view(m)? {
+        NodeView::Integer(i) => Rational::from_integer(i.clone()),
+        NodeView::Rational(q) => q.clone(),
+        _ => return Ok(None),
+    };
+    if parameter.signum() < 0 || parameter > Rational::ONE || !super::outcome::is_real(ctx, x)? {
+        return Ok(None);
+    }
+    let sign: i8 = match soften(method.limit(x))? {
+        Some(Outcome::PositiveInfinity) => 1,
+        Some(Outcome::NegativeInfinity) => -1,
+        _ => return Ok(None),
+    };
+    if parameter == Rational::ONE {
+        let exact = match head {
+            Named::JacobiSn => ctx.integer(Integer::from_i64(i64::from(sign)))?,
+            Named::JacobiCn | Named::JacobiDn => ctx.integer(Integer::ZERO)?,
+            Named::JacobiAmplitude => {
+                let pi = ctx.registry().function("pi").expect("registered pi");
+                let half = ctx.rational(
+                    Rational::from_i128_ratio(i128::from(sign), 2)
+                        .map_err(verin_kernel::Error::from)?,
+                )?;
+                ctx.multiply(half, ctx.construct(pi, &[])?)?
+            }
+            _ => unreachable!(),
+        };
+        return Ok(Some(Outcome::Value(exact)));
+    }
+    if head == Named::JacobiAmplitude {
+        return Ok(Some(Outcome::infinite(sign)));
+    }
+    let high = ctx.integer(Integer::ONE)?;
+    if head == Named::JacobiDn && parameter.is_zero() {
+        return Ok(Some(Outcome::Value(high)));
+    }
+    if !super::exp_log(ctx, x)? {
+        return Ok(None);
+    }
+    let low = if head == Named::JacobiDn {
+        let minus = ctx.integer(Integer::from_i64(-1))?;
+        let radicand = ctx.add(high, ctx.multiply(minus, m)?)?;
+        ctx.construct_builtin(BuiltinFunction::Sqrt, &[radicand])?
+    } else {
+        ctx.integer(Integer::from_i64(-1))?
+    };
+    Ok(Some(Outcome::NoLimit(Evidence::Oscillation { low, high })))
 }
 
 /// Only real rays and fixed real orders are used here. On the negative

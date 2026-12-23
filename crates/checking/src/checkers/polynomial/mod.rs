@@ -22,6 +22,7 @@ mod factored;
 mod gcd;
 pub(crate) mod groebner;
 mod identity;
+pub(super) mod integer_period;
 mod nonzero;
 pub(super) mod positive_power_shift;
 pub(super) mod quadratic_quotient;

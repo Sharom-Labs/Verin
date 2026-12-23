@@ -14,6 +14,7 @@ mod inequalities;
 
 mod inverse;
 mod linear;
+mod logarithms;
 mod methods;
 mod piecewise;
 mod properties;

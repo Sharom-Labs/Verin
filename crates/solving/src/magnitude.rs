@@ -1,7 +1,7 @@
 //! Preserve all real magnitude comparisons against a nonnegative rational:
 //! squaring is strictly increasing on nonnegative reals.
 
-use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, StandardDomain};
+use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, NodeView, StandardDomain};
 
 use crate::build;
 
@@ -100,4 +100,59 @@ impl Comparison {
         let b = ctx.power(self.bound, two)?;
         Ok(Some(if self.reversed { (b, a) } else { (a, b) }))
     }
+}
+
+/// A bounded, innermost-first search through arithmetic and scalar tests.
+/// Do not pull a magnitude out of a binder or a conditional expression:
+/// its operand need not be defined on an inactive path.
+pub(crate) fn innermost(
+    ctx: &Ctx<'_>,
+    expression: Expr,
+    variable: Expr,
+    fuel: &mut usize,
+) -> Result<Option<(Expr, Expr)>, Error> {
+    let Some(remains) = fuel.checked_sub(1) else {
+        return Ok(None);
+    };
+    *fuel = remains;
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(expression)?
+    else {
+        return Ok(None);
+    };
+    if function == F::Magnitude.id()
+        && let &[argument] = arguments
+    {
+        if let Some(inner) = innermost(ctx, argument, variable, fuel)? {
+            return Ok(Some(inner));
+        }
+        let facts = ctx.stored_facts(argument)?;
+        return Ok((facts.is_finite_scalar()
+            && facts.domain.standard.contains(StandardDomain::REALS)
+            && build::mentions(ctx, argument, &[variable])?)
+        .then_some((expression, argument)));
+    }
+    if [
+        F::Add,
+        F::Multiply,
+        F::And,
+        F::Equal,
+        F::NotEqual,
+        F::Less,
+        F::LessOrEqual,
+        F::Greater,
+        F::GreaterOrEqual,
+    ]
+    .iter()
+    .any(|f| f.id() == function)
+    {
+        for &argument in arguments {
+            if let Some(found) = innermost(ctx, argument, variable, fuel)? {
+                return Ok(Some(found));
+            }
+        }
+    }
+    Ok(None)
 }
