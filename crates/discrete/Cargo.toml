@@ -12,6 +12,8 @@ test = false
 
 [dependencies]
 verin-kernel.workspace = true
+verin-polynomials.workspace = true
+
 verin-rewriting.workspace = true
 verin-sets.workspace = true
 

@@ -59,7 +59,7 @@ mod square_root;
 mod trigonometric;
 mod zeta;
 
-pub(crate) use polylog::polylog;
+pub(crate) use polylog::{polylog, polylog_order_partial};
 pub(crate) use zeta::{order_partial as zeta_order_partial, zeta_function};
 
 use std::sync::Mutex;
@@ -82,11 +82,12 @@ pub(crate) use complete_gamma::{gamma_function, log_gamma, polygamma};
 use complex::Complex;
 pub(crate) use elliptic::{
     elliptic_integral_first_kind, elliptic_integral_second_kind, elliptic_integral_third_kind,
+    elliptic_third_partial,
 };
 pub(crate) use hypergeometric::{appell_f1, hypergeometric};
 pub(crate) use jacobi::{jacobi_amplitude, jacobi_cn, jacobi_dn, jacobi_sn};
 pub(crate) use lambert::lambert_w;
-pub(crate) use lerch::lerch_transcendent;
+pub(crate) use lerch::{lerch_order_partial, lerch_transcendent};
 
 pub(crate) use error_functions::{
     complementary_error_function, error_function, imaginary_error_function,

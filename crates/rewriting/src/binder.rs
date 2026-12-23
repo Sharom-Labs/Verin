@@ -17,6 +17,31 @@ pub fn abstract_body(ctx: &Ctx<'_>, body: Expr, variables: &[Expr]) -> Result<Ex
     ctx.lambda(arity, body)
 }
 
+/// Whether a small scalar expression contains no lexical slots. Decline
+/// nested binders and opaque nodes rather than walking or forcing them.
+#[doc(hidden)]
+pub fn slotless_scalar(ctx: &Ctx<'_>, expression: Expr) -> Result<bool, Error> {
+    fn walk(ctx: &Ctx<'_>, e: Expr, fuel: &mut u8) -> Result<bool, Error> {
+        if *fuel == 0 {
+            return Ok(false);
+        }
+        *fuel -= 1;
+        Ok(match ctx.view(e)? {
+            NodeView::Integer(_) | NodeView::Rational(_) | NodeView::Symbol(_) => true,
+            NodeView::Call { arguments, .. } => {
+                for &arg in arguments {
+                    if !walk(ctx, arg, fuel)? {
+                        return Ok(false);
+                    }
+                }
+                true
+            }
+            _ => false,
+        })
+    }
+    walk(ctx, expression, &mut 32)
+}
+
 /// Specializes a lexical lambda, lifting free slots to avoid capture.
 pub fn instantiate(ctx: &Ctx<'_>, lambda: Expr, values: &[Expr]) -> Result<Expr, Error> {
     instantiate_at(ctx, lambda, values, 0)

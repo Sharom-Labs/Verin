@@ -355,6 +355,7 @@ dependencies = [
  "verin-conditions",
  "verin-core-functions",
  "verin-declarations",
+ "verin-discrete",
  "verin-elementary-functions",
  "verin-execution",
  "verin-format",
@@ -411,6 +412,7 @@ name = "verin-discrete"
 version = "0.0.1"
 dependencies = [
  "verin-kernel",
+ "verin-polynomials",
  "verin-rewriting",
  "verin-sets",
 ]

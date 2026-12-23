@@ -67,3 +67,28 @@ differences in the binomial basis. The resulting moments are valid only for
 needed to define the original terms. Where growth or oscillation is proved
 instead, the result is signed infinity or `NoLimit`, respectively. These are
 symbolic methods; they do not use `.numeric()` as a convergence test.
+
+Factorial hypergeometric terms can use a bounded Gosper search. Factorial
+recurrence gives the exact shift ratio; the rational witness `R(k)` satisfies
+`R(k+1) t(k+1) - R(k) t(k) = t(k)`. The range checks are separate: the
+primitive must be defined at the needed endpoints, removable poles are
+canceled before endpoint evaluation, and the infinite method requires an
+eventually contracting factorial ratio. The existing recording mechanism
+stores the witness and permits exact replay without searching for it again.
+
+The first-order WZ convolution method recognizes the factorial form of
+`binomial(n,k) binomial(m,k+t)` over `0 .. n`, with integer `n,t >= 0`
+and `n+t <= m`.
+The identity is proved with `n` and `m` independent before specializing, so
+it also gives the square sum. Its recorded certificate includes the rational
+multiplier of the normalized shifted summand; replay checks its cleared
+polynomial identity. This is not a complete Zeilberger search for arbitrary
+definite sums. No new binomial notation or Lean evidence level is claimed.
+
+The power-series method inverts the existing complete Maclaurin term
+formulas, not a sampled prefix. Factorial series for exponential and the
+trigonometric and hyperbolic pairs converge absolutely. The logarithm series
+returns `-log(1-x)` on `abs(x) <= 1` with `x != 1`; the boundary is justified
+by Dirichlet convergence and the radial limit, without rearranging terms.
+At `x = 1` the concrete series diverges positively. A returned symbolic
+value retains its exact convergence condition.
