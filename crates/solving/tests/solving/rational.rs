@@ -56,6 +56,40 @@ fn a_quadratic_root_away_from_an_algebraic_denominator_is_kept() {
 }
 
 #[test]
+fn symbolic_affine_fractions_preserve_poles_in_finite_and_degenerate_cases() {
+    use crate::engine::*;
+    with_ctx(|ctx| {
+        let answer = solve_with(ctx, "y = b/(1+a*x)", "x", "auto")?;
+        assert!(
+            ctx.is_complete(answer, Default::default())?,
+            "{}",
+            cases_text(ctx, answer)
+        );
+        let set = ctx.solution_set(answer, Default::default())?;
+        for (a, b, y, expected) in [
+            ("2", "6", "1", "FiniteSet(5/2)"),
+            ("2", "0", "1", "FiniteSet()"),
+            ("2", "0", "0", "ImageSet(x, x, where=1+2*x != 0)"),
+            ("0", "4", "4", "ImageSet(x, x)"),
+        ] {
+            let replacement = [
+                (parse(ctx, "a"), parse(ctx, a)),
+                (parse(ctx, "b"), parse(ctx, b)),
+                (parse(ctx, "y"), parse(ctx, y)),
+            ];
+            let actual = ctx.force(ctx.substitute(set, &replacement, Default::default())?)?;
+            assert_eq!(
+                actual,
+                parse(ctx, expected),
+                "{a}, {b}, {y}: {}",
+                text(ctx, actual)
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn a_pole_moved_into_the_numerator_is_not_a_solution() {
     assert_eq!(solved("1/(1 + 1/(x - 1))", "x"), "FiniteSet()");
 }
