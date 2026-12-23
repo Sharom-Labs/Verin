@@ -965,6 +965,21 @@ def test_vector_shaped_spectral_norm_allows_symbolic_entries():
         assert norm.substitute({x: value}).evaluate() == Integer(expected)
 
 
+def test_two_axis_spectral_norm_uses_the_hermitian_gram_matrix():
+    from verin import I
+
+    a = Matrix([[1, I], [1, -I], [1, I]])
+    assert a.norm(p=2) == Integer(2)
+    assert a.transpose().norm(p=2) == Integer(2)
+
+
+def test_two_axis_spectral_norm_with_symbolic_coupling():
+    x = Symbol("two_axis_norm_parameter")
+    norm = Matrix([[1, 0], [0, 1], [x, x]]).norm(p=2)
+    for value, expected in [(0, 1), (2, 3)]:
+        assert norm.substitute({x: value}).evaluate() == Integer(expected)
+
+
 def test_matrix_minimal_polynomial_uses_the_biggest_jordan_block():
     x = Symbol("matrix_minpoly_x")
     a = Matrix([[2, 1, 0], [0, 2, 0], [0, 0, 2]])

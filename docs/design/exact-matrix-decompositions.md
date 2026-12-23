@@ -6,6 +6,12 @@ result; unpacking follows the order of the factors described below.
 recomputing the decomposition. It uses the matrix solver's conventions for
 inconsistent systems and families of solutions.
 
+`A.norm(p=2)` does not need a decomposition result. It uses the greatest
+Gram eigenvalue directly for rational matrices and handles diagonal
+matrices and matrices with one or two rows or columns, including finite
+symbolic or complex entries. With two axes it uses the larger eigenvalue
+of the 2×2 Hermitian Gram matrix; no ordering of symbolic roots is required.
+
 ## Parameters and conditions
 
 When the rank depends on a parameter, `A.rank()` returns a scalar
