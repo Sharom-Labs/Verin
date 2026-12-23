@@ -34,6 +34,9 @@ SAMPLED = r'''
 suiteSize[HoldComplete[Times[1, x_]]] := suiteSize[HoldComplete[x]];
 suiteSize[HoldComplete[Power[n_Integer, -1]]] /; n != 0 := 1;
 suiteSize[HoldComplete[Power[-1, Rational[1, 2]]]] := 1;
+(* Only value size is compared. A local guard is reported and checked,
+   but is not charged as a second piecewise partition. *)
+suiteSize[HoldComplete[ConditionalExpression[x_, _]]] := suiteSize[HoldComplete[x]];
 (* The cheap point evaluator does not always recognize exact poles at
    algebraic roots or at inverse trigonometric/exponential coordinates.
    Refine unresolved points and potential counterexamples, without deciding
@@ -48,16 +51,21 @@ frontierExactPole[h_] := MemberQ[Cases[h, Power[b_, e_] :>
    ordered test is not False. Inspect shorter positions first so a nested
    branch is not visited before its enclosing branch selects it. *)
 frontierAt[h_, exact_:False] := Module[{held = h, failure = False, pos, pw, n, i, test, selected, value},
-    While[failure === False && !FreeQ[held, _Piecewise],
-        pos = First[MinimalBy[Position[held, _Piecewise, {1, Infinity}], Length]];
+    While[failure === False && !FreeQ[held, _Piecewise | _ConditionalExpression],
+        pos = First[MinimalBy[Position[held, _Piecewise | _ConditionalExpression, {1, Infinity}], Length]];
         pw = Extract[held, pos, HoldComplete];
-        n = Replace[pw, HoldComplete[Piecewise[{pairs___}, ___]] :> Length[HoldComplete[pairs]]];
-        selected = If[MatchQ[pw, HoldComplete[Piecewise[_]]], HoldComplete[0], Extract[pw, {1, 2}, HoldComplete]];
-        Do[test = frontierAt[Extract[pw, {1, 1, i, 2}, HoldComplete], exact];
-            If[test === True, selected = Extract[pw, {1, 1, i, 1}, HoldComplete]; Break[]];
-            If[test =!= False,
-                selected = If[comparisonUndefined[test], HoldComplete[Undefined], HoldComplete[$Failed]];
-                Break[]], {i, n}];
+        If[MatchQ[pw, HoldComplete[ConditionalExpression[_, _]]],
+            test = frontierAt[Extract[pw, {1, 2}, HoldComplete], exact];
+            selected = Which[test === True, Extract[pw, {1, 1}, HoldComplete],
+                test === False || comparisonUndefined[test], HoldComplete[Undefined],
+                True, HoldComplete[$Failed]],
+            n = Replace[pw, HoldComplete[Piecewise[{pairs___}, ___]] :> Length[HoldComplete[pairs]]];
+            selected = If[MatchQ[pw, HoldComplete[Piecewise[_]]], HoldComplete[0], Extract[pw, {1, 2}, HoldComplete]];
+            Do[test = frontierAt[Extract[pw, {1, 1, i, 2}, HoldComplete], exact];
+                If[test === True, selected = Extract[pw, {1, 1, i, 1}, HoldComplete]; Break[]];
+                If[test =!= False,
+                    selected = If[comparisonUndefined[test], HoldComplete[Undefined], HoldComplete[$Failed]];
+                    Break[]], {i, n}]];
         value = frontierAt[selected, exact];
         If[comparisonUndefined[value] || value === $Failed, failure = value,
             held = ReplacePart[held, pos -> value]]];
@@ -175,10 +183,7 @@ def audit(session, case, result, *, is_native):
             value = result['simplify']
             if not value['complete']:
                 return {'status': 'incomplete'}
-            # An unrecognized nested guard must not silently disappear during translation.
-            if '.assume(' in value['value']:
-                return {'status': 'untranslated', 'reason': 'nested guard'}
-            candidate = native_result(value['value'])
+            candidate = native_result(value['value'], local_guards=True)
             guards = held_conditions(value['conditions'])
         else:
             if result['sample']['aborted']:

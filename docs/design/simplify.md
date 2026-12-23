@@ -433,7 +433,10 @@ The audit separately checks exact symbolic equality and agreement at exact
 substitutions (evaluated at up to 70 digits), including poles, negative and
 complex values, and piecewise boundaries where applicable. It keeps the
 source held until after substitution, checks ordered piecewise branches in
-order, and reports witnessed domain changes before any size gaps. A sampled
+order, and checks a branch-local guard only if its branch is selected. Like
+outer guards, local guards are retained for the domain audit but do not
+add to value size. The report lists witnessed domain changes before any
+size gaps. A sampled
 agreement or lack of witnesses does not certify equality on the entire
 domain. Timeouts, missing translations and unresolved checks are not wins.
 For a quality rerun, `--reuse-references` retains completed Wolfram
