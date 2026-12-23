@@ -125,10 +125,35 @@ fn condition_total(
     if let [value, set] = arguments
         && is(F::Element)
     {
-        return Ok(defined(*value)?
-            && ((matches!(ctx.view(*set)?, NodeView::Call { arguments: [], .. })
-                && ctx.domain_facts(*set)?.is_some())
-                || defined(*set)?));
+        if !defined(*value)? {
+            return Ok(false);
+        }
+        if let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(*set)?
+        {
+            // A finite set is defined when all its members are defined.
+            // In particular the empty set is not a declared symbol domain.
+            if Some(function) == ctx.registry().function("FiniteSet") {
+                for &member in arguments {
+                    if !defined(member)? {
+                        return Ok(false);
+                    }
+                }
+                return Ok(true);
+            }
+            if arguments.is_empty() {
+                match ctx.domain_facts(*set) {
+                    Ok(Some(_)) => return Ok(true),
+                    Err(error) if matches!(error.kind, ErrorKind::InvalidArgument { ref parameter } if parameter == "domain") =>
+                        {}
+                    Err(error) => return Err(error),
+                    Ok(None) => {}
+                }
+            }
+        }
+        return defined(*set);
     }
     if let [left, right] = arguments
         && [

@@ -399,11 +399,16 @@ fn qualification_operands<'w>(ctx: &Ctx<'w>, test: Expr) -> Result<Option<&'w [E
     if function == F::Element.id() {
         // Only nullary standard domains have no additional operands whose
         // definedness might have to be recovered.
-        return Ok(
-            (matches!(ctx.view(*set)?, NodeView::Call { arguments: [], .. })
-                && ctx.domain_facts(*set)?.is_some())
-            .then_some(std::slice::from_ref(value)),
-        );
+        if !matches!(ctx.view(*set)?, NodeView::Call { arguments: [], .. }) {
+            return Ok(None);
+        }
+        return match ctx.domain_facts(*set) {
+            Ok(facts) => Ok(facts.map(|_| std::slice::from_ref(value))),
+            Err(error) if matches!(error.kind, verin_kernel::ErrorKind::InvalidArgument { ref parameter } if parameter == "domain") => {
+                Ok(None)
+            }
+            Err(error) => Err(error),
+        };
     }
     Ok([
         F::Equal,
