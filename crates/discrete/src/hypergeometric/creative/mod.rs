@@ -13,6 +13,7 @@
 
 mod closed;
 mod linear;
+mod parametric;
 mod term;
 
 use verin_kernel::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, NodeView, Rational};
@@ -105,7 +106,7 @@ fn shift(ctx: &Ctx<'_>, p: &Poly, axis: usize, amount: i64) -> Result<Poly, Erro
             }
         }
     }
-    make(ctx, terms)
+    Poly::new(p.variable_count(), p.order(), terms, ctx.run()).map_err(polynomial_error)
 }
 
 struct Ratios {
@@ -368,6 +369,9 @@ fn encode(ctx: &Ctx<'_>, t: &Term, ratios: &Ratios, proof: &Proof) -> Result<Ans
 }
 
 pub(super) fn sum(ctx: &Ctx<'_>, body: Expr, a: Expr, b: Expr) -> Result<Option<Answer>, Error> {
+    if let Some(answer) = parametric::sum(ctx, body, a, b)? {
+        return Ok(Some(answer));
+    }
     let Some(t) = Term::read(ctx, body, a, b)? else {
         return Ok(None);
     };
@@ -389,6 +393,10 @@ pub(super) fn replay(
     b: Expr,
     answer: &Answer,
 ) -> Result<bool, Error> {
+    if matches!(ctx.view(answer.solution)?, NodeView::Call { function, .. } if function == B::Tuple.id())
+    {
+        return parametric::replay(ctx, body, a, b, answer);
+    }
     let Some(t) = Term::read(ctx, body, a, b)? else {
         return Ok(false);
     };
