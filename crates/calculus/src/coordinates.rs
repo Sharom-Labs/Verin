@@ -592,7 +592,7 @@ pub(crate) fn scalar_in(ctx: &Ctx<'_>, value: Expr, target: &Chart<'_>) -> Resul
     verin_rewriting::substitute(ctx, ctx.guarded(value, &conditions)?, &pairs)
 }
 
-fn change_frame(
+pub(crate) fn change_frame(
     ctx: &Ctx<'_>,
     values: &[Expr],
     source: Expr,

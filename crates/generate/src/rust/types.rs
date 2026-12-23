@@ -17,6 +17,7 @@ pub(super) fn kernel_names(kind: Type, names: &mut BTreeSet<&'static str>) {
         | Type::Point
         | Type::Frame
         | Type::Coordinates
+        | Type::Curve
         | Type::Rotation
         | Type::RigidTransform
         | Type::AffineTransform
@@ -151,6 +152,7 @@ pub(super) fn plain_type(kind: Type) -> &'static str {
         | Type::Point
         | Type::Frame
         | Type::Coordinates
+        | Type::Curve
         | Type::Rotation
         | Type::RigidTransform
         | Type::AffineTransform

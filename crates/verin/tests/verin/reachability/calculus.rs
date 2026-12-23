@@ -386,3 +386,42 @@ fn vector_in_coordinates_reaches_the_public_rust_api() {
         Ok(())
     });
 }
+
+#[test]
+#[rustfmt::skip]
+fn curve_parametric_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.curve_parametric(
+            ctx.parse("x", Default::default())?,
+            &[ctx.parse("x", Default::default())?, ctx.parse("0", Default::default())?, ctx.parse("0", Default::default())?],
+            &[ctx.parse("0", Default::default())?, ctx.parse("1", Default::default())?],
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn curve_reversed_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.curve_reversed(
+            ctx.parse("parametric_curve((t ↦ (t, 0, 0)), 0, 1, false)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn vector_line_integral_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.vector_line_integral(
+            ctx.parse("Vector(1, 2, 3)", Default::default())?,
+            ctx.parse("parametric_curve((t ↦ (t, 0, 0)), 0, 1, false)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
