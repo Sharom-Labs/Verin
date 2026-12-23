@@ -15,35 +15,37 @@ pub(crate) fn solve(
     solver: &Solver<'_, '_>,
     form: Expr,
     x: Expr,
+    depth: u32,
 ) -> Result<Option<Vec<Case>>, Error> {
     let ctx = solver.ctx;
     if ctx.registry().function("lambert_w").is_none() || domain::of(ctx, x)? != Domain::Reals {
         return Ok(None);
     }
     let mut other = Vec::new();
-    let mut coefficient = None;
+    let mut product = None;
+    let one = build::integer(ctx, 1)?;
     let terms = build::builtin_arguments(ctx, form, F::Add)?.unwrap_or(std::slice::from_ref(&form));
     for &term in terms {
         if !build::mentions(ctx, term, &[x])? {
             other.push(term);
             continue;
         }
-        if coefficient.is_some() {
+        if product.is_some() {
             return Ok(None);
         }
-        coefficient = product_coefficient(ctx, term, x)?;
-        if coefficient.is_none() {
+        product = composed_product(ctx, term, x)?;
+        if product.is_none() {
             return Ok(None);
         }
     }
-    let Some(coefficient) = coefficient else {
+    let Some((kernel, scale, coefficient)) = product else {
         return Ok(None);
     };
-    let z = build::divide(
-        ctx,
-        build::negate(ctx, build::add(ctx, &other)?)?,
-        coefficient,
-    )?;
+    let target = build::negate(ctx, build::add(ctx, &other)?)?;
+    let z = build::divide(ctx, build::multiply(ctx, &[scale, target])?, coefficient)?;
+    if kernel != x || scale != one {
+        return positive_preimages(solver, kernel, scale, z, x, depth);
+    }
     let real = ctx.construct_builtin(F::Element, &[z, build::call(ctx, "Reals", &[])?])?;
     let reality = build::decide(ctx, real)?;
     if reality == Truth::False {
@@ -113,35 +115,90 @@ pub(crate) fn solve(
     Ok(Some(cases))
 }
 
-/// Looks for `c*x*exp(x)`, allowing a nonzero exact rational scale `c`.
-fn product_coefficient(ctx: &Ctx<'_>, term: Expr, x: Expr) -> Result<Option<Expr>, Error> {
+/// Match `c*h*exp(k*h)` with nonzero rational scales and a rational
+/// polynomial `h`. Matching the kernel exactly avoids cancellations that
+/// could erase a restriction on `x`.
+fn composed_product(
+    ctx: &Ctx<'_>,
+    term: Expr,
+    x: Expr,
+) -> Result<Option<(Expr, Expr, Expr)>, Error> {
     let Some(factors) = build::builtin_arguments(ctx, term, F::Multiply)? else {
         return Ok(None);
     };
-    let mut scale = None;
-    let mut plain = false;
-    let mut exponential = false;
+    let mut h = None;
+    let mut u = None;
+    let mut scales = Vec::new();
     for &factor in factors {
-        if factor == x && !plain {
-            plain = true;
-        } else if !exponential && build::builtin_arguments(ctx, factor, F::Exp)? == Some(&[x][..]) {
-            exponential = true;
-        } else if scale.is_none()
-            && build::rational_value(ctx, factor)?.is_some_and(|n| n.signum() != 0)
-        {
-            scale = Some(factor);
-        } else {
+        if build::rational_value(ctx, factor)?.is_some_and(|q| q.signum() != 0) {
+            scales.push(factor);
+        } else if let Some(&[argument]) = build::builtin_arguments(ctx, factor, F::Exp)? {
+            if u.replace(argument).is_some() {
+                return Ok(None);
+            }
+        } else if h.replace(factor).is_some() {
             return Ok(None);
         }
     }
-    if plain && exponential {
-        Ok(Some(match scale {
-            Some(c) => c,
-            None => build::integer(ctx, 1)?,
-        }))
-    } else {
-        Ok(None)
+    let (Some(h), Some(u)) = (h, u) else {
+        return Ok(None);
+    };
+    let Some(p) = crate::polynomial::read(ctx, h, &[x])? else {
+        return Ok(None);
+    };
+    if !(1..=2).contains(&p.total_degree()) || !p.is_rational(ctx)? {
+        return Ok(None);
     }
+    let k = if u == h {
+        build::integer(ctx, 1)?
+    } else if let Some(&[a, b]) = build::builtin_arguments(ctx, u, F::Multiply)? {
+        if a == h {
+            b
+        } else if b == h {
+            a
+        } else {
+            return Ok(None);
+        }
+    } else {
+        return Ok(None);
+    };
+    if !build::rational_value(ctx, k)?.is_some_and(|q| q.signum() != 0) {
+        return Ok(None);
+    }
+    Ok(Some((h, k, build::multiply(ctx, &scales)?)))
+}
+
+/// For a proved positive right side there is exactly one real `w`.
+/// Solve `h(x) = w/k` using the real principal branch.
+fn positive_preimages(
+    solver: &Solver<'_, '_>,
+    kernel: Expr,
+    scale: Expr,
+    z: Expr,
+    x: Expr,
+    depth: u32,
+) -> Result<Option<Vec<Case>>, Error> {
+    let ctx = solver.ctx;
+    let Some(z_value) = build::rational_value(ctx, z)? else {
+        return Ok(None);
+    };
+    if z_value.signum() <= 0 {
+        return Ok(None);
+    }
+    let zero = build::integer(ctx, 0)?;
+    let w = build::call(ctx, "lambert_w", &[z, zero])?;
+    let target = build::divide(ctx, w, scale)?;
+    let equation = build::subtract(ctx, kernel, target)?;
+    let cases = solver.solve(&[equation], &[x], depth + 1)?;
+    let [case] = cases.as_slice() else {
+        return Ok(None);
+    };
+    if !build::is_builtin(ctx, case.condition, F::True)?
+        || value::finite_members(ctx, case.set)?.is_none()
+    {
+        return Ok(None);
+    }
+    Ok(Some(cases))
 }
 
 /// Strict order from disjoint guaranteed enclosures, never equality by proximity.

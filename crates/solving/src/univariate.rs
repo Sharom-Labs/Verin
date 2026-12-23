@@ -13,7 +13,7 @@
 //! Several equations in the unknown: the first is solved and its
 //! solutions kept where the others are decided to vanish.
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Truth, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, StandardDomain, Truth, Value};
 
 use crate::build;
 use crate::domain::{self, Domain};
@@ -198,6 +198,14 @@ fn quadratic(
         Domain::Reals => {
             let mut real = true;
             for &coefficient in c {
+                if ctx
+                    .facts(coefficient)?
+                    .domain
+                    .standard
+                    .contains(StandardDomain::REALS)
+                {
+                    continue;
+                }
                 let reals = build::call(ctx, "Reals", &[])?;
                 let member =
                     ctx.construct_builtin(BuiltinFunction::Element, &[coefficient, reals])?;
@@ -205,6 +213,13 @@ fn quadratic(
             }
             if !real {
                 return solver.unsolved(forms, &unknowns);
+            }
+            let sign = ctx.facts(discriminant)?.bits;
+            if sign.contains(FactBits::POSITIVE) {
+                return value::always(ctx, pair);
+            }
+            if sign.contains(FactBits::NEGATIVE) {
+                return value::always(ctx, value::empty_set(ctx)?);
             }
             let greater = ctx.construct_builtin(BuiltinFunction::Greater, &[discriminant, zero])?;
             let less = ctx.construct_builtin(BuiltinFunction::Less, &[discriminant, zero])?;
