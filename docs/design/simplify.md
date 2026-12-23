@@ -695,6 +695,36 @@ is unmeasured here, not counted as an improvement. The audited rankings
 remain 40 / 98 / 41 and 52 / 104 / 19 against `Simplify` and `FullSimplify`.
 Audited rational excess against `Simplify` fell from 256 to 242 leaves.
 
+### Closed algebraic zero proofs
+
+A small, closed residual that mixes radicals with rational angles, or
+contains a root of an algebraic radicand, can vanish without exposing a
+simpler spelling of any individual constant. Keep these calls symbolic
+unless the residual is proved to vanish. Ordinary symbolic sums do not
+enter algebraic elimination. The reader bounds the size of the input,
+constant coefficients, and the dimension of the exact quotient. It
+admits only total arithmetic on the supported constants, not a division
+by a possibly zero algebraic expression.
+
+For `θ = mπ/n`, cosine satisfies `T_n(cos θ) = (−1)^m`, using the
+Chebyshev recurrence; sine uses the complementary angle. For tangent,
+`Im[(1 + it)^n] = 0` when `t = tan θ` is defined. The finite roots
+partition by the reduced denominator of `k/n`; dividing out the
+proper-denominator factors shrinks the relation without selecting a
+conjugate by approximation. A reduced denominator of two is a tangent
+pole and is not admitted. A principal power `r = b^(p/q)` with positive
+rational exponent satisfies `r^q = b^p`, whether or not `b` itself
+contains radicals.
+
+In the common rational quotient, exact linear dependence gives
+`P(e) = 0` for the residual `e`. If `P = X^k Q` with `k > 0`, the checker
+evaluates `Q` on an outward-rounded enclosure of `e`. Only when the
+cofactor is excluded from zero does it conclude `e = 0`. A small
+residual alone is not evidence of equality, and a relation alone would
+allow the wrong tangent conjugate or root branch. The result's
+`rewrite_chain` certificate rechecks this exact decision from its two
+sides. No new public operation or special-angle table entry is needed.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
