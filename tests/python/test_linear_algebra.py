@@ -1155,3 +1155,15 @@ def test_symbolic_diagonalizability_of_independent_blocks(offset, expected):
     # eigenvalue across blocks does not make either block defective.
     a = Matrix([[x, 0, 1, 0], [0, x + 1, 0, 1], [0, 0, x + offset, 0], [0, 0, 0, x]])
     assert a.is_diagonalizable() is expected
+
+
+@pytest.mark.parametrize("lower", [False, True])
+@pytest.mark.parametrize("corner, expected", [(0, False), (2, True), (None, Unknown)])
+def test_symbolic_diagonalizability_when_a_triangular_block_has_a_repeated_root(corner, expected, lower):
+    x = Symbol("triangular_diagonalizability_x")
+    if corner is None:
+        corner = Symbol("triangular_diagonalizability_corner")
+    a = Matrix([[x, 1, corner], [0, x + 1, 2], [0, 0, x]])
+    if lower:
+        a = a.transpose()
+    assert a.is_diagonalizable() is expected
