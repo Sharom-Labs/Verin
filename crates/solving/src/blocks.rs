@@ -5,7 +5,7 @@
 //! the tuples of their product. Called only for systems that are not
 //! linear (elimination treats a linear system at once).
 
-use verin_kernel::{Error, Expr};
+use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, Truth};
 
 use crate::build;
 use crate::operation::Solver;
@@ -93,6 +93,108 @@ pub(crate) fn solve(
         });
     }
     Ok(Some(cases))
+}
+
+/// A square system of explicit assignments, solved in dependency order.
+/// Eliminate only a unit-coefficient variable whose assigned value is
+/// independent of all remaining unknowns. Each step is then equivalent to
+/// substituting the one possible value and dropping that assignment.
+/// Partial right sides are left to the general solver.
+pub(crate) fn assignments(
+    ctx: &Ctx<'_>,
+    forms: &[Expr],
+    unknowns: &[Expr],
+) -> Result<Option<Vec<Case>>, Error> {
+    if !(2..=16).contains(&unknowns.len()) || forms.len() != unknowns.len() {
+        return Ok(None);
+    }
+    for &unknown in unknowns {
+        if !ctx.facts(unknown)?.is_finite_scalar() {
+            return Ok(None);
+        }
+    }
+    let mut pending = forms.to_vec();
+    let mut unassigned = unknowns.to_vec();
+    let mut assigned = Vec::with_capacity(unknowns.len());
+    while !unassigned.is_empty() {
+        ctx.check()?;
+        let mut next = None;
+        for (i, &form) in pending.iter().enumerate() {
+            let Some(terms) = build::builtin_arguments(ctx, form, F::Add)? else {
+                continue;
+            };
+            for (j, &unknown) in unassigned.iter().enumerate() {
+                let negative = build::negate(ctx, unknown)?;
+                let Some(k) = terms
+                    .iter()
+                    .position(|&term| term == unknown || term == negative)
+                else {
+                    continue;
+                };
+                let others: Vec<_> = terms
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(l, &term)| (l != k).then_some(term))
+                    .collect();
+                let mut independent = true;
+                for &term in &others {
+                    if build::mentions(ctx, term, &unassigned)? {
+                        independent = false;
+                        break;
+                    }
+                }
+                if independent {
+                    let sum = build::add(ctx, &others)?;
+                    let right = if terms[k] == unknown {
+                        build::negate(ctx, sum)?
+                    } else {
+                        sum
+                    };
+                    if ctx.facts(right)?.is_finite_scalar()
+                        && verin_core_functions::generator_guards(ctx, &[right], &[])?.is_empty()
+                    {
+                        next = Some((i, j, right));
+                        break;
+                    }
+                }
+            }
+            if next.is_some() {
+                break;
+            }
+        }
+        let Some((i, j, right)) = next else {
+            return Ok(None);
+        };
+        pending.swap_remove(i);
+        let unknown = unassigned.swap_remove(j);
+        match crate::domain::admits(ctx, right, unknown)? {
+            Truth::True => {}
+            Truth::False => return Ok(Some(value::always(ctx, value::empty_set(ctx)?)?)),
+            _ => return Ok(None),
+        }
+        for form in &mut pending {
+            let Some(replaced) = build::substitute(ctx, *form, &[(unknown, right)])? else {
+                return Ok(None);
+            };
+            *form = replaced;
+        }
+        assigned.push((unknown, right));
+    }
+    let values = unknowns
+        .iter()
+        .map(|unknown| {
+            assigned
+                .iter()
+                .find(|(u, _)| u == unknown)
+                .map(|(_, value)| *value)
+                .ok_or_else(|| crate::internal("assignment missing its unknown"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let element = value::element(ctx, &values)?;
+    Ok(Some(value::always(
+        ctx,
+        value::finite_set(ctx, &[element])?,
+    )?))
 }
 
 /// The members of a finite set, or `None` for any other set.

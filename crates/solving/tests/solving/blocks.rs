@@ -24,3 +24,40 @@ fn parameter_cases_of_a_block_carry_over() {
         "Piecewise((FiniteSet((-1, 1/a), (1, 1/a)), a ≠ 0), (FiniteSet(), a = 0))"
     );
 }
+
+#[test]
+fn dependent_transcendental_assignments_respect_the_requested_tuple_order() {
+    use crate::engine::*;
+    with_ctx(|ctx| {
+        declare(
+            ctx,
+            &[
+                ("x", "Reals"),
+                ("y", "Reals"),
+                ("z", "Reals"),
+                ("a", "Reals"),
+            ],
+        );
+        let result = solve_with(
+            ctx,
+            "z=tanh(x) ∧ y=sinh(cos(a)) ∧ x=cosh(cos(4))",
+            "z, x, y",
+            "auto",
+        )?;
+        assert!(
+            ctx.is_complete(result, Default::default())?,
+            "{}",
+            cases_text(ctx, result)
+        );
+        let expected = [
+            parse(ctx, "tanh(cosh(cos(4)))"),
+            parse(ctx, "cosh(cos(4))"),
+            parse(ctx, "sinh(cos(a))"),
+        ];
+        assert_eq!(
+            ctx.solution_values(result, Default::default())?,
+            vec![expected.to_vec()]
+        );
+        Ok(())
+    });
+}
