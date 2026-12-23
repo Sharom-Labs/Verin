@@ -400,7 +400,10 @@ full arguments except at exact specializations.
 series, with a simple pole at one and no cut in `s`. `zeta_function(s, a=a)`
 is the Hurwitz continuation in `s` of the series of principal powers
 $(n+a)^{-s}$, $n=0,1,\ldots$, on $\Re a>0$, the branch supported by OSR.
-At `a=1` the definitions agree. The closed left half-plane is not assigned
+At `a=1` the definitions agree. For exact integers $-63\le s\le0$,
+a certified right-half-plane shift normalizes to $-B_{1-s}(a)/(1-s)$,
+the terminating Euler–Maclaurin value. This polynomial is not a domain
+extension in the shift. The closed left half-plane is not assigned
 Hurwitz values by this contract. The fixed-`s` partial derivative in `a` is
 $-s\,\zeta(s+1,a)$ for $s\ne0,1$, and $-1$ at zero, since
 $\zeta(0,a)=1/2-a$. In particular, multiplying zero by a call at the pole
