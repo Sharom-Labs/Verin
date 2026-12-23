@@ -255,7 +255,14 @@ fn join_conditions(
             None => vec![part],
         };
         for conjunct in conjuncts {
-            let mut decision = decide(ctx, conjunct)?;
+            let mut decision = if preserve_definedness {
+                // Qualification is true only where each conjunct is true AND
+                // defined. Recover the operand domain below instead of asking
+                // the strict piecewise selector to erase this predicate.
+                verin_core_functions::decide(ctx, conjunct)?
+            } else {
+                decide(ctx, conjunct)?
+            };
             if preserve_definedness && matches!(decision, Truth::Unknown | Truth::UnknownWith(_)) {
                 decision = decide_real_order(ctx, conjunct)?;
             }

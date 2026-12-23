@@ -1,6 +1,8 @@
 //! Rebuild ordered piecewise branches without visiting dead values.
 
-use crate::{BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, Integer, NodeView};
+use crate::{
+    BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, Integer, NodeView, handles::Handles,
+};
 
 impl Ctx<'_> {
     /// Shared by structural substitution and lambda application. A reached
@@ -25,10 +27,10 @@ impl Ctx<'_> {
             &mut rebuild,
             |_| {},
         )?;
-        if branches == arguments {
+        if branches.as_slice() == arguments {
             return Ok(original);
         }
-        self.construct_builtin(F::Piecewise, &branches)
+        self.construct_builtin(F::Piecewise, branches.as_slice())
     }
 
     fn rebuild_ordered_branches(
@@ -37,12 +39,12 @@ impl Ctx<'_> {
         indicator: bool,
         rebuild: &mut dyn FnMut(Expr, bool) -> Result<Option<Expr>, Error>,
         mut observed: impl FnMut(Expr),
-    ) -> Result<Vec<Expr>, Error> {
+    ) -> Result<Handles, Error> {
         let zero = self.integer(Integer::ZERO)?;
         let one = self.integer(Integer::ONE)?;
         let truth = self.construct_builtin(F::True, &[])?;
-        let mut branches = Vec::with_capacity(2 * arguments.size_hint().0);
-        let mut excluded = Vec::new();
+        let mut branches = Handles::with_capacity(2 * arguments.size_hint().0);
+        let mut excluded = Handles::with_capacity(0);
         for (value, test) in arguments {
             let selection = if let Some((condition, negate)) = test {
                 self.rebuild_ordered_test(condition, rebuild)
@@ -68,7 +70,12 @@ impl Ctx<'_> {
             let probe =
                 |ctx: &Ctx<'_>| ctx.construct_builtin(F::Piecewise, &[zero, condition, one, truth]);
             // These stand-ins are not part of the result's derivation.
-            let decision = if self.recording() {
+            let decision = if condition == truth {
+                zero
+            } else if matches!(self.view(condition)?, NodeView::Call { function, arguments: [] } if function == F::False.id())
+            {
+                one
+            } else if self.recording() {
                 probe(&self.nested(self.settings().clone(), None, self.invocation))?
             } else {
                 probe(self)?
@@ -101,10 +108,10 @@ impl Ctx<'_> {
                         if let [only] = parts.as_slice() {
                             *only
                         } else {
-                            self.construct_builtin(F::And, &parts)?
+                            self.construct_builtin(F::And, parts.as_slice())?
                         }
                     };
-                    branches.extend([value, reached]);
+                    branches.extend_from_slice(&[value, reached]);
                 }
                 Err(error) if undefined(&error) => {
                     excluded.push(self.construct_builtin(F::Not, &[condition])?);
@@ -142,7 +149,7 @@ impl Ctx<'_> {
                 arguments,
             } => (function, arguments),
             NodeView::Guarded { value, conditions } => {
-                let mut guards = Vec::with_capacity(conditions.len());
+                let mut guards = Handles::with_capacity(conditions.len());
                 for &guard in conditions {
                     let updated = self.rebuild_ordered_test(guard, rebuild)?;
                     if updated != guard {
@@ -163,10 +170,10 @@ impl Ctx<'_> {
                     guards.push(updated);
                 }
                 let updated = self.rebuild_ordered_test(value, rebuild)?;
-                return if updated == value && guards == conditions {
+                return if updated == value && guards.as_slice() == conditions {
                     Ok(condition)
                 } else {
-                    self.guarded(updated, &guards)
+                    self.guarded(updated, guards.as_slice())
                 };
             }
             _ => return rebuild(condition, false).map(|e| e.unwrap_or(condition)),
@@ -186,32 +193,29 @@ impl Ctx<'_> {
             return rebuild(condition, false).map(|e| e.unwrap_or(condition));
         }
         let one = self.integer(Integer::ONE)?;
-        // These are symbolic branches, not input to the substitution map:
-        // substitutions must never match a synthetic value or negation.
-        let mut indicator = Vec::new();
-        if function == F::And.id() || function == F::Or.id() {
-            for (i, &test) in arguments.iter().enumerate() {
-                self.check()?;
-                // Distinct adjacent values keep the tests separate even if
-                // the constructor can prove them all total before substitution.
-                let reject = self.integer(Integer::from_i64(if i % 2 == 0 { 0 } else { 2 }))?;
-                indicator.push((reject, Some((test, function == F::And.id()))));
-            }
-        } else if function == F::Implies.id()
-            && let [left, right] = arguments
-        {
-            // A ⇒ B is ¬(A ∧ ¬B): it succeeds as soon as ¬A or B holds.
-            indicator.push((self.integer(Integer::ZERO)?, Some((*left, true))));
-            indicator.push((self.integer(Integer::from_i64(2))?, Some((*right, false))));
-        } else {
+        let zero = self.integer(Integer::ZERO)?;
+        let two = self.integer(Integer::from_i64(2))?;
+        if function == F::Implies.id() && arguments.len() != 2 {
             return rebuild(condition, false).map(|e| e.unwrap_or(condition));
         }
-        indicator.push((one, None));
-        let mut observed = Vec::with_capacity(arguments.len());
-        let branches =
-            self.rebuild_ordered_branches(indicator.into_iter(), true, rebuild, |test| {
-                observed.push(test);
-            })?;
+        // Distinct adjacent stand-ins keep the terms separate. Stream
+        // them: an unreachable suffix never needs to be built or visited.
+        // A ⇒ B is ¬(A ∧ ¬B): it succeeds as soon as ¬A or B holds.
+        let indicator = arguments
+            .iter()
+            .copied()
+            .enumerate()
+            .map(|(i, test)| {
+                let stop = if i % 2 == 0 { zero } else { two };
+                let negate = function == F::And.id() || (function == F::Implies.id() && i == 0);
+                (stop, Some((test, negate)))
+            })
+            .chain(std::iter::once((one, None)));
+        let mut observed = Handles::with_capacity(arguments.len());
+        let branches = self.rebuild_ordered_branches(indicator, true, rebuild, |test| {
+            observed.push(test);
+        })?;
+        let observed = observed.as_slice();
         if observed == arguments {
             return Ok(condition);
         }
@@ -219,14 +223,14 @@ impl Ctx<'_> {
             // Keep the original vocabulary when no suffix was skipped and
             // rebuilding did not add a guard that could float past a test.
             let mut guarded = false;
-            for &operand in &observed {
+            for &operand in observed {
                 guarded |= matches!(self.view(operand)?, NodeView::Guarded { .. });
             }
             if !guarded {
-                return self.construct(function, &observed);
+                return self.construct(function, observed);
             }
         }
-        let selected = self.construct_builtin(F::Piecewise, &branches)?;
+        let selected = self.construct_builtin(F::Piecewise, branches.as_slice())?;
         let survived = self.construct_builtin(F::Equal, &[selected, one])?;
         if function == F::And.id() {
             Ok(survived)

@@ -9,9 +9,10 @@ use std::cmp::Ordering;
 
 use verin_arithmetic::{Integer, Rational};
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, IdSet, NodeView, StandardDomain, Truth,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, NodeView, StandardDomain, Truth,
 };
 
+use crate::buffer::Buffer;
 use crate::facts::{nonnegative, nonpositive, nonzero};
 
 /// Decides `condition` from facts.
@@ -66,34 +67,71 @@ pub fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
     }
 }
 
-/// Sufficient evidence that evaluating a predicate cannot hit a pole.
-/// For a connective, requiring every part to be total is conservative:
-/// short-circuit evaluation may need fewer of them at any one point.
+/// Prove that every reachable test is defined, using only the nonzero
+/// facts contributed by earlier operands on the path to that test.
 pub(super) fn condition_is_total(ctx: &Ctx<'_>, condition: Expr) -> Result<bool, Error> {
+    condition_total(ctx, condition, &mut Buffer::new(condition), &mut 64)
+}
+
+fn condition_total(
+    ctx: &Ctx<'_>,
+    condition: Expr,
+    nonzero: &mut Buffer<Expr, 4>,
+    remaining: &mut u8,
+) -> Result<bool, Error> {
     use BuiltinFunction as F;
-    let mut pending = vec![condition];
-    let mut seen = IdSet::default();
-    while let Some(next) = pending.pop() {
-        if !seen.insert(next) {
-            continue;
+    let Some(left) = remaining.checked_sub(1) else {
+        return Ok(false);
+    };
+    *remaining = left;
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(condition)?
+    else {
+        return Ok(false);
+    };
+    let is = |builtin: F| function == builtin.id();
+    if is(F::True) || is(F::False) {
+        return Ok(true);
+    }
+    if is(F::And) || is(F::Or) || is(F::Implies) {
+        let original = nonzero.as_slice().len();
+        let on_true = !is(F::Or);
+        let total = (|| {
+            for (index, &test) in arguments.iter().enumerate() {
+                if !condition_total(ctx, test, nonzero, remaining)? {
+                    return Ok(false);
+                }
+                if index + 1 != arguments.len()
+                    && let Some(base) = nonzero_on_path(ctx, test, on_true)?
+                {
+                    nonzero.push(base);
+                }
+            }
+            Ok(true)
+        })();
+        while nonzero.as_slice().len() > original {
+            nonzero.pop();
         }
-        ctx.check()?;
-        let NodeView::Call {
-            function,
-            arguments,
-        } = ctx.view(next)?
-        else {
-            return Ok(false);
-        };
-        if function == F::True.id() || function == F::False.id() {
-            continue;
-        }
-        if [F::And, F::Or, F::Implies, F::Not]
-            .iter()
-            .any(|f| f.id() == function)
-        {
-            pending.extend_from_slice(arguments);
-        } else if [
+        return total;
+    }
+    if let [test] = arguments
+        && is(F::Not)
+    {
+        return condition_total(ctx, *test, nonzero, remaining);
+    }
+    let defined = |value| crate::guards::defined_under(ctx, value, nonzero.as_slice());
+    if let [value, set] = arguments
+        && is(F::Element)
+    {
+        return Ok(defined(*value)?
+            && ((matches!(ctx.view(*set)?, NodeView::Call { arguments: [], .. })
+                && ctx.domain_facts(*set)?.is_some())
+                || defined(*set)?));
+    }
+    if let [left, right] = arguments
+        && [
             F::Equal,
             F::NotEqual,
             F::Greater,
@@ -101,31 +139,32 @@ pub(super) fn condition_is_total(ctx: &Ctx<'_>, condition: Expr) -> Result<bool,
             F::Less,
             F::LessOrEqual,
         ]
-        .iter()
-        .any(|f| f.id() == function)
-        {
-            for &value in arguments {
-                if !crate::guards::defined(ctx, value)? {
-                    return Ok(false);
-                }
-            }
-        } else if let [value, set] = arguments
-            && function == F::Element.id()
-        {
-            // Standard constant domains are total even when they do not
-            // carry a scalar function's totality property.
-            let standard_constant = matches!(ctx.view(*set)?, NodeView::Call { arguments: [], .. })
-                && ctx.domain_facts(*set)?.is_some();
-            if !crate::guards::defined(ctx, *value)?
-                || (!standard_constant && !crate::guards::defined(ctx, *set)?)
-            {
-                return Ok(false);
-            }
-        } else {
-            return Ok(false);
+        .into_iter()
+        .any(is)
+    {
+        return Ok(defined(*left)? && defined(*right)?);
+    }
+    Ok(false)
+}
+
+fn nonzero_on_path(ctx: &Ctx<'_>, test: Expr, on_true: bool) -> Result<Option<Expr>, Error> {
+    use BuiltinFunction as F;
+    let NodeView::Call {
+        function,
+        arguments: [a, b],
+    } = ctx.view(test)?
+    else {
+        return Ok(None);
+    };
+    if function != (if on_true { F::NotEqual } else { F::Equal }).id() {
+        return Ok(None);
+    }
+    for (&zero, &base) in [(a, b), (b, a)] {
+        if matches!(ctx.view(zero)?, NodeView::Integer(n) if n.is_zero()) {
+            return Ok(Some(base));
         }
     }
-    Ok(true)
+    Ok(None)
 }
 
 fn negate(truth: Truth) -> Truth {

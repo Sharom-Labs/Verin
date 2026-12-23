@@ -22,15 +22,23 @@ pub(crate) fn proves(
 ) -> Checked<bool> {
     let ring = Ring(width);
     let (mut a, mut b) = (Poles::default(), Poles::default());
-    let left = inspect(&ring, l, r, lits, &mut a, run)?;
-    let right = inspect(&ring, r, l, lits, &mut b, run)?;
-    Ok(checked(cross_products(
+    let left = read(&ring, claim::value(l), r, lits, &mut a, run)?;
+    let right = read(&ring, claim::value(r), l, lits, &mut b, run)?;
+    if !checked(cross_products(
         &left.numerator,
         &left.denominator,
         &right.numerator,
         &right.denominator,
         run,
-    ))? && a.agrees_with(&b, run)?)
+    ))? {
+        return Ok(false);
+    }
+    // An unequal formal numerator cannot certify the claim, regardless of
+    // which explicit guards it carries. Lower the guard polynomials only
+    // after the value comparison succeeds.
+    inspect_guards(&ring, l, r, lits, &mut a, run)?;
+    inspect_guards(&ring, r, l, lits, &mut b, run)?;
+    a.agrees_with(&b, run)
 }
 
 // An atom retained solely in a nonzero guard is still evaluated before
@@ -71,18 +79,18 @@ fn read(
     Ok(f)
 }
 
-fn inspect(
+fn inspect_guards(
     ring: &Ring,
     s: &Subject,
     other: &Subject,
     lits: &[Rational],
     poles: &mut Poles,
     run: &Run,
-) -> Checked<Fraction<Pair>> {
+) -> Checked<()> {
     match s {
-        Subject::Value(e) => read(ring, e, other, lits, poles, run),
+        Subject::Value(_) => Ok(()),
         Subject::UnlessEqual(inner, l, r) => {
-            let value = inspect(ring, inner, other, lits, poles, run)?;
+            inspect_guards(ring, inner, other, lits, poles, run)?;
             let a = read(ring, l, other, lits, poles, run)?;
             let b = read(ring, r, other, lits, poles, run)?;
             poles.push(checked(cross_difference(
@@ -92,7 +100,7 @@ fn inspect(
                 &b.denominator,
                 run,
             ))?);
-            Ok(value)
+            Ok(())
         }
     }
 }
