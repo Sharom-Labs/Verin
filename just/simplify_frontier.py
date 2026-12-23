@@ -199,7 +199,7 @@ def audit(session, case, result, *, is_native):
     finite = str('ExtendedReals' not in domains.values())
     targeted = ','.join('{' + ','.join(f'{x}->({v})' for x, v in p.items() if x in domains) + '}'
                         for p in case.get('probes', []))
-    return exchange(session, f'''
+    reply = exchange(session, f'''
         workloadDomain = {assumptions(case)};
         fSource = {wolfram_expression(case['wolfram'], held=True)};
         fOutput = {candidate}; fGuards = {guards};
@@ -215,6 +215,12 @@ def audit(session, case, result, *, is_native):
             frontierAudit[fSource, fOutput, fGuards, fSourceGuards, workloadDomain, fPoints, {closed}, {finite}]], 4.4,
             <|"status" -> "audit-timeout"|>]];
     ''')
+    if error := reply.get('error'):
+        # The outer watchdog and an interrupted kernel provide no value or
+        # domain evidence. Keep them distinct in the saved comparison.
+        status = 'audit-timeout' if error == 'kernel timeout' else 'audit-error'
+        return dict(reply, status=status)
+    return reply
 
 
 def measure_case(session, case, executable, index, previous=None, *, reaudit=False, reuse_audits=True):
@@ -320,24 +326,39 @@ def report(rows):
     for name in ('verin', *MODES):
         counts = Counter(status(row[name]) for row in rows)
         lines.append(f'| {name} | ' + ', '.join(f'{label}: {count}' for label, count in sorted(counts.items())) + ' |')
-    lines += ['', '## Family ranking', '', 'Known domain extensions are ranked only for value size on the shared '
-              'domain; they are not domain-preserving simplifications.', '',
+    lines += ['', '## Family ranking', '', 'Known reference domain extensions count only in the size comparison '
+              'on the shared domain. The excess columns sum the extra Verin leaves in larger comparisons '
+              'without a witnessed domain difference. They do not count smaller answers as offsets. '
+              'Families are ordered by this excess against Simplify. Family tags may overlap.', '',
               '| Family | Inputs | Larger / same / smaller vs Simplify | '
-              'Larger / same / smaller vs FullSimplify |', '|---|---:|---:|---:|']
+              'Larger / same / smaller vs FullSimplify | Excess vs Simplify | Excess vs FullSimplify |',
+              '|---|---:|---:|---:|---:|---:|']
+    comparable = ('value-equal', 'sampled')
     summaries = []
     for family in {f for row in rows for f in row['families']}:
-        subset = [r for r in rows if family in r['families']]
-        counts = []
+        members = [r for r in rows if family in r['families']]
+        subset = [r for r in members if status(r['verin']) in comparable]
+        counts, excess = [], []
         for mode in MODES:
-            ds = [r[mode]['size_delta'] for r in subset if r[mode]['size_delta'] is not None
-                  and status(r['verin']) in ('value-equal', 'sampled')
-                  and (status(r[mode]) in ('value-equal', 'sampled') or
-                       (status(r[mode]) == 'extended-domain' and
-                        r[mode]['audit'].get('value_evidence') in ('value-equal', 'sampled')))]
-            counts.append((sum(d > 0 for d in ds), sum(d == 0 for d in ds), sum(d < 0 for d in ds)))
-        summaries.append((counts, family, len(subset)))
-    for counts, family, total in sorted(summaries, key=lambda x: (-x[0][0][0], x[1])):
-        lines.append(f'| {family} | {total} | {" / ".join(map(str, counts[0]))} | {" / ".join(map(str, counts[1]))} |')
+            ds = []
+            extra = 0
+            for row in subset:
+                reference = row[mode]
+                delta = reference['size_delta']
+                if delta is None:
+                    continue
+                verdict = status(reference)
+                if verdict in comparable:
+                    extra += max(0, delta)
+                elif (verdict != 'extended-domain'
+                      or reference['audit'].get('value_evidence') not in comparable):
+                    continue
+                ds.append(delta)
+            counts.append(' / '.join(map(str, (sum(d > 0 for d in ds), ds.count(0), sum(d < 0 for d in ds)))))
+            excess.append(extra)
+        summaries.append((excess, family, len(members), counts))
+    for excess, family, total, counts in sorted(summaries, key=lambda x: (-x[0][0], x[1])):
+        lines.append(f'| {family} | {total} | {counts[0]} | {counts[1]} | {excess[0]} | {excess[1]} |')
     lines += ['', '## Per-input timings and checks', '', '| Input | Verin ms / audit | Simplify ms / audit | '
               'FullSimplify ms / audit | Verin size minus Simplify / FullSimplify |', '|---|---|---|---|---|']
     for row in rows:

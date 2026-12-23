@@ -40,6 +40,18 @@ class SimplifyProbeTests(unittest.TestCase):
 
 
 class FrontierAuditTests(unittest.TestCase):
+    def test_unfinished_audit_is_retryable_without_a_size_verdict(self):
+        case = {'id': 'constant', 'wolfram': '3', 'domains': {}, 'functions': {}}
+        native = {'simplify': {'value': 'Integer(3)', 'complete': True, 'conditions': []}}
+        for error, expected in [('kernel timeout', 'audit-timeout'),
+                                ('kernel suspended', 'audit-error')]:
+            with self.subTest(error=error):
+                session = SimpleNamespace(run=lambda *_args, **_kwargs: [{'error': error, 'diagnostic': ''}])
+                record = frontier.audit(session, case, native, is_native=True)
+                self.assertEqual(record['status'], expected)
+                self.assertEqual(record['error'], error)
+                self.assertNotIn('size', record)
+
     def test_report_displays_censored_time_without_a_size_verdict(self):
         row = {'id': 'rational', 'families': ['rational'],
                'verin': {'wall_nanoseconds': [1000], 'audit': {'status': 'value-equal', 'size': 1}},
@@ -50,6 +62,29 @@ class FrontierAuditTests(unittest.TestCase):
         frontier.compare_sizes(row)
         self.assertIn('| rational | 0.001 / value-equal | 2.000 / value-equal | 4500.000 / timeout | -1 / — |',
                       frontier.report([row]))
+
+    def test_family_priority_keeps_witnessed_domain_extensions_out_of_excess(self):
+        def row(id, family, deltas, verdict='value-equal', *, verin_verdict='value-equal'):
+            record = {'id': id, 'families': [family],
+                      'verin': {'audit': {'status': verin_verdict, 'size': 100}}}
+            for mode, delta in zip(frontier.MODES, deltas, strict=True):
+                record[mode] = {'audit': {'status': verdict, 'value_evidence': 'value-equal',
+                                          'size': 100 - delta}}
+            frontier.compare_sizes(record)
+            return record
+
+        result = frontier.report([
+            row('laurent', 'rational', (8, 11)),
+            row('quotient', 'rational', (-9, -2)),
+            row('periodic', 'trigonometric', (1, 2)),
+            row('removable-pole', 'trigonometric', (50, 51), 'extended-domain'),
+            row('unresolved', 'trigonometric', (75, 76), verin_verdict='unverified'),
+        ])
+        # The extensions stay in the size counts; neither those nor the
+        # unverified answer can jump ahead of a larger usable excess.
+        rational = '| rational | 2 | 1 / 0 / 1 | 1 / 0 / 1 | 8 | 11 |'
+        trig = '| trigonometric | 3 | 2 / 0 / 0 | 2 / 0 / 0 | 1 | 2 |'
+        self.assertLess(result.index(rational), result.index(trig))
 
     def test_interrupted_retry_does_not_erase_a_measured_timeout(self):
         fixture = dict(id='scalar', origin='stored-tests', source='test_simplify',
