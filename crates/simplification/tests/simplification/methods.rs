@@ -1380,6 +1380,8 @@ fn rational_exponent_cancellation_keeps_the_exponents_pole() {
 /// with a negative or complex radicand. A cancelled pole is still excluded.
 #[test]
 fn scaled_principal_roots_cancel_without_losing_the_pole() {
+    use verin::NumericOperations;
+
     with_ctx(|ctx| {
         declare(ctx, &[("x", "Complexes")]);
         let input = parse(ctx, "2*sqrt(x/2+3/2)/(x-1)-sqrt(2)*sqrt(x+3)/(x-1)");
