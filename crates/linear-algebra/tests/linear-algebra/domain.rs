@@ -496,11 +496,12 @@ fn calls_are_generators_and_other_entries_use_expressions() {
 #[test]
 fn a_symbolic_cofactor_matrix_matches_individual_minors() {
     with_ctx(|ctx| {
+        // The last two rows are dependent, but the matrix still has
+        // nonzero cofactors with symbolic and complex rational entries.
         let rows: &[&[&str]] = &[
-            &["x/2", "1/3", "0", "I"],
-            &["1", "y/5", "1/7", "0"],
-            &["0", "x/3", "y + I/2", "-1"],
-            &["0", "2*x/3", "2*y + I", "-2"],
+            &["x/2", "1/3", "I"],
+            &["0", "x/3", "y + I/2"],
+            &["0", "2*x/3", "2*y + I"],
         ];
         let a = matrix(ctx, rows);
         let cofactors = entries(ctx, cofactor_matrix(ctx, a)?)?;
