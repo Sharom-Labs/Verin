@@ -595,11 +595,13 @@ impl Coordinates {
                 {
                     return Ok(Some(translated));
                 }
-                // Composite total angles are coordinate substitutions in
-                // circular equality and in the syntactic zero shortcut. Keep
-                // general exponential and derivative checks affine.
+                // A circular phase and its hyperbolic quarter-turn can use
+                // the same composite coordinate. The runtime checker still
+                // compares both denominator and reciprocal restrictions.
+                // Keep general exponential and derivative checks affine.
                 let composite = self.composite_angles
-                    && (self.quadratics.is_some() || matches!(w, Wave::Sin | Wave::Cos));
+                    && (self.quadratics.is_some()
+                        || matches!(w, Wave::Sin | Wave::Cos | Wave::Tan | Wave::Tanh));
                 let Some(x) = self.linear(ctx, arg, depth + 1, composite)? else {
                     // Only derivative sources register non-affine arguments.
                     return Ok(self
