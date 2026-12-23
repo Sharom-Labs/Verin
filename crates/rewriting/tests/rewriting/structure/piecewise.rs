@@ -1,5 +1,5 @@
 use verin_kernel::*;
-use verin_rewriting::{is_complete, substitute};
+use verin_rewriting::{is_complete, substitute, substitute_exact};
 
 use super::divide;
 use crate::support::*;
@@ -48,6 +48,73 @@ fn an_undefined_value_leaves_its_inputs_without_a_branch() {
         let e = piecewise(ctx, &[y, positive])?;
         let error = substitute(ctx, e, &[(y, int(ctx, -1))]).unwrap_err();
         assert!(matches!(error.kind, ErrorKind::Undefined { .. }));
+        Ok(())
+    });
+}
+
+#[test]
+fn ordered_piecewise_substitution_matches_only_original_tests() {
+    with_ctx(|ctx| {
+        use BuiltinFunction as F;
+        let (x, y) = (symbol(ctx, "x"), symbol(ctx, "y"));
+        let zero = int(ctx, 0);
+        let first = relation(ctx, F::Greater, x, zero);
+        let second = relation(ctx, F::Greater, divide(ctx, int(ctx, 1), y), zero);
+        let both = ctx.construct_builtin(F::And, &[first, second])?;
+        let e = piecewise(ctx, &[int(ctx, 7), both, int(ctx, 3), truth(ctx)])?;
+        // A direct replacement wins over rebuilding subexpressions at a pole.
+        assert_eq!(
+            substitute_exact(ctx, e, &[(both, truth(ctx)), (y, zero)])?,
+            int(ctx, 7)
+        );
+        // The negation needed internally for an ordered conjunction is not
+        // an input subexpression and must not match an exact replacement.
+        let negated = ctx.construct_builtin(F::Not, &[first])?;
+        assert_eq!(
+            substitute_exact(
+                ctx,
+                e,
+                &[
+                    (negated, ctx.construct_builtin(F::False, &[])?),
+                    (x, int(ctx, -1)),
+                    (y, zero)
+                ]
+            )?,
+            int(ctx, 3)
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn an_ordered_test_still_short_circuits_behind_a_guard() {
+    with_ctx(|ctx| {
+        use BuiltinFunction as F;
+        let (x, y, z) = (symbol(ctx, "x"), symbol(ctx, "y"), symbol(ctx, "z"));
+        let (zero, one, minus_one) = (int(ctx, 0), int(ctx, 1), int(ctx, -1));
+        let first = relation(ctx, F::Greater, x, zero);
+        let second = relation(ctx, F::Greater, divide(ctx, one, y), zero);
+        let both = ctx.construct_builtin(F::And, &[first, second])?;
+        let test = ctx.guarded(both, &[relation(ctx, F::Greater, z, zero)])?;
+        let e = piecewise(
+            ctx,
+            &[
+                int(ctx, 11),
+                relation(ctx, F::Equal, z, zero),
+                int(ctx, 7),
+                test,
+                int(ctx, 3),
+                truth(ctx),
+            ],
+        )?;
+        let at = |x_value, z_value| substitute(ctx, e, &[(x, x_value), (y, zero), (z, z_value)]);
+        assert_eq!(at(minus_one, zero)?, int(ctx, 11));
+        assert_eq!(at(minus_one, one)?, int(ctx, 3));
+        for (x_value, z_value) in [(one, one), (minus_one, minus_one)] {
+            assert!(
+                matches!(at(x_value, z_value), Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }))
+            );
+        }
         Ok(())
     });
 }

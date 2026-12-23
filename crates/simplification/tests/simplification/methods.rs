@@ -544,6 +544,30 @@ fn piecewise_zips_only_the_same_ordered_partition() {
 }
 
 #[test]
+fn piecewise_retains_the_pole_of_a_test_whose_value_is_known_when_defined() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        let zero = parse(ctx, "0");
+        let one = parse(ctx, "1");
+        for (source, expected) in [
+            ("Piecewise((7, abs(1/x) >= 0), otherwise=3)", "7"),
+            ("Piecewise((7, abs(1/x) < 0), otherwise=3)", "3"),
+            ("Piecewise((7, abs(1/x) >= 0), otherwise=7)", "7"),
+        ] {
+            let result = ctx.simplify(parse(ctx, source), SimplifyOptions::default())?;
+            let at = |value| ctx.substitute_exact(result, &[(x, value)], Default::default());
+            assert_eq!(at(one)?, parse(ctx, expected));
+            assert!(
+                matches!(at(zero), Err(e) if matches!(e.kind, verin::ErrorKind::Undefined { .. })),
+                "{source}"
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn closed_quadratic_radicals_preserve_the_principal_branch_and_decline_unknown_signs() {
     let options = SimplifyOptions {
         method: methods(&["radicals"]),
@@ -1337,6 +1361,83 @@ fn separated_rational_sum_retains_each_partial_denominator() {
                 matches!(at(a, b), Err(error) if matches!(error.kind, verin::ErrorKind::Undefined { .. }))
             );
         }
+        Ok(())
+    });
+}
+
+#[test]
+fn rational_exponent_cancellation_keeps_the_exponents_pole() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes"), ("y", "Complexes")]);
+        let input = parse(ctx, "2**(x*(1-(x+y)/x))");
+        let output = ctx.simplify(
+            input,
+            SimplifyOptions {
+                method: methods(&["rational"]),
+                checked: true,
+                ..Default::default()
+            },
+        )?;
+        assert!(
+            verin_simplification::size(ctx, output)? < verin_simplification::size(ctx, input)?,
+            "{}",
+            text(ctx, output)
+        );
+        let x = parse(ctx, "x");
+        let y = parse(ctx, "y");
+        let at = |v| {
+            ctx.substitute_exact(
+                output,
+                &[(x, parse(ctx, v)), (y, parse(ctx, "-2"))],
+                Default::default(),
+            )
+        };
+        assert_eq!(at("3")?, parse(ctx, "4"));
+        assert!(
+            matches!(at("0"), Err(error) if matches!(error.kind, verin::ErrorKind::Undefined { .. }))
+        );
+        Ok(())
+    });
+}
+
+/// Positive rational scaling does not choose another principal root, even
+/// with a negative or complex radicand. A cancelled pole is still excluded.
+#[test]
+fn scaled_principal_roots_cancel_without_losing_the_pole() {
+    use verin::NumericOperations;
+
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes")]);
+        let input = parse(ctx, "2*sqrt(x/2+3/2)/(x-1)-sqrt(2)*sqrt(x+3)/(x-1)");
+        let options = SimplifyOptions {
+            method: methods(&["rational"]),
+            checked: true,
+            ..Default::default()
+        };
+        let (output, recording) = verin_checking::record(ctx, |ctx| ctx.simplify(input, options));
+        let output = output?;
+        let x = parse(ctx, "x");
+        let zero = parse(ctx, "0");
+        assert!(
+            matches!(ctx.view(output)?, verin::NodeView::Guarded { value, .. } if value == zero)
+        );
+        let (_, evidence) = recording.certify(ctx, output)?;
+        assert_eq!(evidence, verin::EvidenceLevel::VerinProved);
+        for point in ["0", "-5"] {
+            assert_eq!(
+                ctx.substitute_exact(output, &[(x, parse(ctx, point))], Default::default())?,
+                zero
+            );
+        }
+        // Exact substitution can retain a ground complex condition. Its
+        // numerical evaluation must verify that the condition is true.
+        let at_i = ctx.substitute_exact(output, &[(x, parse(ctx, "I"))], Default::default())?;
+        let enclose = |e| ctx.enclosure(ctx.numeric(e, Default::default())?, Default::default());
+        assert_eq!(enclose(at_i)?, enclose(zero)?);
+        assert!(matches!(
+            ctx.substitute_exact(output, &[(x, parse(ctx, "1"))], Default::default()),
+            Err(error) if matches!(error.kind, verin::ErrorKind::Undefined { .. })
+        ));
         Ok(())
     });
 }

@@ -795,7 +795,13 @@ impl<'w> Ctx<'w> {
                 function,
                 arguments: items,
             } if function == BuiltinFunction::Piecewise.id() => {
-                self.rebuild_piecewise(e, items, |item| self.substitute_slots(item, arguments))
+                self.rebuild_piecewise(e, items, |item, direct| {
+                    if direct {
+                        Ok(None)
+                    } else {
+                        self.substitute_slots(item, arguments).map(Some)
+                    }
+                })
             }
             NodeView::Call {
                 function,

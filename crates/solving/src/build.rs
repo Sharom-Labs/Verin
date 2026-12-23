@@ -255,13 +255,26 @@ fn join_conditions(
             None => vec![part],
         };
         for conjunct in conjuncts {
-            let mut decision = decide(ctx, conjunct)?;
+            let operands = if preserve_definedness {
+                qualification_operands(ctx, conjunct)?
+            } else {
+                None
+            };
+            let mut decision = if operands.is_some() {
+                // Qualification needs both truth and definedness. For a
+                // scalar predicate we recover its operands' domain below.
+                // Other tests, including ordered connectives, still need a
+                // proof of totality before they can be erased.
+                verin_core_functions::decide(ctx, conjunct)?
+            } else {
+                decide(ctx, conjunct)?
+            };
             if preserve_definedness && matches!(decision, Truth::Unknown | Truth::UnknownWith(_)) {
                 decision = decide_real_order(ctx, conjunct)?;
             }
             match decision {
-                Truth::True if preserve_definedness => {
-                    for guard in operand_definedness(ctx, conjunct)? {
+                Truth::True if let Some(operands) = operands => {
+                    for guard in verin_core_functions::generator_guards(ctx, operands, &[])? {
                         match decide(ctx, guard)? {
                             Truth::True => {}
                             Truth::False => return Ok(None),
@@ -374,19 +387,30 @@ fn defined_algebraic(ctx: &Ctx<'_>, condition: Expr) -> Result<bool, Error> {
     }
 }
 
-fn operand_definedness(ctx: &Ctx<'_>, test: Expr) -> Result<Vec<Expr>, Error> {
+fn qualification_operands<'w>(ctx: &Ctx<'w>, test: Expr) -> Result<Option<&'w [Expr]>, Error> {
     use BuiltinFunction as F;
     let NodeView::Call {
         function,
-        arguments: arguments @ [value, _],
+        arguments: arguments @ [value, set],
     } = ctx.view(test)?
     else {
-        return Ok(Vec::new());
+        return Ok(None);
     };
-    let operands = if function == F::Element.id() {
-        // The set describes the domain, not a scalar operand.
-        std::slice::from_ref(value)
-    } else if [
+    if function == F::Element.id() {
+        // Only nullary standard domains have no additional operands whose
+        // definedness might have to be recovered.
+        if !matches!(ctx.view(*set)?, NodeView::Call { arguments: [], .. }) {
+            return Ok(None);
+        }
+        return match ctx.domain_facts(*set) {
+            Ok(facts) => Ok(facts.map(|_| std::slice::from_ref(value))),
+            Err(error) if matches!(error.kind, verin_kernel::ErrorKind::InvalidArgument { ref parameter } if parameter == "domain") => {
+                Ok(None)
+            }
+            Err(error) => Err(error),
+        };
+    }
+    Ok([
         F::Equal,
         F::NotEqual,
         F::Less,
@@ -394,14 +418,9 @@ fn operand_definedness(ctx: &Ctx<'_>, test: Expr) -> Result<Vec<Expr>, Error> {
         F::Greater,
         F::GreaterOrEqual,
     ]
-    .iter()
+    .into_iter()
     .any(|f| f.id() == function)
-    {
-        arguments
-    } else {
-        return Ok(Vec::new());
-    };
-    verin_core_functions::generator_guards(ctx, operands, &[])
+    .then_some(arguments))
 }
 
 /// Whether `e` mentions any of `symbols`.
