@@ -616,7 +616,7 @@ $s$, and in general has a branch singularity; apparent singularities can
 be removable for nonpositive integer $s$. The continuation in $z$ has
 the principal cut $[1,\infty)$ in general; its endpoint, including any
 parameter-dependent removability, is not evaluated by the disk route.
-The numerical series certifies only the open disk and the right half-plane
+The defining series certifies the open disk and the right half-plane
 in $a$. The tail ratio is bounded by $|z|\exp(|s|/(n+\operatorname{Re}a))$,
 using the horizontal segment difference of principal logarithms. A bound
 strictly below one makes a certified geometric tail possible; otherwise
@@ -630,6 +630,23 @@ is bounded by $|\log(a+N)|+(n-N)/(\operatorname{Re}a+N)$, by integrating
 $1/(a+t)$ along the horizontal segment. The geometric majorant and
 its first moment then enclose the differentiated tail on the same disk
 and right half-plane. The chain rule uses each varying argument.
+
+For real positive $s$ and $a$, the Mellin representation also certifies
+a left continuation outside the disk. With $u=z/(z-1)$, it gives
+$(1-u)\sum_{k\ge0}u^k\Delta^k(a^{-s})$, where
+$\Delta f(a)=f(a)-f(a+1)$. The factor inserted in the positive Mellin
+measure by $\Delta^k$ is $(1-e^{-t})^k\in[0,1]$, so every coefficient
+is bounded by $a^{-s}$. The order partial inserts $\log t-\psi(s)$.
+The normalized measure is Gamma with shape $s$ and rate $a$, making
+the mean of this factor $-\log a$ and its variance $\psi_1(s)$.
+The decreasing series for $\psi_1(s)$ bounds it by $s^{-2}+s^{-1}$;
+thus the partial coefficients are bounded by
+$a^{-s}(1+1/s+|\log a|)$. Both bounds give geometric remainders when
+the enclosure proves $|u|<1$. Use the same chart in the overlap near the
+negative rim of the disk. The order and shift derivatives use the
+principal slit domain; the argument derivative still retains its defining
+series guard. Other exterior charts, uncertain inputs, and the work cap
+still fail closed.
 At a nonzero rational argument center $z_0$ inside the disk, with
 fixed rational order and positive rational shift, the argument jets
 use finite combinations of values at shifted orders. The $k$th Taylor

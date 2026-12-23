@@ -1,4 +1,4 @@
-//! Guarded argument derivatives for the real Lambert branches and disk Lerch series.
+//! Guarded derivatives for the real Lambert branches and principal Lerch continuation.
 
 use verin_kernel::{
     BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, FactBits, Integer, NodeView,
@@ -31,8 +31,13 @@ pub(crate) fn conditions(
     let zero = ctx.integer(Integer::ZERO)?;
     let one = ctx.integer(Integer::ONE)?;
     if f == Named::Lerch {
-        let modulus = ctx.construct_builtin(B::Magnitude, &[z])?;
-        out.push(ctx.construct_builtin(B::Less, &[modulus, one])?);
+        // The principal continuation is holomorphic off this cut.
+        // The argument derivative retains its more specific disk guard.
+        let re_z = head(ctx, "real_part", &[z])?;
+        let im_z = head(ctx, "imaginary_part", &[z])?;
+        let left = ctx.construct_builtin(B::Less, &[re_z, one])?;
+        let nonreal = ctx.construct_builtin(B::NotEqual, &[im_z, zero])?;
+        out.push(ctx.construct_builtin(B::Or, &[left, nonreal])?);
         if !ctx.facts(args[2])?.bits.contains(FactBits::POSITIVE) {
             let re_a = head(ctx, "real_part", &[args[2]])?;
             out.push(ctx.construct_builtin(B::Greater, &[re_a, zero])?);
@@ -72,6 +77,8 @@ impl Differentiator<'_, '_> {
             let [dz, ds, da] = [self.argument(z)?, self.argument(s)?, self.argument(a)?];
             let mut terms = Vec::with_capacity(3);
             if dz != self.zero {
+                let modulus = ctx.construct_builtin(B::Magnitude, &[z])?;
+                guards.push(ctx.construct_builtin(B::Less, &[modulus, self.one])?);
                 let shifted_a = ctx.add(a, self.one)?;
                 let left = f.call(ctx, &[z, ctx.add(s, minus)?, shifted_a])?;
                 let right = self.multiply(&[minus, a, f.call(ctx, &[z, s, shifted_a])?])?;
