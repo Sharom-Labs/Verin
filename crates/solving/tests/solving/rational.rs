@@ -26,6 +26,43 @@ fn a_solution_away_from_the_denominator_is_kept() {
 }
 
 #[test]
+fn parameter_radicals_keep_their_poles_without_creating_zero_coefficients() {
+    use crate::engine::*;
+    with_ctx(|ctx| {
+        let answer = solve_with(ctx, "(x-y^3)/(y^2*sqrt(1-y^2))", "x", "auto")?;
+        assert!(
+            ctx.is_complete(answer, Default::default())?,
+            "{}",
+            cases_text(ctx, answer)
+        );
+        assert_eq!(
+            ctx.solution_values(answer, Default::default())?,
+            vec![vec![parse(ctx, "y^3")]]
+        );
+        let domain = ctx.solution_definedness(answer, Default::default())?;
+        for (y, expected) in [
+            ("0", Truth::False),
+            ("1", Truth::False),
+            ("-1", Truth::False),
+            ("2", Truth::True),
+        ] {
+            let test = ctx.substitute(
+                domain,
+                &[(parse(ctx, "y"), parse(ctx, y))],
+                Default::default(),
+            )?;
+            assert_eq!(
+                verin_core_functions::decide(ctx, test)?,
+                expected,
+                "y={y}: {}",
+                text(ctx, test)
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn a_parameter_denominator_is_definedness() {
     assert_eq!(solved("(x + 1)/y", "x"), "FiniteSet(-1)  [y ≠ 0]");
 }

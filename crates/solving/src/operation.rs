@@ -345,6 +345,50 @@ pub(crate) struct Solver<'c, 'w> {
 /// unsolved.
 pub(crate) const DEEPEST_CASE: u32 = 3;
 
+/// A negative rational power of a finite complex scalar is nonzero
+/// wherever it is defined. Remove parameter reciprocals from a product
+/// with a reciprocal radical, but keep their original domain tests.
+fn clear_parameter_radicals(
+    ctx: &Ctx<'_>,
+    form: Expr,
+    unknowns: &[Expr],
+) -> Result<Option<(Expr, Vec<Expr>)>, Error> {
+    use verin_kernel::BuiltinFunction as F;
+    let Some(parts) = build::builtin_arguments(ctx, form, F::Multiply)? else {
+        return Ok(None);
+    };
+    let mut fractional = false;
+    let mut numerator = Vec::new();
+    let mut removed = Vec::new();
+    for &part in parts {
+        if let Some(&[base, exponent]) = build::builtin_arguments(ctx, part, F::Power)?
+            && let Some(q) = build::rational_value(ctx, exponent)?
+            && q.signum() < 0
+            && ctx.facts(base)?.is_finite_scalar()
+            && !mentions(ctx, base, unknowns)?
+        {
+            fractional |= matches!(ctx.view(exponent)?, NodeView::Rational(_));
+            removed.push(part);
+        } else {
+            numerator.push(part);
+        }
+    }
+    if !fractional || numerator.is_empty() {
+        return Ok(None);
+    }
+    let value = build::multiply(ctx, &numerator)?;
+    if !ctx.facts(value)?.is_finite_scalar() {
+        return Ok(None);
+    }
+    let guards = verin_core_functions::generator_guards(ctx, &removed, &[])?;
+    for &guard in &guards {
+        if !build::is_builtin(ctx, guard, F::NotEqual)? || mentions(ctx, guard, unknowns)? {
+            return Ok(None);
+        }
+    }
+    Ok(Some((value, guards)))
+}
+
 impl Solver<'_, '_> {
     pub(crate) fn for_arm(&self) -> Self {
         Self {
@@ -511,6 +555,16 @@ impl Solver<'_, '_> {
         for &form in forms {
             if !has_negative_power(ctx, form, &mut Vec::new())? {
                 result.push(form);
+                continue;
+            }
+            if let Some((numerator, guards)) = clear_parameter_radicals(ctx, form, unknowns)? {
+                let mut definedness = self.definedness.borrow_mut();
+                for guard in guards {
+                    if !definedness.contains(&guard) {
+                        definedness.push(guard);
+                    }
+                }
+                result.push(numerator);
                 continue;
             }
             let polynomial::Fraction {
