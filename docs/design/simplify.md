@@ -882,6 +882,20 @@ also admit direct domain checks:
   exponents on the positive base `p` add to `−1+q−q(1−(x+q)/q)+1−q=x`.
   Only the sine zeros are excluded; `q>0` by declaration. Wolfram's
   cosecant is the same reciprocal and has the same poles.
+- `b3a52b9c` just groups the two terms over `x=caseVar0` and writes the
+  trigonometric quotients as tangent or cotangent. Their poles are the
+  same in all forms. For real nonzero `x`, the principal `log(−x²)` has
+  imaginary part `π`, so its reciprocal adds no exclusion beyond `x=0`.
+- In `radical-angle-rational`, put `A=x²−1`, `B=y²−1`, `D=A−B`, and
+  `R=√(−AB)`. Both source roots are exactly `R` (their radicands agree),
+  and the source requires `aDAB ≠ 0`. The source's second and third
+  terms combine by `sin²(z)+cos²(z)=1` to
+  `(xR²/a²)[−2x²/D³+(x²/A+1)/D²]`. Its fourth and sixth terms combine
+  to `(xR²/a²)[−2y²/D³−y²/(BD²)]`; the first and fifth together give
+  `(xR²/a²)[4y²/D³+1/D²]`. Their sum is
+  `(xR²/a²)(x²/A−y²/B)/D²=x/(a²D)`. The final pair contributes the
+  same amount using `R²=−AB`. Verin's guards retain `AB≠0`; the
+  reference results omit that restriction.
 
 ## OpenSymbolicRules search moves
 
