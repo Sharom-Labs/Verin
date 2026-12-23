@@ -107,6 +107,60 @@ fn symbolic_results_are_checked_at_points() {
 }
 
 #[test]
+fn exact_formal_characteristic_polynomial_certificates_replay() {
+    with_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        let kind = ctx
+            .registry()
+            .certificate_kind("characteristic_polynomial")
+            .unwrap();
+        for (domain, diagonal, wrong) in [
+            ("Integers", ["1", "6"], ["2", "3"]),
+            ("Rationals", ["1/2", "6"], ["2", "3/2"]),
+        ] {
+            let options = MatrixOptions {
+                entry_domain: Some(parse(ctx, domain)),
+                ..Default::default()
+            };
+            let build = |[a, b]: [&str; 2]| {
+                let z = parse(ctx, "0");
+                ctx.matrix(
+                    &[vec![parse(ctx, a), z], vec![z, parse(ctx, b)]],
+                    options.clone(),
+                )
+            };
+            let matrix = build(diagonal)?;
+            let characteristic =
+                |a, variable| ctx.characteristic_polynomial(a, variable, Default::default());
+            let result = characteristic(matrix, x)?;
+            let certificate = |p| -> Result<Certificate, Error> {
+                Ok(Certificate {
+                    kind,
+                    claim: ctx.construct_builtin(BuiltinFunction::Tuple, &[matrix, x, p])?,
+                    payload: vec![matrix, x, p],
+                    cites: Vec::new(),
+                })
+            };
+            assert_eq!(
+                verin_checking::check_certificate(ctx, &certificate(result)?)?,
+                EvidenceLevel::VerinProved
+            );
+            // Evaluation only at zero would miss the wrong trace.
+            let wrong_trace = characteristic(build(wrong)?, x)?;
+            let error =
+                verin_checking::check_certificate(ctx, &certificate(wrong_trace)?).unwrap_err();
+            assert!(matches!(error.kind, ErrorKind::ClaimRefuted { .. }));
+            let wrong_variable = characteristic(matrix, parse(ctx, "y"))?;
+            assert_eq!(
+                verin_checking::check_certificate(ctx, &certificate(wrong_variable)?)?,
+                EvidenceLevel::Unsupported
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn symbolic_determinants_are_checked_at_points() {
     with_ctx(|ctx| {
         let s = matrix(ctx, &[&["a", "b"], &["c", "d"]]);

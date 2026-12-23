@@ -536,15 +536,18 @@ pub(crate) fn dispatch(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Option
                 "characteristic_polynomial" => {
                     let x = expression(op, args, 1)?;
                     let cs = ring.characteristic(&a)?;
-                    let v = if matches!(ctx.view(x)?, NodeView::Symbol(_)) {
-                        verin_algebra::formal_polynomial(ctx, domain, x, &cs)?
+                    if matches!(ctx.view(x)?, NodeView::Symbol(_)) {
+                        let polynomial = verin_algebra::formal_polynomial(ctx, domain, x, &cs)?;
+                        crate::operations::characteristic::finish(
+                            ctx, args, x, polynomial, &guards,
+                        )?
                     } else {
                         let x = ring.coefficient(x)?;
-                        cs[1..]
+                        let value = cs[1..]
                             .iter()
-                            .try_fold(cs[0], |v, &c| ring.add(ring.mul(v, x)?, c))?
-                    };
-                    ring.scalar(v, &guards)?
+                            .try_fold(cs[0], |v, &c| ring.add(ring.mul(v, x)?, c))?;
+                        ring.scalar(value, &guards)?
+                    }
                 }
                 "is_nilpotent" => {
                     let cs = ring.characteristic(&a)?;

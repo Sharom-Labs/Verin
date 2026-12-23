@@ -29,7 +29,7 @@ pub(crate) fn characteristic_polynomial_operation(
             &dense.entries,
             &[polynomial],
         )?);
-        return finish(ctx, arguments, variable, polynomial, guards);
+        return finish(ctx, arguments, variable, polynomial, &guards);
     }
     let (coefficients, numeric) = match rational {
         Some(matrix) => {
@@ -56,17 +56,17 @@ pub(crate) fn characteristic_polynomial_operation(
         &dense.entries,
         &[polynomial],
     )?);
-    finish(ctx, arguments, variable, polynomial, guards)
+    finish(ctx, arguments, variable, polynomial, &guards)
 }
 
-fn finish(
+pub(crate) fn finish(
     ctx: &Ctx<'_>,
     arguments: &[Value],
     variable: Expr,
     polynomial: Expr,
-    guards: Vec<Expr>,
+    guards: &[Expr],
 ) -> Result<Value, Error> {
-    let polynomial = with_guards(ctx, polynomial, &guards)?;
+    let polynomial = with_guards(ctx, polynomial, guards)?;
     let output = Value::Expr(polynomial);
     let matrix = expression("characteristic_polynomial", arguments, 0)?;
     crate::certificates::record(
