@@ -574,6 +574,34 @@ this exact witness leaves 15 larger, seven equal, and four smaller
 rational answers with symbolic agreement and no known domain difference
 against `Simplify`. Rational remains the leading group to address.
 
+### Second rational fix: nonzero quadratic quotients
+
+Normalize both halves of a fraction in one principal square root, with
+one common scale when clearing the radicand's denominator. Ordinary
+polynomial cancellation proposes a smaller fraction. An independent
+check verifies the cross product and checks that every new denominator
+is nonzero under the source restrictions. Conjugation alone is not such
+a proof: the other branch of the denominator can vanish at a point
+where the source is defined.
+
+The 183-input remeasurement changed only `a12a204`, from 96 to 49
+leaves; the two Wolfram answers have 46 each. The independent audit found
+40 equal values and ten points undefined on both sides, with no new
+Verin correctness witness. For the exact domain check, use `B`, `s`, and
+`T` as above and set `V = 1/a − 1/T`. The result keeps the six source
+exclusions: `a`, `c`, `d`, `−a s`, `T`, and `V` must all be nonzero.
+The new denominator `b²` is nonzero there because
+`a T V = T − a = −a B/s`. The result therefore matches the input on its
+whole domain and still excludes the extra point admitted by Wolfram.
+
+The larger/equal/smaller counts did not change, but the rational group's
+total excess among larger results dropped by 47 leaves against both
+references. This is a quality gain, not a speed claim: the changed case
+used about 4.67 million instructions versus 3.57 million before. The
+largest remaining known same-domain rational deficit is `e0d09c3`
+(30 leaves); it involves a rational function of a circular phase and
+its double.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
