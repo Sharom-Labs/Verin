@@ -1124,8 +1124,33 @@ No value or condition list changed, so the existing value and domain
 audits, leaf counts, and family order still apply. The off-panel empty
 membership witness is covered by its exact solve regression. The
 in-panel `power-shift` still uses seven leaves against three for both
-references; extracting a bounded integral offset from a positive
-rational base is one remaining rational improvement.
+references.
+
+### Positive rational power offsets
+
+The 183-input rerun at `ee7ebf4d` changed only `power-shift`, from
+`2^(x−2)·4` to `2^x` (seven leaves to three, tying both references).
+For a positive rational base `b`, principal powers use the real
+`log(b)`. Thus `b^(z+k) = b^k·b^z` for finite complex `z` and an integer
+`k`. The checked rewrite matches `b^(−k)` as an exact rational
+coefficient, bounds the shift, and does not modify the domain of `z`.
+The independent audit found symbolic equality and agreement at all 12
+trial points. The same identity proves equality on the entire source
+domain, including for complex `x`.
+
+| Family | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify | Excess vs Simplify | Excess vs FullSimplify |
+|---|---:|---:|---:|---:|
+| All (183 distinct inputs) | 39 / 102 / 41 | 51 / 108 / 19 | 209 | 426 |
+| Rational (58 inputs) | 25 / 27 / 5 | 26 / 27 / 1 | 156 | 248 |
+
+The excess columns exclude witnessed reference domain extensions; all
+other family counts are unchanged. No Verin wrong-value or domain-change
+witness appeared. All Verin calls completed (longest 158.775 ms). The
+changed answer took 0.092 ms against the saved 33.867 and 117.305 ms;
+this is a quality rerun, not a new paired speed comparison. The leading
+same-domain gaps are ordered integer phase (`3e4f8c5f`, 83 vs 22 leaves),
+a principal Laurent square root (`6d50afc5`, 53 vs 20), and the closed
+complex angle quotient (`b8234d17`, 49 vs 38).
 
 ## OpenSymbolicRules search moves
 
