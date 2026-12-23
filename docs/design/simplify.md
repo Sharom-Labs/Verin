@@ -679,8 +679,8 @@ on this bounded shape, including when the power is itself a factor.
 Check the exponent and its domain exactly before rebuilding the power.
 This does not require any principal-power law.
 
-The 183-input rerun produced one changed answer among the 182 completed
-calls. `d6ae8b13` shrank from 33 to 19 leaves (18 for both Mathematica
+The 183-input rerun produced one changed answer, after a capped retry
+completed the one interrupted call. `d6ae8b13` shrank from 33 to 19 leaves (18 for both Mathematica
 results). With the corpus names abbreviated to `a`, `b`, and `c`, the
 exponent `−c(1−(a+c)/c)` is exactly `a` because `c > 0`. The positive base
 `b` allows its powers to combine, leaving `a·π·b^a/(c·sin(a·π/c))`. The
@@ -689,11 +689,28 @@ unchanged sine denominator retains its poles. The independent audit found
 points. Without the positivity assumption on `c`, cancellation retains
 `c ≠ 0` as a condition inside the power.
 
-No new wrong-value or domain-change witness appeared. `c68b7dce`, which
-was already unverified in the grouped rerun, hit the five-second cap and
-is unmeasured here, not counted as an improvement. The audited rankings
-remain 40 / 98 / 41 and 52 / 104 / 19 against `Simplify` and `FullSimplify`.
-Audited rational excess against `Simplify` fell from 256 to 242 leaves.
+No new wrong-value or domain-change witness appeared. `c68b7dce` first
+hit the five-second cap, then completed in 3.171 s with the same value
+and condition as before. The unchanged result can use the targeted
+audit above: 12 agreeing values and five jointly undefined points. Its
+value and poles can also be checked term by term. With `s = √5` and
+`u± = √(2(5±s))`, both spellings retain the two denominators `1+x²`,
+`1+x¹⁰`, the four `1+(4x±u)²/d²` (with `(u,d)` equal to
+`(u+,s−1)` or `(u−,s+1)`), and the four `1+x²±ux/2`. The regrouping
+moves only closed coefficients and uses
+`√2·√(5+s) = √(2(5+s))` with positive factors. The additional displayed
+condition `s−1 ≠ 0` is always true. The reference value `0` still
+extends the domain (for example at `x = −i`), so its 396-leaf advantage
+is not a domain-preserving rewrite.
+
+Using only the original audit coverage, the rankings remain
+40 / 98 / 41 and 52 / 104 / 19 against `Simplify` and `FullSimplify`.
+On that same set, the rational excess against `Simplify` fell from
+256 to 242 leaves. Adding the earlier targeted audits for unchanged
+answers and the exact half-angle proof for `44ba894f` gives
+41 / 100 / 41 and 53 / 106 / 19; the only new larger classification is
+`c68b7dce` on the shared domain. These are quality counts, not a new
+paired speed measurement.
 
 ### Closed algebraic zero proofs
 
