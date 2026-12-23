@@ -16,7 +16,10 @@ use super::{
 };
 
 mod order;
-pub(crate) use order::{cylindrical_i_order, cylindrical_j_order};
+pub(crate) use order::{
+    cylindrical_i_order, cylindrical_j_order, cylindrical_k_order, cylindrical_y_order,
+    hankel_first_order, hankel_second_order, spherical_j_order, spherical_y_order,
+};
 
 #[derive(Clone, Copy)]
 pub(super) enum Family {
@@ -79,6 +82,7 @@ fn first(x: &Complex, nu: &Complex, modified: bool, w: u64, run: &Run) -> Result
 fn harmonic_series(
     x: &Complex,
     modified: bool,
+    slope: bool,
     w: u64,
     run: &Run,
 ) -> Result<(Complex, Complex), Error> {
@@ -99,13 +103,22 @@ fn harmonic_series(
         h = add(&h, &quotient(&real(1), &real(k), w, run)?, w)?;
         term = quotient(&product(&term, &z, w, run)?, &real(k * k), w, run)?;
         let delta_s = product(&term, &h, w, run)?;
-        let delta_t = product(&delta_s, &real(2 * k), w, run)?;
         s = add(&s, &delta_s, w)?;
-        t = add(&t, &delta_t, w)?;
+        let delta_t = if slope {
+            let delta = product(&delta_s, &real(2 * k), w, run)?;
+            t = add(&t, &delta, w)?;
+            Some(delta)
+        } else {
+            None
+        };
         let next_square = super::integrals::integer((k + 1) * (k + 1));
         if next_square >= eight_times_size {
             let es = norm(&delta_s)?;
-            let et = norm(&delta_t)?;
+            let et = delta_t
+                .as_ref()
+                .map(norm)
+                .transpose()?
+                .unwrap_or(Dyadic::ZERO);
             if es <= target && et <= target {
                 return Ok((widened(s, &es, real_output)?, widened(t, &et, real_output)?));
             }
@@ -114,25 +127,22 @@ fn harmonic_series(
     Err(indeterminate())
 }
 
-fn second_integer(
+fn second_integer_bases(
     x: &Complex,
-    n: i64,
     modified: bool,
+    need_one: bool,
     w: u64,
     run: &Run,
-) -> Result<Complex, Error> {
-    if n.unsigned_abs() > 64 {
-        return Err(indeterminate());
-    }
+) -> Result<(Complex, Option<Complex>), Error> {
     let l = add(
         &slit_log(&half(x)?, w, run)?,
         &Complex::real(euler_mascheroni(w, run)?),
         w,
     )?;
-    let (s, t) = harmonic_series(x, modified, w, run)?;
+    let (s, t) = harmonic_series(x, modified, need_one, w, run)?;
     let f0 = first(x, &real(0), modified, w, run)?;
     let l_times_f0 = product(&l, &f0, w, run)?;
-    let mut previous = if modified {
+    let zero = if modified {
         add(&s, &negate(&l_times_f0), w)?
     } else {
         add(&l_times_f0, &negate(&s), w)?
@@ -142,12 +152,13 @@ fn second_integer(
     } else {
         quotient(&real(2), &Complex::real(pi_ball(w, run)?), w, run)?
     };
-    if n == 0 {
-        return product(&normalizer, &previous, w, run);
+    let zero = product(&normalizer, &zero, w, run)?;
+    if !need_one {
+        return Ok((zero, None));
     }
     let f1 = first(x, &real(1), modified, w, run)?;
     let l_times_f1 = product(&l, &f1, w, run)?;
-    let mut current = add(
+    let one = add(
         &l_times_f1,
         &quotient(
             &if modified {
@@ -161,6 +172,23 @@ fn second_integer(
         )?,
         w,
     )?;
+    Ok((zero, Some(product(&normalizer, &one, w, run)?)))
+}
+
+fn second_integer(
+    x: &Complex,
+    n: i64,
+    modified: bool,
+    w: u64,
+    run: &Run,
+) -> Result<Complex, Error> {
+    if n.unsigned_abs() > 64 {
+        return Err(indeterminate());
+    }
+    let (mut previous, current) = second_integer_bases(x, modified, n != 0, w, run)?;
+    let Some(mut current) = current else {
+        return Ok(previous);
+    };
     for k in 1..n.abs() {
         run.check()?;
         let recursive = product(&quotient(&real(2 * k), x, w, run)?, &current, w, run)?;
@@ -175,7 +203,7 @@ fn second_integer(
     if !modified && n < 0 && n % 2 != 0 {
         current = negate(&current);
     }
-    product(&normalizer, &current, w, run)
+    Ok(current)
 }
 
 fn second(x: &Complex, nu: &Complex, modified: bool, w: u64, run: &Run) -> Result<Complex, Error> {

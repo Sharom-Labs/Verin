@@ -47,18 +47,7 @@ impl Differentiator<'_, '_> {
         };
         let mut guards = Vec::new();
         let order_term = if self.mentions(nu)? {
-            let name = match f {
-                Named::BesselJ => "bessel_first_kind",
-                Named::BesselI => "modified_bessel_first_kind",
-                _ => {
-                    return Err(Error::new(
-                        ErrorKind::InvalidArgument {
-                            parameter: "order".into(),
-                        },
-                        "this cylindrical derivative requires a fixed order",
-                    ));
-                }
-            };
+            let name = f.name();
             // Unlike fixed integer order, a varying order does not remove
             // the argument cut in a whole neighborhood.
             if !ctx.facts(x)?.bits.contains(FactBits::POSITIVE) {
@@ -97,7 +86,7 @@ impl Differentiator<'_, '_> {
             } else {
                 "Verin.Rules.derivativeSphericalBesselSecondKind"
             });
-            return self.multiply(&[half, slope, dx]);
+            return ctx.add(self.multiply(&[half, slope, dx])?, order_term);
         }
         let exact_integer = matches!(ctx.view(nu)?, NodeView::Integer(_));
         if !exact_integer

@@ -607,8 +607,7 @@ finite limit (for example a negative half-integer order). At noninteger order th
 $Y_\nu=(\cos(\pi\nu)J_\nu-J_{-\nu})/\sin(\pi\nu)$ and
 $K_\nu=\pi(I_{-\nu}-I_\nu)/(2\sin(\pi\nu))$. Integer order is a
 removable parameter singularity, with a logarithmic-series limit; never
-evaluate the connection formula by dividing by zero. Derivatives hold
-with the order fixed and on the same analytic domain. The $x$ derivatives
+evaluate the connection formula by dividing by zero. The $x$ derivatives
 of $J_\nu,Y_\nu$ are $(F_{\nu-1}-F_{\nu+1})/2$, that of $I_\nu$
 is $(I_{\nu-1}+I_{\nu+1})/2$, and that of $K_\nu$ is
 $-(K_{\nu-1}+K_{\nu+1})/2$. A varying order is not silently dropped.
@@ -673,7 +672,14 @@ retains the derivative at their removable zeros. When successive
 undifferentiated terms contract by at most one half, the differentiated
 tail is bounded by a geometric sum and its first moment. The chain rule retains both partials if both
 argument and order vary; an integer order does not remove the cut for a
-varying order.
+varying order. For $Y$ and $K$ the order partial differentiates the
+connection formulas away from integer orders. At exact integer orders
+it instead differentiates the adjacent-order recurrence. Order reflection
+supplies the starting partials: $\partial_\nu K_0=0$ and
+$\partial_\nu Y_0=-\pi J_0/2$. The shifted $Y$ partial
+$\partial_\nu Y_\nu+\pi J_\nu/2$ and the $K$ partial then start with
+zero at order zero and $Y_0/x$ or $K_0/x$ at order one. Hankel and
+spherical order partials compose the cylindrical ones on the same slit.
 Unsupported regions, ambiguous cuts or removable parameter singularities
 without a certified limit, and unproved precision all fail closed.
 

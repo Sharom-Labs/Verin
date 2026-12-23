@@ -70,7 +70,8 @@ use verin_kernel::{Ctx, Error, ErrorKind, Value};
 pub(crate) use airy::{airy_ai, airy_bi};
 pub(crate) use bessel::{
     bessel_first_kind, bessel_second_kind, cylindrical_i_order, cylindrical_j_order,
-    modified_bessel_first_kind, modified_bessel_second_kind,
+    cylindrical_k_order, cylindrical_y_order, hankel_first_order, hankel_second_order,
+    modified_bessel_first_kind, modified_bessel_second_kind, spherical_j_order, spherical_y_order,
 };
 pub(crate) use bessel_composed::{
     hankel_first_kind, hankel_second_kind, spherical_bessel_first_kind,

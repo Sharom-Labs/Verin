@@ -89,17 +89,29 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
         "airy_bi" => {
             entry!(airy_bi, Some(|c| crate::bessel::airy_origin(c, true)), TOTAL => PropertyValue::Flag(true))
         }
-        "hankel_first_kind" => entry!(hankel_first_kind, None),
-        "hankel_second_kind" => entry!(hankel_second_kind, None),
-        "spherical_bessel_first_kind" => entry!(spherical_bessel_first_kind, None),
-        "spherical_bessel_second_kind" => entry!(spherical_bessel_second_kind, None),
+        "hankel_first_kind" => entry!(
+            hankel_first_kind, None,
+            crate::FIRST_PARTIAL_ENCLOSURE => PropertyValue::Native(enclosure::hankel_first_order)
+        ),
+        "hankel_second_kind" => entry!(
+            hankel_second_kind, None,
+            crate::FIRST_PARTIAL_ENCLOSURE => PropertyValue::Native(enclosure::hankel_second_order)
+        ),
+        "spherical_bessel_first_kind" => entry!(
+            spherical_bessel_first_kind, None,
+            crate::FIRST_PARTIAL_ENCLOSURE => PropertyValue::Native(enclosure::spherical_j_order)
+        ),
+        "spherical_bessel_second_kind" => entry!(
+            spherical_bessel_second_kind, None,
+            crate::FIRST_PARTIAL_ENCLOSURE => PropertyValue::Native(enclosure::spherical_y_order)
+        ),
         "bessel_first_kind" => entry!(
             bessel_first_kind, Some(crate::bessel::cylindrical_j),
             crate::FIRST_PARTIAL_ENCLOSURE => PropertyValue::Native(enclosure::cylindrical_j_order)
         ),
         "bessel_second_kind" => entry!(
-            bessel_second_kind,
-            Some(|c| cylindrical_half(c, HalfFamily::Y))
+            bessel_second_kind, Some(|c| cylindrical_half(c, HalfFamily::Y)),
+            crate::FIRST_PARTIAL_ENCLOSURE => PropertyValue::Native(enclosure::cylindrical_y_order)
         ),
         "modified_bessel_first_kind" => {
             entry!(
@@ -110,8 +122,8 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
         }
         "modified_bessel_second_kind" => {
             entry!(
-                modified_bessel_second_kind,
-                Some(|c| cylindrical_half(c, HalfFamily::K))
+                modified_bessel_second_kind, Some(|c| cylindrical_half(c, HalfFamily::K)),
+                crate::FIRST_PARTIAL_ENCLOSURE => PropertyValue::Native(enclosure::cylindrical_k_order)
             )
         }
         "beta_function" => entry!(beta_function, Some(crate::beta_notation::complete)),
