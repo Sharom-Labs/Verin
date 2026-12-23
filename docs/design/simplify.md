@@ -781,14 +781,16 @@ release tests return `0` with proof replay on all three. Wolfram 15.0
 returns `0` for the two trigonometric identities with either mode, and
 for the nested cube-root residual only with `FullSimplify`:
 
-| Residual | Verin before | Verin after (exact test) | Simplify | FullSimplify |
+| Residual | Verin before | Verin after | Simplify | FullSimplify |
 |---|---:|---:|---:|---:|
-| Cosine at `π/5` minus its radical value | 14 | 1 | 1 | 1 |
-| Tangent at `π/12` minus its radical value | 9 | 1 | 1 | 1 |
-| Cube root of `7+5√2` minus `1+√2` | 16 | 1 | 16 | 1 |
+| Cosine at `π/5` minus its radical value | 14 / 0.139 | 1 / 0.388 | 1 / 28.337 | 1 / 4.365 |
+| Tangent at `π/12` minus its radical value | 9 / 0.042 | 1 / 0.180 | 1 / 0.041 | 1 / 0.080 |
+| Cube root of `7+5√2` minus `1+√2` | 16 / 0.125 | 1 / 0.194 | 16 / 147.650 | 1 / 20.285 |
 
-Counts use the panel's leaf measure. The companion exact test also
-checks that a nonzero conjugate is not accepted as zero.
+Entries are leaves / observed milliseconds, with one capped call per
+result. The separate release rerun confirmed exact value and domain
+agreement on all three closed inputs. The companion exact test checks
+that a nonzero conjugate is not accepted as zero.
 
 The release rerun after merging `fb0603d2` completed all 183 Verin calls
 within the five-second cap. All values and condition lists matched the
