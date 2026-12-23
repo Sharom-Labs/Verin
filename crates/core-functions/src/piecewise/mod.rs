@@ -8,8 +8,8 @@
 //!   an earlier condition (it can never be chosen);
 //! - ends the value at a branch whose condition the facts prove true (it
 //!   becomes the otherwise branch);
-//! - splices a branch whose value is itself a piecewise value, when that
-//!   value is total (has an otherwise branch) or is the last branch;
+//! - splices a branch whose value is itself piecewise if it is the last
+//!   branch, or if it has an otherwise branch and both sets of tests are total;
 //! - merges adjacent branches with the same value when both tests are
 //!   total (`c₁ ∨ c₂`); it never skips a test that could be undefined;
 //! - floats out the first condition's guards (it is always evaluated) and
@@ -137,10 +137,10 @@ fn add_branch(
     add_decided(construction, branches, value, condition)
 }
 
-/// `Some(branches)` (conditions conjoined with `condition`) when `value`
-/// is an unguarded piecewise value that may be spliced: it is total, or
-/// `condition` is the otherwise branch's. Its conditions must carry no
-/// guards: `c ∧ d` would ask `d`'s guards even where `c` is false.
+/// `Some(branches)` when a nested partition can be spliced. An otherwise
+/// branch needs no conjunction. Earlier branches need an exhaustive inner
+/// partition, and joining the tests must not introduce a partial predicate
+/// that was previously evaluated only inside the selected branch.
 fn splice(
     construction: &Construction<'_, '_>,
     value: Expr,
@@ -157,14 +157,17 @@ fn splice(
     if function != BuiltinFunction::Piecewise.id() {
         return Ok(None);
     }
-    let total = logic::is_constant(ctx, arguments[arguments.len() - 1], BuiltinFunction::True)?;
     let last = logic::is_constant(ctx, condition, BuiltinFunction::True)?;
-    if !total && !last {
-        return Ok(None);
-    }
-    for pair in arguments.as_chunks::<2>().0.iter() {
-        if !last && matches!(ctx.view(pair[1])?, NodeView::Guarded { .. }) {
+    if !last {
+        if !logic::is_constant(ctx, arguments[arguments.len() - 1], BuiltinFunction::True)?
+            || !decide::condition_is_total(ctx, condition)?
+        {
             return Ok(None);
+        }
+        for &[_, test] in arguments.as_chunks::<2>().0 {
+            if !decide::condition_is_total(ctx, test)? {
+                return Ok(None);
+            }
         }
     }
     construction.cite(if last {

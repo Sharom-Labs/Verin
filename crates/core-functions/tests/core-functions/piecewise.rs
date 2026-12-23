@@ -99,6 +99,36 @@ fn total_inner_piecewise_values_are_spliced_in_order() {
 }
 
 #[test]
+fn a_nested_test_is_not_evaluated_outside_its_selected_branch() {
+    let _test = verin_test_support::start();
+    with_context(|ctx| {
+        let x = ctx.slot(0)?;
+        let y = ctx.slot(1)?;
+        let zero = integer(ctx, 0);
+        let one = integer(ctx, 1);
+        let minus_one = integer(ctx, -1);
+        let (seven, eight, otherwise) = (integer(ctx, 7), integer(ctx, 8), integer(ctx, 3));
+        let truth = constant(ctx, BuiltinFunction::True);
+        let test = relation(
+            ctx,
+            BuiltinFunction::Greater,
+            ctx.power(y, minus_one)?,
+            zero,
+        );
+        let inner = piecewise(ctx, &[seven, test, eight, truth])?;
+        let outer = relation(ctx, BuiltinFunction::Greater, x, zero);
+        let f = ctx.lambda(2, piecewise(ctx, &[inner, outer, otherwise, truth])?)?;
+        assert_eq!(ctx.apply(f, &[minus_one, zero])?, otherwise);
+        assert_eq!(ctx.apply(f, &[one, one])?, seven);
+        assert_eq!(ctx.apply(f, &[one, minus_one])?, eight);
+        assert!(
+            matches!(ctx.apply(f, &[one, zero]), Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }))
+        );
+        Ok(())
+    });
+}
+
+#[test]
 fn guards_stay_on_their_branch_unless_every_input_needs_them() {
     let _test = verin_test_support::start();
     with_context(|ctx| {
