@@ -1027,3 +1027,49 @@ fn diagonalizability_distinguishes_defective_and_undecided_symbolic_matrices() {
         assert_eq!(result, expected);
     }
 }
+
+#[test]
+fn exact_number_theory_preserves_wide_inputs_and_factor_exponents_in_c() {
+    let session = Session::new();
+    let proven = session.parse("618970019642690137449562111");
+    let probable = session.parse("18446744073709551629");
+    let mut verdict = 0;
+    let mut factors = std::ptr::null_mut();
+    unsafe {
+        assert_eq!(
+            verin_is_prime(session.ctx, proven, std::ptr::null(), &mut verdict),
+            OK
+        );
+        assert_eq!(verdict, 1); // VERIN_TRUE
+        assert_eq!(
+            verin_is_prime(session.ctx, probable, std::ptr::null(), &mut verdict),
+            OK
+        );
+        assert_eq!(verdict, 2); // VERIN_UNKNOWN
+        assert_eq!(
+            verin_prime_factors(
+                session.ctx,
+                session.integer(360),
+                std::ptr::null(),
+                &mut factors
+            ),
+            OK
+        );
+        assert_eq!(verin_value_list_length(factors), 3);
+        for (index, (prime, exponent)) in [(2, 3), (3, 2), (5, 1)].into_iter().enumerate() {
+            let pair = verin_value_list_item(factors, index);
+            let mut value = 0;
+            assert_eq!(
+                verin_value_integer(verin_value_list_item(pair, 0), &mut value),
+                OK
+            );
+            assert_eq!(value, prime);
+            assert_eq!(
+                verin_value_integer(verin_value_list_item(pair, 1), &mut value),
+                OK
+            );
+            assert_eq!(value, exponent);
+        }
+        verin_value_free(factors);
+    }
+}
