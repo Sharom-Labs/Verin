@@ -310,6 +310,12 @@ fn invert(
     else {
         return unsolved();
     };
+    if function == BuiltinFunction::Magnitude.id() {
+        return match magnitude_preimages(solver, arguments[0], v, unknown)? {
+            Some(cases) => Ok(cases),
+            None => unsolved(),
+        };
+    }
     let name = ctx
         .registry()
         .function_descriptor(function)
@@ -478,6 +484,62 @@ fn invert(
         });
     }
     Ok(cases)
+}
+
+/// A negative magnitude has no preimage; a nonnegative magnitude of
+/// a complex affine coordinate describes one point or an entire circle.
+/// The parameter of a circle is real, not an extra free complex unknown.
+fn magnitude_preimages(
+    solver: &Solver<'_, '_>,
+    argument: Expr,
+    radius: Expr,
+    unknown: Expr,
+) -> Result<Option<Vec<Case>>, Error> {
+    use crate::domain::{self, Domain};
+    use BuiltinFunction as F;
+    let ctx = solver.ctx;
+    let Some(r) = build::rational_value(ctx, radius)? else {
+        return Ok(None);
+    };
+    if r.signum() < 0 {
+        return value::always(ctx, value::empty_set(ctx)?).map(Some);
+    }
+    if domain::of(ctx, unknown)? != Domain::Complexes
+        || !verin_core_functions::generator_guards(ctx, &[argument], &[])?.is_empty()
+    {
+        return Ok(None);
+    }
+    let Some(p) = polynomial::read(ctx, argument, &[unknown])? else {
+        return Ok(None);
+    };
+    if p.total_degree() != 1 || !p.is_rational(ctx)? {
+        return Ok(None);
+    }
+    let offset = p.coefficient(ctx, &[0])?;
+    let scale = p.coefficient(ctx, &[1])?;
+    if r.is_zero() {
+        let point = build::divide(ctx, build::negate(ctx, offset)?, scale)?;
+        return value::always(ctx, value::finite_set(ctx, &[point])?).map(Some);
+    }
+    let index = solver.next_integer_parameter.get();
+    let Some(next) = index.checked_add(1) else {
+        return Ok(None);
+    };
+    let angle = ctx.fresh_symbol(
+        index,
+        SymbolOptions {
+            domain: Some(build::call(ctx, "Reals", &[])?),
+            ..Default::default()
+        },
+    )?;
+    let cosine = ctx.construct_builtin(F::Cos, &[angle])?;
+    let sine = ctx.construct_builtin(F::Sin, &[angle])?;
+    let imaginary = build::multiply(ctx, &[build::call(ctx, "I", &[])?, sine])?;
+    let point = build::multiply(ctx, &[radius, build::add(ctx, &[cosine, imaginary])?])?;
+    let point = build::divide(ctx, build::subtract(ctx, point, offset)?, scale)?;
+    let circle = value::image_set(ctx, point, &[angle])?;
+    solver.next_integer_parameter.set(next);
+    value::always(ctx, circle).map(Some)
 }
 
 /// The solutions of `u = w` for `unknown` when they form one finite set
