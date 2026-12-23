@@ -1,5 +1,5 @@
 use verin_kernel::*;
-use verin_rewriting::{is_complete, substitute};
+use verin_rewriting::{is_complete, substitute, substitute_exact};
 
 use super::divide;
 use crate::support::*;
@@ -64,14 +64,14 @@ fn ordered_piecewise_substitution_matches_only_original_tests() {
         let e = piecewise(ctx, &[int(ctx, 7), both, int(ctx, 3), truth(ctx)])?;
         // A direct replacement wins over rebuilding subexpressions at a pole.
         assert_eq!(
-            substitute(ctx, e, &[(both, truth(ctx)), (y, zero)])?,
+            substitute_exact(ctx, e, &[(both, truth(ctx)), (y, zero)])?,
             int(ctx, 7)
         );
         // The negation needed internally for an ordered conjunction is not
         // an input subexpression and must not match an exact replacement.
         let negated = ctx.construct_builtin(F::Not, &[first])?;
         assert_eq!(
-            substitute(
+            substitute_exact(
                 ctx,
                 e,
                 &[
