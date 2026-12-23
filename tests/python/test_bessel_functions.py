@@ -121,6 +121,32 @@ def test_cylindrical_second_kind_has_the_integer_order_polar_part(fn, pole, cons
     assert series.coefficient_of(power=x**0) == Expression.parse(constant)
 
 
+@pytest.mark.parametrize("fn,sign,ref", [
+    (special.bessel_second_kind, -1, "-1.0743757779660044749859913417857276583957748286184914662684405812"),
+    (special.bessel_second_kind, 1, "0.51316206743376269919127995829463221211900382098282020792337513145"),
+    (special.modified_bessel_second_kind, -1, "1.6876255256264092558967521776659360239702814145971283748403934781"),
+    (special.modified_bessel_second_kind, 1, "-1.6121461811508589775327184465724683363786801901024426250002004151"),
+])
+def test_cylindrical_second_kind_keeps_both_fractional_origin_powers(fn, sign, ref):
+    x = Symbol("cylindrical_second_kind_puiseux_x")
+    series = fn(x, order=Rational(1, 3)).series_expansion(x, up_to=1, side="right")
+    coefficient = series.coefficient_of(power=x**Rational(sign, 3))
+    assert exact(ref).element_of(coefficient.numeric(bits=20).enclosure).always()
+
+
+def test_y_negative_half_origin_germ_matches_the_sine_connection():
+    from verin import Expression
+
+    x = Symbol("cylindrical_y_negative_half_germ_x")
+    y = special.bessel_second_kind(x, order=Rational(-1, 2))
+    jet = y.series_expansion(x, up_to=1, side="right")
+    # sqrt(2/(pi*x))*sin(x) starts with sqrt(2/pi)*sqrt(x).
+    assert jet.coefficient_of(power=x**Rational(-1, 2)) == exact(0)
+    actual = jet.coefficient_of(power=x**Rational(1, 2))
+    expected = Expression.parse("sqrt(2/pi)")
+    assert exact(0).element_of((actual - expected).numeric(bits=20).enclosure).always()
+
+
 def test_k_zero_has_the_normalized_logarithmic_germ():
     x = Symbol("cylindrical_k_zero_log_series_x")
     germ = special.modified_bessel_second_kind(x, order=0).series_expansion(x, up_to=0, side="right")

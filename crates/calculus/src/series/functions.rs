@@ -82,7 +82,7 @@ impl Expander<'_, '_> {
                 self.bessel_first_series(e, named, arguments[0], arguments[1], bound)
             }
             Named::BesselY | Named::BesselK => {
-                self.bessel_integer_log_series(e, named, arguments[0], arguments[1], bound)
+                self.bessel_second_series(e, named, arguments[0], arguments[1], bound)
             }
             Named::EllipticFirst | Named::EllipticSecond | Named::EllipticThird => {
                 self.elliptic_origin_series(e, named, arguments, bound)
