@@ -2,6 +2,10 @@
 
 Use `A.decomposition(kind)` on an explicit matrix. Each kind returns a named
 result; unpacking follows the order of the factors described below.
+Python `d.kind`, Rust `Ctx::decomposition_kind_of`, and C
+`verin_decomposition_kind_of` report the selected kind without observing or
+choosing a case. Pivoting and the side of a polar decomposition do not
+change the reported kind.
 `d.solve(b)` solves the original system using the retained factors instead of
 recomputing the decomposition. It uses the matrix solver's conventions for
 inconsistent systems and families of solutions.
