@@ -40,6 +40,18 @@ class SimplifyProbeTests(unittest.TestCase):
 
 
 class FrontierAuditTests(unittest.TestCase):
+    def test_unfinished_audit_is_retryable_without_a_size_verdict(self):
+        case = {'id': 'constant', 'wolfram': '3', 'domains': {}, 'functions': {}}
+        native = {'simplify': {'value': 'Integer(3)', 'complete': True, 'conditions': []}}
+        for error, expected in [('kernel timeout', 'audit-timeout'),
+                                ('kernel suspended', 'audit-error')]:
+            with self.subTest(error=error):
+                session = SimpleNamespace(run=lambda *_args, **_kwargs: [{'error': error, 'diagnostic': ''}])
+                record = frontier.audit(session, case, native, is_native=True)
+                self.assertEqual(record['status'], expected)
+                self.assertEqual(record['error'], error)
+                self.assertNotIn('size', record)
+
     def test_report_displays_censored_time_without_a_size_verdict(self):
         row = {'id': 'rational', 'families': ['rational'],
                'verin': {'wall_nanoseconds': [1000], 'audit': {'status': 'value-equal', 'size': 1}},

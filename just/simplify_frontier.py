@@ -199,7 +199,7 @@ def audit(session, case, result, *, is_native):
     finite = str('ExtendedReals' not in domains.values())
     targeted = ','.join('{' + ','.join(f'{x}->({v})' for x, v in p.items() if x in domains) + '}'
                         for p in case.get('probes', []))
-    return exchange(session, f'''
+    reply = exchange(session, f'''
         workloadDomain = {assumptions(case)};
         fSource = {wolfram_expression(case['wolfram'], held=True)};
         fOutput = {candidate}; fGuards = {guards};
@@ -215,6 +215,12 @@ def audit(session, case, result, *, is_native):
             frontierAudit[fSource, fOutput, fGuards, fSourceGuards, workloadDomain, fPoints, {closed}, {finite}]], 4.4,
             <|"status" -> "audit-timeout"|>]];
     ''')
+    if error := reply.get('error'):
+        # The outer watchdog and an interrupted kernel provide no value or
+        # domain evidence. Keep them distinct in the saved comparison.
+        status = 'audit-timeout' if error == 'kernel timeout' else 'audit-error'
+        return dict(reply, status=status)
+    return reply
 
 
 def measure_case(session, case, executable, index, previous=None, *, reaudit=False, reuse_audits=True):
