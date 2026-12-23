@@ -19,6 +19,42 @@ fn known_solutions_join_the_unsolved_rest() {
 }
 
 #[test]
+fn a_total_trigonometric_product_keeps_its_periodic_family() {
+    use verin_api::{RewritingOperations, SolvingOperations};
+
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let product = solve_with(ctx, "2*sin(x)^2 - 5*sin(x) + 3 = 0", "x", "auto")?;
+        assert!(
+            ctx.is_complete(product, Default::default())?,
+            "{}",
+            cases_text(ctx, product)
+        );
+        let parameters = ctx.solution_introduced_symbols(product, Default::default())?;
+        let [parameter] = parameters.as_slice() else {
+            panic!("expected one integer parameter")
+        };
+        let crate::engine::NodeView::Symbol(id) = ctx.view(*parameter)? else {
+            unreachable!()
+        };
+        assert_eq!(
+            ctx.symbol_definition(id)?.domain,
+            Some(parse(ctx, "Integers"))
+        );
+        let expected = ctx.substitute(
+            parse(ctx, "pi/2 + 2*pi*n"),
+            &[(parse(ctx, "n"), *parameter)],
+            Default::default(),
+        )?;
+        assert_eq!(
+            ctx.solution_general(product, Default::default())?,
+            vec![vec![parse(ctx, "x"), expected]]
+        );
+        Ok(())
+    });
+}
+
+#[test]
 fn a_solved_answer_is_complete() {
     assert!(complete("x^2 - 4", "x"));
     assert!(complete("a*x - 1", "x"));

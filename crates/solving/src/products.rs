@@ -90,6 +90,7 @@ pub(crate) fn solve(
         combined = next;
     }
     let mut result = Vec::with_capacity(combined.len());
+    let mut total = None;
     for (condition, sets) in combined {
         let mut parts = Vec::new();
         for set in sets {
@@ -109,12 +110,27 @@ pub(crate) fn solve(
                     }
                 }
                 None if value::is_unsolved(ctx, part)? => others.push(part),
-                // A family: kept only when the product is a polynomial
-                // apart from the factor solved (always defined).
-                None => others.push(solver.unsolved_set(&[form], &unknowns)?),
+                None => {
+                    // From a family we cannot check each substitution. If
+                    // the original product has no domain requirements, the
+                    // factor's entire family is valid without such a check.
+                    if total.is_none() {
+                        total = Some(
+                            verin_core_functions::generator_guards(ctx, &[form], &[])?.is_empty(),
+                        );
+                    }
+                    if total == Some(true) && value::image_parts(ctx, part)?.is_some() {
+                        others.push(part);
+                    } else {
+                        others.push(solver.unsolved_set(&[form], &unknowns)?);
+                    }
+                }
             }
         }
-        let mut sets = vec![value::finite_set(ctx, &members)?];
+        let mut sets = Vec::new();
+        if !members.is_empty() {
+            sets.push(value::finite_set(ctx, &members)?);
+        }
         sets.extend(others);
         result.push(Case {
             condition,
