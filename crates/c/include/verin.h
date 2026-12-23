@@ -382,6 +382,7 @@ verin_status verin_load_into(verin_context*, const char*, size_t, verin_value**)
 #include "verin/units.h"
 #include "verin/sets.h"
 #include "verin/numeric.h"
+#include "verin/number_theory.h"
 #include "verin/algebra.h"
 #include "verin/algebraic_numbers.h"
 #include "verin/elementary_functions.h"

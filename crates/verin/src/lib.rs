@@ -174,5 +174,6 @@ const REGISTRATIONS: &[Registration] = &[
     verin_printing::register_standard,
     verin_parsing::register,
     verin_numeric::register,
+    verin_number_theory::register,
     verin_checking::register,
 ];
