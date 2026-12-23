@@ -614,9 +614,10 @@ $\operatorname{Re}a>0$. In $a$ the principal powers exclude the
 nonpositive real axis: at $a=-n$ the term is a pole for positive integer
 $s$, and in general has a branch singularity; apparent singularities can
 be removable for nonpositive integer $s$. The continuation in $z$ has
-the principal cut $[1,\infty)$ in general; its endpoint, including any
-parameter-dependent removability, is not evaluated by the disk route.
-The defining series certifies the open disk and the right half-plane
+the principal cut $[1,\infty)$ in general. At zero, the value is $a^{-s}$
+for finite $s$ and $\Re a>0$. At one, the convergent defining sum equals
+$\zeta(s,a)$ when $\Re s>1$ and $\Re a>0$; this value does not define
+a derivative across the cut. The defining series certifies the open disk and the right half-plane
 in $a$. The tail ratio is bounded by $|z|\exp(|s|/(n+\operatorname{Re}a))$,
 using the horizontal segment difference of principal logarithms. A bound
 strictly below one makes a certified geometric tail possible; otherwise
@@ -643,9 +644,9 @@ The decreasing series for $\psi_1(s)$ bounds it by $s^{-2}+s^{-1}$;
 thus the partial coefficients are bounded by
 $a^{-s}(1+1/s+|\log a|)$. Both bounds give geometric remainders when
 the enclosure proves $|u|<1$. Use the same chart in the overlap near the
-negative rim of the disk. The order and shift derivatives use the
-principal slit domain; the argument derivative still retains its defining
-series guard. Other exterior charts, uncertain inputs, and the work cap
+negative rim of the disk. All three derivative identities continue on the
+principal slit domain. A shifted order or shift still needs a certified
+numerical chart. Other exterior charts, uncertain inputs, and the work cap
 still fail closed.
 At a nonzero rational argument center $z_0$ inside the disk, with
 fixed rational order and positive rational shift, the argument jets

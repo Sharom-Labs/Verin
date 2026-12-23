@@ -67,10 +67,11 @@ pub(super) fn enclose(
     let mut differences = Vec::<Ball>::with_capacity(count);
     let half = s.real.is_exact() && s.real.midpoint() == &Dyadic::power_of_two(-1);
     let unit = s.real.is_exact() && s.real.midpoint() == &Dyadic::ONE;
+    let square = s.real.is_exact() && s.real.midpoint() == &Dyadic::power_of_two(1);
     for j in 0..count {
         run.check()?;
         let v = add(a, &real(j as i64), w)?;
-        let log_v = if order_partial || (!half && !unit) {
+        let log_v = if order_partial || (!half && !unit && !square) {
             Some(log(&v, w, run)?)
         } else {
             None
@@ -79,6 +80,8 @@ pub(super) fn enclose(
             one().divide(&v.real.square_root(w, run)?, w, run)?
         } else if unit {
             one().divide(&v.real, w, run)?
+        } else if square {
+            one().divide(&v.real.multiply(&v.real, w, run)?, w, run)?
         } else if let Some(log_v) = &log_v {
             super::super::hooks::exp(&product(&minus_s, log_v, w, run)?, w, run)?.real
         } else {

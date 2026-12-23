@@ -46,6 +46,7 @@ mod orthogonal_polynomials;
 #[path = "generated/notation.rs"]
 mod notation;
 mod elliptic_notation;
+mod lerch_notation;
 mod parity;
 mod polylog_notation;
 mod reciprocal;
