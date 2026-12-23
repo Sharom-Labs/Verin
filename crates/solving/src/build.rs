@@ -302,13 +302,33 @@ fn join_conditions(
     }))
 }
 
+/// A certified closed value can prove realness when its imaginary
+/// component is exactly zero. An enclosure merely containing zero cannot.
+pub(crate) fn proved_real(ctx: &Ctx<'_>, value: Expr) -> Result<bool, Error> {
+    use verin_checking::checkers::{ClosedEvaluation, evaluate_closed};
+    use verin_kernel::{ErrorKind, StandardDomain};
+    if ctx
+        .facts(value)?
+        .domain
+        .standard
+        .contains(StandardDomain::REALS)
+    {
+        return Ok(true);
+    }
+    match evaluate_closed(ctx, value, 48) {
+        Ok(value) => Ok(matches!(value, ClosedEvaluation::Real(_))),
+        Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
 // Decide order for exact real coordinates by enclosing the difference. Two
 // overlapping approximations do not prove equality, and an unresolved sign
 // leaves the original qualifier in place.
 pub(crate) fn decide_real_order(ctx: &Ctx<'_>, test: Expr) -> Result<Truth, Error> {
     use BuiltinFunction as F;
     use verin_checking::checkers::{ClosedEvaluation, ClosedRefinement, RealComponent};
-    use verin_kernel::{ErrorKind, StandardDomain};
+    use verin_kernel::ErrorKind;
     let NodeView::Call {
         function,
         arguments: [left, right],
@@ -327,17 +347,7 @@ pub(crate) fn decide_real_order(ctx: &Ctx<'_>, test: Expr) -> Result<Truth, Erro
     } else {
         return Ok(Truth::Unknown);
     };
-    if !ctx
-        .facts(lhs)?
-        .domain
-        .standard
-        .contains(StandardDomain::REALS)
-        || !ctx
-            .facts(rhs)?
-            .domain
-            .standard
-            .contains(StandardDomain::REALS)
-    {
+    if !proved_real(ctx, lhs)? || !proved_real(ctx, rhs)? {
         return Ok(Truth::Unknown);
     }
     let difference = subtract(ctx, lhs, rhs)?;

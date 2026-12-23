@@ -392,10 +392,23 @@ fn invert(
                     let low =
                         ctx.construct_builtin(BuiltinFunction::GreaterOrEqual, &[v, minus_one])?;
                     let high = ctx.construct_builtin(BuiltinFunction::LessOrEqual, &[v, one])?;
-                    let inside = ctx.construct_builtin(BuiltinFunction::And, &[low, high])?;
-                    branches.push((inside, group));
-                    let outside = ctx.construct_builtin(BuiltinFunction::Not, &[inside])?;
-                    branches.push((outside, Vec::new()));
+                    let certify = |test| match build::decide(ctx, test)? {
+                        Truth::Unknown | Truth::UnknownWith(_) => {
+                            build::decide_real_order(ctx, test)
+                        }
+                        known => Ok(known),
+                    };
+                    match (certify(low)?, certify(high)?) {
+                        (Truth::True, Truth::True) => branches.push((truth, group)),
+                        (Truth::False, _) | (_, Truth::False) => branches.push((truth, Vec::new())),
+                        _ => {
+                            let inside =
+                                ctx.construct_builtin(BuiltinFunction::And, &[low, high])?;
+                            branches.push((inside, group));
+                            let outside = ctx.construct_builtin(BuiltinFunction::Not, &[inside])?;
+                            branches.push((outside, Vec::new()));
+                        }
+                    }
                 } else {
                     branches.push((truth, group));
                 }
