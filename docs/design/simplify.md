@@ -1397,6 +1397,45 @@ first at 51 excess leaves. After the reciprocal-trigonometric notation
 gap in `b3a52b9c`, the next rational case is `08f01f2c`, whose phases
 contain both a principal root and its reciprocal.
 
+### Read reciprocal principal powers in exponential phases
+
+The 183-input remeasurement of `fee0af1d` changed only `08f01f2c`.
+It fell from 132 leaves to one guarded zero, against 124 for
+`Simplify`; `FullSimplify` timed out. The independent audit matched all
+32 defined and 18 undefined probes. There were no wrong-value or
+changed-domain witnesses. All Verin calls completed (longest 169.910
+ms); the changed call took 0.335 ms, not a paired speed comparison.
+
+For the exact check, write `t = b−c`, `A = a√t`, `P = exp(wt)`,
+`z = dP/e`, and `L = Log[z]`. The difference between the phases
+`−(A/2+L/A)²/2` and `−(A/2−L/A)²/2` is `−L`.
+Thus their exponential ratio is `exp(−L) = e/(dP)`, exactly the
+factor multiplying the second exponential in the residual. The
+original domain requires nonzero `a`, `t`, `d`, and `e`; the retained
+conditions also record the nonzero logarithm argument and nonzero
+`π`, which already follow. No split of a principal logarithm or
+product of roots is needed. Within the exact phase proof, a negative
+rational power is the reciprocal of the corresponding positive power
+on the original nonzero-base domain.
+
+| Family | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify | Excess vs Simplify | Excess vs FullSimplify |
+|---|---:|---:|---:|---:|
+| All (183 distinct inputs) | 33 / 104 / 45 | 49 / 108 / 21 | 85 | 311 |
+| Rational | 20 / 29 / 8 | 25 / 27 / 2 | 43 | 144 |
+| Assumptions | 13 / 14 / 5 | 16 / 14 / 2 | 38 | 48 |
+| Trigonometric | 12 / 44 / 9 | 16 / 46 / 3 | 32 | 61 |
+| Radical | 11 / 27 / 28 | 24 / 26 / 13 | 30 | 235 |
+| Exponential and logarithmic | 12 / 23 / 10 | 17 / 23 / 3 | 29 | 61 |
+| Complex | 2 / 14 / 10 | 7 / 18 / 1 | 8 | 87 |
+| Hyperbolic | 2 / 6 / 3 | 4 / 6 / 1 | 7 | 23 |
+| Piecewise | 1 / 2 / 1 | 1 / 2 / 1 | 5 | 5 |
+| Algebraic | 0 / 3 / 4 | 0 / 4 / 3 | 0 | 0 |
+
+Excess excludes witnessed reference domain extensions. Rational remains
+first. After the `b3a52b9c` notation gap, `b08feb63` has a seven-leaf
+excess: positive radicals occur in the denominator of the inverse
+trigonometric argument as well as in its outer coefficient.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
