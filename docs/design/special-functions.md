@@ -758,7 +758,18 @@ and $(3^{-1/6}/\Gamma(2/3),3^{1/6}/\Gamma(1/3))$ respectively.
 There is no parameter pole. The two entire series from those initial
 values also give their derivatives term by term. At a regular nonzero
 center, the value and slope at the center seed the translated ODE
-recurrence for the Taylor coefficients.
+recurrence for the Taylor coefficients. To enclose the slopes away from
+the origin, use the order-$2/3$ connections with $z=2x^{3/2}/3$:
+$\operatorname{Ai}'(x)=-x K_{2/3}(z)/(\pi\sqrt3)$ in the right sector,
+and $\operatorname{Bi}'(x)=x[2I_{2/3}(z)/\sqrt3+K_{2/3}(z)/\pi]$
+on the positive real ray. The latter uses the order reflection of $I$
+to sum positive terms. For $x=-s$ on the negative real ray, the slopes
+are $s(J_{2/3}+Y_{2/3}/\sqrt3)/2$ and
+$s(J_{2/3}/\sqrt3-Y_{2/3})/2$, respectively, at the positive
+argument $2s^{3/2}/3$. Use these charts from modulus 16 along the
+real rays, or real part 16 in the sector $|\Im x|\le\Re x$ for Ai.
+Elsewhere keep the derivatives of the entire series. These evaluation
+charts do not create new cuts for the Airy functions.
 
 `hankel_first_kind` and `hankel_second_kind` are $J_\nu+iY_\nu$ and
 $J_\nu-iY_\nu$ with the same cut and origin exclusion as $Y_\nu$.
