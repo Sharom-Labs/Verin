@@ -1020,14 +1020,18 @@ ranking.
   branch change. The rational bounds `4 < s < 4.2`, `3.5 < a < 3.7`,
   `6.4 < b < 6.6`, and `4.4 < k < 4.5` give `4.5 < c < 5` and
   `D > 3/40`. Thus both closed quotients are defined and equal.
-- `92f3bcc4`: the result only groups summands with the same reciprocal
-  fourth power. Write `t` for either of the two sums in the exponent
-  denominators and `L = log(x)` for either of the two logarithms.
-  The exponents `−(t+L)²/t` and `−(t−L)²/t` differ by `−4L`, and
+- `92f3bcc4` and `15927cf6`: write `t` for a sum in an exponent
+  denominator and `L = log(x)` for the corresponding logarithm. The
+  exponents `−(t+L)²/t` and `−(t−L)²/t` differ by `−4L`, and
   `exp(−4L) = x⁻⁴` wherever the original logarithm is defined. Each
-  pair cancels exactly there. The saved expression still requires both
-  `t` values to be nonzero and both logarithms and reciprocal powers
-  to be defined. An unconditional zero would lose those restrictions.
+  pair cancels exactly there, without rewriting the principal logarithm.
+  For `92f3bcc4`, Verin groups summands with the same reciprocal fourth
+  power; the two original sums `t` and both logarithm arguments must
+  remain nonzero. For `15927cf6`, there is just one sum `t` and two
+  logarithm arguments, all of which must remain nonzero. Both completed
+  references for `15927cf6` use reciprocal exponentials; these introduce
+  no further exclusions since a finite exponential is never zero.
+  An unconditional zero would lose the original restrictions.
 - `08f01f2c`: put `t = x₁−x₂`, `h = x₀·√t`,
   `E = exp(x₅t)`, and `L = log(x₃E/x₄)`, using the corpus's symbol
   indices. With `A = exp(−(h/2+L/h)²/2)` and
