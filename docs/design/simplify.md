@@ -828,6 +828,26 @@ Its radicand is `(17−s)(34+6s+(s−1)A−8B) = (AC/2)²` after expanding
 and using `s² = 17`. Thus all three completed forms agree exactly;
 `FullSimplify` timed out.
 
+Some rows with symbolic value agreement but only sampled domain evidence
+also admit direct domain checks:
+
+- `99aafe73` cancels by distribution. Its declared functions are total
+  complex-valued functions; the only source exclusion is `caseVar0 = 0`,
+  which Verin's zero retains.
+- `877927ca` uses `sin²(z)+cos²(z)=1` for the complex-valued function
+  argument `z`. The two radicands become `2+2 cos(z)` and `2` without
+  extracting any signed root, so their principal roots cancel the other
+  two terms with no exclusions.
+- `b08feb63` combines positive roots of `caseVar1`, `caseVar2`, and
+  `caseVar0+caseVar1`. Each is strictly positive by declaration, as is
+  `caseVar1√caseVar0 + caseVar0^(3/2)`. The argument of `arctan` is
+  unchanged everywhere, including wherever that call is undefined.
+- `a3c20119`: with `x = caseVar0`, the source excludes `0` and `±1`.
+  The two coefficients of `log(1±1/x)` cancel pairwise. The last two
+  terms sum to `log(1/x)/(x²−1)`, cancelling the coefficient in the
+  cubic-denominator term. Verin preserves `0` through its reciprocals
+  and `±1` through guards, without moving a complex logarithm branch.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
