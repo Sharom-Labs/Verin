@@ -674,6 +674,12 @@ impl Solver<'_, '_> {
         {
             return Ok(cases);
         }
+        if let ([form], [unknown]) = (forms, unknowns)
+            && self.allows(Method::Inverse)
+            && let Some(cases) = crate::lambert::reciprocal_sum(self, *form, *unknown, depth)?
+        {
+            return Ok(cases);
+        }
         // Clear a shared inverse-kernel denominator before factoring,
         // which cannot by itself establish the domain of periodic families.
         if let ([form], [unknown]) = (forms, unknowns)

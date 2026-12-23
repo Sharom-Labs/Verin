@@ -272,6 +272,99 @@ pub(crate) fn affine_sum(
     Ok(Some(out))
 }
 
+/// On `x ≠ 0`, `a/x+c*exp(k*x)=0` becomes `w*exp(w)=-k*a/c`
+/// with `w=k*x`. The forbidden preimage `w=0` exists exactly at `a=0`,
+/// so remove that *level* before constructing the solution cases.
+pub(crate) fn reciprocal_sum(
+    solver: &Solver<'_, '_>,
+    form: Expr,
+    x: Expr,
+    depth: u32,
+) -> Result<Option<Vec<Case>>, Error> {
+    let ctx = solver.ctx;
+    if ctx.registry().function("lambert_w").is_none() || domain::of(ctx, x)? != Domain::Reals {
+        return Ok(None);
+    }
+    let Some(&[left, right]) = build::builtin_arguments(ctx, form, F::Add)? else {
+        return Ok(None);
+    };
+    let (c, exponent, reciprocal) = if let Some((c, e)) = scaled_exponential(ctx, left)? {
+        (c, e, right)
+    } else if let Some((c, e)) = scaled_exponential(ctx, right)? {
+        (c, e, left)
+    } else {
+        return Ok(None);
+    };
+    let Some(p) = crate::polynomial::read(ctx, exponent, &[x])? else {
+        return Ok(None);
+    };
+    if p.total_degree() != 1
+        || !p.is_rational(ctx)?
+        || !build::is_zero(ctx, p.coefficient(ctx, &[0])?)?
+    {
+        return Ok(None);
+    }
+    let k = p.coefficient(ctx, &[1])?;
+    let inverse = ctx.power(x, build::integer(ctx, -1)?)?;
+    let mut factors = Vec::new();
+    let mut found = false;
+    for &factor in build::builtin_arguments(ctx, reciprocal, F::Multiply)?
+        .unwrap_or(std::slice::from_ref(&reciprocal))
+    {
+        if factor == inverse && !found {
+            found = true;
+        } else if build::mentions(ctx, factor, &[x])? {
+            return Ok(None);
+        } else {
+            factors.push(factor);
+        }
+    }
+    if !found {
+        return Ok(None);
+    }
+    let a = build::multiply(ctx, &factors)?;
+    if !ctx
+        .facts(a)?
+        .domain
+        .standard
+        .contains(verin_kernel::StandardDomain::REALS)
+        || !verin_core_functions::generator_guards(ctx, &[a], &[])?.is_empty()
+    {
+        return Ok(None);
+    }
+    let zero = build::integer(ctx, 0)?;
+    let nonzero = build::not_equal(ctx, a, zero)?;
+    let otherwise = build::equal(ctx, a, zero)?;
+    let target = build::divide(ctx, build::negate(ctx, build::multiply(ctx, &[a, k])?)?, c)?;
+    let Some(cases) = real_w_preimages(solver, target, depth)? else {
+        return Ok(None);
+    };
+    let mut out = Vec::new();
+    for case in cases {
+        let Some(condition) = build::conjunction(ctx, &[case.condition, nonzero])? else {
+            continue;
+        };
+        let Some(roots) = value::finite_members(ctx, case.set)? else {
+            return Ok(None);
+        };
+        let roots = roots
+            .iter()
+            .map(|&w| build::divide(ctx, w, k))
+            .collect::<Result<Vec<_>, _>>()?;
+        out.push(Case {
+            condition,
+            set: value::finite_set(ctx, &roots)?,
+        });
+    }
+    if let Some(condition) = build::conjunction(ctx, &[otherwise])? {
+        out.push(Case {
+            condition,
+            set: value::empty_set(ctx)?,
+        });
+    }
+    Ok(Some(out))
+}
+
 /// Solve the common real Lambert relation, with all parameters confined
 /// to the branch that proved the target's range.
 fn real_w_preimages(
