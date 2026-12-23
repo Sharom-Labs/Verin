@@ -21,7 +21,7 @@ mod scoped;
 #[doc(hidden)]
 pub use scoped::ring_equality;
 #[doc(hidden)]
-pub use scoped::{Domain as CoefficientDomain, formal_polynomial};
+pub use scoped::{Domain as CoefficientDomain, formal_polynomial, rational_scoped_coefficients};
 
 use verin_kernel::{RegistrationError, RegistryBuilder};
 

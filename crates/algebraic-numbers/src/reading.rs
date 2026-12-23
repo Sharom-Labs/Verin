@@ -180,9 +180,12 @@ pub(crate) fn polynomial_argument(
 ) -> Result<IntegerPolynomial, Error> {
     let found = match coefficients(ctx, polynomial, variable)? {
         Some(found) => Some(found),
-        None => match ctx.call_named("expand", &[Value::Expr(polynomial)])? {
-            Value::Expr(expanded) => coefficients(ctx, expanded, variable)?,
-            _ => None,
+        None => match verin_algebra::rational_scoped_coefficients(ctx, polynomial, variable)? {
+            Some(found) => Some(found),
+            None => match ctx.call_named("expand", &[Value::Expr(polynomial)])? {
+                Value::Expr(expanded) => coefficients(ctx, expanded, variable)?,
+                _ => None,
+            },
         },
     };
     let Some(found) = found else {

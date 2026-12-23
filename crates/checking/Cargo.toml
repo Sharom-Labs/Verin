@@ -12,6 +12,7 @@ description = "Internal part of Verin: certificates, the step recorder, and the 
 test = false
 
 [dependencies]
+verin-algebra.workspace = true
 verin-arithmetic.workspace = true
 verin-discrete.workspace = true
 verin-execution.workspace = true
@@ -23,7 +24,6 @@ verin-osr.workspace = true
 verin-polynomials.workspace = true
 
 [dev-dependencies]
-verin-algebra = { path = "../algebra" }
 verin-algebraic-numbers = { path = "../algebraic-numbers" }
 verin-api = { path = "../api" }
 verin-calculus = { path = "../calculus" }
