@@ -127,6 +127,13 @@ def test_complete_third_kind_partials_are_regular_on_the_parameter_diagonal(para
     assert reference.element_of(slope).always()
 
 
+# mpmath (90 digits), differentiating the full complex-valued call.
+_THIRD_COUPLED_REFERENCE = (
+    exact("0.513042148973958805154166226392000394029953053581572081606936"),
+    exact("0.020277606744489895454671142563565776939822133496392208001874"),
+)
+
+
 def test_incomplete_third_kind_retains_all_three_chain_rule_terms():
     from verin import I
 
@@ -134,9 +141,9 @@ def test_incomplete_third_kind_retains_all_three_chain_rule_terms():
     phi = exact("0.25") + I / 8 + x / 2
     f = special.elliptic_integral_third_kind(phi, characteristic=x, parameter=x / 2)
     slope = f.derivative(x).substitute({x: exact("0.125")}).numeric(bits=18).enclosure
-    # mpmath (90 digits), differentiating the full complex-valued call.
-    assert exact("0.513042148973958805154166226392000394029953053581572081606936").element_of(slope.real).always()
-    assert exact("0.020277606744489895454671142563565776939822133496392208001874").element_of(slope.imaginary).always()
+    real, imaginary = _THIRD_COUPLED_REFERENCE
+    assert real.element_of(slope.real).always()
+    assert imaginary.element_of(slope.imaginary).always()
 
 
 def test_elliptic_text_does_not_guess_a_bare_parameter():
