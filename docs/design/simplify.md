@@ -703,6 +703,18 @@ condition `s−1 ≠ 0` is always true. The reference value `0` still
 extends the domain (for example at `x = −i`), so its 396-leaf advantage
 is not a domain-preserving rewrite.
 
+The residual really is zero where defined. For each `t ∈ {−1,1}`, let
+`u² = 2(5+t·s)`, `d = s−t`, `y = x²`, and `R = 1+y`. Since `d²+u²=16`,
+`1+(4x±u)²/d²` is `16/d²` times `R±ux/2`. Also `√((5+t·s)/8)=u/4`,
+using the positive roots. Thus the two source fractions with a given
+sign and the same denominator combine to `(4±ux)/(20(R±ux/2))`.
+Summing both signs gives `(2−aₜy)/(5Sₜ)`, where `aₜ=(1+t·s)/2` and
+`Sₜ=R²−u²y/4=y²−aₜy+1`. Now `P=R·S₊·S₋=1+y⁵`. Adding the
+`1/(5R)` term, the logarithmic derivative of this product gives
+`1−yP′/(5P)=1/P`: each `2−aₜy` is `2Sₜ−ySₜ′`, and `1=R−yR′`.
+This cancels the remaining `−1/P` exactly. All the steps apply only
+where the listed denominators are nonzero.
+
 Using only the original audit coverage, the rankings remain
 40 / 98 / 41 and 52 / 104 / 19 against `Simplify` and `FullSimplify`.
 On that same set, the rational excess against `Simplify` fell from
