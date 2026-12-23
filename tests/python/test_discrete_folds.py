@@ -267,3 +267,82 @@ def test_infinite_rational_product_checks_scale_decay_and_denominator_poles():
     assert oscillation.bounds == [Integer(-2), Integer(2)]
     # A zero at index 2 does not license a value when index 3 is undefined.
     assert not ((n - 2) / (n - 3)).product(n, over).is_complete()
+
+
+def test_gosper_certifies_symbolic_finite_factorial_sum():
+    from math import factorial
+
+    from verin import Naturals, settings
+
+    k = Symbol("gosper_k")
+    n = Symbol("gosper_n", domain=Naturals)
+    term = Expression.parse("gosper_k*factorial(gosper_k)")
+    with settings(recording=True) as cfg:
+        answer = term.sum(k, (0, n)).evaluate()
+        certificate, level = cfg.recording.certify(answer)
+    assert certificate.kind == "gosper_sum"
+    assert level == "verin_proved"
+    assert answer.substitute({n: 7}).evaluate() == Integer(sum(j * factorial(j) for j in range(8)))
+
+
+def test_gosper_certifies_infinite_factorial_telescope():
+    from verin import Rational, infinity, settings
+
+    k = Symbol("gosper_k")
+    term = Expression.parse("gosper_k/factorial(gosper_k+1)")
+    with settings(recording=True) as cfg:
+        answer = term.sum(k, (4, infinity)).evaluate()
+        certificate, level = cfg.recording.certify(answer)
+    assert answer == Rational(1, 24)
+    assert certificate.kind == "gosper_sum" and level == "verin_proved"
+
+
+def test_binomial_convolution_has_a_replayable_wz_certificate():
+    from math import comb
+
+    from verin import Naturals, settings
+
+    n = Symbol("wz_top", domain=Naturals)
+    k = Symbol("wz_k")
+    term = Expression.parse("(factorial(wz_n)/(factorial(wz_k)*factorial(wz_n-wz_k)))^2")
+    term = term.substitute({Symbol("wz_n"): n})
+    with settings(recording=True) as cfg:
+        answer = term.sum(k, (0, n)).evaluate()
+        certificate, level = cfg.recording.certify(answer)
+    assert certificate.kind == "wz_sum" and level == "verin_proved"
+    assert answer.substitute({n: 7}).evaluate() == Integer(sum(comb(7, j)**2 for j in range(8)))
+
+
+@pytest.mark.parametrize(("body", "lo", "value"), [
+    ("1/factorial(power_k)", 0, "exp(1)"),
+    ("(1/3)^(2*power_k+1)/factorial(2*power_k+1)", 0, "sinh(1/3)"),
+    ("(-1/3)^power_k/power_k", 1, "-log(4/3)"),
+    ("(-1)^power_k/power_k", 1, "-log(2)"),
+])
+def test_infinite_sum_inverts_complete_power_series(body, lo, value):
+    from verin import infinity
+
+    k = Symbol("power_k")
+    assert Expression.parse(body).sum(k, (lo, infinity)).evaluate() == Expression.parse(value)
+
+
+def test_log_power_series_parameter_boundary_is_not_discarded():
+    from verin import Undefined, infinity
+
+    k, x = Symbol("log_k"), Symbol("log_x", domain=Reals)
+    answer = (x**k / k).sum(k, (1, infinity)).evaluate()
+    assert answer.substitute({x: -1}).evaluate() == Expression.parse("-log(2)")
+    with pytest.raises(Undefined):
+        answer.substitute({x: 1}).evaluate()
+    assert (1/k).sum(k, (1, infinity)).evaluate() == infinity
+
+
+@pytest.mark.parametrize(("factor", "first", "value"), [
+    ("1-1/product_k^2", 2, "1/2"),
+    ("4*product_k^2/(4*product_k^2-1)", 1, "pi/2"),
+])
+def test_rational_products_use_the_exact_limit_of_partial_products(factor, first, value):
+    from verin import infinity
+
+    k = Symbol("product_k")
+    assert Expression.parse(factor).product(k, (first, infinity)) == Expression.parse(value)

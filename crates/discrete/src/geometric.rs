@@ -74,7 +74,7 @@ pub(super) fn term(ctx: &Ctx<'_>, e: Expr, side: i64) -> Result<Option<Progressi
 
 // Bounded integer-affine exponents. Bounds keep this representation
 // recognizer from expanding a huge exact literal into an enormous ratio.
-fn affine(ctx: &Ctx<'_>, e: Expr, side: i64) -> Result<Option<(i64, i64)>, Error> {
+pub(super) fn affine(ctx: &Ctx<'_>, e: Expr, side: i64) -> Result<Option<(i64, i64)>, Error> {
     ctx.check()?;
     let value = match ctx.view(e)? {
         NodeView::Slot(0) => (0, 1),

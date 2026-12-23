@@ -30,6 +30,7 @@ mod exponential_basis;
 mod functions;
 mod gamma;
 mod general;
+pub(crate) use general::sum_power_series;
 mod hypergeometric;
 mod infinite;
 mod integrals;

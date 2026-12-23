@@ -5,6 +5,9 @@ use verin_kernel::{
     BuiltinFunction as B, Ctx, Error, Expr, Integer, NodeView, Rational, SymbolOptions,
 };
 
+use verin_discrete::SeriesTail;
+use verin_rewriting::binder;
+
 use super::point::{Place, Point, Side};
 
 /// An elementary, rational-affine coordinate `intercept + slope*x`.
@@ -62,7 +65,10 @@ pub(super) fn formula(ctx: &Ctx<'_>, source: Expr, place: Place) -> Result<Optio
     };
     let (argument, reciprocal) = match arguments {
         [argument]
-            if function == B::Exp.id() || function == B::Sin.id() || function == B::Cos.id() =>
+            if [B::Exp.id(), B::Sin.id(), B::Cos.id(), B::Log.id()].contains(&function)
+                || ["sinh", "cosh"]
+                    .iter()
+                    .any(|name| ctx.registry().function(name) == Some(function)) =>
         {
             (*argument, false)
         }
@@ -109,40 +115,247 @@ pub(super) fn formula(ctx: &Ctx<'_>, source: Expr, place: Place) -> Result<Optio
             ctx.power(c, negative_one)?,
         )?));
     }
-    let Some(factorial) = ctx.registry().function("factorial") else {
+    let z = ctx.multiply(ctx.rational(slope)?, t)?;
+    if function == B::Log.id() {
+        if center != Rational::ONE {
+            return Ok(None);
+        }
+        let z = ctx.multiply(negative_one, z)?;
+        let index = ctx.add(n, one)?;
+        return Ok(Some(
+            ctx.multiply(negative_one, Maclaurin::Log.terms(ctx, z, index)?)?,
+        ));
+    }
+    if center.is_zero() || function == B::Exp.id() {
+        let kind = if function == B::Exp.id() {
+            Maclaurin::Exp
+        } else if function == B::Sin.id() {
+            Maclaurin::Sin
+        } else if function == B::Cos.id() {
+            Maclaurin::Cos
+        } else if ctx.registry().function("sinh") == Some(function) {
+            Maclaurin::Sinh
+        } else {
+            Maclaurin::Cosh
+        };
+        let term = kind.terms(ctx, z, n)?;
+        if center.is_zero() {
+            return Ok(Some(term));
+        }
+        let factor = ctx.construct(function, &[ctx.rational(center)?])?;
+        return ctx.multiply(factor, term).map(Some);
+    }
+    if function != B::Sin.id() && function != B::Cos.id() {
+        return Ok(None);
+    }
+    // D^n f(u) = f(u + n·π/2) for sine and cosine.
+    let Some(pi) = ctx.registry().function("pi") else {
         return Ok(None);
     };
-    let (index, multiplier) = if function == B::Exp.id() {
-        (n, ctx.construct(function, &[ctx.rational(center)?])?)
-    } else if center.is_zero() {
-        let twice = ctx.multiply(ctx.integer(Integer::from_i64(2))?, n)?;
-        (
-            if function == B::Sin.id() {
-                ctx.add(twice, one)?
-            } else {
-                twice
-            },
-            ctx.power(negative_one, n)?,
-        )
-    } else {
-        // D^n f(u) = f(u + n·π/2) for sine and cosine.
-        let Some(pi) = ctx.registry().function("pi") else {
-            return Ok(None);
+    let half = ctx.rational(Rational::new(Integer::ONE, Integer::from_i64(2), run)?)?;
+    let shift = ctx.multiply(ctx.multiply(half, ctx.construct(pi, &[])?)?, n)?;
+    let multiplier = ctx.construct(function, &[ctx.add(ctx.rational(center)?, shift)?])?;
+    ctx.multiply(multiplier, Maclaurin::Exp.terms(ctx, z, n)?)
+        .map(Some)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Maclaurin {
+    Exp,
+    Sin,
+    Cos,
+    Sinh,
+    Cosh,
+    Log,
+}
+
+impl Maclaurin {
+    /// Complete Maclaurin term formula, used in both directions. `Log`
+    /// represents -log(1-z) and its first exponent is 1.
+    fn terms(self, ctx: &Ctx<'_>, z: Expr, n: Expr) -> Result<Expr, Error> {
+        let int = |n| ctx.integer(Integer::from_i64(n));
+        if self == Self::Log {
+            return ctx.multiply(ctx.power(z, n)?, ctx.power(n, int(-1)?)?);
+        }
+        let Some(factorial) = ctx.registry().function("factorial") else {
+            return Err(crate::invalid(
+                "series",
+                "the factorial term formula needs factorial",
+            ));
         };
-        let half = ctx.rational(Rational::new(Integer::ONE, Integer::from_i64(2), run)?)?;
-        let shift = ctx.multiply(ctx.multiply(half, ctx.construct(pi, &[])?)?, n)?;
-        (
-            n,
-            ctx.construct(function, &[ctx.add(ctx.rational(center)?, shift)?])?,
-        )
+        let power = match self {
+            Self::Exp => n,
+            Self::Sin | Self::Sinh => ctx.add(ctx.multiply(int(2)?, n)?, int(1)?)?,
+            Self::Cos | Self::Cosh => ctx.multiply(int(2)?, n)?,
+            Self::Log => unreachable!(),
+        };
+        let mut term = ctx.multiply(
+            ctx.power(z, power)?,
+            ctx.power(ctx.construct(factorial, &[power])?, int(-1)?)?,
+        )?;
+        if matches!(self, Self::Sin | Self::Cos) {
+            term = ctx.multiply(ctx.power(int(-1)?, n)?, term)?;
+        }
+        Ok(term)
+    }
+
+    fn value(self, ctx: &Ctx<'_>, z: Expr) -> Result<Option<Expr>, Error> {
+        let int = |n| ctx.integer(Integer::from_i64(n));
+        Ok(Some(match self {
+            Self::Exp => ctx.construct_builtin(B::Exp, &[z])?,
+            Self::Sin => ctx.construct_builtin(B::Sin, &[z])?,
+            Self::Cos => ctx.construct_builtin(B::Cos, &[z])?,
+            Self::Log => ctx.multiply(
+                int(-1)?,
+                ctx.construct_builtin(B::Log, &[ctx.add(int(1)?, ctx.multiply(int(-1)?, z)?)?])?,
+            )?,
+            Self::Sinh | Self::Cosh => {
+                let name = if self == Self::Sinh { "sinh" } else { "cosh" };
+                let Some(head) = ctx.registry().function(name) else {
+                    return Ok(None);
+                };
+                ctx.construct(head, &[z])?
+            }
+        }))
+    }
+}
+
+fn boolean(ctx: &Ctx<'_>, e: Expr) -> Result<Option<bool>, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Call { function, .. } if function == B::True.id() => Some(true),
+        NodeView::Call { function, .. } if function == B::False.id() => Some(false),
+        _ => None,
+    })
+}
+
+/// Invert the complete term formulas, never compare a sampled prefix.
+/// The cheap structural screen avoids asking the expander about a generic
+/// unevaluated right-infinite sum.
+pub(crate) fn sum_power_series(
+    ctx: &Ctx<'_>,
+    lambda: Expr,
+    start: Expr,
+) -> Result<Option<SeriesTail>, Error> {
+    let NodeView::Integer(start) = ctx.view(start)? else {
+        return Ok(None);
     };
-    let numerator = ctx.multiply(
-        multiplier,
-        ctx.power(ctx.multiply(ctx.rational(slope)?, t)?, index)?,
-    )?;
-    let denominator = ctx.construct(factorial, &[index])?;
-    Ok(Some(ctx.multiply(
-        numerator,
-        ctx.power(denominator, negative_one)?,
-    )?))
+    let Some(start) = start.to_i64().filter(|n| (0..=32).contains(n)) else {
+        return Ok(None);
+    };
+    let NodeView::Lambda { arity: 1, body } = ctx.view(lambda)? else {
+        return Ok(None);
+    };
+    let parts = match ctx.view(body)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == B::Multiply.id() => arguments,
+        _ => std::slice::from_ref(&body),
+    };
+    let int = |n| ctx.integer(Integer::from_i64(n));
+    let one = int(1)?;
+    let n = ctx.slot(0)?;
+    let mut bases = vec![one];
+    let mut factorial = false;
+    let mut logarithmic = false;
+    let factorial_head = ctx.registry().function("factorial");
+    for &part in parts {
+        let NodeView::Call {
+            function,
+            arguments: [base, exp],
+        } = ctx.view(part)?
+        else {
+            continue;
+        };
+        if function != B::Power.id() {
+            continue;
+        }
+        if *exp == int(-1)? {
+            factorial |= matches!(ctx.view(*base)?, NodeView::Call {function,..} if Some(function)==factorial_head);
+            logarithmic |= *base == n || *base == ctx.add(n, one)?;
+        } else if ctx.facts(*base)?.slots.is_empty()
+            && ctx.facts(*base)?.is_finite_scalar()
+            && !ctx.facts(*exp)?.slots.is_empty()
+            && !bases.contains(base)
+        {
+            bases.push(*base);
+        }
+    }
+    if !factorial && !logarithmic {
+        return Ok(None);
+    }
+    for z in bases {
+        let candidates: &[Maclaurin] = if factorial {
+            &[
+                Maclaurin::Exp,
+                Maclaurin::Sinh,
+                Maclaurin::Cosh,
+                Maclaurin::Sin,
+                Maclaurin::Cos,
+            ]
+        } else {
+            &[Maclaurin::Log]
+        };
+        for &kind in candidates {
+            for shift in 0..=i64::from(kind == Maclaurin::Log) {
+                let first = if kind == Maclaurin::Log { 1 } else { 0 };
+                if start + shift < first {
+                    continue;
+                }
+                let index = ctx.add(n, int(shift)?)?;
+                if kind.terms(ctx, z, index)? != body {
+                    continue;
+                }
+                let mut guards = Vec::new();
+                if kind == Maclaurin::Log {
+                    if z == one {
+                        return ctx
+                            .construct_builtin(B::Infinity, &[])
+                            .map(|v| Some(SeriesTail::Value(v)));
+                    }
+                    let norm = ctx.construct_builtin(B::Magnitude, &[z])?;
+                    let inside = ctx.construct_builtin(B::LessOrEqual, &[norm, one])?;
+                    let not_one = ctx.construct_builtin(B::NotEqual, &[z, one])?;
+                    if boolean(ctx, not_one)? == Some(false) {
+                        return ctx
+                            .construct_builtin(B::Infinity, &[])
+                            .map(|v| Some(SeriesTail::Value(v)));
+                    }
+                    if boolean(ctx, inside)? == Some(false) {
+                        if boolean(ctx, ctx.construct_builtin(B::Less, &[one, z])?)? == Some(true) {
+                            return ctx
+                                .construct_builtin(B::Infinity, &[])
+                                .map(|v| Some(SeriesTail::Value(v)));
+                        }
+                        if boolean(ctx, ctx.construct_builtin(B::Less, &[z, int(-1)?])?)?
+                            == Some(true)
+                        {
+                            return Ok(Some(SeriesTail::RealOscillation));
+                        }
+                        return Ok(None);
+                    }
+                    for guard in [inside, not_one] {
+                        if boolean(ctx, guard)? != Some(true) {
+                            guards.push(guard);
+                        }
+                    }
+                }
+                let Some(mut value) = kind.value(ctx, z)? else {
+                    continue;
+                };
+                let term = ctx.lambda(1, kind.terms(ctx, z, n)?)?;
+                for k in first..start + shift {
+                    ctx.check()?;
+                    value = ctx.add(
+                        value,
+                        ctx.multiply(int(-1)?, binder::instantiate(ctx, term, &[int(k)?])?)?,
+                    )?;
+                }
+                return ctx
+                    .guarded(value, &guards)
+                    .map(|v| Some(SeriesTail::Value(v)));
+            }
+        }
+    }
+    Ok(None)
 }
