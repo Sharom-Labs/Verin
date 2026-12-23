@@ -26,7 +26,7 @@ Rank, LU, LDL, Cholesky, QR, and Hessenberg have symbolic elimination paths.
 Cholesky retains positive definiteness as a requirement, not an extra
 factorization. Symbolic orthogonal factorizations use the adjoint; their
 normalization leaves exact square roots outside the elimination. Symbolic
-Schur handles upper triangular input; symbolic SVD and polar handle
+Schur handles upper and lower triangular finite input; symbolic SVD and polar handle
 rectangular diagonal input, including zero entries and changes in singular
 value order.
 
