@@ -10,11 +10,11 @@ use crate::{coordinates, derivative::derivative, invalid};
 
 const CURVE: &str = verin_integration::CURVE_HEAD;
 static ROWS: [N; 5] = [
+    N::operation(verin_integration::CURVE_PULLBACK, scalar_pullback, 0),
     N::operation("curve.parametric", parametric, 0),
     N::operation("curve.reversed", reversed, 0),
     N::head(CURVE, 4).with_metadata(curve_metadata),
     N::operation("vector.line_integral", line_integral, 0),
-    N::operation(verin_integration::CURVE_PULLBACK, scalar_pullback, 0),
 ];
 pub(crate) const NOTATIONS: StaticNotations = StaticNotations::new(&ROWS);
 
