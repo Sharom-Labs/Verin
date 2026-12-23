@@ -214,9 +214,14 @@ Inferred entry domains are not a request for strict ring arithmetic. The
 explicit constructor is implemented through the shared Rust, Python, and C
 API. Exact strict operations decline when their result cannot be represented
 in the chosen ring; they do not silently promote to a larger field. A formal
-characteristic polynomial over a finite field keeps that field as its
-coefficient domain. Over a polynomial entry ring, its fresh formal variable
-follows the original generators in the result ring's variable order.
+characteristic polynomial keeps a declared standard domain or finite field as
+its coefficient domain. Over a polynomial entry ring, its fresh formal
+variable follows the original generators in the result ring's variable order.
+Characteristic-polynomial certificates give exact replay on unguarded literal
+integer and rational matrices of order one through eight with those declared
+entry domains. Replay checks the result's domain, variable, and coefficients
+against independent determinants; it does not treat a finite field as a
+subring of the rationals.
 A deferred rectangular `echelon_form()` exposes its shape without reducing
 entries, and the result retains its declared ring. Tiny integer and finite
 field inverses and negative powers reject a known nonunit determinant

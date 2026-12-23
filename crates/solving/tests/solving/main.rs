@@ -15,6 +15,7 @@ mod inequalities;
 mod inverse;
 mod linear;
 mod methods;
+mod piecewise;
 mod properties;
 mod radical;
 mod rational;

@@ -12,7 +12,7 @@
 //! | `rank` | equals the rank at the point |
 //! | `pivot_columns` | agree at the point (special rank drops are skipped) |
 //! | `null_space` | `matrix · v = 0` for each vector, and the vectors are independent |
-//! | `characteristic_polynomial` | equals `det(t·I − matrix)` at the sampled `t` |
+//! | `characteristic_polynomial` | equals `det(t·I − matrix)`; exact on the small formal rational fragment |
 //! | `matrix_power` | equals the input multiplied out (inverted for a negative exponent) |
 //! | `echelon_form`, `row_space`, `column_space` | see `spaces` |
 //! | `cofactor`, `cofactor_matrix`, `adjugate` | each cofactor is its minor's signed determinant |
@@ -23,6 +23,7 @@
 //! `NumericallyChecked`. A box can never supply an exact matrix entry.
 
 pub(crate) mod arithmetic;
+mod characteristic;
 mod cofactors;
 mod nilpotent;
 mod power;
@@ -54,8 +55,8 @@ pub(crate) const ADJUGATE: Checks = Checks {
     certificates: &[("adjugate", Some(check_certificate))],
 };
 
-// Keep registration order (including certificate kind IDs). Only the
-// characteristic polynomial requires sampling the indeterminate.
+// Keep registration order (including certificate kind IDs). General expression
+// results still require sampling the indeterminate.
 pub(crate) const CHARACTERISTIC: Checks = Checks {
     verified: false,
     operations: &[(
@@ -642,6 +643,11 @@ fn check_characteristic_polynomial(
     if !matches!(ctx.view(variable)?, NodeView::Symbol(_)) {
         return Ok(EvidenceLevel::Unsupported);
     }
+    if matches!(ctx.view(matrix)?, NodeView::Call { function, .. }
+        if Some(function) == ctx.registry().function("matrix_in_ring"))
+    {
+        return characteristic::check_formal(ctx, inputs, output, matrix, variable, result);
+    }
     run_check(
         ctx,
         "characteristic_polynomial",
@@ -649,28 +655,17 @@ fn check_characteristic_polynomial(
         output,
         &[matrix, variable, result],
         |evaluator| {
-            let run = evaluator.ctx.run();
             let a = take!(input_at(evaluator, matrix));
+            if a.rows != a.columns {
+                return Ok(Verdict::Fails);
+            }
             let Evaluation::Value(t) = evaluator.value(variable)? else {
                 return Ok(Verdict::Skip);
             };
             let value = take!(scalar_at(evaluator, result));
-            let mut shifted = a.clone();
-            for row in 0..a.rows {
-                for column in 0..a.columns {
-                    let entry = a.at(row, column);
-                    let negated = Gaussian {
-                        real: entry.real.negate(),
-                        imaginary: entry.imaginary.negate(),
-                    };
-                    shifted.entries[row * a.columns + column] = if row == column {
-                        t.add(&negated, run)?
-                    } else {
-                        negated
-                    };
-                }
-            }
-            Ok(holds(row_reduce(&shifted, run)?.determinant == value))
+            Ok(holds(
+                characteristic::shifted_determinant(evaluator.ctx, &a, &t)? == value,
+            ))
         },
     )
 }
