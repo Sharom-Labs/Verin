@@ -265,6 +265,87 @@ fn scaled_exponential(ctx: &Ctx<'_>, term: Expr) -> Result<Option<(Expr, Expr)>,
     Ok(None)
 }
 
+/// On the reals, `x^2=b^x` with positive `b ≠ 1` gives precisely
+/// two signed equations `x=±exp(x*log(b)/2)`. Neither permits `x=0`.
+/// With `w=-x*log(b)/2`, their Lambert targets are `∓log(b)/2`.
+pub(crate) fn squared_power(
+    solver: &Solver<'_, '_>,
+    form: Expr,
+    x: Expr,
+    depth: u32,
+) -> Result<Option<Vec<Case>>, Error> {
+    let ctx = solver.ctx;
+    if ctx.registry().function("lambert_w").is_none() || domain::of(ctx, x)? != Domain::Reals {
+        return Ok(None);
+    }
+    let Some(&[left, right]) = build::builtin_arguments(ctx, form, F::Add)? else {
+        return Ok(None);
+    };
+    let two = build::integer(ctx, 2)?;
+    let square = ctx.power(x, two)?;
+    let negative = build::negate(ctx, square)?;
+    let exponential = if left == square {
+        build::negate(ctx, right)?
+    } else if right == square {
+        build::negate(ctx, left)?
+    } else if left == negative {
+        right
+    } else if right == negative {
+        left
+    } else {
+        return Ok(None);
+    };
+    let Some(&[base, power]) = build::builtin_arguments(ctx, exponential, F::Power)? else {
+        return Ok(None);
+    };
+    let Some(b) = build::rational_value(ctx, base)? else {
+        return Ok(None);
+    };
+    if power != x || b.signum() <= 0 || b == verin_kernel::Rational::ONE {
+        return Ok(None);
+    }
+    let slope = build::divide(ctx, ctx.construct_builtin(F::Log, &[base])?, two)?;
+    let targets = [slope, build::negate(ctx, slope)?];
+    let mut preimages = Vec::new();
+    for target in targets {
+        let Some(cases) = real_w_preimages(solver, target, depth)? else {
+            return Ok(None);
+        };
+        let mut branch = Vec::new();
+        for case in cases {
+            let Some(roots) = value::finite_members(ctx, case.set)? else {
+                return Ok(None);
+            };
+            // Positive b different from 1 proves this denominator nonzero.
+            let facts = verin_kernel::Facts {
+                bits: verin_kernel::FactBits(verin_kernel::FactBits::NONZERO),
+                ..Default::default()
+            };
+            let roots = ctx.with_assumed_facts(&[(slope, facts)], |ctx| {
+                roots
+                    .iter()
+                    .map(|&w| build::divide(ctx, build::negate(ctx, w)?, slope))
+                    .collect::<Result<Vec<_>, _>>()
+            })?;
+            branch.push((case.condition, roots));
+        }
+        preimages.push(branch);
+    }
+    let mut cases = Vec::new();
+    for (c1, roots1) in &preimages[0] {
+        for (c2, roots2) in &preimages[1] {
+            if let Some(condition) = build::conjunction(ctx, &[*c1, *c2])? {
+                let roots = [roots1.as_slice(), roots2.as_slice()].concat();
+                cases.push(Case {
+                    condition,
+                    set: value::finite_set(ctx, &roots)?,
+                });
+            }
+        }
+    }
+    Ok(Some(cases))
+}
+
 /// Strict order from disjoint guaranteed enclosures, never equality by proximity.
 fn order(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Option<Ordering>, Error> {
     if a == b {

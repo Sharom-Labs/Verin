@@ -36,6 +36,52 @@ fn a_complex_exponential_has_every_logarithm() {
 }
 
 #[test]
+fn a_real_square_equal_to_an_exponential_has_both_signs_of_preimage() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let answer = solve_with(ctx, "x^2 = 2^x", "x", "auto")?;
+        assert!(
+            ctx.is_complete(answer, Default::default())?,
+            "{}",
+            cases_text(ctx, answer)
+        );
+        let roots = ctx.solution_values(answer, Default::default())?;
+        assert_eq!(roots.len(), 3);
+        let rational = |k| Rational::from_integer(Integer::from_i64(k));
+        let intervals = [(-2, 0), (1, 3), (3, 5)];
+        let mut covered = [false; 3];
+        for values in roots {
+            let root = values[0];
+            let interval = |expr| -> Result<(Rational, Rational), Error> {
+                Ok(match evaluate_closed(ctx, expr, 64)? {
+                    ClosedEvaluation::Real(RealComponent::Exact(q)) => (q.clone(), q),
+                    ClosedEvaluation::Real(RealComponent::Enclosed(ball)) => ball.enclosure(),
+                    _ => panic!("not a closed real value: {}", text(ctx, expr)),
+                })
+            };
+            let (lower, upper) = interval(root)?;
+            let i = intervals
+                .iter()
+                .position(|&(l, r)| rational(l) < lower && upper < rational(r))
+                .expect("one of the three real root intervals");
+            assert!(!covered[i]);
+            covered[i] = true;
+            let residual = ctx.substitute(
+                parse(ctx, "x^2-2^x"),
+                &[(parse(ctx, "x"), root)],
+                Default::default(),
+            )?;
+            let (lo, hi) = interval(residual)?;
+            assert!(lo.signum() <= 0 && hi.signum() >= 0, "{}", text(ctx, root));
+        }
+        assert_eq!(covered, [true; 3]);
+        Ok(())
+    });
+}
+
+#[test]
 fn a_real_exponential_needs_a_positive_value() {
     assert_eq!(
         solved_declared(&[("x", "Reals")], "exp(x) - a", "x"),
