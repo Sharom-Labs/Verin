@@ -47,10 +47,7 @@ pub(crate) fn restrict(
         let b = p.coefficient(ctx, &[0])?;
         // Prove the comparison is genuinely real before using monotonicity.
         // A real slope alone is not enough when the offset could be complex.
-        use verin_kernel::StandardDomain as D;
-        if !ctx.facts(a)?.domain.standard.contains(D::REALS)
-            || !ctx.facts(b)?.domain.standard.contains(D::REALS)
-        {
+        if !build::proved_real(ctx, a)? || !build::proved_real(ctx, b)? {
             continue;
         }
         let (direction, bound, tighter): (_, _, fn(i64, i64) -> i64) = if positive(ctx, a, zero)? {

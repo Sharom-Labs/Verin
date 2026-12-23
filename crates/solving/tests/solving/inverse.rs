@@ -60,6 +60,35 @@ fn the_argument_is_solved_after_inverting() {
 }
 
 #[test]
+fn an_algebraic_cosine_value_gives_both_real_angles_in_a_closed_window() {
+    use verin_api::RewritingOperations;
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let answer = solve_with(
+            ctx,
+            "cos(x)^2+3*cos(x) = 1 ∧ 0 <= x ∧ x < 2*pi",
+            "x",
+            "auto",
+        )?;
+        assert!(
+            ctx.is_complete(answer, Default::default())?,
+            "{}",
+            cases_text(ctx, answer)
+        );
+        let values = ctx.solution_values(answer, Default::default())?;
+        assert_eq!(values.len(), 2);
+        for angle in ["arccos(sqrt(13)/2-3/2)", "2*pi-arccos(sqrt(13)/2-3/2)"] {
+            assert!(
+                values.contains(&vec![parse(ctx, angle)]),
+                "{angle}: {}",
+                cases_text(ctx, answer)
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn cosine_of_a_general_value_has_two_families() {
     assert_eq!(
         solved("cos(x) - a", "x"),
