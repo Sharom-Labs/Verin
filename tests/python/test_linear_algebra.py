@@ -949,10 +949,20 @@ def test_diagonal_norm_remains_valid_when_parameter_order_switches(p):
         assert norm.substitute({x: value}).evaluate() == Integer(expected)
 
 
-def test_frobenius_norm_uses_complex_magnitudes():
+@pytest.mark.parametrize("p", [None, 2])
+def test_vector_shaped_matrix_norm_uses_complex_magnitudes(p):
     from verin import I
 
-    assert Matrix([[3, 4 * I]]).norm() == Integer(5)
+    matrix = Matrix([[3, 4 * I]])
+    for value in (matrix, matrix.transpose()):
+        assert value.norm(p=p) == Integer(5)
+
+
+def test_vector_shaped_spectral_norm_allows_symbolic_entries():
+    x = Symbol("spectral_row_x")
+    norm = Matrix([[3, x]]).norm(p=2)
+    for value, expected in [(0, 3), (-4, 5)]:
+        assert norm.substitute({x: value}).evaluate() == Integer(expected)
 
 
 def test_matrix_minimal_polynomial_uses_the_biggest_jordan_block():
