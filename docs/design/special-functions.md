@@ -649,6 +649,11 @@ $\operatorname{cn}'=-\operatorname{sn}\operatorname{dn}$,
 $\operatorname{dn}'=-m\operatorname{sn}\operatorname{cn}$, and
 $A'=\operatorname{dn}$. Differentiation retains the real-argument and
 parameter guards; it does not silently discard a varying parameter.
+At a fixed rational parameter in $[0,1]$, the coupled system gives Taylor
+jets at rational real argument centers. At a nonzero center the seeds
+are the values of the three Jacobi functions there, and the amplitude
+uses its unwrapped value. Along real argument paths with a fixed
+parameter, continuity gives finite limits by substitution.
 
 For $0<m<1$ the real descending Landen transformation uses the
 arithmetic/geometric mean iteration. From $a_0=1$, $b_0=\sqrt{1-m}$,
