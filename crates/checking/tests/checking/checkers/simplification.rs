@@ -363,3 +363,15 @@ fn repeated_rational_poles_can_be_represented_by_separate_guards() {
         Ok(())
     });
 }
+
+#[test]
+fn gaussian_coefficients_share_the_same_composite_wave_phase() {
+    with_ctx(|ctx| {
+        member(ctx, "a", "Complexes");
+        member(ctx, "b", "Complexes");
+        let left = parse(ctx, "1/tan((-1+2*I)*a*b)", false)?;
+        let right = parse(ctx, "-I/tanh((2+I)*a*b)", false)?;
+        assert!(verin_checking::exact_simplification(ctx, left, right)?);
+        Ok(())
+    });
+}
