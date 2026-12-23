@@ -369,3 +369,72 @@ def test_rational_products_use_the_exact_limit_of_partial_products(factor, first
 
     k = Symbol("product_k")
     assert Expression.parse(factor).product(k, (first, infinity)) == Expression.parse(value)
+
+
+@pytest.mark.parametrize(("summand", "top", "alternate"), [
+    ("2^ct_k*factorial(ct_n)/(factorial(ct_k)*factorial(ct_n-ct_k))", 1, False),
+    ("(-1)^ct_k*(factorial(2*ct_n)/(factorial(ct_k)*factorial(2*ct_n-ct_k)))^3", 2, True),
+])
+def test_creative_telescoping_certifies_closed_factorial_sums(summand, top, alternate):
+    from math import comb
+
+    from verin import Naturals, settings
+
+    k = Symbol("ct_k")
+    n = Symbol("ct_natural", domain=Naturals)
+    term = Expression.parse(summand).substitute({Symbol("ct_n"): n})
+    with settings(recording=True) as cfg:
+        answer = term.sum(k, (0, top * n)).evaluate()
+        cert, level = cfg.recording.certify(answer)
+    assert cert.kind == "creative_telescoping" and level == "verin_proved"
+    for j in (0, 1, 3):
+        prefix = sum(
+            (-1)**i * comb(top*j, i)**3 if alternate else 2**i * comb(j, i)
+            for i in range(top*j + 1)
+        )
+        assert answer.substitute({n: j}).evaluate() == Integer(prefix)
+
+
+def test_creative_telescoping_records_a_recurrence_without_claiming_a_closed_form():
+    from math import comb
+
+    from verin import Naturals, settings
+
+    k = Symbol("order_two_k")
+    n = Symbol("order_two_natural", domain=Naturals)
+    term = Expression.parse(
+        "2^order_two_k*(factorial(order_two_n)/(factorial(order_two_k)*"
+        "factorial(order_two_n-order_two_k)))^2"
+    ).substitute({Symbol("order_two_n"): n})
+    with settings(recording=True) as cfg:
+        answer = term.sum(k, (0, n)).evaluate()
+        certificate, level = cfg.recording.certify(answer)
+    assert not answer.is_complete()
+    assert certificate.kind == "creative_telescoping" and level == "verin_proved"
+    coefficients = certificate.payload[3].arguments
+
+    def direct(m):
+        return sum(2**i * comb(m, i)**2 for i in range(m + 1))
+
+    for j in (0, 1, 4):
+        values = [c.substitute({n: j}).evaluate() for c in coefficients]
+        assert sum(c * direct(j + i) for i, c in enumerate(values)) == Integer(0)
+
+
+def test_creative_telescoping_does_not_propagate_through_a_singular_initial_step():
+    from verin import Naturals, settings
+
+    n = Symbol('singular_telescoper_n', domain=Naturals)
+    k = Symbol('singular_telescoper_k')
+    summand = Expression.parse(
+        'singular_telescoper_m*2^singular_telescoper_k*factorial(singular_telescoper_m)/'
+        '(factorial(singular_telescoper_k)*factorial(singular_telescoper_m-singular_telescoper_k))'
+    ).substitute({Symbol('singular_telescoper_m'): n})
+    with settings(recording=True) as cfg:
+        answer = summand.sum(k, (0, n)).evaluate()
+        certificate, evidence = cfg.recording.certify(answer)
+    assert certificate.kind == 'creative_telescoping' and evidence == 'verin_proved'
+    leading = certificate.payload[3].arguments[-1]
+    assert leading.substitute({n: 0}).evaluate() == Integer(0)
+    assert answer.substitute({n: 0}).evaluate() == Integer(0)
+    assert answer.substitute({n: 1}).evaluate() == Integer(3)

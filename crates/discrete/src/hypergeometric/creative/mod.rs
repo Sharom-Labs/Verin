@@ -15,14 +15,12 @@ mod closed;
 mod linear;
 mod term;
 
-use verin_kernel::{
-    BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational,
-};
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, NodeView, Rational};
 use verin_polynomials::{
     Monomial, MonomialOrder, MultivariateRationalPolynomial as Poly, PolynomialError,
 };
 
-use crate::{binder, div, int};
+use crate::{div, int};
 
 use super::term::integer;
 use term::{Affine, Term};

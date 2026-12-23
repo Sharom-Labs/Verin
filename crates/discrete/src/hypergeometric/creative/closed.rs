@@ -6,7 +6,7 @@ use verin_kernel::{Ctx, Error, Expr, NodeView, Rational};
 
 use crate::{binder, div, int};
 
-use super::{Poly, Proof, add, affine, constant, integer, mul, shift};
+use super::{Poly, Proof, add, affine, constant, mul, shift};
 
 /// A rational base raised to n, optionally times (m n)!/(n!)^m.
 /// These are candidates for a closed first-order solution, not summand

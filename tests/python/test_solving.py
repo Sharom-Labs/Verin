@@ -350,3 +350,75 @@ def test_solve_vector_equation_keeps_the_zero_parameter_case():
     assert result.is_complete
     assert list(result.when(p.equal_to(0))) == []
     assert result.when(p.not_equal_to(0)).solution == Vector(1 / p)
+
+
+@pytest.mark.parametrize(('equation', 'expected'), [
+    ('2^x = 3^(x-1)', 'log(3)/(log(3)-log(2))'),
+    ('3*2^x = 96', '5'),
+    ('4^x - 3*2^x + 2 = 0', '0,1'),
+    ('8^x - 5*4^x + 6*2^x = 0', '1,log(3)/log(2)'),
+    ('4^x + 2^x - 2 = 0', '0'),
+    ('4^x + 3*2^x + 2 = 0', ''),
+    ('(1/4)^x - 3*(1/2)^x + 2 = 0', '-1,0'),
+])
+def test_positive_real_exponentials_find_all_and_only_positive_substitution_roots(equation, expected):
+    equation = Expression.parse(equation)
+    sol = equation.solve(x, domain=Reals)
+    assert sol.is_complete
+    roots = list(sol)
+    expected = [Expression.parse(v) for v in expected.split(',') if v]
+    assert len(roots) == len(expected)
+    from verin import Float
+
+    def numeric_order(expressions):
+        return sorted(float(Float(e, bits=53)) for e in expressions)
+
+    assert numeric_order(roots) == pytest.approx(numeric_order(expected), abs=1e-12)
+
+
+@pytest.mark.parametrize(('a0', 'b0', 'c0', 'd0', 'count'), [
+    (1, 2, 1, 2, None),
+    (2, 2, 1, 2, 0),
+    (0, 2, 0, 3, None),
+    (0, 2, 1, 3, 0),
+    (1, 2, -1, 3, 0),
+    (-1, 2, -1, 3, 1),
+])
+def test_exponential_solver_keeps_coefficient_and_equal_base_degeneracies(a0, b0, c0, d0, count):
+    c, d = Symbol('solve_exponential_c'), Symbol('solve_exponential_d')
+    equation = a * b**x - c * d**x
+    result = equation.substitute({a: a0, b: b0, c: c0, d: d0}).solve(x, domain=Reals)
+    assert result.is_complete
+    if count is None:
+        assert result.is_finite is False
+    else:
+        assert len(result) == count
+
+
+def test_symbolic_exponential_cases_specialize_without_widening_the_domain():
+    from verin import PositiveReals
+
+    u = Symbol('exponential_base_u', domain=PositiveReals)
+    v = Symbol('exponential_base_v', domain=PositiveReals)
+    c = Symbol('exponential_scale_c', domain=Reals)
+    d = Symbol('exponential_scale_d', domain=Reals)
+    answer = (c * u**x - d * v**x).solve(x, domain=Reals)
+    assert answer.is_complete
+    for first, second, left, right, expected in [
+        (2, 3, 1, 1, FiniteSet(0)),
+        (2, 3, -1, -1, FiniteSet(0)),
+        (2, 3, 1, -1, FiniteSet()),
+        (2, 3, 0, 1, FiniteSet()),
+        (3, 3, 2, 1, FiniteSet()),
+    ]:
+        assert answer.solution_set.substitute({u: first, v: second, c: left, d: right}) == expected
+    specialization = {u: 2, v: 2, c: 1, d: 1}
+    [identity] = [case for case in answer.cases
+                  if case.condition.substitute(specialization).always() is True]
+    assert identity.is_finite is False
+
+
+def test_exponential_solver_does_not_treat_nonpositive_bases_as_root_free():
+    assert not Expression.parse('(-2)^x = 4').solve(x, domain=Reals).is_complete
+    base = Symbol('base_without_positivity')
+    assert not (base**x - 4).solve(x, domain=Reals).is_complete

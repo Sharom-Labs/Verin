@@ -302,3 +302,23 @@ recognizes `c*x*exp(x) = a` for a nonzero rational `c` and a real unknown. It fo
 the two monotone real pieces of `x*exp(x)`, so `-1/e < a/c < 0` has two preimages and
 `a/c = -1/e` has one. The complex problem remains unsolved until complex branch
 coverage is available.
+
+### Positive-base exponential equations on the reals
+
+The existing `inverse` method can solve a pair of terms with positive
+bases and affine integer exponents. After absorbing constant shifts into
+coefficients, write it as `A B^x = C D^x`. For equal effective bases the
+solution is all reals exactly when `A = C`; otherwise it is empty. For
+unequal effective bases there is one solution
+`log(C/A)/log(B/D)` exactly when `A` is nonzero and `C/A` is
+positive real. If both coefficients vanish, every real is a solution;
+all other cases are empty. Bases outside the positive reals remain
+unsolved; discarding them would discard possible isolated solutions.
+
+For commensurate positive bases and rational coefficients, substitute
+`t = b^x` and clear negative powers of the nonzero `t`. Exact real root
+isolation and the filter `t > 0` give all possible `t`. For `b ≠ 1` this
+map is a bijection from the reals onto the positive reals and each root
+gives `log(t)/log(b)`. At `b = 1` test the polynomial at `t = 1` instead.
+The power-relation and polynomial degree searches are bounded; an
+unsupported case is left unsolved, not declared root-free.
