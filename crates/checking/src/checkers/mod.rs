@@ -345,8 +345,8 @@ pub use radicals::square_root_quotient;
 
 /// Internal proposal for extracting rational powers shared by summands.
 #[doc(hidden)]
-pub fn positive_power_content(ctx: &Ctx<'_>, input: Expr) -> Result<Option<Expr>, Error> {
-    power_content::candidate(ctx, input)
+pub fn positive_power_content(ctx: &Ctx<'_>, factors: &[&[Expr]]) -> Result<Option<Expr>, Error> {
+    power_content::from_factors(ctx, factors)
 }
 
 /// For finite scalars, raising to a positive rational power at most one

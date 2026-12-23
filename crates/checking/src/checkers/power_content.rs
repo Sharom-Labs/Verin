@@ -45,6 +45,11 @@ fn trial(ctx: &Ctx<'_>, terms: &[&[Expr]], base: Expr) -> Result<Option<Expr>, E
             {
                 exponent(ctx, *p)?
             } else {
+                // Distributivity here is for finite scalar coefficients,
+                // not the indeterminate arithmetic of extended values.
+                if !ctx.facts(factor)?.is_finite_scalar() {
+                    return Ok(None);
+                }
                 continue;
             };
             let Some(q) = q.filter(|q| q.signum() > 0) else {
@@ -95,8 +100,15 @@ pub(super) fn candidate(ctx: &Ctx<'_>, input: Expr) -> Result<Option<Expr>, Erro
         .iter()
         .map(|e| factors(ctx, e))
         .collect::<Result<Vec<_>, _>>()?;
+    from_factors(ctx, &terms)
+}
+
+pub(super) fn from_factors(ctx: &Ctx<'_>, terms: &[&[Expr]]) -> Result<Option<Expr>, Error> {
+    if !(2..=8).contains(&terms.len()) {
+        return Ok(None);
+    }
     let mut seen = Vec::new();
-    for &term in &terms {
+    for &term in terms {
         if term.len() > 8 {
             return Ok(None);
         }
@@ -110,7 +122,7 @@ pub(super) fn candidate(ctx: &Ctx<'_>, input: Expr) -> Result<Option<Expr>, Erro
                 continue;
             }
             seen.push(*base);
-            if let Some(output) = trial(ctx, &terms, *base)? {
+            if let Some(output) = trial(ctx, terms, *base)? {
                 return Ok(Some(output));
             }
         }

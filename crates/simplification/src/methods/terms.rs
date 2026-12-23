@@ -42,7 +42,7 @@ pub(crate) fn collect(
     };
     let Some(shared) = shared else {
         if !tools.exploring
-            && let Some(output) = verin_checking::checkers::positive_power_content(ctx, node)?
+            && let Some(output) = verin_checking::checkers::positive_power_content(ctx, split)?
         {
             return tools.best(node, vec![Rewrite::new(output, &[])]);
         }
