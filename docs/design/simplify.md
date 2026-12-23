@@ -1157,6 +1157,22 @@ values and conditions on every input. All calls completed (longest
 157.468 ms), so the saved reference and correctness audits still apply
 and the rankings are unchanged.
 
+### Ordered integer phases: preserve the original proof input
+
+A bounded rational check can reduce an exponential to `1` when its phase
+is an integer multiple of `2πi` after exact division. The simplifier now
+tries that proof before rewriting the phase's children. It preserves the
+original poles, including poles restricted to one piecewise branch.
+
+The 183-input rerun at `e5ac8547` changed no values or condition lists.
+No calls timed out, and the existing audits found no wrong-value or
+domain-change witness. The leading remaining input, `3e4f8c5f`, stayed
+at 83 leaves versus 22: its otherwise value can contract to a guarded
+zero in isolation, but branchwise verification still declines after the
+remaining denominator is rewritten. The focused regression exercises
+an independent selector and checks that the pole stays restricted to
+the exponential branch.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when

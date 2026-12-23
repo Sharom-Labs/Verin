@@ -223,6 +223,35 @@ fn ordered_piecewise_simplifies_an_integer_phase_without_hoisting_its_pole() {
     });
 }
 
+/// The geometric sum contracts even when its remaining pole is written
+/// using another rational spelling of the exponential's phase.
+#[test]
+fn ordered_geometric_quotient_preserves_the_selector_pole() {
+    with_ctx(|ctx| {
+        declare(
+            ctx,
+            &[("n", "Integers"), ("a", "Integers"), ("b", "Integers")],
+        );
+        let input = parse(
+            ctx,
+            "piecewise(n, exp(2*pi*I*a/n-2*pi*I*b/n)=1, (1-exp(n*(2*pi*I*a/n-2*pi*I*b/n)))/(1-exp(2*pi*I*a/n-2*pi*I*b/n)), true)/n",
+        );
+        let output = ctx.simplify(input, SimplifyOptions::default())?;
+        assert!(
+            verin_simplification::size(ctx, output)? < verin_simplification::size(ctx, input)?,
+            "result: {}",
+            text(ctx, output)
+        );
+        let at_pole = ctx.substitute_exact(
+            output,
+            &[(parse(ctx, "n"), parse(ctx, "0"))],
+            Default::default(),
+        );
+        assert!(matches!(at_pole, Err(error) if matches!(error.kind, ErrorKind::Undefined { .. })));
+        Ok(())
+    });
+}
+
 #[test]
 fn lifting_a_strict_scalar_into_piecewise_keeps_the_pole_on_both_branches() {
     with_ctx(|ctx| {
