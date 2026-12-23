@@ -265,6 +265,15 @@ upper expansion subtracts it from the complete value. For nonpositive
 integer upper shapes, $\Gamma(n,x)=x^n E_{1-n}(x)$ gives the logarithmic
 and polar terms as $x$ approaches zero through positive reals; it does
 not supply a lower-gamma value at a shape pole.
+At a positive rational argument center $c$ and fixed rational shape, the
+signed argument derivative fixes the regular germ. Write it as
+$f(c)\sum b_k w^k$ with $w=x-c$ and $b_0=1$. The differential equation
+$(c+w)f'=(a-1-c-w)f$ gives
+$c(k+1)b_{k+1}=(a-1-c-k)b_k-b_{k-1}$, with $b_{-1}=0$.
+The degree-$k+1$ coefficient is $f(c)b_k/(k+1)$ and the constant is
+the corresponding incomplete gamma value. This also applies to the upper
+function at a nonpositive integer shape, without using the meromorphic
+lower value there.
 Along the positive real tail, the upper value tends to zero for any fixed
 finite shape. The lower value tends to complete gamma when the shape is
 not a pole. At finite points, substitution gives the limit jointly in
