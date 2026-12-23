@@ -165,6 +165,39 @@ fn lambert_w_cases_can_be_specialized_without_evaluating_unreachable_branches() 
 }
 
 #[test]
+fn reciprocal_exponential_equations_never_return_the_cancelled_zero() {
+    use verin_api::RewritingOperations;
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
+        let result = solve_with(ctx, "a/x + exp(x/2) = 0", "x", "auto")?;
+        assert!(
+            ctx.is_complete(result, Default::default())?,
+            "{}",
+            cases_text(ctx, result)
+        );
+        let set = ctx.solution_set(result, Default::default())?;
+        for (parameter, expected) in [
+            ("0", "FiniteSet()"),
+            ("-2*E", "FiniteSet(2)"),
+            ("1", "FiniteSet()"),
+        ] {
+            let selected = ctx.force(ctx.substitute(
+                set,
+                &[(parse(ctx, "a"), parse(ctx, parameter))],
+                Default::default(),
+            )?)?;
+            assert_eq!(
+                selected,
+                parse(ctx, expected),
+                "{parameter}: {}",
+                text(ctx, selected)
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn real_hyperbolic_kernels_respect_their_ranges_and_symmetric_preimages() {
     use verin_api::{RewritingOperations, SimplificationOperations};
 
