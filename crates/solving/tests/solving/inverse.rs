@@ -310,3 +310,53 @@ fn neither_endpoint_of_the_real_tanh_range_is_a_complex_preimage() {
         Ok(())
     });
 }
+
+#[test]
+fn a_complex_affine_magnitude_gives_a_circle_or_the_empty_set() {
+    use crate::engine::*;
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes")]);
+        let none = solve_with(ctx, "abs(3*x+4) = -9", "x", "auto")?;
+        assert!(ctx.is_complete(none, Default::default())?);
+        assert!(ctx.solution_values(none, Default::default())?.is_empty());
+
+        let circle = solve_with(ctx, "abs(x/2-1/3) = 1", "x", "auto")?;
+        assert!(
+            ctx.is_complete(circle, Default::default())?,
+            "{}",
+            cases_text(ctx, circle)
+        );
+        assert_eq!(
+            ctx.solution_is_finite(circle, Default::default())?,
+            Truth::False
+        );
+        let parameters = ctx.solution_introduced_symbols(circle, Default::default())?;
+        let general = ctx.solution_general(circle, Default::default())?;
+        let [parameter] = parameters.as_slice() else {
+            panic!("{}", cases_text(ctx, circle))
+        };
+        let [row] = general.as_slice() else {
+            panic!("{}", cases_text(ctx, circle))
+        };
+        let [_x, point] = row.as_slice() else {
+            panic!("{}", cases_text(ctx, circle))
+        };
+        let x = parse(ctx, "x");
+        let expected = parse(ctx, "1");
+        for angle in ["0", "pi/2", "pi", "3*pi/2"] {
+            let point = ctx.force(ctx.substitute(
+                *point,
+                &[(*parameter, parse(ctx, angle))],
+                Default::default(),
+            )?)?;
+            let magnitude = ctx.substitute(
+                parse(ctx, "abs(x/2-1/3)"),
+                &[(x, point)],
+                Default::default(),
+            )?;
+            let reduced = ctx.force(ctx.simplify(magnitude, Default::default())?)?;
+            assert_eq!(reduced, expected, "{angle}: {}", text(ctx, point));
+        }
+        Ok(())
+    });
+}
