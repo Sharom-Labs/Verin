@@ -46,6 +46,42 @@ fn binomials_give_radicals() {
 }
 
 #[test]
+fn a_parameterized_complex_binomial_has_every_root_after_specialization() {
+    use crate::engine::*;
+    with_ctx(|ctx| {
+        let answer = solve_with(ctx, "2*x^3 = a", "x", "auto")?;
+        assert!(
+            ctx.is_complete(answer, Default::default())?,
+            "{}",
+            cases_text(ctx, answer)
+        );
+        for (parameter, expected) in [("0", "0"), ("16", "8"), ("-16", "-8")] {
+            let replacement = [(parse(ctx, "a"), parse(ctx, parameter))];
+            let specialized =
+                ctx.force(ctx.substitute(answer, &replacement, Default::default())?)?;
+            let values = ctx.solution_values(specialized, Default::default())?;
+            let mut distinct = Vec::new();
+            for value in &values {
+                assert_eq!(value.len(), 1);
+                let root = ctx.force(ctx.to_root(value[0], Default::default())?)?;
+                assert!(!distinct.contains(&root), "{parameter}: repeated root");
+                distinct.push(root);
+                let cube = ctx.power(root, parse(ctx, "3"))?;
+                let exact = ctx.force(ctx.to_root(cube, Default::default())?)?;
+                assert_eq!(
+                    exact,
+                    parse(ctx, expected),
+                    "{parameter}: {}",
+                    text(ctx, root)
+                );
+            }
+            assert_eq!(values.len(), if parameter == "0" { 1 } else { 3 });
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn the_quadratic_formula_splits_on_the_discriminant() {
     assert_eq!(
         solved("a*x^2 + b*x + c", "x"),

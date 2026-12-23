@@ -8,6 +8,7 @@
 //!   (`c_d ≠ 0`, then `c_d = 0 ∧ c_{d-1} ≠ 0`, …), the formulas up to
 //!   degree 2 (cases on the discriminant: one root where it vanishes, two
 //!   otherwise; for a real unknown with real coefficients its sign), and
+//!   complex binomials with nonzero rational leading coefficient; otherwise
 //!   the unsolved case above degree 2.
 //!
 //! Several equations in the unknown: the first is solved and its
@@ -54,6 +55,9 @@ fn one(
     let unknowns = [unknown];
     if p.is_rational(ctx)? {
         return rational(solver, forms, p, unknown);
+    }
+    if let Some(cases) = complex_binomial(ctx, p, unknown)? {
+        return Ok(cases);
     }
     let coefficients = p.univariate(ctx, 0)?;
     let degree = coefficients.len() - 1;
@@ -106,6 +110,49 @@ fn one(
         }
     }
     Ok(cases)
+}
+
+/// For `a*x^n+b=0` over the complexes, with constant nonzero rational
+/// `a`, multiply any one n-th root of `-b/a` by every n-th root of unity.
+/// The same set expression works when `b=0`: all its members become zero.
+fn complex_binomial(
+    ctx: &Ctx<'_>,
+    p: &Polynomial,
+    unknown: Expr,
+) -> Result<Option<Vec<Case>>, Error> {
+    let degree = i64::from(p.total_degree());
+    if p.terms.len() != 2
+        || !(3..=16).contains(&degree)
+        || domain::of(ctx, unknown)? != Domain::Complexes
+    {
+        return Ok(None);
+    }
+    let constant = p.coefficient(ctx, &[0])?;
+    let leading = p.coefficient(ctx, &[degree as u32])?;
+    if build::is_zero(ctx, constant)?
+        || !build::rational_value(ctx, leading)?.is_some_and(|q| !q.is_zero())
+        || !ctx.facts(constant)?.is_finite_scalar()
+        || !verin_core_functions::generator_guards(ctx, &[constant], &[])?.is_empty()
+    {
+        return Ok(None);
+    }
+    let divisor = build::integer(ctx, degree)?;
+    let target = build::divide(ctx, build::negate(ctx, constant)?, leading)?;
+    let principal = ctx.power(
+        target,
+        build::divide(ctx, build::integer(ctx, 1)?, divisor)?,
+    )?;
+    let minus_one = build::integer(ctx, -1)?;
+    let mut roots = Vec::new();
+    for index in 0..degree {
+        ctx.check()?;
+        let unit = ctx.power(
+            minus_one,
+            build::divide(ctx, build::integer(ctx, 2 * index)?, divisor)?,
+        )?;
+        roots.push(build::multiply(ctx, &[principal, unit])?);
+    }
+    value::always(ctx, value::finite_set(ctx, &roots)?).map(Some)
 }
 
 /// Keep symbolic conditions when their truth cannot be decided exactly.
