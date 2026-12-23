@@ -354,6 +354,23 @@ def test_abstract_matrix_invertibility_uses_its_shape():
     assert Symbol("abstract_rectangle", domain=Reals**(2, 3)).is_invertible() is False
 
 
+@pytest.mark.parametrize("rows, inner, columns, expected", [
+    (2, 2, 2, Unknown),  # Square shape alone does not prove invertibility.
+    (2, 1, 2, False),    # The product has rank at most one.
+    (2, 2, 3, False),    # No two-sided inverse for a nonsquare matrix.
+])
+def test_abstract_product_invertibility_uses_shape_and_rank_bound(rows, inner, columns, expected):
+    from verin import Reals
+
+    a = Symbol(f"abstract_invertibility_left_{rows}_{inner}", domain=Reals**(rows, inner))
+    b = Symbol(f"abstract_invertibility_right_{inner}_{columns}", domain=Reals**(inner, columns))
+    product = a * b
+    assert product.is_invertible() is expected
+    if rows == columns and inner < rows:
+        with pytest.raises(SingularMatrixError):
+            product.inverse().evaluate()
+
+
 def test_pending_matrix_observations_and_shortcuts():
     from verin import Integer, LazyExpression, exp
     m = Matrix([[1, 2], [0, 1]])
