@@ -189,7 +189,7 @@ void verin_trace_options_init(verin_trace_options* options);
 verin_status verin_trace(verin_context* ctx, verin_expression matrix, const verin_trace_options* options, verin_expression* result);
 
 /*
- * norm: Returns the Frobenius norm by default or the indicated induced norm. The spectral norm currently supports exact rational or diagonal matrices.
+ * norm: Returns the Frobenius norm by default or the indicated induced norm. The spectral norm supports exact rational matrices, diagonal matrices, and matrices with a single row or column.
  *   matrix (expression): An explicit matrix.
  * Result (expression): an expression.
  * No claim: No matrix norm checker is registered.

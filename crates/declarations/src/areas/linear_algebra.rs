@@ -236,7 +236,7 @@ pub const OPERATIONS: &[Operation] = &[
         certificate: Certification::None {
             reason: "No matrix norm checker is registered.",
         },
-        documentation: "Returns the Frobenius norm by default or the indicated induced norm. The spectral norm currently supports exact rational or diagonal matrices.",
+        documentation: "Returns the Frobenius norm by default or the indicated induced norm. The spectral norm supports exact rational matrices, diagonal matrices, and matrices with a single row or column.",
     },
     Operation {
         name: "determinant",
