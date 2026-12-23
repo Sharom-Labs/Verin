@@ -33,6 +33,25 @@ pub(super) fn norm(z: &Complex) -> Result<Dyadic, Error> {
 
 pub(super) fn product(a: &Complex, b: &Complex, w: u64, run: &Run) -> Result<Complex, Error> {
     let mul = |x: &Ball, y: &Ball| x.multiply(y, w, run);
+    // A provably zero imaginary component needs no cross-products or
+    // rounding of a sum with zero. Keep uncertain imaginary boxes complex.
+    if is_real(a) {
+        let real = mul(&a.real, &b.real)?;
+        return if is_real(b) {
+            Ok(Complex::real(real))
+        } else {
+            Ok(Complex {
+                real,
+                imaginary: mul(&a.real, &b.imaginary)?,
+            })
+        };
+    }
+    if is_real(b) {
+        return Ok(Complex {
+            real: mul(&a.real, &b.real)?,
+            imaginary: mul(&a.imaginary, &b.real)?,
+        });
+    }
     Ok(Complex {
         real: mul(&a.real, &b.real)?.subtract(&mul(&a.imaginary, &b.imaginary)?, w)?,
         imaginary: mul(&a.real, &b.imaginary)?.add(&mul(&a.imaginary, &b.real)?, w)?,
@@ -110,9 +129,26 @@ fn integrated_series(z: &Complex, bits: u64, run: &Run, series: Series) -> Resul
     Err(ArithmeticError::NotDetermined.into())
 }
 
-/// For T > 0, Ei(-T) = -∫_T^∞ exp(-t)/t dt, so
-/// |gamma + log(T) + series(-T)| <= exp(-T)/T < 2^-T for T >= 1.
 pub(super) fn euler_mascheroni(bits: u64, run: &Run) -> Result<Ball, Error> {
+    if bits <= 144 {
+        run.check()?;
+        // floor(2^160 γ). To verify the floor with rational bounds, set
+        // N=64 and form H_N − 6 log(2) − 1/(2N) + Σ B_(2k)/(2k N^(2k)),
+        // k=1..17. The harmonic-number Euler–Maclaurin remainder is
+        // bounded by |B_36|/(36 N^36). Bound log(2) by the first 64 terms
+        // of 2 atanh(1/3) and a tail of at most 9/8 of the next term.
+        // Both rational endpoints have the same floor on this grid.
+        let lower = Integer::from_sign_and_limbs(
+            false,
+            vec![0x0152_cb56_a1ce_cc3a, 0x7db0_c7a4_d1be_3f81, 0x93c4_67e3],
+        );
+        // Project the certified floor onto the requested working grid.
+        let grid = bits + 8;
+        let lower = super::fixed::shift_right(&lower, 160 - grid);
+        return Ok(super::fixed::to_ball(lower, 1, -(grid as i64))?);
+    }
+    // For T >= 1, Ei(-T) = -∫_T^∞ exp(-t)/t dt, so
+    // |γ + log(T) + series(-T)| <= exp(-T)/T < 2^-T.
     let t = exact(integer(bits as i64));
     let sum = integrated_series(&Complex::real(t.negate()), bits, run, Series::Ei)?.real;
     let log = logarithm(&t, bits, run)?;

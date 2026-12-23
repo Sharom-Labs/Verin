@@ -10,7 +10,7 @@ use super::{
     constants::pi_ball,
     euler_maclaurin::even_coefficients,
     gamma::{add, negate, power, quotient, real, scaled, small_integer, widened},
-    integrals::{integer, product, slit_log, undefined},
+    integrals::{euler_mascheroni, integer, product, slit_log, undefined},
     intervals::{check, is_real, lower, upper},
     unary,
 };
@@ -82,6 +82,16 @@ fn evaluate(z: &Complex, bits: u64, mode: Mode, run: &Run) -> Result<Complex, Er
         }
         if matches!(mode, Mode::Log) && n <= 2 {
             return Ok(real(0));
+        }
+        if matches!(mode, Mode::Polygamma(0)) && n <= 16 && bits <= 128 {
+            // ψ(1) = −γ and ψ(j+1) − ψ(j) = 1/j.
+            let w = bits + 12;
+            let one = exact(Dyadic::ONE);
+            let mut psi = euler_mascheroni(w, run)?.negate();
+            for j in 1..n {
+                psi = psi.add(&one.divide(&exact(integer(j)), w, run)?, w)?;
+            }
+            return Ok(Complex::real(psi));
         }
     }
     if bits > 512 {

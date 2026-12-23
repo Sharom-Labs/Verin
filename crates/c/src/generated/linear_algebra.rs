@@ -327,6 +327,13 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
     OperationInfo {
+        name: c"decomposition.kind_of",
+        parameters: &[
+            ParameterInfo { name: c"decomposition", kind: c"expression", default: None },
+        ],
+        result: c"text",
+    },
+    OperationInfo {
         name: c"decomposition.solve",
         parameters: &[
             ParameterInfo { name: c"decomposition", kind: c"expression", default: None },
@@ -4040,6 +4047,70 @@ pub unsafe extern "C" fn verin_decomposition_factor(
             let factor = raw::text(factor, factor_length, "factor")?;
             let options = decomposition_factor_options(ctx, options)?;
             ctx.decomposition_factor(decomposition, factor, options)
+        })
+    }
+}
+
+/// Options for `decomposition.kind_of`. Start from `verin_decomposition_kind_of_options_init`.
+#[repr(C)]
+pub struct verin_decomposition_kind_of_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_decomposition_kind_of_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_decomposition_kind_of_options_init(options: *mut verin_decomposition_kind_of_options) {
+    let defaults = verin_decomposition_kind_of_options {
+        size: size_of::<verin_decomposition_kind_of_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_decomposition_kind_of_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_decomposition_kind_of_options` of at least its `size` bytes.
+unsafe fn decomposition_kind_of_options(ctx: &Ctx<'_>, options: *const verin_decomposition_kind_of_options) -> Result<DecompositionKindOfOptions, Error> {
+    let mut chosen = DecompositionKindOfOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_decomposition_kind_of_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the decomposition kind without observing a case or computing a factor.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_decomposition_kind_of(
+    ctx: *const Context,
+    decomposition: u64,
+    options: *const verin_decomposition_kind_of_options,
+    result: *mut *mut c_char,
+    result_length: *mut usize,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::text(ctx, result, result_length, |ctx| {
+            let decomposition = Expr::from_bits(decomposition);
+            let options = decomposition_kind_of_options(ctx, options)?;
+            ctx.decomposition_kind_of(decomposition, options)
         })
     }
 }

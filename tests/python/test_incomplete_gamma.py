@@ -152,6 +152,41 @@ def test_incomplete_gamma_chain_rule_when_argument_and_shape_vary(function, refe
     assert exact(reference).element_of(df.numeric(bits=20).enclosure).always()
 
 
+# mpmath 1.4.1, differentiating gammainc at 90 decimal digits.
+@pytest.mark.parametrize("shape, argument, real, imaginary", [
+    (0, exact("0.5"),
+     "-0.02973029581867986215935568175686014061618345204177122230964461052", None),
+    (-1, exact("0.5"),
+     "-0.1578120129381650341169362524345340083158028450903636013723657682", None),
+    (-2, 1 + I/4,
+     "0.03732799002482982354666185570101703550761894288936225557283011649",
+     "-0.007089130080861844092832563537775494880746307717648379125678210219"),
+])
+def test_upper_gamma_shape_derivative_encloses_the_removable_values(shape, argument, real, imaginary):
+    s = Symbol("upper_gamma_shape_partial")
+    derivative = special.gamma_upper(argument, s=s).derivative(s).substitute({s: shape})
+    enclosure = derivative.numeric(bits=18).enclosure
+    if imaginary is None:
+        assert exact(real).element_of(enclosure).always()
+    else:
+        assert exact(real).element_of(enclosure.real).always()
+        assert exact(imaginary).element_of(enclosure.imaginary).always()
+
+
+def test_upper_gamma_shape_derivative_respects_the_adjacent_shape_identity():
+    from verin import exp
+
+    s = Symbol("upper_gamma_shape_recurrence")
+    derivative = special.gamma_upper(1, s=s).derivative(s)
+    # At x=1 the logarithmic derivative of x^s vanishes. The differentiated
+    # recurrence gives U′(0,1)+U′(−1,1)=e^−1−E1(1). Use stored
+    # references for E1 and the adjacent partial (mpmath, 90 digits).
+    e1 = exact("0.219383934395520273677163775460121649031047293406908207577978")
+    adjacent = exact("0.097843197216670179325537789045280082769582269530265765574421")
+    residual = 1 + derivative.substitute({s: -1}) - exp(-1) + e1 + adjacent
+    assert exact("1").element_of(residual.numeric(bits=10).enclosure).always()
+
+
 def test_substituting_shape_resolves_the_argument_cut():
     x = Symbol("x")
     shape = Symbol("gamma_shape")
