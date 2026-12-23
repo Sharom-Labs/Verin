@@ -68,6 +68,30 @@ fn cosine_of_a_general_value_has_two_families() {
 }
 
 #[test]
+fn a_sine_square_and_cosine_of_the_same_angle_share_a_kernel() {
+    use verin_api::RewritingOperations;
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let answer = solve_with(
+            ctx,
+            "sin(x)^2 = 2*cos(x)+2 ∧ 0 <= x ∧ x <= 2*pi",
+            "x",
+            "auto",
+        )?;
+        assert!(
+            ctx.is_complete(answer, Default::default())?,
+            "{}",
+            cases_text(ctx, answer)
+        );
+        assert_eq!(
+            ctx.solution_values(answer, Default::default())?,
+            vec![vec![parse(ctx, "pi")]]
+        );
+        Ok(())
+    });
+}
+
+#[test]
 fn reciprocal_trigonometric_kernels_keep_their_poles_excluded() {
     use verin_api::RewritingOperations;
 
