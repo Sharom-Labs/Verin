@@ -432,8 +432,18 @@ integer orders 3 through 16, inversion outside the unit disk uses
 principal $\log(-z)$ off the positive-real cut and the reciprocal series,
 with sign set by the order's parity. The centered Bernoulli polynomial
 in this identity has real coefficients in $\log(-z)$. If the reciprocal
-series cannot be enclosed, inversion certifies no value. Each evaluator
-declines if branch membership or requested precision cannot be proved.
+series cannot be enclosed, inversion certifies no value. For positive
+real order, a left-hand chart also uses Euler's change of variable
+$u=z/(z-1)$. In $-\sum_{k\ge1}u^k\Delta^{k-1}f(1)$, where
+$f(j)=j^{-s}$ and $\Delta f(j)=f(j)-f(j+1)$, the coefficients lie in
+$[0,1]$: the Mellin integral for the finite difference inserts
+$(1-e^{-t})^{k-1}$ into the normalized positive integral for $f(1)$.
+The transformed series agrees with the defining series near zero and
+continues it on $|u|<1$. The numerical route bounds the omitted geometric
+series and uses extra working bits for cancellation in the finite
+differences. It does not enclose order derivatives outside the disk.
+Each evaluator declines if branch membership or requested precision
+cannot be proved.
 
 ## Elliptic integrals: parameter, amplitude and principal branches
 

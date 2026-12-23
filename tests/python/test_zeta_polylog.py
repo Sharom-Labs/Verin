@@ -181,6 +181,19 @@ def test_positive_integer_polylog_inversion_encloses_the_principal_value(point, 
     assert enclosed_real and enclosed_imaginary
 
 
+@pytest.mark.parametrize("point,real,imaginary", [
+    (exact("-1.125"), "-0.6504670973315183824258320776403503436447803113007839375561056940153", None),
+    (exact("-1.0625") + I / 16, "-0.6286307969152380625932761380493542851704930931654411666329969309979",
+     "0.02276106980200232488013381885311070421734047960610130914973543036517"),
+], ids=["negative-real", "complex"])
+def test_noninteger_polylog_encloses_principal_values_in_the_left_chart(point, real, imaginary):
+    # Independent mpmath at 90 decimal digits. Both points lie outside the defining disk.
+    value = special.polylog(point, order=exact("0.5")).numeric(bits=14).enclosure
+    enclosed_real = exact(real).element_of(value if imaginary is None else value.real).always()
+    enclosed_imaginary = imaginary is None or exact(imaginary).element_of(value.imaginary).always()
+    assert enclosed_real and enclosed_imaginary
+
+
 def test_polylog_specializes_to_zeta_at_the_convergent_endpoint():
     from verin import pi
 

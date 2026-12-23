@@ -15,6 +15,8 @@ use super::{
     zeta,
 };
 
+mod euler;
+
 mod inversion;
 
 pub(crate) fn polylog(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
@@ -88,6 +90,13 @@ fn enclose(z: &Complex, s: &Complex, bits: u64, run: &Run) -> Result<Complex, Er
         && norm(z)? > Dyadic::ONE
     {
         match inversion::enclose(z, n, bits, run) {
+            Ok(value) => return Ok(value),
+            Err(error) if error.kind == ErrorKind::PrecisionNotReached => {}
+            Err(error) => return Err(error),
+        }
+    }
+    if lower(&z.real)? <= integer(-1) && is_real(s) && lower(&s.real)?.signum() > 0 {
+        match euler::enclose(z, s, bits, run) {
             Ok(value) => return Ok(value),
             Err(error) if error.kind == ErrorKind::PrecisionNotReached => {}
             Err(error) => return Err(error),
