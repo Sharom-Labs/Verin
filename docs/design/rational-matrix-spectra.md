@@ -36,8 +36,11 @@ Jordan decompositions can still reuse the observed factors and embeddings.
 `A.eigenvectors()` gives one `Eigenspace` per distinct eigenvalue. It states
 both the root's `algebraic_multiplicity` and the `dimension` of its null space.
 The basis vectors are exact column matrices. `A.is_diagonalizable()` reports
-whether an eigenbasis exists over the complex numbers; it can be unknown
-outside the exact-rational slice. `A.decomposition("eigen")` unpacks as `V, D`, with
+whether an eigenbasis exists over the complex numbers. Outside the
+exact-rational slice it can prove, for example, that a symbolic 2×2 matrix
+with nonzero discriminant has an eigenbasis, or that one with zero
+discriminant and a provably nonzero off-diagonal entry does not. It returns
+unknown when the available facts do not settle the question. `A.decomposition("eigen")` unpacks as `V, D`, with
 A·V = V·D. A proved shortage of independent eigenvectors raises
 `NotDiagonalizableError`. For defective matrices use `P, J = A.decomposition("jordan")`;
 then A·P = P·J and the Jordan blocks have ones on the superdiagonal.
