@@ -1070,6 +1070,15 @@ falls back to that ordered decision path when the set is not a symbol
 domain. In particular, solving `x = 2 ∧ x ∈ FiniteSet()` over the reals
 returns the empty set rather than raising or admitting `2`.
 
+The independent ordered-test re-audit completed for `piecewise-zip-ordered`,
+`piecewise-zip-under-product`, and `3e4f8c5f`. It again found that both
+Mathematica results fill the pole of `piecewise-zip-ordered`; it did not
+find a Verin domain change on any of the three inputs. The fresh re-audit
+of `absolute-by-cases` did not complete because the Wolfram kernel was
+suspended or timed out. The saved answers for that input have a direct
+exact check: all three select `x` for real `x ≥ 0` and `−x` for real
+`x < 0`, with neither branch introducing any restriction.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
