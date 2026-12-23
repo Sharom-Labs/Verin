@@ -2,7 +2,7 @@
 //! evaluated across negative factorials. Accept an explicit zero extension,
 //! or retain the exact domain n <= r <= m of the unguarded quotient on 0..n.
 
-use verin_kernel::{BuiltinFunction as B, Error, Expr, NodeView, Truth};
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView, Truth};
 
 use crate::{int, neg, sub, truth};
 
@@ -37,10 +37,9 @@ fn candidate(f: &Fold<'_, '_>, m: Expr, r: Expr) -> Result<Option<Spec>, Error> 
     } = ctx.view(f.body)?
         && function == B::Piecewise.id()
     {
-        let within = ctx.construct_builtin(B::And, &[le(zero, rk)?, le(rk, m)?])?;
-        if *test != within
-            || *fallback != zero
+        if *fallback != zero
             || *end != yes
+            || !support(ctx, *test, zero, rk, m)?
             || !same_product(ctx, &variables, term, *branch)?
         {
             return Ok(None);
@@ -84,4 +83,30 @@ fn candidate(f: &Fold<'_, '_>, m: Expr, r: Expr) -> Result<Option<Spec>, Error> 
         recurrence: [neg(ctx, total1)?, sub(ctx, total1, r)?],
         value,
     }))
+}
+
+fn support(ctx: &Ctx<'_>, test: Expr, zero: Expr, rk: Expr, m: Expr) -> Result<bool, Error> {
+    let NodeView::Call {
+        function,
+        arguments: [p, q],
+    } = ctx.view(test)?
+    else {
+        return Ok(false);
+    };
+    if function != B::And.id() {
+        return Ok(false);
+    }
+    let is_le = |test, a, b| {
+        Ok::<_, Error>(match ctx.view(test)? {
+            NodeView::Call {
+                function,
+                arguments: [x, y],
+            } => {
+                (function == B::LessOrEqual.id() && (*x, *y) == (a, b))
+                    || (function == B::GreaterOrEqual.id() && (*x, *y) == (b, a))
+            }
+            _ => false,
+        })
+    };
+    Ok((is_le(*p, zero, rk)? && is_le(*q, rk, m)?) || (is_le(*q, zero, rk)? && is_le(*p, rk, m)?))
 }
