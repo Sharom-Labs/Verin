@@ -22,8 +22,8 @@ pub(crate) fn proves(
 ) -> Checked<bool> {
     let ring = Ring(width);
     let (mut a, mut b) = (Poles::default(), Poles::default());
-    let left = inspect(&ring, l, claim::value(r), lits, &mut a, run)?;
-    let right = inspect(&ring, r, claim::value(l), lits, &mut b, run)?;
+    let left = inspect(&ring, l, r, lits, &mut a, run)?;
+    let right = inspect(&ring, r, l, lits, &mut b, run)?;
     Ok(checked(cross_products(
         &left.numerator,
         &left.denominator,
@@ -33,15 +33,30 @@ pub(crate) fn proves(
     ))? && a.agrees_with(&b, run)?)
 }
 
+// An atom retained solely in a nonzero guard is still evaluated before
+// a guarded result is defined. Its disappearance from the value alone
+// is therefore not a reason to decline the domain proof.
+fn covered(value: &Kind, subject: &Subject) -> bool {
+    match value {
+        Kind::Binary(_, a, b) => covered(a, subject) && covered(b, subject),
+        _ => match subject {
+            Subject::Value(other) => claim::covered(value, other),
+            Subject::UnlessEqual(inner, a, b) => {
+                claim::covered(value, a) || claim::covered(value, b) || covered(value, inner)
+            }
+        },
+    }
+}
+
 fn read(
     ring: &Ring,
     value: &Kind,
-    other: &Kind,
+    other: &Subject,
     lits: &[Rational],
     poles: &mut Poles,
     run: &Run,
 ) -> Checked<Fraction<Pair>> {
-    if !claim::covered(value, other) {
+    if !covered(value, other) {
         return Err(ArithmeticError::NotDetermined);
     }
     let mut f = reading::read(ring, value, lits, run)?.ok_or(ArithmeticError::NotDetermined)?;
@@ -59,7 +74,7 @@ fn read(
 fn inspect(
     ring: &Ring,
     s: &Subject,
-    other: &Kind,
+    other: &Subject,
     lits: &[Rational],
     poles: &mut Poles,
     run: &Run,

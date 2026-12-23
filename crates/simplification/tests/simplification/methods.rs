@@ -1340,3 +1340,38 @@ fn separated_rational_sum_retains_each_partial_denominator() {
         Ok(())
     });
 }
+
+#[test]
+fn rational_exponent_cancellation_keeps_the_exponents_pole() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes"), ("y", "Complexes")]);
+        let input = parse(ctx, "2**(x*(1-(x+y)/x))");
+        let output = ctx.simplify(
+            input,
+            SimplifyOptions {
+                method: methods(&["rational"]),
+                checked: true,
+                ..Default::default()
+            },
+        )?;
+        assert!(
+            verin_simplification::size(ctx, output)? < verin_simplification::size(ctx, input)?,
+            "{}",
+            text(ctx, output)
+        );
+        let x = parse(ctx, "x");
+        let y = parse(ctx, "y");
+        let at = |v| {
+            ctx.substitute_exact(
+                output,
+                &[(x, parse(ctx, v)), (y, parse(ctx, "-2"))],
+                Default::default(),
+            )
+        };
+        assert_eq!(at("3")?, parse(ctx, "4"));
+        assert!(
+            matches!(at("0"), Err(error) if matches!(error.kind, verin::ErrorKind::Undefined { .. }))
+        );
+        Ok(())
+    });
+}
