@@ -669,6 +669,12 @@ impl Solver<'_, '_> {
         }
         if let ([form], [unknown]) = (forms, unknowns)
             && self.allows(Method::Inverse)
+            && let Some(cases) = crate::same_trig::solve(self, *form, *unknown, depth)?
+        {
+            return Ok(cases);
+        }
+        if let ([form], [unknown]) = (forms, unknowns)
+            && self.allows(Method::Inverse)
             && let Some(cases) = inverse::solve(self, *form, *unknown, depth)?
         {
             return Ok(cases);

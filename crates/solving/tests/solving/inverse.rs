@@ -8,6 +8,26 @@ fn sine_zero_is_a_family_over_the_integers() {
 }
 
 #[test]
+fn equal_trigonometric_values_give_complete_periodic_families() {
+    use crate::engine::Truth;
+    use verin_api::RewritingOperations;
+
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        for equation in ["cos(2*x) = cos(x)", "sin(9*x-pi/3) = sin(7*x-pi/3)"] {
+            let answer = solve_with(ctx, equation, "x", "auto")?;
+            assert!(ctx.is_complete(answer, Default::default())?, "{equation}");
+            assert_eq!(
+                ctx.solution_is_finite(answer, Default::default())?,
+                Truth::False,
+                "{equation}"
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn a_complex_exponential_has_every_logarithm() {
     assert_eq!(
         solved("exp(x) - a", "x"),
