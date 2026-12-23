@@ -120,8 +120,17 @@ With a fixed order, the derivatives with respect to the argument are
 $e^z/z$, $1/\operatorname{Log}z$, and $-E_{n-1}(z)$, respectively. Apply
 the chain rule on the domain of the corresponding real or complex
 derivative. In particular, the real derivative on a principal-value
-segment does not certify a complex derivative there. Do not drop the
-order derivative when the order depends on the differentiation variable.
+segment does not certify a complex derivative there. On the common slit
+plane, the order derivative is $\log(z)E_n(z)-z^{n-1}\partial_a\Gamma(a,z)$
+at $a=1-n$. It retains the upper gamma shape partial at removable shape
+singularities instead of evaluating the two poles of the complement
+formula. Integer orders that remove the cut in the value do not remove
+it for this order derivative.
+
+At a fixed noninteger rational order, the right-hand origin germ uses
+$\Gamma(1-n)z^{n-1}-\sum_{k\ge0}(-z)^k/(k!(k+1-n))$. The singular
+power keeps its principal branch; the second term is an ordinary convergent
+series. Positive integer orders instead keep the logarithmic terms.
 
 The real value at zero follows from the negative Ei tail, not from a
 value of the logarithm at zero. For $0<x\le e^{-1}$ put $T=-\log x\ge1$.
@@ -173,7 +182,10 @@ Taylor expansion of $w^{-n}e^{-w}$ on short horizontal segments, with a
 Cauchy bound on omitted coefficients and a separate bound on the remote
 exponential tail. At nonpositive integer orders the incomplete gamma factor
 has a positive integer shape, so an exponential times a finite polynomial
-and an integer power avoid the cut without computing a logarithm. Exact
+and an integer power avoid the cut without computing a logarithm. At
+small positive real arguments, positive integer orders can instead start
+from $E_1(z)=-\operatorname{Ei}(-z)$ and use
+$k E_{k+1}(z)=e^{-z}-zE_k(z)$, with all arithmetic rounded outward. Exact
 zero is handled by the convergent integral $\int_1^\infty t^{-n}\,dt$ when
 $\Re(n)>1$. This endpoint is separate from the slit-plane derivative.
 

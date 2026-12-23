@@ -71,6 +71,14 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(native_result(result),
                          'ToExpression["2*(Piecewise[{{x,Greater[x, 1]}},5])", InputForm, HoldComplete]')
 
+    def test_guarded_piecewise_value_keeps_its_restriction_in_the_selected_branch(self):
+        output = 'Piecewise((1+Integer(0).assume(n.not_equal_to(0)), x.greater_than(0)), otherwise=3)'
+        self.assertEqual(
+            native_result(output, local_guards=True),
+            'ToExpression["Piecewise[{{1+(ConditionalExpression[Identity[0],Unequal[n, 0]]),Greater[x, 0]}},3]",'
+            ' InputForm, HoldComplete]',
+        )
+
     def test_exact_solution_tuples_translate_indexed_roots_and_keep_their_indices(self):
         source = ('FiniteSet(Tuple(Expression.parse("root((t ↦ t⁵ − 2·t − 1), 4)"), '
                   '1 + Expression.parse("root((t ↦ t⁵ − 2·t − 1), 0)")))')

@@ -114,3 +114,20 @@ be used to propagate an initial value. If the nonsingular tail or the
 required initial sums cannot be proved, the sum remains unevaluated; the
 recorded recurrence is still available. A recorded recurrence alone does
 not make the sum complete.
+
+A first-order quotient of rational polynomials may close as a product of
+Gamma ratios. Exact linear factors (including their multiplicities) give
+the Gamma arguments. The tail starts beyond every possible integer pole;
+any earlier values must come from separately evaluated finite sums.
+
+The parameterized first-order method uses a joint rational polynomial
+ring in the recurrence index, summation index and independent parameters.
+It finds a flux by exact division and checks the cleared identity by
+multiplication on replay. The current support and initial-value checks
+cover the two-weight binomial theorem, Vandermonde and a pole-free Gamma
+form of the terminating Saalschütz sum. The binomial identity specializes
+at zero weights as a polynomial identity. Raw Vandermonde factorials
+retain their domain `n <= r <= m`; an explicit zero extension also covers
+empty support and the first nonempty sum after a singular step. The
+Saalschütz Gamma form uses positive real parameters `a`, `b`, `h`, with
+`c = a + b + h` and a nonnegative integral upper bound `n`.

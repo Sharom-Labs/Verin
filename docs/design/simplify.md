@@ -429,11 +429,54 @@ size as their alternate spellings. Only value size
 is compared; retained conditions are reported, not counted as extra value
 size. Verin's output is not pre-simplified by Mathematica to count its size.
 
+**Direct Boolean domain-change witness outside the scored panel.** Exact
+substitution into `Piecewise((7, x > 0 ∧ 1/y > 0), otherwise=3)` at
+`x = −1, y = 0` returned undefined instead of `3`. Substitution now
+rebuilds the test in order and never evaluates the unused reciprocal.
+At `x = 1, y = 0` the reciprocal is reached, so the result stays undefined.
+Substituting just `y = 0` retains precisely the portion that stops before
+the pole. The rule also applies inside guarded tests: it preserves the
+guard's restriction without forcing a skipped Boolean operand.
+
+**Nested domain-change witness outside the scored panel.** For real `x,y`,
+put `u = Piecewise((7, 1/y > 0), otherwise=8)` and
+`v = Piecewise((u, x > 0), otherwise=3)`. At `x = −1, y = 0` the outer
+otherwise branch should return `3` without asking the inner test. The
+constructor instead splices the inner branches into the outer partition.
+Exact substitution then encounters the pole inside the combined test and
+returns undefined. At `x = 1, y = 0` the pole is reached and the result
+should still be undefined. The constructor now leaves an inner partition
+with partial tests nested, so substituting into the outer otherwise branch
+does not touch the inner pole.
+
+**Fixed domain-change witness outside the scored panel.** For real `x`,
+`Piecewise((7, abs(1/x) >= 0), otherwise=3)` was constructed as the
+unconditional value `7`. At `x = 0` the first test is undefined, so the
+source selects neither branch. The sign fact holds only where `1/x` is
+defined. `exp(1/x) > 0` exhibited the same defect. These are correctness
+regressions, not additional size measurements. The fix checks definedness
+before treating a fact as a constant test. It also requires total tests
+before combining adjacent equal-valued branches, so a later `True` cannot
+hide an earlier pole. The regression verifies that the result remains
+undefined at zero whether the partial test is true or false when defined,
+or both branches return the same value.
+
+**Finite-set membership witness outside the scored panel.** Solving
+`x = 2 ∧ x ∈ FiniteSet()` over the reals raised an error instead of
+returning the empty set. The empty set is a valid membership operand,
+not a declared symbol domain. Piecewise construction now checks
+finite-set test definedness from the value and the set's members;
+qualification falls back to that ordered decision when the set is not a
+symbol domain. The regression verifies that `2` is excluded.
+
 The audit separately checks exact symbolic equality and agreement at exact
 substitutions (evaluated at up to 70 digits), including poles, negative and
 complex values, and piecewise boundaries where applicable. It keeps the
 source held until after substitution, checks ordered piecewise branches in
-order, and reports witnessed domain changes before any size gaps. A sampled
+order, and checks a branch-local guard only if its branch is selected. Like
+outer guards, local guards are retained for the domain audit but do not
+add to value size. The report lists witnessed domain changes before any
+size gaps. A sampled
 agreement or lack of witnesses does not certify equality on the entire
 domain. Timeouts, missing translations and unresolved checks are not wins.
 For a quality rerun, `--reuse-references` retains completed Wolfram
@@ -464,8 +507,15 @@ recovered two answers and recorded four capped calls in total (4.501 to
 A targeted audit of the four unresolved rows kept the original answers and
 clock samples. It resolved the flagged probes for `e0f000dd` and `c68b7dce`
 (no Verin domain difference at those probes) and checked the empty domain
-of the closed input `6721b148`. The evaluator still left a guard undecided
-at a transcendental root on `44ba894f`. An exact half-angle check resolves
+of the closed input `6721b148`. To see the latter exactly, put `r = √5`,
+`a = √(5 + r)` and `b = √(5 − r)`. Both roots are positive, so `ab = 2r`.
+The denominator is `1440(a + 2b)² − 36000 − 7200r`; substituting
+`a² = 5 + r`, `b² = 5 − r` and `ab = 2r` makes it zero. This case is
+excluded from the size ranking, not scored as a win for the reference
+`ComplexInfinity`.
+
+The evaluator still left a guard undecided at a transcendental root on
+`44ba894f`. An exact half-angle check resolves
 that case: writing `t = tan(x/2)`, `c = (2 - √3)/3`, `d = (8 + 4√3)/9`,
 the source denominator `2 + cos(x + π/3) + sin(x)` is
 `(3/2) · (d + (t + c)²) / (1 + t²)`. Wherever `cos(x/2) ≠ 0`, `1 + t²`
@@ -670,6 +720,391 @@ excess against `Simplify` fell from 272 to 256 leaves.
 
 No new wrong-value or domain-change witness appeared. Wall times were
 remeasured under shared load, not used for a revised speed ranking.
+
+### Fifth rational fix: normalize a coupled exponent
+
+A small product in a power's exponent can cancel with a reciprocal
+inside an additive factor. Try the existing rational cancellation only
+on this bounded shape, including when the power is itself a factor.
+Check the exponent and its domain exactly before rebuilding the power.
+This does not require any principal-power law.
+
+The 183-input rerun produced one changed answer, after a capped retry
+completed the one interrupted call. `d6ae8b13` shrank from 33 to 19 leaves (18 for both Mathematica
+results). With the corpus names abbreviated to `a`, `b`, and `c`, the
+exponent `−c(1−(a+c)/c)` is exactly `a` because `c > 0`. The positive base
+`b` allows its powers to combine, leaving `a·π·b^a/(c·sin(a·π/c))`. The
+unchanged sine denominator retains its poles. The independent audit found
+17 agreeing values, seven jointly undefined points, and no unresolved
+points. Without the positivity assumption on `c`, cancellation retains
+`c ≠ 0` as a condition inside the power.
+
+No new wrong-value or domain-change witness appeared. `c68b7dce` first
+hit the five-second cap, then completed in 3.171 s with the same value
+and condition as before. The unchanged result can use the targeted
+audit above: 12 agreeing values and five jointly undefined points. Its
+value and poles can also be checked term by term. With `s = √5` and
+`u± = √(2(5±s))`, both spellings retain the two denominators `1+x²`,
+`1+x¹⁰`, the four `1+(4x±u)²/d²` (with `(u,d)` equal to
+`(u+,s−1)` or `(u−,s+1)`), and the four `1+x²±ux/2`. The regrouping
+moves only closed coefficients and uses
+`√2·√(5+s) = √(2(5+s))` with positive factors. The additional displayed
+condition `s−1 ≠ 0` is always true. The reference value `0` still
+extends the domain (for example at `x = −i`), so its 396-leaf advantage
+is not a domain-preserving rewrite.
+
+The residual really is zero where defined. For each `t ∈ {−1,1}`, let
+`u² = 2(5+t·s)`, `d = s−t`, `y = x²`, and `R = 1+y`. Since `d²+u²=16`,
+`1+(4x±u)²/d²` is `16/d²` times `R±ux/2`. Also `√((5+t·s)/8)=u/4`,
+using the positive roots. Thus the two source fractions with a given
+sign and the same denominator combine to `(4±ux)/(20(R±ux/2))`.
+Summing both signs gives `(2−aₜy)/(5Sₜ)`, where `aₜ=(1+t·s)/2` and
+`Sₜ=R²−u²y/4=y²−aₜy+1`. Now `P=R·S₊·S₋=1+y⁵`. Adding the
+`1/(5R)` term, the logarithmic derivative of this product gives
+`1−yP′/(5P)=1/P`: each `2−aₜy` is `2Sₜ−ySₜ′`, and `1=R−yR′`.
+This cancels the remaining `−1/P` exactly. All the steps apply only
+where the listed denominators are nonzero.
+
+Using only the original audit coverage, the rankings remain
+40 / 98 / 41 and 52 / 104 / 19 against `Simplify` and `FullSimplify`.
+On that same set, the rational excess against `Simplify` fell from
+256 to 242 leaves. Adding the earlier targeted audits for unchanged
+answers and the exact half-angle proof for `44ba894f` gives
+41 / 100 / 41 and 53 / 106 / 19; the only new larger classification is
+`c68b7dce` on the shared domain. These are quality counts, not a new
+paired speed measurement.
+
+The largest remaining gap without a reference domain discrepancy is
+`3e4f8c5f`: 83 versus 22 leaves. Write its phase as `θ=2πi(b−a)/n`,
+with `a,b,n` integers. At `n=0` the first condition is undefined: the
+otherwise branch must not be selected. At `n≠0`, a true test `exp(θ)=1`
+selects `n/n=1`. A false test makes the other branch's divisor
+`1−exp(θ)` nonzero, while `exp(nθ)=1` since `b−a` is an integer. That
+branch has value zero. So the reference piecewise result keeps the
+source domain. Shortening the integer phase and applying strict scalar
+arithmetic inside an ordered branch need separate proofs: a cancellation
+inside one branch does not justify requiring its poles in another.
+
+The next large same-domain radical gap, `6d50afc5`, has a real Laurent
+polynomial under its square root. Multiplying the radicand by `x²y²z²`
+gives `(x²+y²+z²)²`; the source excludes `xyz=0`. Taking the principal
+root gives `(x²+y²+z²)/|xyz|`, because the numerator is nonnegative on
+all three real domains. Cancelling or splitting this square must not
+assume the variables individually positive or fill their poles.
+
+### Closed algebraic zero proofs
+
+A small, closed residual that mixes radicals with rational angles, or
+contains a root of an algebraic radicand, can vanish without exposing a
+simpler spelling of any individual constant. Keep these calls symbolic
+unless the residual is proved to vanish. Ordinary symbolic sums do not
+enter algebraic elimination. The reader bounds the size of the input,
+constant coefficients, and the dimension of the exact quotient. It
+admits only total arithmetic on the supported constants, not a division
+by a possibly zero algebraic expression.
+
+For `θ = mπ/n`, cosine satisfies `T_n(cos θ) = (−1)^m`, using the
+Chebyshev recurrence; sine uses the complementary angle. For tangent,
+`Im[(1 + it)^n] = 0` when `t = tan θ` is defined. The finite roots
+partition by the reduced denominator of `k/n`; dividing out the
+proper-denominator factors shrinks the relation without selecting a
+conjugate by approximation. A reduced denominator of two is a tangent
+pole and is not admitted. A principal power `r = b^(p/q)` with positive
+rational exponent satisfies `r^q = b^p`, whether or not `b` itself
+contains radicals.
+
+In the common rational quotient, exact linear dependence gives
+`P(e) = 0` for the residual `e`. If `P = X^k Q` with `k > 0`, the checker
+evaluates `Q` on an outward-rounded enclosure of `e`. Only when the
+cofactor is excluded from zero does it conclude `e = 0`. A small
+residual alone is not evidence of equality, and a relation alone would
+allow the wrong tangent conjugate or root branch. The result's
+`rewrite_chain` certificate rechecks this exact decision from its two
+sides. No new public operation or special-angle table entry is needed.
+
+These three diagnostic inputs are separate from the fixed 183-input
+panel. Before the change, Verin retained all three residuals. The new
+release tests return `0` with proof replay on all three. Wolfram 15.0
+returns `0` for the two trigonometric identities with either mode, and
+for the nested cube-root residual only with `FullSimplify`:
+
+| Residual | Verin before | Verin after | Simplify | FullSimplify |
+|---|---:|---:|---:|---:|
+| Cosine at `π/5` minus its radical value | 14 / 0.139 | 1 / 0.388 | 1 / 28.337 | 1 / 4.365 |
+| Tangent at `π/12` minus its radical value | 9 / 0.042 | 1 / 0.180 | 1 / 0.041 | 1 / 0.080 |
+| Cube root of `7+5√2` minus `1+√2` | 16 / 0.125 | 1 / 0.194 | 16 / 147.650 | 1 / 20.285 |
+
+Entries are leaves / observed milliseconds, with one capped call per
+result. The separate release rerun confirmed exact value and domain
+agreement on all three closed inputs. The companion exact test checks
+that a nonzero conjugate is not accepted as zero.
+
+The release rerun after merging `fb0603d2` completed all 183 Verin calls
+within the five-second cap. All values and condition lists matched the
+preceding panel exactly, so its value and domain audits still apply. No
+new correctness witness appeared. The rankings remain 41 / 100 / 41
+against `Simplify` and 53 / 106 / 19 against `FullSimplify`. The rerun
+used shared CPU slots and is not a new speed comparison.
+
+A separate evidence replay covered the 88 inputs where the reference audit
+had only sampled the domain or had not symbolically settled the value.
+Using the original declarations and a cap of five seconds per input,
+Verin's `simplify.report(minimum_evidence="proved")` returned the same
+code-form result, including its conditions, with exact evidence for 64 of
+those inputs. The other 24 did not reach the requested evidence level:
+22 have a symbolic value match but only sampled domain evidence, and two
+still have only sampled value agreement. This does not change the size
+ranking or prove the reference results' domains; it supplies additional
+exact evidence about Verin's results only.
+
+For the two rows still classified as sampled-value after machine replay,
+the earlier exact checks of the Verin forms also extend to Wolfram's
+`Simplify` results. In `08f01f2c`, the squared numerators over `8v²` are
+just `(v/2 ± L/v)²/2` in the notation above. Both results give zero on
+the same domain. `FullSimplify` timed out.
+
+The other row, `8baa9dd6`, is closed. Put `s = √17`,
+`A = √(34−2s)`, `B = √(34+2s)`, and `C = √(2(34+6s+(s−1)A−8B))`.
+The source and Verin both give `(s−1+A+C)/√(2K)`, where
+`K = 4(17−s) + 8B + 2(1−s)A − AC + (1−s)C`. The exact rational
+bounds `4.12 < s < 4.13`, `5 < A < 5.1`, and `6.49 < B < 6.51`
+follow by squaring. They imply `0 < C < 7` and `K > 13`, so principal
+roots and reciprocal powers here have no sign or domain ambiguity.
+Wolfram's `Simplify` replaces `AC` in `K` by twice a square root.
+Its radicand is `(17−s)(34+6s+(s−1)A−8B) = (AC/2)²` after expanding
+and using `s² = 17`. Thus all three completed forms agree exactly;
+`FullSimplify` timed out.
+
+Some rows with symbolic value agreement but only sampled domain evidence
+also admit direct domain checks:
+
+- `99aafe73` cancels by distribution. Its declared functions are total
+  complex-valued functions; the only source exclusion is `caseVar0 = 0`,
+  which Verin's zero retains.
+- `877927ca` uses `sin²(z)+cos²(z)=1` for the complex-valued function
+  argument `z`. The two radicands become `2+2 cos(z)` and `2` without
+  extracting any signed root, so their principal roots cancel the other
+  two terms with no exclusions.
+- `b08feb63` combines positive roots of `caseVar1`, `caseVar2`, and
+  `caseVar0+caseVar1`. Each is strictly positive by declaration, as is
+  `caseVar1√caseVar0 + caseVar0^(3/2)`. The argument of `arctan` is
+  unchanged everywhere, including wherever that call is undefined.
+- `a3c20119`: with `x = caseVar0`, the source excludes `0` and `±1`.
+  The two coefficients of `log(1±1/x)` cancel pairwise. The last two
+  terms sum to `log(1/x)/(x²−1)`, cancelling the coefficient in the
+  cubic-denominator term. Verin preserves `0` through its reciprocals
+  and `±1` through guards, without moving a complex logarithm branch.
+- `piecewise-zip-under-product`: both tests partition the real line at
+  `x=1`. All three answers give `2(x+3)` above the boundary and `10`
+  at or below it. None has an undefined branch.
+- `shared-denominator`: on `z+t ≠ 0`, the terms containing `x` sum to
+  `−x+(z+t)x/(z+t)=0`. The denominator remains in all three results, so
+  even a simultaneous zero of the numerator does not fill the exclusion.
+- `log-positive-scaling`: multiplication by positive `2` preserves the
+  principal argument, including on the negative real axis. Thus
+  `log(2x)−log(2)=log(x)` for all nonzero complex `x`, the common domain.
+  In `log-pythagoras` the complex Pythagorean identity makes the source
+  log argument the nonzero constant `2` everywhere.
+- `closed-log-power`: for `z=1+i` and the principal `s=√(1−z²)`,
+  `(s+iz)(s−iz)=1`, so the logarithm in the source exists. The principal
+  identity `arccos(z)=π/2+i log(s+iz)` applies off the real inverse-cosine
+  cuts. Its square is the source exponent; the positive base `2` adds
+  no exclusions.
+- `cosecant-minus-cotangent`, `cancel-function`, `cancel-affine-function`,
+  and `deep-absolute-cancel` preserve, respectively, the nonzero
+  conditions on `sin(x)`, `f(x)`, `2x+3f(y)`, and `x−1`. In each case
+  elementary algebra gives the reported Verin value on that domain, but
+  the unguarded Wolfram result also admits points where the divisor is zero.
+- The four `nested-*-euler-*` rows use the entire circular and hyperbolic
+  exponential identities before applying the declared total complex
+  function `f`. No division, branch choice, or excluded point is involved.
+- In `d6ae8b13`, writing `x=caseVar0`, `p=caseVar1`, `q=caseVar2`, the
+  exponents on the positive base `p` add to `−1+q−q(1−(x+q)/q)+1−q=x`.
+  Only the sine zeros are excluded; `q>0` by declaration. Wolfram's
+  cosecant is the same reciprocal and has the same poles.
+- `b3a52b9c` just groups the two terms over `x=caseVar0` and writes the
+  trigonometric quotients as tangent or cotangent. Their poles are the
+  same in all forms. For real nonzero `x`, the principal `log(−x²)` has
+  imaginary part `π`, so its reciprocal adds no exclusion beyond `x=0`.
+- In `radical-angle-rational`, put `A=x²−1`, `B=y²−1`, `D=A−B`, and
+  `R=√(−AB)`. Both source roots are exactly `R` (their radicands agree),
+  and the source requires `aDAB ≠ 0`. The source's second and third
+  terms combine by `sin²(z)+cos²(z)=1` to
+  `(xR²/a²)[−2x²/D³+(x²/A+1)/D²]`. Its fourth and sixth terms combine
+  to `(xR²/a²)[−2y²/D³−y²/(BD²)]`; the first and fifth together give
+  `(xR²/a²)[4y²/D³+1/D²]`. Their sum is
+  `(xR²/a²)(x²/A−y²/B)/D²=x/(a²D)`. The final pair contributes the
+  same amount using `R²=−AB`. Verin's guards retain `AB≠0`; the
+  reference results omit that restriction.
+
+### Normalize positive scales in principal square roots
+
+The exact rational residual checker now factors out positive rational
+content before assigning coordinates to principal square roots. For
+`c>0`, `√(c z)=√c·√z`, including on the complex cut: positive scaling
+preserves the principal argument. Coordinates of roots in nested
+radicands are normalized first. Only the value proof uses the new
+coordinates; the returned zero keeps the original inversion conditions.
+
+The rerun changed `c68b7dce` from 397 value leaves to one, a guarded zero.
+The zero identity was proved above. The new condition list retains
+`1+x²`, `1+x¹⁰`, and both sets of four quadratic denominators, along with
+the always-nonzero `√5±1`. The two spellings of each sign's quadratic
+have the same zeros by the positive-scaling calculation above. In fact,
+the product identity `P=(1+y)S₊S₋=1+y⁵`, with `y=x²`, shows that all the
+retained exclusions are exactly the roots of `1+x¹⁰`. The reference zero
+has no such exclusion. The measured value size ties both references; the
+outputs do not have the same domain. The independent audit found 12
+agreeing points and five jointly undefined points, with none unresolved.
+
+| Family | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify |
+|---|---:|---:|
+| All (183 distinct inputs) | 40 / 101 / 41 | 52 / 107 / 19 |
+| Rational | 26 / 26 / 5 | 27 / 26 / 1 |
+
+All 183 Verin calls completed. `c68b7dce` was the only changed answer;
+the other audits and the reference timings were reused. There were no
+wrong-value or domain-change witnesses in the panel. The previously
+reported piecewise construction defect is outside the panel. Excluding
+reference domain extensions, 18 rational answers remain larger than
+`Simplify`, with a total positive excess of 160 leaves. The largest
+same-domain gap remains the ordered integer-phase piecewise input
+`3e4f8c5f` (83 versus 22 leaves).
+
+The changed call took 164.900 ms, down from 2482.580 ms in the previous
+rerun, versus 83.000 ms for `Simplify` and 74.981 ms for `FullSimplify`.
+These are single-call measurements under different machine loads, not a
+new paired speed ranking.
+
+Some of the remaining leaf excess is representational. For example,
+`two-angle-cotangent-product` has the same two quotients and poles as
+Wolfram's `Cot[x] Cot[x+y]`, but uses ten more leaves: Verin's existing
+`cot` spelling constructs `cos(u)/sin(u)` and does not keep a cotangent
+node. This is still counted as larger. `1/tan(u)` is not an interchangeable
+shortening: it is undefined where `cos(u)=0` and `sin(u)≠0`, where the
+cotangent is zero. A compact reciprocal-function notation that round-trips
+through the existing names is a possible output improvement, not a reason
+to remove these gaps from the ranking.
+
+The closed comparison `b8234d17` (49 / 38 / 20 leaves for Verin,
+`Simplify`, and `FullSimplify`) also needs more than reciprocal notation.
+With `w = (1+i)/√2` and `z = πw`, the four algebraic divisors in the
+source, in order, are `4iw`, `−4w`, `4w`, and `4 conjugate(w)`. This
+follows from `w²=i` and `conjugate(w)=−iw`. Grouping the two angles gives
+`π/(2w) · (i/tan(z) + 1/tan(−iz))`. Since `tan(−iz)=−i tanh(z)` and
+`i/w=w`, this is `(z/2)(cot(z)+coth(z))`, the two reference forms.
+Both original angles are nonreal: neither their sines nor their cosines
+vanish. Thus the rotation and the reciprocal spellings preserve the
+domain of this closed value. In general, replacing an inverse tangent by
+cotangent still needs proof that its cosine is nonzero.
+
+### Exact checks for the five sampled value agreements
+
+The rerun records five sampled value agreements. The following checks
+establish equality for the saved values on their full source domains;
+they do not reclassify the original automated audit or change the size
+ranking.
+
+- `verin-haversine-double-angle`: the haversine is
+  `(1 − cos(θ))/2 = sin²(θ/2)` for all complex `θ`. Neither side has a
+  pole or a branch choice. Set `θ = 2x`.
+- `e0d09c3`: the [circular-harmonic proof](#third-rational-fix-shared-circular-harmonics)
+  gives both the value identity and the pole equivalence for the saved
+  quotient, including the requirement that the original phase be defined.
+- `8baa9dd6`: put `s = √17`, `r = √2`, `a = √(17−s)`,
+  `b = √(2(17+s))`, `k = √34−r`, and `c = √(34+6s+k·a−8b)`.
+  The source and the result both have numerator `(s−1+r(a+c))/16`
+  and denominator the principal square root of
+  `D = (17−s)/32 + b/16 − (k+c)a/64 − kc/128`.
+  In forming `b`, the two positive roots can be multiplied without a
+  branch change. The rational bounds `4 < s < 4.2`, `3.5 < a < 3.7`,
+  `6.4 < b < 6.6`, and `4.4 < k < 4.5` give `4.5 < c < 5` and
+  `D > 3/40`. Thus both closed quotients are defined and equal.
+- `92f3bcc4`: the result only groups summands with the same reciprocal
+  fourth power. Write `t` for either of the two sums in the exponent
+  denominators and `L = log(x)` for either of the two logarithms.
+  The exponents `−(t+L)²/t` and `−(t−L)²/t` differ by `−4L`, and
+  `exp(−4L) = x⁻⁴` wherever the original logarithm is defined. Each
+  pair cancels exactly there. The saved expression still requires both
+  `t` values to be nonzero and both logarithms and reciprocal powers
+  to be defined. An unconditional zero would lose those restrictions.
+- `08f01f2c`: put `t = x₁−x₂`, `h = x₀·√t`,
+  `E = exp(x₅t)`, and `L = log(x₃E/x₄)`, using the corpus's symbol
+  indices. With `A = exp(−(h/2+L/h)²/2)` and
+  `B = exp(−(h/2−L/h)²/2)`, the source is
+  `√2·(A − x₄ E⁻¹ B/x₃)/(2√π·h)`. The result brings the factor
+  `x₃` into the common denominator and uses the entire identity
+  `E⁻¹ B = exp(−x₅t−(h/2−L/h)²/2)`. Both keep the same principal
+  square root and logarithm; `t⁻¹ᐟ²` equals `1/√t` for `t ≠ 0`
+  using that same principal value. Both require `x₀`, `t`, `x₃`, and
+  `x₄` to be nonzero and the same logarithm to be defined. No
+  exponential becomes a divisor with a zero.
+
+### Recheck after preserving partial piecewise tests
+
+The 183-input rerun after the piecewise construction fix above returned
+identical Verin values and condition lists. One Verin call hit the
+five-second watchdog during the initial sweep; a separate capped retry
+completed in 0.064 ms with the same value and conditions as before.
+The reference results and earlier independent audits therefore still
+apply. The size counts are unchanged: 40 larger, 101 equal, and 41
+smaller against `Simplify`; 52 larger, 107 equal, and 19 smaller against
+`FullSimplify`. There were no wrong-value or domain-change witnesses in
+the scored panel. The remaining size ranking is unchanged, headed by the
+same-domain ordered phase example `3e4f8c5f`.
+
+The follow-up that keeps nested partitions with partial tests on their
+own branch also completed all 183 calls. Every result and condition list
+was identical to the previous run, so the same size counts and audit
+classifications apply. The nested-test regression checks both sides of
+selection at the pole: the outer otherwise value is `3`, and selecting
+the inner test remains undefined. This fix does not yet change direct
+Boolean substitution or shorten the ordered phase example.
+
+The subsequent ordered Boolean substitution fix completed all 183 Verin
+calls, with the same values and conditions as the previous run. The
+longest call was 176.597 ms under shared load; this is not a new comparative
+speed measurement. With frozen Mathematica results and audits, the size
+counts and largest same-domain gap remain unchanged. The fix addresses the
+off-panel witness above, where exact substitution had reached an inactive
+reciprocal.
+
+**Remaining leaf excess after ordered substitution.** The size columns
+count larger / same / smaller, including comparisons on the shared domain
+when the reference fills a hole. The excess columns sum the extra Verin
+leaves in larger comparisons without a witnessed domain difference. They
+exclude reference domain changes and do not subtract Verin's wins on other
+inputs. Families overlap and are ranked by excess against `Simplify`.
+
+| Family | Inputs | Size vs Simplify | Size vs FullSimplify | Excess vs Simplify | Excess vs FullSimplify |
+|---|---:|---:|---:|---:|---:|
+| Rational | 58 | 26 / 26 / 5 | 27 / 26 / 1 | 160 | 252 |
+| Assumptions | 32 | 15 / 13 / 4 | 17 / 14 / 1 | 138 | 148 |
+| Exponential and logarithmic | 45 | 16 / 23 / 6 | 19 / 23 / 1 | 109 | 132 |
+| Radical | 67 | 15 / 25 / 26 | 25 / 26 / 12 | 93 | 290 |
+| Complex | 26 | 3 / 13 / 10 | 7 / 18 / 1 | 75 | 154 |
+| Piecewise | 4 | 1 / 2 / 1 | 1 / 2 / 1 | 61 | 61 |
+| Trigonometric | 65 | 13 / 43 / 9 | 16 / 46 / 3 | 43 | 72 |
+| Hyperbolic | 11 | 2 / 6 / 3 | 4 / 6 / 1 | 7 | 23 |
+| Algebraic | 7 | 0 / 3 / 4 | 0 / 4 / 3 | 0 | 0 |
+
+The independent ordered-test re-audit completed for `piecewise-zip-ordered`,
+`piecewise-zip-under-product`, and `3e4f8c5f`. It again found that both
+Mathematica results fill the pole of `piecewise-zip-ordered`; it did not
+find a Verin domain change on any of the three inputs. The fresh re-audit
+of `absolute-by-cases` did not complete because the Wolfram kernel was
+suspended or timed out. The saved answers for that input have a direct
+exact check: all three select `x` for real `x ≥ 0` and `−x` for real
+`x < 0`, with neither branch introducing any restriction.
+
+The qualification follow-up (`d2201ab4`) also completed all 183 Verin
+calls under the five-second cap (longest: 639.901 ms under shared load).
+No value or condition list changed, so the existing value and domain
+audits, leaf counts, and family order still apply. The off-panel empty
+membership witness is covered by its exact solve regression. The
+in-panel `power-shift` still uses seven leaves against three for both
+references; extracting a bounded integral offset from a positive
+rational base is one remaining rational improvement.
 
 ## OpenSymbolicRules search moves
 

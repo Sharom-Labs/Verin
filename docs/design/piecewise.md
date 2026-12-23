@@ -41,11 +41,11 @@ Construction keeps values unique without changing meaning. Each step has a theor
 
 | Step | Theorem |
 |---|---|
-| A branch whose condition the facts prove false is dropped | `piecewiseDropFalse` |
-| A branch whose condition the facts prove true ends the value: it becomes the otherwise branch (a guarded condition's guards move to its value) | `piecewiseEndTrue`, `piecewiseEndGuardedTrue` |
+| A branch is dropped if its test is total and the facts prove it false | `piecewiseDropFalse` |
+| A test proved true becomes the otherwise branch when its evaluation is defined; any explicit guards move to the branch's value | `piecewiseEndTrue`, `piecewiseEndGuardedTrue` |
 | A branch repeating an earlier condition is dropped | `piecewiseDropRepeated` |
-| Adjacent branches with the same value merge: `(v, c₁), (v, c₂)` is `(v, c₁ ∨ c₂)` | `piecewiseMergeAdjacent` |
-| A branch whose value is a piecewise value is spliced in (`c ∧ dᵢ`), when that value is total (has an otherwise branch) and its conditions carry no guards, or when it is the otherwise branch | `piecewiseSpliceTotal`, `piecewiseSpliceLast` |
+| Adjacent branches with the same value and total tests merge: `(v, c₁), (v, c₂)` is `(v, c₁ ∨ c₂)` | `piecewiseMergeAdjacent` |
+| An inner piecewise value is spliced in as the otherwise branch, or when it has an otherwise branch and both the outer test and all inner tests are total | `piecewiseSpliceTotal`, `piecewiseSpliceLast` |
 | The first condition's guards float out (it is always asked) | `piecewiseFloatFirstGuard` |
 | Guards every branch value carries float out | `piecewiseFloatCommonGuard` |
 | A lone otherwise branch is its value | `piecewiseOtherwiseOnly` |
@@ -108,6 +108,14 @@ becomes false is never built (`Piecewise((1/x, x ≠ 0), otherwise=5)` at `x = 0
    undefined wherever its branch is chosen: the branch is removed and later conditions get
    `¬c`.
 4. The remaining branches are constructed again.
+
+A Boolean test short-circuits during substitution too. If substitution into
+an operand reaches a pole, only the paths that stopped earlier remain
+valid. For example, after substituting `y = 0` into a test
+`x > 0 ∧ 1/y > 0`, the test stays false at `x ≤ 0` and is undefined at
+`x > 0`. An explicit replacement for an entire test takes precedence over
+substituting into its operands; internal branch selectors are not input
+subexpressions and therefore cannot match an exact replacement.
 
 **Assumptions (2026-12-18):** `.assume` checks conditions in order, skips
 proved-false branches before rebuilding their values and stops at a proved-true

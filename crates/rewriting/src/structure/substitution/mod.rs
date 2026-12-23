@@ -129,8 +129,13 @@ impl Rebuild<'_, '_> {
                 function,
                 arguments,
             } if function == BuiltinFunction::Piecewise.id() => {
-                self.ctx
-                    .rebuild_piecewise(e, arguments, |item| self.run(item))?
+                self.ctx.rebuild_piecewise(e, arguments, |item, direct| {
+                    if direct {
+                        Ok(self.map.get(&item).copied())
+                    } else {
+                        self.run(item).map(Some)
+                    }
+                })?
             }
             NodeView::Call {
                 function,
