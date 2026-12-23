@@ -33,6 +33,7 @@ mod lambert;
 mod linear;
 mod magnitude;
 mod operation;
+mod piecewise;
 mod polynomial;
 mod products;
 mod radical;
