@@ -63,6 +63,29 @@ class FrontierAuditTests(unittest.TestCase):
         self.assertIn('| rational | 0.001 / value-equal | 2.000 / value-equal | 4500.000 / timeout | -1 / — |',
                       frontier.report([row]))
 
+    def test_family_priority_keeps_witnessed_domain_extensions_out_of_excess(self):
+        def row(id, family, deltas, verdict='value-equal', *, verin_verdict='value-equal'):
+            record = {'id': id, 'families': [family],
+                      'verin': {'audit': {'status': verin_verdict, 'size': 100}}}
+            for mode, delta in zip(frontier.MODES, deltas, strict=True):
+                record[mode] = {'audit': {'status': verdict, 'value_evidence': 'value-equal',
+                                          'size': 100 - delta}}
+            frontier.compare_sizes(record)
+            return record
+
+        result = frontier.report([
+            row('laurent', 'rational', (8, 11)),
+            row('quotient', 'rational', (-9, -2)),
+            row('periodic', 'trigonometric', (1, 2)),
+            row('removable-pole', 'trigonometric', (50, 51), 'extended-domain'),
+            row('unresolved', 'trigonometric', (75, 76), verin_verdict='unverified'),
+        ])
+        # The extensions stay in the size counts; neither those nor the
+        # unverified answer can jump ahead of a larger usable excess.
+        rational = '| rational | 2 | 1 / 0 / 1 | 1 / 0 / 1 | 8 | 11 |'
+        trig = '| trigonometric | 3 | 2 / 0 / 0 | 2 / 0 / 0 | 1 | 2 |'
+        self.assertLess(result.index(rational), result.index(trig))
+
     def test_interrupted_retry_does_not_erase_a_measured_timeout(self):
         fixture = dict(id='scalar', origin='stored-tests', source='test_simplify',
                        expression='x', domains={'x': 'Complexes'}, families=['rational'])

@@ -1069,6 +1069,25 @@ counts and largest same-domain gap remain unchanged. The fix addresses the
 off-panel witness above, where exact substitution had reached an inactive
 reciprocal.
 
+**Remaining leaf excess after ordered substitution.** The size columns
+count larger / same / smaller, including comparisons on the shared domain
+when the reference fills a hole. The excess columns sum the extra Verin
+leaves in larger comparisons without a witnessed domain difference. They
+exclude reference domain changes and do not subtract Verin's wins on other
+inputs. Families overlap and are ranked by excess against `Simplify`.
+
+| Family | Inputs | Size vs Simplify | Size vs FullSimplify | Excess vs Simplify | Excess vs FullSimplify |
+|---|---:|---:|---:|---:|---:|
+| Rational | 58 | 26 / 26 / 5 | 27 / 26 / 1 | 160 | 252 |
+| Assumptions | 32 | 15 / 13 / 4 | 17 / 14 / 1 | 138 | 148 |
+| Exponential and logarithmic | 45 | 16 / 23 / 6 | 19 / 23 / 1 | 109 | 132 |
+| Radical | 67 | 15 / 25 / 26 | 25 / 26 / 12 | 93 | 290 |
+| Complex | 26 | 3 / 13 / 10 | 7 / 18 / 1 | 75 | 154 |
+| Piecewise | 4 | 1 / 2 / 1 | 1 / 2 / 1 | 61 | 61 |
+| Trigonometric | 65 | 13 / 43 / 9 | 16 / 46 / 3 | 43 | 72 |
+| Hyperbolic | 11 | 2 / 6 / 3 | 4 / 6 / 1 | 7 | 23 |
+| Algebraic | 7 | 0 / 3 / 4 | 0 / 4 / 3 | 0 | 0 |
+
 The independent ordered-test re-audit completed for `piecewise-zip-ordered`,
 `piecewise-zip-under-product`, and `3e4f8c5f`. It again found that both
 Mathematica results fill the pole of `piecewise-zip-ordered`; it did not
