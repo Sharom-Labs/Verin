@@ -74,7 +74,15 @@ pub(super) fn sum(
             && let Some(answer) = wz::sum(ctx, body, a, b)?
         {
             if ctx.recording() {
-                let payload = vec![body, a, b, answer.other, wz::witness(ctx)?, answer.value];
+                let payload = vec![
+                    body,
+                    a,
+                    b,
+                    answer.other,
+                    super::int(ctx, answer.shift)?,
+                    wz::witness(ctx, answer.shift)?,
+                    answer.value,
+                ];
                 record(ctx, args, WZ, payload, answer.value)?;
             }
             return Ok(Some(answer.value));
@@ -139,14 +147,15 @@ pub fn replay(ctx: &Ctx<'_>, kind: &str, payload: &[Expr]) -> Result<bool, Error
             };
             Ok(ctx.lambda(1, answer.witness)? == *witness && answer.value == *result)
         }
-        (WZ, [body, a, b, other, witness, result]) => {
+        (WZ, [body, a, b, other, shift, witness, result]) => {
             let Some(answer) = wz::sum(ctx, *body, *a, *b)? else {
                 return Ok(false);
             };
             Ok(answer.other == *other
                 && answer.value == *result
-                && wz::witness(ctx)? == *witness
-                && wz::verify_identity(ctx)?)
+                && super::int(ctx, answer.shift)? == *shift
+                && wz::witness(ctx, answer.shift)? == *witness
+                && wz::verify_identity(ctx, answer.shift)?)
         }
         _ => Ok(false),
     }

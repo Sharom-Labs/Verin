@@ -77,7 +77,8 @@ eventually contracting factorial ratio. The existing recording mechanism
 stores the witness and permits exact replay without searching for it again.
 
 The first-order WZ convolution method recognizes the factorial form of
-`binomial(n,k) binomial(m,k)` over `0 .. n`, with `0 <= n <= m` integral.
+`binomial(n,k) binomial(m,k+t)` over `0 .. n`, with integer `n,t >= 0`
+and `n+t <= m`.
 The identity is proved with `n` and `m` independent before specializing, so
 it also gives the square sum. Its recorded certificate includes the rational
 multiplier of the normalized shifted summand; replay checks its cleared

@@ -161,6 +161,35 @@ fn input(ctx: &Ctx<'_>, args: &[Value]) -> Result<Input, Error> {
     })
 }
 
+/// Tie a recorded telescoping identity to the scoped sum that produced it.
+#[doc(hidden)]
+pub fn sum_certificate_matches(
+    ctx: &Ctx<'_>,
+    args: &[Value],
+    body: Expr,
+    lower: Expr,
+    upper: Expr,
+) -> Result<bool, Error> {
+    let Input {
+        source,
+        variables,
+        over,
+        domains,
+    } = input(ctx, args)?;
+    if variables.len() != 1 {
+        return Ok(false);
+    }
+    let domain = Domain::read(ctx, over, 1)?;
+    let bounds_match = match domain {
+        Domain::Range(a, b) => a == lower && b == upper,
+        Domain::Right(a) => a == lower && upper == ctx.construct_builtin(B::Infinity, &[])?,
+        _ => false,
+    };
+    Ok(bounds_match
+        && admissible(ctx, declared_domain(&domains), domain)?
+        && binder::abstract_body(ctx, source, &variables)? == body)
+}
+
 /// Result of recognizing a complete power-series term formula.
 #[doc(hidden)]
 pub enum SeriesTail {

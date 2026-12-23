@@ -297,20 +297,26 @@ def test_gosper_certifies_infinite_factorial_telescope():
     assert certificate.kind == "gosper_sum" and level == "verin_proved"
 
 
-def test_binomial_convolution_has_a_replayable_wz_certificate():
+@pytest.mark.parametrize(("shift", "extra"), [(0, 0), (2, 3)])
+def test_binomial_convolution_has_a_replayable_wz_certificate(shift, extra):
     from math import comb
 
     from verin import Naturals, settings
 
     n = Symbol("wz_top", domain=Naturals)
     k = Symbol("wz_k")
-    term = Expression.parse("(factorial(wz_n)/(factorial(wz_k)*factorial(wz_n-wz_k)))^2")
+    term = Expression.parse(
+        f"factorial(wz_n)*factorial(wz_n+{extra})/"
+        f"(factorial(wz_k)*factorial(wz_n-wz_k)*"
+        f"factorial(wz_k+{shift})*factorial(wz_n+{extra}-{shift}-wz_k))"
+    )
     term = term.substitute({Symbol("wz_n"): n})
     with settings(recording=True) as cfg:
         answer = term.sum(k, (0, n)).evaluate()
         certificate, level = cfg.recording.certify(answer)
     assert certificate.kind == "wz_sum" and level == "verin_proved"
-    assert answer.substitute({n: 7}).evaluate() == Integer(sum(comb(7, j)**2 for j in range(8)))
+    expected = sum(comb(7, j) * comb(7 + extra, j + shift) for j in range(8))
+    assert answer.substitute({n: 7}).evaluate() == Integer(expected)
 
 
 @pytest.mark.parametrize(("body", "lo", "value"), [
@@ -318,6 +324,7 @@ def test_binomial_convolution_has_a_replayable_wz_certificate():
     ("(1/3)^(2*power_k+1)/factorial(2*power_k+1)", 0, "sinh(1/3)"),
     ("(-1/3)^power_k/power_k", 1, "-log(4/3)"),
     ("(-1)^power_k/power_k", 1, "-log(2)"),
+    ("I^power_k/power_k", 1, "-log(1-I)"),
 ])
 def test_infinite_sum_inverts_complete_power_series(body, lo, value):
     from verin import infinity

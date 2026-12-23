@@ -42,7 +42,7 @@ impl Term {
             arguments: Vec::new(),
         };
         let run = ctx.run();
-        for &part in parts {
+        for part in parts {
             ctx.check()?;
             if let Some((argument, exponent)) = factorial_factor(ctx, part, factorial)? {
                 let Some((offset, slope)) = geometric::affine(ctx, argument, 0)? else {
