@@ -45,7 +45,7 @@ fn partial(
     modified: bool,
     run: &Run,
 ) -> Result<Complex, Error> {
-    let w = bits + 48;
+    let w = bits + 20;
     let a = add(nu, &real(1), w)?;
     if lower(&a.real)? <= Dyadic::ZERO {
         return Err(indeterminate());

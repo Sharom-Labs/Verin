@@ -287,7 +287,10 @@ fn integral_real_tail(
     }))
 }
 
-/// Only the positive real ray and fixed real orders are used here. The
+/// Only real rays and fixed real orders are used here. On the negative
+/// ray the Airy solutions are linear combinations of J at orders ±1/3
+/// with prefactors O(sqrt(|x|)); their positive arguments grow as
+/// |x|^(3/2), so both solutions decay as O(|x|^(-1/4)). The
 /// K tail and its Hankel rotation decay as exp(-x)/sqrt(x) and 1/sqrt(x)
 /// respectively; the spherical normalization adds another 1/sqrt(x).
 /// The Ai connection to K then decays as well. For I at fixed order,
@@ -323,14 +326,18 @@ fn bessel_airy_at_top(
         }
         _ => return Ok(None),
     };
-    if !super::outcome::is_real(ctx, x)?
-        || !matches!(soften(method.limit(x))?, Some(Outcome::PositiveInfinity))
-    {
+    if !super::outcome::is_real(ctx, x)? {
         return Ok(None);
     }
-    Ok(Some(if matches!(head, Named::BesselI | Named::AiryBi) {
-        Outcome::PositiveInfinity
-    } else {
-        Outcome::Value(ctx.integer(Integer::ZERO)?)
-    }))
+    let ray = soften(method.limit(x))?;
+    Ok(match ray {
+        Some(Outcome::PositiveInfinity) if matches!(head, Named::BesselI | Named::AiryBi) => {
+            Some(Outcome::PositiveInfinity)
+        }
+        Some(Outcome::PositiveInfinity) => Some(Outcome::Value(ctx.integer(Integer::ZERO)?)),
+        Some(Outcome::NegativeInfinity) if matches!(head, Named::AiryAi | Named::AiryBi) => {
+            Some(Outcome::Value(ctx.integer(Integer::ZERO)?))
+        }
+        _ => None,
+    })
 }

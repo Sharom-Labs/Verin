@@ -624,7 +624,9 @@ positive as a named Bessel value, subject to its principal domain.
 Their values and slopes at zero are $(3^{-2/3}/\Gamma(2/3),-3^{-1/3}/\Gamma(1/3))$
 and $(3^{-1/6}/\Gamma(2/3),3^{1/6}/\Gamma(1/3))$ respectively.
 There is no parameter pole. The two entire series from those initial
-values also give their derivatives term by term.
+values also give their derivatives term by term. At a regular nonzero
+center, the value and slope at the center seed the translated ODE
+recurrence for the Taylor coefficients.
 
 `hankel_first_kind` and `hankel_second_kind` are $J_\nu+iY_\nu$ and
 $J_\nu-iY_\nu$ with the same cut and origin exclusion as $Y_\nu$.
@@ -647,12 +649,15 @@ bound. For $I_\nu$ the power-series coefficients are eventually positive
 and a later positive power dominates any finite initial part. Along
 that ray $\operatorname{Ai}$ tends to zero by its $K_{1/3}$ connection,
 and $\operatorname{Bi}$ tends to $+\infty$ by its positive linear term
-and nonnegative higher terms. These are not direction-independent
-limits at complex infinity.
+and nonnegative higher terms. On the negative real ray both Airy solutions decay to zero:
+their Bessel connections are oscillatory with an envelope
+$O(|x|^{-1/4})$. These are not direction-independent limits at complex infinity.
 
 Certified evaluation starts with bounded power series and connection
 formulas whose denominators are certified nonzero, using integer-order
-formulas where they are supported. Airy uses bounded entire series;
+formulas where they are supported. Airy uses bounded entire series,
+a decaying K connection in a sector about the positive ray for Ai, and
+a bounded Hankel connection on the negative real ray for both functions.
 Hankel and spherical enclosures compose the cylindrical enclosures.
 For the first-kind $J$ and $I$, the order partial differentiates the
 principal first-kind series on the argument slit plane, where

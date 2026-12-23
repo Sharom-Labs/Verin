@@ -36,6 +36,8 @@ mod zeta_polylog;
 
 use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, Integer, NodeView, Value};
 
+pub(crate) use airy::slope as airy_slope;
+
 pub(crate) use definedness::Definedness;
 use dependence::Dependence;
 use named::NamedFunctions;
