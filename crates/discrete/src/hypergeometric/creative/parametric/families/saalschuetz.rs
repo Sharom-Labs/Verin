@@ -5,7 +5,7 @@ use verin_kernel::{Error, Expr, FactBits, FunctionId, StandardDomain};
 
 use crate::{div, int, neg, sub};
 
-use super::{Fold, Spec};
+use super::{Fold, Spec, same_product};
 
 pub(super) fn read(f: &Fold<'_, '_>) -> Result<Option<Spec>, Error> {
     let ctx = f.ctx;
@@ -56,7 +56,8 @@ fn candidate(
         ctx.multiply(f.binomial(f.n, f.k)?, gamma_product(&[ak, bk, hnk, c])?)?,
         gamma_product(&[a, b, hn, ck])?,
     )?;
-    if term != f.body {
+    let variables = vec![f.n, f.k, a, b, h];
+    if !same_product(ctx, &variables, term, f.body)? {
         return Ok(None);
     }
     let one = int(ctx, 1)?;
@@ -75,7 +76,7 @@ fn candidate(
         gamma_product(&[ah, bh, cn, hn])?,
     )?;
     Ok(Some(Spec {
-        variables: vec![f.n, f.k, a, b, h],
+        variables,
         u: ctx.multiply(n1k, hn)?,
         v: ctx.multiply(n1, hnk)?,
         a: ctx.multiply(ctx.multiply(n1k, ak)?, bk)?,

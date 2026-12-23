@@ -2,11 +2,11 @@
 //! evaluated across negative factorials. Accept an explicit zero extension,
 //! or retain the exact domain n <= r <= m of the unguarded quotient on 0..n.
 
-use verin_kernel::{BuiltinFunction as B, Error, Expr, Truth};
+use verin_kernel::{BuiltinFunction as B, Error, Expr, NodeView, Truth};
 
 use crate::{int, neg, sub, truth};
 
-use super::{Fold, Spec, natural};
+use super::{Fold, Spec, natural, same_product};
 
 pub(super) fn read(f: &Fold<'_, '_>) -> Result<Option<Spec>, Error> {
     let parameters = f.symbols()?;
@@ -30,14 +30,26 @@ fn candidate(f: &Fold<'_, '_>, m: Expr, r: Expr) -> Result<Option<Spec>, Error> 
     let le = |a, b| ctx.construct_builtin(B::LessOrEqual, &[a, b]);
     let rk = sub(ctx, r, f.k)?;
     let term = ctx.multiply(f.binomial(f.n, f.k)?, f.binomial(m, rk)?)?;
-    let explicit = if term == f.body {
-        false
-    } else {
+    let variables = vec![f.n, f.k, m, r];
+    let explicit = if let NodeView::Call {
+        function,
+        arguments: [branch, test, fallback, end],
+    } = ctx.view(f.body)?
+        && function == B::Piecewise.id()
+    {
         let within = ctx.construct_builtin(B::And, &[le(zero, rk)?, le(rk, m)?])?;
-        if f.body != ctx.construct_builtin(B::Piecewise, &[term, within, zero, yes])? {
+        if *test != within
+            || *fallback != zero
+            || *end != yes
+            || !same_product(ctx, &variables, term, *branch)?
+        {
             return Ok(None);
         }
         true
+    } else if same_product(ctx, &variables, term, f.body)? {
+        false
+    } else {
+        return Ok(None);
     };
     let total = ctx.add(f.n, m)?;
     let total1 = ctx.add(total, one)?;
@@ -63,7 +75,7 @@ fn candidate(f: &Fold<'_, '_>, m: Expr, r: Expr) -> Result<Option<Spec>, Error> 
     let u = sub(ctx, n1, f.k)?;
     let mrk = sub(ctx, m, rk)?;
     Ok(Some(Spec {
-        variables: vec![f.n, f.k, m, r],
+        variables,
         u,
         v: n1,
         a: ctx.multiply(u, rk)?,
