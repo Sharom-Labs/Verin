@@ -33,6 +33,13 @@ orders and the optional result cache. Changing working precision or rounding
 does not discard this exact spectrum: eigenspaces, eigen decompositions, and
 Jordan decompositions can still reuse the observed factors and embeddings.
 
+Triangular symbolic matrices and symbolic 2×2 matrices also share an
+exact root list with `eigenvectors()` and the eigen and Jordan decompositions.
+For example, a symbolic upper entry of a triangular matrix does not change
+its eigenvalues. If an ordering or filter depends on parameters and cannot be
+proved, observing the ordered sequence raises rather than choosing a branch.
+Without a filter, the length of the sequence does not depend on ordering.
+
 `A.eigenvectors()` gives one `Eigenspace` per distinct eigenvalue. It states
 both the root's `algebraic_multiplicity` and the `dimension` of its null space.
 The basis vectors are exact column matrices. `A.is_diagonalizable()` reports

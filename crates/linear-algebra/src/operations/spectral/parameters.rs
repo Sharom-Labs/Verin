@@ -83,6 +83,15 @@ pub(super) fn diagonalizable(ctx: &Ctx<'_>, a: &Dense) -> Result<Truth, Error> {
 }
 
 pub(super) fn roots(ctx: &Ctx<'_>, dense: &Dense) -> Result<Vec<Expr>, Error> {
+    for &entry in &dense.entries {
+        ctx.check()?;
+        if !ctx.facts(entry)?.is_finite_scalar() {
+            return Err(Error::new(
+                ErrorKind::PrecisionNotReached,
+                "the matrix entries must be finite scalars to compute an exact spectrum",
+            ));
+        }
+    }
     let n = dense.rows;
     let mut upper = true;
     let mut lower = true;
@@ -183,7 +192,10 @@ fn matrices_at(
 pub(crate) fn cases(ctx: &Ctx<'_>, args: &[Value], take: usize) -> Result<Expr, Error> {
     let (matrix, guards) = source(ctx, "eigenvectors", args)?;
     let dense = read_dense(ctx, "eigenvectors", matrix)?;
-    let roots = roots(ctx, &dense)?;
+    let roots = match super::remembered_symbolic_roots(ctx, matrix)? {
+        Some(roots) => roots,
+        None => roots(ctx, &dense)?,
+    };
     let mut out = Vec::new();
     let mut pending = vec![(
         0,

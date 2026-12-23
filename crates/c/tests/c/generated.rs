@@ -848,6 +848,37 @@ fn the_c_spectrum_preserves_repeated_eigenvalues_and_detects_defectiveness() {
 }
 
 #[test]
+fn eigenvalue_prefix_preserves_multiplicity_for_a_symbolic_triangular_matrix() {
+    let session = Session::new();
+    let matrix = session.parse("matrix((3,x,0),(0,2,x),(0,0,2))");
+    let mut sequence = 0;
+    let mut prefix = std::ptr::null_mut();
+    // SAFETY: output slots and handles are valid for this live context.
+    unsafe {
+        assert_eq!(
+            verin_eigenvalues(session.ctx, matrix, std::ptr::null(), &mut sequence),
+            OK
+        );
+        assert_eq!(
+            verin_sequence_prefix(session.ctx, sequence, 5, std::ptr::null(), &mut prefix),
+            OK,
+            "{}",
+            session.message()
+        );
+        assert_eq!(verin_value_list_length(prefix), 3);
+        for (index, expected) in [2, 2, 3].into_iter().enumerate() {
+            let mut value = 0;
+            assert_eq!(
+                verin_value_expression(verin_value_list_item(prefix, index), &mut value),
+                OK
+            );
+            assert_eq!(value, session.integer(expected));
+        }
+        verin_value_free(prefix);
+    }
+}
+
+#[test]
 fn left_polar_uses_the_gram_matrix_on_the_row_side() {
     let session = Session::new();
     let matrix = session.parse("matrix((0,2,0),(3,0,0))");

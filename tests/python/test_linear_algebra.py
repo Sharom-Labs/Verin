@@ -582,6 +582,34 @@ def test_diagonalization_and_jordan_for_exact_rational_matrices():
     assert p.rank() == Integer(2)
 
 
+def test_symbolic_eigenvalues_keep_order_and_algebraic_multiplicity():
+    from verin import Reals
+
+    x = Symbol("real_spectral_parameter", domain=Reals)
+    a = Matrix([[x + 1, 0, 0], [0, x, 0], [0, 0, x]])
+    levels = a.eigenvalues(ordered="descending", over=Reals)
+    assert len(levels) == 3
+    assert levels[:] == [x + 1, x, x]
+    assert levels.minimum() == x
+    assert levels.maximum() == x + 1
+    spaces = a.eigenvectors().when(x.equal_to(2))[:]
+    counts = {
+        space.eigenvalue.substitute({x: 2}): space.algebraic_multiplicity.substitute({x: 2})
+        for space in spaces
+    }
+    assert counts == {Integer(2): Integer(2), Integer(3): Integer(1)}
+
+
+def test_symbolic_eigenvalue_order_declines_if_parameters_can_reverse_it():
+    from verin import PrecisionNotReached, Reals
+
+    x = Symbol("spectral_order_parameter", domain=Reals)
+    levels = Matrix([[x, 0], [0, 0]]).eigenvalues()
+    assert len(levels) == 2
+    with pytest.raises(PrecisionNotReached, match="order"):
+        levels[0]
+
+
 def test_spectral_orders_do_not_guess_for_nonreal_eigenvalues():
     from verin import ComplexInterval, I, Integer, Interval, NotDiagonalizableError, Reals
 
