@@ -68,6 +68,34 @@ fn cosine_of_a_general_value_has_two_families() {
 }
 
 #[test]
+fn reciprocal_trigonometric_kernels_keep_their_poles_excluded() {
+    use verin_api::RewritingOperations;
+
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        for (equation, equivalent) in [
+            ("sec(x) = -4", "cos(x) = -1/4"),
+            ("csc(x) = 1/2", "sin(x) = 2"),
+            ("(cos(x)^2-cos(x))/cos(x)^2 = 0", "cos(x) = 1"),
+        ] {
+            let answer = solve_with(ctx, equation, "x", "auto")?;
+            assert!(
+                ctx.is_complete(answer, Default::default())?,
+                "{equation}: {}",
+                cases_text(ctx, answer)
+            );
+            let expectation = solve_with(ctx, equivalent, "x", "auto")?;
+            assert_eq!(
+                cases_text(ctx, answer),
+                cases_text(ctx, expectation),
+                "{equation}"
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn lambert_w_has_two_real_branches_between_its_minimum_and_zero() {
     with_ctx(|ctx| {
         declare(ctx, &[("x", "Reals")]);
