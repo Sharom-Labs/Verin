@@ -2,7 +2,7 @@
 //! inferred by extrapolating a finite list of coefficients.
 
 use verin_kernel::{
-    BuiltinFunction as B, Ctx, Error, Expr, Integer, NodeView, Rational, SymbolOptions,
+    BuiltinFunction as B, Ctx, Error, Expr, Integer, NodeView, Rational, SymbolOptions, Truth,
 };
 
 use verin_discrete::SeriesTail;
@@ -220,14 +220,6 @@ impl Maclaurin {
     }
 }
 
-fn boolean(ctx: &Ctx<'_>, e: Expr) -> Result<Option<bool>, Error> {
-    Ok(match ctx.view(e)? {
-        NodeView::Call { function, .. } if function == B::True.id() => Some(true),
-        NodeView::Call { function, .. } if function == B::False.id() => Some(false),
-        _ => None,
-    })
-}
-
 /// Invert the complete term formulas, never compare a sampled prefix.
 /// The cheap structural screen avoids asking the expander about a generic
 /// unevaluated right-infinite sum.
@@ -333,28 +325,37 @@ pub(crate) fn sum_power_series(
                     let norm = ctx.construct_builtin(B::Magnitude, &[z])?;
                     let inside = ctx.construct_builtin(B::LessOrEqual, &[norm, one])?;
                     let not_one = ctx.construct_builtin(B::NotEqual, &[z, one])?;
-                    if boolean(ctx, not_one)? == Some(false) {
+                    let decide = |c| verin_rewriting::decide_condition(ctx, c);
+                    let mut distinct = decide(not_one)?;
+                    if distinct == Truth::False {
                         return ctx
                             .construct_builtin(B::Infinity, &[])
                             .map(|v| Some(SeriesTail::Value(v)));
                     }
-                    if boolean(ctx, inside)? == Some(false) {
-                        if boolean(ctx, ctx.construct_builtin(B::Less, &[one, z])?)? == Some(true) {
+                    let convergence = decide(inside)?;
+                    if convergence == Truth::False {
+                        if decide(ctx.construct_builtin(B::Less, &[one, z])?)? == Truth::True {
                             return ctx
                                 .construct_builtin(B::Infinity, &[])
                                 .map(|v| Some(SeriesTail::Value(v)));
                         }
-                        if boolean(ctx, ctx.construct_builtin(B::Less, &[z, int(-1)?])?)?
-                            == Some(true)
-                        {
+                        if decide(ctx.construct_builtin(B::Less, &[z, int(-1)?])?)? == Truth::True {
                             return Ok(Some(SeriesTail::RealOscillation));
                         }
                         return Ok(None);
                     }
-                    for guard in [inside, not_one] {
-                        if boolean(ctx, guard)? != Some(true) {
-                            guards.push(guard);
-                        }
+                    if distinct != Truth::True {
+                        // The nonzero magnitude can certify a complex
+                        // difference even if its real sign is unknown.
+                        let difference = ctx.add(one, ctx.multiply(int(-1)?, z)?)?;
+                        let magnitude = ctx.construct_builtin(B::Magnitude, &[difference])?;
+                        distinct = decide(ctx.construct_builtin(B::Less, &[int(0)?, magnitude])?)?;
+                    }
+                    if convergence != Truth::True {
+                        guards.push(inside);
+                    }
+                    if distinct != Truth::True {
+                        guards.push(not_one);
                     }
                 }
                 let Some(mut value) = kind.value(ctx, z)? else {
