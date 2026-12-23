@@ -624,6 +624,12 @@ impl Solver<'_, '_> {
         }
         if let ([form], [unknown]) = (forms, unknowns)
             && self.allows(Method::Inverse)
+            && let Some(cases) = crate::exponential::solve(self, *form, *unknown)?
+        {
+            return Ok(cases);
+        }
+        if let ([form], [unknown]) = (forms, unknowns)
+            && self.allows(Method::Inverse)
             && let Some(cases) = crate::lambert::solve(self, *form, *unknown)?
         {
             return Ok(cases);

@@ -99,7 +99,7 @@ fn certificate_binds_result(
     }
     if matches!(
         (operation, kind.name.as_str()),
-        ("sum", "gosper_sum" | "wz_sum")
+        ("sum", "gosper_sum" | "wz_sum" | "creative_telescoping")
     ) {
         let &[body, lower, upper, .., result] = arguments else {
             return Ok(false);

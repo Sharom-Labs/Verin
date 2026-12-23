@@ -24,6 +24,7 @@ mod diophantine;
 mod domain;
 mod elimination;
 mod equations;
+mod exponential;
 mod function;
 mod groebner;
 mod inequalities;
