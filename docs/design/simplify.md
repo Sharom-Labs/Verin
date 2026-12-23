@@ -1263,6 +1263,51 @@ inputs (longest 157.283 ms). The ranking and audits are unchanged.
 The final pole-order screen at `4584b4db` also returned identical values and
 conditions on all 183 inputs (longest 142.691416 ms).
 
+### Reciprocal waves on a shared phase
+
+Two reciprocal tangents with exactly rotated coefficients and phases
+can share one phase. The Euler checker reads bounded Gaussian
+coefficients separately from the common composite phase. It compares
+the original function poles as well as the reciprocal poles, so a
+rewrite to `1/tanh(u)` cannot silently turn into the continuation
+`coth(u)` at a zero of `cosh(u)`.
+
+The changed closed quotient `b8234d17` fell from 49 to 38 leaves, tying
+`Simplify`; `FullSimplify` remains smaller at 20. For the exact value,
+write `z=(1+i)/√2`, `w=(1−i)/√2`, and `u=πz`. The four original cubic
+denominators reduce to `−4w, −4z, 4z, 4w`. Collecting equal phases gives
+`(π/2)(z/tan(u)+w/tan(πw))`. Since `w=−iz` and `tan(−iu)=−i tanh(u)`,
+this equals `(πz/2)(1/tan(u)+1/tanh(u))`. Both parts of `u` are
+nonzero, so neither sine nor cosine nor their hyperbolic counterparts
+vanishes there. The independent audit also found exact value equality
+and no pole discrepancy at this closed input.
+
+No Verin wrong-value or domain-change witnesses appeared at `3d3206dd`.
+This was the only changed answer in the 183-input rerun. The initial
+`cosh` addition call hit the five-second wall cap; a retry on the same
+binary, with the same cap, completed in 0.248 ms and reproduced its
+previous value and conditions. The longest completed call was 213.628 ms.
+The changed quotient took 5.416 ms against the saved 294.570 and
+980.191 ms; these shared-load measurements are not a paired speed run.
+
+| Family | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify | Excess vs Simplify | Excess vs FullSimplify |
+|---|---:|---:|---:|---:|
+| All (183 distinct inputs) | 37 / 104 / 41 | 51 / 108 / 19 | 109 | 326 |
+| Rational | 23 / 29 / 5 | 26 / 27 / 1 | 56 | 148 |
+| Exponential and logarithmic | 16 / 23 / 6 | 19 / 23 / 1 | 53 | 76 |
+| Assumptions | 14 / 14 / 4 | 17 / 14 / 1 | 49 | 59 |
+| Radical | 13 / 27 / 26 | 25 / 26 / 12 | 49 | 246 |
+| Trigonometric | 12 / 44 / 9 | 16 / 46 / 3 | 32 | 61 |
+| Complex | 2 / 14 / 10 | 7 / 18 / 1 | 8 | 87 |
+| Hyperbolic | 2 / 6 / 3 | 4 / 6 / 1 | 7 | 23 |
+| Piecewise | 1 / 2 / 1 | 1 / 2 / 1 | 5 | 5 |
+| Algebraic | 0 / 3 / 4 | 0 / 4 / 3 | 0 | 0 |
+
+Excess excludes witnessed reference domain extensions. Rational remains
+the leading group against `Simplify`, followed by exponential and
+logarithmic. The largest individual same-domain gap is `0ee7280d`,
+where collecting repeated positive-base powers leaves 51 vs 40 leaves.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
