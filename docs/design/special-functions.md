@@ -226,7 +226,8 @@ integer shapes in the local chart, the upper partial instead matches
 Laurent coefficients of the complete gamma and the lower series. The
 residues cancel before evaluation; the coefficient of degree one is
 finite, including the contribution from the square of the principal
-logarithm. Boxes not certified to be at the removable shape need not
+logarithm. The convergent local chart accepts an argument norm bound of
+32, with extra working precision to handle cancellation. Boxes not certified to be at the removable shape need not
 be enclosed by this route. The integer-shape removal of the argument
 cut does not extend to a shape neighborhood.
 
