@@ -12,6 +12,15 @@ pub(super) fn normalize(
     input: Expr,
     division: bool,
 ) -> Result<Option<Rewrite>, Error> {
+    normalize_in(tools, input, division, None)
+}
+
+fn normalize_in(
+    tools: &mut Tools<'_, '_>,
+    input: Expr,
+    division: bool,
+    phase: Option<Expr>,
+) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
     let mut waves = Vec::new();
     let mut left = 512;
@@ -20,13 +29,13 @@ pub(super) fn normalize(
         // rewrite a separate trigonometric summand duplicates local work.
         let mut coupled = false;
         for &term in terms {
-            if scan(ctx, term, false, &mut waves, &mut left)? && division && !coupled {
+            if scan(ctx, term, false, phase, &mut waves, &mut left)? && division && !coupled {
                 coupled = super::divides(ctx, term, &mut 0)?;
             }
         }
         coupled
     } else {
-        scan(ctx, input, false, &mut waves, &mut left)? && division
+        scan(ctx, input, false, phase, &mut waves, &mut left)? && division
     };
     let tangent = waves.iter().any(|&(_, bits)| bits & TANGENT != 0);
     if !tangent && !coupled {
@@ -34,10 +43,10 @@ pub(super) fn normalize(
     }
     let mut angles = Vec::new();
     for (angle, bits) in waves {
-        let square_pair = SINE | COSINE | REPEATED;
-        if (bits & square_pair == square_pair || bits & TANGENT != 0)
-            && ctx.facts(angle)?.is_finite_scalar()
-        {
+        // For an exposed harmonic, forming the common denominator can
+        // itself introduce even powers (e.g. two reciprocal ratios).
+        let pair = SINE | COSINE | if phase == Some(angle) { 0 } else { REPEATED };
+        if (bits & pair == pair || bits & TANGENT != 0) && ctx.facts(angle)?.is_finite_scalar() {
             angles.push(angle);
             if angles.len() == 3 {
                 break;
@@ -181,6 +190,7 @@ fn scan(
     ctx: &Ctx<'_>,
     e: Expr,
     repeated: bool,
+    phase: Option<Expr>,
     waves: &mut Vec<(Expr, u8)>,
     left: &mut usize,
 ) -> Result<bool, Error> {
@@ -198,7 +208,7 @@ fn scan(
     };
     if let [arg] = arguments
         && ([B::Sin, B::Cos, B::Tan].iter().any(|b| function == b.id()))
-        && matches!(ctx.view(*arg)?, NodeView::Symbol(_))
+        && (phase == Some(*arg) || matches!(ctx.view(*arg)?, NodeView::Symbol(_)))
     {
         let bit = if function == B::Sin.id() {
             SINE
@@ -221,6 +231,7 @@ fn scan(
             ctx,
             arguments[0],
             repeated || small_integer(ctx, arguments[1])?.is_some_and(|n| n.unsigned_abs() >= 2),
+            phase,
             waves,
             left,
         );
@@ -228,7 +239,7 @@ fn scan(
     let mut found = false;
     if function == B::Add.id() || function == B::Multiply.id() {
         for &child in arguments {
-            found |= scan(ctx, child, repeated, waves, left)?;
+            found |= scan(ctx, child, repeated, phase, waves, left)?;
         }
     }
     Ok(found)
@@ -336,4 +347,147 @@ fn substitute(
     };
     memo.insert(e, out);
     Ok(out)
+}
+
+/// Use a single circular coordinate for phases already coupled by a
+/// doubled sine in the input. Euler verifies the final value
+/// and domain, including a partial phase shared by both sides.
+pub(super) fn harmonics(tools: &mut Tools<'_, '_>, input: Expr) -> Result<Option<Rewrite>, Error> {
+    let ctx = tools.ctx;
+    let mut waves = Vec::new();
+    if !harmonic_phases(ctx, input, &mut waves, &mut 256)? || waves.len() < 2 {
+        return Ok(None);
+    }
+    let two = integer(ctx, 2)?;
+    for &u in &waves {
+        let double = ctx.multiply(two, u)?;
+        if double == u || !waves.contains(&double) || !ctx.facts(u)?.is_finite_scalar() {
+            continue;
+        }
+        let sine = ctx.construct_builtin(B::Sin, &[u])?;
+        let cosine = ctx.construct_builtin(B::Cos, &[u])?;
+        let sin_double = ctx.construct_builtin(B::Sin, &[double])?;
+        let mut replacements = IdMap::default();
+        replacements.insert(sin_double, product(ctx, &[two, sine, cosine])?);
+        let prepared = substitute(ctx, input, &replacements, false, &mut IdMap::default())?;
+        if prepared == input || expansion_bound(ctx, prepared, &mut 512)? > 512 {
+            continue;
+        }
+        // Revealing the harmonic can cause construction to lift a pole
+        // into a guard. Normalize the arithmetic value, keeping those guards
+        // for the second proposal if the original poles are not implicit.
+        let (prepared, mut guards) = match ctx.view(prepared)? {
+            NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
+            _ => (prepared, Vec::new()),
+        };
+        let candidate = match normalize_in(tools, prepared, true, Some(u))? {
+            Some(rewrite) => rewrite.output,
+            None => operation(tools, "cancel", prepared)?,
+        };
+        let value = match ctx.view(candidate)? {
+            NodeView::Guarded { value, conditions } => {
+                guards.extend_from_slice(conditions);
+                value
+            }
+            _ => candidate,
+        };
+        let compact = compress_reciprocal_wave_pair(ctx, value, sine, cosine, sin_double)?;
+        let input_size = tools.size(input)?;
+        if tools.size(compact)? >= input_size {
+            continue;
+        }
+        if verin_checking::checkers::exact_wave_identity(ctx, input, compact)? {
+            return Ok(Some(Rewrite::new(compact, &[])));
+        }
+        let guarded = ctx.guarded(compact, &guards)?;
+        if guarded != compact
+            && tools.size(guarded)? < input_size
+            && verin_checking::checkers::exact_wave_identity(ctx, input, guarded)?
+        {
+            return Ok(Some(Rewrite::new(guarded, &[])));
+        }
+    }
+    Ok(None)
+}
+
+fn harmonic_phases(
+    ctx: &Ctx<'_>,
+    input: Expr,
+    phases: &mut Vec<Expr>,
+    remaining: &mut usize,
+) -> Result<bool, Error> {
+    let Some(left) = remaining.checked_sub(1) else {
+        return Ok(false);
+    };
+    *remaining = left;
+    super::super::checkpoint(ctx, left)?;
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(input)?
+    else {
+        return Ok(true);
+    };
+    if let [angle] = arguments
+        && (function == B::Sin.id() || function == B::Cos.id())
+    {
+        if !phases.contains(angle) {
+            phases.push(*angle);
+        }
+        return Ok(phases.len() <= 6);
+    }
+    if function == B::Add.id() || function == B::Multiply.id() {
+        for &part in arguments {
+            if !harmonic_phases(ctx, part, phases, remaining)? {
+                return Ok(false);
+            }
+        }
+    } else if function == B::Power.id()
+        && let [base, power] = arguments
+        && small_integer(ctx, *power)?.is_some_and(|n| n.unsigned_abs() <= 16)
+    {
+        return harmonic_phases(ctx, *base, phases, remaining);
+    }
+    Ok(true)
+}
+
+/// The pole set of sin(2u) is exactly the union of the pole sets of the
+/// reciprocals of sin(u) and cos(u), with the same strict phase evaluation.
+fn compress_reciprocal_wave_pair(
+    ctx: &Ctx<'_>,
+    value: Expr,
+    sine: Expr,
+    cosine: Expr,
+    double: Expr,
+) -> Result<Expr, Error> {
+    let mut factors = factors(ctx, value)?;
+    let (mut sin, mut cos) = (None, None);
+    for (i, &term) in factors.iter().enumerate() {
+        let (base, power) = power_parts(ctx, term)?;
+        if (base == sine || base == cosine)
+            && let Some(power) = power
+            && let Some(n) = small_integer(ctx, power)?
+            && (-32..0).contains(&n)
+        {
+            if base == sine {
+                sin = Some((i, n));
+            } else {
+                cos = Some((i, n));
+            }
+        }
+    }
+    let (Some((i, a)), Some((j, b))) = (sin, cos) else {
+        return Ok(value);
+    };
+    let n = a.max(b);
+    for (index, base, excess) in [(i, sine, a - n), (j, cosine, b - n)] {
+        factors[index] = if excess == 0 {
+            integer(ctx, 1)?
+        } else {
+            ctx.power(base, integer(ctx, excess)?)?
+        };
+    }
+    factors.push(ctx.power(double, integer(ctx, n)?)?);
+    factors.push(ctx.power(integer(ctx, 2)?, integer(ctx, -n)?)?);
+    product(ctx, &factors)
 }

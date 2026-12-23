@@ -166,8 +166,13 @@ fn circular(
         return Ok(None);
     }
     let result = (|| {
-        if division && let Some(rewrite) = angle_quotient::recover(tools, node)? {
-            return Ok(Some(rewrite));
+        if division {
+            if let Some(rewrite) = angle_quotient::recover(tools, node)? {
+                return Ok(Some(rewrite));
+            }
+            if let Some(rewrite) = trig_quotient::harmonics(tools, node)? {
+                return Ok(Some(rewrite));
+            }
         }
         trig_quotient::normalize(tools, node, division)
     })();

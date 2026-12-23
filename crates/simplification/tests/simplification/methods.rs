@@ -1270,3 +1270,32 @@ fn captured_radical_and_cosine_square_has_a_positive_root() {
         Ok(())
     });
 }
+
+#[test]
+fn harmonic_rational_arithmetic_keeps_both_harmonic_and_phase_poles() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes")]);
+        let input = parse(ctx, "sin(2/x)/sin(1/x)^2 + 4*sin(1/x)^2/sin(2/x)");
+        let output = ctx.simplify(
+            input,
+            SimplifyOptions {
+                checked: true,
+                ..Default::default()
+            },
+        )?;
+        let x = parse(ctx, "x");
+        assert!(
+            verin_simplification::size(ctx, output)? < verin_simplification::size(ctx, input)?,
+            "{}",
+            text(ctx, output)
+        );
+        let at = |v| ctx.substitute_exact(output, &[(x, parse(ctx, v))], Default::default());
+        assert_eq!(at("4/pi")?, parse(ctx, "4"));
+        for pole in ["0", "2/pi"] {
+            assert!(
+                matches!(at(pole), Err(error) if matches!(error.kind, verin::ErrorKind::Undefined { .. }))
+            );
+        }
+        Ok(())
+    });
+}
