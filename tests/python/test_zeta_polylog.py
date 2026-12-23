@@ -2,7 +2,7 @@
 
 import pytest
 
-from verin import I, PrecisionNotReached, Symbol, Undefined, exact, special
+from verin import I, PrecisionNotReached, Rational, Symbol, Undefined, exact, special
 
 
 def test_zeta_default_is_the_riemann_value():
@@ -328,3 +328,34 @@ def test_hurwitz_nonpositive_integer_orders_produce_exact_values():
 def test_hurwitz_negative_order_does_not_remove_the_shift_domain():
     with pytest.raises(PrecisionNotReached):
         special.zeta_function(-1, a=-1).numeric(bits=12)
+
+
+@pytest.mark.parametrize("offset,reference", [
+    (Rational(-1, 2), "1.77245385090551602729816748334114518279754945612238712821380779"),
+    (Rational(1, 2), "-3.54490770181103205459633496668229036559509891224477425642761558"),
+])
+def test_polylog_retains_fractional_coefficients_at_one(offset, reference):
+    t = Symbol("polylogarithm_fractional_endpoint")
+    result = special.polylog(1 - t, order=1 + offset).series_expansion(t, up_to=1, side="right")
+    coefficient = result.coefficient_of(power=t**offset)
+    assert exact(reference).element_of(coefficient.numeric(bits=18).enclosure).always()
+
+
+def test_dilogarithm_jet_at_nonzero_interior_center():
+    from verin import log
+
+    t = Symbol("dilogarithm_displaced_argument")
+    f = special.polylog(Rational(1, 2) + t, order=2)
+    result = f.series_expansion(t, up_to=2)
+    # F′(z) = −log(1−z)/z; F″(1/2)/2 = 2−2log(2).
+    second = result.coefficient_of(power=t**2)
+    residual = second + 2*log(2) - 1
+    assert exact("1").element_of(residual.numeric(bits=13).enclosure).always()
+
+
+def test_positive_order_polylog_diverges_on_the_negative_real_tail():
+    from verin import Reals, infinity
+
+    t = Symbol("polylogarithm_negative_tail", domain=Reals)
+    f = special.polylog(-t**2, order=Rational(1, 2))
+    assert f.limit(t, to=infinity) == -infinity

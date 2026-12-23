@@ -440,6 +440,16 @@ At $z=1$ the convergent endpoint equals $\zeta(s)$ for $\Re s>1$;
 this extension does not certify a derivative on the cut. For fixed order,
 its derivative in `z` is $\operatorname{Li}_{s-1}(z)/z$, with the removable
 value one at zero. The fixed-order rule never drops a varying order.
+For fixed rational order, the identity $\operatorname{Li}_s(z)=z\Phi(z,s,1)$
+shares the Lerch Taylor jet at nonzero rational centers inside the disk.
+It also gives a left-hand germ at one from the Lerch Mellin expansion,
+including fractional powers for nonintegral order. This does not make
+both lateral values on the cut equal.
+At fixed positive real order $s$, $\operatorname{Li}_s(-r)$ tends to
+$-\infty$ as $r$ tends to positive infinity. In the Mellin integral
+for its negative, the factor $r/(e^t+r)$ is at least $1/2$ on
+$0\le t\le\log r$, giving the lower bound
+$(\log r)^s/(2\Gamma(s+1))$.
 
 Hurwitz evaluation uses a finite sum followed by an Euler–Maclaurin
 correction with a periodic Bernoulli remainder bound, uniform on a
