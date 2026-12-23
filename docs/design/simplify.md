@@ -1214,6 +1214,55 @@ The rerun on merged main `d4db6661` returned identical values and conditions
 on all 183 inputs (longest 655.917708 ms); all audits and the ranking above
 are unchanged.
 
+### Principal roots of real Laurent squares
+
+For small real Laurent polynomials, factor the radicand and recognize an
+exact rational square, then propose the magnitude of its square root.
+The scan bounds the symbols, integer exponents and expanded term count.
+A single inverse of order at most two stays on the lightweight
+square paths rather than entering Laurent factorization.
+Factoring only proposes a value: the independent checker proves the
+radicand equals the square of a finite real witness with the same domain.
+It retains separate guards on the input and output, including in
+certificate replay.
+
+No Verin wrong-value or domain-change witness appeared in the 183-input
+rerun at `e8952807`. Only `6d50afc5` changed: 53 to 20 leaves, tying
+`Simplify` and leaving a two-leaf gap against `FullSimplify`. The audit
+agreed at 17 defined points and eight poles. Exactly, multiplying the
+radicand by `(xyz)²` gives `(x²+y²+z²)²`, and the source requires all
+three real coordinates to be nonzero. The result is therefore
+`(x²+y²+z²)/(|x||y||z|)` on precisely that domain. All Verin calls
+completed (longest 205.329 ms). The changed call took 1.185 ms against the
+saved 55.038 and 280.231 ms; this was a quality rerun, not a new paired
+speed comparison.
+
+| Family | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify | Excess vs Simplify | Excess vs FullSimplify |
+|---|---:|---:|---:|---:|
+| All (183 distinct inputs) | 38 / 103 / 41 | 51 / 108 / 19 | 120 | 337 |
+| Rational | 24 / 28 / 5 | 26 / 27 / 1 | 67 | 159 |
+| Radical | 14 / 26 / 26 | 25 / 26 / 12 | 60 | 257 |
+| Exponential and logarithmic | 16 / 23 / 6 | 19 / 23 / 1 | 53 | 76 |
+| Assumptions | 14 / 14 / 4 | 17 / 14 / 1 | 49 | 59 |
+| Trigonometric | 13 / 43 / 9 | 16 / 46 / 3 | 43 | 72 |
+| Complex | 3 / 13 / 10 | 7 / 18 / 1 | 19 | 98 |
+| Hyperbolic | 2 / 6 / 3 | 4 / 6 / 1 | 7 | 23 |
+| Piecewise | 1 / 2 / 1 | 1 / 2 / 1 | 5 | 5 |
+| Algebraic | 0 / 3 / 4 | 0 / 4 / 3 | 0 | 0 |
+
+Excess excludes witnessed reference domain extensions. Rational remains
+the leading group against `Simplify`. The largest remaining same-domain
+gaps are the closed angle quotient `b8234d17` (49 vs 38 leaves) and
+collection of repeated positive-base powers in `0ee7280d` (51 vs 40).
+
+The rerun at `3c0e8e0a`, with the new checker confined to multiplicative
+quotient shapes, returned identical values and conditions on all 183
+inputs (longest 157.283 ms). The ranking and audits are unchanged.
+
+
+The final pole-order screen at `4584b4db` also returned identical values and
+conditions on all 183 inputs (longest 142.691416 ms).
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
