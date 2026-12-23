@@ -142,7 +142,11 @@ fn a_real_lambert_target_is_pulled_back_through_a_quadratic() {
                 let actual = roots
                     .iter()
                     .map(|root| {
-                        ctx.force(ctx.substitute(root[0], &replacement, Default::default())?)
+                        ctx.force(ctx.substitute_exact(
+                            root[0],
+                            &replacement,
+                            Default::default(),
+                        )?)
                     })
                     .collect::<Result<Vec<_>, _>>()?;
                 for value in expected {
