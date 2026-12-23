@@ -147,8 +147,8 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
             Some(|c| crate::gamma::incomplete_at_zero(c, false))
         ),
         "gamma_upper" => entry!(
-            gamma_upper,
-            Some(|c| crate::gamma::incomplete_at_zero(c, true))
+            gamma_upper, Some(|c| crate::gamma::incomplete_at_zero(c, true)),
+            crate::FIRST_PARTIAL_ENCLOSURE => PropertyValue::Native(enclosure::upper_shape_at_integer)
         ),
         "generalized_exponential_integral" => entry!(generalized_exponential_integral, None),
         "hyperbolic_cosine_integral" => unary!(hyperbolic_cosine_integral, None),

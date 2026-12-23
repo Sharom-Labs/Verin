@@ -209,10 +209,14 @@ shape derivative is
 $\gamma(a,x)\operatorname{Log}x - x^a\,{}_2F_2(a,a;a+1,a+1;-x)/a^2$.
 It follows by locally uniform differentiation of the lower series:
 $(a)_k/(a+1)_k=a/(a+k)$. Subtract this derivative from
-$\Gamma(a)\psi(a)$ for the upper shape derivative. This particular upper
-formula does not apply at its removable shape singularities, and the
-integer-shape removal of the argument cut does not extend to a shape
-neighborhood.
+$\Gamma(a)\psi(a)$ for the upper shape derivative. At exact nonpositive
+integer shapes in the local chart, the upper partial instead matches
+Laurent coefficients of the complete gamma and the lower series. The
+residues cancel before evaluation; the coefficient of degree one is
+finite, including the contribution from the square of the principal
+logarithm. Boxes not certified to be at the removable shape need not
+be enclosed by this route. The integer-shape removal of the argument
+cut does not extend to a shape neighborhood.
 
 For positive integer upper shape, an exponential times a finite polynomial
 avoids continuation across the cut. Otherwise the upper enclosure integrates
