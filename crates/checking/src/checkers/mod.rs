@@ -32,6 +32,7 @@ pub mod matrices;
 mod piecewise;
 mod points;
 pub(crate) mod polynomial;
+mod power_content;
 mod quadratic_circle;
 mod quadrature;
 mod radicals;
@@ -309,6 +310,7 @@ fn exact_simplification_at(
             NodeView::Call { function, .. } if function == BuiltinFunction::Multiply.id() => {
                 radicals::grouped_field(ctx, expression, result)?
                     || radicals::square_root_quotient_step(ctx, expression, result)?
+                    || power_content::candidate(ctx, expression)? == Some(result)
             }
             NodeView::Call { function, .. } if has_name(ctx, function, "root") => {
                 roots::minimal::simplify_to_root(ctx, expression, result)?
@@ -340,6 +342,12 @@ fn algebraic_zero_identity(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<boo
 }
 
 pub use radicals::square_root_quotient;
+
+/// Internal proposal for extracting rational powers shared by summands.
+#[doc(hidden)]
+pub fn positive_power_content(ctx: &Ctx<'_>, input: Expr) -> Result<Option<Expr>, Error> {
+    power_content::candidate(ctx, input)
+}
 
 /// For finite scalars, raising to a positive rational power at most one
 /// does not wind the principal argument across its branch cut. Subsequent

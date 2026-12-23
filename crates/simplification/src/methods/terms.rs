@@ -41,6 +41,11 @@ pub(crate) fn collect(
         shared_factor(tools, split)?
     };
     let Some(shared) = shared else {
+        if !tools.exploring
+            && let Some(output) = verin_checking::checkers::positive_power_content(ctx, node)?
+        {
+            return tools.best(node, vec![Rewrite::new(output, &[])]);
+        }
         return Ok(None);
     };
     let mut inside = Vec::new();

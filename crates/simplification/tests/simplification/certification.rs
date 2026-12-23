@@ -450,3 +450,23 @@ fn exponential_residual_cancels_reciprocal_radical_powers() {
         Ok(())
     });
 }
+
+/// Collect a shared fractional power without turning unlike exponents
+/// into independent atoms. The checked result must be smaller exactly.
+#[test]
+fn terms_collect_positive_fractional_power_content() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "PositiveReals"), ("y", "Complexes")]);
+        let input = parse(ctx, "x^(4/3)+y*x^(1/3)");
+        let result = ctx.simplify(
+            input,
+            SimplifyOptions {
+                method: methods(&["terms"]),
+                ..Default::default()
+            },
+        )?;
+        assert!(verin_simplification::size(ctx, result)? < verin_simplification::size(ctx, input)?);
+        assert!(verin_checking::exact_simplification(ctx, input, result)?);
+        Ok(())
+    });
+}
