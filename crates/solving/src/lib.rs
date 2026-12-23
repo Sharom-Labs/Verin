@@ -31,6 +31,7 @@ mod inequalities;
 mod inverse;
 mod lambert;
 mod linear;
+mod logarithms;
 mod magnitude;
 mod operation;
 mod piecewise;
