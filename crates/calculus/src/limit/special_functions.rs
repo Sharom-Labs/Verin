@@ -154,7 +154,6 @@ pub(super) fn at_top(method: &mut Gruntz<'_, '_>, e: Expr) -> Result<Option<Answ
         {
             // For fixed s>0, the Mellin integral for -Li_s(-r) on
             // [0, log r] bounds it below by (log r)^s/(2 Γ(s+1)).
-            method.cite("Verin.Rules.polylogAtBot");
             return Ok(Some(Answer {
                 outcome: Outcome::NegativeInfinity,
                 conditions: Vec::new(),
