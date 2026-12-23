@@ -278,6 +278,15 @@ fn operation(
     Ok(Value::Expr(binder::with_names(ctx, problem, &variables)?))
 }
 
+fn scoped_sum_from_args(ctx: &Ctx<'_>, args: &[Value], body: Expr) -> Result<Expr, Error> {
+    let input = input(ctx, args)?;
+    binder::with_names(
+        ctx,
+        scoped(ctx, body, input.over, &input.domains, SUM)?,
+        &input.variables,
+    )
+}
+
 fn scoped(
     ctx: &Ctx<'_>,
     body: Expr,

@@ -8,7 +8,11 @@ use super::Checks;
 pub(super) const CHECKS: Checks = Checks {
     verified: false,
     operations: &[],
-    certificates: &[("gosper_sum", Some(gosper)), ("wz_sum", Some(wz))],
+    certificates: &[
+        ("gosper_sum", Some(gosper)),
+        ("wz_sum", Some(wz)),
+        ("creative_telescoping", Some(creative)),
+    ],
 };
 
 fn gosper(ctx: &Ctx<'_>, c: &Certificate) -> Result<EvidenceLevel, Error> {
@@ -17,6 +21,10 @@ fn gosper(ctx: &Ctx<'_>, c: &Certificate) -> Result<EvidenceLevel, Error> {
 
 fn wz(ctx: &Ctx<'_>, c: &Certificate) -> Result<EvidenceLevel, Error> {
     check(ctx, "wz_sum", c)
+}
+
+fn creative(ctx: &Ctx<'_>, c: &Certificate) -> Result<EvidenceLevel, Error> {
+    check(ctx, "creative_telescoping", c)
 }
 
 fn check(ctx: &Ctx<'_>, kind: &str, certificate: &Certificate) -> Result<EvidenceLevel, Error> {
