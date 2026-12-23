@@ -2,7 +2,7 @@
 
 import pytest
 
-from verin import InvalidArgument, PrecisionNotReached, Rational, Reals, Symbol, Undefined, exact, special
+from verin import PrecisionNotReached, Rational, Reals, Symbol, Undefined, exact, special
 
 
 # Decimal references: mpmath 1.4.1 at 75 digits, rounded to 62 significant digits.
@@ -34,9 +34,10 @@ def test_cylindrical_negative_integer_is_not_a_parameter_pole():
     assert exact("0.44005058574493351595968220371891491312737230199276525113675817").element_of(value).always()
 
 
-def test_noninteger_cylindrical_does_not_certify_a_value_on_the_cut():
+@pytest.mark.parametrize("twice_order", [1, 3])
+def test_noninteger_cylindrical_does_not_certify_a_value_on_the_cut(twice_order):
     with pytest.raises(PrecisionNotReached):
-        special.bessel_first_kind(-1, order=Rational(1, 2)).numeric(bits=16)
+        special.bessel_first_kind(-1, order=Rational(twice_order, 2)).numeric(bits=16)
 
 
 def test_second_kind_origin_is_not_finite():
@@ -51,12 +52,9 @@ def test_cylindrical_derivative_chain_rule_at_origin():
     assert Rational(1, 1).element_of(value).always()
 
 
-def test_bessel_order_is_required_and_not_silently_dropped_by_derivative():
+def test_bessel_order_is_required_by_keyword():
     with pytest.raises(TypeError):
         special.bessel_first_kind(1, 0)
-    x = Symbol("bessel_x", domain=Reals)
-    with pytest.raises(InvalidArgument):
-        special.bessel_second_kind(x, order=x).derivative(x)
 
 
 @pytest.mark.parametrize("fn,expected", [
@@ -130,3 +128,113 @@ def test_k_zero_has_the_normalized_logarithmic_germ():
     value = germ.without_big_o().substitute({x: Rational(1, 2)})
     reference = exact("0.80907869621835775822795215283395")
     assert reference.element_of(value.numeric(bits=20).enclosure).always()
+
+
+@pytest.mark.parametrize("fn,order,elementary", [
+    (special.bessel_first_kind, Rational(1, 2), "sqrt(2/pi)*sin(1)"),
+    (special.bessel_second_kind, Rational(-1, 2), "sqrt(2/pi)*sin(1)"),
+    (special.modified_bessel_first_kind, Rational(-1, 2), "sqrt(2/pi)*cosh(1)"),
+    (special.modified_bessel_second_kind, Rational(1, 2), "sqrt(pi/2)*exp(-1)"),
+    (special.bessel_first_kind, Rational(3, 2), "sqrt(2/pi)*(sin(1)-cos(1))"),
+    (special.bessel_first_kind, Rational(-3, 2), "sqrt(2/pi)*(-cos(1)-sin(1))"),
+    (special.bessel_second_kind, Rational(-3, 2), "sqrt(2/pi)*(cos(1)-sin(1))"),
+    (special.modified_bessel_first_kind, Rational(-3, 2), "sqrt(2/pi)*(sinh(1)-cosh(1))"),
+    (special.modified_bessel_second_kind, Rational(-5, 2), "7*sqrt(pi/2)*exp(-1)"),
+])
+def test_cylindrical_half_order_has_an_exact_elementary_value(fn, order, elementary):
+    from verin import Expression
+
+    equal = fn(1, order=order) == Expression.parse(elementary)
+    assert equal
+
+
+@pytest.mark.parametrize("fn,grows", [
+    (special.bessel_first_kind, False),
+    (special.bessel_second_kind, False),
+    (special.modified_bessel_first_kind, True),
+    (special.modified_bessel_second_kind, False),
+    (special.hankel_first_kind, False),
+    (special.hankel_second_kind, False),
+    (special.spherical_bessel_first_kind, False),
+    (special.spherical_bessel_second_kind, False),
+])
+def test_bessel_families_have_their_fixed_order_positive_ray_limits(fn, grows):
+    from verin import infinity
+
+    x = Symbol("bessel_ray_x", domain=Reals)
+    assert fn(x, order=Rational(1, 4)).limit(x, to=infinity) == (infinity if grows else exact("0"))
+
+
+@pytest.mark.parametrize("fun,order,vary_x,reference", [
+    (special.bessel_first_kind, Rational(1, 4), False,
+     "-1.193252928061363578900453314094549560000506194171140586675678117"),
+    (special.modified_bessel_first_kind, 0, True,
+     "-2.145246936933735234563367868820119077887162711976006415032302176"),
+    (special.bessel_first_kind, -1, False,
+     "8.185342278658728083379993464158460293907994569681120744604214144"),
+    (special.modified_bessel_first_kind, Rational(-3, 2), False,
+     "13.47640274459046802678724555918473897994043070259510279850979399"),
+])
+def test_first_kind_order_derivative_encloses_reference(fun, order, vary_x, reference):
+    t = Symbol("bessel_order_partial_t", domain=Reals)
+    quarter = Rational(1, 4)
+    eighth = Rational(1, 8)
+    derivative = (fun(t, order=t - eighth) if vary_x else fun(quarter, order=t)).derivative(t)
+    enclosure = derivative.substitute({t: eighth if vary_x else order}).numeric(bits=12).enclosure
+    assert exact(reference).element_of(enclosure).always()
+
+
+def test_j_order_derivative_at_zero_order_obeys_reflection():
+    from verin import Expression
+
+    order = Symbol("bessel_reflection_order", domain=Reals)
+    x = 1
+    partial = special.bessel_first_kind(x, order=order).derivative(order)
+    # Differentiating the connection with J_{-order} at order zero gives
+    # ∂J_order(x)/∂order = π Y_0(x)/2 there.
+    expected = Expression.parse("pi") * special.bessel_second_kind(x, order=0) / 2
+    shifted_residual = 1 + partial.substitute({order: 0}) - expected
+    assert exact("1").element_of(shifted_residual.numeric(bits=8).enclosure).always()
+
+
+@pytest.mark.parametrize("fn,order,reference", [
+    (special.bessel_second_kind, -2,
+     "9.393966751100581193393682281508784313071835684882124806924000603"),
+    (special.bessel_second_kind, Rational(1, 4),
+     "-1.054654439362878299303674723698750647370977584615883084804347418"),
+    (special.modified_bessel_second_kind, 1,
+     "1.848838142455331723563848335060433979077536623907059369630039481"),
+    (special.modified_bessel_second_kind, Rational(1, 4),
+     "0.2917429726629966185642148781951130053953987515827781036269657048"),
+    (special.spherical_bessel_second_kind, 0,
+     "-1.512967130791791490459180811527255522631691001967180598337199633"),
+])
+def test_second_kind_order_derivative_encloses_reference(fn, order, reference):
+    t = Symbol("second_kind_order_t", domain=Reals)
+    d = fn(Rational(1, 2), order=t).derivative(t).substitute({t: order})
+    assert exact(reference).element_of(d.numeric(bits=12).enclosure).always()
+
+
+def test_integer_k_order_derivative_has_the_reflection_sign():
+    t = Symbol("modified_bessel_order_reflection", domain=Reals)
+    x = Rational(1, 2)
+    d = special.modified_bessel_second_kind(x, order=t).derivative(t)
+    # K has an even order reflection, and ∂K/∂ν at ν=1 is K₀(x)/x.
+    residual = 1 + d.substitute({t: -1}) + special.modified_bessel_second_kind(x, order=0) / x
+    assert exact("1").element_of(residual.numeric(bits=8).enclosure).always()
+
+
+def test_hankel_order_derivative_encloses_both_components_at_integer_order():
+    t = Symbol("hankel_order_t", domain=Reals)
+    d = special.hankel_second_kind(Rational(1, 2), order=t).derivative(t).substitute({t: 0})
+    rect = d.numeric(bits=12).enclosure
+    assert exact("-0.6982483937838541947782832429240618143010378701068056439582798109").element_of(rect.real).always()
+    assert exact("1.474144926021783584241760245878163763476720478253377238207741686").element_of(rect.imaginary).always()
+
+
+def test_spherical_chain_rule_keeps_both_varying_arguments():
+    t = Symbol("spherical_order_t", domain=Reals)
+    half = Rational(1, 2)
+    d = special.spherical_bessel_first_kind(t, order=t - half).derivative(t).substitute({t: half})
+    reference = exact("-1.499548925016015773740901225326910971107742824701824638462485243")
+    assert reference.element_of(d.numeric(bits=12).enclosure).always()

@@ -618,17 +618,27 @@ finite limit (for example a negative half-integer order). At noninteger order th
 $Y_\nu=(\cos(\pi\nu)J_\nu-J_{-\nu})/\sin(\pi\nu)$ and
 $K_\nu=\pi(I_{-\nu}-I_\nu)/(2\sin(\pi\nu))$. Integer order is a
 removable parameter singularity, with a logarithmic-series limit; never
-evaluate the connection formula by dividing by zero. Derivatives hold
-with the order fixed and on the same analytic domain. The $x$ derivatives
+evaluate the connection formula by dividing by zero. The $x$ derivatives
 of $J_\nu,Y_\nu$ are $(F_{\nu-1}-F_{\nu+1})/2$, that of $I_\nu$
 is $(I_{\nu-1}+I_{\nu+1})/2$, and that of $K_\nu$ is
 $-(K_{\nu-1}+K_{\nu+1})/2$. A varying order is not silently dropped.
+When $x$ is known positive, orders $\pm 1/2$ reduce exactly to their
+starting functions: with scale $\sqrt{2/(\pi x)}$, these are cosine
+and sine for $J_{-1/2}$ and $J_{1/2}$, sine and negative cosine for
+$Y_{-1/2}$ and $Y_{1/2}$, and hyperbolic cosine and sine for
+$I_{-1/2}$ and $I_{1/2}$. Both $K_{\pm1/2}$ reduce to
+$\sqrt{\pi/(2x)}e^{-x}$. This reduction leaves an argument not certified
+positive as a named Bessel value, subject to its principal domain.
+On that axis the adjacent-order recurrence continues the bases through
+orders $\pm 33/2$; larger orders remain in the Bessel form.
 
 `airy_ai(x)` and `airy_bi(x)` are entire solutions of $f''=xf$.
 Their values and slopes at zero are $(3^{-2/3}/\Gamma(2/3),-3^{-1/3}/\Gamma(1/3))$
 and $(3^{-1/6}/\Gamma(2/3),3^{1/6}/\Gamma(1/3))$ respectively.
 There is no parameter pole. The two entire series from those initial
-values also give their derivatives term by term.
+values also give their derivatives term by term. At a regular nonzero
+center, the value and slope at the center seed the translated ODE
+recurrence for the Taylor coefficients.
 
 `hankel_first_kind` and `hankel_second_kind` are $J_\nu+iY_\nu$ and
 $J_\nu-iY_\nu$ with the same cut and origin exclusion as $Y_\nu$.
@@ -643,10 +653,44 @@ $\nu F_\nu/x-F_{\nu+1}$, equivalently
 $(F_{\nu-1}-F_{\nu+1}-F_\nu/x)/2$. The composition rule is
 guarded on the principal slit plane and excludes the quotient at zero.
 
+Along the positive real ray with fixed real order, the cylindrical,
+Hankel and spherical limits are zero except for $I_\nu$, which diverges
+to $+\infty$. The Hankel rotation of the bounded $K_\nu$ tail gives
+$O(x^{-1/2})$ there, and the spherical scale can only decrease that
+bound. For $I_\nu$ the power-series coefficients are eventually positive
+and a later positive power dominates any finite initial part. Along
+that ray $\operatorname{Ai}$ tends to zero by its $K_{1/3}$ connection,
+and $\operatorname{Bi}$ tends to $+\infty$ by its positive linear term
+and nonnegative higher terms. On the negative real ray both Airy solutions decay to zero:
+their Bessel connections are oscillatory with an envelope
+$O(|x|^{-1/4})$. These are not direction-independent limits at complex infinity.
+
 Certified evaluation starts with bounded power series and connection
 formulas whose denominators are certified nonzero, using integer-order
-formulas where they are supported. Airy uses bounded entire series;
+formulas where they are supported. Airy uses bounded entire series,
+a decaying K connection in a sector about the positive ray for Ai,
+bounded Laplace moments on the growing positive real ray for Bi, and
+a bounded Hankel connection on the negative real ray for both functions.
 Hankel and spherical enclosures compose the cylindrical enclosures.
+For the first-kind $J$ and $I$, the order partial differentiates the
+principal first-kind series on the argument slit plane. In the right
+half-plane of $\nu+1$, the initial term acquires the factor
+$\log(x/2)-\psi(\nu+1)$; each subsequent ratio differentiates its
+factor $1/(\nu+j)$. For other orders a bounded prefix starts with a
+right-half-plane reciprocal gamma and uses its recurrence backwards.
+Multiplying by the intervening parameters, instead of dividing by them,
+retains the derivative at their removable zeros. When successive
+undifferentiated terms contract by at most one half, the differentiated
+tail is bounded by a geometric sum and its first moment. The chain rule retains both partials if both
+argument and order vary; an integer order does not remove the cut for a
+varying order. For $Y$ and $K$ the order partial differentiates the
+connection formulas away from integer orders. At exact integer orders
+it instead differentiates the adjacent-order recurrence. Order reflection
+supplies the starting partials: $\partial_\nu K_0=0$ and
+$\partial_\nu Y_0=-\pi J_0/2$. The shifted $Y$ partial
+$\partial_\nu Y_\nu+\pi J_\nu/2$ and the $K$ partial then start with
+zero at order zero and $Y_0/x$ or $K_0/x$ at order one. Hankel and
+spherical order partials compose the cylindrical ones on the same slit.
 Unsupported regions, ambiguous cuts or removable parameter singularities
 without a certified limit, and unproved precision all fail closed.
 
