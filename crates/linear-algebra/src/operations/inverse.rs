@@ -56,7 +56,7 @@ fn dense_invertibility(ctx: &Ctx<'_>, dense: &Dense, guards: &[Expr]) -> Result<
             return Ok(Truth::Unknown);
         }
     }
-    if let Some(truth) = triangular_invertibility(ctx, dense)? {
+    if let Some(truth) = triangular_invertibility(ctx, dense, guards)? {
         return Ok(truth);
     }
     let determinant = super::determinant::determinant_of(ctx, dense)?;
@@ -78,7 +78,11 @@ pub(crate) fn check_input_conditions(
 
 /// No determinant arithmetic is needed for a triangular matrix whose
 /// diagonal is provably nonzero, or contains a proved zero.
-fn triangular_invertibility(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Truth>, Error> {
+fn triangular_invertibility(
+    ctx: &Ctx<'_>,
+    dense: &Dense,
+    guards: &[Expr],
+) -> Result<Option<Truth>, Error> {
     let (mut upper, mut lower, mut unknown, mut zero) = (true, true, false, false);
     for i in 0..dense.rows {
         ctx.check()?;
@@ -94,12 +98,28 @@ fn triangular_invertibility(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Truth
         unknown |= !bits.contains(FactBits::NONZERO);
     }
     if zero {
-        Ok(Some(Truth::False))
-    } else if unknown {
-        Ok(None)
-    } else {
-        Ok(Some(Truth::True))
+        return Ok(Some(Truth::False));
     }
+    if !unknown {
+        return Ok(Some(Truth::True));
+    }
+    if guards.is_empty() {
+        return Ok(None);
+    }
+    // A condition on one pivot may imply nothing about the other pivots,
+    // yet that is enough to prove singularity. Prove the converse only if
+    // all pivots are nonzero. If this test is inconclusive, the caller can
+    // still decide from a guard involving the determinant as a whole.
+    let mut all_nonzero = true;
+    for i in 0..dense.rows {
+        ctx.check()?;
+        match determinant_nonzero(ctx, dense.entry(i, i), guards)? {
+            Truth::True => (),
+            Truth::False => return Ok(Some(Truth::False)),
+            _ => all_nonzero = false,
+        }
+    }
+    Ok(all_nonzero.then_some(Truth::True))
 }
 
 /// Decide nonzeroness on the input domain, not on any extra domain used

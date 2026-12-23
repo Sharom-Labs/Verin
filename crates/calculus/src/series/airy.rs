@@ -1,4 +1,4 @@
-//! Maclaurin series of the two Airy solutions, using y'' = x y.
+//! Taylor series of the two Airy solutions, using y'' = x y.
 
 use verin_kernel::{Error, Expr, Integer, Rational};
 
@@ -7,7 +7,7 @@ use super::{
     expand::Expander,
     truncated::{Bound, Series},
 };
-use crate::derivative::named::Named;
+use crate::derivative::{airy_slope, named::Named};
 
 impl Expander<'_, '_> {
     pub(super) fn airy_series(
@@ -28,8 +28,14 @@ impl Expander<'_, '_> {
         if inner.logs != 0 || inner.coefficient_logs != 0 {
             return Err(self.no_rule(e));
         }
-        if !self.constant_part(&inner, head.name())?.is_zero() {
-            return Err(self.no_rule(e));
+        let (center, inner) = self.split_constant(inner, head.name())?;
+        let regular_center = !center.is_zero();
+        if regular_center {
+            self.cite(match head {
+                Named::AiryAi => "Verin.Rules.derivativeAiryAi",
+                Named::AiryBi => "Verin.Rules.derivativeAiryBi",
+                _ => unreachable!(),
+            });
         }
         let ctx = self.ctx;
         let valuation = inner.valuation().unwrap_or(inner.order);
@@ -48,29 +54,42 @@ impl Expander<'_, '_> {
             let prefactor = ctx.multiply(ctx.power(three, n)?, gamma)?;
             ctx.power(prefactor, ctx.integer(Integer::from_i64(-1))?)
         };
-        let start = scale(2, 3)?;
-        let slope = scale(1, 3)?;
-        let (start, slope) = if head == Named::AiryAi {
+        let (start, slope) = if regular_center {
+            let point = a.to_expr(&center)?;
+            if !ctx.facts(point)?.is_finite_scalar() {
+                return Err(self.no_rule(e));
+            }
+            (head.call(ctx, &[point])?, airy_slope(ctx, head, point)?)
+        } else if head == Named::AiryAi {
             (
-                start,
-                ctx.multiply(ctx.integer(Integer::from_i64(-1))?, slope)?,
+                scale(2, 3)?,
+                ctx.multiply(ctx.integer(Integer::from_i64(-1))?, scale(1, 3)?)?,
             )
         } else {
             let three = ctx.integer(Integer::from_i64(3))?;
             let sqrt_three = ctx.power(three, ctx.rational(Rational::from_i128_ratio(1, 2)?)?)?;
             (
-                ctx.multiply(sqrt_three, start)?,
-                ctx.multiply(sqrt_three, slope)?,
+                ctx.multiply(sqrt_three, scale(2, 3)?)?,
+                ctx.multiply(sqrt_three, scale(1, 3)?)?,
             )
         };
-        let mut coefficients = vec![a.read(start)?, a.read(slope)?, Coefficient::zero()];
-        for n in 3..=count {
+        let mut coefficients = vec![a.read(start)?, a.read(slope)?];
+        for n in 2..=count {
             ctx.check()?;
             let multiplier = Rational::from_i128_ratio(1, i128::from(n) * i128::from(n - 1))?;
-            coefficients.push(a.multiply(
-                &coefficients[(n - 3) as usize],
-                &Coefficient::Rational(multiplier),
-            )?);
+            // y'' = (center + t) y in the translated coordinate.
+            let mut term = if n == 2 {
+                Coefficient::zero()
+            } else {
+                coefficients[(n - 3) as usize].clone()
+            };
+            if regular_center {
+                term = a.add(
+                    &term,
+                    &a.multiply(&center, &coefficients[(n - 2) as usize])?,
+                )?;
+            }
+            coefficients.push(a.multiply(&term, &Coefficient::Rational(multiplier))?);
         }
         let mut series = Series::constant(Coefficient::zero());
         for coefficient in coefficients.into_iter().take(count as usize + 1).rev() {

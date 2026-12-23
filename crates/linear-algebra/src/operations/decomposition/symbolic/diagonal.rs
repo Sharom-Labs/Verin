@@ -2,7 +2,7 @@
 //! rectangular diagonal SVD is just a stable order of coordinate axes and
 //! the phase of each diagonal entry; no secular equation is needed.
 
-use verin_kernel::{BuiltinFunction as F, Error, ErrorKind, Expr, Value};
+use verin_kernel::{BuiltinFunction as F, Error, ErrorKind, Expr, FactBits, Value};
 
 use super::{Branch, Dense, Result, Stop, set};
 use crate::operations::{
@@ -39,17 +39,46 @@ pub(super) fn schur(branch: &mut Branch<'_, '_>, a: &Dense, over: &Value) -> Res
     } else {
         None
     };
+    let (mut upper, mut lower) = (true, true);
     for i in 0..n {
         branch.check()?;
         for j in 0..n {
             let value = a.entry(i, j);
-            if j < i && branch.nonzero(value)? {
-                // This restricted algorithm cannot claim the nontriangular
-                // branch is empty. Leave the whole result unevaluated.
+            let facts = branch.ctx.facts(value)?;
+            if !facts.is_finite_scalar() {
                 return Err(unsupported("Schur"));
+            }
+            if i != j && !facts.bits.contains(FactBits::ZERO) {
+                upper &= i < j;
+                lower &= i > j;
             }
             if let Some(reals) = reals {
                 branch.require(branch.ctx.construct_builtin(F::Element, &[value, reals])?)?;
+            }
+        }
+    }
+    if lower && !upper {
+        // Reverse both axes by an orthogonal permutation, without needing
+        // any comparisons between the eigenvalues on the diagonal.
+        let mut q = zeros(branch, n, n);
+        let mut t = zeros(branch, n, n);
+        for i in 0..n {
+            branch.check()?;
+            set(&mut q, i, n - 1 - i, branch.one);
+            for j in 0..n {
+                set(&mut t, i, j, a.entry(n - 1 - i, n - 1 - j));
+            }
+        }
+        return branch.publish(SCHUR, &[q, t]);
+    }
+    if !upper {
+        for i in 0..n {
+            branch.check()?;
+            for j in 0..i {
+                if branch.nonzero(a.entry(i, j))? {
+                    // The nontriangular branch is not necessarily empty.
+                    return Err(unsupported("Schur"));
+                }
             }
         }
     }

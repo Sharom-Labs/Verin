@@ -4,10 +4,10 @@
 
 use verin_kernel::{Ctx, Error, Expr, Integer, Truth, Value};
 
-use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_integer, into_list, into_truth, lazy_call};
+use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_integer, into_list, into_text, into_truth, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "row", "column", "transpose", "matrix_add", "matrix_multiply", "trace", "norm", "determinant", "is_invertible", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "eigenvalues", "eigenvectors", "is_diagonalizable", "decomposition", "sequence.prefix", "sequence.len", "minimum", "maximum", "contains", "decomposition.factor", "decomposition.solve", "eigenvalue", "algebraic_multiplicity", "basis", "dimension", "eigenvector_matrix", "diagonal_matrix", "matrix_cases", "matrix_condition", "matrix_generic", "matrix_when", "row_reduction.matrix", "row_reduction.pivot_columns", "jordan.p", "jordan.j", "frame.world", "vector", "point", "vector.components", "point.coordinates", "vector.dimension", "vector.component", "vector.dot", "vector.cross", "vector.norm", "vector.inner", "vector.outer", "vector.normalize", "vector.filled", "vector.angle_to", "point.angle_to", "point.distance", "point.midpoint", "point.lerp", "vector.lerp", "point.apply_each", "vector.apply_each", "rotation.identity", "rotation.planar", "rotation.axis_angle", "rotation.quaternion", "rotation.euler", "rotation.from_to", "rotation.matrix", "rotation.inverse", "rotation.to_matrix", "rotation.linear", "rotation_apply", "rigid_transform", "rigid_transform.identity", "rigid_transform.inverse", "rigid_transform_apply", "rigid_transform.rotation", "rigid_transform.translation", "rigid_transform_translation_only", "frame", "frame.parent", "frame.ancestors", "frame.pose_in", "frame.origin", "frame.axis", "frame.x_axis", "frame.y_axis", "frame.z_axis", "rotation.from_reflections", "rotation.to_reflections", "rotation.angle", "rotation.axis", "rotation.to_quaternion", "rotation.to_axis_angle", "rotation.to_euler", "rotation.slerp", "vector.slerp", "rotation.translation", "rotation.to_homogeneous_matrix", "rigid_transform.linear", "rigid_transform.to_homogeneous_matrix", "affine_transform", "affine_transform.linear", "affine_transform.translation", "affine_transform.to_homogeneous_matrix", "affine_transform.inverse", "affine_transform_apply", "reflection", "scaling", "scaling.along", "transform_apply_collection", "frame.tree"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["exp", "matrix", "identity_matrix", "zero_matrix", "shape", "entry", "row", "column", "transpose", "matrix_add", "matrix_multiply", "trace", "norm", "determinant", "is_invertible", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent", "eigenvalues", "eigenvectors", "is_diagonalizable", "decomposition", "sequence.prefix", "sequence.len", "minimum", "maximum", "contains", "decomposition.factor", "decomposition.kind_of", "decomposition.solve", "eigenvalue", "algebraic_multiplicity", "basis", "dimension", "eigenvector_matrix", "diagonal_matrix", "matrix_cases", "matrix_condition", "matrix_generic", "matrix_when", "row_reduction.matrix", "row_reduction.pivot_columns", "jordan.p", "jordan.j", "frame.world", "vector", "point", "vector.components", "point.coordinates", "vector.dimension", "vector.component", "vector.dot", "vector.cross", "vector.norm", "vector.inner", "vector.outer", "vector.normalize", "vector.filled", "vector.angle_to", "point.angle_to", "point.distance", "point.midpoint", "point.lerp", "vector.lerp", "point.apply_each", "vector.apply_each", "rotation.identity", "rotation.planar", "rotation.axis_angle", "rotation.quaternion", "rotation.euler", "rotation.from_to", "rotation.matrix", "rotation.inverse", "rotation.to_matrix", "rotation.linear", "rotation_apply", "rigid_transform", "rigid_transform.identity", "rigid_transform.inverse", "rigid_transform_apply", "rigid_transform.rotation", "rigid_transform.translation", "rigid_transform_translation_only", "frame", "frame.parent", "frame.ancestors", "frame.pose_in", "frame.origin", "frame.axis", "frame.x_axis", "frame.y_axis", "frame.z_axis", "rotation.from_reflections", "rotation.to_reflections", "rotation.angle", "rotation.axis", "rotation.to_quaternion", "rotation.to_axis_angle", "rotation.to_euler", "rotation.slerp", "vector.slerp", "rotation.translation", "rotation.to_homogeneous_matrix", "rigid_transform.linear", "rigid_transform.to_homogeneous_matrix", "affine_transform", "affine_transform.linear", "affine_transform.translation", "affine_transform.to_homogeneous_matrix", "affine_transform.inverse", "affine_transform_apply", "reflection", "scaling", "scaling.along", "transform_apply_collection", "frame.tree"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent"];
@@ -54,6 +54,7 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "maximum", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Choice(&["value", "magnitude", "real_part", "imaginary_part"]))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "contains", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "decomposition.factor", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Text], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "decomposition.kind_of", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "decomposition.solve", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "eigenvalue", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "algebraic_multiplicity", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -223,6 +224,8 @@ static MAXIMUM: OperationCache = OperationCache::new("maximum");
 static CONTAINS: OperationCache = OperationCache::new("contains");
 
 static DECOMPOSITION_FACTOR: OperationCache = OperationCache::new("decomposition.factor");
+
+static DECOMPOSITION_KIND_OF: OperationCache = OperationCache::new("decomposition.kind_of");
 
 static DECOMPOSITION_SOLVE: OperationCache = OperationCache::new("decomposition.solve");
 
@@ -1276,6 +1279,21 @@ pub struct DecompositionFactorOptions {
 impl Default for DecompositionFactorOptions {
     fn default() -> DecompositionFactorOptions {
         DecompositionFactorOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `decomposition.kind_of`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DecompositionKindOfOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for DecompositionKindOfOptions {
+    fn default() -> DecompositionKindOfOptions {
+        DecompositionKindOfOptions {
             budget: CallBudget::default(),
         }
     }
@@ -3072,6 +3090,14 @@ pub trait LinearAlgebraOperations {
     /// No certificate: Spectral claim checking is not yet registered.
     fn decomposition_factor(&self, decomposition: Expr, factor: &str, options: DecompositionFactorOptions) -> Result<Expr, Error>;
 
+    /// Returns the decomposition kind without observing a case or computing a factor.
+    ///
+    /// - `decomposition`: A matrix decomposition.
+    ///
+    /// No claim: The result rearranges the input's entries; there is nothing to prove.
+    /// No certificate: The result rearranges the input's entries; there is nothing to prove.
+    fn decomposition_kind_of(&self, decomposition: Expr, options: DecompositionKindOfOptions) -> Result<String, Error>;
+
     /// Solves the original system using the existing factors.
     ///
     /// - `decomposition`: A matrix decomposition.
@@ -4116,6 +4142,12 @@ macro_rules! methods { () => {
             Value::Text(factor.to_owned()),
         ], budget, crate::CallResultKind::Expression)?;
         into_expression("decomposition.factor", result)
+    }
+
+    fn decomposition_kind_of(&self, decomposition: Expr, options: DecompositionKindOfOptions) -> Result<String, Error> {
+        let DecompositionKindOfOptions { budget } = options;
+        let result = self.typed_call(&DECOMPOSITION_KIND_OF, &[Value::Expr(decomposition)], budget, crate::CallResultKind::Other)?;
+        into_text("decomposition.kind_of", result)
     }
 
     fn decomposition_solve(&self, decomposition: Expr, right_side: Expr, options: DecompositionSolveOptions) -> Result<Expr, Error> {
