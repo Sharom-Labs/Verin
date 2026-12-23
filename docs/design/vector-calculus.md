@@ -168,11 +168,18 @@ frame. Use `Vector(X, components)` to identify the basis of a field in a
 curvilinear chart or child frame. An ordinary world-frame vector is not
 silently reinterpreted as components in a different basis.
 
-For Cartesian polynomial fields, `F.potential()` returns an exact primitive
-with a fresh additive constant after checking its gradient. `F.is_conservative()`
-can also detect a nonzero constant antisymmetric derivative. It returns
-`Unknown` when neither argument settles the question; zero curl alone is
-not a certificate on a domain with holes.
+`F.potential()` returns an exact primitive with a fresh additive constant
+when its gradient can be verified on the field's domain. In an orthonormal
+curvilinear basis it integrates the covector with components `h_i F_i`,
+where `h_i` is the metric scale factor. The result retains the chart's
+singular set and all holes of the field, including conditions on a
+restricted field supplied with `.assume(...)`.
+
+`F.is_conservative()` returns `Unknown` when neither a verified primitive
+nor a witness of nonconservativity is found. Zero curl alone is not a
+certificate on a domain with holes. For example, `(-y, x)/(x² + y²)` has
+no global potential on the punctured plane; restricting it to `x > 0`
+admits an arctangent primitive guarded by that restriction.
 
 ## Oriented integrals (next slice)
 

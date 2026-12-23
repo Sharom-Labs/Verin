@@ -11,7 +11,8 @@ from verin import _verin
 from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
-    from verin import Coordinates, Covector, Curve, Expression, Frame, LazyExpression, Matrix, NoLimit, SeriesExpansion, Truth, Vector
+    from verin import Coordinates, Covector, Curve, Expression, Frame, LazyExpression, Matrix, NoLimit, SeriesExpansion, Vector
+from verin._predicates import _Unknown, _decision
 
 
 class CalculusMethods:
@@ -289,16 +290,16 @@ class CalculusVectorMethods:
 
     __slots__ = ()
 
-    def is_conservative(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Truth | Expression:
+    def is_conservative(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> bool | _Unknown | Expression:
         """Decides conservativity when an exact potential or a nonconservative witness is found; otherwise returns Unknown.
 
         Args:
             budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("vector.is_conservative", self, budget=budget)
+        return _decision(_verin.call("vector.is_conservative", self, budget=budget))
 
     def potential(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
-        """Returns a verified polynomial potential and a fresh additive constant; raises if no potential is established.
+        """Returns a potential verified on the field’s domain, with a fresh additive constant; raises if no potential is established.
 
         Args:
             budget: Time and/or process memory caps for this call.

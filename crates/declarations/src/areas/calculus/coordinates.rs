@@ -69,7 +69,7 @@ pub(crate) const OPERATIONS: &[Operation] = &[
             "A vector field.",
         )],
         Type::Expression,
-        "Returns a verified polynomial potential and a fresh additive constant; raises if no potential is established.",
+        "Returns a potential verified on the field’s domain, with a fresh additive constant; raises if no potential is established.",
     ),
     operation(
         "coordinate_jacobian",

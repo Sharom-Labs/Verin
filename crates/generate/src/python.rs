@@ -61,7 +61,10 @@ const RECEIVERS: &[&str] = &[
 fn checked_truth(operation: &Operation) -> bool {
     operation.result == Type::Truth
         && (operation.area == Area::Conditions
-            || matches!(operation.name, "is_diagonalizable" | "is_invertible"))
+            || matches!(
+                operation.name,
+                "is_diagonalizable" | "is_invertible" | "vector.is_conservative"
+            ))
 }
 
 pub fn outputs(areas: &[(Area, Vec<&Operation>)]) -> Vec<OutputFile> {
