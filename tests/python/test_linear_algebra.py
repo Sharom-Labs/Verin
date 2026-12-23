@@ -1056,6 +1056,7 @@ def test_matrix_minimal_polynomial_uses_the_biggest_jordan_block():
         Matrix([[1, 2]]).minimal_polynomial(x)
 
 
+@pytest.mark.parametrize("composite", [False, True])
 @pytest.mark.parametrize("upper, lower, diagonal, expected", [
     (0, 0, 2, 3),  # Scalar specialization: t - 2 at t=5.
     (1, 0, 2, 9),  # Repeated root but a length-two Jordan chain.
@@ -1063,10 +1064,14 @@ def test_matrix_minimal_polynomial_uses_the_biggest_jordan_block():
     (0, 0, 3, 6),  # Two distinct diagonal entries.
     (1, 2, 2, 7),  # The off-diagonal product contributes to the determinant.
 ])
-def test_symbolic_matrix_minimal_polynomial_preserves_degree_changes(upper, lower, diagonal, expected):
+def test_symbolic_matrix_minimal_polynomial_preserves_degree_changes(
+    composite, upper, lower, diagonal, expected,
+):
     t, b, c, d = (Symbol(f"matrix_minpoly_{name}") for name in ("t", "b", "c", "d"))
-    polynomial = Matrix([[2, b], [c, d]]).minimal_polynomial(t)
-    assert polynomial.substitute({b: upper, c: lower, d: diagonal, t: 5}).evaluate() == Integer(expected)
+    # Translate the upper entry without changing any specialization.
+    shift = 1 if composite else 0
+    polynomial = Matrix([[2, b - shift], [c, d]]).minimal_polynomial(t)
+    assert polynomial.substitute({b: upper + shift, c: lower, d: diagonal, t: 5}).evaluate() == Integer(expected)
 
 
 @pytest.mark.parametrize("kind, options", [
