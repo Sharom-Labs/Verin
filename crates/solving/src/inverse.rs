@@ -36,7 +36,104 @@ pub(crate) fn solve_laurent(
     unknown: Expr,
     depth: u32,
 ) -> Result<Option<Vec<Case>>, Error> {
+    if let Some(cases) = cotangent_double_angle(solver, form, unknown, depth)? {
+        return Ok(Some(cases));
+    }
     solve_kernel(solver, form, unknown, depth, true)
+}
+
+/// On the common domain of `cot(u)` and `cot(2u)`, both `sin(u)`
+/// and `cos(u)` are nonzero. Then `a cot(u) + b cot(2u) = 0`
+/// is equivalent to `tan(u)^2 = (2a+b)/b`, but zero is excluded.
+fn cotangent_double_angle(
+    solver: &Solver<'_, '_>,
+    form: Expr,
+    unknown: Expr,
+    depth: u32,
+) -> Result<Option<Vec<Case>>, Error> {
+    use BuiltinFunction as F;
+    let ctx = solver.ctx;
+    let Some(&[left, right]) = build::builtin_arguments(ctx, form, F::Add)? else {
+        return Ok(None);
+    };
+    let (Some((u, a)), Some((v, b))) = (cotangent_term(ctx, left)?, cotangent_term(ctx, right)?)
+    else {
+        return Ok(None);
+    };
+    let two = build::integer(ctx, 2)?;
+    let (u, a, b) = if build::multiply(ctx, &[two, u])? == v {
+        (u, a, b)
+    } else if build::multiply(ctx, &[two, v])? == u {
+        (v, b, a)
+    } else {
+        return Ok(None);
+    };
+    if !is_real(ctx, u)? || !verin_core_functions::generator_guards(ctx, &[u], &[])?.is_empty() {
+        return Ok(None);
+    }
+    let level = build::divide(
+        ctx,
+        build::add(ctx, &[build::multiply(ctx, &[two, a])?, b])?,
+        b,
+    )?;
+    let Some(number) = build::rational_value(ctx, level)? else {
+        return Ok(None);
+    };
+    if number.signum() <= 0 {
+        return value::always(ctx, value::empty_set(ctx)?).map(Some);
+    }
+    // A positive finite tangent square excludes every pole of either cotangent.
+    let tangent = ctx.construct_builtin(F::Tan, &[u])?;
+    let residual = build::subtract(ctx, ctx.power(tangent, two)?, level)?;
+    let fork = solver.for_arm();
+    let cases = fork.solve(&[residual], &[unknown], depth + 1)?;
+    if !fork.definedness.borrow().is_empty() {
+        return Ok(None);
+    }
+    for case in &cases {
+        for part in value::union_parts(ctx, case.set)? {
+            if value::is_unsolved(ctx, part)? {
+                return Ok(None);
+            }
+        }
+    }
+    solver
+        .next_integer_parameter
+        .set(fork.next_integer_parameter.get());
+    Ok(Some(cases))
+}
+
+/// Read a nonzero rational times `cos(u)/sin(u)`; do not cancel factors.
+fn cotangent_term(ctx: &Ctx<'_>, term: Expr) -> Result<Option<(Expr, Expr)>, Error> {
+    use BuiltinFunction as F;
+    let mut cosine = None;
+    let mut sine = None;
+    let mut factors = Vec::new();
+    let minus_one = build::integer(ctx, -1)?;
+    for &factor in
+        build::builtin_arguments(ctx, term, F::Multiply)?.unwrap_or(std::slice::from_ref(&term))
+    {
+        if let Some(&[u]) = build::builtin_arguments(ctx, factor, F::Cos)? {
+            if cosine.replace(u).is_some() {
+                return Ok(None);
+            }
+        } else if let Some(&[base, power]) = build::builtin_arguments(ctx, factor, F::Power)? {
+            let Some(&[u]) = build::builtin_arguments(ctx, base, F::Sin)? else {
+                return Ok(None);
+            };
+            if power != minus_one || sine.replace(u).is_some() {
+                return Ok(None);
+            }
+        } else if build::rational_value(ctx, factor)?.is_some_and(|q| !q.is_zero()) {
+            factors.push(factor);
+        } else {
+            return Ok(None);
+        }
+    }
+    match (cosine, sine) {
+        (Some(u), Some(v)) if u == v => Ok(Some((u, build::multiply(ctx, &factors)?))),
+        _ => Ok(None),
+    }
 }
 
 fn solve_kernel(
