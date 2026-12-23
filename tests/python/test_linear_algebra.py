@@ -49,9 +49,11 @@ def test_singular_matrices_raise():
 
 
 @pytest.mark.parametrize("exponent", [None, -1, -2])
-def test_inverse_rejects_singularity_proved_by_the_matrix_condition(exponent):
+@pytest.mark.parametrize("second_pivot", [1, None])
+def test_inverse_rejects_singularity_proved_by_the_matrix_condition(exponent, second_pivot):
     x = Symbol("inverse_x")
-    matrix = Matrix([[x, 0], [0, 1]]).assume(x.equal_to(0))
+    y = Symbol("inverse_y") if second_pivot is None else second_pivot
+    matrix = Matrix([[x, 0], [0, y]]).assume(x.equal_to(0))
     with pytest.raises(SingularMatrixError):
         (matrix.inverse() if exponent is None else matrix ** exponent).evaluate()
 
@@ -62,6 +64,12 @@ def test_invertibility_respects_conditions_on_the_matrix():
     assert a.is_invertible() is Unknown
     assert a.assume(x.not_equal_to(0)).is_invertible() is True
     assert a.assume(x.equal_to(0), refine=True).is_invertible() is False
+
+    y = Symbol("invertibility_y")
+    triangular = Matrix([[x, 1], [0, y]])
+    assert triangular.assume(x.equal_to(0)).is_invertible() is False
+    assert triangular.assume(x.not_equal_to(0)).is_invertible() is Unknown
+    assert triangular.assume(x.not_equal_to(0) & y.not_equal_to(0)).is_invertible() is True
 
 
 def test_linear_solve():
