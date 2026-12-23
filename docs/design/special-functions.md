@@ -656,7 +656,8 @@ $O(|x|^{-1/4})$. These are not direction-independent limits at complex infinity.
 Certified evaluation starts with bounded power series and connection
 formulas whose denominators are certified nonzero, using integer-order
 formulas where they are supported. Airy uses bounded entire series,
-a decaying K connection in a sector about the positive ray for Ai, and
+a decaying K connection in a sector about the positive ray for Ai,
+bounded Laplace moments on the growing positive real ray for Bi, and
 a bounded Hankel connection on the negative real ray for both functions.
 Hankel and spherical enclosures compose the cylindrical enclosures.
 For the first-kind $J$ and $I$, the order partial differentiates the

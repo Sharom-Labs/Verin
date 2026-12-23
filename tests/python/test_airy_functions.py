@@ -75,3 +75,9 @@ def test_airy_oscillatory_negative_ray_decays(fn):
 def test_airy_negative_tail_encloses_oscillatory_reference(fn, reference):
     # mpmath at 90 decimal digits, rounded to 64 significant digits.
     assert exact(reference).element_of(fn(-100).numeric(bits=16).enclosure).always()
+
+
+def test_airy_bi_encloses_large_positive_tail():
+    # mpmath at 90 decimal digits, rounded to 64 significant digits.
+    reference = exact("6.041223996670201399005265070182359278907776049138738619550857341e+288")
+    assert reference.element_of(special.airy_bi(100).numeric(bits=24).enclosure).always()

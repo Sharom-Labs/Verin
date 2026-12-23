@@ -56,6 +56,9 @@ impl Expander<'_, '_> {
         };
         let (start, slope) = if regular_center {
             let point = a.to_expr(&center)?;
+            if !ctx.facts(point)?.is_finite_scalar() {
+                return Err(self.no_rule(e));
+            }
             (head.call(ctx, &[point])?, airy_slope(ctx, head, point)?)
         } else if head == Named::AiryAi {
             (

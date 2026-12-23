@@ -166,13 +166,14 @@ def test_bessel_families_have_their_fixed_order_positive_ray_limits(fn, grows):
     (special.bessel_first_kind, False,
      "-1.193252928061363578900453314094549560000506194171140586675678117"),
     (special.modified_bessel_first_kind, True,
-     "0.144134665751776693872068648397254271192679873394431537181324938"),
+     "-2.145246936933735234563367868820119077887162711976006415032302176"),
 ])
 def test_first_kind_order_derivative_encloses_reference(fun, vary_x, reference):
     t = Symbol("bessel_order_partial_t", domain=Reals)
     quarter = Rational(1, 4)
-    derivative = (fun(t, order=t - 1) if vary_x else fun(quarter, order=t)).derivative(t)
-    enclosure = derivative.substitute({t: 1 if vary_x else quarter}).numeric(bits=12).enclosure
+    eighth = Rational(1, 8)
+    derivative = (fun(t, order=t - eighth) if vary_x else fun(quarter, order=t)).derivative(t)
+    enclosure = derivative.substitute({t: eighth if vary_x else quarter}).numeric(bits=12).enclosure
     assert exact(reference).element_of(enclosure).always()
 
 

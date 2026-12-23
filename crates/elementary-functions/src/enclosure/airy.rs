@@ -14,8 +14,13 @@ use super::{
     {decode, encode, invalid, precision},
 };
 
+mod growing;
+
 fn airy(x: &Complex, bi: bool, w: u64, run: &Run) -> Result<Complex, Error> {
     let ratio = |n, d| quotient(&real(n), &real(d), w, run);
+    if bi && let Some(tail) = growing::bi_tail(x, w, run)? {
+        return Ok(tail);
+    }
     // Ai(x) = sqrt(x/3) K_(1/3)(2 x^(3/2)/3) / π on this part
     // of the principal sector. This avoids cancellation of two large 0F1 terms.
     if !bi
