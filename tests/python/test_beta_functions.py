@@ -97,6 +97,23 @@ def test_complete_beta_positive_integer_special_value_is_exact():
     assert special.beta_function(3, 4) == Rational(1, 60)
 
 
+def test_complete_beta_germ_keeps_the_simple_pole_and_finite_part():
+    x = Symbol("complete_beta_pole_x")
+    jet = special.beta_function(x, Rational(1, 2)).series_expansion(x, up_to=0)
+    assert jet.coefficient_of(power=x**-1) == Rational(1, 1)
+    finite = jet.coefficient_of(power=x**0).numeric(bits=18).enclosure
+    # 2 log(2), an independent reference from the half-shift identity.
+    reference = exact("1.386294361119890618834464242916353136151000268720510508241360018987")
+    assert reference.element_of(finite).always()
+
+
+def test_complete_beta_germ_cancels_the_poles_along_the_given_path():
+    x = Symbol("complete_beta_crossing_x")
+    # The numerator residue in x is -1 and the denominator's is 1/2.
+    jet = special.beta_function(x - 1, x + 1).series_expansion(x, up_to=0)
+    assert jet.coefficient_of(power=x**0) == Rational(-2, 1)
+
+
 def test_regularized_beta_uses_principal_branches_in_the_reflected_complex_disk():
     from verin import I
 

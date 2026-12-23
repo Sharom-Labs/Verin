@@ -337,7 +337,11 @@ choosing a one-parameter restriction. If only $a+b$ is a nonpositive
 integer, the reciprocal gamma factor vanishes, so the value is zero.
 On the regular domain with all three gamma factors finite, the two
 parameter derivatives are $B(a,b)(\psi(a)-\psi(a+b))$ and
-$B(a,b)(\psi(b)-\psi(a+b))$, where $\psi$ is digamma.
+$B(a,b)(\psi(b)-\psi(a+b))$, where $\psi$ is digamma. In a
+one-variable series the parameter path is explicit. When the three gamma
+germs are available, their quotient is taken as a Laurent or Puiseux
+series; pole cancellation along this path does not define the value at
+a singular intersection.
 
 `beta_incomplete(x, alpha=a, beta=b)` is the principal continuation of
 $\int_0^x t^{a-1}(1-t)^{b-1}\,dt$ from $0<x<1$, initially with
