@@ -1004,6 +1004,17 @@ vanish. Thus the rotation and the reciprocal spellings preserve the
 domain of this closed value. In general, replacing an inverse tangent by
 cotangent still needs proof that its cosine is nonzero.
 
+Two smaller assumption-dependent gaps, `a6b764cf` and `edaceb49`,
+combine principal powers of three strictly negative bases. For negative
+real `u`, its principal power is `u^s = |u|^s exp(iπs)`. If `q` is the
+product of the three bases, their combined magnitude power is `(-q)^s`
+and the phase is `exp(3iπs)`. At `s=n/3` this phase is `(-1)^n` for
+integer `n`. At `s=1+3/n`, the phase is `−exp(9iπ/n)`; the minus sign
+and the factor `−q` from the magnitude power give `q`. This is valid
+only for `n≠0` in the second case, as in the original exponent. A rule
+that merely multiplies the negative bases and keeps the shared exponent
+would in general select the wrong principal value.
+
 ### Exact checks for the five sampled value agreements
 
 The rerun records five sampled value agreements. The following checks
@@ -1145,6 +1156,112 @@ A fresh 183-input run at `9c4d83a0` after merging main returned the same
 values and conditions on every input. All calls completed (longest
 157.468 ms), so the saved reference and correctness audits still apply
 and the rankings are unchanged.
+
+### Ordered integer phases: preserve the original proof input
+
+A bounded rational check can reduce an exponential to `1` when its phase
+is an integer multiple of `2πi` after exact division. The simplifier now
+tries that proof before rewriting the phase's children. It preserves the
+original poles, including poles restricted to one piecewise branch.
+
+The 183-input rerun at `e5ac8547` changed no values or condition lists.
+No calls timed out, and the existing audits found no wrong-value or
+domain-change witness. The leading remaining input, `3e4f8c5f`, stayed
+at 83 leaves versus 22: its otherwise value can contract to a guarded
+zero in isolation, but branchwise verification still declines after the
+remaining denominator is rewritten. The focused regression exercises
+an independent selector and checks that the pole stays restricted to
+the exponential branch.
+
+Checking exact congruence of the exponential phases in the remaining
+pole condition then allowed the otherwise branch to contract. The real
+workload's selector is `exp(θ) = 1`, with `θ = 2πi(b−a)/n` and all three
+symbols integral. At `n = 0` the selector is undefined, and the simplified
+result retains that exclusion. At `n ≠ 0`, the true branch divides `n`
+by `n`. The otherwise branch is reached only when `exp(θ) ≠ 1`; its
+quotient is zero because `exp(nθ) = 1`. The result retains the nonzero
+denominator condition on that branch only. The shorter spelling of the
+phase in this condition is the same rational function with the same
+pole, so it does not change the selected branch's domain.
+
+**No Verin wrong-value or domain-change witness.** The 183-input rerun
+at `e6fe49fc` changed only `3e4f8c5f`, from 83 to 27 leaves against 22
+for both references. The independent audit agreed at all 14 defined
+points and all three poles. The argument above covers the entire domain.
+All calls completed (longest 237.002 ms). The changed call took 0.737 ms;
+these shared-load times are not a paired speed comparison.
+
+| Family | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify | Excess vs Simplify | Excess vs FullSimplify |
+|---|---:|---:|---:|---:|
+| All (183 distinct inputs) | 39 / 102 / 41 | 51 / 108 / 19 | 153 | 370 |
+| Rational | 25 / 27 / 5 | 26 / 27 / 1 | 100 | 192 |
+| Radical | 15 / 25 / 26 | 25 / 26 / 12 | 93 | 290 |
+| Assumptions | 15 / 13 / 4 | 17 / 14 / 1 | 82 | 92 |
+| Exponential and logarithmic | 16 / 23 / 6 | 19 / 23 / 1 | 53 | 76 |
+| Trigonometric | 13 / 43 / 9 | 16 / 46 / 3 | 43 | 72 |
+| Complex | 3 / 13 / 10 | 7 / 18 / 1 | 19 | 98 |
+| Hyperbolic | 2 / 6 / 3 | 4 / 6 / 1 | 7 | 23 |
+| Piecewise | 1 / 2 / 1 | 1 / 2 / 1 | 5 | 5 |
+| Algebraic | 0 / 3 / 4 | 0 / 4 / 3 | 0 | 0 |
+
+Excess excludes witnessed reference domain extensions. The five residual
+leaves on `3e4f8c5f` are in the unchanged selector. The largest remaining
+same-domain gap is the principal Laurent square root (`6d50afc5`,
+53 vs 20 leaves against `Simplify`).
+
+
+The rerun on merged main `d4db6661` returned identical values and conditions
+on all 183 inputs (longest 655.917708 ms); all audits and the ranking above
+are unchanged.
+
+### Principal roots of real Laurent squares
+
+For small real Laurent polynomials, factor the radicand and recognize an
+exact rational square, then propose the magnitude of its square root.
+The scan bounds the symbols, integer exponents and expanded term count.
+A single inverse of order at most two stays on the lightweight
+square paths rather than entering Laurent factorization.
+Factoring only proposes a value: the independent checker proves the
+radicand equals the square of a finite real witness with the same domain.
+It retains separate guards on the input and output, including in
+certificate replay.
+
+No Verin wrong-value or domain-change witness appeared in the 183-input
+rerun at `e8952807`. Only `6d50afc5` changed: 53 to 20 leaves, tying
+`Simplify` and leaving a two-leaf gap against `FullSimplify`. The audit
+agreed at 17 defined points and eight poles. Exactly, multiplying the
+radicand by `(xyz)²` gives `(x²+y²+z²)²`, and the source requires all
+three real coordinates to be nonzero. The result is therefore
+`(x²+y²+z²)/(|x||y||z|)` on precisely that domain. All Verin calls
+completed (longest 205.329 ms). The changed call took 1.185 ms against the
+saved 55.038 and 280.231 ms; this was a quality rerun, not a new paired
+speed comparison.
+
+| Family | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify | Excess vs Simplify | Excess vs FullSimplify |
+|---|---:|---:|---:|---:|
+| All (183 distinct inputs) | 38 / 103 / 41 | 51 / 108 / 19 | 120 | 337 |
+| Rational | 24 / 28 / 5 | 26 / 27 / 1 | 67 | 159 |
+| Radical | 14 / 26 / 26 | 25 / 26 / 12 | 60 | 257 |
+| Exponential and logarithmic | 16 / 23 / 6 | 19 / 23 / 1 | 53 | 76 |
+| Assumptions | 14 / 14 / 4 | 17 / 14 / 1 | 49 | 59 |
+| Trigonometric | 13 / 43 / 9 | 16 / 46 / 3 | 43 | 72 |
+| Complex | 3 / 13 / 10 | 7 / 18 / 1 | 19 | 98 |
+| Hyperbolic | 2 / 6 / 3 | 4 / 6 / 1 | 7 | 23 |
+| Piecewise | 1 / 2 / 1 | 1 / 2 / 1 | 5 | 5 |
+| Algebraic | 0 / 3 / 4 | 0 / 4 / 3 | 0 | 0 |
+
+Excess excludes witnessed reference domain extensions. Rational remains
+the leading group against `Simplify`. The largest remaining same-domain
+gaps are the closed angle quotient `b8234d17` (49 vs 38 leaves) and
+collection of repeated positive-base powers in `0ee7280d` (51 vs 40).
+
+The rerun at `3c0e8e0a`, with the new checker confined to multiplicative
+quotient shapes, returned identical values and conditions on all 183
+inputs (longest 157.283 ms). The ranking and audits are unchanged.
+
+
+The final pole-order screen at `4584b4db` also returned identical values and
+conditions on all 183 inputs (longest 142.691416 ms).
 
 ## OpenSymbolicRules search moves
 
