@@ -24,6 +24,9 @@ impl Expander<'_, '_> {
         let origin = Bound::new(0, 1);
         let zp = self.with_valuation(z, origin)?;
         if zp.valuation() == Some(0) {
+            if self.constant_part(&zp, "lerch_transcendent")?.is_one() {
+                return self.lerch_at_one(e, [z, s, a], bound);
+            }
             return self.lerch_regular(e, [z, s, a], bound);
         }
         let sp = self.expand(s, origin)?;

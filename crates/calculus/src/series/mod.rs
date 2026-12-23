@@ -38,6 +38,7 @@ mod jacobi;
 mod lambert;
 pub(crate) mod leading;
 mod lerch;
+mod lerch_boundary;
 pub(crate) mod node;
 pub(crate) mod operations;
 pub(crate) mod point;
