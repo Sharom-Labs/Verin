@@ -488,7 +488,13 @@ impl Solver<'_, '_> {
     ) -> Result<Vec<Case>, Error> {
         let ctx = self.ctx;
         let mut polynomials = Vec::with_capacity(forms.len());
-        let forms = &self.without_parameter_denominators(forms, unknowns)?;
+        let mut forms = self.without_parameter_denominators(forms, unknowns)?;
+        if self.selection.automatic {
+            for form in &mut forms {
+                *form = scalar_power_base(ctx, *form)?;
+            }
+        }
+        let forms = &forms;
         for &form in forms {
             match polynomial::read(ctx, form, unknowns)? {
                 Some(p) => polynomials.push(p),
@@ -690,6 +696,24 @@ impl Solver<'_, '_> {
         }
         self.unsolved(forms, unknowns)
     }
+}
+
+/// Positive integer powers preserve a scalar's zero set. Remove the
+/// power before expanding a repeated root into opaque coefficients, but
+/// leave fractional and negative powers (and potentially shaped values)
+/// alone. The base keeps its own domain and any guards it carries.
+fn scalar_power_base(ctx: &Ctx<'_>, mut form: Expr) -> Result<Expr, Error> {
+    use verin_kernel::BuiltinFunction as F;
+    while let Some(&[base, exponent]) = build::builtin_arguments(ctx, form, F::Power)?
+        && let NodeView::Integer(power) = ctx.view(exponent)?
+        && !power.is_zero()
+        && !power.is_negative()
+        && ctx.facts(base)?.is_finite_scalar()
+    {
+        ctx.check()?;
+        form = base;
+    }
+    Ok(form)
 }
 
 /// Whether `e` has a power with a negative exponent (a denominator).

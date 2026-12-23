@@ -12,6 +12,24 @@ fn a_repeated_root_is_listed_once() {
 }
 
 #[test]
+fn a_scalar_positive_power_keeps_its_complex_zero() {
+    use verin_api::{RewritingOperations, SolvingOperations};
+    with_ctx(|ctx| {
+        let answer = solve_with(ctx, "(1-x-I)^4 = 0", "x", "auto")?;
+        assert!(
+            ctx.is_complete(answer, Default::default())?,
+            "{}",
+            cases_text(ctx, answer)
+        );
+        assert_eq!(
+            ctx.solution_values(answer, Default::default())?,
+            vec![vec![parse(ctx, "1-I")]]
+        );
+        Ok(())
+    });
+}
+
+#[test]
 fn higher_degrees_give_root_values() {
     assert_eq!(
         solved("x^3 - x - 1", "x"),
