@@ -157,8 +157,12 @@ impl Expander<'_, '_> {
         bound: Bound,
     ) -> Result<Series, Error> {
         let ctx = self.ctx;
-        let verin_kernel::NodeView::Integer(n) = ctx.view(order)? else {
-            return Err(self.no_rule(e));
+        let n = match ctx.view(order)? {
+            verin_kernel::NodeView::Integer(n) => n,
+            verin_kernel::NodeView::Rational(q) => {
+                return self.nonintegral_exponential_integral_series(e, x, q.clone(), bound);
+            }
+            _ => return Err(self.no_rule(e)),
         };
         let n = n
             .to_i64()
@@ -189,5 +193,64 @@ impl Expander<'_, '_> {
             )?;
         }
         self.expand(value, bound)
+    }
+
+    /// Off integral orders, the singular term Γ(1−s)x^(s−1) is
+    /// accompanied by the entire series -Σ (-x)^k/(k!(k+1−s)).
+    fn nonintegral_exponential_integral_series(
+        &mut self,
+        e: Expr,
+        x: Expr,
+        order: Rational,
+        bound: Bound,
+    ) -> Result<Series, Error> {
+        let ctx = self.ctx;
+        let probe = self.with_valuation(x, Bound::new(0, 1))?;
+        let v = probe
+            .valuation()
+            .filter(|v| *v > 0)
+            .ok_or_else(|| self.no_rule(e))?;
+        if !self.place.one_sided()
+            || probe.logs != 0
+            || probe.coefficient_logs != 0
+            || !self.arithmetic.is_positive(&probe.coefficients[0])?
+            || !crate::limit::outcome::is_real(ctx, x)?
+        {
+            return Err(self.no_rule(e));
+        }
+        let int = |n| ctx.integer(Integer::from_i64(n));
+        let rational = |n| Rational::from_integer(Integer::from_i64(n));
+        let shape = Rational::ONE.add(&order.negate(), ctx.run())?;
+        let gamma = Named::GammaFunction.call(ctx, &[ctx.rational(shape.clone())?])?;
+        let power = ctx.power(x, ctx.rational(shape.negate())?)?;
+        let singular = self.expand(ctx.multiply(gamma, power)?, bound)?;
+        let count = (bound.units(probe.denominator) - 1).div_euclid(v) + 1;
+        if count > 128 {
+            return Err(self.no_rule(e));
+        }
+        let mut coefficients = Vec::with_capacity(count.max(0) as usize);
+        let mut term = rational(-1);
+        for k in 0..count {
+            ctx.check()?;
+            let divisor = shape.add(&rational(k), ctx.run())?;
+            coefficients.push(ctx.rational(term.divide(&divisor, ctx.run())?)?);
+            term = term.divide(&rational(-1 - k), ctx.run())?;
+        }
+        let mut polynomial = int(0)?;
+        for c in coefficients.into_iter().rev() {
+            polynomial = ctx.add(c, ctx.multiply(x, polynomial)?)?;
+        }
+        let analytic = self.expand(polynomial, bound)?;
+        let tail = count.max(0).checked_mul(v).ok_or_else(|| self.no_rule(e))?;
+        let remainder = Series {
+            denominator: probe.denominator,
+            start: tail,
+            order: tail,
+            coefficients: Vec::new(),
+            logs: 0,
+            coefficient_logs: 0,
+        };
+        let regular = Series::add(&self.arithmetic, &analytic, &remainder)?;
+        Ok(Series::add(&self.arithmetic, &singular, &regular)?.truncated_to(bound))
     }
 }

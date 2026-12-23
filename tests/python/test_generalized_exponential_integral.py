@@ -30,8 +30,30 @@ def test_generalized_exponential_integral_differentiates_to_previous_order():
     # E₀ has no cut away from zero, but E₁ still does.
     expected = -fun(z, order=0)
     assert fun(z, order=1).derivative(z) == expected.assume(~z.element_of(NonpositiveReals))
-    with pytest.raises(ValueError, match="fixed shape or order"):
-        fun(z, order=z).derivative(z)
+
+
+@pytest.mark.parametrize("order,reference", [
+    (exact("0.75"), "-0.4643350706634834655460322169514907513720460530200277980632042809514"),
+    (exact("2"), "-0.1475062657483923505004113285002278138701460723555114179830235414528"),
+])
+def test_generalized_exponential_integral_encloses_its_order_derivative(order, reference):
+    # Independent mpmath at 90 digits. Order two exercises the removable
+    # shape singularity of the separate gamma terms.
+    s = Symbol("exp_integral_order_s")
+    fun = special.generalized_exponential_integral(exact("0.5"), order=s)
+    result = fun.derivative(s).substitute({s: order}).numeric(bits=14).enclosure
+    assert exact(reference).element_of(result).always()
+
+
+def test_generalized_exponential_integral_retains_both_chain_rule_terms():
+    s = Symbol("exp_integral_varying_s", domain=Reals)
+    fun = special.generalized_exponential_integral
+    point = exact("0.5")
+    order_term = fun(point, order=s).derivative(s).substitute({s: point})
+    actual = fun(s, order=s).derivative(s).substitute({s: point})
+    # The E argument derivative independently equals minus the prior order.
+    shifted = 1 + actual - order_term + fun(point, order=point - 1)
+    assert exact("1").element_of(shifted.numeric(bits=12).enclosure).always()
 
 
 def test_generalized_exponential_integral_encloses_both_complex_components():
@@ -63,6 +85,22 @@ def test_generalized_exponential_integral_origin_series_keeps_the_integer_order(
     x = Symbol("generalized_exp_integral_jet_x", domain=Reals)
     y = special.generalized_exponential_integral(x, order=order).series_expansion(x, up_to=2, side="right")
     assert y.coefficient_of(power=x**power) == exact(coefficient)
+
+
+@pytest.mark.parametrize("order,constant,scale", [
+    (exact("0.5"), exact("-2"), exact("1")),
+    (exact("1.5"), exact("2"), exact("-2")),
+])
+def test_generalized_exponential_integral_fractional_jet_keeps_two_scales(order, constant, scale):
+    from verin import pi
+
+    x = Symbol("fractional_exp_integral_jet_x", domain=Reals)
+    jet = special.generalized_exponential_integral(x, order=order).series_expansion(x, up_to=1, side="right")
+    assert jet.coefficient_of(power=x**0) == constant
+    actual = jet.coefficient_of(power=x**(order - 1))
+    # Γ(±1/2) = (1 or -2)√π.
+    normalized = (actual / (scale * pi**exact("0.5"))).numeric(bits=14).enclosure
+    assert exact("1").element_of(normalized).always()
 
 
 @pytest.mark.parametrize(("fun", "argument", "mantissa", "exponent"), [
