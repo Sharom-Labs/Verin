@@ -10,8 +10,8 @@
 //!   becomes the otherwise branch);
 //! - splices a branch whose value is itself a piecewise value, when that
 //!   value is total (has an otherwise branch) or is the last branch;
-//! - merges adjacent branches with the same value (`c₁ ∨ c₂`: the second is
-//!   reached only where the first is false, so the order is kept);
+//! - merges adjacent branches with the same value when both tests are
+//!   total (`c₁ ∨ c₂`); it never skips a test that could be undefined;
 //! - floats out the first condition's guards (it is always evaluated) and
 //!   the guards every branch value carries (wherever the value is defined,
 //!   one of them was chosen);
@@ -232,7 +232,7 @@ fn add_decided(
     }
 }
 
-/// Merges adjacent branches with the same value: `c₁ ∨ c₂`.
+/// Merges adjacent branches with the same value and total tests: `c₁ ∨ c₂`.
 fn merge_adjacent(
     construction: &Construction<'_, '_>,
     branches: &mut Vec<Branch>,
@@ -242,7 +242,13 @@ fn merge_adjacent(
     let mut kept: Vec<Branch> = Vec::with_capacity(branches.len());
     for &branch in branches.iter() {
         match kept.last_mut() {
-            Some(last) if last.value == branch.value => {
+            Some(last)
+                if last.value == branch.value
+                    && decide::condition_is_total(ctx, last.condition)?
+                    && decide::condition_is_total(ctx, branch.condition)? =>
+            {
+                // Removing an absorbing constant or floating a guard out
+                // of the disjunction must not skip or require a partial test.
                 last.condition = logic::disjunction(ctx, last.condition, branch.condition)?;
                 construction.cite("Verin.Rules.piecewiseMergeAdjacent");
                 changed = true;

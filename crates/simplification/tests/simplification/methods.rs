@@ -544,6 +544,30 @@ fn piecewise_zips_only_the_same_ordered_partition() {
 }
 
 #[test]
+fn piecewise_retains_the_pole_of_a_test_whose_value_is_known_when_defined() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        let zero = parse(ctx, "0");
+        let one = parse(ctx, "1");
+        for (source, expected) in [
+            ("Piecewise((7, abs(1/x) >= 0), otherwise=3)", "7"),
+            ("Piecewise((7, abs(1/x) < 0), otherwise=3)", "3"),
+            ("Piecewise((7, abs(1/x) >= 0), otherwise=7)", "7"),
+        ] {
+            let result = ctx.simplify(parse(ctx, source), SimplifyOptions::default())?;
+            let at = |value| ctx.substitute_exact(result, &[(x, value)], Default::default());
+            assert_eq!(at(one)?, parse(ctx, expected));
+            assert!(
+                matches!(at(zero), Err(e) if matches!(e.kind, verin::ErrorKind::Undefined { .. })),
+                "{source}"
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn closed_quadratic_radicals_preserve_the_principal_branch_and_decline_unknown_signs() {
     let options = SimplifyOptions {
         method: methods(&["radicals"]),

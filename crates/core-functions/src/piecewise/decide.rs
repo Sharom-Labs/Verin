@@ -9,7 +9,7 @@ use std::cmp::Ordering;
 
 use verin_arithmetic::{Integer, Rational};
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, NodeView, StandardDomain, Truth,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, IdSet, NodeView, StandardDomain, Truth,
 };
 
 use crate::facts::{nonnegative, nonpositive, nonzero};
@@ -42,7 +42,14 @@ pub fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
         for &part in arguments {
             match decide(ctx, part)? {
                 truth if truth == stop => return Ok(stop),
-                Truth::Unknown | Truth::UnknownWith(_) => result = Truth::Unknown,
+                Truth::Unknown | Truth::UnknownWith(_) => {
+                    // A later absorbing constant cannot skip a pole in an
+                    // earlier test that is evaluated first.
+                    if !condition_is_total(ctx, part)? {
+                        return Ok(Truth::Unknown);
+                    }
+                    result = Truth::Unknown;
+                }
                 _ => {}
             }
         }
@@ -50,11 +57,14 @@ pub fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
     }
     match *arguments {
         [part] if is(F::Not) => Ok(negate(decide(ctx, part)?)),
-        [left, right] if is(F::Implies) => Ok(match (decide(ctx, left)?, decide(ctx, right)?) {
-            (Truth::False, _) | (_, Truth::True) => Truth::True,
-            (Truth::True, Truth::False) => Truth::False,
-            _ => Truth::Unknown,
-        }),
+        [left, right] if is(F::Implies) => match decide(ctx, left)? {
+            Truth::False => Ok(Truth::True),
+            Truth::True => decide(ctx, right),
+            _ if condition_is_total(ctx, left)? && decide(ctx, right)? == Truth::True => {
+                Ok(Truth::True)
+            }
+            _ => Ok(Truth::Unknown),
+        },
         [left, right] if is(F::Equal) => equal(ctx, left, right),
         [left, right] if is(F::NotEqual) => Ok(negate(equal(ctx, left, right)?)),
         [left, right] if is(F::Greater) => order(ctx, left, right, false),
@@ -64,6 +74,56 @@ pub fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
         [element, set] if is(F::Element) => membership(ctx, element, set),
         _ => Ok(Truth::Unknown),
     }
+}
+
+/// Sufficient evidence that evaluating a predicate cannot hit a pole.
+/// For a connective, requiring every part to be total is conservative:
+/// short-circuit evaluation may need fewer of them at any one point.
+pub(super) fn condition_is_total(ctx: &Ctx<'_>, condition: Expr) -> Result<bool, Error> {
+    use BuiltinFunction as F;
+    let mut pending = vec![condition];
+    let mut seen = IdSet::default();
+    while let Some(next) = pending.pop() {
+        if !seen.insert(next) {
+            continue;
+        }
+        ctx.check()?;
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(next)?
+        else {
+            return Ok(false);
+        };
+        if function == F::True.id() || function == F::False.id() {
+            continue;
+        }
+        if [F::And, F::Or, F::Implies, F::Not]
+            .iter()
+            .any(|f| f.id() == function)
+        {
+            pending.extend_from_slice(arguments);
+        } else if [
+            F::Equal,
+            F::NotEqual,
+            F::Greater,
+            F::GreaterOrEqual,
+            F::Less,
+            F::LessOrEqual,
+        ]
+        .iter()
+        .any(|f| f.id() == function)
+        {
+            for &value in arguments {
+                if !crate::guards::defined(ctx, value)? {
+                    return Ok(false);
+                }
+            }
+        } else {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 fn negate(truth: Truth) -> Truth {
@@ -120,11 +180,12 @@ fn equal(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<Truth, Error> {
     if let (Some(a), Some(b)) = (exact(ctx, left)?, exact(ctx, right)?) {
         return Ok(decided(a == b));
     }
-    Ok(match difference(ctx, left, right)? {
+    let truth = match difference(ctx, left, right)? {
         Some(bits) if bits.contains(FactBits::ZERO) => Truth::True,
         Some(bits) if nonzero(bits) => Truth::False,
         _ => Truth::Unknown,
-    })
+    };
+    require_total_operands(ctx, left, right, truth)
 }
 
 /// `left > right`, or `left ≥ right` when `or_equal`.
@@ -141,20 +202,39 @@ fn order(ctx: &Ctx<'_>, left: Expr, right: Expr, or_equal: bool) -> Result<Truth
     };
     let positive = bits.contains(FactBits::POSITIVE);
     let negative = bits.contains(FactBits::NEGATIVE);
-    Ok(match or_equal {
+    let truth = match or_equal {
         false if positive => Truth::True,
         false if nonpositive(bits) => Truth::False,
         true if nonnegative(bits) => Truth::True,
         true if negative => Truth::False,
         _ => Truth::Unknown,
-    })
+    };
+    require_total_operands(ctx, left, right, truth)
+}
+
+fn require_total_operands(
+    ctx: &Ctx<'_>,
+    left: Expr,
+    right: Expr,
+    truth: Truth,
+) -> Result<Truth, Error> {
+    if matches!(truth, Truth::True | Truth::False)
+        && (!crate::guards::defined(ctx, left)? || !crate::guards::defined(ctx, right)?)
+    {
+        return Ok(Truth::Unknown);
+    }
+    Ok(truth)
 }
 
 /// Membership in a standard number set (with sign facts), as the sets
 /// crate describes the set. Exact numbers are decided either way; other
 /// values only when their facts prove membership.
 fn membership(ctx: &Ctx<'_>, element: Expr, set: Expr) -> Result<Truth, Error> {
-    membership_at(ctx, element, set, 64)
+    let truth = membership_at(ctx, element, set, 64)?;
+    if matches!(truth, Truth::True | Truth::False) && !crate::guards::defined(ctx, element)? {
+        return Ok(Truth::Unknown);
+    }
+    Ok(truth)
 }
 
 fn membership_at(ctx: &Ctx<'_>, element: Expr, set: Expr, remaining: u8) -> Result<Truth, Error> {
