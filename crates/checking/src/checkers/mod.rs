@@ -250,7 +250,9 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
     Ok(direct_elementary_definition(ctx, expression, result)?
         || polynomial::square_instance(ctx, expression, result)?
         || radicals::inverse_identity(ctx, expression, result)?
+        || polynomial::radical_zero::identity(ctx, expression, result)?
         || polynomial::exact_identity(ctx, expression, result)?
+        || polynomial::quadratic_quotient::identity(ctx, expression, result)?
         || quadratic_circle::identity(ctx, expression, result)?
         || polynomial::euler::zero_identity(ctx, expression, result)?
         || match ctx.view(result)? {
@@ -316,6 +318,43 @@ pub fn principal_power_composition(
             && ctx.facts(base)?.is_finite_scalar(),
     )
 }
+/// Internal simplifier bridge: only return a quadratic quotient if an exact
+/// check of both its value and original domain accepts it after cancellation.
+#[doc(hidden)]
+pub fn quadratic_quotient_candidates(
+    ctx: &Ctx<'_>,
+    input: Expr,
+    mut cancel: impl FnMut(Expr) -> Result<Expr, Error>,
+) -> Result<Vec<Expr>, Error> {
+    use polynomial::quadratic_quotient::{guard, identity, propose};
+    let mut verified = Vec::new();
+    for conjugate in [false, true] {
+        let Some(raw) = propose(ctx, input, conjugate)? else {
+            continue;
+        };
+        let cancelled = match cancel(raw) {
+            Ok(value) => value,
+            Err(error) if matches!(error.kind, verin_kernel::ErrorKind::Undefined { .. }) => {
+                continue;
+            }
+            Err(error) => return Err(error),
+        };
+        // Cancellation's guards refer to its intermediate (possibly
+        // conjugated) input. Check the value on the actual source domain.
+        let value = match ctx.view(cancelled)? {
+            NodeView::Guarded { value, .. } => value,
+            _ => cancelled,
+        };
+        if let Some(candidate) = guard(ctx, input, value)?
+            && !verified.contains(&candidate)
+            && identity(ctx, input, candidate)?
+        {
+            verified.push(candidate);
+        }
+    }
+    Ok(verified)
+}
+
 /// Exact equality of bounded expressions with trigonometric and exponential
 /// terms, including both sides' domains. Declines outside the Euler reader.
 pub fn exact_wave_identity(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Result<bool, Error> {
