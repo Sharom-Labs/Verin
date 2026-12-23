@@ -66,6 +66,26 @@ def test_lambert_principal_origin_jet_is_the_local_inverse():
     assert germ.coefficient_of(power=x**3) == Rational(3, 2)
 
 
+def test_lambert_regular_jet_inverts_the_forward_map_to_second_order():
+    from verin import E
+
+    t = Symbol("lambert_regular_principal_t")
+    jet = lambert_w(E + t).series_expansion(t, up_to=2).without_big_o()
+    forward = (jet * exp(jet)).series_expansion(t, up_to=2)
+    first = forward.coefficient_of(power=t).numeric(bits=14).enclosure
+    second = (1 + forward.coefficient_of(power=t**2)).numeric(bits=14).enclosure
+    assert exact("1").element_of(first).always() and exact("1").element_of(second).always()
+
+
+def test_lambert_regular_lower_jet_encloses_its_quadratic_coefficient():
+    t = Symbol("lambert_regular_lower_t")
+    jet = lambert_w(t - Rational(1, 4), branch=-1).series_expansion(t, up_to=2)
+    coefficient = jet.coefficient_of(power=t**2).numeric(bits=14).enclosure
+    # Independent mpmath, 90 decimal digits, for W_{-1}''(-1/4)/2.
+    reference = exact("-3.706792365883180261782055753260605529054887750632548540556684918689")
+    assert reference.element_of(coefficient).always()
+
+
 @pytest.mark.parametrize("branch, sign", [(0, 1), (-1, -1)])
 def test_lambert_branches_split_as_opposite_square_roots(branch, sign):
     from verin import E

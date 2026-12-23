@@ -541,6 +541,11 @@ Other branches remain symbolic. Ambiguous real-domain boundaries are not
 crossed. With branch fixed, the derivative on the open real branch is
 $e^{-W}/(1+W)$; this form is also valid at $W_0(0)=0$, and does not divide
 by zero there. The derivative is not finite at the meeting point.
+Taylor jets at certified real interior points use the derivatives
+$e^{-nW}P_n(W)/(1+W)^{2n-1}$ for $n\ge1$, with $P_1=1$ and
+$P_{n+1}=(1+W)P'_n-((3n-1)+nW)P_n$. This follows by differentiating
+with respect to $W$ and applying the inverse derivative. It does not
+assign an ordinary Taylor jet at either branch's singular points.
 
 `lerch_transcendent(z, s=, a=)` uses the principal powers in
 $\Phi(z,s,a)=\sum_{n\ge0} z^n(a+n)^{-s}$, starting at $|z|<1$,
