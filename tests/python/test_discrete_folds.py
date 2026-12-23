@@ -421,7 +421,7 @@ def test_creative_telescoping_records_a_recurrence_without_claiming_a_closed_for
         assert sum(c * direct(j + i) for i, c in enumerate(values)) == Integer(0)
 
 
-def test_creative_telescoping_does_not_propagate_through_a_singular_initial_step():
+def test_gamma_ratio_closure_checks_a_singular_initial_step_separately():
     from verin import Naturals, settings
 
     n = Symbol('singular_telescoper_n', domain=Naturals)
@@ -438,4 +438,6 @@ def test_creative_telescoping_does_not_propagate_through_a_singular_initial_step
     assert leading.substitute({n: 0}).evaluate() == Integer(0)
     # Although S(0) = 0, S(1) = 3. The recurrence cannot propagate the
     # initial zero across its singular first step.
-    assert not answer.is_complete()
+    assert answer.is_complete()
+    for j, expected in [(0, 0), (1, 3), (4, 324)]:
+        assert answer.substitute({n: j}).evaluate() == Integer(expected)
