@@ -693,8 +693,11 @@ finite limit (for example a negative half-integer order). At noninteger order th
 $Y_\nu=(\cos(\pi\nu)J_\nu-J_{-\nu})/\sin(\pi\nu)$ and
 $K_\nu=\pi(I_{-\nu}-I_\nu)/(2\sin(\pi\nu))$. Integer order is a
 removable parameter singularity, with a logarithmic-series limit; never
-evaluate the connection formula by dividing by zero. The $x$ derivatives
-of $J_\nu,Y_\nu$ are $(F_{\nu-1}-F_{\nu+1})/2$, that of $I_\nu$
+evaluate the connection formula by dividing by zero. At a supported fixed
+noninteger rational order, a positive-side origin jet combines the
+first-kind Puiseux streams at the order and its reflection. The common
+remainder uses the smaller first omitted exponent across both streams.
+The $x$ derivatives of $J_\nu,Y_\nu$ are $(F_{\nu-1}-F_{\nu+1})/2$, that of $I_\nu$
 is $(I_{\nu-1}+I_{\nu+1})/2$, and that of $K_\nu$ is
 $-(K_{\nu-1}+K_{\nu+1})/2$. A varying order is not silently dropped.
 When $x$ is known positive, orders $\pm 1/2$ reduce exactly to their
@@ -727,6 +730,14 @@ pole at zero. At regular nonzero arguments either derivative is
 $\nu F_\nu/x-F_{\nu+1}$, equivalently
 $(F_{\nu-1}-F_{\nu+1}-F_\nu/x)/2$. The composition rule is
 guarded on the principal slit plane and excludes the quotient at zero.
+
+For a positive rational argument center and fixed rational order, the
+cylindrical, Hankel, and spherical Taylor jets start at the value and
+adjacent-order slope. Translate $x^2 F''+b xF'+(\epsilon x^2-\nu(\nu+b-1))F=0$
+about the center: $b=2$ for spherical functions and 1 otherwise,
+and $\epsilon=-1$ for $I,K$ and 1 otherwise. Its nonzero leading
+coefficient gives a triangular coefficient recurrence. Compose this jet
+with the supplied argument series.
 
 Along the positive real ray with fixed real order, the cylindrical,
 Hankel and spherical limits are zero except for $I_\nu$, which diverges
