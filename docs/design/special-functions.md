@@ -182,7 +182,10 @@ Taylor expansion of $w^{-n}e^{-w}$ on short horizontal segments, with a
 Cauchy bound on omitted coefficients and a separate bound on the remote
 exponential tail. At nonpositive integer orders the incomplete gamma factor
 has a positive integer shape, so an exponential times a finite polynomial
-and an integer power avoid the cut without computing a logarithm. Exact
+and an integer power avoid the cut without computing a logarithm. At
+small positive real arguments, positive integer orders can instead start
+from $E_1(z)=-\operatorname{Ei}(-z)$ and use
+$k E_{k+1}(z)=e^{-z}-zE_k(z)$, with all arithmetic rounded outward. Exact
 zero is handled by the convergent integral $\int_1^\infty t^{-n}\,dt$ when
 $\Re(n)>1$. This endpoint is separate from the slit-plane derivative.
 

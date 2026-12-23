@@ -16,6 +16,7 @@ def test_generalized_exponential_integral_requires_order_as_keyword():
 
 @pytest.mark.parametrize("argument, order, value", [
     (2, exact("0.5"), "0.057026123992892048276458871931179907413505508761721693703"),
+    (1, 2, "0.1484955067759220479183599947013392184147638376248596269298581886"),
     (-1, -2, "-2.718281828459045235360287471352662497757247093699959575"),
 ])
 def test_generalized_exponential_integral_encloses_its_real_value(argument, order, value):
@@ -32,27 +33,26 @@ def test_generalized_exponential_integral_differentiates_to_previous_order():
     assert fun(z, order=1).derivative(z) == expected.assume(~z.element_of(NonpositiveReals))
 
 
-@pytest.mark.parametrize("order,reference", [
-    (exact("0.75"), "-0.4643350706634834655460322169514907513720460530200277980632042809514"),
-    (exact("2"), "-0.1475062657483923505004113285002278138701460723555114179830235414528"),
+@pytest.mark.parametrize("argument,order,reference", [
+    ("0.0625", "0.5", "-9.708750034908346709306071191176631984861235440978178379119979356505"),
+    ("0.5", "2", "-0.1475062657483923505004113285002278138701460723555114179830235414528"),
 ])
-def test_generalized_exponential_integral_encloses_its_order_derivative(order, reference):
+def test_generalized_exponential_integral_encloses_its_order_derivative(argument, order, reference):
     # Independent mpmath at 90 digits. Order two exercises the removable
     # shape singularity of the separate gamma terms.
     s = Symbol("exp_integral_order_s")
-    fun = special.generalized_exponential_integral(exact("0.5"), order=s)
-    result = fun.derivative(s).substitute({s: order}).numeric(bits=14).enclosure
+    fun = special.generalized_exponential_integral(exact(argument), order=s)
+    result = fun.derivative(s).substitute({s: exact(order)}).numeric(bits=14).enclosure
     assert exact(reference).element_of(result).always()
 
 
 def test_generalized_exponential_integral_retains_both_chain_rule_terms():
     s = Symbol("exp_integral_varying_s", domain=Reals)
     fun = special.generalized_exponential_integral
-    point = exact("0.5")
-    order_term = fun(point, order=s).derivative(s).substitute({s: point})
-    actual = fun(s, order=s).derivative(s).substitute({s: point})
+    order_term = fun(1, order=s).derivative(s).substitute({s: 0})
+    actual = fun(1 + s, order=s).derivative(s).substitute({s: 0})
     # The E argument derivative independently equals minus the prior order.
-    shifted = 1 + actual - order_term + fun(point, order=point - 1)
+    shifted = 1 + actual - order_term + fun(1, order=-1)
     assert exact("1").element_of(shifted.numeric(bits=12).enclosure).always()
 
 

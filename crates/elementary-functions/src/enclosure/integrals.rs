@@ -257,7 +257,7 @@ fn hyperbolic_ei_tail(
     }))
 }
 
-fn ei(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
+pub(super) fn ei(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
     check(&z.real)?;
     check(&z.imaginary)?;
     if is_real(z) && is_zero(&z.real) {
