@@ -637,6 +637,40 @@ The rational excess against `Simplify` fell from 302 to 272 leaves.
 The changed row used 3.55 million instructions versus 1.71 million before;
 this rerun is a quality comparison, not a new speed ranking.
 
+### Fourth rational fix: separate a shared denominator
+
+When different numerator terms cancel different factors of a common
+product denominator, try splitting only those factors across the sum.
+Every split factor must still occur in a denominator. Group terms having
+the same remaining denominator before building the result, and verify
+exact equality and pole preservation. Splitting without grouping was a
+measured regression on `b8234d17` (63 to 76 leaves), even though it reduced
+Verin's internal cost.
+
+The grouped rerun measured all 183 inputs again and changed two answers.
+Neither changed their larger/equal/smaller classification. The rational
+excess against `Simplify` fell from 272 to 256 leaves.
+
+- `b8234d17`: 63 to 49 leaves, versus 38 for `Simplify` and 20 for
+  `FullSimplify`. The independent closed-value audit agreed. Let
+  `z = (1 + i)/√2` and `w = (1 − i)/√2`. Using `zw = 1`, `z² = i`,
+  and `w² = −i`, the four algebraic divisors in the source reduce to
+  `−4w`, `−4z`, `4z`, and `4w`. Thus the source is
+  `(π/2) (z/tan(πz) + w/tan(πw))`. Both phases are nonreal, so neither
+  tangent has a zero or a pole there. The new answer has this form after
+  multiplying the closed coefficients and using tangent oddness.
+- `cf56bbbd`: 49 to 47 leaves, versus 45 and 44. The audit found 23
+  equal values and 19 jointly undefined points. Let `a`, `b`, `c`
+  denote `caseVar0`, `caseVar1`, `caseVar2`, and let `d` be
+  `caseVar3 − caseVar4`. The original denominator is `abcd`; the new
+  expression is a sum with denominators `c` and `ad`, divided by `b`.
+  Wherever those factors are nonzero, multiplication by `abcd` gives
+  the original numerator. Both spellings exclude precisely the same
+  points under the stated assumptions.
+
+No new wrong-value or domain-change witness appeared. Wall times were
+remeasured under shared load, not used for a revised speed ranking.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
