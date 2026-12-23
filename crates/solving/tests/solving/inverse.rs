@@ -44,6 +44,35 @@ fn a_real_exponential_needs_a_positive_value() {
 }
 
 #[test]
+fn an_exact_positive_base_can_be_inverted_through_a_quadratic_exponent() {
+    use verin_api::RewritingOperations;
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        for (equation, roots) in [
+            ("4^(2*x^2+2*x) = 8", &["-3/2", "1/2"][..]),
+            ("(1/4)^(2*x^2+2*x) = 8", &[][..]),
+            ("4^(x^2) = 0", &[][..]),
+        ] {
+            let answer = solve_with(ctx, equation, "x", "auto")?;
+            assert!(
+                ctx.is_complete(answer, Default::default())?,
+                "{equation}: {}",
+                cases_text(ctx, answer)
+            );
+            let actual = ctx.solution_values(answer, Default::default())?;
+            assert_eq!(actual.len(), roots.len(), "{equation}");
+            for root in roots {
+                assert!(
+                    actual.contains(&vec![parse(ctx, root)]),
+                    "{equation}: {root}"
+                );
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn a_polynomial_in_the_function_is_solved_first() {
     assert_eq!(
         solved_declared(&[("x", "Reals")], "exp(2*x) - 3*exp(x) + 2", "x"),
