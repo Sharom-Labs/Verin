@@ -31,7 +31,7 @@ fn is_invertible(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     }
     let input = super::expression(IS_INVERTIBLE, arguments, 0)?;
     let (matrix, guards) = split_guards(ctx, ctx.force(input)?)?;
-    if let NodeView::Symbol(_) = ctx.view(matrix)?
+    if !crate::deferred::explicit(ctx, matrix)?
         && let Some(shape) = &ctx.facts(matrix)?.domain.shape
         && let [rows, columns] = shape.0.as_slice()
     {
@@ -39,6 +39,7 @@ fn is_invertible(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
         let truth = match verin_core_functions::decide(ctx, square)? {
             Truth::False => Truth::False,
             Truth::True if is_zero(ctx, *rows)? => Truth::True,
+            _ if square_product_has_rank_deficit(ctx, matrix)? => Truth::False,
             _ => Truth::Unknown,
         };
         return Ok(Value::Truth(truth));
@@ -48,6 +49,35 @@ fn is_invertible(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
         return Ok(Value::Truth(Truth::False));
     }
     dense_invertibility(ctx, &dense, &guards).map(Value::Truth)
+}
+
+/// A square product factoring through a strictly smaller space is singular,
+/// independently of any facts about its individual entries.
+pub(crate) fn square_product_has_rank_deficit(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    let NodeView::Call {
+        function,
+        arguments: [left, right],
+    } = ctx.view(e)?
+    else {
+        return Ok(false);
+    };
+    if Some(function) != ctx.registry().function("matrix_multiply") {
+        return Ok(false);
+    }
+    let left_shape = &ctx.facts(*left)?.domain.shape;
+    let right_shape = &ctx.facts(*right)?.domain.shape;
+    let (Some(left_shape), Some(right_shape)) = (left_shape, right_shape) else {
+        return Ok(false);
+    };
+    let ([rows, inner], [shared, columns]) = (left_shape.0.as_slice(), right_shape.0.as_slice())
+    else {
+        return Ok(false);
+    };
+    if rows != columns || inner != shared {
+        return Ok(false);
+    }
+    let smaller = ctx.construct_builtin(BuiltinFunction::Less, &[*inner, *rows])?;
+    Ok(verin_core_functions::decide(ctx, smaller)? == Truth::True)
 }
 
 fn dense_invertibility(ctx: &Ctx<'_>, dense: &Dense, guards: &[Expr]) -> Result<Truth, Error> {

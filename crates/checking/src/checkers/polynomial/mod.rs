@@ -23,6 +23,7 @@ mod gcd;
 pub(crate) mod groebner;
 mod identity;
 mod nonzero;
+pub(super) mod positive_power_shift;
 pub(super) mod quadratic_quotient;
 pub(super) mod radical_zero;
 pub(crate) mod reading;

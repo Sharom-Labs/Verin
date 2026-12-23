@@ -260,6 +260,7 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
         || polynomial::quadratic_quotient::identity(ctx, expression, result)?
         || quadratic_circle::identity(ctx, expression, result)?
         || polynomial::euler::zero_identity(ctx, expression, result)?
+        || polynomial::positive_power_shift::identity(ctx, expression, result)?
         || match ctx.view(result)? {
             NodeView::Call {
                 function,
@@ -749,6 +750,7 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
         || (exact_steps && polynomial::euler::identity(ctx, left, right)?)
         || algebraic_zero_identity(ctx, left, right)?
         || polynomial::radical_zero::identity(ctx, left, right)?
+        || polynomial::positive_power_shift::identity(ctx, left, right)?
     {
         return Ok(EvidenceLevel::VerinProved);
     }

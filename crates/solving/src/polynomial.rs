@@ -75,10 +75,12 @@ pub(crate) fn read(ctx: &Ctx<'_>, e: Expr, unknowns: &[Expr]) -> Result<Option<P
         return Ok(Some(polynomial));
     }
     let expanded = build::expand(ctx, e)?;
-    let expanded = match ctx.view(expanded)? {
-        NodeView::Guarded { value, .. } => value,
-        _ => expanded,
-    };
+    if matches!(ctx.view(expanded)?, NodeView::Guarded { .. }) {
+        // A polynomial value on a restricted domain is not a polynomial
+        // equation on the whole domain. In particular, `expand` can cancel
+        // reciprocals; let the rational solver retain and check their poles.
+        return Ok(None);
+    }
     walk(ctx, expanded, unknowns, false)
 }
 

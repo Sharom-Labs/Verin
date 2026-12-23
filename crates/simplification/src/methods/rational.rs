@@ -54,6 +54,14 @@ pub(crate) fn rational(
     }
     let mut candidates = Vec::new();
     if function == B::Multiply.id()
+        && !tools.exploring
+        && let Some(shifted) = scaled_shifted_power(ctx, arguments)?
+        && let Some(rewrite) = tools.best(node, vec![Rewrite::new(shifted, &[])])?
+        && verin_checking::exact_simplification(ctx, node, shifted)?
+    {
+        return Ok(Some(rewrite));
+    }
+    if function == B::Multiply.id()
         && arguments.len() == 2
         && !tools.exploring
         && let Some(output) = factor_affine_content(tools, arguments)?
@@ -398,6 +406,53 @@ fn operation(tools: &Tools<'_, '_>, name: &str, e: Expr) -> Result<Expr, Error> 
         Err(error) if error.kind == ErrorKind::NotPolynomial => Ok(e),
         result => result,
     }
+}
+
+/// A rational coefficient can already contain the entire denominator.
+/// Move a bounded integral offset into it when the base is a positive
+/// literal. The independent checker still certifies the original domain.
+fn scaled_shifted_power(ctx: &Ctx<'_>, factors: &[Expr]) -> Result<Option<Expr>, Error> {
+    if !(2..=8).contains(&factors.len()) {
+        return Ok(None);
+    }
+    let mut has_coefficient = false;
+    for &factor in factors {
+        has_coefficient |= is_number(ctx, factor)?;
+    }
+    if !has_coefficient {
+        return Ok(None);
+    }
+    for (index, &factor) in factors.iter().enumerate() {
+        let Some(&[base, exponent]) = arguments_of(ctx, factor, B::Power.id())? else {
+            continue;
+        };
+        let Some(terms) = arguments_of(ctx, exponent, B::Add.id())? else {
+            continue;
+        };
+        let positive_literal = match ctx.view(base)? {
+            NodeView::Integer(n) => n.signum() > 0 && n.bit_length() <= 32,
+            NodeView::Rational(q) => {
+                q.signum() > 0 && q.numerator().bit_length().max(q.denominator().bit_length()) <= 32
+            }
+            _ => false,
+        };
+        if terms.len() > 8 || !positive_literal {
+            continue;
+        }
+        for (position, &term) in terms.iter().enumerate() {
+            if !small_integer(ctx, term)?.is_some_and(|n| (1..=16).contains(&n.unsigned_abs())) {
+                continue;
+            }
+            let mut residual = terms.to_vec();
+            residual.remove(position);
+            let variable_power = ctx.power(base, crate::rewrite::sum(ctx, &residual)?)?;
+            let mut product_factors = factors.to_vec();
+            product_factors[index] = variable_power;
+            product_factors.push(ctx.power(base, term)?);
+            return product(ctx, &product_factors).map(Some);
+        }
+    }
+    Ok(None)
 }
 
 /// Whether a negative integer power occurs in the arithmetic tree.

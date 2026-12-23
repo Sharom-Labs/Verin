@@ -354,6 +354,23 @@ def test_abstract_matrix_invertibility_uses_its_shape():
     assert Symbol("abstract_rectangle", domain=Reals**(2, 3)).is_invertible() is False
 
 
+@pytest.mark.parametrize("rows, inner, columns, expected", [
+    (2, 2, 2, Unknown),  # Square shape alone does not prove invertibility.
+    (2, 1, 2, False),    # The product has rank at most one.
+    (2, 2, 3, False),    # No two-sided inverse for a nonsquare matrix.
+])
+def test_abstract_product_invertibility_uses_shape_and_rank_bound(rows, inner, columns, expected):
+    from verin import Reals
+
+    a = Symbol(f"abstract_invertibility_left_{rows}_{inner}", domain=Reals**(rows, inner))
+    b = Symbol(f"abstract_invertibility_right_{inner}_{columns}", domain=Reals**(inner, columns))
+    product = a * b
+    assert product.is_invertible() is expected
+    if rows == columns and inner < rows:
+        with pytest.raises(SingularMatrixError):
+            product.inverse().evaluate()
+
+
 def test_pending_matrix_observations_and_shortcuts():
     from verin import Integer, LazyExpression, exp
     m = Matrix([[1, 2], [0, 1]])
@@ -527,6 +544,30 @@ def test_strict_characteristic_polynomial_keeps_its_coefficient_domain(domain):
     polynomial = symbolic.characteristic_polynomial(Symbol("char_t"))
     assert polynomial.ring == enlarged
     assert polynomial == T-X-Y
+
+
+def test_formal_characteristic_polynomial_supports_exact_root_queries():
+    from verin import Rational, Rationals, settings
+
+    t = Symbol("formal_characteristic_root")
+    half = Rational(1, 2)
+    polynomial = Matrix([[half, 0], [0, half]], entry_domain=Rationals).characteristic_polynomial(t)
+    assert polynomial.real_roots(t) == [half, half]
+    with settings(recording=True) as cfg:
+        indexed = polynomial.root_of(t, 1)
+        certificate, level = cfg.recording.certify(indexed)
+    assert indexed == half
+    assert certificate.kind == "root_isolation"
+    assert level == "verin_proved"
+
+
+def test_formal_characteristic_roots_do_not_lift_finite_field_coefficients():
+    from verin import FiniteField
+
+    t = Symbol("finite_field_characteristic_root")
+    polynomial = Matrix([[2, 0], [0, 2]], entry_domain=FiniteField(3)).characteristic_polynomial(t)
+    with pytest.raises(InvalidArgument, match="rational coefficients"):
+        polynomial.real_roots(t)
 
 
 @pytest.mark.parametrize("n,sign", [(2, 1), (2, -1), (3, 1), (3, -1)])
@@ -1154,4 +1195,16 @@ def test_symbolic_diagonalizability_of_independent_blocks(offset, expected):
     # The interleaved coordinates form two independent blocks. A shared
     # eigenvalue across blocks does not make either block defective.
     a = Matrix([[x, 0, 1, 0], [0, x + 1, 0, 1], [0, 0, x + offset, 0], [0, 0, 0, x]])
+    assert a.is_diagonalizable() is expected
+
+
+@pytest.mark.parametrize("lower", [False, True])
+@pytest.mark.parametrize("corner, expected", [(0, False), (2, True), (None, Unknown)])
+def test_symbolic_diagonalizability_when_a_triangular_block_has_a_repeated_root(corner, expected, lower):
+    x = Symbol("triangular_diagonalizability_x")
+    if corner is None:
+        corner = Symbol("triangular_diagonalizability_corner")
+    a = Matrix([[x, 1, corner], [0, x + 1, 2], [0, 0, x]])
+    if lower:
+        a = a.transpose()
     assert a.is_diagonalizable() is expected

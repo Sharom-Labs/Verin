@@ -36,6 +36,13 @@ pub(crate) fn polylog_order_partial(ctx: &Ctx<'_>, args: &[Value]) -> Result<Val
     let z = super::decode(z)?;
     let s = super::decode(s)?;
     check_inputs(&z, &s, bits)?;
+    if lower(&z.real)? <= integer(-1) && is_real(&s) && lower(&s.real)?.signum() > 0 {
+        match euler::enclose(&z, &s, bits, ctx.run(), true) {
+            Ok(value) => return Ok(super::encode(&value)),
+            Err(error) if error.kind == ErrorKind::PrecisionNotReached => {}
+            Err(error) => return Err(error),
+        }
+    }
     Ok(super::encode(&sum_on_disk(&z, &s, bits, ctx.run(), true)?))
 }
 
@@ -96,7 +103,7 @@ fn enclose(z: &Complex, s: &Complex, bits: u64, run: &Run) -> Result<Complex, Er
         }
     }
     if lower(&z.real)? <= integer(-1) && is_real(s) && lower(&s.real)?.signum() > 0 {
-        match euler::enclose(z, s, bits, run) {
+        match euler::enclose(z, s, bits, run, false) {
             Ok(value) => return Ok(value),
             Err(error) if error.kind == ErrorKind::PrecisionNotReached => {}
             Err(error) => return Err(error),
