@@ -18,6 +18,7 @@ mod content;
 mod coprime;
 mod degree;
 pub(super) mod euler;
+pub(super) mod exponential_residual;
 mod factored;
 mod gcd;
 pub(crate) mod groebner;

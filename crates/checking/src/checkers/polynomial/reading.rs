@@ -16,6 +16,7 @@ use crate::scalars::AtomTable;
 pub(crate) struct Atoms {
     pub list: Vec<Expr>,
     index: IdMap<Expr, usize>,
+    reciprocal_powers: bool,
 }
 
 /// `numerator / denominator`, defined where every `nonzero` polynomial and
@@ -42,9 +43,20 @@ impl Atoms {
     }
 
     pub(crate) fn of(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<Atoms, Error> {
+        Self::discover(ctx, roots, false)
+    }
+
+    /// A value proof on the caller's already-checked domain may read
+    /// `base^(-q)` as the reciprocal of `base^q` for positive rational q.
+    pub(super) fn with_reciprocal_powers(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<Atoms, Error> {
+        Self::discover(ctx, roots, true)
+    }
+
+    fn discover(ctx: &Ctx<'_>, roots: &[Expr], reciprocal_powers: bool) -> Result<Atoms, Error> {
         let mut atoms = Atoms {
             list: Vec::new(),
             index: IdMap::default(),
+            reciprocal_powers,
         };
         let mut seen = IdSet::default();
         let mut pending = roots.to_vec();
@@ -61,7 +73,11 @@ impl Atoms {
                     if function == BuiltinFunction::Power.id()
                         && integer_exponent(ctx, arguments)?.is_none()
                     {
-                        if !is_imaginary_unit(ctx, arguments)? {
+                        if reciprocal_powers
+                            && let Some(positive) = reciprocal_base(ctx, arguments)?
+                        {
+                            pending.push(positive);
+                        } else if !is_imaginary_unit(ctx, arguments)? {
                             atoms.insert(e);
                         }
                     } else if function == BuiltinFunction::Power.id() {
@@ -255,6 +271,14 @@ impl Tree<'_, '_> {
                         return Ok(None);
                     };
                     Some(binary(Op::Power(Some(Rational::ONE)), base, exponent))
+                } else if matches!(&self.atoms, TreeAtoms::Known(atoms) if atoms.reciprocal_powers)
+                    && let Some(positive) = reciprocal_base(self.ctx, arguments)?
+                {
+                    let Some(base) = self.lower(positive, depth - 1)? else {
+                        return Ok(None);
+                    };
+                    let exponent = self.literal(Rational::ONE.negate());
+                    Some(binary(Op::Power(None), base, exponent))
                 } else {
                     self.atoms.atom(e)
                 }
@@ -289,6 +313,18 @@ impl Tree<'_, '_> {
                 Ok(Some(binary(if sum { Op::Add } else { Op::Multiply }, a, b)))
             }
         }
+    }
+}
+
+fn reciprocal_base(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<Expr>, Error> {
+    let [base, exponent] = arguments else {
+        return Ok(None);
+    };
+    match ctx.view(*exponent)? {
+        NodeView::Rational(q) if q.signum() < 0 => {
+            ctx.power(*base, ctx.rational(q.negate())?).map(Some)
+        }
+        _ => Ok(None),
     }
 }
 

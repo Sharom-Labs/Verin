@@ -377,3 +377,131 @@ fn guarded_laurent_square_replays_exactly() {
         Ok(())
     });
 }
+
+/// Exponential cancellation may shorten the value, but must keep the
+/// reciprocal and logarithm restrictions of both original phases.
+#[test]
+fn exponential_residual_cancels_with_its_phase_domain() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes"), ("y", "Complexes")]);
+        let (x, y) = (parse(ctx, "x"), parse(ctx, "y"));
+        let input = parse(ctx, "exp(-(x+log(y)/x)^2)-exp(-(x-log(y)/x)^2)/y^4");
+        let result = ctx.simplify(
+            input,
+            SimplifyOptions {
+                method: methods(&["rational"]),
+                ..Default::default()
+            },
+        )?;
+        let zero = parse(ctx, "0");
+        assert!(matches!(ctx.view(result)?, NodeView::Guarded { value, .. } if value == zero));
+        assert!(verin_checking::exact_simplification(ctx, input, result)?);
+        let at = |a, b| {
+            ctx.substitute_exact(
+                result,
+                &[(x, parse(ctx, a)), (y, parse(ctx, b))],
+                Default::default(),
+            )
+        };
+        assert_eq!(at("2", "1")?, zero);
+        for point in [("0", "1"), ("2", "0")] {
+            assert!(
+                matches!(at(point.0, point.1), Err(e) if matches!(e.kind, ErrorKind::Undefined { .. }))
+            );
+        }
+        Ok(())
+    });
+}
+
+/// A principal root and its reciprocal in different terms of a phase
+/// can cancel without assuming the base is positive or filling its pole.
+#[test]
+fn exponential_residual_cancels_reciprocal_radical_powers() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes"), ("y", "Complexes")]);
+        let input = parse(
+            ctx,
+            "exp(-(sqrt(x)+log(y)/sqrt(x))^2)-exp(-(sqrt(x)-log(y)/sqrt(x))^2)/y^4",
+        );
+        let result = ctx.simplify(
+            input,
+            SimplifyOptions {
+                method: methods(&["rational"]),
+                ..Default::default()
+            },
+        )?;
+        let zero = parse(ctx, "0");
+        assert!(matches!(ctx.view(result)?, NodeView::Guarded { value, .. } if value == zero));
+        assert!(verin_checking::exact_simplification(ctx, input, result)?);
+        let (x, y) = (parse(ctx, "x"), parse(ctx, "y"));
+        let at = |a, b| {
+            ctx.substitute_exact(
+                result,
+                &[(x, parse(ctx, a)), (y, parse(ctx, b))],
+                Default::default(),
+            )
+        };
+        assert_eq!(at("-1", "-1")?, zero);
+        for point in [("0", "1"), ("1", "0")] {
+            assert!(
+                matches!(at(point.0, point.1), Err(err) if matches!(err.kind, ErrorKind::Undefined { .. }))
+            );
+        }
+        Ok(())
+    });
+}
+
+/// Collect a shared fractional power without turning unlike exponents
+/// into independent atoms. The checked result must be smaller exactly.
+#[test]
+fn terms_collect_positive_fractional_power_content() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "PositiveReals"), ("y", "Complexes")]);
+        let input = parse(ctx, "x^(4/3)+y*x^(1/3)");
+        let result = ctx.simplify(
+            input,
+            SimplifyOptions {
+                method: methods(&["terms"]),
+                ..Default::default()
+            },
+        )?;
+        assert!(verin_simplification::size(ctx, result)? < verin_simplification::size(ctx, input)?);
+        assert!(verin_checking::exact_simplification(ctx, input, result)?);
+        Ok(())
+    });
+}
+
+/// A polynomial part can be separated from a proper fraction without
+/// discarding the original affine pole.
+#[test]
+fn monic_affine_quotient_separates_without_losing_its_pole() {
+    with_ctx(|ctx| {
+        declare(
+            ctx,
+            &[
+                ("x", "Complexes"),
+                ("y", "Complexes"),
+                ("z", "Complexes"),
+                ("a", "Complexes"),
+                ("b", "Complexes"),
+            ],
+        );
+        let input = parse(ctx, "(a*(x+y*z)+y*b)/(x+y*z)");
+        let result = ctx.simplify(
+            input,
+            SimplifyOptions {
+                method: methods(&["rational"]),
+                ..Default::default()
+            },
+        )?;
+        assert!(verin_simplification::size(ctx, result)? < verin_simplification::size(ctx, input)?);
+        assert!(verin_checking::exact_simplification(ctx, input, result)?);
+        let point = [("x", "-1"), ("y", "1"), ("z", "1"), ("a", "1"), ("b", "1")]
+            .map(|(var, value)| (parse(ctx, var), parse(ctx, value)));
+        assert!(
+            matches!(ctx.substitute_exact(result, &point, Default::default()),
+            Err(err) if matches!(err.kind, ErrorKind::Undefined { .. }))
+        );
+        Ok(())
+    });
+}

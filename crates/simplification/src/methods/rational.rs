@@ -5,6 +5,7 @@
 
 mod angle_quotient;
 mod homogeneous;
+mod monic_quotient;
 mod residual_zero;
 mod separate;
 mod trig_quotient;
@@ -122,6 +123,12 @@ pub(crate) fn rational(
     {
         return Ok(Some(rewrite));
     }
+    if (is_sum || function == B::Multiply.id())
+        && !tools.exploring
+        && let Some(rewrite) = exponential_residual(tools, node)?
+    {
+        return Ok(Some(rewrite));
+    }
     let division = divides(ctx, node, &mut 0)?;
     if is_sum
         && !tools.exploring
@@ -136,6 +143,11 @@ pub(crate) fn rational(
     }
     if division {
         if function == B::Multiply.id() {
+            if !tools.exploring
+                && let Some(rewrite) = monic_quotient::separate(tools, node, arguments)?
+            {
+                return Ok(Some(rewrite));
+            }
             if !tools.exploring
                 && let Some(rewrite) = separate::separate(tools, node, arguments)?
             {
@@ -197,9 +209,17 @@ fn rational_exponent(
     Ok(None)
 }
 
-/// Try normalizing a wide residual before traversing all its
-/// children. A shared reciprocal can likewise make a whole sum
-/// small even when none of its numerators simplifies individually.
+fn exponential_residual(tools: &mut Tools<'_, '_>, node: Expr) -> Result<Option<Rewrite>, Error> {
+    let Some(output) = verin_checking::checkers::exponential_residual_candidate(tools.ctx, node)?
+    else {
+        return Ok(None);
+    };
+    tools.best(node, vec![Rewrite::new(output, &[])])
+}
+
+/// Try normalizing a residual before traversing its children. Reading the
+/// original exponential phases also avoids rearranging one of them in
+/// isolation and hiding the cancellation.
 pub(crate) fn root_preflight(
     tools: &mut Tools<'_, '_>,
     node: Expr,
@@ -207,6 +227,9 @@ pub(crate) fn root_preflight(
     let ctx = tools.ctx;
     if arguments_of(ctx, node, B::Exp.id())?.is_some() {
         return rational(tools, node, false);
+    }
+    if let Some(rewrite) = exponential_residual(tools, node)? {
+        return Ok(Some(rewrite));
     }
     let size = tools.size(node)?;
     if arguments_of(ctx, node, B::Add.id())?.is_some()

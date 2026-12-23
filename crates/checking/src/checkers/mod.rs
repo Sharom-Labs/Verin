@@ -32,6 +32,7 @@ pub mod matrices;
 mod piecewise;
 mod points;
 pub(crate) mod polynomial;
+mod power_content;
 mod quadratic_circle;
 mod quadrature;
 mod radicals;
@@ -267,6 +268,7 @@ fn exact_simplification_at(
         || polynomial::square_instance(ctx, expression, result)?
         || radicals::inverse_identity(ctx, expression, result)?
         || polynomial::radical_zero::identity(ctx, expression, result)?
+        || polynomial::exponential_residual::identity(ctx, expression, result)?
         || radicals::real_rational_square(ctx, expression, result)?
         || polynomial::exact_identity(ctx, expression, result)?
         || polynomial::quadratic_quotient::identity(ctx, expression, result)?
@@ -308,6 +310,7 @@ fn exact_simplification_at(
             NodeView::Call { function, .. } if function == BuiltinFunction::Multiply.id() => {
                 radicals::grouped_field(ctx, expression, result)?
                     || radicals::square_root_quotient_step(ctx, expression, result)?
+                    || power_content::candidate(ctx, expression)? == Some(result)
             }
             NodeView::Call { function, .. } if has_name(ctx, function, "root") => {
                 roots::minimal::simplify_to_root(ctx, expression, result)?
@@ -339,6 +342,12 @@ fn algebraic_zero_identity(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<boo
 }
 
 pub use radicals::square_root_quotient;
+
+/// Internal proposal for extracting rational powers shared by summands.
+#[doc(hidden)]
+pub fn positive_power_content(ctx: &Ctx<'_>, factors: &[&[Expr]]) -> Result<Option<Expr>, Error> {
+    power_content::from_factors(ctx, factors)
+}
 
 /// For finite scalars, raising to a positive rational power at most one
 /// does not wind the principal argument across its branch cut. Subsequent
@@ -391,6 +400,12 @@ pub fn quadratic_quotient_candidates(
         }
     }
     Ok(verified)
+}
+
+/// Internal proposal for cancelling sums with logarithmic phase shifts.
+#[doc(hidden)]
+pub fn exponential_residual_candidate(ctx: &Ctx<'_>, input: Expr) -> Result<Option<Expr>, Error> {
+    polynomial::exponential_residual::candidate(ctx, input)
 }
 
 /// Exact equality of bounded expressions with trigonometric and exponential
@@ -761,7 +776,8 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
     if left == right && defined_somewhere(ctx, left)? {
         return Ok(EvidenceLevel::VerinProved);
     }
-    if polynomial::exact_identity(ctx, left, right)?
+    if polynomial::exponential_residual::identity(ctx, left, right)?
+        || polynomial::exact_identity(ctx, left, right)?
         || (exact_steps && polynomial::euler::identity(ctx, left, right)?)
         || algebraic_zero_identity(ctx, left, right)?
         || polynomial::radical_zero::identity(ctx, left, right)?

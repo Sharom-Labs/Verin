@@ -201,7 +201,11 @@ impl Coordinates {
     }
 
     fn literal(ctx: &Ctx<'_>, input: Input<'_>) -> Result<Option<Gaussian>, Error> {
-        Ok(match input.view(ctx)? {
+        Self::literal_view(ctx, input.view(ctx)?)
+    }
+
+    fn literal_view(ctx: &Ctx<'_>, view: NodeView<'_>) -> Result<Option<Gaussian>, Error> {
+        Ok(match view {
             NodeView::Integer(n) => Some(Gaussian::real(Rational::from_integer(n.clone()))),
             NodeView::Rational(q) => Some(Gaussian::real(q.clone())),
             NodeView::Call {
@@ -214,6 +218,54 @@ impl Coordinates {
         })
     }
 
+    /// Recognize a bounded Gaussian coefficient without assuming that
+    /// every other factor of an angle is itself linear.
+    fn gaussian_factor(
+        ctx: &Ctx<'_>,
+        e: Expr,
+        remaining: &mut u8,
+    ) -> Result<Option<Gaussian>, Error> {
+        let Some(left) = remaining.checked_sub(1) else {
+            return Ok(None);
+        };
+        *remaining = left;
+        let view = ctx.view(e)?;
+        let NodeView::Call {
+            function,
+            arguments,
+        } = view
+        else {
+            return Self::literal_view(ctx, view);
+        };
+        let add = function == B::Add.id();
+        if !add && function != B::Multiply.id() {
+            return Self::literal_view(ctx, view);
+        }
+        let small = |z: &Gaussian| {
+            [&z.real, &z.imaginary]
+                .into_iter()
+                .all(|q| q.numerator().bit_length().max(q.denominator().bit_length()) <= 64)
+        };
+        let mut value = if add { Gaussian::ZERO } else { Gaussian::ONE };
+        for &arg in arguments {
+            let Some(part) = Self::gaussian_factor(ctx, arg, remaining)? else {
+                return Ok(None);
+            };
+            if !small(&part) {
+                return Ok(None);
+            }
+            value = if add {
+                value.add(&part, ctx.run())?
+            } else {
+                value.multiply(&part, ctx.run())?
+            };
+            if !small(&value) {
+                return Ok(None);
+            }
+        }
+        Ok(Some(value))
+    }
+
     // Products accumulate denominators along a path, sums take their lcm.
     // This is only a proposal: the extracted reader rejects fractional modes.
     fn propose(&mut self, x: &Linear, path: i64) -> bool {
@@ -224,15 +276,17 @@ impl Coordinates {
             }
             Linear::Sum(a, b) => self.propose(a, path) && self.propose(b, path),
             Linear::Scale(q, a) => {
-                // Literals are rational or I (both denominators one for I).
-                let Some(d) = q
-                    .real
-                    .denominator()
-                    .to_i64()
-                    .filter(|d| *d > 0 && *d <= MAX_FREQUENCY)
+                let small_denominator = |q: &Rational| {
+                    q.denominator()
+                        .to_i64()
+                        .filter(|d| *d > 0 && *d <= MAX_FREQUENCY)
+                };
+                let (Some(real), Some(imaginary)) =
+                    (small_denominator(&q.real), small_denominator(&q.imaginary))
                 else {
                     return false;
                 };
+                let d = real / gcd(real, imaginary) * imaginary;
                 path * d <= MAX_FREQUENCY && self.propose(a, path * d)
             }
         }
@@ -284,7 +338,7 @@ impl Coordinates {
                 let mut others = Vec::new();
                 let mut factors = Vec::new();
                 for &term in arguments {
-                    if let Some(q) = Self::literal(ctx, Input::Expr(term))? {
+                    if let Some(q) = Self::gaussian_factor(ctx, term, &mut 12)? {
                         factors.push(q);
                     } else if first.is_none() {
                         first = Some(term);
@@ -541,11 +595,13 @@ impl Coordinates {
                 {
                     return Ok(Some(translated));
                 }
-                // Composite total angles are coordinate substitutions in
-                // circular equality and in the syntactic zero shortcut. Keep
-                // general exponential and derivative checks affine.
+                // A circular phase and its hyperbolic quarter-turn can use
+                // the same composite coordinate. The runtime checker still
+                // compares both denominator and reciprocal restrictions.
+                // Keep general exponential and derivative checks affine.
                 let composite = self.composite_angles
-                    && (self.quadratics.is_some() || matches!(w, Wave::Sin | Wave::Cos));
+                    && (self.quadratics.is_some()
+                        || matches!(w, Wave::Sin | Wave::Cos | Wave::Tan | Wave::Tanh));
                 let Some(x) = self.linear(ctx, arg, depth + 1, composite)? else {
                     // Only derivative sources register non-affine arguments.
                     return Ok(self

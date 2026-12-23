@@ -1263,6 +1263,247 @@ inputs (longest 157.283 ms). The ranking and audits are unchanged.
 The final pole-order screen at `4584b4db` also returned identical values and
 conditions on all 183 inputs (longest 142.691416 ms).
 
+### Reciprocal waves on a shared phase
+
+Two reciprocal tangents with exactly rotated coefficients and phases
+can share one phase. The Euler checker reads bounded Gaussian
+coefficients separately from the common composite phase. It compares
+the original function poles as well as the reciprocal poles, so a
+rewrite to `1/tanh(u)` cannot silently turn into the continuation
+`coth(u)` at a zero of `cosh(u)`.
+
+The changed closed quotient `b8234d17` fell from 49 to 38 leaves, tying
+`Simplify`; `FullSimplify` remains smaller at 20. For the exact value,
+write `z=(1+i)/√2`, `w=(1−i)/√2`, and `u=πz`. The four original cubic
+denominators reduce to `−4w, −4z, 4z, 4w`. Collecting equal phases gives
+`(π/2)(z/tan(u)+w/tan(πw))`. Since `w=−iz` and `tan(−iu)=−i tanh(u)`,
+this equals `(πz/2)(1/tan(u)+1/tanh(u))`. Both parts of `u` are
+nonzero, so neither sine nor cosine nor their hyperbolic counterparts
+vanishes there. The independent audit also found exact value equality
+and no pole discrepancy at this closed input.
+
+No Verin wrong-value or domain-change witnesses appeared at `3d3206dd`.
+This was the only changed answer in the 183-input rerun. The initial
+`cosh` addition call hit the five-second wall cap; a retry on the same
+binary, with the same cap, completed in 0.248 ms and reproduced its
+previous value and conditions. The longest completed call was 213.628 ms.
+The changed quotient took 5.416 ms against the saved 294.570 and
+980.191 ms; these shared-load measurements are not a paired speed run.
+
+| Family | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify | Excess vs Simplify | Excess vs FullSimplify |
+|---|---:|---:|---:|---:|
+| All (183 distinct inputs) | 37 / 104 / 41 | 51 / 108 / 19 | 109 | 326 |
+| Rational | 23 / 29 / 5 | 26 / 27 / 1 | 56 | 148 |
+| Exponential and logarithmic | 16 / 23 / 6 | 19 / 23 / 1 | 53 | 76 |
+| Assumptions | 14 / 14 / 4 | 17 / 14 / 1 | 49 | 59 |
+| Radical | 13 / 27 / 26 | 25 / 26 / 12 | 49 | 246 |
+| Trigonometric | 12 / 44 / 9 | 16 / 46 / 3 | 32 | 61 |
+| Complex | 2 / 14 / 10 | 7 / 18 / 1 | 8 | 87 |
+| Hyperbolic | 2 / 6 / 3 | 4 / 6 / 1 | 7 | 23 |
+| Piecewise | 1 / 2 / 1 | 1 / 2 / 1 | 5 | 5 |
+| Algebraic | 0 / 3 / 4 | 0 / 4 / 3 | 0 | 0 |
+
+Excess excludes witnessed reference domain extensions. Rational remains
+the leading group against `Simplify`, followed by exponential and
+logarithmic. The largest individual same-domain gap is `0ee7280d`,
+where collecting repeated positive-base powers leaves 51 vs 40 leaves.
+
+### Collect larger repeated factors first
+
+When two factors occur in the same number of summands, collect the
+larger one first. This avoids collecting a small coefficient that hides
+repeated powers in an inner sum. Identical factor handles are grouped;
+the rewrite does not combine or change either power. Collection must
+still reduce the simplifier's cost. The regression also checks exact
+certificate replay.
+
+No Verin wrong-value or domain-change witnesses appeared in the 183-input
+rerun at `06e38d0d`; all calls completed (longest 168.971 ms). Two
+answers changed. The integer-parameter expression `0ee7280d` fell from
+51 to 38 leaves, against 40 for both references. The bases `2 ± √3`
+are strictly positive, so the original powers are defined for every
+integer exponent. Distributivity collects their coefficients without
+changing that domain. The closed radical expression `8baa9dd6` fell
+from 210 to 180 leaves, against 265 for `Simplify`; `FullSimplify`
+did not complete within its cap. In the closed expression, write
+`A = √(17−√17)`, `B = √(2(17+√17))`, `D = √2−√34`, and
+`C = √(34+6√17−8B−DA)`. The denominator radicand groups
+`(D−C)A/64+DC/128` as `DA/64+(D/128−A/64)C`. The two are equal
+by distributivity and retain the same square root and denominator.
+The independent audit checked the closed value and agreed on all
+12 probes for the integer-parameter case.
+The changed Verin calls took 0.410 and 0.267 ms respectively; this is
+not a paired speed comparison.
+
+| Family | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify | Excess vs Simplify | Excess vs FullSimplify |
+|---|---:|---:|---:|---:|
+| All (183 distinct inputs) | 36 / 104 / 42 | 50 / 108 / 20 | 98 | 315 |
+| Rational | 23 / 29 / 5 | 26 / 27 / 1 | 56 | 148 |
+| Exponential and logarithmic | 15 / 23 / 7 | 18 / 23 / 2 | 42 | 65 |
+| Assumptions | 13 / 14 / 5 | 16 / 14 / 2 | 38 | 48 |
+| Radical | 12 / 27 / 27 | 24 / 26 / 13 | 38 | 235 |
+| Trigonometric | 12 / 44 / 9 | 16 / 46 / 3 | 32 | 61 |
+| Complex | 2 / 14 / 10 | 7 / 18 / 1 | 8 | 87 |
+| Hyperbolic | 2 / 6 / 3 | 4 / 6 / 1 | 7 | 23 |
+| Piecewise | 1 / 2 / 1 | 1 / 2 / 1 | 5 | 5 |
+| Algebraic | 0 / 3 / 4 | 0 / 4 / 3 | 0 | 0 |
+
+Excess excludes witnessed reference domain extensions. Rational remains
+first. Its largest remaining individual gap, `b3a52b9c` (40 vs 31 leaves),
+includes a `cot` call that Verin represents as a quotient. The next gap,
+`08f01f2c` (8 excess leaves), is a cancellable rational and exponential
+residual with source-domain restrictions.
+
+### Cancel exponential residuals on their original domain
+
+The 183-input remeasurement of `fefcc9ea` changed two answers.
+Both became guarded zeroes. There were no wrong-value or domain-change
+witnesses, and all Verin calls finished within the cap (longest 192.477
+ms). The Mathematica references are unchanged.
+
+| Input | Verin before → after | Simplify | FullSimplify | Verin time |
+|---|---:|---:|---:|---:|
+| `92f3bcc4` | 159 → 1 | 158 | timed out | 2.207 ms |
+| `15927cf6` | 85 → 1 | 81 | 81 | 0.636 ms |
+
+The measure counts value leaves; conditions are recorded and audited
+separately. The independent audit agreed at 43 defined points and seven
+undefined points for each answer. The changed-call times are unpaired.
+
+For an exact check, put `t = u + v` and `L = Log[z]`. Every pair in
+these two inputs has phases `−(t+L)²/t` and `−(t−L)²/t`, with a
+coefficient `−z⁻⁴` on the second exponential. Their phase difference is
+`−4L`; hence the ratio of the exponentials is `exp(−4L) = z⁻⁴`.
+This uses an integer multiple of the existing logarithm, not a rule that
+splits a principal logarithm. The source is defined exactly where each
+logarithm argument and each distinct `t` are nonzero. The two zero
+results retain precisely those conditions.
+
+| Family | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify | Excess vs Simplify | Excess vs FullSimplify |
+|---|---:|---:|---:|---:|
+| All (183 distinct inputs) | 34 / 104 / 44 | 49 / 108 / 21 | 93 | 311 |
+| Rational | 21 / 29 / 7 | 25 / 27 / 2 | 51 | 144 |
+| Assumptions | 13 / 14 / 5 | 16 / 14 / 2 | 38 | 48 |
+| Radical | 12 / 27 / 27 | 24 / 26 / 13 | 38 | 235 |
+| Exponential and logarithmic | 13 / 23 / 9 | 17 / 23 / 3 | 37 | 61 |
+| Trigonometric | 12 / 44 / 9 | 16 / 46 / 3 | 32 | 61 |
+| Complex | 2 / 14 / 10 | 7 / 18 / 1 | 8 | 87 |
+| Hyperbolic | 2 / 6 / 3 | 4 / 6 / 1 | 7 | 23 |
+| Piecewise | 1 / 2 / 1 | 1 / 2 / 1 | 5 | 5 |
+| Algebraic | 0 / 3 / 4 | 0 / 4 / 3 | 0 | 0 |
+
+Excess excludes witnessed reference domain extensions. Rational remains
+first at 51 excess leaves. After the reciprocal-trigonometric notation
+gap in `b3a52b9c`, the next rational case is `08f01f2c`, whose phases
+contain both a principal root and its reciprocal.
+
+### Read reciprocal principal powers in exponential phases
+
+The 183-input remeasurement of `fee0af1d` changed only `08f01f2c`.
+It fell from 132 leaves to one guarded zero, against 124 for
+`Simplify`; `FullSimplify` timed out. The independent audit matched all
+32 defined and 18 undefined probes. There were no wrong-value or
+changed-domain witnesses. All Verin calls completed (longest 169.910
+ms); the changed call took 0.335 ms, not a paired speed comparison.
+
+For the exact check, write `t = b−c`, `A = a√t`, `P = exp(wt)`,
+`z = dP/e`, and `L = Log[z]`. The difference between the phases
+`−(A/2+L/A)²/2` and `−(A/2−L/A)²/2` is `−L`.
+Thus their exponential ratio is `exp(−L) = e/(dP)`, exactly the
+factor multiplying the second exponential in the residual. The
+original domain requires nonzero `a`, `t`, `d`, and `e`; the retained
+conditions also record the nonzero logarithm argument and nonzero
+`π`, which already follow. No split of a principal logarithm or
+product of roots is needed. Within the exact phase proof, a negative
+rational power is the reciprocal of the corresponding positive power
+on the original nonzero-base domain.
+
+| Family | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify | Excess vs Simplify | Excess vs FullSimplify |
+|---|---:|---:|---:|---:|
+| All (183 distinct inputs) | 33 / 104 / 45 | 49 / 108 / 21 | 85 | 311 |
+| Rational | 20 / 29 / 8 | 25 / 27 / 2 | 43 | 144 |
+| Assumptions | 13 / 14 / 5 | 16 / 14 / 2 | 38 | 48 |
+| Trigonometric | 12 / 44 / 9 | 16 / 46 / 3 | 32 | 61 |
+| Radical | 11 / 27 / 28 | 24 / 26 / 13 | 30 | 235 |
+| Exponential and logarithmic | 12 / 23 / 10 | 17 / 23 / 3 | 29 | 61 |
+| Complex | 2 / 14 / 10 | 7 / 18 / 1 | 8 | 87 |
+| Hyperbolic | 2 / 6 / 3 | 4 / 6 / 1 | 7 | 23 |
+| Piecewise | 1 / 2 / 1 | 1 / 2 / 1 | 5 | 5 |
+| Algebraic | 0 / 3 / 4 | 0 / 4 / 3 | 0 | 0 |
+
+Excess excludes witnessed reference domain extensions. Rational remains
+first. After the `b3a52b9c` notation gap, `b08feb63` has a seven-leaf
+excess: positive radicals occur in the denominator of the inverse
+trigonometric argument as well as in its outer coefficient.
+
+### Collect fractional power content under a positive-base assumption
+
+At `bfd0f284`, all 183 Verin calls completed, with no wrong-value or
+changed-domain witnesses. The only change was `b08feb63`, from 38 to
+33 leaves, against 31 for `Simplify` and 30 for `FullSimplify`.
+The independent audit agreed on all 24 probes. The changed call took
+0.129 ms (unpaired); the longest Verin call took 177.442 ms.
+
+With `x`, `y`, and `z` positive, the original inverse tangent has
+`x^(3/2) + y√x` in its argument's denominator. Extracting `√x`
+gives `√x (x+y)`, so the denominator can be combined as `√(x(x+y))`.
+Both are strictly positive under the stated assumptions. The inverse
+tangent still receives the same complex argument, so no new branch
+identity or restriction is needed. The outer coefficient is unchanged.
+
+| Family | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify | Excess vs Simplify | Excess vs FullSimplify |
+|---|---:|---:|---:|---:|
+| All (183 distinct inputs) | 33 / 104 / 45 | 49 / 108 / 21 | 80 | 306 |
+| Rational | 20 / 29 / 8 | 25 / 27 / 2 | 38 | 139 |
+| Assumptions | 13 / 14 / 5 | 16 / 14 / 2 | 33 | 43 |
+| Exponential and logarithmic | 12 / 23 / 10 | 17 / 23 / 3 | 29 | 61 |
+| Trigonometric | 12 / 44 / 9 | 16 / 46 / 3 | 27 | 56 |
+| Radical | 11 / 27 / 28 | 24 / 26 / 13 | 25 | 230 |
+| Complex | 2 / 14 / 10 | 7 / 18 / 1 | 8 | 87 |
+| Hyperbolic | 2 / 6 / 3 | 4 / 6 / 1 | 7 | 23 |
+| Piecewise | 1 / 2 / 1 | 1 / 2 / 1 | 5 | 5 |
+| Algebraic | 0 / 3 / 4 | 0 / 4 / 3 | 0 | 0 |
+
+Excess excludes witnessed reference domain extensions. Rational remains
+first. Besides the reciprocal notation gap, `9356d371` and `3e4f8c5f`
+each have five excess leaves against `Simplify`.
+
+### Separate an affine polynomial part from a proper fraction
+
+At `5613c565`, all 183 Verin calls completed, with no wrong-value or
+changed-domain witnesses. The only change was `9356d371`: 47 to 30
+leaves, against 42 for `Simplify` and 40 for `FullSimplify`.
+The independent audit proved value equality and matched all 47 defined
+and three undefined probes. The changed call took 0.919 ms (unpaired);
+the longest Verin call took 268.142 ms.
+
+Write the denominator as `D = x + yz`. The numerator is
+`D [ab − c(d+e)] + y(f−ce)` by distributivity. Taking the coefficient of
+`x` gives the polynomial part `ab − c(d+e)`; evaluating the numerator
+at `x = −yz` gives the remainder `y(f−ce)`. Neither operation expands
+polynomials in the other variables. The remainder stays over the
+original denominator, so the pole at `D = 0` remains excluded. An
+independent rational-function check verifies value and domain before
+accepting a smaller result.
+
+| Family | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify | Excess vs Simplify | Excess vs FullSimplify |
+|---|---:|---:|---:|---:|
+| All (183 distinct inputs) | 32 / 104 / 46 | 48 / 108 / 22 | 75 | 299 |
+| Assumptions | 13 / 14 / 5 | 16 / 14 / 2 | 33 | 43 |
+| Rational | 19 / 29 / 9 | 24 / 27 / 3 | 33 | 132 |
+| Exponential and logarithmic | 12 / 23 / 10 | 17 / 23 / 3 | 29 | 61 |
+| Trigonometric | 12 / 44 / 9 | 16 / 46 / 3 | 27 | 56 |
+| Radical | 11 / 27 / 28 | 24 / 26 / 13 | 25 | 230 |
+| Complex | 2 / 14 / 10 | 7 / 18 / 1 | 8 | 87 |
+| Hyperbolic | 2 / 6 / 3 | 4 / 6 / 1 | 7 | 23 |
+| Piecewise | 1 / 2 / 1 | 1 / 2 / 1 | 5 | 5 |
+| Algebraic | 0 / 3 / 4 | 0 / 4 / 3 | 0 | 0 |
+
+Excess excludes witnessed reference domain extensions. Rational and
+assumptions now tie for the largest excess against `Simplify`. They
+share the reciprocal notation gap and the remaining integer phase
+selector gap.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when

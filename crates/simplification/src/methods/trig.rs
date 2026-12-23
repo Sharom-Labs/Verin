@@ -20,6 +20,9 @@ pub(crate) fn matching(
         return Ok(None);
     };
     if function == BuiltinFunction::Add.id() {
+        if let Some(result) = paired_reciprocal_tangents(tools, node)? {
+            return Ok(Some(result));
+        }
         if let Some(result) = squared_linear_waves(tools, node)? {
             return Ok(Some(result));
         }
@@ -29,6 +32,85 @@ pub(crate) fn matching(
     } else {
         Ok(None)
     }
+}
+
+/// Collect reciprocal tangents with a shared phase after a quarter-turn.
+/// Use `1/tanh` rather than `coth`: the source also requires its tangent
+/// to be defined, even when the reciprocal would be zero by continuation.
+fn paired_reciprocal_tangents(
+    tools: &mut Tools<'_, '_>,
+    node: Expr,
+) -> Result<Option<Rewrite>, Error> {
+    let ctx = tools.ctx;
+    let b = BuiltinFunction::Tan.id();
+    let Some(terms) = arguments_of(ctx, node, BuiltinFunction::Add.id())? else {
+        return Ok(None);
+    };
+    if !(2..=8).contains(&terms.len()) || tools.exploring {
+        return Ok(None);
+    }
+    let mut waves = Vec::new();
+    for (position, term) in terms.iter().enumerate() {
+        let factors = factor_slice(ctx, term)?;
+        for (j, &factor) in factors.iter().enumerate().take(8) {
+            let (base, exp) = power_parts(ctx, factor)?;
+            let Some(exp) = exp else { continue };
+            if small_integer(ctx, exp)? != Some(-1) {
+                continue;
+            }
+            let Some(angle) = argument_of(ctx, base, b)? else {
+                continue;
+            };
+            let rest = [&factors[..j], &factors[j + 1..]].concat();
+            waves.push((position, angle, factor, product(ctx, &rest)?));
+            break;
+        }
+    }
+    if waves.len() < 2 {
+        return Ok(None);
+    }
+    let Some(tanh) = ctx.registry().function("tanh") else {
+        return Ok(None);
+    };
+    let minus = integer(ctx, -1)?;
+    let i = ctx.power(minus, crate::rewrite::half(ctx)?)?;
+    let turns = [i, ctx.multiply(minus, i)?];
+    let mut candidates = Vec::new();
+    for &(j, angle, tan_inverse, coefficient) in &waves {
+        for turn in turns {
+            ctx.check()?;
+            let rotated = ctx.multiply(turn, angle)?;
+            let required = ctx.multiply(turn, coefficient)?;
+            for &(k, other, _, scale) in &waves {
+                if j == k
+                    || !verin_checking::exact_simplification(ctx, scale, required)?
+                    || !verin_checking::exact_simplification(ctx, other, rotated)?
+                {
+                    continue;
+                }
+                let output = (|| {
+                    let tanh_inverse = ctx.power(call(ctx, tanh, &[angle])?, minus)?;
+                    let paired = ctx.multiply(coefficient, ctx.add(tan_inverse, tanh_inverse)?)?;
+                    let mut rest = terms.to_vec();
+                    rest[j] = paired;
+                    rest.remove(k);
+                    sum(ctx, &rest)
+                })();
+                match output {
+                    Ok(output) => candidates.push(Rewrite::new(output, &[])),
+                    Err(e) if matches!(e.kind, ErrorKind::Undefined { .. }) => (),
+                    Err(e) => return Err(e),
+                }
+            }
+        }
+    }
+    // The Euler checker distinguishes the zero and pole of each reciprocal.
+    if let Some(rewrite) = tools.best(node, candidates)?
+        && verin_checking::checkers::exact_wave_identity(ctx, node, rewrite.output)?
+    {
+        return Ok(Some(rewrite));
+    }
+    Ok(None)
 }
 
 /// A quadratic in one circular coordinate may be affine, even when

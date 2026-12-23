@@ -35,7 +35,17 @@ pub(crate) fn collect(
             .collect::<Result<Vec<_>, _>>()?;
         &split[..]
     };
-    let Some(shared) = shared_factor(ctx, split)? else {
+    let shared = if let [a, b] = split {
+        shared_pair(ctx, a, b)?
+    } else {
+        shared_factor(tools, split)?
+    };
+    let Some(shared) = shared else {
+        if !tools.exploring
+            && let Some(output) = verin_checking::checkers::positive_power_content(ctx, split)?
+        {
+            return tools.best(node, vec![Rewrite::new(output, &[])]);
+        }
         return Ok(None);
     };
     let mut inside = Vec::new();
@@ -55,16 +65,21 @@ pub(crate) fn collect(
     tools.best(node, vec![Rewrite::new(output, &[])])
 }
 
-/// The non-numeric factor shared by the most terms (first seen on ties).
-fn shared_factor(ctx: &verin_kernel::Ctx<'_>, split: &[&[Expr]]) -> Result<Option<Expr>, Error> {
-    if let [a, b] = split {
-        for &factor in *a {
-            if b.contains(&factor) && !is_number(ctx, factor)? {
-                return Ok(Some(factor));
-            }
+// Two terms keep their direct scan: no incidence counts or size lookups.
+fn shared_pair(ctx: &verin_kernel::Ctx<'_>, a: &[Expr], b: &[Expr]) -> Result<Option<Expr>, Error> {
+    for &factor in a {
+        if b.contains(&factor) && !is_number(ctx, factor)? {
+            return Ok(Some(factor));
         }
-        return Ok(None);
     }
+    Ok(None)
+}
+
+/// Collect a factor shared by the most terms. At equal incidence, remove
+/// the larger duplicate before collecting coefficients that could conceal it.
+#[inline(never)]
+fn shared_factor(tools: &mut Tools<'_, '_>, split: &[&[Expr]]) -> Result<Option<Expr>, Error> {
+    let ctx = tools.ctx;
     let mut best: Option<(usize, Expr)> = None;
     let mut seen = Vec::new();
     for &parts in split {
@@ -74,7 +89,15 @@ fn shared_factor(ctx: &verin_kernel::Ctx<'_>, split: &[&[Expr]]) -> Result<Optio
             }
             seen.push(factor);
             let count = split.iter().filter(|p| p.contains(&factor)).count();
-            if count >= 2 && best.is_none_or(|(c, _)| count > c) {
+            if count < 2 {
+                continue;
+            }
+            let prefer = match best {
+                None => true,
+                Some((c, _)) if count != c => count > c,
+                Some((_, old)) => tools.size(factor)? > tools.size(old)?,
+            };
+            if prefer {
                 best = Some((count, factor));
             }
         }

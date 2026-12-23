@@ -435,6 +435,37 @@ fn collecting_terms() {
     assert_eq!(simplified(&[], "a*x + b*x + c"), "c + x·(a + b)");
 }
 
+#[test]
+fn collecting_terms_removes_repeated_power_subexpressions_before_shared_coefficients() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("n", "Integers"), ("m", "Integers")]);
+        let input = parse(
+            ctx,
+            "(2+sqrt(3))^n/2 + sqrt(3)*(2+sqrt(3))^n/3 + sqrt(3)*m/3",
+        );
+        let factored = parse(ctx, "(1/2+sqrt(3)/3)*(2+sqrt(3))^n + sqrt(3)*m/3");
+        let (result, trace) = verin_checking::record(ctx, |ctx| {
+            ctx.simplify(
+                input,
+                SimplifyOptions {
+                    method: methods(&["terms"]),
+                    checked: true,
+                    ..Default::default()
+                },
+            )
+        });
+        let output = result?;
+        assert!(
+            verin_simplification::size(ctx, output)? <= verin_simplification::size(ctx, factored)?
+        );
+        assert_eq!(
+            trace.certify(ctx, output)?.1,
+            verin::EvidenceLevel::VerinProved
+        );
+        Ok(())
+    });
+}
+
 fn assert_fu(input: &str, expected: &str) {
     with_ctx(|ctx| {
         let options = SimplifyOptions {
@@ -1440,4 +1471,36 @@ fn scaled_principal_roots_cancel_without_losing_the_pole() {
         ));
         Ok(())
     });
+}
+
+#[test]
+fn reciprocal_tangents_share_a_phase_without_filling_their_poles() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("z", "Complexes")]);
+        let input = parse(ctx, "(2+I)/tan(z)+(-1+2*I)/tan(I*z)");
+        let options = SimplifyOptions {
+            method: methods(&["trig.matching"]),
+            checked: true,
+            ..Default::default()
+        };
+        let (output, recording) = verin_checking::record(ctx, |ctx| ctx.simplify(input, options));
+        let output = output?;
+        assert!(verin_simplification::size(ctx, output)? < verin_simplification::size(ctx, input)?);
+        assert_eq!(
+            recording.certify(ctx, output)?.1,
+            verin::EvidenceLevel::VerinProved
+        );
+        for point in ["0", "pi/2", "I*pi/2"] {
+            let at = ctx.substitute_exact(
+                output,
+                &[(parse(ctx, "z"), parse(ctx, point))],
+                Default::default(),
+            );
+            assert!(
+                matches!(at, Err(e) if matches!(e.kind, verin::ErrorKind::Undefined { .. })),
+                "{point}"
+            );
+        }
+        Ok(())
+    })
 }
