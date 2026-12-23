@@ -960,6 +960,18 @@ cotangent is zero. A compact reciprocal-function notation that round-trips
 through the existing names is a possible output improvement, not a reason
 to remove these gaps from the ranking.
 
+The closed comparison `b8234d17` (49 / 38 / 20 leaves for Verin,
+`Simplify`, and `FullSimplify`) also needs more than reciprocal notation.
+With `w = (1+i)/√2` and `z = πw`, the four algebraic divisors in the
+source, in order, are `4iw`, `−4w`, `4w`, and `4 conjugate(w)`. This
+follows from `w²=i` and `conjugate(w)=−iw`. Grouping the two angles gives
+`π/(2w) · (i/tan(z) + 1/tan(−iz))`. Since `tan(−iz)=−i tanh(z)` and
+`i/w=w`, this is `(z/2)(cot(z)+coth(z))`, the two reference forms.
+Both original angles are nonreal: neither their sines nor their cosines
+vanish. Thus the rotation and the reciprocal spellings preserve the
+domain of this closed value. In general, replacing an inverse tangent by
+cotangent still needs proof that its cosine is nonzero.
+
 ### Recheck after preserving partial piecewise tests
 
 The 183-input rerun after the piecewise construction fix above returned
