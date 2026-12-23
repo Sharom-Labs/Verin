@@ -28,7 +28,7 @@ pub(crate) const CHECKS: super::super::Checks = super::super::Checks {
 };
 const BITS: [u64; 8] = [48, 96, 192, 384, 768, 1536, 3072, 6144];
 
-fn enclosure(ctx: &Ctx<'_>, e: Expr, bits: u64) -> Result<Option<ComplexBox>, Error> {
+pub(super) fn enclosure(ctx: &Ctx<'_>, e: Expr, bits: u64) -> Result<Option<ComplexBox>, Error> {
     let point = IdMap::default();
     let mut evaluator = Evaluator::new(ctx, &point, Some(bits), 0);
     let value = evaluator.value(e)?;

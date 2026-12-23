@@ -12,6 +12,9 @@ struct Scan {
     exponentials: u32,
     circular: bool,
     radicals: bool,
+    composite_power: bool,
+    other_fractional_power: bool,
+    symbolic: bool,
     poles: Vec<Expr>,
     tangents: Vec<Expr>,
 }
@@ -20,6 +23,17 @@ pub(super) fn prove(tools: &mut Tools<'_, '_>, input: Expr) -> Result<Option<Rew
     let ctx = tools.ctx;
     let mut scan = Scan::default();
     if !scan.read(ctx, input, &mut 768)? {
+        return Ok(None);
+    }
+    if !scan.symbolic
+        && scan.exponentials == 0
+        && scan.poles.is_empty()
+        && (scan.composite_power || scan.circular || !scan.tangents.is_empty())
+        && verin_checking::checkers::exact_algebraic_zero(ctx, input)?
+    {
+        return Ok(Some(Rewrite::new(integer(ctx, 0)?, &[])));
+    }
+    if scan.other_fractional_power {
         return Ok(None);
     }
     let exponential = scan.exponentials >= 3 || (scan.exponentials >= 2 && scan.circular);
@@ -65,7 +79,11 @@ impl Scan {
         };
         *remaining = left;
         match ctx.view(input)? {
-            NodeView::Integer(_) | NodeView::Rational(_) | NodeView::Symbol(_) => Ok(true),
+            NodeView::Integer(_) | NodeView::Rational(_) => Ok(true),
+            NodeView::Symbol(_) => {
+                self.symbolic = true;
+                Ok(true)
+            }
             NodeView::Call {
                 function,
                 arguments,
@@ -86,11 +104,15 @@ impl Scan {
                         self.poles.push(*base);
                     }
                     self.read(ctx, *base, remaining)
-                } else if *exp == half(ctx)? {
-                    self.radicals |= !matches!(
+                } else if matches!(ctx.view(*exp)?, NodeView::Rational(q) if q.signum() > 0) {
+                    let nested = !matches!(
                         ctx.view(*base)?,
                         NodeView::Integer(_) | NodeView::Rational(_)
                     );
+                    let square_root = *exp == half(ctx)?;
+                    self.radicals |= nested && square_root;
+                    self.composite_power |= nested;
+                    self.other_fractional_power |= !square_root;
                     self.read(ctx, *base, remaining)
                 } else {
                     Ok(false)

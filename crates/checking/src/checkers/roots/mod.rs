@@ -25,7 +25,9 @@ pub(crate) mod reading;
 mod real;
 pub mod ties;
 mod tower;
+mod trig_relation;
 pub mod witness;
+pub(crate) mod zero;
 
 pub(crate) use certificate::{check_isolation_payload, indexed_layout, isolation_replay_ready};
 use reading::{lower, read_polynomial, upper};

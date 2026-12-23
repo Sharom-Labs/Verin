@@ -245,6 +245,9 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
     if expression == result {
         return Ok(true);
     }
+    if algebraic_zero_identity(ctx, expression, result)? {
+        return Ok(true);
+    }
     // Exactly, when both sides read as the same rational function of the
     // same atoms with the same domain (rational normalization, collecting).
     Ok(direct_elementary_definition(ctx, expression, result)?
@@ -298,6 +301,23 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
             _ => false,
         }
         || special_identity(ctx, expression, result)?)
+}
+
+/// Internal bridge for proposing a zero with the exact simplification checker.
+#[doc(hidden)]
+pub fn exact_algebraic_zero(ctx: &Ctx<'_>, input: Expr) -> Result<bool, Error> {
+    roots::zero::proves(ctx, input)
+}
+
+fn algebraic_zero_identity(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<bool, Error> {
+    let zero = |e| Ok::<_, Error>(matches!(ctx.view(e)?, NodeView::Integer(n) if n.is_zero()));
+    if zero(right)? {
+        exact_algebraic_zero(ctx, left)
+    } else if zero(left)? {
+        exact_algebraic_zero(ctx, right)
+    } else {
+        Ok(false)
+    }
 }
 
 pub use radicals::square_root_quotient;
@@ -723,7 +743,8 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
     if left == right && defined_somewhere(ctx, left)? {
         return Ok(EvidenceLevel::VerinProved);
     }
-    if polynomial::exact_identity(ctx, left, right)?
+    if algebraic_zero_identity(ctx, left, right)?
+        || polynomial::exact_identity(ctx, left, right)?
         || (exact_steps && polynomial::euler::identity(ctx, left, right)?)
     {
         return Ok(EvidenceLevel::VerinProved);
