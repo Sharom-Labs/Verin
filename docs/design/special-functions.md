@@ -422,10 +422,28 @@ This estimate is applied to the analytic remainder, not to the zeta pole.
 The differentiated integral term retains the pole and rejects boxes on
 which its denominator cannot be separated from zero.
 Polylogarithm's defining series is enclosed by bounding the
-ratio of absolute terms uniformly beyond a chosen index. The exact orders
-zero and one also have elementary enclosures off the cut; at the endpoint
-one use the zeta enclosure. Both evaluators decline when they cannot prove
-branch membership and enclose the requested precision within their limits.
+ratio of absolute terms uniformly beyond a chosen index. Its order
+partial is enclosed on the same open disk by multiplying each summand
+by $-\log n$. The first term vanishes, and for $n\ge2$ the factor
+$\log(n+1)/\log n\le \exp(2/n)$ is included in the ratio bound. The
+exact orders zero and one also have elementary value enclosures off the
+cut; at the endpoint one use the zeta enclosure for the value. For exact
+integer orders 3 through 16, inversion outside the unit disk uses
+principal $\log(-z)$ off the positive-real cut and the reciprocal series,
+with sign set by the order's parity. The centered Bernoulli polynomial
+in this identity has real coefficients in $\log(-z)$. If the reciprocal
+series cannot be enclosed, inversion certifies no value. For positive
+real order, a left-hand chart also uses Euler's change of variable
+$u=z/(z-1)$. In $-\sum_{k\ge1}u^k\Delta^{k-1}f(1)$, where
+$f(j)=j^{-s}$ and $\Delta f(j)=f(j)-f(j+1)$, the coefficients lie in
+$[0,1]$: the Mellin integral for the finite difference inserts
+$(1-e^{-t})^{k-1}$ into the normalized positive integral for $f(1)$.
+The transformed series agrees with the defining series near zero and
+continues it on $|u|<1$. The numerical route bounds the omitted geometric
+series and uses extra working bits for cancellation in the finite
+differences. It does not enclose order derivatives outside the disk.
+Each evaluator declines if branch membership or requested precision
+cannot be proved.
 
 ## Elliptic integrals: parameter, amplitude and principal branches
 

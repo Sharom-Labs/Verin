@@ -210,7 +210,11 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
             Some(crate::elliptic_notation::construct_jacobi)
         ),
         "lerch_transcendent" => entry!(lerch_transcendent, None),
-        "polylog" => entry!(polylog, Some(crate::polylog_notation::construct)),
+        "polylog" => entry!(
+            polylog,
+            Some(crate::polylog_notation::construct),
+            crate::FIRST_PARTIAL_ENCLOSURE => PropertyValue::Native(enclosure::polylog_order_partial)
+        ),
         "zeta_function" => entry!(
             zeta_function,
             Some(crate::zeta_notation::construct),
