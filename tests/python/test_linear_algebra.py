@@ -6,7 +6,7 @@ import pytest
 
 from verin import (
     Expression, Integer, InvalidArgument, Matrix, ShapeMismatch, SingularMatrix,
-    SingularMatrixError, Subspace, Symbol, Unknown, Vector,
+    SingularMatrixError, Subspace, Symbol, UndecidableComparison, Unknown, Vector,
 )
 
 
@@ -351,6 +351,14 @@ def test_pending_matrix_observations_and_shortcuts():
     assert exp(n)*v == m*v
     assert exp(n).det() == Integer(1)
     assert exp(n).inverse() == exp(-n)
+
+
+def test_plain_number_comparisons_of_determinants_do_not_guess():
+    x = Symbol("x")
+    assert Matrix([[2, 3], [4, 6]]).det() == 0
+    assert Matrix([[65537, 0], [0, 1]]).det() != 0
+    with pytest.raises(UndecidableComparison):
+        Matrix([[x, 0], [0, 1]]).det() == 0
 
 
 def test_determinant_comparisons_need_more_than_one_zero_residue():

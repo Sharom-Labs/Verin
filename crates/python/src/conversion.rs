@@ -526,8 +526,7 @@ pub(crate) fn call_budget(object: Option<&Bound<'_, PyAny>>) -> PyResult<verin::
 
 static FRACTION_TYPE: PyOnceLock<Py<PyType>> = PyOnceLock::new();
 
-fn fraction(object: &Bound<'_, PyAny>) -> PyResult<Option<Argument>> {
-    let py = object.py();
+pub(crate) fn fraction_type(py: Python<'_>) -> PyResult<&Bound<'_, PyType>> {
     let kind = FRACTION_TYPE.get_or_try_init(py, || {
         Ok::<_, PyErr>(
             py.import("fractions")?
@@ -536,7 +535,11 @@ fn fraction(object: &Bound<'_, PyAny>) -> PyResult<Option<Argument>> {
                 .unbind(),
         )
     })?;
-    if !object.is_instance(kind.bind(py))? {
+    Ok(kind.bind(py))
+}
+
+pub(crate) fn fraction(object: &Bound<'_, PyAny>) -> PyResult<Option<Argument>> {
+    if !object.is_instance(fraction_type(object.py())?)? {
         return Ok(None);
     }
     let component = |name| {

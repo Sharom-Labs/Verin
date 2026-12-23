@@ -20,6 +20,7 @@ mod errors;
 mod expression;
 mod functions;
 mod interrupts;
+mod numeric_comparison;
 mod operations;
 mod operators;
 mod panics;

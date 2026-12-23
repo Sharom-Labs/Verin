@@ -2,15 +2,21 @@
 repr, operators, the generic entry point, and exception mapping. Math is
 tested in Rust; this file only tests what the binding adds."""
 
+from fractions import Fraction
+
 import pytest
 
 from verin import (
     Decorations,
     Expression,
+    Float,
     Integer,
     Rational,
     Symbol,
+    UndecidableComparison,
     Undefined,
+    exact,
+    infinity,
     UnknownName,
     _verin,
 )
@@ -18,6 +24,7 @@ from verin.errors import VerinError, MathematicalError, UsageError
 
 x = Symbol("x")
 y = Symbol("y")
+i = Expression.parse("ⅈ")
 
 
 def test_x_over_x_prints_one_where_x_is_nonzero(capsys):
@@ -126,8 +133,42 @@ def test_equality_is_structural_and_hashing_agrees():
     assert len({x + y, y + x}) == 1
 
 
-def test_expressions_never_equal_python_numbers():
-    assert Integer(1) != 1
+@pytest.mark.parametrize(
+    ("expression", "number"),
+    [
+        (Integer(2**100 + 1), 2**100 + 1),
+        (Rational(-1, 2), Fraction(-1, 2)),
+        (exact("0.125"), 0.125),
+        (Float(0.1, bits=53, read_as="stored"), 0.1),
+        (Float(5e-324, bits=53, read_as="stored"), 5e-324),
+        (Float(Integer(2**1000), bits=53), 2**1000),
+        (1 + Rational(1, 2) * i, complex(1, 0.5)),
+        (-infinity, -float("inf")),
+    ],
+)
+def test_native_numbers_compare_and_hash_by_exact_value(expression, number):
+    assert expression == number and number == expression
+    assert not (expression != number or number != expression)
+    assert hash(expression) == hash(number)
+    assert {expression: "value"}[number] == "value"
+
+
+def test_native_numbers_do_not_round_when_comparing_to_a_host_number():
+    assert exact("0.1") != 0.1
+    assert 2**100 != Integer(2**100 + 1)
+    assert Rational(1, 10) + i != complex(0.1, 1)
+    assert Integer(1) != float("nan")
+
+
+def test_symbolic_comparisons_to_host_numbers_require_a_decision():
+    assert Expression.parse("pi") != 0  # Facts can prove inequality.
+    assert x != Integer(0)  # Expression comparisons remain structural.
+    with pytest.raises(UndecidableComparison, match=r"always\("):
+        x == 0
+    with pytest.raises(UndecidableComparison):
+        0 != x
+    with pytest.raises(UndecidableComparison):
+        x in [0, 1]
 
 
 def test_operators_accept_python_ints_on_either_side():
