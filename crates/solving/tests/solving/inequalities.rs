@@ -3,6 +3,28 @@
 use crate::{engine::SolvingOperations, support::*};
 
 #[test]
+fn a_bounded_window_of_a_periodic_family_checks_both_endpoints() {
+    use verin_api::RewritingOperations;
+
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        for (input, expected) in [
+            ("sin(x) = 0 ∧ x >= 0 ∧ x < 2*pi", ["0", "pi"]),
+            ("cos(x) = -1 ∧ x >= -pi ∧ x <= pi", ["-pi", "pi"]),
+        ] {
+            let answer = solve_with(ctx, input, "x", "auto")?;
+            assert!(ctx.is_complete(answer, Default::default())?, "{input}");
+            let roots = ctx.solution_values(answer, Default::default())?;
+            assert_eq!(roots.len(), expected.len(), "{input}");
+            for root in expected {
+                assert!(roots.contains(&vec![parse(ctx, root)]), "{input}: {root}");
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn a_shared_irrational_cut_can_be_an_isolated_solution() {
     assert_eq!(
         solved_declared(&[("x", "Reals")], "x^2 <= 2 ∧ 2*x^2 >= 4 ∧ x > 0", "x",),
