@@ -994,6 +994,14 @@ smaller against `Simplify`; 52 larger, 107 equal, and 19 smaller against
 the scored panel. The remaining size ranking is unchanged, headed by the
 same-domain ordered phase example `3e4f8c5f`.
 
+The follow-up that keeps nested partitions with partial tests on their
+own branch also completed all 183 calls. Every result and condition list
+was identical to the previous run, so the same size counts and audit
+classifications apply. The nested-test regression checks both sides of
+selection at the pole: the outer otherwise value is `3`, and selecting
+the inner test remains undefined. This fix does not yet change direct
+Boolean substitution or shorten the ordered phase example.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
