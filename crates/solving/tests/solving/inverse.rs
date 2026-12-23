@@ -178,6 +178,32 @@ fn reciprocal_trigonometric_kernels_keep_their_poles_excluded() {
 }
 
 #[test]
+fn real_affine_exponential_sums_preserve_the_lambert_range_and_pullback() {
+    use verin_api::RewritingOperations;
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let absent = solve_with(ctx, "5*x - 1 + 3*exp(2-7*x) = 0", "x", "auto")?;
+        assert!(
+            ctx.is_complete(absent, Default::default())?,
+            "{}",
+            cases_text(ctx, absent)
+        );
+        assert!(ctx.solution_values(absent, Default::default())?.is_empty());
+        let found = solve_with(ctx, "2*x - 2 - 2*exp(2-x) = 0", "x", "auto")?;
+        assert!(
+            ctx.is_complete(found, Default::default())?,
+            "{}",
+            cases_text(ctx, found)
+        );
+        assert_eq!(
+            ctx.solution_values(found, Default::default())?,
+            vec![vec![parse(ctx, "2")]]
+        );
+        Ok(())
+    });
+}
+
+#[test]
 fn lambert_w_has_two_real_branches_between_its_minimum_and_zero() {
     with_ctx(|ctx| {
         declare(ctx, &[("x", "Reals")]);

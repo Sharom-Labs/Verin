@@ -201,6 +201,127 @@ fn positive_preimages(
     Ok(Some(cases))
 }
 
+/// For real `x` in `a*x+b+c*exp(d*x+e)=0`, all three of `a,c,d`
+/// nonzero, put `w = -d*(x+b/a)`. Then
+/// `w*exp(w)=(d*c/a)*exp(e-d*b/a)`, a bijective affine pullback.
+pub(crate) fn affine_sum(
+    solver: &Solver<'_, '_>,
+    form: Expr,
+    x: Expr,
+    depth: u32,
+) -> Result<Option<Vec<Case>>, Error> {
+    let ctx = solver.ctx;
+    if ctx.registry().function("lambert_w").is_none() || domain::of(ctx, x)? != Domain::Reals {
+        return Ok(None);
+    }
+    let Some(terms) = build::builtin_arguments(ctx, form, F::Add)? else {
+        return Ok(None);
+    };
+    let mut exponential = None;
+    let mut rest = Vec::new();
+    for &term in terms {
+        if let Some((scale, exponent)) = scaled_exponential(ctx, term)?
+            && build::mentions(ctx, exponent, &[x])?
+        {
+            if exponential.replace((scale, exponent)).is_some() {
+                return Ok(None);
+            }
+        } else {
+            rest.push(term);
+        }
+    }
+    let Some((c, exponent)) = exponential else {
+        return Ok(None);
+    };
+    let affine = |e| -> Result<Option<(Expr, Expr)>, Error> {
+        let Some(p) = crate::polynomial::read(ctx, e, &[x])? else {
+            return Ok(None);
+        };
+        if p.total_degree() != 1 || !p.is_rational(ctx)? {
+            return Ok(None);
+        }
+        Ok(Some((p.coefficient(ctx, &[1])?, p.coefficient(ctx, &[0])?)))
+    };
+    let (Some((a, b)), Some((d, e))) = (affine(build::add(ctx, &rest)?)?, affine(exponent)?) else {
+        return Ok(None);
+    };
+    let offset = build::divide(ctx, b, a)?;
+    let exponent = build::subtract(ctx, e, build::multiply(ctx, &[d, offset])?)?;
+    let scale = build::divide(ctx, build::multiply(ctx, &[d, c])?, a)?;
+    let target = build::multiply(ctx, &[scale, ctx.construct_builtin(F::Exp, &[exponent])?])?;
+    let Some(cases) = real_w_preimages(solver, target, depth)? else {
+        return Ok(None);
+    };
+    let mut out = Vec::new();
+    for case in cases {
+        let Some(roots) = value::finite_members(ctx, case.set)? else {
+            return Ok(None);
+        };
+        let roots = roots
+            .iter()
+            .map(|&root| {
+                let ratio = build::divide(ctx, build::negate(ctx, root)?, d)?;
+                build::subtract(ctx, ratio, offset)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        out.push(Case {
+            condition: case.condition,
+            set: value::finite_set(ctx, &roots)?,
+        });
+    }
+    Ok(Some(out))
+}
+
+/// Solve the common real Lambert relation, with all parameters confined
+/// to the branch that proved the target's range.
+fn real_w_preimages(
+    solver: &Solver<'_, '_>,
+    target: Expr,
+    depth: u32,
+) -> Result<Option<Vec<Case>>, Error> {
+    let ctx = solver.ctx;
+    let fork = solver.for_arm();
+    let index = fork.next_integer_parameter.get();
+    let Some(next) = index.checked_add(1) else {
+        return Ok(None);
+    };
+    let w = ctx.fresh_symbol(
+        index,
+        verin_kernel::SymbolOptions {
+            domain: Some(build::call(ctx, "Reals", &[])?),
+            ..Default::default()
+        },
+    )?;
+    fork.next_integer_parameter.set(next);
+    let product = build::multiply(ctx, &[w, ctx.construct_builtin(F::Exp, &[w])?])?;
+    let residual = build::subtract(ctx, product, target)?;
+    let cases = fork.solve(&[residual], &[w], depth + 1)?;
+    if !fork.definedness.borrow().is_empty() {
+        return Ok(None);
+    }
+    solver
+        .next_integer_parameter
+        .set(fork.next_integer_parameter.get());
+    Ok(Some(cases))
+}
+
+fn scaled_exponential(ctx: &Ctx<'_>, term: Expr) -> Result<Option<(Expr, Expr)>, Error> {
+    if let Some(&[exponent]) = build::builtin_arguments(ctx, term, F::Exp)? {
+        return Ok(Some((build::integer(ctx, 1)?, exponent)));
+    }
+    let Some(&[left, right]) = build::builtin_arguments(ctx, term, F::Multiply)? else {
+        return Ok(None);
+    };
+    for (scale, exponential) in [(left, right), (right, left)] {
+        if build::rational_value(ctx, scale)?.is_some_and(|q| !q.is_zero())
+            && let Some(&[exponent]) = build::builtin_arguments(ctx, exponential, F::Exp)?
+        {
+            return Ok(Some((scale, exponent)));
+        }
+    }
+    Ok(None)
+}
+
 /// Strict order from disjoint guaranteed enclosures, never equality by proximity.
 fn order(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Option<Ordering>, Error> {
     if a == b {
