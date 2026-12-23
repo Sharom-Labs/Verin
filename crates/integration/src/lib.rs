@@ -36,6 +36,12 @@ pub use definite::integrate_on_closed_path;
 pub use definite::{NumericLogRay, NumericPath, NumericWavePanel, numeric_path, pending_integral};
 pub use function::INTEGRAL;
 
+/// Private calculus/integration interoperability for an arc-length pullback.
+#[doc(hidden)]
+pub const CURVE_HEAD: &str = "parametric_curve";
+#[doc(hidden)]
+pub const CURVE_PULLBACK: &str = "_curve_scalar_pullback";
+
 /// The operations [`register`] adds, for registries built from a subset of
 /// crates (tests): pass them to `RegistryBuilder::finish`.
 pub const OPERATIONS: &[&str] = &["integrate", ENDPOINT_DERIVATIVE, INTEGRAL_ATTEMPTS];

@@ -18,7 +18,7 @@ class MergeGate(unittest.TestCase):
         self.git(root, "config", "user.name", "Gate test")
         self.git(root, "config", "user.email", "gate-test@example.invalid")
         (root / "just").mkdir()
-        for module in ("extract_cache.py", "lean_environment.py", "machine_lock.py"):
+        for module in ("extract_cache.py", "lean_environment.py", "machine_lock.py", "toolchain.py"):
             shutil.copyfile(DRIVER / module, root / "just" / module)
         self.write_driver(root, "old-check", 1)
         self.git(root, "add", "just")
@@ -64,7 +64,7 @@ class MergeGate(unittest.TestCase):
         self.git(root, "config", "user.name", "Gate test")
         self.git(root, "config", "user.email", "gate-test@example.invalid")
         (root / "just").mkdir()
-        for module in ("extract_cache.py", "lean_environment.py", "machine_lock.py"):
+        for module in ("extract_cache.py", "lean_environment.py", "machine_lock.py", "toolchain.py"):
             shutil.copyfile(DRIVER / module, root / "just" / module)
         self.write_driver(root, "check", 0)
         # A generator whose output has a summary line every input change

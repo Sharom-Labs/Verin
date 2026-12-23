@@ -202,6 +202,7 @@ dependencies = [
  "verin-kernel",
  "verin-lean",
  "verin-linear-algebra",
+ "verin-number-theory",
  "verin-numeric",
  "verin-parsing",
  "verin-printing",
@@ -540,6 +541,7 @@ version = "0.0.1"
 dependencies = [
  "verin-arithmetic",
  "verin-execution",
+ "verin-kernel",
  "verin-test-support",
 ]
 
