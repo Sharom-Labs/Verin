@@ -70,6 +70,46 @@ fn lambert_w_has_two_real_branches_between_its_minimum_and_zero() {
 }
 
 #[test]
+fn a_real_lambert_target_is_pulled_back_through_a_quadratic() {
+    use verin_api::RewritingOperations;
+
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        for (residual, branch, probes) in [
+            ("(x^2+x)*exp(x^2+x) = 1", "lambert_w(1)", ["2", "6"]),
+            ("(x^2+x)*exp(2*(x^2+x)) = 1", "lambert_w(2)", ["4", "12"]),
+        ] {
+            let answer = solve_with(ctx, residual, "x", "auto")?;
+            assert!(
+                ctx.is_complete(answer, Default::default())?,
+                "{residual}: {}",
+                cases_text(ctx, answer)
+            );
+            let roots = ctx.solution_values(answer, Default::default())?;
+            assert_eq!(roots.len(), 2, "{residual}");
+            // Probe the exact dependence on W with values for which the
+            // inner quadratic has independently known integer roots.
+            for (probe, expected) in probes.into_iter().zip([["-2", "1"], ["-3", "2"]]) {
+                let replacement = [(parse(ctx, branch), parse(ctx, probe))];
+                let actual = roots
+                    .iter()
+                    .map(|root| {
+                        ctx.force(ctx.substitute(root[0], &replacement, Default::default())?)
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                for value in expected {
+                    assert!(
+                        actual.contains(&parse(ctx, value)),
+                        "{residual} at {branch} = {probe}: {actual:?}"
+                    );
+                }
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn lambert_w_cases_can_be_specialized_without_evaluating_unreachable_branches() {
     use verin_api::RewritingOperations;
     with_ctx(|ctx| {
