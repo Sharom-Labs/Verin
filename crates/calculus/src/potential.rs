@@ -59,7 +59,21 @@ fn coordinate_potential(ctx: &Ctx<'_>, value: Expr) -> Result<ResultKind, Error>
     };
     let chart = coordinates::require(ctx, chart)?;
     if chart.kind != Kind::Cartesian {
-        return Ok(ResultKind::Unknown);
+        // If F_i is in the orthonormal basis and h_i is the chart scale
+        // factor, the gradient equation is d_i potential = h_i F_i. The
+        // factors are nonzero on the regular chart. Collect the component
+        // domains before multiplying so a cancelled factor cannot hide a hole.
+        domain.add_conditions(&chart.regularity(ctx)?);
+        let weighted = values
+            .iter()
+            .zip(chart.factors(ctx)?)
+            .map(|(&component, factor)| {
+                domain.add_term(ctx, component)?;
+                ctx.multiply(component, factor)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        return Ok(general::primitive(ctx, &chart.axes, &weighted, domain)?
+            .map_or(ResultKind::Unknown, ResultKind::Found));
     }
     domain.add_conditions(chart.guards);
     let guards = domain.guards_for(ctx, &[])?;
@@ -93,7 +107,7 @@ fn coordinate_potential(ctx: &Ctx<'_>, value: Expr) -> Result<ResultKind, Error>
     for (axis, &component) in chart.axes.iter().zip(values) {
         let (current, _) = derivative(ctx, result, *axis, 1)?;
         let residual = difference(ctx, component, current)?;
-        if residual == zero {
+        if residual == zero || verin_algebra::compact_zero(ctx, residual)? {
             continue;
         }
         let args = [
@@ -112,7 +126,8 @@ fn coordinate_potential(ctx: &Ctx<'_>, value: Expr) -> Result<ResultKind, Error>
     }
     for (axis, &component) in chart.axes.iter().zip(values) {
         let (actual, _) = derivative(ctx, result, *axis, 1)?;
-        if difference(ctx, actual, component)? != zero {
+        let delta = difference(ctx, actual, component)?;
+        if delta != zero && !verin_algebra::compact_zero(ctx, delta)? {
             return Ok(ResultKind::Unknown);
         }
     }

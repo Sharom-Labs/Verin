@@ -135,13 +135,58 @@ fn covered(ctx: &Ctx<'_>, conditions: &[Expr], requirements: &[Expr]) -> Result<
     Ok(true)
 }
 
+/// On the real path away from u = 0, log(|u|) = log(u²)/2. The
+/// squared argument lets the derivative checker use ordinary rational
+/// cancellation instead of reasoning about sign(u)/|u|. Keep the input
+/// guards and explicitly track u != 0 even if a later term cancels.
+fn square_log_magnitudes(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    requirements: &mut Definedness,
+) -> Result<Expr, Error> {
+    ctx.check()?;
+    let e = strip(ctx, requirements, e)?;
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(e)?
+    else {
+        return Ok(e);
+    };
+    if function == F::Log.id()
+        && let &[arg] = arguments
+        && let NodeView::Call {
+            function,
+            arguments: &[inner],
+        } = ctx.view(arg)?
+        && function == F::Magnitude.id()
+        && real(ctx, inner)?
+    {
+        requirements.require_nonzero(ctx, inner)?;
+        let two = ctx.integer(Integer::from_i64(2))?;
+        let square = ctx.power(inner, two)?;
+        let log = ctx.construct_builtin(F::Log, &[square])?;
+        let half = ctx.power(two, ctx.integer(Integer::from_i64(-1))?)?;
+        return ctx.multiply(half, log);
+    }
+    if function == F::Add.id() || function == F::Multiply.id() {
+        let parts = arguments
+            .iter()
+            .map(|&part| square_log_magnitudes(ctx, part, requirements))
+            .collect::<Result<Vec<_>, _>>()?;
+        return ctx.construct(function, &parts);
+    }
+    Ok(e)
+}
+
 fn normalized_zero(
     ctx: &Ctx<'_>,
     e: Expr,
     zero: Expr,
     requirements: &mut Definedness,
 ) -> Result<bool, Error> {
-    if strip(ctx, requirements, e)? == zero {
+    let e = strip(ctx, requirements, e)?;
+    if e == zero || verin_algebra::compact_zero(ctx, e)? {
         return Ok(true);
     }
     let Some(cancel) = ctx.operation("cancel") else {
@@ -169,7 +214,7 @@ fn candidate(
     for i in order {
         let (current, _) = derivative(ctx, result, axes[i], 1)?;
         let residual = strip(ctx, &mut requirements, difference(ctx, values[i], current)?)?;
-        if residual == zero {
+        if residual == zero || verin_algebra::compact_zero(ctx, residual)? {
             continue;
         }
         let args = [
@@ -181,9 +226,15 @@ fn candidate(
         let Value::Expr(primitive) = ctx.call(integrate, &args)? else {
             return Ok(None);
         };
-        if !supported(ctx, &[primitive])? {
-            return Ok(None);
-        }
+        let primitive = if supported(ctx, &[primitive])? {
+            primitive
+        } else {
+            let rebuilt = square_log_magnitudes(ctx, primitive, &mut requirements)?;
+            if rebuilt == primitive || !supported(ctx, &[rebuilt])? {
+                return Ok(None);
+            }
+            rebuilt
+        };
         requirements.add_term(ctx, primitive)?;
         let primitive = strip(ctx, &mut requirements, primitive)?;
         result = ctx.add(result, primitive)?;
