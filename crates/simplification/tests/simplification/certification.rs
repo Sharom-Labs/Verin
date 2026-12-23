@@ -386,19 +386,16 @@ fn exponential_residual_cancels_with_its_phase_domain() {
         declare(ctx, &[("x", "Complexes"), ("y", "Complexes")]);
         let (x, y) = (parse(ctx, "x"), parse(ctx, "y"));
         let input = parse(ctx, "exp(-(x+log(y)/x)^2)-exp(-(x-log(y)/x)^2)/y^4");
-        let (result, trace) = record(ctx, |ctx| {
-            ctx.simplify(
-                input,
-                SimplifyOptions {
-                    method: methods(&["rational"]),
-                    ..Default::default()
-                },
-            )
-        });
-        let result = result?;
+        let result = ctx.simplify(
+            input,
+            SimplifyOptions {
+                method: methods(&["rational"]),
+                ..Default::default()
+            },
+        )?;
         let zero = parse(ctx, "0");
         assert!(matches!(ctx.view(result)?, NodeView::Guarded { value, .. } if value == zero));
-        assert_eq!(trace.certify(ctx, result)?.1, EvidenceLevel::VerinProved);
+        assert!(verin_checking::exact_simplification(ctx, input, result)?);
         let at = |a, b| {
             ctx.substitute_exact(
                 result,

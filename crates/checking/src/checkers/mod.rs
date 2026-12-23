@@ -768,11 +768,11 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
     if left == right && defined_somewhere(ctx, left)? {
         return Ok(EvidenceLevel::VerinProved);
     }
-    if polynomial::exact_identity(ctx, left, right)?
+    if polynomial::exponential_residual::identity(ctx, left, right)?
+        || polynomial::exact_identity(ctx, left, right)?
         || (exact_steps && polynomial::euler::identity(ctx, left, right)?)
         || algebraic_zero_identity(ctx, left, right)?
         || polynomial::radical_zero::identity(ctx, left, right)?
-        || polynomial::exponential_residual::identity(ctx, left, right)?
         || radicals::real_rational_square(ctx, left, right)?
         || polynomial::positive_power_shift::identity(ctx, left, right)?
         || polynomial::integer_period::constant_identity(ctx, left, right)?
