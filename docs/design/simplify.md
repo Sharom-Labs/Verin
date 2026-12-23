@@ -1004,6 +1004,17 @@ vanish. Thus the rotation and the reciprocal spellings preserve the
 domain of this closed value. In general, replacing an inverse tangent by
 cotangent still needs proof that its cosine is nonzero.
 
+Two smaller assumption-dependent gaps, `a6b764cf` and `edaceb49`,
+combine principal powers of three strictly negative bases. For negative
+real `u`, its principal power is `u^s = |u|^s exp(iπs)`. If `q` is the
+product of the three bases, their combined magnitude power is `(-q)^s`
+and the phase is `exp(3iπs)`. At `s=n/3` this phase is `(-1)^n` for
+integer `n`. At `s=1+3/n`, the phase is `−exp(9iπ/n)`; the minus sign
+and the factor `−q` from the magnitude power give `q`. This is valid
+only for `n≠0` in the second case, as in the original exponent. A rule
+that merely multiplies the negative bases and keeps the shared exponent
+would in general select the wrong principal value.
+
 ### Exact checks for the five sampled value agreements
 
 The rerun records five sampled value agreements. The following checks

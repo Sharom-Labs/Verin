@@ -30,6 +30,44 @@ pub(crate) fn rational(
     else {
         return Ok(None);
     };
+    if function == B::Exp.id() {
+        if tools.exploring || !matches!(arguments, [_]) {
+            return Ok(None);
+        }
+        let phase = arguments[0];
+        if arguments_of(ctx, phase, B::Multiply.id())?.is_none()
+            || crate::size(ctx, phase)? > 40
+            || !divides(ctx, phase, &mut 0)?
+        {
+            return Ok(None);
+        }
+        // Let ordinary rational cancellation and exponential construction
+        // suggest a constant; the independent phase proof checks the pole.
+        let propose = || -> Result<Option<Expr>, Error> {
+            let normalized = operation(tools, "cancel", phase)?;
+            if normalized == phase {
+                return Ok(None);
+            }
+            let expanded = operation(tools, "expand", normalized)?;
+            ctx.construct_builtin(B::Exp, &[expanded]).map(Some)
+        };
+        let output = match propose() {
+            Ok(Some(value)) => value,
+            Ok(None) => return Ok(None),
+            Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        let value = match ctx.view(output)? {
+            NodeView::Guarded { value, .. } => value,
+            _ => output,
+        };
+        if small_integer(ctx, value)? == Some(1)
+            && verin_checking::exact_simplification(ctx, node, output)?
+        {
+            return tools.best(node, vec![Rewrite::new(output, &[])]);
+        }
+        return Ok(None);
+    }
     // A power's exponent is an arithmetic subproblem even when the
     // enclosing power is itself a factor of a larger expression.
     if function == B::Power.id()

@@ -244,6 +244,17 @@ fn check_simplify(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evi
 /// accepting only a proof need not run (and then discard) sampling.
 #[inline]
 pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Result<bool, Error> {
+    exact_simplification_at(ctx, expression, result, MAX_BRANCH_DEPTH)
+}
+
+const MAX_BRANCH_DEPTH: u8 = 24;
+
+fn exact_simplification_at(
+    ctx: &Ctx<'_>,
+    expression: Expr,
+    result: Expr,
+    depth: u8,
+) -> Result<bool, Error> {
     if expression == result {
         return Ok(true);
     }
@@ -261,6 +272,8 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
         || quadratic_circle::identity(ctx, expression, result)?
         || polynomial::euler::zero_identity(ctx, expression, result)?
         || polynomial::positive_power_shift::identity(ctx, expression, result)?
+        || polynomial::integer_period::constant_identity(ctx, expression, result)?
+        || piecewise::scalar_lift_identity(ctx, expression, result, depth)?
         || match ctx.view(result)? {
             NodeView::Call {
                 function,
@@ -273,7 +286,8 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
                 function,
                 arguments,
             } if function == BuiltinFunction::Piecewise.id() => {
-                piecewise::zipped_identity(ctx, expression, arguments)?
+                piecewise::branch_identity(ctx, expression, arguments, depth)?
+                    || piecewise::zipped_identity(ctx, expression, arguments)?
             }
             NodeView::Call {
                 function,
@@ -751,6 +765,9 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
         || algebraic_zero_identity(ctx, left, right)?
         || polynomial::radical_zero::identity(ctx, left, right)?
         || polynomial::positive_power_shift::identity(ctx, left, right)?
+        || polynomial::integer_period::constant_identity(ctx, left, right)?
+        || piecewise::same_order_identity(ctx, left, right)?
+        || piecewise::scalar_lift_identity(ctx, left, right, MAX_BRANCH_DEPTH)?
     {
         return Ok(EvidenceLevel::VerinProved);
     }
