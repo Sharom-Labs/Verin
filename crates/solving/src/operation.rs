@@ -656,6 +656,15 @@ impl Solver<'_, '_> {
         {
             return Ok(cases);
         }
+        // Clear a shared inverse-kernel denominator before factoring,
+        // which cannot by itself establish the domain of periodic families.
+        if let ([form], [unknown]) = (forms, unknowns)
+            && self.allows(Method::Inverse)
+            && has_negative_power(self.ctx, *form, &mut Vec::new())?
+            && let Some(cases) = inverse::solve_laurent(self, *form, *unknown, depth)?
+        {
+            return Ok(cases);
+        }
         if let ([form], [unknown]) = (forms, unknowns)
             && let Some(cases) = crate::products::solve(self, *form, *unknown, depth)?
         {
