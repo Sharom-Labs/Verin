@@ -59,7 +59,10 @@ fn solve_kernel(
         ),
         _ => match common_exponential(ctx, form, &kernels, stand_in)? {
             Some(found) => found,
-            None => return Ok(None),
+            None => match pythagorean(ctx, form, &kernels, stand_in)? {
+                Some(found) => found,
+                None => return Ok(None),
+            },
         },
     };
     let kernel = &kernel;
@@ -171,6 +174,38 @@ fn clear_kernel_poles(
         return Ok(None);
     }
     Ok(polynomial::read(ctx, fraction.numerator, &[t])?.map(|p| (fraction.numerator, p)))
+}
+
+/// `sin(u)^2 = 1 - cos(u)^2`. Substitute the square, not `sin(u)`,
+/// so no sign of the sine is chosen. If an unsquared sine remains, the
+/// caller rejects the reduction because the unknown still appears.
+fn pythagorean(
+    ctx: &Ctx<'_>,
+    form: Expr,
+    kernels: &[Expr],
+    t: Expr,
+) -> Result<Option<(Expr, Expr)>, Error> {
+    use BuiltinFunction as F;
+    let &[a, b] = kernels else { return Ok(None) };
+    let (sine, cosine) = if build::is_builtin(ctx, a, F::Sin)? {
+        (a, b)
+    } else {
+        (b, a)
+    };
+    let Some(&[u]) = build::builtin_arguments(ctx, sine, F::Sin)? else {
+        return Ok(None);
+    };
+    if build::builtin_arguments(ctx, cosine, F::Cos)? != Some(&[u][..])
+        || !verin_core_functions::generator_guards(ctx, &[form], &[])?.is_empty()
+    {
+        return Ok(None);
+    }
+    let two = build::integer(ctx, 2)?;
+    let square = ctx.power(sine, two)?;
+    let complement = build::subtract(ctx, build::integer(ctx, 1)?, ctx.power(t, two)?)?;
+    let polynomial =
+        verin_rewriting::substitute_exact(ctx, form, &[(square, complement), (cosine, t)])?;
+    Ok(Some((cosine, polynomial)))
 }
 
 /// Exponentials of integer multiples of one argument, `exp(kᵢ·u)`, as
