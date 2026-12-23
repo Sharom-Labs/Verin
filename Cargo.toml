@@ -121,6 +121,22 @@ opt-level = 2
 [profile.dev.package.verin-generate]
 opt-level = 2
 
+# Extraction checks the MIR and translates it; it never runs the optimized
+# engine. Keep a separate, cheap build for the checking crate and its deps.
+# Inherit dev's debug assertions and overflow checks, not release semantics.
+[profile.extract-checking]
+inherits = "dev"
+debug = 0
+
+[profile.extract-checking.package]
+serde_json = { opt-level = 0 }
+verin-arithmetic = { opt-level = 0 }
+verin-checking = { opt-level = 0 }
+verin-execution = { opt-level = 0 }
+verin-kernel = { opt-level = 0 }
+verin-osr = { opt-level = 0 }
+verin-polynomials = { opt-level = 0 }
+
 # One codegen unit for linear algebra's release build: its hot loops call the
 # small coefficient operations (`Wide`, `Gaussian`), which inline only within
 # their codegen unit, so with the default partitioning any new code in the

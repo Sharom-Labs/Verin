@@ -30,9 +30,9 @@ def pinned_aeneas() -> str:
     raise ValueError("lean/lake-manifest.json has no aeneas package")
 
 
-def checkout_of(name: str) -> tuple[Path | None, str | None]:
+def checkout_of(name: str, path: str | None = None) -> tuple[Path | None, str | None]:
     """The git checkout a binary on PATH was built in, and why not if none."""
-    found = shutil.which(name)
+    found = shutil.which(name, path=path)
     if found is None:
         return None, f"`{name}` is not on PATH"
     directory = Path(found).resolve().parent
@@ -55,10 +55,10 @@ def at_commit(checkout: Path, name: str, expected: str) -> str | None:
     return None
 
 
-def problem() -> str | None:
+def problem(path: str | None = None) -> str | None:
     """None when both binaries match the pin, otherwise what is wrong."""
     rev = pinned_aeneas()
-    aeneas, why = checkout_of("aeneas")
+    aeneas, why = checkout_of("aeneas", path)
     if aeneas is None:
         return why
     if wrong := at_commit(aeneas, "aeneas", rev):
@@ -68,7 +68,7 @@ def problem() -> str | None:
              if l.strip() and not l.lstrip().startswith("#")]
     if not lines:
         return f"{pin} names no Charon commit"
-    charon, why = checkout_of("charon")
+    charon, why = checkout_of("charon", path)
     if charon is None:
         return why
     return at_commit(charon, "charon", lines[-1])
