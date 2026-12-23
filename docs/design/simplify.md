@@ -436,10 +436,13 @@ source held until after substitution, checks ordered piecewise branches in
 order, and reports witnessed domain changes before any size gaps. A sampled
 agreement or lack of witnesses does not certify equality on the entire
 domain. Timeouts, missing translations and unresolved checks are not wins.
-For a quality rerun, `--reuse-references` can retain the identical panel's
-Wolfram measurements and the audit of an unchanged Verin value and its
-conditions. New Verin values and conditions are audited again. A reused
-reference timing is not a fresh paired wall-clock sample.
+For a quality rerun, `--reuse-references` retains completed Wolfram
+measurements from the same workload and cap. A changed auditor rechecks
+those answers without timing them again. Verin is always timed again;
+its old audit is reused only if both the auditor and the exact value and
+conditions are unchanged. `--reaudit` checks saved results without timing
+any engine. A reused reference timing is not a fresh paired wall-clock
+sample.
 
 **Initial panel, Verin `7aacebee` against Wolfram 15.0.0.** The baseline
 has a Verin answer and a `Simplify` answer on all 183 inputs after retrying
@@ -451,17 +454,55 @@ and two had unresolved point values (`6721b1480105e474a513ee5f`,
 and four sampled-only agreements; separately, 93 Verin domains were
 checked and 86 were only sampled. Mathematica `Simplify` and
 `FullSimplify` each extended the domain in 40 rows and lost it in one.
-One `FullSimplify` call timed out and five were interrupted. For instance,
+Five initial `FullSimplify` attempts were interrupted. Bounded retries
+recovered two answers and recorded four capped calls in total (4.501 to
+4.690 s); those four have no completed reference answer. For instance,
 `FullSimplify` fills an undefined test at `x = 0` in
 `piecewise-zip-ordered`, and both fill the `x + y = 0` hole in
 `rational-square`.
 
+A targeted audit of the four unresolved rows kept the original answers and
+clock samples. It resolved the flagged probes for `e0f000dd` and `c68b7dce`
+(no Verin domain difference at those probes) and checked the empty domain
+of the closed input `6721b148`. The evaluator still left a guard undecided
+at a transcendental root on `44ba894f`. An exact half-angle check resolves
+that case: writing `t = tan(x/2)`, `c = (2 - √3)/3`, `d = (8 + 4√3)/9`,
+the source denominator `2 + cos(x + π/3) + sin(x)` is
+`(3/2) · (d + (t + c)²) / (1 + t²)`. Wherever `cos(x/2) ≠ 0`, `1 + t²`
+is nonzero. The two source summands are therefore opposite reciprocals,
+and the four guards on Verin's zero are exactly the source's definedness
+conditions. These follow-up checks are separate from the initial counts.
+
+The four initially sampled-only Verin values also have exact checks:
+
+- `verin-haversine-double-angle`: the definition is `sin(z/2)²`, so taking
+  `z = 2x` gives `sin(x)²` on all finite complex inputs.
+- `8baa9dd6`: the two closed radical expressions have the same numerator
+  and square-root denominator by distribution and
+  `√(2(17 + √17)) = √2 · √(17 + √17)`. The inverse half power in the source
+  and the reciprocal of the principal root in the answer have the same
+  nonzero-denominator requirement.
+- `92f3bcc4`: the answer groups the original terms by the unchanged
+  inverse fourth powers. For each source pair, with `A = caseVar1 + caseVar2`
+  or `caseVar1 + caseVar3` and `b = log(z)`,
+  `(A + b)² - (A - b)² = 4Ab` and `exp(-4b) = z⁻⁴`. The cancellation holds
+  for nonzero `A` and `z`; the answer still requires precisely the same
+  argument and denominator exclusions as the source.
+- `08f01f2c`: put `h = caseVar1 - caseVar2`, `v = caseVar0 · √h`, and
+  `L = log(caseVar3 · exp(caseVar5 · h) / caseVar4)`. Both spellings retain
+  the same exclusions: `h`, `caseVar0`, `caseVar3`, and `caseVar4` nonzero.
+  The answer combines the two exponentials in the second term and puts
+  both terms over a common denominator. In addition,
+  `(v/2 + L/v)² - (v/2 - L/v)² = 2L` and
+  `exp(-L) = caseVar4 · exp(-caseVar5 · h) / caseVar3`, so their
+  difference vanishes on that domain without changing a logarithm branch.
+
 | Family | Inputs | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify |
 |---|---:|---:|---:|
-| All (distinct inputs) | 183 | 42 / 97 / 40 | 52 / 103 / 18 |
-| Rational | 58 | 28 / 22 / 4 | 27 / 22 / 0 |
-| Assumptions | 32 | 16 / 12 / 4 | 17 / 13 / 1 |
-| Exponential and logarithmic | 45 | 16 / 22 / 6 | 17 / 22 / 1 |
+| All (distinct inputs) | 183 | 42 / 97 / 40 | 54 / 103 / 18 |
+| Rational | 58 | 28 / 22 / 4 | 29 / 22 / 0 |
+| Assumptions | 32 | 16 / 12 / 4 | 18 / 13 / 1 |
+| Exponential and logarithmic | 45 | 16 / 22 / 6 | 19 / 22 / 1 |
 | Radical | 67 | 16 / 21 / 26 | 26 / 22 / 12 |
 | Trigonometric | 65 | 14 / 42 / 8 | 17 / 45 / 2 |
 | Complex | 26 | 3 / 12 / 10 | 7 / 17 / 1 |
@@ -486,6 +527,80 @@ Median recorded call times were 0.142 ms versus 6.605 ms and 0.175 ms
 versus 37.771 ms, respectively. These are single-call measurements, not
 repeated speed estimates, and they say nothing about rows with poorer
 quality or unresolved correctness.
+
+### First rational fix: zero residuals involving square roots
+
+The exact rational checker now clears denominators and reduces the
+numerator using `D r² = N` for each principal root `r = √(N/D)`.
+`D` is nonzero wherever the original expression is defined; the proof
+never chooses a different root. When the residual vanishes, the answer
+is zero with the original division conditions, not an unguarded zero.
+
+On the quadratic partial-fraction row `f0b264ac`, the value fell from
+111 leaves to one. Both Wolfram references also return zero, but leave
+it defined at source poles. Write `Δ = b² − 4ac`, `s = √(1/Δ)`, and
+`r± = x + (b ± Δs)/(2a)`. Then `r+ r− = (ax² + bx + c)/a` and
+`s(1/r− − 1/r+) = 1/(ax² + bx + c)`. The returned conditions keep
+`a`, `Δ`, both `r±`, and the quadratic nonzero, exactly the source
+restrictions. The first spot remeasurement was 0.217 ms versus the
+baseline Verin call of 2.666 ms.
+
+Remeasuring Verin on all 183 inputs changed only that one answer, with
+no new wrong-value or domain-change witness. Unchanged answers reuse
+exactly the same value-and-condition audits, and the changed answer is
+checked by the identity above. Wolfram results and times are reused from
+the baseline. The revised quality ranking is:
+
+| Family | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify |
+|---|---:|---:|
+| All (183 distinct inputs) | 41 / 98 / 40 | 53 / 104 / 18 |
+| Rational | 27 / 23 / 4 | 28 / 23 / 0 |
+| Assumptions | 15 / 13 / 4 | 17 / 14 / 1 |
+| Radical | 15 / 22 / 26 | 25 / 23 / 12 |
+
+Other families are unchanged. These are value-size counts, so they include
+reference domain extensions only on the shared domain. The Verin rerun was
+under shared machine load and does not give a revised speed ranking.
+
+The largest remaining measured rational deficit with no *sampled* domain
+witness was `a12a204` (96 vs 46 leaves). In fact the Wolfram result extends
+its domain. Write `B = b²/c²`, `P = b⁴π²/(a²d²)`, and `s = √(B − P)`.
+The source has the form `1/(1/a − 1/T)` with `T = a(1 − s − P/s)`.
+On its domain, `T = a(s − B)/s`, so the value reduces to `a(1 − s/B)`.
+At `a = c = d = 1`, `b = 1/π`, the source is undefined because `s = 0`,
+whereas both Wolfram results are 1. A valid reduction can match the value
+size only by retaining the source conditions separately. Reclassifying
+this exact witness leaves 15 larger, seven equal, and four smaller
+rational answers with symbolic agreement and no known domain difference
+against `Simplify`. Rational remains the leading group to address.
+
+### Second rational fix: nonzero quadratic quotients
+
+Normalize both halves of a fraction in one principal square root, with
+one common scale when clearing the radicand's denominator. Ordinary
+polynomial cancellation proposes a smaller fraction. An independent
+check verifies the cross product and checks that every new denominator
+is nonzero under the source restrictions. Conjugation alone is not such
+a proof: the other branch of the denominator can vanish at a point
+where the source is defined.
+
+The 183-input remeasurement changed only `a12a204`, from 96 to 49
+leaves; the two Wolfram answers have 46 each. The independent audit found
+40 equal values and ten points undefined on both sides, with no new
+Verin correctness witness. For the exact domain check, use `B`, `s`, and
+`T` as above and set `V = 1/a − 1/T`. The result keeps the six source
+exclusions: `a`, `c`, `d`, `−a s`, `T`, and `V` must all be nonzero.
+The new denominator `b²` is nonzero there because
+`a T V = T − a = −a B/s`. The result therefore matches the input on its
+whole domain and still excludes the extra point admitted by Wolfram.
+
+The larger/equal/smaller counts did not change, but the rational group's
+total excess among larger results dropped by 47 leaves against both
+references. This is a quality gain, not a speed claim: the changed case
+used about 4.67 million instructions versus 3.57 million before. The
+largest remaining known same-domain rational deficit is `e0d09c3`
+(30 leaves); it involves a rational function of a circular phase and
+its double.
 
 ## OpenSymbolicRules search moves
 

@@ -158,3 +158,29 @@ def test_polar_vector_laplacian_accounts_for_the_varying_basis():
     point = {r: Integer(2), phi: Integer(0)}
     result = radial_unit.laplacian().substitute(point).components()
     assert result == [-Integer(1) / 4, Integer(0)]
+
+
+
+@pytest.mark.parametrize("case", ["rational", "exponential", "trigonometric"])
+def test_cartesian_potential_recovers_nonpolynomial_gradient(case):
+    from verin import cos, exp, sin
+
+    chart = Coordinates.cartesian("potential_general_x", "potential_general_y")
+    x, y = chart
+    if case == "rational":
+        field = Vector(chart, (x**-2, y))
+        point = {x: Integer(2), y: Integer(3)}
+        expected = [Integer(1) / 4, Integer(3)]
+    elif case == "exponential":
+        field = Vector(chart, (exp(x + y), exp(x + y)))
+        point = {x: Integer(1), y: Integer(-1)}
+        expected = [Integer(1), Integer(1)]
+    else:
+        field = Vector(chart, (cos(x), -sin(y)))
+        point = {x: Integer(0), y: Integer(0)}
+        expected = [Integer(1), Integer(0)]
+    answer = field.potential()
+    assert answer.gradient(chart).substitute(point).components() == expected
+    if case == "rational":
+        with pytest.raises(Undefined):
+            answer.substitute({x: Integer(0), y: Integer(3)})
