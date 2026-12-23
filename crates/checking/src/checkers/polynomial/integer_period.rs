@@ -179,5 +179,111 @@ pub(in crate::checkers) fn constant_identity(
     let Some(reduced) = candidate(ctx, input)? else {
         return Ok(false);
     };
-    Ok(reduced == output || super::exact_identity(ctx, reduced, output)?)
+    Ok(reduced == output
+        || super::exact_identity(ctx, reduced, output)?
+        || same_constant_domain(ctx, reduced, output)?)
+}
+
+/// A constant on both sides can still have a nonzero condition with two
+/// spellings of the same exponential. Match all other guards exactly.
+fn same_constant_domain(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<bool, Error> {
+    let (l, lg) = super::split(ctx, left)?;
+    let (r, rg) = super::split(ctx, right)?;
+    if l != r || lg.len() != rg.len() || lg.len() > 8 {
+        return Ok(false);
+    }
+    let mut left_only = lg.iter().copied().filter(|g| !rg.contains(g));
+    let mut right_only = rg.iter().copied().filter(|g| !lg.contains(g));
+    let (Some(l), Some(r), None, None) = (
+        left_only.next(),
+        right_only.next(),
+        left_only.next(),
+        right_only.next(),
+    ) else {
+        return Ok(false);
+    };
+    let (Some((a, b)), Some((c, d))) = (super::not_equal(ctx, l)?, super::not_equal(ctx, r)?)
+    else {
+        return Ok(false);
+    };
+    for e in [a, b, c, d] {
+        if !ctx.facts(e)?.is_finite_scalar() {
+            return Ok(false);
+        }
+    }
+    let minus_one = ctx.integer(Integer::from_i64(-1))?;
+    let negate = |e| ctx.multiply(minus_one, e);
+    // Compare the partial differences up to sign, not just their
+    // numerators: asking either relation must require the same domain.
+    let mut waves = Vec::new();
+    let mut remaining = 32;
+    let mut canonical = |e| shared_exponentials(ctx, e, &mut waves, &mut remaining);
+    let attempt = (|| -> Result<bool, Error> {
+        let (Some(a), Some(b), Some(c), Some(d)) =
+            (canonical(a)?, canonical(b)?, canonical(c)?, canonical(d)?)
+        else {
+            return Ok(false);
+        };
+        let left = ctx.add(a, negate(b)?)?;
+        let right = ctx.add(c, negate(d)?)?;
+        Ok(left == right
+            || left == negate(right)?
+            || super::exact_identity(ctx, left, right)?
+            || super::exact_identity(ctx, left, negate(right)?)?)
+    })();
+    match attempt {
+        Err(e) if matches!(e.kind, ErrorKind::Undefined { .. }) => Ok(false),
+        other => other,
+    }
+}
+
+/// Share exponential atoms only after independently proving that their
+/// phases are the same partial rational function. Never cross a branch
+/// or interpret a user-defined operation as strict arithmetic.
+fn shared_exponentials(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    waves: &mut Vec<(Expr, Expr)>,
+    remaining: &mut u8,
+) -> Result<Option<Expr>, Error> {
+    let Some(left) = remaining.checked_sub(1) else {
+        return Ok(None);
+    };
+    *remaining = left;
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(e)?
+    else {
+        return Ok(Some(e));
+    };
+    if function == B::Exp.id()
+        && let [phase] = arguments
+    {
+        for &(atom, prior) in waves.iter() {
+            if e == atom || super::exact_identity(ctx, *phase, prior)? {
+                return Ok(Some(atom));
+            }
+        }
+        if waves.len() == 4 {
+            return Ok(None);
+        }
+        waves.push((e, *phase));
+        return Ok(Some(e));
+    }
+    if function != B::Add.id() && function != B::Multiply.id() {
+        return Ok(Some(e));
+    }
+    let mut rebuilt = Vec::new();
+    for &part in arguments {
+        let Some(part) = shared_exponentials(ctx, part, waves, remaining)? else {
+            return Ok(None);
+        };
+        rebuilt.push(part);
+    }
+    if rebuilt == arguments {
+        Ok(Some(e))
+    } else {
+        ctx.construct(function, &rebuilt).map(Some)
+    }
 }

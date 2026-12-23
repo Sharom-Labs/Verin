@@ -1,17 +1,19 @@
-//! Integer-order Y and K near the origin. The integer limit of the
-//! connection formula separates into a finite polar part, a logarithm
-//! times the first-kind series, and a harmonic-weighted regular part.
+//! Positive-side origin germs of Y and K. Noninteger rational orders use
+//! two Puiseux series. The integer limit separates into a finite polar
+//! part, a logarithm times the first-kind series, and a harmonic-weighted
+//! regular part.
 
-use verin_kernel::{BuiltinFunction as B, Error, Expr, Integer, NodeView, Rational};
+use verin_kernel::{BuiltinFunction as B, Error, Expr, Integer, Rational};
 
 use super::{
+    coefficient::Coefficient,
     expand::Expander,
     truncated::{Bound, Series},
 };
 use crate::derivative::named::Named;
 
 impl Expander<'_, '_> {
-    pub(super) fn bessel_integer_log_series(
+    pub(super) fn bessel_second_series(
         &mut self,
         e: Expr,
         head: Named,
@@ -19,14 +21,58 @@ impl Expander<'_, '_> {
         nu: Expr,
         bound: Bound,
     ) -> Result<Series, Error> {
-        let ctx = self.ctx;
-        let NodeView::Integer(order) = ctx.view(nu)? else {
+        let Coefficient::Rational(order) = self.arithmetic.read(nu)? else {
             return Err(self.no_rule(e));
         };
-        let order = order
-            .to_i64()
-            .filter(|n| n.unsigned_abs() <= 32)
-            .ok_or_else(|| self.no_rule(e))?;
+        if order.is_integer() {
+            let n = order
+                .numerator()
+                .to_i64()
+                .filter(|n| n.unsigned_abs() <= 32)
+                .ok_or_else(|| self.no_rule(e))?;
+            return self.bessel_integer_log_series(e, head, x, n, bound);
+        }
+        let ctx = self.ctx;
+        let minus = ctx.integer(Integer::from_i64(-1))?;
+        let pi = ctx.registry().function("pi").expect("registered pi");
+        let pi = ctx.construct(pi, &[])?;
+        let angle = ctx.multiply(pi, nu)?;
+        let sine = ctx.construct_builtin(B::Sin, &[angle])?;
+        let reciprocal = ctx.power(sine, minus)?;
+        let (first_kind, at_order, at_reflected_order) = if head == Named::BesselY {
+            let cosine = ctx.construct_builtin(B::Cos, &[angle])?;
+            (
+                Named::BesselJ,
+                ctx.multiply(cosine, reciprocal)?,
+                ctx.multiply(minus, reciprocal)?,
+            )
+        } else {
+            let half = ctx.rational(Rational::from_i128_ratio(1, 2)?)?;
+            let scale = ctx.multiply(ctx.multiply(half, pi)?, reciprocal)?;
+            (Named::BesselI, ctx.multiply(minus, scale)?, scale)
+        };
+        // Each first-kind stream uses the same positive approach and
+        // knows its own first omitted Puiseux power. Combine both tails.
+        let at_order_series = self.bessel_first_series(e, first_kind, x, nu, bound)?;
+        let reflected = ctx.rational(order.negate())?;
+        let at_reflected_series = self.bessel_first_series(e, first_kind, x, reflected, bound)?;
+        let a = &self.arithmetic;
+        Series::add(
+            a,
+            &at_order_series.scale(a, &a.read(at_order)?)?,
+            &at_reflected_series.scale(a, &a.read(at_reflected_order)?)?,
+        )
+    }
+
+    fn bessel_integer_log_series(
+        &mut self,
+        e: Expr,
+        head: Named,
+        x: Expr,
+        order: i64,
+        bound: Bound,
+    ) -> Result<Series, Error> {
+        let ctx = self.ctx;
         let n = order.abs();
         let half = |p| Rational::from_i128_ratio(p, 2);
         let q = |p, d| Rational::from_i128_ratio(p, d);

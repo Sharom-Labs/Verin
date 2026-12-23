@@ -18,7 +18,9 @@
 //! limit. Anything not listed (undefined functions, piecewise values,
 //! guards that mention the variable, infinities) ends the fast path.
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, IdMap, Integer, NodeView};
+use verin_kernel::{
+    BuiltinFunction, Ctx, Error, Expr, FactBits, IdMap, Integer, NodeView, Rational,
+};
 use verin_rewriting::substitute_exact;
 
 use crate::derivative::named::{Named, NamedFunctions, one_plus_square};
@@ -193,15 +195,15 @@ impl Walk<'_, '_> {
                     Named::GeneralizedExponentialIntegral
                     | Named::GammaLower
                     | Named::GammaUpper => self.incomplete_gamma_regular(named, &arguments),
+                    Named::JacobiSn
+                    | Named::JacobiCn
+                    | Named::JacobiDn
+                    | Named::JacobiAmplitude => self.jacobi_fixed_parameter(&arguments),
                     Named::ArctanXY
                     | Named::ExponentialIntegral
                     | Named::LogarithmicIntegral
                     | Named::CosineIntegral
                     | Named::HyperbolicCosineIntegral
-                    | Named::JacobiSn
-                    | Named::JacobiCn
-                    | Named::JacobiDn
-                    | Named::JacobiAmplitude
                     | Named::EllipticFirst
                     | Named::EllipticSecond
                     | Named::EllipticThird
@@ -211,6 +213,25 @@ impl Walk<'_, '_> {
             }
             _ => Ok(false),
         }
+    }
+
+    fn jacobi_fixed_parameter(&mut self, arguments: &[Expr]) -> Result<bool, Error> {
+        let &[x, m] = arguments else {
+            return Ok(false);
+        };
+        let ctx = self.ctx;
+        if !self.real_variable || !super::outcome::is_real(ctx, x)? {
+            return Ok(false);
+        }
+        // For a fixed rational parameter this real branch is continuous
+        // everywhere, including both parameter endpoints. This does not
+        // treat a varying parameter as fixed at the point.
+        let valid_parameter = match ctx.view(m)? {
+            NodeView::Integer(n) => n.is_zero() || *n == Integer::ONE,
+            NodeView::Rational(q) => q.signum() >= 0 && *q <= Rational::ONE,
+            _ => false,
+        };
+        Ok(valid_parameter)
     }
 
     /// Use the analytic interior of the principal charts, not a

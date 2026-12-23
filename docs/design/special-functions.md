@@ -240,7 +240,16 @@ times a bound on the normalized residual integral. For $t\ge0$,
 $|1+t/x|\ge1$ and $\log|1+t/x|\le t/\Re x$ when $\Re x>0$.
 With $\Re(a-1)\le\Re x/2$, the integral is bounded by
 $2e^{\pi|\Im a|/2}$. Only use this route when the resulting error bound
-meets the working target. On the same right tail, the lower enclosure can
+meets the working target. For exact shapes from $-64$ through zero in
+the right tail, differentiate that same finite sum and its remainder.
+The normalized residual integral has magnitude at most one: $\Re(a)-1$
+is negative and $|1+t/x|\ge1$. Its shape derivative adds
+$\operatorname{Log}(1+t/x)$, of magnitude at most $t/\Re x+\pi/2$;
+the integrated bound is less than two for $\Re x\ge32$. Include both
+this residual and the derivative of the common leading power when
+certifying the shape partial. This avoids subtracting individually
+singular complete and lower shape partials. On the same right tail, the
+lower enclosure can
 subtract the upper enclosure from complete gamma. Elsewhere the lower
 enclosure uses the convergent series $x^a\sum_{k\ge0}(-x)^k/[k!(a+k)]$ and a geometric tail
 majorant, retaining the meromorphic dependence on shape. At zero and
@@ -457,7 +466,13 @@ $(1-e^{-t})^{k-1}$ into the normalized positive integral for $f(1)$.
 The transformed series agrees with the defining series near zero and
 continues it on $|u|<1$. The numerical route bounds the omitted geometric
 series and uses extra working bits for cancellation in the finite
-differences. It does not enclose order derivatives outside the disk.
+differences. On the same positive real order chart, differencing
+$f'(j)=-\log(j)j^{-s}$ (the derivative in $s$) gives the order partial.
+Differentiation of each normalized Mellin moment inserts
+$\log t-\psi(s)$. Its absolute expectation is bounded by
+$\sqrt{\psi^{(1)}(s)}$ by Cauchy–Schwarz; the decreasing summands of
+trigamma give $\psi^{(1)}(s)\le s^{-2}+s^{-1}$. Thus $1+1/s$ bounds
+every differentiated coefficient and multiplies the geometric tail.
 Each evaluator declines if branch membership or requested precision
 cannot be proved.
 
@@ -615,6 +630,27 @@ is bounded by $|\log(a+N)|+(n-N)/(\operatorname{Re}a+N)$, by integrating
 $1/(a+t)$ along the horizontal segment. The geometric majorant and
 its first moment then enclose the differentiated tail on the same disk
 and right half-plane. The chain rule uses each varying argument.
+At a nonzero rational argument center $z_0$ inside the disk, with
+fixed rational order and positive rational shift, the argument jets
+use finite combinations of values at shifted orders. The $k$th Taylor
+coefficient weights the defining terms by the falling factorial
+$n(n-1)\cdots(n-k+1)/(k! z_0^k)$. A power of $n+a$ in this polynomial
+subtracts its degree from the order, without changing the shift. At zero
+the ordinary defining-series coefficients avoid the inverse powers of
+$z_0$ altogether.
+
+For fixed rational $s$ and $a>0$, a germ approaching one from inside
+the disk can use the log coordinate $u=\operatorname{Log}z$. Mellin
+inversion for $z^a\Phi(z,s,a)$ gives the singular term
+$\Gamma(1-s)(-u)^{s-1}$ and analytic coefficients
+$\zeta(s-k,a)/k!$ of $u^k$. They are the residues of the Hurwitz zeta
+pole and the gamma poles, respectively. At positive integer $s=m$,
+the pole at $k=m-1$ collides with the first residue. Cancelling their
+residues gives $[\psi(m)-\psi(a)-\log(-u)]/(m-1)!$ as the factor of
+$u^{m-1}$, instead of evaluating either pole. The local rule requires a
+positive real leading coefficient of $-u$ along the chosen side; it
+neither crosses the principal cut nor provides a numerical continuation
+outside the disk.
 
 ## Jacobi elliptic functions and amplitude
 
@@ -642,7 +678,23 @@ $\operatorname{sn}'=\operatorname{cn}\operatorname{dn}$,
 $\operatorname{cn}'=-\operatorname{sn}\operatorname{dn}$,
 $\operatorname{dn}'=-m\operatorname{sn}\operatorname{cn}$, and
 $A'=\operatorname{dn}$. Differentiation retains the real-argument and
-parameter guards; it does not silently discard a varying parameter.
+parameter guards. For $0<m<1$ use implicit differentiation of
+$F(A\mid m)=x$. The partial at fixed $x$ is
+$\big[(1-m)x\operatorname{dn}-E(A\mid m)\operatorname{dn}+m\operatorname{sn}\operatorname{cn}\big]/[2m(1-m)]$.
+Here the incomplete second-kind integral uses the unwrapped real amplitude.
+At the endpoints the removable parameter partials of $A$ are
+$(\operatorname{sn}\operatorname{cn}-x)/4$ at zero and
+$(x\operatorname{dn}-\operatorname{sn}/\operatorname{dn})/4$ at one,
+obtained by taking the parameter derivative of the original integrand at
+fixed amplitude before using the inverse rule. The other parameter partials
+follow from $\operatorname{sn}=\sin A$, $\operatorname{cn}=\cos A$, and
+$\operatorname{dn}^2=1-m\operatorname{sn}^2$. The chain rule retains both
+contributions when $x$ and $m$ vary together.
+At a fixed rational parameter in $[0,1]$, the coupled system gives Taylor
+jets at rational real argument centers. At a nonzero center the seeds
+are the values of the three Jacobi functions there, and the amplitude
+uses its unwrapped value. Along real argument paths with a fixed
+parameter, continuity gives finite limits by substitution.
 
 For $0<m<1$ the real descending Landen transformation uses the
 arithmetic/geometric mean iteration. From $a_0=1$, $b_0=\sqrt{1-m}$,
@@ -674,8 +726,11 @@ finite limit (for example a negative half-integer order). At noninteger order th
 $Y_\nu=(\cos(\pi\nu)J_\nu-J_{-\nu})/\sin(\pi\nu)$ and
 $K_\nu=\pi(I_{-\nu}-I_\nu)/(2\sin(\pi\nu))$. Integer order is a
 removable parameter singularity, with a logarithmic-series limit; never
-evaluate the connection formula by dividing by zero. The $x$ derivatives
-of $J_\nu,Y_\nu$ are $(F_{\nu-1}-F_{\nu+1})/2$, that of $I_\nu$
+evaluate the connection formula by dividing by zero. At a supported fixed
+noninteger rational order, a positive-side origin jet combines the
+first-kind Puiseux streams at the order and its reflection. The common
+remainder uses the smaller first omitted exponent across both streams.
+The $x$ derivatives of $J_\nu,Y_\nu$ are $(F_{\nu-1}-F_{\nu+1})/2$, that of $I_\nu$
 is $(I_{\nu-1}+I_{\nu+1})/2$, and that of $K_\nu$ is
 $-(K_{\nu-1}+K_{\nu+1})/2$. A varying order is not silently dropped.
 When $x$ is known positive, orders $\pm 1/2$ reduce exactly to their
@@ -708,6 +763,24 @@ pole at zero. At regular nonzero arguments either derivative is
 $\nu F_\nu/x-F_{\nu+1}$, equivalently
 $(F_{\nu-1}-F_{\nu+1}-F_\nu/x)/2$. The composition rule is
 guarded on the principal slit plane and excludes the quotient at zero.
+On the positive side at the origin, Hankel jets use $J\pm iY$ and
+spherical jets for supported rational orders use the cylindrical jet
+with its shifted order and square-root scale. For supported
+nonnegative integer spherical degree $n$, there is no cut at the
+origin: the first kind has a Taylor germ starting with
+$x^n/(2n+1)!!$, while the second kind has a Laurent germ starting
+with $-(2n-1)!!x^{-n-1}$. With starting exponent $r$, the ratio of
+successive coefficients of $x^{r+2k}$ is
+$-1/[2k(2k+2r+1)]$ for $k\ge1$. The even steps do not hit the other
+indicial root, so no logarithmic term is required.
+
+For a positive rational argument center and fixed rational order, the
+cylindrical, Hankel, and spherical Taylor jets start at the value and
+adjacent-order slope. Translate $x^2 F''+b xF'+(\epsilon x^2-\nu(\nu+b-1))F=0$
+about the center: $b=2$ for spherical functions and 1 otherwise,
+and $\epsilon=-1$ for $I,K$ and 1 otherwise. Its nonzero leading
+coefficient gives a triangular coefficient recurrence. Compose this jet
+with the supplied argument series.
 
 Along the positive real ray with fixed real order, the cylindrical,
 Hankel and spherical limits are zero except for $I_\nu$, which diverges
@@ -723,7 +796,17 @@ $O(|x|^{-1/4})$. These are not direction-independent limits at complex infinity.
 
 Certified evaluation starts with bounded power series and connection
 formulas whose denominators are certified nonzero, using integer-order
-formulas where they are supported. Airy uses bounded entire series,
+formulas where they are supported. For sufficiently large positive real
+$x$ and $a=\nu+1/2$ in $(0,65]$, scale $I_\nu(x)$ by
+$\sqrt{2\pi x}e^{-x}$. The scaled value is the integral of
+$e^{-t}t^{a-1}(1-t/(2x))^{a-1}/\Gamma(a)$ from zero to $2x$.
+Expand the binomial only for $0\le t\le x$, where the Taylor
+remainder factor at order $N$ is bounded by $2^{N+1}$. Account
+separately for the integral from $x$ to $2x$ and the cost of extending
+each retained moment to infinity. Both remote errors are bounded by
+polynomial-moment factors times $e^{-x/2}$. This certifies the finite
+sum without treating the asymptotic expansion as convergent. Negative
+integer orders use the same chart by reflection. Airy uses bounded entire series,
 a decaying K connection in a sector about the positive ray for Ai,
 bounded Laplace moments on the growing positive real ray for Bi, and
 a bounded Hankel connection on the negative real ray for both functions.

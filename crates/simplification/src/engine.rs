@@ -355,9 +355,21 @@ impl Engine<'_, '_, '_> {
                     let arithmetic = function == BuiltinFunction::Add.id()
                         || function == BuiltinFunction::Multiply.id()
                         || function == BuiltinFunction::Power.id();
-                    let node = match self.visit_arguments(arguments, !arithmetic)? {
-                        Some(new) => ctx.construct(function, &new)?,
-                        None => e,
+                    // Try a complete period before child rewrites separate
+                    // the phase from the poles needed to prove its domain.
+                    let rational = 1 << crate::methods::method_index("rational");
+                    let early = if function == BuiltinFunction::Exp.id() {
+                        self.local(e, root, self.method_mask & rational, true)?
+                    } else {
+                        e
+                    };
+                    let node = if early != e {
+                        early
+                    } else {
+                        match self.visit_arguments(arguments, !arithmetic)? {
+                            Some(new) => ctx.construct(function, &new)?,
+                            None => e,
+                        }
                     };
                     self.local(node, root, self.method_mask, false)?
                 }

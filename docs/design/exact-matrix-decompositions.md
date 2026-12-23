@@ -32,6 +32,11 @@ Use `.cases` to enumerate the alternatives. A plain factor or basis accessor
 raises a shape error if the alternatives are not resolved. A known nonzero
 pivot takes priority over a split in row reduction.
 
+For abstract matrix expressions, `A.is_invertible()` can use known shapes
+without materializing entries. A square product that factors through a
+strictly smaller space is singular; requesting its inverse raises the
+singularity diagnostic. A square shape alone leaves invertibility unknown.
+
 Rank, LU, LDL, Cholesky, QR, and Hessenberg have symbolic elimination paths.
 Cholesky retains positive definiteness as a requirement, not an extra
 factorization. Symbolic orthogonal factorizations use the adjoint; their

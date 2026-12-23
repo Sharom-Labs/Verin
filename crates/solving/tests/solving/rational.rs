@@ -9,6 +9,18 @@ fn a_root_of_the_denominator_is_not_a_solution() {
 }
 
 #[test]
+fn cancelling_reciprocals_on_opposite_sides_does_not_admit_their_poles() {
+    assert_eq!(
+        solved("x^2 - 1/(x^2 - 4) = 4 - 1/(x^2 - 4)", "x"),
+        "FiniteSet()"
+    );
+    assert_eq!(
+        solved("x^2 - 1/(x - 1) = 1 - 1/(x - 1)", "x"),
+        "FiniteSet(-1)"
+    );
+}
+
+#[test]
 fn a_solution_away_from_the_denominator_is_kept() {
     assert_eq!(solved("x/(x - 1)", "x"), "FiniteSet(0)");
 }
