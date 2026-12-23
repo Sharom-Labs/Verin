@@ -65,6 +65,29 @@ fn region(ctx: &Ctx<'_>, over: &Value) -> Result<Expr, Error> {
     }
 }
 
+pub(super) fn bound_argument(ctx: &Ctx<'_>, value: &Value) -> Result<Expr, Error> {
+    match value {
+        Value::Expr(e) => Ok(*e),
+        Value::List(items) => {
+            let axes = items
+                .iter()
+                .map(|item| match item {
+                    Value::Expr(e) => Ok(*e),
+                    _ => Err(crate::invalid(
+                        "variable",
+                        "give one or more distinct bound symbols",
+                    )),
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            ctx.construct_builtin(B::Tuple, &axes)
+        }
+        _ => Err(crate::invalid(
+            "variable",
+            "give one or more distinct bound symbols",
+        )),
+    }
+}
+
 fn variables(ctx: &Ctx<'_>, variable: Expr) -> Result<Vec<(Expr, Option<Expr>)>, Error> {
     let variables = match ctx.view(variable)? {
         NodeView::Call {
