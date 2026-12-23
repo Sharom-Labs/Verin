@@ -409,6 +409,7 @@ def test_symbolic_exponential_cases_specialize_without_widening_the_domain():
         (2, 3, -1, -1, FiniteSet(0)),
         (2, 3, 1, -1, FiniteSet()),
         (2, 3, 0, 1, FiniteSet()),
+        (2, 3, 1, 0, FiniteSet()),
         (3, 3, 2, 1, FiniteSet()),
     ]:
         assert answer.solution_set.substitute({u: first, v: second, c: left, d: right}) == expected

@@ -133,8 +133,10 @@ pub(crate) fn solve(
     };
     let mut cases = if let Some(cases) = polynomial(solver, &terms, x)? {
         cases
-    } else if let [a, b] = terms.as_slice() {
-        two_terms(solver, *a, *b, x)?
+    } else if let [a, b] = terms.as_slice()
+        && let Some(cases) = two_terms(solver, *a, *b, x)?
+    {
+        cases
     } else {
         return Ok(None);
     };
@@ -152,7 +154,12 @@ pub(crate) fn solve(
     Ok(Some(cases))
 }
 
-fn two_terms(solver: &Solver<'_, '_>, a: Term, b: Term, x: Expr) -> Result<Vec<Case>, Error> {
+fn two_terms(
+    solver: &Solver<'_, '_>,
+    a: Term,
+    b: Term,
+    x: Expr,
+) -> Result<Option<Vec<Case>>, Error> {
     let ctx = solver.ctx;
     let zero = build::integer(ctx, 0)?;
     let all = solver.everything(&[x])?;
@@ -182,8 +189,23 @@ fn two_terms(solver: &Solver<'_, '_>, a: Term, b: Term, x: Expr) -> Result<Vec<C
     push(ctx, &mut cases, &[different, a_zero, b_zero], all)?;
     push(ctx, &mut cases, &[different, a_zero, b_nonzero], empty)?;
     if build::conjunction(ctx, &[a_nonzero, different])?.is_some() {
-        let ratio = build::divide(ctx, build::negate(ctx, b.coefficient)?, a.coefficient)?;
-        let same_sign = positive(ctx, ratio)?;
+        // Instead of testing a quotient with a possibly zero denominator,
+        // test its numerator after multiplying by the conjugate. Division
+        // by |a|² preserves positive real membership wherever a != 0.
+        let rhs = build::negate(ctx, b.coefficient)?;
+        let a_conjugate = if ctx
+            .facts(a.coefficient)?
+            .domain
+            .standard
+            .contains(verin_kernel::StandardDomain::REALS)
+        {
+            a.coefficient
+        } else if let Some(conjugate) = ctx.registry().function("conjugate") {
+            ctx.construct(conjugate, &[a.coefficient])?
+        } else {
+            return Ok(None);
+        };
+        let same_sign = positive(ctx, build::multiply(ctx, &[rhs, a_conjugate])?)?;
         push(
             ctx,
             &mut cases,
@@ -194,7 +216,8 @@ fn two_terms(solver: &Solver<'_, '_>, a: Term, b: Term, x: Expr) -> Result<Vec<C
             ],
             empty,
         )?;
-        if let Some(condition) = build::conjunction(ctx, &[a_nonzero, different, same_sign])? {
+        if let Some(condition) = build::conjunction(ctx, &[different, same_sign])? {
+            let ratio = build::divide(ctx, rhs, a.coefficient)?;
             let root = inverse_value(ctx, ratio, build::divide(ctx, base_a, base_b)?)?;
             cases.push(Case {
                 condition,
@@ -202,7 +225,7 @@ fn two_terms(solver: &Solver<'_, '_>, a: Term, b: Term, x: Expr) -> Result<Vec<C
             });
         }
     }
-    Ok(cases)
+    Ok(Some(cases))
 }
 
 /// Euclid's algorithm on logarithms, using only exact rational divisions.
