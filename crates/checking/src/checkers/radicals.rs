@@ -840,6 +840,10 @@ pub(super) fn real_rational_square(
     input: Expr,
     output: Expr,
 ) -> Result<bool, Error> {
+    let (input, input_guards) = match ctx.view(input)? {
+        NodeView::Guarded { value, conditions } => (value, conditions),
+        _ => (input, &[][..]),
+    };
     let NodeView::Call {
         function,
         arguments: [radicand, exponent],
@@ -861,7 +865,13 @@ pub(super) fn real_rational_square(
         return Ok(false);
     };
     let squared = ctx.power(witness, ctx.integer(Integer::from_i64(2))?)?;
-    super::polynomial::exact_identity(ctx, *radicand, ctx.guarded(squared, guards)?)
+    // The input's explicit guards restrict the radicand, just as the
+    // output's guards restrict the signed witness. Compare both domains.
+    super::polynomial::exact_identity(
+        ctx,
+        ctx.guarded(*radicand, input_guards)?,
+        ctx.guarded(squared, guards)?,
+    )
 }
 
 /// If this succeeds, `value = abs(witness)`, including definedness.
