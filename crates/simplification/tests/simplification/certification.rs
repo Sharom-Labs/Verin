@@ -377,3 +377,54 @@ fn guarded_laurent_square_replays_exactly() {
         Ok(())
     });
 }
+
+/// Exponential cancellation may shorten the value, but must keep the
+/// reciprocal and logarithm restrictions of both original phases.
+#[test]
+fn exponential_residual_cancels_with_its_phase_domain() {
+    with_ctx(|ctx| {
+        declare(
+            ctx,
+            &[("x", "Complexes"), ("y", "Complexes"), ("t", "Complexes")],
+        );
+        let input = parse(
+            ctx,
+            concat!(
+                "exp(-(x/2+log(y*exp(t))/x)^2/2)",
+                "-exp(-t-(x/2-log(y*exp(t))/x)^2/2)/y",
+            ),
+        );
+        let (result, trace) = record(ctx, |ctx| {
+            ctx.simplify(
+                input,
+                SimplifyOptions {
+                    method: methods(&["rational"]),
+                    checked: true,
+                    ..Default::default()
+                },
+            )
+        });
+        let result = result?;
+        let zero = parse(ctx, "0");
+        assert!(matches!(ctx.view(result)?, NodeView::Guarded { value, .. } if value == zero));
+        assert_eq!(trace.certify(ctx, result)?.1, EvidenceLevel::VerinProved);
+        let at = |x, y| {
+            ctx.substitute_exact(
+                result,
+                &[
+                    (parse(ctx, "x"), parse(ctx, x)),
+                    (parse(ctx, "y"), parse(ctx, y)),
+                    (parse(ctx, "t"), zero),
+                ],
+                Default::default(),
+            )
+        };
+        assert_eq!(at("2", "1")?, zero);
+        for point in [("0", "1"), ("2", "0")] {
+            assert!(
+                matches!(at(point.0, point.1), Err(e) if matches!(e.kind, ErrorKind::Undefined { .. }))
+            );
+        }
+        Ok(())
+    });
+}

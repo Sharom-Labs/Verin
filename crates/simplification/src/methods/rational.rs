@@ -122,6 +122,13 @@ pub(crate) fn rational(
     {
         return Ok(Some(rewrite));
     }
+    if (is_sum || function == B::Multiply.id())
+        && !tools.exploring
+        && let Some(output) = verin_checking::checkers::exponential_residual_candidate(ctx, node)?
+        && let Some(rewrite) = tools.best(node, vec![Rewrite::new(output, &[])])?
+    {
+        return Ok(Some(rewrite));
+    }
     let division = divides(ctx, node, &mut 0)?;
     if is_sum
         && !tools.exploring

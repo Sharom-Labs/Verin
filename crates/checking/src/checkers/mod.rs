@@ -267,6 +267,7 @@ fn exact_simplification_at(
         || polynomial::square_instance(ctx, expression, result)?
         || radicals::inverse_identity(ctx, expression, result)?
         || polynomial::radical_zero::identity(ctx, expression, result)?
+        || polynomial::exponential_residual::identity(ctx, expression, result)?
         || radicals::real_rational_square(ctx, expression, result)?
         || polynomial::exact_identity(ctx, expression, result)?
         || polynomial::quadratic_quotient::identity(ctx, expression, result)?
@@ -391,6 +392,12 @@ pub fn quadratic_quotient_candidates(
         }
     }
     Ok(verified)
+}
+
+/// Internal proposal for cancelling sums with logarithmic phase shifts.
+#[doc(hidden)]
+pub fn exponential_residual_candidate(ctx: &Ctx<'_>, input: Expr) -> Result<Option<Expr>, Error> {
+    polynomial::exponential_residual::candidate(ctx, input)
 }
 
 /// Exact equality of bounded expressions with trigonometric and exponential
@@ -765,6 +772,7 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
         || (exact_steps && polynomial::euler::identity(ctx, left, right)?)
         || algebraic_zero_identity(ctx, left, right)?
         || polynomial::radical_zero::identity(ctx, left, right)?
+        || polynomial::exponential_residual::identity(ctx, left, right)?
         || radicals::real_rational_square(ctx, left, right)?
         || polynomial::positive_power_shift::identity(ctx, left, right)?
         || polynomial::integer_period::constant_identity(ctx, left, right)?
