@@ -443,15 +443,14 @@ def test_gamma_ratio_closure_checks_a_singular_initial_step_separately():
         assert answer.substitute({n: j}).evaluate() == Integer(expected)
 
 
-def _parameterized_sum(body, n, k, parameters):
+def _certified_telescoping_sum(term, n, k):
     from verin import settings
 
-    source = Expression.parse(body).substitute(parameters) if isinstance(body, str) else body
     with settings(recording=True) as cfg:
-        answer = source.sum(k, (0, n)).evaluate()
+        answer = term.sum(k, (0, n)).evaluate()
         certificate, evidence = cfg.recording.certify(answer)
     assert answer.is_complete()
-    assert certificate.kind == 'creative_telescoping' and evidence == 'verin_proved'
+    assert certificate.kind == "creative_telescoping" and evidence == "verin_proved"
     return answer
 
 
@@ -460,78 +459,76 @@ def test_binomial_theorem_certifies_two_symbolic_weights_including_zero_speciali
 
     from verin import Naturals
 
-    n = Symbol('weighted_binomial_n', domain=Naturals)
-    k, x, y = (Symbol(name) for name in ('weighted_k', 'binomial_x', 'binomial_y'))
-    answer = _parameterized_sum(
-        'factorial(weighted_n)*binomial_x^weighted_k*binomial_y^(weighted_n-weighted_k)/'
-        '(factorial(weighted_k)*factorial(weighted_n-weighted_k))',
-        n, k, {Symbol('weighted_n'): n},
-    )
-    for j, a, b in ((0, 0, 0), (3, 0, 2), (5, 3, 0), (3, 2, -2), (6, -2, 3)):
-        expected = sum(comb(j,i)*a**i*b**(j-i) for i in range(j+1))
-        assert answer.substitute({n:j,x:a,y:b}).evaluate() == Integer(expected)
-
-
-def test_vandermonde_certifies_three_independent_indices_and_keeps_factorial_domain():
-    from math import comb
-
-    from verin import Naturals
-
-    n, m, r = (Symbol('vandermonde_' + name, domain=Naturals) for name in ('n','m','r'))
-    k = Symbol('vandermonde_k')
-    body = ('factorial(v_n)*factorial(v_m)/(factorial(vandermonde_k)*'
-            'factorial(v_n-vandermonde_k)*factorial(v_r-vandermonde_k)*'
-            'factorial(v_m-v_r+vandermonde_k))')
-    params = {Symbol('v_'+key): value for key,value in zip(('n','m','r'),(n,m,r))}
-    answer = _parameterized_sum(body,n,k,params)
-    for N,M,R in ((0,4,2),(2,5,4),(3,3,3),(2,4,2)):
-        expected = sum(comb(N,i)*comb(M,R-i) for i in range(N+1))
-        assert answer.substitute({n:N,m:M,r:R}).evaluate() == Integer(expected)
-    # The raw factorial quotient is not a zero-extended binomial term.
-    from verin import Undefined
-    with pytest.raises(Undefined):
-        answer.substitute({n:3,m:3,r:2}).evaluate()
-
-
-
-def test_zero_extended_vandermonde_restarts_after_its_singular_step():
-    from math import comb
-
-    from verin import Naturals, Piecewise
-
-    n, m, r = (Symbol(f"supported_vandermonde_{key}", domain=Naturals) for key in "nmr")
-    k = Symbol("supported_vandermonde_k")
-    names = dict(zip("nmrk", (n, m, r, k)))
+    n = Symbol("weighted_binomial_n", domain=Naturals)
+    k, x, y = map(Symbol, ("weighted_k", "binomial_x", "binomial_y"))
     term = Expression.parse(
-        "factorial(sv_n)*factorial(sv_m)/(factorial(sv_k)*"
-        "factorial(sv_n-sv_k)*factorial(sv_r-sv_k)*factorial(sv_m-sv_r+sv_k))"
-    ).substitute({Symbol(f"sv_{key}"): value for key, value in names.items()})
-    support = (r - k >= 0) & (r - k <= m)
-    answer = _parameterized_sum(Piecewise((term, support), otherwise=0), n, k, {})
-    # At n=1 the recurrence has zero leading coefficient when m=2, r=4.
-    for N in range(5):
-        expected = sum(comb(N, j) * comb(2, 4 - j) for j in range(N + 1) if 0 <= 4 - j <= 2)
-        assert answer.substitute({n: N, m: 2, r: 4}).evaluate() == Integer(expected)
+        "factorial(weighted_n)*binomial_x^weighted_k*binomial_y^(weighted_n-weighted_k)/"
+        "(factorial(weighted_k)*factorial(weighted_n-weighted_k))"
+    ).substitute({Symbol("weighted_n"): n})
+    answer = _certified_telescoping_sum(term, n, k)
+    for j, a, b in ((0, 0, 0), (3, 0, 2), (5, 3, 0), (3, 2, -2), (6, -2, 3)):
+        expected = sum(comb(j, i) * a**i * b**(j-i) for i in range(j+1))
+        assert answer.substitute({n: j, x: a, y: b}).evaluate() == Integer(expected)
+
+
+@pytest.mark.parametrize("zero_extended", [False, True])
+def test_vandermonde_certifies_three_independent_indices_on_its_domain(zero_extended):
+    from math import comb
+
+    from verin import Naturals, Piecewise, Undefined
+
+    n, m, r = (Symbol(f"vandermonde_{key}", domain=Naturals) for key in "nmr")
+    k = Symbol("vandermonde_k")
+    term = Expression.parse(
+        "factorial(v_n)*factorial(v_m)/(factorial(vandermonde_k)*"
+        "factorial(v_n-vandermonde_k)*factorial(v_r-vandermonde_k)*"
+        "factorial(v_m-v_r+vandermonde_k))"
+    ).substitute({Symbol(f"v_{key}"): value for key, value in zip("nmr", (n, m, r))})
+    cases = [(0, 4, 2), (2, 5, 4), (3, 3, 3), (2, 4, 2)]
+    if zero_extended:
+        term = Piecewise((term, (r - k >= 0) & (r - k <= m)), otherwise=0)
+        # At n=1 the recurrence has zero leading coefficient for m=2, r=4.
+        cases += [(j, 2, 4) for j in range(5)]
+    answer = _certified_telescoping_sum(term, n, k)
+    for N, M, R in cases:
+        expected = sum(
+            comb(N, j) * comb(M, R-j) for j in range(N+1) if 0 <= R-j <= M
+        )
+        assert answer.substitute({n: N, m: M, r: R}).evaluate() == Integer(expected)
+    if not zero_extended:
+        # The raw factorial quotient is undefined when its support is exceeded.
+        with pytest.raises(Undefined):
+            answer.substitute({n: 3, m: 3, r: 2}).evaluate()
+
 
 def test_saalschuetz_certifies_a_balanced_gamma_sum_with_independent_parameters():
     from fractions import Fraction
-    from math import factorial, comb
+    from math import comb, factorial
 
     from verin import Naturals, PositiveReals, Rational
 
-    n = Symbol('saalschuetz_n',domain=Naturals)
-    a,b,h = (Symbol('saal_'+k,domain=PositiveReals) for k in ('a','b','h'))
-    k = Symbol('saal_k')
-    body = ('factorial(saal_n)*gamma(s_a+saal_k)*gamma(s_b+saal_k)*'
-            'gamma(s_h+saal_n-saal_k)*gamma(s_a+s_b+s_h)/'
-            '(factorial(saal_k)*factorial(saal_n-saal_k)*gamma(s_a)*gamma(s_b)*'
-            'gamma(s_h+saal_n)*gamma(s_a+s_b+s_h+saal_k))')
-    answer = _parameterized_sum(body,n,k,{Symbol('saal_n'): n, Symbol('s_a'):a, Symbol('s_b'):b, Symbol('s_h'):h})
+    n = Symbol("saalschuetz_n", domain=Naturals)
+    a, b, h = (Symbol(f"saal_{name}", domain=PositiveReals) for name in "abh")
+    k = Symbol("saal_k")
+    term = Expression.parse(
+        "factorial(saal_n)*gamma(s_a+saal_k)*gamma(s_b+saal_k)*"
+        "gamma(s_h+saal_n-saal_k)*gamma(s_a+s_b+s_h)/"
+        "(factorial(saal_k)*factorial(saal_n-saal_k)*gamma(s_a)*gamma(s_b)*"
+        "gamma(s_h+saal_n)*gamma(s_a+s_b+s_h+saal_k))"
+    ).substitute({Symbol("saal_n"): n, Symbol("s_a"): a, Symbol("s_b"): b, Symbol("s_h"): h})
+    answer = _certified_telescoping_sum(term, n, k)
+
     def gamma(i):
         return factorial(i - 1)
 
-    for N,A,B,H in ((0,1,2,3),(1,1,2,3),(3,2,1,1),(4,2,3,4)):
-        C=A+B+H
-        expected=sum(Fraction(comb(N,j)*gamma(A+j)*gamma(B+j)*gamma(H+N-j)*gamma(C),
-                              gamma(A)*gamma(B)*gamma(H+N)*gamma(C+j)) for j in range(N+1))
-        assert answer.substitute({n:N,a:A,b:B,h:H}).evaluate() == Rational(expected.numerator,expected.denominator)
+    for N, A, B, H in ((0, 1, 2, 3), (1, 1, 2, 3), (3, 2, 1, 1), (4, 2, 3, 4)):
+        C = A + B + H
+        expected = sum(
+            Fraction(
+                comb(N, j) * gamma(A+j) * gamma(B+j) * gamma(H+N-j) * gamma(C),
+                gamma(A) * gamma(B) * gamma(H+N) * gamma(C+j),
+            )
+            for j in range(N+1)
+        )
+        actual = answer.substitute({n: N, a: A, b: B, h: H}).evaluate()
+        assert actual == Rational(expected.numerator, expected.denominator)
