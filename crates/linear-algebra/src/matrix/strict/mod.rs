@@ -24,7 +24,7 @@ pub(crate) fn register(b: &mut RegistryBuilder) -> Result<(), RegistrationError>
         name: SLOT.into(),
         hook: |_, _| Ok(None),
     })?;
-    b.function(FunctionDescriptor {
+    let id = b.function(FunctionDescriptor {
         name: HEAD.into(),
         arity: Some(2),
         decorations: Default::default(),
@@ -32,8 +32,18 @@ pub(crate) fn register(b: &mut RegistryBuilder) -> Result<(), RegistrationError>
         construct: Some(validate),
         facts: Some(facts),
     })?;
-    Ok(())
+    let key = b.property_key(verin_algebraic_numbers::MINIMAL_POLYNOMIAL_HOOK);
+    b.function_property(
+        id,
+        key,
+        verin_kernel::PropertyValue::Native(minimal_polynomial),
+    )
 }
+
+fn minimal_polynomial(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    dispatch(ctx, "minimal_polynomial", args)?.ok_or_else(domain_error)
+}
+
 fn validate(
     c: &mut verin_kernel::Construction<'_, '_>,
 ) -> Result<verin_kernel::RuleOutcome, Error> {
@@ -496,6 +506,7 @@ pub(crate) fn dispatch(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Option
                     | "matrix_power"
                     | "exp"
                     | "characteristic_polynomial"
+                    | "minimal_polynomial"
                     | "cofactor"
                     | "adjugate"
                     | "cofactor_matrix"
@@ -532,6 +543,38 @@ pub(crate) fn dispatch(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Option
                         return Err(invalid("index", "the index is outside the matrix"));
                     }
                     ring.scalar(ring.cofactor(&a, i, j)?, &guards)?
+                }
+                "minimal_polynomial" => {
+                    let Some(CoefficientDomain::Finite(p)) = ring.coeff else {
+                        return Err(invalid(
+                            "entry_domain",
+                            "minimal_polynomial supports declared finite fields",
+                        ));
+                    };
+                    let modulus = verin_number_theory::Modulus::new(p).ok_or_else(domain_error)?;
+                    let entries = a
+                        .entries
+                        .iter()
+                        .map(|&e| {
+                            let NodeView::Integer(value) = ctx.view(e)? else {
+                                return Err(domain_error());
+                            };
+                            Ok(verin_number_theory::remainder_u64(value, p))
+                        })
+                        .collect::<Result<Vec<_>, Error>>()?;
+                    let coefficients = crate::exact::finite_minimal::coefficients(
+                        &entries,
+                        a.rows,
+                        modulus,
+                        ctx.run(),
+                    )?
+                    .into_iter()
+                    .map(|c| ctx.integer(Integer::from_u64(c)))
+                    .collect::<Result<Vec<_>, _>>()?;
+                    let variable = expression(op, args, 1)?;
+                    let polynomial =
+                        verin_algebra::formal_polynomial(ctx, domain, variable, &coefficients)?;
+                    ring.scalar(polynomial, &guards)?
                 }
                 "characteristic_polynomial" => {
                     let x = expression(op, args, 1)?;

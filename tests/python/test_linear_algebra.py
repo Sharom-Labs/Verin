@@ -1131,6 +1131,18 @@ def test_two_axis_spectral_norm_with_symbolic_coupling():
         assert norm.substitute({x: value}).evaluate() == Integer(expected)
 
 
+def test_matrix_minimal_polynomial_over_a_finite_field():
+    from verin import FiniteField, PolynomialRing
+
+    field = FiniteField(3)
+    variable = Symbol("finite_minimal_t")
+    _, t = PolynomialRing("finite_minimal_t", coefficient_domain=field)
+    a = Matrix([[2, 1, 0], [0, 2, 0], [0, 0, 2]], entry_domain=field)
+    # The repeated eigenvalue needs a square factor, not the cube in the
+    # characteristic polynomial and not merely its distinct-root factor.
+    assert a.minimal_polynomial(variable) == (t - 2)**2
+
+
 def test_matrix_minimal_polynomial_uses_the_biggest_jordan_block():
     x = Symbol("matrix_minpoly_x")
     a = Matrix([[2, 1, 0], [0, 2, 0], [0, 0, 2]])
