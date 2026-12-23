@@ -1,8 +1,8 @@
 //! Exact cylindrical Bessel connections and Airy origin values.
 
 use verin_kernel::{
-    BuiltinFunction as B, Construction, Error, FactBits, Integer, NodeView, RegistrationError,
-    RegistryBuilder, RuleOutcome,
+    BuiltinFunction as B, Construction, Ctx, Error, Expr, FactBits, Integer, NodeView, Rational,
+    RegistrationError, RegistryBuilder, RuleOutcome,
 };
 
 pub(super) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
@@ -135,8 +135,6 @@ pub(super) fn cylindrical_half(
         ctx.construct(id, &[x])
     };
     let minus = int(-1)?;
-    let two = int(2)?;
-    let pi = ctx.construct(ctx.registry().function("pi").expect("registered pi"), &[])?;
     if matches!(family, HalfFamily::K) {
         twice_order = twice_order.abs();
     }
@@ -154,7 +152,14 @@ pub(super) fn cylindrical_half(
     // I recurrence changes direction and sign together, and K is even
     // in order, so their updates do not depend on the direction.
     let direction = twice_order.signum();
-    let mut value = base(direction)?;
+    let negative = matches!(family, HalfFamily::Y) && twice_order == 1;
+    // In the base Y_(1/2), carry the minus sign into the final product
+    // rather than constructing and flattening a separate negated cosine.
+    let mut value = if negative {
+        ctx.construct_builtin(B::Cos, &[x])?
+    } else {
+        base(direction)?
+    };
     if twice_order.unsigned_abs() > 1 {
         let mut adjacent = base(-direction)?;
         let inverse = ctx.power(x, minus)?;
@@ -178,12 +183,63 @@ pub(super) fn cylindrical_half(
             value = next;
         }
     }
-    let (numerator, denominator) = if matches!(family, HalfFamily::K) {
-        (pi, two)
-    } else {
-        (two, pi)
+    Ok(RuleOutcome::Replace(apply_half_normalizer(
+        ctx,
+        x,
+        matches!(family, HalfFamily::K),
+        negative,
+        value,
+    )?))
+}
+
+fn apply_half_normalizer(
+    ctx: &Ctx<'_>,
+    x: Expr,
+    k: bool,
+    negative: bool,
+    value: Expr,
+) -> Result<Expr, Error> {
+    let int = |n| ctx.integer(Integer::from_i64(n));
+    let pi = ctx.construct(ctx.registry().function("pi").expect("registered pi"), &[])?;
+    let apply = |factor| {
+        if negative {
+            ctx.construct_builtin(B::Multiply, &[int(-1)?, factor, value])
+        } else {
+            ctx.multiply(factor, value)
+        }
     };
-    let reciprocal = ctx.power(ctx.multiply(denominator, x)?, minus)?;
-    let factor = ctx.construct_builtin(B::Sqrt, &[ctx.multiply(numerator, reciprocal)?])?;
-    Ok(RuleOutcome::Replace(ctx.multiply(factor, value)?))
+    if let Some(q) = crate::facts::number(ctx, x)?
+        && let (Some(n), Some(d)) = (q.numerator().to_i64(), q.denominator().to_i64())
+    {
+        // x is already proved positive: sqrt(r*pi^s) = sqrt(r)*pi^(s/2).
+        // Fold the rational scale before constructing symbolic powers.
+        let (n, d) = (i128::from(n), i128::from(d));
+        let r = if k {
+            Rational::from_i128_ratio(d, 2 * n)?
+        } else {
+            Rational::from_i128_ratio(2 * d, n)?
+        };
+        let exact_root = |i: &Integer| {
+            let i = u128::try_from(i.to_i128()?).ok()?;
+            let root = i.isqrt();
+            (root * root == i).then_some(root as i128)
+        };
+        if let (Some(p), Some(q)) = (exact_root(r.numerator()), exact_root(r.denominator())) {
+            let exponent = ctx.rational(Rational::from_i128_ratio(if k { 1 } else { -1 }, 2)?)?;
+            let root = ctx.power(pi, exponent)?;
+            let p = if negative { -p } else { p };
+            if p == q {
+                return ctx.multiply(root, value);
+            }
+            let scale = ctx.rational(Rational::from_i128_ratio(p, q)?)?;
+            return ctx.construct_builtin(B::Multiply, &[scale, root, value]);
+        }
+        let pi_factor = if k { pi } else { ctx.power(pi, int(-1)?)? };
+        let radicand = ctx.multiply(ctx.rational(r)?, pi_factor)?;
+        return apply(ctx.construct_builtin(B::Sqrt, &[radicand])?);
+    }
+    let two = int(2)?;
+    let (numerator, denominator) = if k { (pi, two) } else { (two, pi) };
+    let reciprocal = ctx.power(ctx.multiply(denominator, x)?, int(-1)?)?;
+    apply(ctx.construct_builtin(B::Sqrt, &[ctx.multiply(numerator, reciprocal)?])?)
 }

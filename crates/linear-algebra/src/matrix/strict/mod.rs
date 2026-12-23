@@ -537,13 +537,7 @@ pub(crate) fn dispatch(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Option
                     let x = expression(op, args, 1)?;
                     let cs = ring.characteristic(&a)?;
                     let v = if matches!(ctx.view(x)?, NodeView::Symbol(_)) {
-                        if matches!(ring.coeff, Some(CoefficientDomain::Standard(_))) {
-                            cs[1..]
-                                .iter()
-                                .try_fold(cs[0], |v, &c| ctx.add(ctx.multiply(v, x)?, c))?
-                        } else {
-                            verin_algebra::formal_polynomial(ctx, domain, x, &cs)?
-                        }
+                        verin_algebra::formal_polynomial(ctx, domain, x, &cs)?
                     } else {
                         let x = ring.coefficient(x)?;
                         cs[1..]
