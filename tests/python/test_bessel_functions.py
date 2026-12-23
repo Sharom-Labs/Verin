@@ -160,3 +160,30 @@ def test_bessel_families_have_their_fixed_order_positive_ray_limits(fn, grows):
 
     x = Symbol("bessel_ray_x", domain=Reals)
     assert fn(x, order=Rational(1, 4)).limit(x, to=infinity) == (infinity if grows else exact("0"))
+
+
+@pytest.mark.parametrize("fun,vary_x,reference", [
+    (special.bessel_first_kind, False,
+     "-1.193252928061363578900453314094549560000506194171140586675678117"),
+    (special.modified_bessel_first_kind, True,
+     "-0.506456591899258728789049741557899859927712817199883640552877299"),
+])
+def test_first_kind_order_derivative_encloses_reference(fun, vary_x, reference):
+    t = Symbol("bessel_order_partial_t", domain=Reals)
+    quarter = Rational(1, 4)
+    derivative = fun(t if vary_x else quarter, order=t).derivative(t)
+    enclosure = derivative.substitute({t: quarter}).numeric(bits=16).enclosure
+    assert exact(reference).element_of(enclosure).always()
+
+
+def test_j_order_derivative_at_zero_order_obeys_reflection():
+    from verin import Expression
+
+    order = Symbol("bessel_reflection_order", domain=Reals)
+    x = Rational(1, 4)
+    partial = special.bessel_first_kind(x, order=order).derivative(order)
+    # Differentiating the connection with J_{-order} at order zero gives
+    # ∂J_order(x)/∂order = π Y_0(x)/2 there.
+    expected = Expression.parse("pi") * special.bessel_second_kind(x, order=0) / 2
+    shifted_residual = 1 + partial.substitute({order: 0}) - expected
+    assert exact("1").element_of(shifted_residual.numeric(bits=12).enclosure).always()
