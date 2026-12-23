@@ -31,6 +31,38 @@ fn a_parameter_denominator_is_definedness() {
 }
 
 #[test]
+fn cotangent_double_angle_equations_exclude_the_common_poles() {
+    use crate::engine::*;
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let answer = solve_with(ctx, "cot(x) = 2*cot(2*x)", "x", "auto")?;
+        assert!(
+            ctx.is_complete(answer, Default::default())?,
+            "{}",
+            cases_text(ctx, answer)
+        );
+        assert!(ctx.solution_values(answer, Default::default())?.is_empty());
+
+        let answer = solve_with(ctx, "cot(x) = -cot(2*x) ∧ 0 <= x ∧ x < pi", "x", "auto")?;
+        assert!(
+            ctx.is_complete(answer, Default::default())?,
+            "{}",
+            cases_text(ctx, answer)
+        );
+        let values = ctx.solution_values(answer, Default::default())?;
+        assert_eq!(values.len(), 2);
+        for root in ["pi/3", "2*pi/3"] {
+            assert!(
+                values.contains(&vec![parse(ctx, root)]),
+                "missing {root}: {}",
+                cases_text(ctx, answer)
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn a_quadratic_root_away_from_an_algebraic_denominator_is_kept() {
     use crate::engine::*;
     with_ctx(|ctx| {
