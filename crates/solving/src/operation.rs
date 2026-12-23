@@ -207,41 +207,56 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Er
             crate::function::unsolved(ctx, &input.equations, &unknowns)?,
         )?
     } else {
-        // Squaring preserves equality over the reals, not congruence.
-        // Universal preparation also changes the original form indices.
-        let cases = if input.local.is_empty() {
-            if ordinary {
-                equations::lower_magnitudes(ctx, &mut input.forms, &input.magnitudes, &[])?;
+        let ordinary_result = (|| {
+            // Squaring preserves equality over the reals, not congruence.
+            // Universal preparation also changes the original form indices.
+            let cases = if input.local.is_empty() {
+                if ordinary {
+                    equations::lower_magnitudes(ctx, &mut input.forms, &input.magnitudes, &[])?;
+                }
+                solver.solve_qualified(&input.forms, &input.constraints, &unknowns, &[])?
+            } else {
+                let local = unknowns
+                    .iter()
+                    .map(|x| {
+                        input
+                            .local
+                            .iter()
+                            .find(|(v, _)| v == x)
+                            .map_or(*x, |(_, u)| *u)
+                    })
+                    .collect::<Vec<_>>();
+                let mut forms = input
+                    .forms
+                    .iter()
+                    .map(|&f| verin_rewriting::substitute_exact(ctx, f, &input.local))
+                    .collect::<Result<Vec<_>, _>>()?;
+                if ordinary {
+                    equations::lower_magnitudes(ctx, &mut forms, &input.magnitudes, &input.local)?;
+                }
+                solver.solve_qualified(&forms, &input.constraints, &local, &input.local)?
+            };
+            crate::request::filter(
+                ctx,
+                &input,
+                &unknowns,
+                cases,
+                solver.next_integer_parameter.get(),
+            )
+        })();
+        match ordinary_result {
+            Ok(cases) => cases,
+            Err(error)
+                if ordinary
+                    && selection.automatic
+                    && input.local.is_empty()
+                    && matches!(error.kind, verin_kernel::ErrorKind::NotPolynomial) =>
+            {
+                solver.definedness.take();
+                crate::piecewise::solve(&solver, &input, &unknowns)?.ok_or(error)?
             }
-            solver.solve_qualified(&input.forms, &input.constraints, &unknowns, &[])?
-        } else {
-            let local = unknowns
-                .iter()
-                .map(|x| {
-                    input
-                        .local
-                        .iter()
-                        .find(|(v, _)| v == x)
-                        .map_or(*x, |(_, u)| *u)
-                })
-                .collect::<Vec<_>>();
-            let mut forms = input
-                .forms
-                .iter()
-                .map(|&f| verin_rewriting::substitute_exact(ctx, f, &input.local))
-                .collect::<Result<Vec<_>, _>>()?;
-            if ordinary {
-                equations::lower_magnitudes(ctx, &mut forms, &input.magnitudes, &input.local)?;
-            }
-            solver.solve_qualified(&forms, &input.constraints, &local, &input.local)?
-        };
-        crate::request::filter(
-            ctx,
-            &input,
-            &unknowns,
-            cases,
-            solver.next_integer_parameter.get(),
-        )?
+            Err(error) => return Err(error),
+        }
     };
     let mut result = value::solution(ctx, &input.equations, &unknowns, &cases)?;
     let mut guards = input.guards;
@@ -334,6 +349,16 @@ pub(crate) struct Solver<'c, 'w> {
 pub(crate) const DEEPEST_CASE: u32 = 3;
 
 impl Solver<'_, '_> {
+    pub(crate) fn for_arm(&self) -> Self {
+        Self {
+            ctx: self.ctx,
+            selection: self.selection,
+            ordinary: self.ordinary,
+            definedness: RefCell::new(Vec::new()),
+            next_integer_parameter: Cell::new(self.next_integer_parameter.get()),
+        }
+    }
+
     pub(crate) fn allows(&self, m: Method) -> bool {
         self.selection.allowed & m.bit() != 0
     }
