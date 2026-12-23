@@ -634,6 +634,11 @@ impl Solver<'_, '_> {
         if let Some(cases) = crate::blocks::solve(self, forms, unknowns, depth)? {
             return Ok(cases);
         }
+        if self.selection.automatic
+            && let Some(cases) = crate::blocks::assignments(self.ctx, forms, unknowns)?
+        {
+            return Ok(cases);
+        }
         if let Some(cases) = rational::solve(self, forms, unknowns, depth)? {
             return Ok(cases);
         }
