@@ -1299,3 +1299,40 @@ fn harmonic_rational_arithmetic_keeps_both_harmonic_and_phase_poles() {
         Ok(())
     });
 }
+
+#[test]
+fn separated_rational_sum_retains_each_partial_denominator() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes"), ("y", "Complexes")]);
+        let input = parse(ctx, "((1+I)*tan(x)+(1-I)*tan(y))/(tan(x)*tan(y))");
+        let output = ctx.simplify(
+            input,
+            SimplifyOptions {
+                method: methods(&["rational"]),
+                checked: true,
+                ..Default::default()
+            },
+        )?;
+        assert!(
+            verin_simplification::size(ctx, output)? < verin_simplification::size(ctx, input)?,
+            "{}",
+            text(ctx, output)
+        );
+        let x = parse(ctx, "x");
+        let y = parse(ctx, "y");
+        let at = |a, b| {
+            ctx.substitute_exact(
+                output,
+                &[(x, parse(ctx, a)), (y, parse(ctx, b))],
+                Default::default(),
+            )
+        };
+        assert_eq!(at("pi/4", "pi/4")?, parse(ctx, "2"));
+        for (a, b) in [("0", "pi/4"), ("pi/4", "pi/2")] {
+            assert!(
+                matches!(at(a, b), Err(error) if matches!(error.kind, verin::ErrorKind::Undefined { .. }))
+            );
+        }
+        Ok(())
+    });
+}
