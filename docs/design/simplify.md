@@ -1308,6 +1308,52 @@ the leading group against `Simplify`, followed by exponential and
 logarithmic. The largest individual same-domain gap is `0ee7280d`,
 where collecting repeated positive-base powers leaves 51 vs 40 leaves.
 
+### Collect larger repeated factors first
+
+When two factors occur in the same number of summands, collect the
+larger one first. This avoids collecting a small coefficient that hides
+repeated powers in an inner sum. Identical factor handles are grouped;
+the rewrite does not combine or change either power. Collection must
+still reduce the simplifier's cost. The regression also checks exact
+certificate replay.
+
+No Verin wrong-value or domain-change witnesses appeared in the 183-input
+rerun at `06e38d0d`; all calls completed (longest 168.971 ms). Two
+answers changed. The integer-parameter expression `0ee7280d` fell from
+51 to 38 leaves, against 40 for both references. The bases `2 ± √3`
+are strictly positive, so the original powers are defined for every
+integer exponent. Distributivity collects their coefficients without
+changing that domain. The closed radical expression `8baa9dd6` fell
+from 210 to 180 leaves, against 265 for `Simplify`; `FullSimplify`
+did not complete within its cap. In the closed expression, write
+`A = √(17−√17)`, `B = √(2(17+√17))`, `D = √2−√34`, and
+`C = √(34+6√17−8B−DA)`. The denominator radicand groups
+`(D−C)A/64+DC/128` as `DA/64+(D/128−A/64)C`. The two are equal
+by distributivity and retain the same square root and denominator.
+The independent audit checked the closed value and agreed on all
+12 probes for the integer-parameter case.
+The changed Verin calls took 0.410 and 0.267 ms respectively; this is
+not a paired speed comparison.
+
+| Family | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify | Excess vs Simplify | Excess vs FullSimplify |
+|---|---:|---:|---:|---:|
+| All (183 distinct inputs) | 36 / 104 / 42 | 50 / 108 / 20 | 98 | 315 |
+| Rational | 23 / 29 / 5 | 26 / 27 / 1 | 56 | 148 |
+| Exponential and logarithmic | 15 / 23 / 7 | 18 / 23 / 2 | 42 | 65 |
+| Assumptions | 13 / 14 / 5 | 16 / 14 / 2 | 38 | 48 |
+| Radical | 12 / 27 / 27 | 24 / 26 / 13 | 38 | 235 |
+| Trigonometric | 12 / 44 / 9 | 16 / 46 / 3 | 32 | 61 |
+| Complex | 2 / 14 / 10 | 7 / 18 / 1 | 8 | 87 |
+| Hyperbolic | 2 / 6 / 3 | 4 / 6 / 1 | 7 | 23 |
+| Piecewise | 1 / 2 / 1 | 1 / 2 / 1 | 5 | 5 |
+| Algebraic | 0 / 3 / 4 | 0 / 4 / 3 | 0 | 0 |
+
+Excess excludes witnessed reference domain extensions. Rational remains
+first. Its largest remaining individual gap, `b3a52b9c` (40 vs 31 leaves),
+includes a `cot` call that Verin represents as a quotient. The next gap,
+`08f01f2c` (8 excess leaves), is a cancellable rational and exponential
+residual with source-domain restrictions.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
