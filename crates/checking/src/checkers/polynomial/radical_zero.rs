@@ -8,14 +8,14 @@ use verin_kernel::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, IdSet, Int
 use super::{arithmetic::Polynomial, reading::Atoms};
 
 #[derive(Default)]
-struct Scan {
-    roots: Vec<(Expr, Expr)>,
-    poles: Vec<Expr>,
+pub(super) struct Scan {
+    pub(super) roots: Vec<(Expr, Expr)>,
+    pub(super) poles: Vec<Expr>,
     seen: IdSet<Expr>,
 }
 
 impl Scan {
-    fn read(&mut self, ctx: &Ctx<'_>, e: Expr, depth: usize) -> Result<bool, Error> {
+    pub(super) fn read(&mut self, ctx: &Ctx<'_>, e: Expr, depth: usize) -> Result<bool, Error> {
         if !self.seen.insert(e) {
             return Ok(true);
         }
@@ -26,6 +26,15 @@ impl Scan {
         match ctx.view(e)? {
             NodeView::Integer(_) | NodeView::Rational(_) => Ok(true),
             NodeView::Symbol(_) => Ok(ctx.facts(e)?.is_finite_scalar()),
+            NodeView::Call {
+                function,
+                arguments: [],
+            } if ["pi", "E"]
+                .into_iter()
+                .any(|name| ctx.registry().function(name) == Some(function)) =>
+            {
+                Ok(ctx.facts(e)?.is_finite_scalar())
+            }
             NodeView::Call {
                 function,
                 arguments,
@@ -77,13 +86,27 @@ impl Scan {
             _ => Ok(false),
         }
     }
+
+    pub(super) fn guard(&self, ctx: &Ctx<'_>, value: Expr) -> Result<Option<Expr>, Error> {
+        let zero = ctx.integer(Integer::ZERO)?;
+        let conditions = self
+            .poles
+            .iter()
+            .map(|&base| ctx.construct_builtin(B::NotEqual, &[base, zero]))
+            .collect::<Result<Vec<_>, _>>()?;
+        match ctx.guarded(value, &conditions) {
+            Ok(result) => Ok(Some(result)),
+            Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
 }
 
 /// Remove powers of r above one using D*r²=N. Each elimination multiplies
 /// the residual by D (nonzero wherever the source is defined). Reducing a
 /// nonzero polynomial to zero certifies a value identity on that domain;
 /// no converse test is used to refute a candidate.
-fn reduce(
+pub(super) fn reduce(
     ctx: &Ctx<'_>,
     index: usize,
     polynomial: Polynomial,
@@ -158,7 +181,7 @@ fn prove(ctx: &Ctx<'_>, input: Expr) -> Result<Option<Expr>, Error> {
     // Outer radicals have to be eliminated first. Their radicands can
     // contain inner radicals; the reverse of the scan's postorder has that
     // property even if some roots occur in more than one subexpression.
-    for (root, base) in scan.roots.into_iter().rev() {
+    for &(root, base) in scan.roots.iter().rev() {
         let Some(index) = atoms.index_of(root) else {
             return Ok(None);
         };
@@ -177,15 +200,5 @@ fn prove(ctx: &Ctx<'_>, input: Expr) -> Result<Option<Expr>, Error> {
     if !numerator.is_zero() {
         return Ok(None);
     }
-    let zero = ctx.integer(Integer::ZERO)?;
-    let conditions = scan
-        .poles
-        .into_iter()
-        .map(|base| ctx.construct_builtin(B::NotEqual, &[base, zero]))
-        .collect::<Result<Vec<_>, _>>()?;
-    match ctx.guarded(zero, &conditions) {
-        Ok(result) => Ok(Some(result)),
-        Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => Ok(None),
-        Err(error) => Err(error),
-    }
+    scan.guard(ctx, ctx.integer(Integer::ZERO)?)
 }

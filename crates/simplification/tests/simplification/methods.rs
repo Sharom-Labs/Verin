@@ -596,6 +596,40 @@ fn rational_square_root_residual_keeps_both_denominators() {
 }
 
 #[test]
+fn rational_square_root_quotient_preserves_poles_without_adding_conjugate_poles() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes"), ("y", "Complexes")]);
+        let input = parse(ctx, "1/(sqrt(x^2/y)+(x-x^2/y)/(sqrt(x^2/y)-1))");
+        let output = ctx.simplify(
+            input,
+            SimplifyOptions {
+                method: methods(&["rational"]),
+                checked: true,
+                ..Default::default()
+            },
+        )?;
+        assert!(verin_simplification::size(ctx, output)? < verin_simplification::size(ctx, input)?);
+        let (x, y) = (parse(ctx, "x"), parse(ctx, "y"));
+        let at = |a, b| {
+            ctx.substitute_exact(
+                output,
+                &[(x, parse(ctx, a)), (y, parse(ctx, b))],
+                Default::default(),
+            )
+        };
+        assert_eq!(at("8", "16")?, parse(ctx, "1/6"));
+        // The conjugate of x - sqrt(x²/y) vanishes here, but the source is finite.
+        assert_eq!(at("-2", "1")?, parse(ctx, "-1/4"));
+        for (a, b) in [("4", "16"), ("2", "1"), ("1", "0")] {
+            assert!(
+                matches!(at(a, b), Err(error) if matches!(error.kind, verin::ErrorKind::Undefined { .. }))
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn rational_three_radical_square_denests_only_when_the_coefficients_match() {
     with_ctx(|ctx| {
         let options = SimplifyOptions {

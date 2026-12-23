@@ -113,6 +113,21 @@ pub(crate) fn root_preflight(
     {
         return Ok(Some(result));
     }
+    if size >= 8 && divides(ctx, node, &mut 0)? {
+        let candidates =
+            verin_checking::checkers::quadratic_quotient_candidates(ctx, node, |quotient| {
+                operation(tools, "cancel", quotient)
+            })?;
+        if let Some(rewrite) = tools.best(
+            node,
+            candidates
+                .into_iter()
+                .map(|out| Rewrite::new(out, &[]))
+                .collect(),
+        )? {
+            return Ok(Some(rewrite));
+        }
+    }
     let Some([first, rest @ ..]) = arguments_of(ctx, node, B::Add.id())? else {
         return Ok(None);
     };
