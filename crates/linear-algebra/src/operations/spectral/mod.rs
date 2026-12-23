@@ -225,10 +225,16 @@ pub(crate) fn minimal_polynomial(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value,
     use verin_polynomials::RationalPolynomial;
 
     let name = "minimal_polynomial";
-    let (matrix, guards) = source(ctx, name, args)?;
+    let (matrix, mut guards) = source(ctx, name, args)?;
     let variable = super::expression(name, args, 1)?;
     let rows = matrix::explicit_rows(ctx, name, matrix)?;
     if let Some(polynomial) = minimal::small_symbolic(ctx, &rows, variable, &guards)? {
+        let dense = matrix::read_dense(ctx, name, matrix)?;
+        guards.extend(verin_core_functions::generator_guards(
+            ctx,
+            &dense.entries,
+            &[polynomial],
+        )?);
         return Ok(Value::Expr(with_guards(ctx, polynomial, &guards)?));
     }
     let polynomial = with_spectrum(ctx, matrix, name, |ctx, spectrum| {
