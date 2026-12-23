@@ -615,6 +615,14 @@ is bounded by $|\log(a+N)|+(n-N)/(\operatorname{Re}a+N)$, by integrating
 $1/(a+t)$ along the horizontal segment. The geometric majorant and
 its first moment then enclose the differentiated tail on the same disk
 and right half-plane. The chain rule uses each varying argument.
+At a nonzero rational argument center $z_0$ inside the disk, with
+fixed rational order and positive rational shift, the argument jets
+use finite combinations of values at shifted orders. The $k$th Taylor
+coefficient weights the defining terms by the falling factorial
+$n(n-1)\cdots(n-k+1)/(k! z_0^k)$. A power of $n+a$ in this polynomial
+subtracts its degree from the order, without changing the shift. At zero
+the ordinary defining-series coefficients avoid the inverse powers of
+$z_0$ altogether.
 
 ## Jacobi elliptic functions and amplitude
 

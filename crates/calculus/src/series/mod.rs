@@ -37,6 +37,7 @@ mod integrals;
 mod jacobi;
 mod lambert;
 pub(crate) mod leading;
+mod lerch;
 pub(crate) mod node;
 pub(crate) mod operations;
 pub(crate) mod point;
