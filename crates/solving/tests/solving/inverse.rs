@@ -176,11 +176,7 @@ fn reciprocal_exponential_equations_never_return_the_cancelled_zero() {
             cases_text(ctx, result)
         );
         let set = ctx.solution_set(result, Default::default())?;
-        for (parameter, expected) in [
-            ("0", "FiniteSet()"),
-            ("-2*E", "FiniteSet(2)"),
-            ("1", "FiniteSet()"),
-        ] {
+        for (parameter, expected) in [("0", "FiniteSet()"), ("-2*E", "FiniteSet(2)")] {
             let selected = ctx.force(ctx.substitute(
                 set,
                 &[(parse(ctx, "a"), parse(ctx, parameter))],
@@ -193,6 +189,12 @@ fn reciprocal_exponential_equations_never_return_the_cancelled_zero() {
                 text(ctx, selected)
             );
         }
+        let below_range = solve_with(ctx, "1/x + exp(x/2) = 0 ∧ x != 0", "x", "auto")?;
+        assert!(ctx.is_complete(below_range, Default::default())?);
+        assert!(
+            ctx.solution_values(below_range, Default::default())?
+                .is_empty()
+        );
         Ok(())
     });
 }
