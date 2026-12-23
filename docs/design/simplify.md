@@ -671,6 +671,30 @@ excess against `Simplify` fell from 272 to 256 leaves.
 No new wrong-value or domain-change witness appeared. Wall times were
 remeasured under shared load, not used for a revised speed ranking.
 
+### Fifth rational fix: normalize a coupled exponent
+
+A small product in a power's exponent can cancel with a reciprocal
+inside an additive factor. Try the existing rational cancellation only
+on this bounded shape, including when the power is itself a factor.
+Check the exponent and its domain exactly before rebuilding the power.
+This does not require any principal-power law.
+
+The 183-input rerun produced one changed answer among the 182 completed
+calls. `d6ae8b13` shrank from 33 to 19 leaves (18 for both Mathematica
+results). With the corpus names abbreviated to `a`, `b`, and `c`, the
+exponent `−c(1−(a+c)/c)` is exactly `a` because `c > 0`. The positive base
+`b` allows its powers to combine, leaving `a·π·b^a/(c·sin(a·π/c))`. The
+unchanged sine denominator retains its poles. The independent audit found
+17 agreeing values, seven jointly undefined points, and no unresolved
+points. Without the positivity assumption on `c`, cancellation retains
+`c ≠ 0` as a condition inside the power.
+
+No new wrong-value or domain-change witness appeared. `c68b7dce`, which
+was already unverified in the grouped rerun, hit the five-second cap and
+is unmeasured here, not counted as an improvement. The audited rankings
+remain 40 / 98 / 41 and 52 / 104 / 19 against `Simplify` and `FullSimplify`.
+Audited rational excess against `Simplify` fell from 256 to 242 leaves.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
