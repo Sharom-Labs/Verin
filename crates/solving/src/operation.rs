@@ -652,6 +652,12 @@ impl Solver<'_, '_> {
         }
         if let ([form], [unknown]) = (forms, unknowns)
             && self.allows(Method::Inverse)
+            && let Some(cases) = crate::lambert::squared_power(self, *form, *unknown, depth)?
+        {
+            return Ok(cases);
+        }
+        if let ([form], [unknown]) = (forms, unknowns)
+            && self.allows(Method::Inverse)
             && let Some(cases) = crate::logarithms::solve(self, *form, *unknown, depth)?
         {
             return Ok(cases);
