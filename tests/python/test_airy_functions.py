@@ -2,7 +2,7 @@
 
 import pytest
 
-from verin import Reals, Symbol, exact, special
+from verin import I, Reals, Symbol, exact, special
 
 
 # Decimal references: mpmath 1.4.1 at 75 digits, rounded to 62 significant digits.
@@ -81,3 +81,33 @@ def test_airy_bi_encloses_large_positive_tail():
     # mpmath at 90 decimal digits, rounded to 64 significant digits.
     reference = exact("6.041223996670201399005265070182359278907776049138738619550857341e+288")
     assert reference.element_of(special.airy_bi(100).numeric(bits=24).enclosure).always()
+
+
+# Independent Airy derivatives evaluated by mpmath at 95 digits.
+@pytest.mark.parametrize("fun,point,real,imaginary", [
+    (special.airy_ai, 100, "-2.635140361604409933602875228699259810634773855010814582257534616e-290", None),
+    (special.airy_bi, 200, "1.738555901847287444820683570212580037987337640387223171194360379e+819", None),
+    (special.airy_ai, -100, "-0.242297031660583805399050264965739917001246177217385406523493826", None),
+    (special.airy_bi, -100, "1.767594893234060932435289318653170888692186830929581663511684703", None),
+    (special.airy_ai, 64 + 8*I, "-1.299322507266207470677083294269638941389945076835307490126388947e-148",
+     "3.141802166802985706490715449225107147310098092e-148"),
+])
+def test_airy_tail_slope_encloses_the_derivative(fun, point, real, imaginary):
+    x = Symbol("airy_tail_slope_x")
+    derivative = fun(x).derivative(x).substitute({x: point})
+    enclosure = derivative.numeric(bits=16).enclosure
+    if imaginary is None:
+        assert exact(real).element_of(enclosure).always()
+    else:
+        assert exact(real).element_of(enclosure.real).always()
+        assert exact(imaginary).element_of(enclosure.imaginary).always()
+
+
+def test_airy_positive_tail_slopes_satisfy_the_wronskian():
+    from verin import Expression
+
+    x = Symbol("airy_wronskian_x", domain=Reals)
+    ai, bi = special.airy_ai(x), special.airy_bi(x)
+    wronskian = Expression.parse("pi")*(ai*bi.derivative(x) - bi*ai.derivative(x))
+    enclosure = wronskian.substitute({x: 100}).numeric(bits=12).enclosure
+    assert exact("1").element_of(enclosure).always()
