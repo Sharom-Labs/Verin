@@ -36,11 +36,86 @@ fn a_complex_exponential_has_every_logarithm() {
 }
 
 #[test]
+fn a_real_square_equal_to_an_exponential_has_both_signs_of_preimage() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let answer = solve_with(ctx, "x^2 = 2^x", "x", "auto")?;
+        assert!(
+            ctx.is_complete(answer, Default::default())?,
+            "{}",
+            cases_text(ctx, answer)
+        );
+        let roots = ctx.solution_values(answer, Default::default())?;
+        assert_eq!(roots.len(), 3);
+        let rational = |k| Rational::from_integer(Integer::from_i64(k));
+        let intervals = [(-2, 0), (1, 3), (3, 5)];
+        let mut covered = [false; 3];
+        for values in roots {
+            let root = values[0];
+            let interval = |expr| -> Result<(Rational, Rational), Error> {
+                Ok(match evaluate_closed(ctx, expr, 64)? {
+                    ClosedEvaluation::Real(RealComponent::Exact(q)) => (q.clone(), q),
+                    ClosedEvaluation::Real(RealComponent::Enclosed(ball)) => ball.enclosure(),
+                    _ => panic!("not a closed real value: {}", text(ctx, expr)),
+                })
+            };
+            let (lower, upper) = interval(root)?;
+            let i = intervals
+                .iter()
+                .position(|&(l, r)| rational(l) < lower && upper < rational(r))
+                .expect("one of the three real root intervals");
+            assert!(!covered[i]);
+            covered[i] = true;
+            let residual = ctx.substitute(
+                parse(ctx, "x^2-2^x"),
+                &[(parse(ctx, "x"), root)],
+                Default::default(),
+            )?;
+            let (lo, hi) = interval(residual)?;
+            assert!(lo.signum() <= 0 && hi.signum() >= 0, "{}", text(ctx, root));
+        }
+        assert_eq!(covered, [true; 3]);
+        Ok(())
+    });
+}
+
+#[test]
 fn a_real_exponential_needs_a_positive_value() {
     assert_eq!(
         solved_declared(&[("x", "Reals")], "exp(x) - a", "x"),
         "Piecewise((FiniteSet(log(a)), a > 0), (FiniteSet(), ¬(a > 0)))"
     );
+}
+
+#[test]
+fn an_exact_positive_base_can_be_inverted_through_a_quadratic_exponent() {
+    use verin_api::RewritingOperations;
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        for (equation, roots) in [
+            ("4^(2*x^2+2*x) = 8", &["-3/2", "1/2"][..]),
+            ("(1/4)^(2*x^2+2*x) = 8", &[][..]),
+            ("4^(x^2) = 0", &[][..]),
+        ] {
+            let answer = solve_with(ctx, equation, "x", "auto")?;
+            assert!(
+                ctx.is_complete(answer, Default::default())?,
+                "{equation}: {}",
+                cases_text(ctx, answer)
+            );
+            let actual = ctx.solution_values(answer, Default::default())?;
+            assert_eq!(actual.len(), roots.len(), "{equation}");
+            for root in roots {
+                assert!(
+                    actual.contains(&vec![parse(ctx, root)]),
+                    "{equation}: {root}"
+                );
+            }
+        }
+        Ok(())
+    });
 }
 
 #[test]
@@ -60,11 +135,64 @@ fn the_argument_is_solved_after_inverting() {
 }
 
 #[test]
+fn an_algebraic_cosine_value_gives_both_real_angles_in_a_closed_window() {
+    use verin_api::RewritingOperations;
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let answer = solve_with(
+            ctx,
+            "cos(x)^2+3*cos(x) = 1 ∧ 0 <= x ∧ x < 2*pi",
+            "x",
+            "auto",
+        )?;
+        assert!(
+            ctx.is_complete(answer, Default::default())?,
+            "{}",
+            cases_text(ctx, answer)
+        );
+        let values = ctx.solution_values(answer, Default::default())?;
+        assert_eq!(values.len(), 2);
+        for angle in ["arccos(sqrt(13)/2-3/2)", "2*pi-arccos(sqrt(13)/2-3/2)"] {
+            assert!(
+                values.contains(&vec![parse(ctx, angle)]),
+                "{angle}: {}",
+                cases_text(ctx, answer)
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn cosine_of_a_general_value_has_two_families() {
     assert_eq!(
         solved("cos(x) - a", "x"),
         "union(ImageSet(2·_0·π + arccos(a), _0), ImageSet(2·_0·π - arccos(a), _0))"
     );
+}
+
+#[test]
+fn a_sine_square_and_cosine_of_the_same_angle_share_a_kernel() {
+    use verin_api::RewritingOperations;
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let answer = solve_with(
+            ctx,
+            "sin(x)^2 = 2*cos(x)+2 ∧ 0 <= x ∧ x <= 2*pi",
+            "x",
+            "auto",
+        )?;
+        assert!(
+            ctx.is_complete(answer, Default::default())?,
+            "{}",
+            cases_text(ctx, answer)
+        );
+        assert_eq!(
+            ctx.solution_values(answer, Default::default())?,
+            vec![vec![parse(ctx, "pi")]]
+        );
+        Ok(())
+    });
 }
 
 #[test]
@@ -96,6 +224,32 @@ fn reciprocal_trigonometric_kernels_keep_their_poles_excluded() {
 }
 
 #[test]
+fn real_affine_exponential_sums_preserve_the_lambert_range_and_pullback() {
+    use verin_api::RewritingOperations;
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let absent = solve_with(ctx, "5*x - 1 + 3*exp(2-7*x) = 0", "x", "auto")?;
+        assert!(
+            ctx.is_complete(absent, Default::default())?,
+            "{}",
+            cases_text(ctx, absent)
+        );
+        assert!(ctx.solution_values(absent, Default::default())?.is_empty());
+        let found = solve_with(ctx, "2*x - 2 - 2*exp(2-x) = 0", "x", "auto")?;
+        assert!(
+            ctx.is_complete(found, Default::default())?,
+            "{}",
+            cases_text(ctx, found)
+        );
+        assert_eq!(
+            ctx.solution_values(found, Default::default())?,
+            vec![vec![parse(ctx, "2")]]
+        );
+        Ok(())
+    });
+}
+
+#[test]
 fn lambert_w_has_two_real_branches_between_its_minimum_and_zero() {
     with_ctx(|ctx| {
         declare(ctx, &[("x", "Reals")]);
@@ -118,6 +272,50 @@ fn lambert_w_has_two_real_branches_between_its_minimum_and_zero() {
 }
 
 #[test]
+fn a_real_lambert_target_is_pulled_back_through_a_quadratic() {
+    use verin_api::RewritingOperations;
+
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        for (residual, branch, probes) in [
+            ("(x^2+x)*exp(x^2+x) = 1", "lambert_w(1)", ["2", "6"]),
+            ("(x^2+x)*exp(2*(x^2+x)) = 1", "lambert_w(2)", ["4", "12"]),
+        ] {
+            let answer = solve_with(ctx, residual, "x", "auto")?;
+            assert!(
+                ctx.is_complete(answer, Default::default())?,
+                "{residual}: {}",
+                cases_text(ctx, answer)
+            );
+            let roots = ctx.solution_values(answer, Default::default())?;
+            assert_eq!(roots.len(), 2, "{residual}");
+            // Probe the exact dependence on W with values for which the
+            // inner quadratic has independently known integer roots.
+            for (probe, expected) in probes.into_iter().zip([["-2", "1"], ["-3", "2"]]) {
+                let replacement = [(parse(ctx, branch), parse(ctx, probe))];
+                let actual = roots
+                    .iter()
+                    .map(|root| {
+                        ctx.force(ctx.substitute_exact(
+                            root[0],
+                            &replacement,
+                            Default::default(),
+                        )?)
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                for value in expected {
+                    assert!(
+                        actual.contains(&parse(ctx, value)),
+                        "{residual} at {branch} = {probe}: {actual:?}"
+                    );
+                }
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn lambert_w_cases_can_be_specialized_without_evaluating_unreachable_branches() {
     use verin_api::RewritingOperations;
     with_ctx(|ctx| {
@@ -134,6 +332,41 @@ fn lambert_w_cases_can_be_specialized_without_evaluating_unreachable_branches() 
                 text(ctx, observed)
             );
         }
+        Ok(())
+    });
+}
+
+#[test]
+fn reciprocal_exponential_equations_never_return_the_cancelled_zero() {
+    use verin_api::RewritingOperations;
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
+        let result = solve_with(ctx, "a/x + exp(x/2) = 0", "x", "auto")?;
+        assert!(
+            ctx.is_complete(result, Default::default())?,
+            "{}",
+            cases_text(ctx, result)
+        );
+        let set = ctx.solution_set(result, Default::default())?;
+        for (parameter, expected) in [("0", "FiniteSet()"), ("-2*E", "FiniteSet(2)")] {
+            let selected = ctx.force(ctx.substitute(
+                set,
+                &[(parse(ctx, "a"), parse(ctx, parameter))],
+                Default::default(),
+            )?)?;
+            assert_eq!(
+                selected,
+                parse(ctx, expected),
+                "{parameter}: {}",
+                text(ctx, selected)
+            );
+        }
+        let below_range = solve_with(ctx, "1/x + exp(x/2) = 0 ∧ x != 0", "x", "auto")?;
+        assert!(ctx.is_complete(below_range, Default::default())?);
+        assert!(
+            ctx.solution_values(below_range, Default::default())?
+                .is_empty()
+        );
         Ok(())
     });
 }
@@ -180,6 +413,56 @@ fn neither_endpoint_of_the_real_tanh_range_is_a_complex_preimage() {
             let result = solve_with(ctx, residual, "z", "auto")?;
             assert!(ctx.is_complete(result, Default::default())?);
             assert!(ctx.solution_values(result, Default::default())?.is_empty());
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn a_complex_affine_magnitude_gives_a_circle_or_the_empty_set() {
+    use crate::engine::*;
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes")]);
+        let none = solve_with(ctx, "abs(3*x+4) = -9", "x", "auto")?;
+        assert!(ctx.is_complete(none, Default::default())?);
+        assert!(ctx.solution_values(none, Default::default())?.is_empty());
+
+        let circle = solve_with(ctx, "abs(x/2-1/3) = 1", "x", "auto")?;
+        assert!(
+            ctx.is_complete(circle, Default::default())?,
+            "{}",
+            cases_text(ctx, circle)
+        );
+        assert_eq!(
+            ctx.solution_is_finite(circle, Default::default())?,
+            Truth::False
+        );
+        let parameters = ctx.solution_introduced_symbols(circle, Default::default())?;
+        let general = ctx.solution_general(circle, Default::default())?;
+        let [parameter] = parameters.as_slice() else {
+            panic!("{}", cases_text(ctx, circle))
+        };
+        let [row] = general.as_slice() else {
+            panic!("{}", cases_text(ctx, circle))
+        };
+        let [_x, point] = row.as_slice() else {
+            panic!("{}", cases_text(ctx, circle))
+        };
+        let x = parse(ctx, "x");
+        let expected = parse(ctx, "1");
+        for angle in ["0", "pi/2", "pi", "3*pi/2"] {
+            let point = ctx.force(ctx.substitute(
+                *point,
+                &[(*parameter, parse(ctx, angle))],
+                Default::default(),
+            )?)?;
+            let magnitude = ctx.substitute(
+                parse(ctx, "abs(x/2-1/3)"),
+                &[(x, point)],
+                Default::default(),
+            )?;
+            let reduced = ctx.force(ctx.simplify(magnitude, Default::default())?)?;
+            assert_eq!(reduced, expected, "{angle}: {}", text(ctx, point));
         }
         Ok(())
     });

@@ -36,7 +36,104 @@ pub(crate) fn solve_laurent(
     unknown: Expr,
     depth: u32,
 ) -> Result<Option<Vec<Case>>, Error> {
+    if let Some(cases) = cotangent_double_angle(solver, form, unknown, depth)? {
+        return Ok(Some(cases));
+    }
     solve_kernel(solver, form, unknown, depth, true)
+}
+
+/// On the common domain of `cot(u)` and `cot(2u)`, both `sin(u)`
+/// and `cos(u)` are nonzero. Then `a cot(u) + b cot(2u) = 0`
+/// is equivalent to `tan(u)^2 = (2a+b)/b`, but zero is excluded.
+fn cotangent_double_angle(
+    solver: &Solver<'_, '_>,
+    form: Expr,
+    unknown: Expr,
+    depth: u32,
+) -> Result<Option<Vec<Case>>, Error> {
+    use BuiltinFunction as F;
+    let ctx = solver.ctx;
+    let Some(&[left, right]) = build::builtin_arguments(ctx, form, F::Add)? else {
+        return Ok(None);
+    };
+    let (Some((u, a)), Some((v, b))) = (cotangent_term(ctx, left)?, cotangent_term(ctx, right)?)
+    else {
+        return Ok(None);
+    };
+    let two = build::integer(ctx, 2)?;
+    let (u, a, b) = if build::multiply(ctx, &[two, u])? == v {
+        (u, a, b)
+    } else if build::multiply(ctx, &[two, v])? == u {
+        (v, b, a)
+    } else {
+        return Ok(None);
+    };
+    if !is_real(ctx, u)? || !verin_core_functions::generator_guards(ctx, &[u], &[])?.is_empty() {
+        return Ok(None);
+    }
+    let level = build::divide(
+        ctx,
+        build::add(ctx, &[build::multiply(ctx, &[two, a])?, b])?,
+        b,
+    )?;
+    let Some(number) = build::rational_value(ctx, level)? else {
+        return Ok(None);
+    };
+    if number.signum() <= 0 {
+        return value::always(ctx, value::empty_set(ctx)?).map(Some);
+    }
+    // A positive finite tangent square excludes every pole of either cotangent.
+    let tangent = ctx.construct_builtin(F::Tan, &[u])?;
+    let residual = build::subtract(ctx, ctx.power(tangent, two)?, level)?;
+    let fork = solver.for_arm();
+    let cases = fork.solve(&[residual], &[unknown], depth + 1)?;
+    if !fork.definedness.borrow().is_empty() {
+        return Ok(None);
+    }
+    for case in &cases {
+        for part in value::union_parts(ctx, case.set)? {
+            if value::is_unsolved(ctx, part)? {
+                return Ok(None);
+            }
+        }
+    }
+    solver
+        .next_integer_parameter
+        .set(fork.next_integer_parameter.get());
+    Ok(Some(cases))
+}
+
+/// Read a nonzero rational times `cos(u)/sin(u)`; do not cancel factors.
+fn cotangent_term(ctx: &Ctx<'_>, term: Expr) -> Result<Option<(Expr, Expr)>, Error> {
+    use BuiltinFunction as F;
+    let mut cosine = None;
+    let mut sine = None;
+    let mut factors = Vec::new();
+    let minus_one = build::integer(ctx, -1)?;
+    for &factor in
+        build::builtin_arguments(ctx, term, F::Multiply)?.unwrap_or(std::slice::from_ref(&term))
+    {
+        if let Some(&[u]) = build::builtin_arguments(ctx, factor, F::Cos)? {
+            if cosine.replace(u).is_some() {
+                return Ok(None);
+            }
+        } else if let Some(&[base, power]) = build::builtin_arguments(ctx, factor, F::Power)? {
+            let Some(&[u]) = build::builtin_arguments(ctx, base, F::Sin)? else {
+                return Ok(None);
+            };
+            if power != minus_one || sine.replace(u).is_some() {
+                return Ok(None);
+            }
+        } else if build::rational_value(ctx, factor)?.is_some_and(|q| !q.is_zero()) {
+            factors.push(factor);
+        } else {
+            return Ok(None);
+        }
+    }
+    match (cosine, sine) {
+        (Some(u), Some(v)) if u == v => Ok(Some((u, build::multiply(ctx, &factors)?))),
+        _ => Ok(None),
+    }
 }
 
 fn solve_kernel(
@@ -59,7 +156,10 @@ fn solve_kernel(
         ),
         _ => match common_exponential(ctx, form, &kernels, stand_in)? {
             Some(found) => found,
-            None => return Ok(None),
+            None => match pythagorean(ctx, form, &kernels, stand_in)? {
+                Some(found) => found,
+                None => return Ok(None),
+            },
         },
     };
     let kernel = &kernel;
@@ -171,6 +271,38 @@ fn clear_kernel_poles(
         return Ok(None);
     }
     Ok(polynomial::read(ctx, fraction.numerator, &[t])?.map(|p| (fraction.numerator, p)))
+}
+
+/// `sin(u)^2 = 1 - cos(u)^2`. Substitute the square, not `sin(u)`,
+/// so no sign of the sine is chosen. If an unsquared sine remains, the
+/// caller rejects the reduction because the unknown still appears.
+fn pythagorean(
+    ctx: &Ctx<'_>,
+    form: Expr,
+    kernels: &[Expr],
+    t: Expr,
+) -> Result<Option<(Expr, Expr)>, Error> {
+    use BuiltinFunction as F;
+    let &[a, b] = kernels else { return Ok(None) };
+    let (sine, cosine) = if build::is_builtin(ctx, a, F::Sin)? {
+        (a, b)
+    } else {
+        (b, a)
+    };
+    let Some(&[u]) = build::builtin_arguments(ctx, sine, F::Sin)? else {
+        return Ok(None);
+    };
+    if build::builtin_arguments(ctx, cosine, F::Cos)? != Some(&[u][..])
+        || !verin_core_functions::generator_guards(ctx, &[form], &[])?.is_empty()
+    {
+        return Ok(None);
+    }
+    let two = build::integer(ctx, 2)?;
+    let square = ctx.power(sine, two)?;
+    let complement = build::subtract(ctx, build::integer(ctx, 1)?, ctx.power(t, two)?)?;
+    let polynomial =
+        verin_rewriting::substitute_exact(ctx, form, &[(square, complement), (cosine, t)])?;
+    Ok(Some((cosine, polynomial)))
 }
 
 /// Exponentials of integer multiples of one argument, `exp(kᵢ·u)`, as
@@ -310,6 +442,12 @@ fn invert(
     else {
         return unsolved();
     };
+    if function == BuiltinFunction::Magnitude.id() {
+        return match magnitude_preimages(solver, arguments[0], v, unknown)? {
+            Some(cases) => Ok(cases),
+            None => unsolved(),
+        };
+    }
     let name = ctx
         .registry()
         .function_descriptor(function)
@@ -392,10 +530,23 @@ fn invert(
                     let low =
                         ctx.construct_builtin(BuiltinFunction::GreaterOrEqual, &[v, minus_one])?;
                     let high = ctx.construct_builtin(BuiltinFunction::LessOrEqual, &[v, one])?;
-                    let inside = ctx.construct_builtin(BuiltinFunction::And, &[low, high])?;
-                    branches.push((inside, group));
-                    let outside = ctx.construct_builtin(BuiltinFunction::Not, &[inside])?;
-                    branches.push((outside, Vec::new()));
+                    let certify = |test| match build::decide(ctx, test)? {
+                        Truth::Unknown | Truth::UnknownWith(_) => {
+                            build::decide_real_order(ctx, test)
+                        }
+                        known => Ok(known),
+                    };
+                    match (certify(low)?, certify(high)?) {
+                        (Truth::True, Truth::True) => branches.push((truth, group)),
+                        (Truth::False, _) | (_, Truth::False) => branches.push((truth, Vec::new())),
+                        _ => {
+                            let inside =
+                                ctx.construct_builtin(BuiltinFunction::And, &[low, high])?;
+                            branches.push((inside, group));
+                            let outside = ctx.construct_builtin(BuiltinFunction::Not, &[inside])?;
+                            branches.push((outside, Vec::new()));
+                        }
+                    }
                 } else {
                     branches.push((truth, group));
                 }
@@ -478,6 +629,62 @@ fn invert(
         });
     }
     Ok(cases)
+}
+
+/// A negative magnitude has no preimage; a nonnegative magnitude of
+/// a complex affine coordinate describes one point or an entire circle.
+/// The parameter of a circle is real, not an extra free complex unknown.
+fn magnitude_preimages(
+    solver: &Solver<'_, '_>,
+    argument: Expr,
+    radius: Expr,
+    unknown: Expr,
+) -> Result<Option<Vec<Case>>, Error> {
+    use crate::domain::{self, Domain};
+    use BuiltinFunction as F;
+    let ctx = solver.ctx;
+    let Some(r) = build::rational_value(ctx, radius)? else {
+        return Ok(None);
+    };
+    if r.signum() < 0 {
+        return value::always(ctx, value::empty_set(ctx)?).map(Some);
+    }
+    if domain::of(ctx, unknown)? != Domain::Complexes
+        || !verin_core_functions::generator_guards(ctx, &[argument], &[])?.is_empty()
+    {
+        return Ok(None);
+    }
+    let Some(p) = polynomial::read(ctx, argument, &[unknown])? else {
+        return Ok(None);
+    };
+    if p.total_degree() != 1 || !p.is_rational(ctx)? {
+        return Ok(None);
+    }
+    let offset = p.coefficient(ctx, &[0])?;
+    let scale = p.coefficient(ctx, &[1])?;
+    if r.is_zero() {
+        let point = build::divide(ctx, build::negate(ctx, offset)?, scale)?;
+        return value::always(ctx, value::finite_set(ctx, &[point])?).map(Some);
+    }
+    let index = solver.next_integer_parameter.get();
+    let Some(next) = index.checked_add(1) else {
+        return Ok(None);
+    };
+    let angle = ctx.fresh_symbol(
+        index,
+        SymbolOptions {
+            domain: Some(build::call(ctx, "Reals", &[])?),
+            ..Default::default()
+        },
+    )?;
+    let cosine = ctx.construct_builtin(F::Cos, &[angle])?;
+    let sine = ctx.construct_builtin(F::Sin, &[angle])?;
+    let imaginary = build::multiply(ctx, &[build::call(ctx, "I", &[])?, sine])?;
+    let point = build::multiply(ctx, &[radius, build::add(ctx, &[cosine, imaginary])?])?;
+    let point = build::divide(ctx, build::subtract(ctx, point, offset)?, scale)?;
+    let circle = value::image_set(ctx, point, &[angle])?;
+    solver.next_integer_parameter.set(next);
+    value::always(ctx, circle).map(Some)
 }
 
 /// The solutions of `u = w` for `unknown` when they form one finite set

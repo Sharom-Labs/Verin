@@ -1,14 +1,14 @@
 //! Branch selection and exact values of the inverse of `w * exp(w)`.
 
 use verin_kernel::{
-    BuiltinFunction as F, Construction, Ctx, Error, ErrorKind, Expr, FactBits, Integer, NodeView,
-    RegistrationError, RegistryBuilder, RuleOutcome,
+    BuiltinFunction as F, Construction, Ctx, Error, ErrorKind, Expr, FactBits, Facts, Integer,
+    NodeView, RegistrationError, RegistryBuilder, RuleOutcome, StandardDomain,
 };
 
 const NAME: &str = "lambert_w";
 
 pub(super) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    let mut descriptor = super::descriptor(NAME, 2, Some(construct), None);
+    let mut descriptor = super::descriptor(NAME, 2, Some(construct), Some(facts));
     // In math text the omitted branch has the same default as in Python.
     descriptor.arity = None;
     let id = builder.function(descriptor)?;
@@ -19,6 +19,23 @@ pub(super) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         verin_kernel::PropertyValue::Native(super::enclosure::lambert_w),
     )?;
     Ok(())
+}
+
+/// On positive exact reals the principal `w` is the unique real inverse
+/// of `w·exp(w)` on the positive half-line, and is itself positive.
+fn facts(ctx: &Ctx<'_>, _: verin_kernel::FunctionId, arguments: &[Expr]) -> Facts {
+    let [z, k] = arguments else {
+        return Facts::default();
+    };
+    if matches!(ctx.view(*k), Ok(NodeView::Integer(n)) if n.is_zero())
+        && crate::facts::number(ctx, *z).is_ok_and(|z| z.is_some_and(|q| q.signum() > 0))
+    {
+        return crate::facts::with_bits(
+            StandardDomain::REALS,
+            FactBits::POSITIVE | FactBits::NONNEGATIVE | FactBits::NONZERO,
+        );
+    }
+    Facts::default()
 }
 
 fn integer(ctx: &Ctx<'_>, n: i64) -> Result<Expr, Error> {

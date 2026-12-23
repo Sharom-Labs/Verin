@@ -12,6 +12,24 @@ fn a_repeated_root_is_listed_once() {
 }
 
 #[test]
+fn a_scalar_positive_power_keeps_its_complex_zero() {
+    use verin_api::{RewritingOperations, SolvingOperations};
+    with_ctx(|ctx| {
+        let answer = solve_with(ctx, "(1-x-I)^4 = 0", "x", "auto")?;
+        assert!(
+            ctx.is_complete(answer, Default::default())?,
+            "{}",
+            cases_text(ctx, answer)
+        );
+        assert_eq!(
+            ctx.solution_values(answer, Default::default())?,
+            vec![vec![parse(ctx, "1-I")]]
+        );
+        Ok(())
+    });
+}
+
+#[test]
 fn higher_degrees_give_root_values() {
     assert_eq!(
         solved("x^3 - x - 1", "x"),
@@ -25,6 +43,42 @@ fn binomials_give_radicals() {
         solved("x^3 - 2", "x"),
         "FiniteSet(∛2, -∛(-1)·∛2, (-1)^(2/3)·∛2)"
     );
+}
+
+#[test]
+fn a_parameterized_complex_binomial_has_every_root_after_specialization() {
+    use crate::engine::*;
+    with_ctx(|ctx| {
+        let answer = solve_with(ctx, "2*x^3 = a", "x", "auto")?;
+        assert!(
+            ctx.is_complete(answer, Default::default())?,
+            "{}",
+            cases_text(ctx, answer)
+        );
+        for (parameter, expected) in [("0", "0"), ("16", "8"), ("-16", "-8")] {
+            let replacement = [(parse(ctx, "a"), parse(ctx, parameter))];
+            let specialized =
+                ctx.force(ctx.substitute(answer, &replacement, Default::default())?)?;
+            let values = ctx.solution_values(specialized, Default::default())?;
+            let mut distinct = Vec::new();
+            for value in &values {
+                assert_eq!(value.len(), 1);
+                let root = ctx.force(ctx.to_root(value[0], Default::default())?)?;
+                assert!(!distinct.contains(&root), "{parameter}: repeated root");
+                distinct.push(root);
+                let cube = ctx.power(root, parse(ctx, "3"))?;
+                let exact = ctx.force(ctx.to_root(cube, Default::default())?)?;
+                assert_eq!(
+                    exact,
+                    parse(ctx, expected),
+                    "{parameter}: {}",
+                    text(ctx, root)
+                );
+            }
+            assert_eq!(values.len(), if parameter == "0" { 1 } else { 3 });
+        }
+        Ok(())
+    });
 }
 
 #[test]
@@ -67,6 +121,43 @@ fn a_closed_real_discriminant_can_be_separated_from_zero() {
                 count,
                 "{equation}"
             );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn a_parameterized_quadratic_square_keeps_all_specialized_roots() {
+    use crate::engine::*;
+    with_ctx(|ctx| {
+        let answer = solve_with(ctx, "(x^2-1)^2 = a", "x", "auto")?;
+        assert!(
+            ctx.is_complete(answer, Default::default())?,
+            "{}",
+            cases_text(ctx, answer)
+        );
+        let parameter = parse(ctx, "a");
+        for (at, expected) in [
+            ("0", &["-1", "1"][..]),
+            ("1", &["0", "sqrt(2)", "-sqrt(2)"][..]),
+            ("4", &["sqrt(3)", "-sqrt(3)", "I", "-I"][..]),
+        ] {
+            let specialized = ctx.force(ctx.substitute(
+                answer,
+                &[(parameter, parse(ctx, at))],
+                Default::default(),
+            )?)?;
+            let actual = ctx.solution_values(specialized, Default::default())?;
+            assert_eq!(actual.len(), expected.len(), "{at}");
+            let exact = |expr| ctx.force(ctx.to_root(expr, Default::default())?);
+            let actual = actual
+                .iter()
+                .map(|v| exact(v[0]))
+                .collect::<Result<Vec<_>, _>>()?;
+            for root in expected {
+                let root = exact(parse(ctx, root))?;
+                assert!(actual.contains(&root), "{at}: missing {}", text(ctx, root));
+            }
         }
         Ok(())
     });

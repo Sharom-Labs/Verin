@@ -65,6 +65,16 @@ fn partial_calls_are_kept() {
     })
 }
 
+#[test]
+fn a_real_hyperbolic_tangent_can_cancel_without_a_guard() {
+    with_ctx(|ctx| {
+        member(ctx, "r", "Reals");
+        let u = parse(ctx, "tanh(r)");
+        assert_eq!(ctx.multiply(int(ctx, 0), u)?, int(ctx, 0));
+        Ok(())
+    })
+}
+
 /// `log u` is defined wherever `u ≠ 0`: with the facts proving it, the call
 /// drops (`log(3)⁰` is `1`, `log(3)·log(3)⁻¹` is `1`); without, it stays.
 #[test]

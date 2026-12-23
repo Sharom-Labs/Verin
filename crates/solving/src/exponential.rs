@@ -109,13 +109,14 @@ pub(crate) fn solve(
     solver: &Solver<'_, '_>,
     form: Expr,
     x: Expr,
+    depth: u32,
 ) -> Result<Option<Vec<Case>>, Error> {
     let ctx = solver.ctx;
     if domain::of(ctx, x)? != Domain::Reals {
         return Ok(None);
     }
     let Some(mut terms) = terms(ctx, form, x)? else {
-        return Ok(None);
+        return nonlinear_exponent(solver, form, x, depth);
     };
     if terms.len() == 1 {
         terms.push(Term {
@@ -152,6 +153,101 @@ pub(crate) fn solve(
         cases = conditioned;
     }
     Ok(Some(cases))
+}
+
+/// For positive rational `b ≠ 1`, `b^u = c` has no real preimage when
+/// `c ≤ 0`. When `b` and `c` are exact rational powers of a common base,
+/// invert to the rational level of `u`, then solve the inner polynomial.
+fn nonlinear_exponent(
+    solver: &Solver<'_, '_>,
+    form: Expr,
+    x: Expr,
+    depth: u32,
+) -> Result<Option<Vec<Case>>, Error> {
+    let ctx = solver.ctx;
+    let mut dependent = None;
+    let mut constant = Vec::new();
+    for &term in build::builtin_arguments(ctx, form, F::Add)?.unwrap_or(std::slice::from_ref(&form))
+    {
+        if build::mentions(ctx, term, &[x])? {
+            if dependent.replace(term).is_some() {
+                return Ok(None);
+            }
+        } else {
+            constant.push(term);
+        }
+    }
+    let Some(term) = dependent else {
+        return Ok(None);
+    };
+    let mut power = None;
+    let mut coefficient = Vec::new();
+    for &factor in
+        build::builtin_arguments(ctx, term, F::Multiply)?.unwrap_or(std::slice::from_ref(&term))
+    {
+        if build::mentions(ctx, factor, &[x])? {
+            let Some(&[base, exponent]) = build::builtin_arguments(ctx, factor, F::Power)? else {
+                return Ok(None);
+            };
+            let Some(base) = build::rational_value(ctx, base)? else {
+                return Ok(None);
+            };
+            if base.signum() <= 0
+                || base == Rational::ONE
+                || power.replace((base, exponent)).is_some()
+            {
+                return Ok(None);
+            }
+        } else if build::rational_value(ctx, factor)?.is_some_and(|q| !q.is_zero()) {
+            coefficient.push(factor);
+        } else {
+            return Ok(None);
+        }
+    }
+    let Some((base, exponent)) = power else {
+        return Ok(None);
+    };
+    let Some(p) = crate::polynomial::read(ctx, exponent, &[x])? else {
+        return Ok(None);
+    };
+    if p.total_degree() < 2 || !p.is_rational(ctx)? {
+        return Ok(None);
+    }
+    let right = build::negate(ctx, build::add(ctx, &constant)?)?;
+    let right = build::divide(ctx, right, build::multiply(ctx, &coefficient)?)?;
+    let Some(right) = build::rational_value(ctx, right)? else {
+        return Ok(None);
+    };
+    if right.signum() <= 0 {
+        return value::always(ctx, value::empty_set(ctx)?).map(Some);
+    }
+    let level = if right == Rational::ONE {
+        build::integer(ctx, 0)?
+    } else {
+        let bases = [base, right];
+        let Some(g) = generator(ctx, &bases)? else {
+            return Ok(None);
+        };
+        let mut powers = [None, None];
+        for i in -16..=16 {
+            let q = g.power(i, ctx.run())?;
+            for (target, found) in bases.iter().zip(&mut powers) {
+                if *target == q {
+                    *found = Some(i);
+                }
+            }
+        }
+        let [Some(base_power), Some(right_power)] = powers else {
+            return Ok(None);
+        };
+        build::divide(
+            ctx,
+            build::integer(ctx, right_power)?,
+            build::integer(ctx, base_power)?,
+        )?
+    };
+    let residual = build::subtract(ctx, exponent, level)?;
+    solver.solve(&[residual], &[x], depth + 1).map(Some)
 }
 
 fn two_terms(

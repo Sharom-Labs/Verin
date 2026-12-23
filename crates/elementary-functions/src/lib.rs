@@ -388,8 +388,9 @@ fn register_named(
         }
         if named.is_total() {
             builder.function_property(id, total, PropertyValue::Flag(true))?;
-        } else if named == Named::Arctan {
-            // Verin.Rules.arctanReal; the complex function has poles at ±i.
+        } else if matches!(named, Named::Arctan | Named::Tanh) {
+            // Verin.Rules.arctanReal and tanhReal: both functions have
+            // complex poles but are defined at every finite real argument.
             builder.function_property(id, total_on_reals, PropertyValue::Flag(true))?;
         }
     }

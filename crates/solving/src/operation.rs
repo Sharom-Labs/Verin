@@ -345,6 +345,50 @@ pub(crate) struct Solver<'c, 'w> {
 /// unsolved.
 pub(crate) const DEEPEST_CASE: u32 = 3;
 
+/// A negative rational power of a finite complex scalar is nonzero
+/// wherever it is defined. Remove parameter reciprocals from a product
+/// with a reciprocal radical, but keep their original domain tests.
+fn clear_parameter_radicals(
+    ctx: &Ctx<'_>,
+    form: Expr,
+    unknowns: &[Expr],
+) -> Result<Option<(Expr, Vec<Expr>)>, Error> {
+    use verin_kernel::BuiltinFunction as F;
+    let Some(parts) = build::builtin_arguments(ctx, form, F::Multiply)? else {
+        return Ok(None);
+    };
+    let mut fractional = false;
+    let mut numerator = Vec::new();
+    let mut removed = Vec::new();
+    for &part in parts {
+        if let Some(&[base, exponent]) = build::builtin_arguments(ctx, part, F::Power)?
+            && let Some(q) = build::rational_value(ctx, exponent)?
+            && q.signum() < 0
+            && ctx.facts(base)?.is_finite_scalar()
+            && !mentions(ctx, base, unknowns)?
+        {
+            fractional |= matches!(ctx.view(exponent)?, NodeView::Rational(_));
+            removed.push(part);
+        } else {
+            numerator.push(part);
+        }
+    }
+    if !fractional || numerator.is_empty() {
+        return Ok(None);
+    }
+    let value = build::multiply(ctx, &numerator)?;
+    if !ctx.facts(value)?.is_finite_scalar() {
+        return Ok(None);
+    }
+    let guards = verin_core_functions::generator_guards(ctx, &removed, &[])?;
+    for &guard in &guards {
+        if !build::is_builtin(ctx, guard, F::NotEqual)? || mentions(ctx, guard, unknowns)? {
+            return Ok(None);
+        }
+    }
+    Ok(Some((value, guards)))
+}
+
 impl Solver<'_, '_> {
     pub(crate) fn for_arm(&self) -> Self {
         Self {
@@ -488,7 +532,13 @@ impl Solver<'_, '_> {
     ) -> Result<Vec<Case>, Error> {
         let ctx = self.ctx;
         let mut polynomials = Vec::with_capacity(forms.len());
-        let forms = &self.without_parameter_denominators(forms, unknowns)?;
+        let mut forms = self.without_parameter_denominators(forms, unknowns)?;
+        if self.selection.automatic {
+            for form in &mut forms {
+                *form = scalar_power_base(ctx, *form)?;
+            }
+        }
+        let forms = &forms;
         for &form in forms {
             match polynomial::read(ctx, form, unknowns)? {
                 Some(p) => polynomials.push(p),
@@ -511,6 +561,16 @@ impl Solver<'_, '_> {
         for &form in forms {
             if !has_negative_power(ctx, form, &mut Vec::new())? {
                 result.push(form);
+                continue;
+            }
+            if let Some((numerator, guards)) = clear_parameter_radicals(ctx, form, unknowns)? {
+                let mut definedness = self.definedness.borrow_mut();
+                for guard in guards {
+                    if !definedness.contains(&guard) {
+                        definedness.push(guard);
+                    }
+                }
+                result.push(numerator);
                 continue;
             }
             let polynomial::Fraction {
@@ -634,6 +694,11 @@ impl Solver<'_, '_> {
         if let Some(cases) = crate::blocks::solve(self, forms, unknowns, depth)? {
             return Ok(cases);
         }
+        if self.selection.automatic
+            && let Some(cases) = crate::blocks::assignments(self.ctx, forms, unknowns)?
+        {
+            return Ok(cases);
+        }
         if let Some(cases) = rational::solve(self, forms, unknowns, depth)? {
             return Ok(cases);
         }
@@ -646,19 +711,37 @@ impl Solver<'_, '_> {
         }
         if let ([form], [unknown]) = (forms, unknowns)
             && self.allows(Method::Inverse)
+            && let Some(cases) = crate::lambert::squared_power(self, *form, *unknown, depth)?
+        {
+            return Ok(cases);
+        }
+        if let ([form], [unknown]) = (forms, unknowns)
+            && self.allows(Method::Inverse)
             && let Some(cases) = crate::logarithms::solve(self, *form, *unknown, depth)?
         {
             return Ok(cases);
         }
         if let ([form], [unknown]) = (forms, unknowns)
             && self.allows(Method::Inverse)
-            && let Some(cases) = crate::exponential::solve(self, *form, *unknown)?
+            && let Some(cases) = crate::exponential::solve(self, *form, *unknown, depth)?
         {
             return Ok(cases);
         }
         if let ([form], [unknown]) = (forms, unknowns)
             && self.allows(Method::Inverse)
-            && let Some(cases) = crate::lambert::solve(self, *form, *unknown)?
+            && let Some(cases) = crate::lambert::solve(self, *form, *unknown, depth)?
+        {
+            return Ok(cases);
+        }
+        if let ([form], [unknown]) = (forms, unknowns)
+            && self.allows(Method::Inverse)
+            && let Some(cases) = crate::lambert::affine_sum(self, *form, *unknown, depth)?
+        {
+            return Ok(cases);
+        }
+        if let ([form], [unknown]) = (forms, unknowns)
+            && self.allows(Method::Inverse)
+            && let Some(cases) = crate::lambert::reciprocal_sum(self, *form, *unknown, depth)?
         {
             return Ok(cases);
         }
@@ -690,6 +773,24 @@ impl Solver<'_, '_> {
         }
         self.unsolved(forms, unknowns)
     }
+}
+
+/// Positive integer powers preserve a scalar's zero set. Remove the
+/// power before expanding a repeated root into opaque coefficients, but
+/// leave fractional and negative powers (and potentially shaped values)
+/// alone. The base keeps its own domain and any guards it carries.
+fn scalar_power_base(ctx: &Ctx<'_>, mut form: Expr) -> Result<Expr, Error> {
+    use verin_kernel::BuiltinFunction as F;
+    while let Some(&[base, exponent]) = build::builtin_arguments(ctx, form, F::Power)?
+        && let NodeView::Integer(power) = ctx.view(exponent)?
+        && !power.is_zero()
+        && !power.is_negative()
+        && ctx.facts(base)?.is_finite_scalar()
+    {
+        ctx.check()?;
+        form = base;
+    }
+    Ok(form)
 }
 
 /// Whether `e` has a power with a negative exponent (a denominator).
