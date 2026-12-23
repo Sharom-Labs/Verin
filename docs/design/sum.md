@@ -49,3 +49,21 @@ for each tail. Positive decreasing inverse powers of nonvanishing affine
 indexes use an integral-test bound, refined by Euler–Maclaurin with an
 explicit integral bound on the remainder. It reports `PrecisionNotReached` when it cannot certify the
 requested precision. No new Lean evidence level is claimed.
+
+For right-infinite integer ranges, a rational summand with a proved
+partial-fraction decomposition and no poles on the range can use its finite
+antidifference directly: every inverse-power term at the upper boundary
+has limit zero. Expanded quadratics with rational roots also participate.
+When the terms do not telescope, the sum of the simple-pole residues controls
+harmonic divergence. The convergent simple-pole part uses a difference of
+digamma values, and higher-order poles use Hurwitz zeta (including the even
+Riemann zeta evaluations). The alternating method pairs adjacent terms in
+place. The unpaired last term tends to zero, so this does not rearrange a
+conditionally convergent sum.
+
+A polynomial times a geometric progression uses the polynomial's finite
+differences in the binomial basis. The resulting moments are valid only for
+`abs(r) < 1`; a symbolic result retains that condition and any restriction
+needed to define the original terms. Where growth or oscillation is proved
+instead, the result is signed infinity or `NoLimit`, respectively. These are
+symbolic methods; they do not use `.numeric()` as a convergence test.

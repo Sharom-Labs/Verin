@@ -209,6 +209,25 @@ def test_hurwitz_laurent_constant_retains_the_shift():
     assert enclosed
 
 
+def test_hurwitz_shift_series_keeps_the_removable_bernoulli_coefficient():
+    from verin import Expression
+
+    x = Symbol("hurwitz_bernoulli_shift_x")
+    germ = special.zeta_function(-1, a=1 + x).series_expansion(x, up_to=2)
+    # ζ(−1,a) = −B₂(a)/2; its quadratic term survives the removable pole.
+    assert germ.without_big_o() == Expression.parse("-1/12 - hurwitz_bernoulli_shift_x/2 - hurwitz_bernoulli_shift_x^2/2")
+
+
+def test_hurwitz_shift_series_at_zero_preserves_the_principal_power():
+    from verin import Expression
+
+    x = Symbol("hurwitz_zero_shift_x")
+    germ = special.zeta_function(2, a=x).series_expansion(x, up_to=1, side="right")
+    assert germ.coefficient_of(power=x**-2) == exact("1")
+    assert germ.coefficient_of(power=x**0) == Expression.parse("pi^2/6")
+    assert germ.coefficient_of(power=x) == -2 * special.zeta_function(3)
+
+
 @pytest.mark.parametrize("point,shift,real,imaginary", [
     (exact("1.5"), exact("1.25"),
      "-4.03030406990943222877334983242584597607584092766832314141791613", None),

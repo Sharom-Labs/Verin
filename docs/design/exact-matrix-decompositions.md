@@ -2,9 +2,19 @@
 
 Use `A.decomposition(kind)` on an explicit matrix. Each kind returns a named
 result; unpacking follows the order of the factors described below.
+Python `d.kind`, Rust `Ctx::decomposition_kind_of`, and C
+`verin_decomposition_kind_of` report the selected kind without observing or
+choosing a case. Pivoting and the side of a polar decomposition do not
+change the reported kind.
 `d.solve(b)` solves the original system using the retained factors instead of
 recomputing the decomposition. It uses the matrix solver's conventions for
 inconsistent systems and families of solutions.
+
+`A.norm(p=2)` does not need a decomposition result. It uses the greatest
+Gram eigenvalue directly for rational matrices and handles diagonal
+matrices and matrices with one or two rows or columns, including finite
+symbolic or complex entries. With two axes it uses the larger eigenvalue
+of the 2×2 Hermitian Gram matrix; no ordering of symbolic roots is required.
 
 ## Parameters and conditions
 
@@ -26,7 +36,7 @@ Rank, LU, LDL, Cholesky, QR, and Hessenberg have symbolic elimination paths.
 Cholesky retains positive definiteness as a requirement, not an extra
 factorization. Symbolic orthogonal factorizations use the adjoint; their
 normalization leaves exact square roots outside the elimination. Symbolic
-Schur handles upper triangular input; symbolic SVD and polar handle
+Schur handles upper and lower triangular finite input; symbolic SVD and polar handle
 rectangular diagonal input, including zero entries and changes in singular
 value order.
 

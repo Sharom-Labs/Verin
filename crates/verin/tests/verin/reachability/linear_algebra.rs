@@ -499,6 +499,18 @@ fn decomposition_factor_reaches_the_public_rust_api() {
 
 #[test]
 #[rustfmt::skip]
+fn decomposition_kind_of_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.decomposition_kind_of(
+            ctx.parse("eigen_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn decomposition_solve_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.decomposition_solve(

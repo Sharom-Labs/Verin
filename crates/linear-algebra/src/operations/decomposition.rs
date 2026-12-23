@@ -40,10 +40,11 @@ const SVD: &str = "svd_decomposition";
 const POLAR: &str = "polar_decomposition";
 const LEFT_POLAR: &str = "left_polar_decomposition";
 
-static ROWS: [StaticNotation; 19] = [
+static ROWS: [StaticNotation; 20] = [
     StaticNotation::head(CHOLESKY, 1),
     StaticNotation::operation("decomposition", decompose, 0),
     StaticNotation::operation("decomposition.factor", factor, 1),
+    StaticNotation::operation("decomposition.kind_of", kind, 1),
     StaticNotation::operation("decomposition.solve", solve, 1),
     StaticNotation::head(HERMITE, 2),
     StaticNotation::head(HESSENBERG, 2),
@@ -389,6 +390,40 @@ fn parts<'a>(ctx: &Ctx<'a>, args: &[Value]) -> Result<(&'a str, &'a [Expr], Vec<
         .function_descriptor(function)
         .ok_or_else(bad)?;
     Ok((&head.name, arguments, guards))
+}
+
+fn kind(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    let bad = || invalid("decomposition", "expected a matrix decomposition");
+    let [Value::Expr(answer)] = args else {
+        return Err(bad());
+    };
+    // Do not select or compute a case to read the result's kind.
+    let (answer, _) = split_guards(ctx, *answer)?;
+    let NodeView::Call { function, .. } = ctx.view(answer)? else {
+        return Err(bad());
+    };
+    let head = &ctx
+        .registry()
+        .function_descriptor(function)
+        .ok_or_else(bad)?
+        .name;
+    let kind = match head.as_str() {
+        PLUQ => "lu",
+        PLDL => "ldl",
+        QRP => "qr",
+        PCHOLESKY => "cholesky",
+        LEFT_POLAR => "polar",
+        name => symbolic::KINDS
+            .iter()
+            .find_map(|&(kind, cases, deferred)| {
+                (name == cases
+                    || name == deferred
+                    || name.strip_suffix("_decomposition") == Some(kind))
+                .then_some(kind)
+            })
+            .ok_or_else(bad)?,
+    };
+    Ok(Value::Text(kind.into()))
 }
 
 fn factor(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {

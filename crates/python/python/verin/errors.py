@@ -62,6 +62,10 @@ class EvidenceError(VerinError, ArithmeticError):
     """The answer cannot be vouched for as asked."""
 
 
+class UndecidableComparison(EvidenceError):
+    """A comparison to a host number could not be decided exactly."""
+
+
 class PrecisionNotReached(EvidenceError):
     pass
 

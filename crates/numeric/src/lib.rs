@@ -90,6 +90,18 @@ fn invalid(parameter: &str, message: &str) -> Error {
     )
 }
 
+/// Exact stored value without widening a potentially large exponent.
+#[doc(hidden)]
+pub use verin_arithmetic::Dyadic;
+
+#[doc(hidden)]
+pub fn float_dyadic(
+    ctx: &Ctx<'_>,
+    expression: verin_kernel::Expr,
+) -> Result<Option<Dyadic>, Error> {
+    value::read_float(ctx, expression)
+}
+
 /// Exact stored ratio, for a binding's explicit conversion to a host float.
 #[doc(hidden)]
 pub fn float_ratio(

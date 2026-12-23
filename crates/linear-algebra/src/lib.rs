@@ -151,6 +151,7 @@ pub const OPERATIONS: &[&str] = &[
     "eigenvectors",
     "is_diagonalizable",
     "decomposition",
+    "decomposition.kind_of",
     "sequence.prefix",
     "sequence.len",
     "minimum",

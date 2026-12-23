@@ -599,6 +599,19 @@ Returns the named factor of the decomposition.
 | `decomposition` | `expression` | Required | A matrix decomposition. |
 | `factor` | `text` | Required | The case-sensitive textbook factor letter. |
 
+## `decomposition.kind_of`
+
+Returns the decomposition kind without observing a case or computing a factor.
+
+- Python: `decomposition.kind`
+- Rust: `ctx.decomposition_kind_of(…)`
+- C: `verin_decomposition_kind_of(…)`
+- Result: `text`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `decomposition` | `expression` | Required | A matrix decomposition. |
+
 ## `decomposition.solve`
 
 Solves the original system using the existing factors.

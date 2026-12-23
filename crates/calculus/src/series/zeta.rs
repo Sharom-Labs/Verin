@@ -19,7 +19,10 @@ impl Expander<'_, '_> {
         let ctx = self.ctx;
         let order = args[0];
         let shift = if let [_, a] = args {
-            if self.mentions(*a)? || !self.arithmetic.is_positive(&self.arithmetic.read(*a)?)? {
+            if self.mentions(*a)? {
+                return self.hurwitz_shift_series(e, order, *a, bound);
+            }
+            if !self.arithmetic.is_positive(&self.arithmetic.read(*a)?)? {
                 return Err(self.no_rule(e));
             }
             Some(*a)
@@ -149,5 +152,120 @@ impl Expander<'_, '_> {
             )?;
         }
         Ok(series.truncated_to(bound))
+    }
+
+    /// Taylor-expand the principal powers at a positive shift, using
+    /// continuation in the order. At a zero shift, peel off the first
+    /// principal power before expanding the shifted Hurwitz function.
+    fn hurwitz_shift_series(
+        &mut self,
+        e: Expr,
+        order: Expr,
+        shift: Expr,
+        bound: Bound,
+    ) -> Result<Series, Error> {
+        let ctx = self.ctx;
+        if self.mentions(order)? {
+            return Err(self.no_rule(e));
+        }
+        let Coefficient::Rational(s) = self.arithmetic.read(order)? else {
+            return Err(self.no_rule(e));
+        };
+        if s == Rational::ONE {
+            return Err(self.no_rule(e));
+        }
+        let probe_bound = Bound::new(0, 1);
+        let probe = self.expand(shift, probe_bound)?;
+        let Coefficient::Rational(center) = self.constant_part(&probe, "zeta_function")? else {
+            return Err(self.no_rule(e));
+        };
+        if center.signum() < 0 {
+            return Err(self.no_rule(e));
+        }
+        if center.is_zero() {
+            let approach = self.with_valuation(shift, probe_bound)?;
+            if !self.place.one_sided()
+                || approach.valuation().is_none_or(|v| v <= 0)
+                || approach.logs != 0
+                || approach.coefficient_logs != 0
+                || !self.arithmetic.is_positive(&approach.coefficients[0])?
+            {
+                return Err(self.no_rule(e));
+            }
+            let first = ctx.power(shift, ctx.rational(s.negate())?)?;
+            let shifted = ctx.add(shift, ctx.integer(Integer::ONE)?)?;
+            let regular = Named::ZetaFunction.call(ctx, &[order, shifted])?;
+            let singular = self.expand(first, bound)?;
+            let analytic = self.expand(regular, bound)?;
+            return Ok(Series::add(&self.arithmetic, &singular, &analytic)?.truncated_to(bound));
+        }
+        let center = ctx.rational(center)?;
+        let inner = self.expand(
+            shift,
+            if bound.numerator < 0 {
+                probe_bound
+            } else {
+                bound
+            },
+        )?;
+        if inner.logs != 0 || inner.coefficient_logs != 0 {
+            return Err(self.no_rule(e));
+        }
+        let (_, delta) = self.split_constant(inner, "zeta_function")?;
+        let valuation = delta.valuation().unwrap_or(delta.order);
+        let count = if delta.is_zero_exactly() {
+            0
+        } else {
+            (bound.units(delta.denominator) - 1)
+                .div_euclid(valuation)
+                .max(0)
+        };
+        if count > 128 {
+            return Err(self.no_rule(e));
+        }
+        let a = &self.arithmetic;
+        let mut factor = Rational::ONE;
+        let mut parameter = s;
+        let mut coefficients = Vec::with_capacity(count as usize + 1);
+        for k in 0..=count {
+            ctx.check()?;
+            let value = if parameter == Rational::ONE {
+                // (s)_k/k! has a simple zero at s=1-k. Its signed
+                // slope times the zeta residue is -1/k.
+                Coefficient::Rational(Rational::from_i128_ratio(-1, i128::from(k))?)
+            } else if factor.is_zero() {
+                Coefficient::zero()
+            } else {
+                let zeta =
+                    Named::ZetaFunction.call(ctx, &[ctx.rational(parameter.clone())?, center])?;
+                a.multiply(&Coefficient::Rational(factor.clone()), &a.read(zeta)?)?
+            };
+            coefficients.push(value);
+            factor = factor
+                .multiply(&parameter.negate(), ctx.run())?
+                .divide(&Rational::from_i128_ratio(i128::from(k) + 1, 1)?, ctx.run())?;
+            parameter = parameter.add(&Rational::ONE, ctx.run())?;
+        }
+        let mut result = Series::constant(Coefficient::zero());
+        for coefficient in coefficients.into_iter().rev() {
+            let next = Series::multiply(a, &delta, &result)?.truncated_to(bound);
+            result = Series::add(a, &next, &Series::constant(coefficient))?;
+        }
+        if !delta.is_zero_exactly() {
+            let order = (count + 1) * valuation;
+            result = Series::add(
+                a,
+                &result,
+                &Series {
+                    denominator: delta.denominator,
+                    start: order,
+                    order,
+                    coefficients: Vec::new(),
+                    logs: 0,
+                    coefficient_logs: 0,
+                },
+            )?;
+        }
+        Ok(result.truncated_to(bound))
     }
 }

@@ -27,7 +27,7 @@ fn read_side(ctx: &Ctx<'_>, lambda: Expr, side: i64) -> Result<Option<Progressio
     term(ctx, body, side)
 }
 
-fn term(ctx: &Ctx<'_>, e: Expr, side: i64) -> Result<Option<Progression>, Error> {
+pub(super) fn term(ctx: &Ctx<'_>, e: Expr, side: i64) -> Result<Option<Progression>, Error> {
     ctx.check()?;
     if let Some(coefficient) = rational(ctx, e)? {
         return Ok(Some(Progression {
@@ -330,7 +330,12 @@ pub(super) fn two_sided(
     Ok(None)
 }
 
-fn oscillation(ctx: &Ctx<'_>, problem: Expr, low: Expr, high: Expr) -> Result<Expr, Error> {
+pub(super) fn oscillation(
+    ctx: &Ctx<'_>,
+    problem: Expr,
+    low: Expr,
+    high: Expr,
+) -> Result<Expr, Error> {
     let registry = ctx.registry();
     let bounds = ctx.construct(
         registry
