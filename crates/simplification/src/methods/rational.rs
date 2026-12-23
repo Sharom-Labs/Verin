@@ -205,6 +205,9 @@ pub(crate) fn root_preflight(
     node: Expr,
 ) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
+    if arguments_of(ctx, node, B::Exp.id())?.is_some() {
+        return rational(tools, node, false);
+    }
     let size = tools.size(node)?;
     if arguments_of(ctx, node, B::Add.id())?.is_some()
         && let Some(rewrite) = residual_zero::prove(tools, node)?
