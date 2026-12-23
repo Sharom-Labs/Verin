@@ -101,7 +101,7 @@ fn extract(
     factors[index].1 -= 1;
     let k = ctx.slot(0)?;
     for arg in [k, sub(ctx, upper, k)?] {
-        let Some((_, p)) = factors.iter_mut().find(|(e, _)| *e == arg && *p < 0) else {
+        let Some((_, p)) = factors.iter_mut().find(|(e, p)| *e == arg && *p < 0) else {
             return Ok(None);
         };
         *p += 1;
@@ -119,7 +119,7 @@ fn extract(
     let Some(t) = shift else { return Ok(None) };
     let shifted = ctx.add(k, int(ctx, t)?)?;
     for arg in [shifted, sub(ctx, sub(ctx, other, int(ctx, t)?)?, k)?] {
-        let Some((_, p)) = factors.iter_mut().find(|(e, _)| *e == arg && *p < 0) else {
+        let Some((_, p)) = factors.iter_mut().find(|(e, p)| *e == arg && *p < 0) else {
             return Ok(None);
         };
         *p += 1;
