@@ -77,7 +77,12 @@ pub(super) fn diagonalizable(ctx: &Ctx<'_>, a: &Dense) -> Result<Truth, Error> {
         ctx.check()?;
         for j in 0..i {
             let delta = subtract(ctx, a.entry(i, i), a.entry(j, j))?;
-            let facts = ctx.facts(delta)?.bits;
+            let mut facts = ctx.facts(delta)?.bits;
+            if facts.0 & (FactBits::ZERO | FactBits::NONZERO) == 0 {
+                // Normalize cancellations such as x − (x + 1), regardless
+                // of the order in which the diagonal entries are visited.
+                facts = ctx.facts(expand(ctx, delta)?)?.bits;
+            }
             all_distinct &= facts.contains(FactBits::NONZERO);
             all_equal &= facts.contains(FactBits::ZERO);
             if !all_distinct && !all_equal {
