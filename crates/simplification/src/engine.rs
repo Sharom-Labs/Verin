@@ -345,10 +345,11 @@ impl Engine<'_, '_, '_> {
                 let descriptor = named_descriptor(ctx, function);
                 if let Some(descriptor) = descriptor {
                     self.tools.special.observe(ctx, function, &descriptor.name);
-                } else if function == BuiltinFunction::Piecewise.id() {
-                    self.tools.special.observe_piecewise();
                 }
-                if !enters_with_descriptor(ctx, function, descriptor) {
+                if function == BuiltinFunction::Piecewise.id() {
+                    self.tools.special.observe_piecewise();
+                    self.visit_piecewise(e, arguments)?
+                } else if !enters_with_descriptor(ctx, function, descriptor) {
                     e
                 } else {
                     let arithmetic = function == BuiltinFunction::Add.id()
@@ -380,9 +381,67 @@ impl Engine<'_, '_, '_> {
         arguments: &[Expr],
         root: bool,
     ) -> Result<Option<Vec<Expr>>, Error> {
+        self.visit_selected(arguments, root, 1)
+    }
+
+    fn visit_piecewise(&mut self, input: Expr, arguments: &[Expr]) -> Result<Expr, Error> {
+        let mark = self.report.steps.len();
+        let trace_mark = self.report.trace.len();
+        let Some(new) = self.visit_selected(arguments, true, 2)? else {
+            return Ok(input);
+        };
+        let ctx = self.tools.ctx;
+        let attempt = |ctx: &Ctx<'_>| -> Result<Expr, Error> {
+            // Reconstruct once so each branch holds its own conditions.
+            // Decline if the constructor changes the sequence and the
+            // result no longer follows by branchwise congruence.
+            let candidate = match ctx.construct_builtin(BuiltinFunction::Piecewise, &new) {
+                Ok(candidate) => candidate,
+                Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => {
+                    return Ok(input);
+                }
+                Err(error) => return Err(error),
+            };
+            Ok(
+                if candidate != input
+                    && verin_checking::exact_simplification(ctx, input, candidate)?
+                {
+                    candidate
+                } else {
+                    input
+                },
+            )
+        };
+        if self.room() {
+            let result = if let Some(remaining) = self.remaining() {
+                ctx.with_time_budget(remaining, attempt)
+            } else {
+                attempt(ctx)
+            };
+            if let Some(candidate) = self.completed(result)?
+                && candidate != input
+            {
+                return Ok(candidate);
+            }
+        }
+        self.report.steps.truncate(mark);
+        self.reject_since(trace_mark);
+        Ok(input)
+    }
+
+    fn visit_selected(
+        &mut self,
+        arguments: &[Expr],
+        root: bool,
+        stride: usize,
+    ) -> Result<Option<Vec<Expr>>, Error> {
         let mut new: Option<Vec<Expr>> = None;
         for (index, &argument) in arguments.iter().enumerate() {
-            let value = self.visit(argument, root)?;
+            let value = if index.is_multiple_of(stride) {
+                self.visit(argument, root)?
+            } else {
+                argument
+            };
             if let Some(new) = &mut new {
                 new.push(value);
             } else if value != argument {

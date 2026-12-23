@@ -165,3 +165,130 @@ pub(super) fn zipped_identity(ctx: &Ctx<'_>, input: Expr, result: &[Expr]) -> Re
     }
     Ok(true)
 }
+/// Identical ordered conditions select identical branch positions, including
+/// failure to decide a test. Certify each branch on its own domain, never by
+/// inheriting a guard from a branch that would not be evaluated there.
+pub(super) fn branch_identity(
+    ctx: &Ctx<'_>,
+    input: Expr,
+    right: &[Expr],
+    depth: u8,
+) -> Result<bool, Error> {
+    let NodeView::Call {
+        function,
+        arguments: left,
+    } = ctx.view(input)?
+    else {
+        return Ok(false);
+    };
+    if function != BuiltinFunction::Piecewise.id()
+        || depth == 0
+        || left.len() != right.len()
+        || !left.len().is_multiple_of(2)
+    {
+        return Ok(false);
+    }
+    for (a, b) in left.as_chunks::<2>().0.iter().zip(right.as_chunks::<2>().0) {
+        ctx.check()?;
+        if a[1] != b[1] || !super::exact_simplification_at(ctx, a[0], b[0], depth - 1)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+pub(super) fn same_order_identity(ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<bool, Error> {
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(output)?
+    else {
+        return Ok(false);
+    };
+    Ok(function == BuiltinFunction::Piecewise.id()
+        && branch_identity(ctx, input, arguments, super::MAX_BRANCH_DEPTH)?)
+}
+/// Check pointwise commutation of one strict finite-scalar operation with
+/// a single piecewise selector. Both expressions decide the identical tests
+/// in the identical order; no branch is checked using another branch's pole.
+pub(super) fn scalar_lift_identity(
+    ctx: &Ctx<'_>,
+    input: Expr,
+    output: Expr,
+    depth: u8,
+) -> Result<bool, Error> {
+    use verin_kernel::BuiltinFunction as B;
+    if depth == 0 {
+        return Ok(false);
+    }
+    let NodeView::Call {
+        function: op,
+        arguments: [a, b],
+    } = ctx.view(input)?
+    else {
+        return Ok(false);
+    };
+    if op != B::Add.id() && op != B::Multiply.id() {
+        return Ok(false);
+    }
+    let (value, guards) = match ctx.view(output)? {
+        NodeView::Guarded { value, conditions } => (value, conditions),
+        _ => (output, &[][..]),
+    };
+    let NodeView::Call {
+        function,
+        arguments: to,
+    } = ctx.view(value)?
+    else {
+        return Ok(false);
+    };
+    if function != B::Piecewise.id() {
+        return Ok(false);
+    }
+    let branch = |e| -> Result<Option<&[Expr]>, Error> {
+        Ok(match ctx.view(e)? {
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == B::Piecewise.id() => Some(arguments),
+            _ => None,
+        })
+    };
+    let (from, scalar) = match (branch(*a)?, branch(*b)?) {
+        (Some(from), None) => (from, *b),
+        (None, Some(from)) => (from, *a),
+        _ => return Ok(false),
+    };
+    if from.len() != to.len()
+        || !from.len().is_multiple_of(2)
+        || !ctx.facts(scalar)?.is_finite_scalar()
+    {
+        return Ok(false);
+    }
+    for (&[original, test], &[new, condition]) in
+        from.as_chunks::<2>().0.iter().zip(to.as_chunks::<2>().0)
+    {
+        ctx.check()?;
+        if test != condition || !ctx.facts(original)?.is_finite_scalar() {
+            return Ok(false);
+        }
+        let calculated = match ctx.construct(op, &[original, scalar]) {
+            Ok(value) => value,
+            Err(error) if matches!(error.kind, verin_kernel::ErrorKind::Undefined { .. }) => {
+                return Ok(false);
+            }
+            Err(error) => return Err(error),
+        };
+        let guarded = match ctx.guarded(new, guards) {
+            Ok(value) => value,
+            Err(error) if matches!(error.kind, verin_kernel::ErrorKind::Undefined { .. }) => {
+                return Ok(false);
+            }
+            Err(error) => return Err(error),
+        };
+        if !super::exact_simplification_at(ctx, calculated, guarded, depth - 1)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
