@@ -1436,6 +1436,38 @@ first. After the `b3a52b9c` notation gap, `b08feb63` has a seven-leaf
 excess: positive radicals occur in the denominator of the inverse
 trigonometric argument as well as in its outer coefficient.
 
+### Collect fractional power content under a positive-base assumption
+
+At `bfd0f284`, all 183 Verin calls completed, with no wrong-value or
+changed-domain witnesses. The only change was `b08feb63`, from 38 to
+33 leaves, against 31 for `Simplify` and 30 for `FullSimplify`.
+The independent audit agreed on all 24 probes. The changed call took
+0.129 ms (unpaired); the longest Verin call took 177.442 ms.
+
+With `x`, `y`, and `z` positive, the original inverse tangent has
+`x^(3/2) + y√x` in its argument's denominator. Extracting `√x`
+gives `√x (x+y)`, so the denominator can be combined as `√(x(x+y))`.
+Both are strictly positive under the stated assumptions. The inverse
+tangent still receives the same complex argument, so no new branch
+identity or restriction is needed. The outer coefficient is unchanged.
+
+| Family | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify | Excess vs Simplify | Excess vs FullSimplify |
+|---|---:|---:|---:|---:|
+| All (183 distinct inputs) | 33 / 104 / 45 | 49 / 108 / 21 | 80 | 306 |
+| Rational | 20 / 29 / 8 | 25 / 27 / 2 | 38 | 139 |
+| Assumptions | 13 / 14 / 5 | 16 / 14 / 2 | 33 | 43 |
+| Exponential and logarithmic | 12 / 23 / 10 | 17 / 23 / 3 | 29 | 61 |
+| Trigonometric | 12 / 44 / 9 | 16 / 46 / 3 | 27 | 56 |
+| Radical | 11 / 27 / 28 | 24 / 26 / 13 | 25 | 230 |
+| Complex | 2 / 14 / 10 | 7 / 18 / 1 | 8 | 87 |
+| Hyperbolic | 2 / 6 / 3 | 4 / 6 / 1 | 7 | 23 |
+| Piecewise | 1 / 2 / 1 | 1 / 2 / 1 | 5 | 5 |
+| Algebraic | 0 / 3 / 4 | 0 / 4 / 3 | 0 | 0 |
+
+Excess excludes witnessed reference domain extensions. Rational remains
+first. Besides the reciprocal notation gap, `9356d371` and `3e4f8c5f`
+each have five excess leaves against `Simplify`.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
