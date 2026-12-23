@@ -1,6 +1,8 @@
 //! Factorial hypergeometric folds: a proved shift ratio, a rational
 //! telescoping certificate, and separately checked endpoint conditions.
 
+mod creative;
+
 mod gosper;
 mod term;
 mod wz;
@@ -11,6 +13,7 @@ use super::domain::Domain;
 
 const GOSPER: &str = "gosper_sum";
 const WZ: &str = "wz_sum";
+const CREATIVE: &str = "creative_telescoping";
 
 /// Quick bounded screen, before expensive domain, ratio or witness work.
 pub(super) fn candidate(ctx: &Ctx<'_>, lambda: Expr, domain: Domain<'_>) -> Result<bool, Error> {
@@ -87,6 +90,36 @@ pub(super) fn sum(
             }
             return Ok(Some(answer.value));
         }
+        if let Some(b) = b
+            && let Some(answer) = creative::sum(ctx, body, a, b)?
+        {
+            let output = match answer.value {
+                Some(value) => value,
+                None => super::scoped_sum_from_args(ctx, args, body)?,
+            };
+            if ctx.recording() {
+                let flag = ctx.construct_builtin(
+                    if answer.value.is_some() {
+                        B::True
+                    } else {
+                        B::False
+                    },
+                    &[],
+                )?;
+                let payload = vec![
+                    body,
+                    a,
+                    b,
+                    answer.coefficients,
+                    answer.certificate,
+                    answer.solution,
+                    flag,
+                    output,
+                ];
+                record(ctx, args, CREATIVE, payload, output)?;
+            }
+            return Ok(Some(output));
+        }
         return Ok(None);
     };
     if ctx.recording() {
@@ -146,6 +179,53 @@ pub fn replay(ctx: &Ctx<'_>, kind: &str, payload: &[Expr]) -> Result<bool, Error
                 return Ok(false);
             };
             Ok(ctx.lambda(1, answer.witness)? == *witness && answer.value == *result)
+        }
+        (
+            CREATIVE,
+            [
+                body,
+                a,
+                b,
+                coefficients,
+                certificate,
+                solution,
+                flag,
+                output,
+            ],
+        ) => {
+            let closed = if *flag == ctx.construct_builtin(B::True, &[])? {
+                true
+            } else if *flag == ctx.construct_builtin(B::False, &[])? {
+                let plain = super::binder::names(ctx, *output)?.map_or(*output, |(plain, _)| plain);
+                let NodeView::Call {
+                    function,
+                    arguments: [original, bounds, ..],
+                } = ctx.view(plain)?
+                else {
+                    return Ok(false);
+                };
+                if ctx.registry().function(super::SUM) != Some(function)
+                    || original != body
+                    || super::tuple(ctx, *bounds)? != Some(&[*a, *b])
+                {
+                    return Ok(false);
+                }
+                false
+            } else {
+                return Ok(false);
+            };
+            creative::replay(
+                ctx,
+                *body,
+                *a,
+                *b,
+                &creative::Answer {
+                    coefficients: *coefficients,
+                    certificate: *certificate,
+                    solution: *solution,
+                    value: closed.then_some(*output),
+                },
+            )
         }
         (WZ, [body, a, b, other, shift, witness, result]) => {
             let Some(answer) = wz::sum(ctx, *body, *a, *b)? else {

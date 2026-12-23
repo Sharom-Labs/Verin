@@ -1,4 +1,4 @@
-//! Positive-shape jets at the two argument endpoints of incomplete beta.
+//! Meromorphic complete beta and positive-shape incomplete beta endpoint jets.
 
 use verin_kernel::{Error, Expr, Integer, Rational};
 
@@ -10,6 +10,23 @@ use super::{
 use crate::derivative::named::Named;
 
 impl Expander<'_, '_> {
+    /// Take the gamma quotient in the local series ring, not by evaluating
+    /// any pole at the center. The user-selected one-variable path matters:
+    /// intersecting singular hyperplanes need not have a common limit.
+    pub(super) fn complete_beta_series(
+        &mut self,
+        args: &[Expr],
+        bound: Bound,
+    ) -> Result<Series, Error> {
+        let ctx = self.ctx;
+        let [a, b] = [args[0], args[1]];
+        let gamma = |x| Named::GammaFunction.call(ctx, &[x]);
+        let denominator = gamma(ctx.add(a, b)?)?;
+        let inverse = ctx.power(denominator, ctx.integer(Integer::from_i64(-1))?)?;
+        let quotient = ctx.multiply(ctx.multiply(gamma(a)?, gamma(b)?)?, inverse)?;
+        self.expand(quotient, bound)
+    }
+
     pub(super) fn beta_endpoint_series(
         &mut self,
         e: Expr,

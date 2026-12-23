@@ -94,6 +94,7 @@ impl Expander<'_, '_> {
             Named::LambertW => self.lambert_series(e, arguments[0], arguments[1], bound),
             Named::Lerch => self.lerch_series(e, arguments, bound),
             Named::ZetaFunction => self.zeta_series(e, arguments, bound),
+            Named::Beta => self.complete_beta_series(arguments, bound),
             Named::BetaIncomplete | Named::BetaRegularized => {
                 self.beta_endpoint_series(e, named, arguments, bound)
             }

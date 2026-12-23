@@ -92,3 +92,25 @@ returns `-log(1-x)` on `abs(x) <= 1` with `x != 1`; the boundary is justified
 by Dirichlet convergence and the radial limit, without rearranging terms.
 At `x = 1` the concrete series diverges positively. A returned symbolic
 value retains its exact convergence condition.
+
+### Bounded creative telescoping
+
+For supported proper factorial summands on `k = 0, …, a*n+b` with
+nonnegative integer `n`, their reciprocal endpoint factorials give a
+finite-support extension. The engine can search for a linear recurrence
+of order at most two and coefficient degree at most five. It places all
+shifted summands over a common factorial term and solves a bounded exact
+linear system for a telescoping flux. The existing recording interface
+exposes the recurrence coefficients (in ascending shift order) and the
+rational certificate multiplying the last shifted summand. At removable
+poles of that quotient, the underlying polynomial times the common
+factorial term defines the flux. Replay checks the exact polynomial
+identity and finite-support conditions, not the linear search.
+
+A first-order recurrence can identify a closed form if the engine can
+prove the proposed term has the same shift and agrees with enough
+explicit initial sums. In particular, a zero leading coefficient cannot
+be used to propagate an initial value. If the nonsingular tail or the
+required initial sums cannot be proved, the sum remains unevaluated; the
+recorded recurrence is still available. A recorded recurrence alone does
+not make the sum complete.
