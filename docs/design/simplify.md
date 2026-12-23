@@ -772,6 +772,21 @@ allow the wrong tangent conjugate or root branch. The result's
 `rewrite_chain` certificate rechecks this exact decision from its two
 sides. No new public operation or special-angle table entry is needed.
 
+These three diagnostic inputs are separate from the fixed 183-input
+panel. Before the change, Verin retained all three residuals. The new
+release tests return `0` with proof replay on all three. Wolfram 15.0
+returns `0` for the two trigonometric identities with either mode, and
+for the nested cube-root residual only with `FullSimplify`:
+
+| Residual | Verin before | Verin after (exact test) | Simplify | FullSimplify |
+|---|---:|---:|---:|---:|
+| Cosine at `π/5` minus its radical value | 14 | 1 | 1 | 1 |
+| Tangent at `π/12` minus its radical value | 9 | 1 | 1 | 1 |
+| Cube root of `7+5√2` minus `1+√2` | 16 | 1 | 16 | 1 |
+
+Counts use the panel's leaf measure. The companion exact test also
+checks that a nonzero conjugate is not accepted as zero.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
