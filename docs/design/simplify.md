@@ -461,6 +461,14 @@ hide an earlier pole. The regression verifies that the result remains
 undefined at zero whether the partial test is true or false when defined,
 or both branches return the same value.
 
+**Finite-set membership witness outside the scored panel.** Solving
+`x = 2 ∧ x ∈ FiniteSet()` over the reals raised an error instead of
+returning the empty set. The empty set is a valid membership operand,
+not a declared symbol domain. Piecewise construction now checks
+finite-set test definedness from the value and the set's members;
+qualification falls back to that ordered decision when the set is not a
+symbol domain. The regression verifies that `2` is excluded.
+
 The audit separately checks exact symbolic equality and agreement at exact
 substitutions (evaluated at up to 70 digits), including poles, negative and
 complex values, and piecewise boundaries where applicable. It keeps the
@@ -1060,15 +1068,6 @@ speed measurement. With frozen Mathematica results and audits, the size
 counts and largest same-domain gap remain unchanged. The fix addresses the
 off-panel witness above, where exact substitution had reached an inactive
 reciprocal.
-
-A separate off-panel regression affected membership tests: `FiniteSet()`
-is a valid set operand, but it does not serve as a declared symbol
-domain. Looking up its domain facts while deciding an ordered test
-raised an error. Piecewise construction now proves finite-set test
-definedness from the tested value and all set members. Qualification
-falls back to that ordered decision path when the set is not a symbol
-domain. In particular, solving `x = 2 ∧ x ∈ FiniteSet()` over the reals
-returns the empty set rather than raising or admitting `2`.
 
 The independent ordered-test re-audit completed for `piecewise-zip-ordered`,
 `piecewise-zip-under-product`, and `3e4f8c5f`. It again found that both
