@@ -220,6 +220,28 @@ fn closed_order_qualifiers_separate_a_bound_that_rounds_to_the_candidate() {
     )]);
 }
 
+#[test]
+fn nested_real_magnitudes_include_their_minimum_only_for_a_closed_bound() {
+    use verin_api::RewritingOperations;
+
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        for (input, expected) in [
+            ("abs(2*abs(x)-1)+abs(x) <= 1/2", &["-1/2", "1/2"][..]),
+            ("abs(2*abs(x)-1)+abs(x) < 1/2", &[]),
+        ] {
+            let result = solve_with(ctx, input, "x", "auto")?;
+            assert!(ctx.is_complete(result, Default::default())?, "{input}");
+            let roots = ctx.solution_values(result, Default::default())?;
+            assert_eq!(roots.len(), expected.len(), "{input}");
+            for root in expected {
+                assert!(roots.contains(&vec![parse(ctx, root)]), "{input}: {root}");
+            }
+        }
+        Ok(())
+    });
+}
+
 /// Each statement in `x` has exactly the expected real solution.
 fn assert_closed_solutions(cases: &[(&str, &str)]) {
     for &(statement, expected) in cases {
