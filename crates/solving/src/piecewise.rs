@@ -82,14 +82,16 @@ pub(crate) fn solve(
                 constraints,
                 guards: Vec::new(),
             };
-            request::filter(
-                ctx,
-                &arm,
-                unknowns,
-                cases,
-                fork.next_integer_parameter.get(),
-            )
+            let mut next = fork.next_integer_parameter.get();
+            let result = request::filter(ctx, &arm, unknowns, cases, &mut next);
+            fork.next_integer_parameter.set(next);
+            result
         });
+        // Fresh interval parameters belong to this solve invocation even
+        // when a different arm allocated them.
+        solver
+            .next_integer_parameter
+            .set(fork.next_integer_parameter.get());
         let cases = match solved {
             Ok(cases) => cases,
             Err(error) if matches!(error.kind, ErrorKind::NotPolynomial) => {

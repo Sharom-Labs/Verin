@@ -236,13 +236,10 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Er
                 }
                 solver.solve_qualified(&forms, &input.constraints, &local, &input.local)?
             };
-            crate::request::filter(
-                ctx,
-                &input,
-                &unknowns,
-                cases,
-                solver.next_integer_parameter.get(),
-            )
+            let mut next = solver.next_integer_parameter.get();
+            let result = crate::request::filter(ctx, &input, &unknowns, cases, &mut next);
+            solver.next_integer_parameter.set(next);
+            result
         })();
         match ordinary_result {
             Ok(cases) => cases,

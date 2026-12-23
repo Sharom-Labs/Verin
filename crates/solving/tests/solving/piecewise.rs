@@ -97,3 +97,32 @@ fn a_parameter_constraint_qualifies_the_roots_of_both_arms() {
         Ok(())
     });
 }
+
+#[test]
+fn distinct_piecewise_intervals_keep_their_own_domains() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let out = solve_with(
+            ctx,
+            "Piecewise((1, x<0), (2, x>2), otherwise=0) > 0",
+            "x",
+            "auto",
+        )?;
+        assert!(ctx.is_complete(out, Default::default())?);
+        let mut domains = Vec::new();
+        for parameter in ctx.solution_introduced_symbols(out, Default::default())? {
+            let NodeView::Symbol(id) = ctx.view(parameter)? else {
+                unreachable!()
+            };
+            domains.push(ctx.symbol_definition(id)?.domain);
+        }
+        assert_eq!(domains.len(), 2);
+        for interval in [
+            "Interval(-infinity, 0, true, true)",
+            "Interval(2, infinity, true, true)",
+        ] {
+            assert!(domains.contains(&Some(parse(ctx, interval))));
+        }
+        Ok(())
+    });
+}

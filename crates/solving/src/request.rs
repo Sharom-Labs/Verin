@@ -399,7 +399,7 @@ pub(crate) fn filter(
     input: &Equations,
     vars: &[Expr],
     cases: Vec<Case>,
-    mut next: u32,
+    next: &mut u32,
 ) -> Result<Vec<Case>, Error> {
     if input.constraints.is_empty() && input.local.is_empty() {
         return Ok(cases);
@@ -447,8 +447,7 @@ pub(crate) fn filter(
                 if let Some([_, free @ ..]) = family
                     && build::mentions(ctx, keep, free)?
                 {
-                    if let Some(set) =
-                        crate::inequalities::restrict(ctx, member, free, keep, &mut next)?
+                    if let Some(set) = crate::inequalities::restrict(ctx, member, free, keep, next)?
                     {
                         for (_, items) in &mut branches {
                             items.push(set)
