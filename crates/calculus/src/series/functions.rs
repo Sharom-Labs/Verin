@@ -78,11 +78,15 @@ impl Expander<'_, '_> {
                 self.incomplete_gamma_series(e, named, arguments, bound)
             }
             Named::AiryAi | Named::AiryBi => self.airy_series(e, named, arguments[0], bound),
-            Named::BesselJ | Named::BesselI => {
-                self.bessel_first_series(e, named, arguments[0], arguments[1], bound)
-            }
-            Named::BesselY | Named::BesselK => {
-                self.bessel_second_series(e, named, arguments[0], arguments[1], bound)
+            Named::BesselJ
+            | Named::BesselI
+            | Named::BesselY
+            | Named::BesselK
+            | Named::HankelFirst
+            | Named::HankelSecond
+            | Named::SphericalJ
+            | Named::SphericalY => {
+                self.cylindrical_series(e, named, arguments[0], arguments[1], bound)
             }
             Named::EllipticFirst | Named::EllipticSecond | Named::EllipticThird => {
                 self.elliptic_origin_series(e, named, arguments, bound)

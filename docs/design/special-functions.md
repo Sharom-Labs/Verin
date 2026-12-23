@@ -712,6 +712,14 @@ $\nu F_\nu/x-F_{\nu+1}$, equivalently
 $(F_{\nu-1}-F_{\nu+1}-F_\nu/x)/2$. The composition rule is
 guarded on the principal slit plane and excludes the quotient at zero.
 
+For a positive rational argument center and fixed rational order, the
+cylindrical, Hankel, and spherical Taylor jets start at the value and
+adjacent-order slope. Translate $x^2 F''+b xF'+(\epsilon x^2-\nu(\nu+b-1))F=0$
+about the center: $b=2$ for spherical functions and 1 otherwise,
+and $\epsilon=-1$ for $I,K$ and 1 otherwise. Its nonzero leading
+coefficient gives a triangular coefficient recurrence. Compose this jet
+with the supplied argument series.
+
 Along the positive real ray with fixed real order, the cylindrical,
 Hankel and spherical limits are zero except for $I_\nu$, which diverges
 to $+\infty$. The Hankel rotation of the bounded $K_\nu$ tail gives

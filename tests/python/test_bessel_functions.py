@@ -101,6 +101,28 @@ def test_modified_bessel_k_encloses_complex_half_integer_tail():
     assert im.element_of(rect.imaginary).always()
 
 
+@pytest.mark.parametrize("fn,real,imag", [
+    (special.bessel_first_kind, "-0.26462552146172828936296559071439134582136115562580087774459198606", None),
+    (special.bessel_second_kind, "0.46305607814301199986373302375347588246671509399067499707322537187", None),
+    (special.modified_bessel_first_kind, "2.1073481904113827164234669368585665769530003669629784523362018099", None),
+    (special.modified_bessel_second_kind, "-0.050453934108019469918389979440508618776936322081227779573286828904", None),
+    (special.hankel_first_kind, "-0.26462552146172828936296559071439134582136115562580087774459198606", "0.46305607814301199986373302375347588246671509399067499707322537187"),
+    (special.hankel_second_kind, "-0.26462552146172828936296559071439134582136115562580087774459198606", "-0.46305607814301199986373302375347588246671509399067499707322537187"),
+    (special.spherical_bessel_first_kind, "-0.099223974528573289161836844443301768493359353437836192259495426948", None),
+    (special.spherical_bessel_second_kind, "0.36699571234382703496085546406070195287372066248518040631431175269", None),
+])
+def test_bessel_quadratic_germ_at_positive_argument_center(fn, real, imag):
+    # Stored coefficients from differentiating the composed mpmath function.
+    t = Symbol("bessel_regular_composition_t")
+    jet = fn(2 + t + t*t, order=1).series_expansion(t, up_to=2)
+    box = jet.coefficient_of(power=t**2).numeric(bits=16).enclosure
+    if imag is None:
+        assert exact(real).element_of(box).always()
+    else:
+        assert exact(real).element_of(box.real).always()
+        assert exact(imag).element_of(box.imaginary).always()
+
+
 def test_cylindrical_j_reflects_negative_integer_order_exactly():
     x = Symbol("cylindrical_order_reflection_x")
     assert special.bessel_first_kind(x, order=-3) == -special.bessel_first_kind(x, order=3)
@@ -141,10 +163,12 @@ def test_y_negative_half_origin_germ_matches_the_sine_connection():
     y = special.bessel_second_kind(x, order=Rational(-1, 2))
     jet = y.series_expansion(x, up_to=1, side="right")
     # sqrt(2/(pi*x))*sin(x) starts with sqrt(2/pi)*sqrt(x).
-    assert jet.coefficient_of(power=x**Rational(-1, 2)) == exact(0)
+    assert jet.coefficient_of(power=x**Rational(-1, 2)) == exact("0")
     actual = jet.coefficient_of(power=x**Rational(1, 2))
     expected = Expression.parse("sqrt(2/pi)")
-    assert exact(0).element_of((actual - expected).numeric(bits=20).enclosure).always()
+    witness = exact("0.79788456080286535587989211986876373695")
+    assert witness.element_of(actual.numeric(bits=20).enclosure).always()
+    assert witness.element_of(expected.numeric(bits=20).enclosure).always()
 
 
 def test_k_zero_has_the_normalized_logarithmic_germ():
