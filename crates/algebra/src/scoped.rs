@@ -5,7 +5,8 @@ use crate::operations::{split_guards, with_guards};
 use std::collections::{BTreeMap, BTreeSet};
 use verin_kernel::{
     BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, FunctionDescriptor, IdSet, Integer,
-    NodeView, PropertyValue, RegistrationError, RegistryBuilder, StandardDomain as D, Value,
+    NodeView, PropertyValue, Rational, RegistrationError, RegistryBuilder, StandardDomain as D,
+    Value,
 };
 use verin_number_theory::{NumberTheoryError, factor_u64, remainder_u64};
 
@@ -811,6 +812,62 @@ pub fn formal_polynomial(
         }
     }
     ring.build(p)
+}
+
+/// Exact coefficients of a univariate scoped polynomial over Z or Q,
+/// constant term first. The caller's symbol must name its indeterminate.
+/// In particular, coefficients in a finite field are not lifted to Q.
+pub fn rational_scoped_coefficients(
+    ctx: &Ctx<'_>,
+    polynomial: Expr,
+    variable: Expr,
+) -> Result<Option<Vec<Rational>>, Error> {
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(polynomial)?
+    else {
+        return Ok(None);
+    };
+    let Some(head) = ctx.registry().function_descriptor(function) else {
+        return Ok(None);
+    };
+    let (ring, coefficients) = match (head.name.as_str(), arguments) {
+        (GEN, [ring]) => (*ring, None),
+        (ELEMENT, [ring, coefficients @ ..])
+            if !coefficients.is_empty() && coefficients.len() - 1 <= DEGREE_LIMIT as usize =>
+        {
+            (*ring, Some(coefficients))
+        }
+        _ => return Ok(None),
+    };
+    let Some([domain, names]) = parts(ctx, ring, RING)? else {
+        return Ok(None);
+    };
+    let rational = parts(ctx, *domain, "Rationals")?.is_some_and(<[_]>::is_empty);
+    if !rational && !parts(ctx, *domain, "Integers")?.is_some_and(<[_]>::is_empty) {
+        return Ok(None);
+    }
+    let NodeView::Symbol(id) = ctx.view(variable)? else {
+        return Ok(None);
+    };
+    let variable = ctx.symbol_definition(id)?;
+    if !variable.decorations.is_empty() || label(ctx, variable.name)? != *names {
+        return Ok(None);
+    }
+    let Some(coefficients) = coefficients else {
+        return Ok(Some(vec![Rational::ZERO, Rational::ONE]));
+    };
+    let mut result = Vec::with_capacity(coefficients.len());
+    for &coefficient in coefficients {
+        ctx.check()?;
+        result.push(match ctx.view(coefficient)? {
+            NodeView::Integer(n) => Rational::from_integer(n.clone()),
+            NodeView::Rational(q) if rational => q.clone(),
+            _ => return Ok(None),
+        });
+    }
+    Ok(Some(result))
 }
 
 pub(super) fn degree(ctx: &Ctx<'_>, p: Expr, vars: &[Expr]) -> Result<Option<Value>, Error> {

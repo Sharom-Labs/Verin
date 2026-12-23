@@ -529,6 +529,30 @@ def test_strict_characteristic_polynomial_keeps_its_coefficient_domain(domain):
     assert polynomial == T-X-Y
 
 
+def test_formal_characteristic_polynomial_supports_exact_root_queries():
+    from verin import Rational, Rationals, settings
+
+    t = Symbol("formal_characteristic_root")
+    half = Rational(1, 2)
+    polynomial = Matrix([[half, 0], [0, half]], entry_domain=Rationals).characteristic_polynomial(t)
+    assert polynomial.real_roots(t) == [half, half]
+    with settings(recording=True) as cfg:
+        indexed = polynomial.root_of(t, 1)
+        certificate, level = cfg.recording.certify(indexed)
+    assert indexed == half
+    assert certificate.kind == "root_isolation"
+    assert level == "verin_proved"
+
+
+def test_formal_characteristic_roots_do_not_lift_finite_field_coefficients():
+    from verin import FiniteField
+
+    t = Symbol("finite_field_characteristic_root")
+    polynomial = Matrix([[2, 0], [0, 2]], entry_domain=FiniteField(3)).characteristic_polynomial(t)
+    with pytest.raises(InvalidArgument, match="rational coefficients"):
+        polynomial.real_roots(t)
+
+
 @pytest.mark.parametrize("n,sign", [(2, 1), (2, -1), (3, 1), (3, -1)])
 def test_definite_determinant_sign_uses_congruence_without_forcing(n, sign):
     from verin import Integer
