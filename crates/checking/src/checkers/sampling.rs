@@ -225,7 +225,7 @@ pub(crate) fn refuted(
 }
 
 /// `a + b i` as an expression, with `i` written `(-1)^(1/2)`.
-fn expression(ctx: &Ctx<'_>, value: &Gaussian) -> Result<Expr, Error> {
+pub(super) fn expression(ctx: &Ctx<'_>, value: &Gaussian) -> Result<Expr, Error> {
     let leaf = |value: &verin_arithmetic::Rational| {
         if value.is_integer() {
             ctx.integer(value.numerator().clone())

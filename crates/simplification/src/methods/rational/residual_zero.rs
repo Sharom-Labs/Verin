@@ -1,27 +1,32 @@
-//! A residual mixing exponentials or tangent and circular coordinates
-//! can vanish without a cheap local rewrite. Propose a guarded zero and
-//! let the independent Euler checker verify the identity and its domain.
+//! A residual mixing different coordinates can vanish without a cheap local
+//! rewrite. Propose a guarded zero and let the exact checker verify both the
+//! value and its domain.
 
-use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView};
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, NodeView};
 
+use crate::methods::Tools;
 use crate::rewrite::{Rewrite, half, integer, relation, small_integer};
 
 #[derive(Default)]
 struct Scan {
     exponentials: u32,
     circular: bool,
+    radicals: bool,
     poles: Vec<Expr>,
     tangents: Vec<Expr>,
 }
 
-pub(super) fn prove(ctx: &Ctx<'_>, input: Expr) -> Result<Option<Rewrite>, Error> {
+pub(super) fn prove(tools: &mut Tools<'_, '_>, input: Expr) -> Result<Option<Rewrite>, Error> {
+    let ctx = tools.ctx;
     let mut scan = Scan::default();
     if !scan.read(ctx, input, &mut 768)? {
         return Ok(None);
     }
     let exponential = scan.exponentials >= 3 || (scan.exponentials >= 2 && scan.circular);
     let half_angle = !scan.tangents.is_empty() && scan.circular;
-    if !exponential && !half_angle {
+    let wave = exponential || half_angle;
+    let radical = scan.radicals && !scan.poles.is_empty();
+    if !wave && !radical {
         return Ok(None);
     }
     for angle in scan.tangents {
@@ -36,11 +41,21 @@ pub(super) fn prove(ctx: &Ctx<'_>, input: Expr) -> Result<Option<Rewrite>, Error
         .into_iter()
         .map(|base| relation(ctx, B::NotEqual, base, zero))
         .collect::<Result<Vec<_>, _>>()?;
-    let output = ctx.guarded(zero, &conditions)?;
-    Ok(
-        verin_checking::checkers::exact_wave_identity(ctx, input, output)?
-            .then_some(Rewrite::new(output, &[])),
-    )
+    let output = match ctx.guarded(zero, &conditions) {
+        Ok(output) => output,
+        Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    if wave && verin_checking::checkers::exact_wave_identity(ctx, input, output)? {
+        return Ok(Some(Rewrite::new(output, &[])));
+    }
+    if radical
+        && let Some(proposal) = tools.best(input, vec![Rewrite::new(output, &[])])?
+        && verin_checking::checkers::exact_simplification(ctx, input, output)?
+    {
+        return Ok(Some(proposal));
+    }
+    Ok(None)
 }
 
 impl Scan {
@@ -71,12 +86,14 @@ impl Scan {
                         self.poles.push(*base);
                     }
                     self.read(ctx, *base, remaining)
+                } else if *exp == half(ctx)? {
+                    self.radicals |= !matches!(
+                        ctx.view(*base)?,
+                        NodeView::Integer(_) | NodeView::Rational(_)
+                    );
+                    self.read(ctx, *base, remaining)
                 } else {
-                    Ok(*exp == half(ctx)?
-                        && matches!(
-                            ctx.view(*base)?,
-                            NodeView::Integer(_) | NodeView::Rational(_)
-                        ))
+                    Ok(false)
                 }
             }
             NodeView::Call {
