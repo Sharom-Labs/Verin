@@ -1141,6 +1141,11 @@ same-domain gaps are ordered integer phase (`3e4f8c5f`, 83 vs 22 leaves),
 a principal Laurent square root (`6d50afc5`, 53 vs 20), and the closed
 complex angle quotient (`b8234d17`, 49 vs 38).
 
+A fresh 183-input run at `9c4d83a0` after merging main returned the same
+values and conditions on every input. All calls completed (longest
+157.468 ms), so the saved reference and correctness audits still apply
+and the rankings are unchanged.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
