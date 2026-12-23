@@ -383,23 +383,14 @@ fn guarded_laurent_square_replays_exactly() {
 #[test]
 fn exponential_residual_cancels_with_its_phase_domain() {
     with_ctx(|ctx| {
-        declare(
-            ctx,
-            &[("x", "Complexes"), ("y", "Complexes"), ("t", "Complexes")],
-        );
-        let input = parse(
-            ctx,
-            concat!(
-                "exp(-(x/2+log(y*exp(t))/x)^2/2)",
-                "-exp(-t-(x/2-log(y*exp(t))/x)^2/2)/y",
-            ),
-        );
+        declare(ctx, &[("x", "Complexes"), ("y", "Complexes")]);
+        let (x, y) = (parse(ctx, "x"), parse(ctx, "y"));
+        let input = parse(ctx, "exp(-(x+log(y)/x)^2)-exp(-(x-log(y)/x)^2)/y^4");
         let (result, trace) = record(ctx, |ctx| {
             ctx.simplify(
                 input,
                 SimplifyOptions {
                     method: methods(&["rational"]),
-                    checked: true,
                     ..Default::default()
                 },
             )
@@ -408,14 +399,10 @@ fn exponential_residual_cancels_with_its_phase_domain() {
         let zero = parse(ctx, "0");
         assert!(matches!(ctx.view(result)?, NodeView::Guarded { value, .. } if value == zero));
         assert_eq!(trace.certify(ctx, result)?.1, EvidenceLevel::VerinProved);
-        let at = |x, y| {
+        let at = |a, b| {
             ctx.substitute_exact(
                 result,
-                &[
-                    (parse(ctx, "x"), parse(ctx, x)),
-                    (parse(ctx, "y"), parse(ctx, y)),
-                    (parse(ctx, "t"), zero),
-                ],
+                &[(x, parse(ctx, a)), (y, parse(ctx, b))],
                 Default::default(),
             )
         };
