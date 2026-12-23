@@ -861,6 +861,12 @@ pub(super) fn real_rational_square(
         NodeView::Guarded { value, conditions } => (value, conditions),
         _ => (output, &[][..]),
     };
+    // Laurent recovery produces a quotient, possibly inside a magnitude.
+    // Leave ordinary (including affine) polynomial squares to their
+    // existing checkers instead of rereading them as rational identities.
+    if !reciprocal_spine(ctx, value, &mut 32)? {
+        return Ok(false);
+    }
     let Some(witness) = signed_witness(ctx, value, &mut 64)? else {
         return Ok(false);
     };
@@ -872,6 +878,36 @@ pub(super) fn real_rational_square(
         ctx.guarded(*radicand, input_guards)?,
         ctx.guarded(squared, guards)?,
     )
+}
+
+/// Inspect only multiplicative structure, not summands or wave arguments.
+fn reciprocal_spine(ctx: &Ctx<'_>, value: Expr, budget: &mut u8) -> Result<bool, Error> {
+    let Some(left) = budget.checked_sub(1) else {
+        return Ok(false);
+    };
+    *budget = left;
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(value)?
+    else {
+        return Ok(false);
+    };
+    match arguments {
+        [_, n] if function == B::Power.id() => {
+            Ok(matches!(ctx.view(*n)?, NodeView::Integer(n) if n.is_negative()))
+        }
+        [arg] if function == B::Magnitude.id() => reciprocal_spine(ctx, *arg, budget),
+        _ if function == B::Multiply.id() => {
+            for &arg in arguments {
+                if reciprocal_spine(ctx, arg, budget)? {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        }
+        _ => Ok(false),
+    }
 }
 
 /// If this succeeds, `value = abs(witness)`, including definedness.

@@ -9,7 +9,7 @@ use crate::rewrite::{factor_slice, integer, power_parts, product, sign, small_in
 struct Scan {
     left: u8,
     pole: bool,
-    symbols: Vec<Expr>,
+    symbols: [Option<Expr>; 5],
 }
 
 // Bound the expanded support as well as the input tree: multiplying
@@ -33,13 +33,13 @@ fn laurent(
             Ok((q.numerator().bit_length().max(q.denominator().bit_length()) <= 32).then_some(1))
         }
         NodeView::Symbol(_) => {
-            if !scan.symbols.contains(&expr) {
-                if scan.symbols.len() == 5 {
-                    return Ok(None);
+            for symbol in &mut scan.symbols {
+                if symbol.is_none() || *symbol == Some(expr) {
+                    *symbol = Some(expr);
+                    return Ok(Some(1));
                 }
-                scan.symbols.push(expr);
             }
-            Ok(sign(ctx, expr)?.real.then_some(1))
+            Ok(None)
         }
         NodeView::Call {
             function,
@@ -88,10 +88,15 @@ pub(super) fn recover(
     let mut scan = Scan {
         left: 96,
         pole: false,
-        symbols: Vec::new(),
+        symbols: [None; 5],
     };
     if laurent(ctx, base, 1, false, &mut scan)?.is_none() || !scan.pole {
         return Ok(None);
+    }
+    for symbol in scan.symbols.into_iter().flatten() {
+        if !sign(ctx, symbol)?.real {
+            return Ok(None);
+        }
     }
     let factored = match super::super::rational::operation(tools, "factor", base) {
         Ok(e) => e,
