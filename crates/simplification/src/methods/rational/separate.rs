@@ -67,7 +67,10 @@ pub(super) fn separate(
         }
         seen |= cancelled;
         rest |= !cancelled;
-        splits.push((remaining, cancelled));
+        // Record the surviving reciprocal pattern before constructing
+        // terms. Like denominators share a numerator, even if a factor
+        // shared across *other* groups would be collected first.
+        splits.push((cancelled, product(ctx, &remaining)?));
     }
     // The untouched factors may be kept outside the sum. A factor that
     // cancels in every term is handled by the ordinary guarded cancel.
@@ -75,8 +78,17 @@ pub(super) fn separate(
         return Ok(None);
     }
     let minus = integer(ctx, -1)?;
-    let mut local = Vec::with_capacity(splits.len());
-    for (mut remaining, cancelled) in splits {
+    let mut groups: Vec<(usize, Vec<Expr>)> = Vec::new();
+    for (cancelled, numerator) in splits {
+        if let Some((_, terms)) = groups.iter_mut().find(|(mask, _)| *mask == cancelled) {
+            terms.push(numerator);
+        } else {
+            groups.push((cancelled, vec![numerator]));
+        }
+    }
+    let mut local = Vec::with_capacity(groups.len());
+    for (cancelled, numerators) in groups {
+        let mut remaining = vec![sum(ctx, &numerators)?];
         for (i, &pole) in poles.iter().enumerate() {
             if seen & (1 << i) != 0 && cancelled & (1 << i) == 0 {
                 remaining.push(ctx.power(pole, minus)?);

@@ -1304,7 +1304,7 @@ fn harmonic_rational_arithmetic_keeps_both_harmonic_and_phase_poles() {
 fn separated_rational_sum_retains_each_partial_denominator() {
     with_ctx(|ctx| {
         declare(ctx, &[("x", "Complexes"), ("y", "Complexes")]);
-        let input = parse(ctx, "((1+I)*tan(x)+(1-I)*tan(y))/(tan(x)*tan(y))");
+        let input = parse(ctx, "(tan(x)+I*tan(x)+tan(y)-I*tan(y))/(tan(x)*tan(y))");
         let output = ctx.simplify(
             input,
             SimplifyOptions {
@@ -1320,6 +1320,10 @@ fn separated_rational_sum_retains_each_partial_denominator() {
         );
         let x = parse(ctx, "x");
         let y = parse(ctx, "y");
+        let compact = parse(ctx, "(1+I)/tan(y)+(1-I)/tan(x)");
+        assert!(
+            verin_simplification::size(ctx, output)? <= verin_simplification::size(ctx, compact)?
+        );
         let at = |a, b| {
             ctx.substitute_exact(
                 output,
