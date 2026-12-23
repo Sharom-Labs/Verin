@@ -490,15 +490,18 @@ def test_polynomial_ring_invertibility_allows_nondiagonal_parameters():
     assert Matrix([[1, x+y], [0, 1]], entry_domain=ring).is_invertible() is True
 
 
-def test_strict_characteristic_polynomial_stays_in_characteristic_three():
+@pytest.mark.parametrize("domain", ["F3", "Integers", "Rationals", "Reals", "Complexes"])
+def test_strict_characteristic_polynomial_keeps_its_coefficient_domain(domain):
+    import verin
     from verin import FiniteField, PolynomialRing, Integer
 
-    f = FiniteField(3)
+    f = FiniteField(3) if domain == "F3" else getattr(verin, domain)
     a = Matrix([[2, 0], [0, 2]], entry_domain=f)
     ring, t = PolynomialRing("char_t", coefficient_domain=f)
     polynomial = a.characteristic_polynomial(Symbol("char_t"))
     assert polynomial.ring == ring
-    assert polynomial == (t + 1)**2
+    # The same defining polynomial reduces in characteristic three.
+    assert polynomial == (t - 2)**2
     assert polynomial(2) == Integer(0)
     assert a.characteristic_polynomial(2) == Integer(0)
 
