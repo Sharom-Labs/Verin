@@ -1,6 +1,9 @@
 //! Real sign cells use exact algebraic cuts, including common roots and
 //! unlike roots where rounded approximations could coincide.
-use crate::{engine::SolvingOperations, support::*};
+use crate::{
+    engine::{RewritingOperations, SolvingOperations},
+    support::*,
+};
 
 #[test]
 fn a_shared_irrational_cut_can_be_an_isolated_solution() {
