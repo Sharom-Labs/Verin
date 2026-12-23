@@ -610,6 +610,15 @@ def test_symbolic_eigenvalue_order_declines_if_parameters_can_reverse_it():
         levels[0]
 
 
+@pytest.mark.parametrize(("offset", "lower", "expected"), [(0, 2, True), (1, -1, False), (0, None, None)])
+def test_symbolic_quadratic_diagonalizability(offset, lower, expected):
+    from verin import Unknown
+
+    x = Symbol("diagonalizability_parameter")
+    a = Matrix([[x + offset, 1], [x if lower is None else lower, x - offset]])
+    assert a.is_diagonalizable() is (Unknown if expected is None else expected)
+
+
 def test_spectral_orders_do_not_guess_for_nonreal_eigenvalues():
     from verin import ComplexInterval, I, Integer, Interval, NotDiagonalizableError, Reals
 

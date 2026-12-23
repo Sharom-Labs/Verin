@@ -1040,12 +1040,25 @@ fn spectral_factor_solves_use_the_original_system_coordinates() {
 
 #[test]
 fn diagonalizability_distinguishes_defective_and_undecided_symbolic_matrices() {
-    let session = Session::new();
-    for (matrix, expected) in [
+    check_diagonalizability([
         ("matrix((x,0),(0,x))", 1),
         ("matrix((x,1),(0,x))", 0),
         ("matrix((x,x),(0,x))", 2),
-    ] {
+    ]);
+}
+
+#[test]
+fn quadratic_diagonalizability_distinguishes_symbolic_root_collisions() {
+    check_diagonalizability([
+        ("matrix((x,1),(2,x))", 1),
+        ("matrix((x+1,1),(-1,x-1))", 0),
+        ("matrix((x,1),(x,x))", 2),
+    ]);
+}
+
+fn check_diagonalizability<const N: usize>(examples: [(&str, i32); N]) {
+    let session = Session::new();
+    for (matrix, expected) in examples {
         let a = session.parse(matrix);
         let mut result = 0;
         // SAFETY: the handle and output slot belong to this live context.
