@@ -602,6 +602,41 @@ largest remaining known same-domain rational deficit is `e0d09c3`
 (30 leaves); it involves a rational function of a circular phase and
 its double.
 
+### Third rational fix: shared circular harmonics
+
+When a rational expression already uses a circular phase and its double,
+expand the doubled sine for a bounded normalization in the sine and cosine
+of the shorter phase. The common denominator can expose squares that were
+not adjacent in the source. Recombine paired reciprocal factors into a
+reciprocal of the doubled sine. The independent Euler checker compares both
+the exact value and the pole sets; it also requires both sides to evaluate
+the same partial phase expressions. Conditions are retained unless the
+proof shows that the proposed value itself excludes those points.
+
+The 183-input rerun changed only `e0d09c3`: from 52 to 18 leaves, versus
+22 for both Wolfram references. The independent audit found nine equal
+values and three points undefined on both sides, with no new correctness
+witness. The value equality and the full domain follow exactly: let
+`t = tanh(x)`, `u = πt/2`, `S = sin(u)`, and `C = cos(u)`. The source
+requires `t` to be defined and `sin(2u)` and `S` to be nonzero.
+`sin(2u) = 2SC` makes the separate restriction on `S` redundant. On this
+domain, multiplying the source's bracket `sin(2u)/S² + 4 S²/sin(2u)`
+by `sin(2u)` gives `4(C² + S²) = 4`. Multiplying by the unchanged
+coefficient `(π/4)(1 − t²)` gives the returned `π(1 − t²)/sin(2u)`;
+its denominator retains exactly the required poles.
+
+| Family | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify |
+|---|---:|---:|
+| All (183 distinct inputs) | 40 / 98 / 41 | 52 / 104 / 19 |
+| Rational | 26 / 23 / 5 | 27 / 23 / 1 |
+| Trigonometric | 13 / 42 / 9 | 16 / 45 / 3 |
+| Hyperbolic | 2 / 6 / 3 | 4 / 6 / 1 |
+
+Other families are unchanged. Reference answers and times are reused.
+The rational excess against `Simplify` fell from 302 to 272 leaves.
+The changed row used 3.55 million instructions versus 1.71 million before;
+this rerun is a quality comparison, not a new speed ranking.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
