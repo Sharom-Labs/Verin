@@ -122,6 +122,7 @@ pub fn build_registry() -> Result<Registry, RegistrationError> {
     let mut operations = verin_api::declared_operations();
     operations.extend([
         verin_api::BUDGETED_PENDING_OPERATION,
+        verin_integration::CURVE_PULLBACK,
         verin_integration::ENDPOINT_DERIVATIVE,
         verin_integration::INTEGRAL_ATTEMPTS,
     ]);
