@@ -127,3 +127,42 @@ fn certify_osr_move(source: &str, target: &str, method: &str, theorem: &str) {
         Ok(())
     });
 }
+
+// Exact zero must certify for the chosen value, not just for a conjugate
+// that happens to satisfy the same rational polynomial.
+#[test]
+fn rational_angle_cosine_zero_is_proved() {
+    assert_algebraic_zero("cos(pi/5) - (1 + sqrt(5))/4");
+}
+
+#[test]
+fn rational_angle_tangent_zero_is_proved() {
+    assert_algebraic_zero("tan(pi/12) - 2 + sqrt(3)");
+}
+
+#[test]
+fn nested_cube_root_zero_is_proved() {
+    assert_algebraic_zero("(7 + 5*sqrt(2))**(1/3) - 1 - sqrt(2)");
+}
+
+#[test]
+fn nonzero_algebraic_conjugate_is_retained() {
+    with_ctx(|ctx| {
+        let input = parse(ctx, "tan(5*pi/12) - 2 + sqrt(3)");
+        let result = ctx.simplify(input, SimplifyOptions::default())?;
+        assert_ne!(result, parse(ctx, "0"));
+        Ok(())
+    });
+}
+
+fn assert_algebraic_zero(input: &str) {
+    with_ctx(|ctx| {
+        let e = parse(ctx, input);
+        let (result, recording) = record(ctx, |ctx| ctx.simplify(e, SimplifyOptions::default()));
+        let result = result?;
+        assert_eq!(result, parse(ctx, "0"), "{input}: {}", text(ctx, result));
+        let (_, evidence) = recording.certify(ctx, result)?;
+        assert_eq!(evidence, EvidenceLevel::VerinProved);
+        Ok(())
+    });
+}

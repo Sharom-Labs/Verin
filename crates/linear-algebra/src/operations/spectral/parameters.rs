@@ -11,7 +11,7 @@ use crate::matrix::{Dense, read_dense, with_guards};
 use crate::operations::{parameter_cases, reduction::Reduced};
 use crate::symbolic::{
     expand, integer, is_zero,
-    reduction_cases::{conjunction, reduce_cases, under},
+    reduction_cases::{ReductionCases, conjunction, under},
     subtract,
 };
 
@@ -77,7 +77,12 @@ pub(super) fn diagonalizable(ctx: &Ctx<'_>, a: &Dense) -> Result<Truth, Error> {
         ctx.check()?;
         for j in 0..i {
             let delta = subtract(ctx, a.entry(i, i), a.entry(j, j))?;
-            let facts = ctx.facts(delta)?.bits;
+            let mut facts = ctx.facts(delta)?.bits;
+            if facts.0 & (FactBits::ZERO | FactBits::NONZERO) == 0 {
+                // Normalize cancellations such as x − (x + 1), regardless
+                // of the order in which the diagonal entries are visited.
+                facts = ctx.facts(expand(ctx, delta)?)?.bits;
+            }
             all_distinct &= facts.contains(FactBits::NONZERO);
             all_equal &= facts.contains(FactBits::ZERO);
             if !all_distinct && !all_equal {
@@ -151,6 +156,19 @@ fn possible(ctx: &Ctx<'_>, guards: &[Expr], claim: Expr) -> Result<bool, Error> 
     Ok(under(ctx, integer(ctx, 0)?, conjunction(ctx, &terms)?)?.is_some())
 }
 
+fn shifted_cases(
+    ctx: &Ctx<'_>,
+    work: &Dense,
+    root: Expr,
+    guards: &[Expr],
+) -> Result<ReductionCases, Error> {
+    let mut shifted = work.clone();
+    for i in 0..work.rows {
+        shifted.entries[i * work.columns + i] = subtract(ctx, shifted.entry(i, i), root)?;
+    }
+    ReductionCases::new(ctx, &shifted, guards)
+}
+
 fn matrices_at(
     ctx: &Ctx<'_>,
     work: &Dense,
@@ -159,43 +177,44 @@ fn matrices_at(
     take: usize,
     out: &mut Vec<Expr>,
 ) -> Result<(), Error> {
-    // All eigenspaces in a case must use the same parameter conditions.
-    // Multiplicity is fixed by the root partition; geometric multiplicity
-    // comes from the exact null space on each of its branches.
-    let mut pending = vec![(0, Vec::new(), part.guards)];
-    while let Some((at, seen, guards)) = pending.pop() {
+    let Some(first) = part.groups.first() else {
+        out.push(with_guards(ctx, sequence(ctx, &[])?, &part.guards)?);
+        return Ok(());
+    };
+    // Every eigenspace in one answer must use compatible parameter
+    // conditions. Walk one path through their reductions at a time.
+    let mut pending = vec![shifted_cases(ctx, work, first.root, &part.guards)?];
+    let mut seen = Vec::with_capacity(part.groups.len());
+    while let Some(cases) = pending.last_mut() {
         ctx.check()?;
-        let Some(group) = part.groups.get(at) else {
-            out.push(with_guards(ctx, sequence(ctx, &seen)?, &guards)?);
+        let Some(case) = cases.next_case(ctx)? else {
+            pending.pop();
+            seen.pop();
+            continue;
+        };
+        if case.pivots.len() == work.columns {
+            // λ is a characteristic root, so A − λI cannot have full rank.
+            continue;
+        }
+        let index = seen.len();
+        let group = &part.groups[index];
+        let reduced = Reduced::Symbolic(case);
+        let space = eigenspace(
+            ctx,
+            matrix,
+            group.root,
+            group.multiplicity,
+            &reduced.null_space(ctx)?,
+        )?;
+        seen.push(space);
+        if let Some(next) = part.groups.get(index + 1) {
+            pending.push(shifted_cases(ctx, work, next.root, reduced.guards())?);
+        } else {
+            out.push(with_guards(ctx, sequence(ctx, &seen)?, reduced.guards())?);
             if out.len() >= take {
                 break;
             }
-            continue;
-        };
-        let mut shifted = work.clone();
-        for i in 0..work.rows {
-            shifted.entries[i * work.columns + i] = subtract(ctx, shifted.entry(i, i), group.root)?;
-        }
-        for case in reduce_cases(ctx, &shifted, &guards, usize::MAX)?
-            .into_iter()
-            .rev()
-        {
-            if case.pivots.len() == work.columns {
-                // λ is a proved characteristic root: A−λI has zero
-                // determinant. The putative full-rank branch is empty.
-                continue;
-            }
-            let reduced = Reduced::Symbolic(case);
-            let space = eigenspace(
-                ctx,
-                matrix,
-                group.root,
-                group.multiplicity,
-                &reduced.null_space(ctx)?,
-            )?;
-            let mut next = seen.clone();
-            next.push(space);
-            pending.push((at + 1, next, reduced.guards().to_vec()));
+            seen.pop();
         }
     }
     Ok(())

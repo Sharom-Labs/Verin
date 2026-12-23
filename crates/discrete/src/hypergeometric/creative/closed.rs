@@ -2,7 +2,7 @@
 //! proposed term has the same shift and enough initial values to determine
 //! the result. A zero leading coefficient never licenses induction.
 
-use verin_kernel::{Ctx, Error, Expr, NodeView, Rational};
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView, Rational};
 
 use crate::{binder, div, int};
 
@@ -92,6 +92,44 @@ fn finite_prefix(
     Ok(Some(sum))
 }
 
+mod gamma;
+
+/// Prove a nonzero tail by shifting to a polynomial whose constant and
+/// other nonzero coefficients have one sign. This is sufficient, not a
+/// claim that a failure to find such a shift implies a singularity.
+fn regular_start(ctx: &Ctx<'_>, p: &Poly) -> Result<Option<i64>, Error> {
+    for start in 0..=4 {
+        let shifted = shift(ctx, p, 0, start)?;
+        let sign = shifted
+            .terms()
+            .iter()
+            .find(|(m, _)| m.exponents() == [0, 0])
+            .map_or(0, |(_, q)| q.signum());
+        if sign != 0 && shifted.terms().iter().all(|(_, q)| q.signum() == sign) {
+            return Ok(Some(start));
+        }
+    }
+    Ok(None)
+}
+
+/// Initial data at a singular step cannot be inferred from earlier data.
+/// Enumerate each value through `start` directly and use the answer only
+/// on the tail where induction is valid.
+fn with_prefix(ctx: &Ctx<'_>, n: Expr, prefix: &[Expr], tail: Expr) -> Result<Expr, Error> {
+    if prefix.is_empty() {
+        return Ok(tail);
+    }
+    let mut cases = Vec::with_capacity(2 * (prefix.len() + 1));
+    for (j, &value) in prefix.iter().enumerate() {
+        cases.extend([
+            value,
+            ctx.construct_builtin(B::Equal, &[n, int(ctx, j as i64)?])?,
+        ]);
+    }
+    cases.extend([tail, ctx.construct_builtin(B::True, &[])?]);
+    ctx.construct_builtin(B::Piecewise, &cases)
+}
+
 pub(super) fn value(
     ctx: &Ctx<'_>,
     proof: &Proof,
@@ -102,29 +140,11 @@ pub(super) fn value(
     let [a, leading] = proof.c.as_slice() else {
         return Ok(None);
     };
-    let Some(shape) = recognize(ctx, a, leading)? else {
+    let Some(start) = regular_start(ctx, leading)? else {
         return Ok(None);
     };
-    let mut normal_start = None;
-    for s in 0..=4 {
-        let shifted = shift(ctx, leading, 0, s)?;
-        let constant_sign = shifted
-            .terms()
-            .iter()
-            .find(|(m, _)| m.exponents() == [0, 0])
-            .map_or(0, |(_, q)| q.signum());
-        if constant_sign != 0
-            && shifted
-                .terms()
-                .iter()
-                .all(|(_, q)| q.signum() == constant_sign)
-        {
-            normal_start = Some(s);
-            break;
-        }
-    }
-    let Some(start) = normal_start else {
-        return Ok(None);
+    let Some(shape) = recognize(ctx, a, leading)? else {
+        return gamma::value(ctx, a, leading, body, b, n, start);
     };
     let Some(initial) = finite_prefix(ctx, body, b, n, 0)? else {
         return Ok(None);

@@ -34,6 +34,14 @@ fn another_domain_keeps_its_members() {
 }
 
 #[test]
+fn an_empty_membership_constraint_excludes_an_exact_root() {
+    assert_eq!(
+        solved_declared(&[("x", "Reals")], "x = 2 ∧ x ∈ FiniteSet()", "x"),
+        "FiniteSet()"
+    );
+}
+
+#[test]
 fn a_real_linear_system_with_complex_coefficients_asks_for_membership() {
     assert_eq!(
         solved_declared(&[("x", "Reals")], "a*x - 1", "x"),

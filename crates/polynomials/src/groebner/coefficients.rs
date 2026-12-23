@@ -260,6 +260,27 @@ pub(crate) struct Integers<'r> {
     pub run: &'r Run,
 }
 
+/// Cross-multiply two signed word coefficients without constructing a
+/// multiprecision gcd or quotient. Non-word cases retain the same exact
+/// elimination below. Work on unsigned magnitudes to handle i64::MIN.
+fn word_elimination(left: i64, right: i64) -> Option<(Option<Integer>, Integer)> {
+    let (mut a, mut b) = (left.unsigned_abs(), right.unsigned_abs());
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    let common = i64::try_from(a).ok().filter(|&g| g != 0)?;
+    let (scale, multiplier) = if common == 1 {
+        (right, Integer::from_i64(left))
+    } else {
+        (right / common, Integer::from_i64(left / common))
+    };
+    Some(match scale {
+        1 => (None, multiplier),
+        -1 => (None, multiplier.negate()),
+        _ => (Some(Integer::from_i64(scale)), multiplier),
+    })
+}
+
 impl Coefficients for Integers<'_> {
     type Value = Integer;
     const FIELD: bool = false;
@@ -285,8 +306,15 @@ impl Coefficients for Integers<'_> {
         a: &Integer,
         b: &Integer,
     ) -> Result<(Option<Integer>, Integer), PolynomialError> {
-        if let Some(unit @ (1 | -1)) = b.to_i64() {
-            return Ok((None, if unit == 1 { a.clone() } else { a.negate() }));
+        if let Some(right) = b.to_i64() {
+            if right == 1 || right == -1 {
+                return Ok((None, if right == 1 { a.clone() } else { a.negate() }));
+            }
+            if let Some(left) = a.to_i64()
+                && let Some(result) = word_elimination(left, right)
+            {
+                return Ok(result);
+            }
         }
         let common = a.gcd(b, self.run)?;
         let s = self.divide_exact(b, &common)?;

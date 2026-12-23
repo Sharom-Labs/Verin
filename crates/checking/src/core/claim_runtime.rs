@@ -18,30 +18,62 @@ pub(crate) fn proves(
     l: &Subject,
     r: &Subject,
     lits: &[Rational],
+    guard_atoms: bool,
     run: &Run,
 ) -> Checked<bool> {
     let ring = Ring(width);
+    let covers = |value: &Kind, other: &Subject| {
+        if guard_atoms {
+            covered(value, other)
+        } else {
+            claim::covered(value, claim::value(other))
+        }
+    };
     let (mut a, mut b) = (Poles::default(), Poles::default());
-    let left = inspect(&ring, l, claim::value(r), lits, &mut a, run)?;
-    let right = inspect(&ring, r, claim::value(l), lits, &mut b, run)?;
-    Ok(checked(cross_products(
+    let left = read(&ring, claim::value(l), r, lits, &mut a, covers, run)?;
+    let right = read(&ring, claim::value(r), l, lits, &mut b, covers, run)?;
+    if !checked(cross_products(
         &left.numerator,
         &left.denominator,
         &right.numerator,
         &right.denominator,
         run,
-    ))? && a.agrees_with(&b, run)?)
+    ))? {
+        return Ok(false);
+    }
+    // An unequal formal numerator cannot certify the claim, regardless of
+    // which explicit guards it carries. Lower the guard polynomials only
+    // after the value comparison succeeds.
+    inspect_guards(&ring, l, r, lits, &mut a, covers, run)?;
+    inspect_guards(&ring, r, l, lits, &mut b, covers, run)?;
+    a.agrees_with(&b, run)
+}
+
+// An atom retained solely in a nonzero guard is still evaluated before
+// a guarded result is defined. Its disappearance from the value alone
+// is therefore not a reason to decline the domain proof.
+fn covered(value: &Kind, subject: &Subject) -> bool {
+    match value {
+        Kind::Binary(_, a, b) => covered(a, subject) && covered(b, subject),
+        _ => match subject {
+            Subject::Value(other) => claim::covered(value, other),
+            Subject::UnlessEqual(inner, a, b) => {
+                claim::covered(value, a) || claim::covered(value, b) || covered(value, inner)
+            }
+        },
+    }
 }
 
 fn read(
     ring: &Ring,
     value: &Kind,
-    other: &Kind,
+    other: &Subject,
     lits: &[Rational],
     poles: &mut Poles,
+    covers: impl Fn(&Kind, &Subject) -> bool + Copy,
     run: &Run,
 ) -> Checked<Fraction<Pair>> {
-    if !claim::covered(value, other) {
+    if !covers(value, other) {
         return Err(ArithmeticError::NotDetermined);
     }
     let mut f = reading::read(ring, value, lits, run)?.ok_or(ArithmeticError::NotDetermined)?;
@@ -56,20 +88,21 @@ fn read(
     Ok(f)
 }
 
-fn inspect(
+fn inspect_guards(
     ring: &Ring,
     s: &Subject,
-    other: &Kind,
+    other: &Subject,
     lits: &[Rational],
     poles: &mut Poles,
+    covers: impl Fn(&Kind, &Subject) -> bool + Copy,
     run: &Run,
-) -> Checked<Fraction<Pair>> {
+) -> Checked<()> {
     match s {
-        Subject::Value(e) => read(ring, e, other, lits, poles, run),
+        Subject::Value(_) => Ok(()),
         Subject::UnlessEqual(inner, l, r) => {
-            let value = inspect(ring, inner, other, lits, poles, run)?;
-            let a = read(ring, l, other, lits, poles, run)?;
-            let b = read(ring, r, other, lits, poles, run)?;
+            inspect_guards(ring, inner, other, lits, poles, covers, run)?;
+            let a = read(ring, l, other, lits, poles, covers, run)?;
+            let b = read(ring, r, other, lits, poles, covers, run)?;
             poles.push(checked(cross_difference(
                 &a.numerator,
                 &a.denominator,
@@ -77,7 +110,7 @@ fn inspect(
                 &b.denominator,
                 run,
             ))?);
-            Ok(value)
+            Ok(())
         }
     }
 }

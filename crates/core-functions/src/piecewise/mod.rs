@@ -8,10 +8,10 @@
 //!   an earlier condition (it can never be chosen);
 //! - ends the value at a branch whose condition the facts prove true (it
 //!   becomes the otherwise branch);
-//! - splices a branch whose value is itself a piecewise value, when that
-//!   value is total (has an otherwise branch) or is the last branch;
-//! - merges adjacent branches with the same value (`c₁ ∨ c₂`: the second is
-//!   reached only where the first is false, so the order is kept);
+//! - splices a branch whose value is itself piecewise if it is the last
+//!   branch, or if it has an otherwise branch and both sets of tests are total;
+//! - merges adjacent branches with the same value when both tests are
+//!   total (`c₁ ∨ c₂`); it never skips a test that could be undefined;
 //! - floats out the first condition's guards (it is always evaluated) and
 //!   the guards every branch value carries (wherever the value is defined,
 //!   one of them was chosen);
@@ -29,6 +29,7 @@ pub use distribute::register as register_piecewise_distribution;
 mod facts;
 mod logic;
 
+use crate::buffer::Buffer;
 use verin_kernel::{
     BuiltinFunction, Construction, Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor,
     FunctionProperties, NodeView, RegistrationError, RegistryBuilder, RuleOutcome, Truth,
@@ -65,12 +66,21 @@ fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Err
             "a piecewise value takes (value, condition) pairs: at least one branch or an otherwise value",
         ));
     }
-    let mut branches = Vec::with_capacity(arguments.len() / 2);
+    let mut branches = Branches::new(Branch {
+        value: arguments[0],
+        condition: arguments[1],
+    });
     let mut changed = false;
     let count = arguments.len() / 2;
     for (index, pair) in arguments.as_chunks::<2>().0.iter().enumerate() {
         changed |= add_branch(construction, &mut branches, pair[0], pair[1])?;
-        if is_true(ctx, branches.last().map(|branch: &Branch| branch.condition))? {
+        if is_true(
+            ctx,
+            branches
+                .as_slice()
+                .last()
+                .map(|branch: &Branch| branch.condition),
+        )? {
             // Later branches can never be chosen.
             changed |= index + 1 < count;
             break;
@@ -83,7 +93,7 @@ fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Err
         ));
     }
     changed |= merge_adjacent(construction, &mut branches)?;
-    changed |= float_guards(construction, &mut branches)?;
+    changed |= float_guards(construction, branches.as_mut_slice())?;
     let ctx = construction.ctx();
     if let [only] = branches.as_slice()
         && is_true(ctx, Some(only.condition))?
@@ -94,8 +104,8 @@ fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Err
     if !changed {
         return Ok(RuleOutcome::Keep);
     }
-    let mut new = Vec::with_capacity(2 * branches.len());
-    for branch in branches {
+    let mut new = Vec::with_capacity(2 * branches.as_slice().len());
+    for branch in branches.as_slice() {
         new.push(branch.value);
         new.push(branch.condition);
     }
@@ -107,6 +117,8 @@ struct Branch {
     value: Expr,
     condition: Expr,
 }
+
+type Branches = Buffer<Branch, 4>;
 
 fn is_true(ctx: &Ctx<'_>, condition: Option<Expr>) -> Result<bool, Error> {
     Ok(match condition {
@@ -120,7 +132,7 @@ fn is_true(ctx: &Ctx<'_>, condition: Option<Expr>) -> Result<bool, Error> {
 /// differs from the branch as given.
 fn add_branch(
     construction: &Construction<'_, '_>,
-    branches: &mut Vec<Branch>,
+    branches: &mut Branches,
     value: Expr,
     condition: Expr,
 ) -> Result<bool, Error> {
@@ -128,7 +140,10 @@ fn add_branch(
     if let Some(inner) = splice(construction, value, condition)? {
         for pair in inner.as_chunks::<2>().0.iter() {
             add_decided(construction, branches, pair[0], pair[1])?;
-            if is_true(ctx, branches.last().map(|branch| branch.condition))? {
+            if is_true(
+                ctx,
+                branches.as_slice().last().map(|branch| branch.condition),
+            )? {
                 break;
             }
         }
@@ -137,10 +152,10 @@ fn add_branch(
     add_decided(construction, branches, value, condition)
 }
 
-/// `Some(branches)` (conditions conjoined with `condition`) when `value`
-/// is an unguarded piecewise value that may be spliced: it is total, or
-/// `condition` is the otherwise branch's. Its conditions must carry no
-/// guards: `c ∧ d` would ask `d`'s guards even where `c` is false.
+/// `Some(branches)` when a nested partition can be spliced. An otherwise
+/// branch needs no conjunction. Earlier branches need an exhaustive inner
+/// partition, and joining the tests must not introduce a partial predicate
+/// that was previously evaluated only inside the selected branch.
 fn splice(
     construction: &Construction<'_, '_>,
     value: Expr,
@@ -157,14 +172,17 @@ fn splice(
     if function != BuiltinFunction::Piecewise.id() {
         return Ok(None);
     }
-    let total = logic::is_constant(ctx, arguments[arguments.len() - 1], BuiltinFunction::True)?;
     let last = logic::is_constant(ctx, condition, BuiltinFunction::True)?;
-    if !total && !last {
-        return Ok(None);
-    }
-    for pair in arguments.as_chunks::<2>().0.iter() {
-        if !last && matches!(ctx.view(pair[1])?, NodeView::Guarded { .. }) {
+    if !last {
+        if !logic::is_constant(ctx, arguments[arguments.len() - 1], BuiltinFunction::True)?
+            || !decide::condition_is_total(ctx, condition)?
+        {
             return Ok(None);
+        }
+        for &[_, test] in arguments.as_chunks::<2>().0 {
+            if !decide::condition_is_total(ctx, test)? {
+                return Ok(None);
+            }
         }
     }
     construction.cite(if last {
@@ -185,12 +203,16 @@ fn splice(
 /// Returns whether the branch was dropped or changed.
 fn add_decided(
     construction: &Construction<'_, '_>,
-    branches: &mut Vec<Branch>,
+    branches: &mut Branches,
     value: Expr,
     condition: Expr,
 ) -> Result<bool, Error> {
     let ctx = construction.ctx();
-    if branches.iter().any(|branch| branch.condition == condition) {
+    if branches
+        .as_slice()
+        .iter()
+        .any(|branch| branch.condition == condition)
+    {
         construction.cite("Verin.Rules.piecewiseDropRepeated");
         return Ok(true);
     }
@@ -198,7 +220,17 @@ fn add_decided(
         NodeView::Guarded { value, conditions } => (value, Some(conditions)),
         _ => (condition, None),
     };
-    match decide(ctx, plain)? {
+    // A fact about a value can hold everywhere that value exists without
+    // making its test safe to erase from an ordered evaluation.
+    let truth = decide(ctx, plain)?;
+    let truth = if matches!(truth, Truth::True | Truth::False)
+        && !decide::condition_is_total(ctx, plain)?
+    {
+        Truth::Unknown
+    } else {
+        truth
+    };
+    match truth {
         // A guarded condition proved false still needs its guards where
         // it is reached, so its branch stays.
         Truth::False if guards.is_none() => {
@@ -232,26 +264,35 @@ fn add_decided(
     }
 }
 
-/// Merges adjacent branches with the same value: `c₁ ∨ c₂`.
+/// Merges adjacent branches with the same value and total tests: `c₁ ∨ c₂`.
 fn merge_adjacent(
     construction: &Construction<'_, '_>,
-    branches: &mut Vec<Branch>,
+    branches: &mut Branches,
 ) -> Result<bool, Error> {
     let ctx = construction.ctx();
-    let mut changed = false;
-    let mut kept: Vec<Branch> = Vec::with_capacity(branches.len());
-    for &branch in branches.iter() {
-        match kept.last_mut() {
-            Some(last) if last.value == branch.value => {
-                last.condition = logic::disjunction(ctx, last.condition, branch.condition)?;
-                construction.cite("Verin.Rules.piecewiseMergeAdjacent");
-                changed = true;
-            }
-            _ => kept.push(branch),
+    let mut written = 1;
+    let all = branches.as_mut_slice();
+    for index in 1..all.len() {
+        let branch = all[index];
+        let last = &mut all[written - 1];
+        if last.value == branch.value
+            && decide::condition_is_total(ctx, last.condition)?
+            && decide::condition_is_total(ctx, branch.condition)?
+        {
+            // Removing an absorbing constant or floating a guard out
+            // of the disjunction must not skip or require a partial test.
+            last.condition = logic::disjunction(ctx, last.condition, branch.condition)?;
+            construction.cite("Verin.Rules.piecewiseMergeAdjacent");
+            continue;
         }
+        if written != index {
+            all[written] = branch;
+        }
+        written += 1;
     }
-    if changed {
-        *branches = kept;
+    let changed = written != all.len();
+    for _ in written..all.len() {
+        branches.pop();
     }
     Ok(changed)
 }

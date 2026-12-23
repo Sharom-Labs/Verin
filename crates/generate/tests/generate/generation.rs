@@ -95,10 +95,18 @@ fn files_are_split_by_area() {
 #[test]
 fn adding_an_operation_preserves_unrelated_area_files() {
     let _test = verin_test_support::start();
-    // One edited and one untouched area suffice to exercise isolation.
-    let [simplify, printing] = declared(["simplify", "to_text"]);
-    let before = generate(&[simplify, printing]).unwrap();
-    let after = generate(&[simplify, printing, &EXTRA]).unwrap();
+    // Use minimal declarations in one edited and one untouched area.
+    const SIMPLIFY: Operation = Operation {
+        name: "sample_simplify",
+        ..EXTRA
+    };
+    const PRINT: Operation = Operation {
+        name: "sample_print",
+        area: Area::Printing,
+        ..EXTRA
+    };
+    let before = generate(&[&SIMPLIFY, &PRINT]).unwrap();
+    let after = generate(&[&SIMPLIFY, &PRINT, &EXTRA]).unwrap();
     assert_eq!(before.len(), after.len());
     let changed: BTreeSet<&str> = before
         .iter()
