@@ -744,6 +744,7 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
         return Ok(EvidenceLevel::VerinProved);
     }
     if algebraic_zero_identity(ctx, left, right)?
+        || polynomial::radical_zero::identity(ctx, left, right)?
         || polynomial::exact_identity(ctx, left, right)?
         || (exact_steps && polynomial::euler::identity(ctx, left, right)?)
     {
