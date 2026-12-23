@@ -364,10 +364,10 @@ fn principal_square_root_of_laurent_square_keeps_sign_and_poles() {
 #[test]
 fn guarded_laurent_square_replays_exactly() {
     with_ctx(|ctx| {
-        declare(ctx, &[("x", "Reals"), ("y", "Reals")]);
+        declare(ctx, &[("x", "Reals")]);
         let input = ctx.guarded(
-            parse(ctx, "sqrt(2 + (x/y)**2 + (y/x)**2)"),
-            &[parse(ctx, "x != 0"), parse(ctx, "y != 0")],
+            parse(ctx, "sqrt(1/x**4 + 2/x**3 + 3/x**2 + 2/x + 1)"),
+            &[parse(ctx, "x != 0")],
         )?;
         let (result, trace) = record(ctx, |ctx| {
             ctx.simplify(
