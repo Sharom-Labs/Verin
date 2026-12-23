@@ -40,7 +40,7 @@ pub(super) fn candidate(ctx: &Ctx<'_>, lambda: Expr, domain: Domain<'_>) -> Resu
             NodeView::Call {
                 function,
                 arguments,
-            } if function == B::Multiply.id() => {
+            } if function == B::Multiply.id() || function == B::Piecewise.id() => {
                 for &part in arguments {
                     if scan(ctx, part, factorial, fuel)? {
                         return Ok(true);
