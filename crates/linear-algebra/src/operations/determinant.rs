@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Value};
 
 use super::{matrix_argument, not_square, rational_expression, rational_matrix};
 use crate::exact;
-use crate::matrix::{Dense, with_guards};
+use crate::matrix::{Dense, split_guards, with_guards};
 use crate::symbolic::berkowitz::{characteristic_coefficients, determinant_from};
 
 pub(crate) fn determinant_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
@@ -20,6 +20,8 @@ pub(crate) fn determinant_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resul
         return Err(not_square("determinant", &dense));
     }
     let value = determinant_of(ctx, &dense)?;
+    // A determinant normalized to zero may have erased entry expressions
+    // whose definedness must still be retained.
     guards.extend(verin_core_functions::generator_guards(
         ctx,
         &dense.entries,
@@ -73,5 +75,16 @@ pub(crate) fn determinant_of(ctx: &Ctx<'_>, dense: &Dense) -> Result<Expr, Error
         return Ok(value);
     }
     let coefficients = characteristic_coefficients(ctx, dense.rows, &dense.entries)?;
-    determinant_from(ctx, dense.rows, &coefficients)
+    normalize_zero(ctx, determinant_from(ctx, dense.rows, &coefficients)?)
+}
+
+/// Normalize a determinant outside the rational and ordinary polynomial
+/// paths, retaining the conditions of its original expression.
+pub(crate) fn normalize_zero(ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
+    let (bare, guards) = split_guards(ctx, value)?;
+    if super::inverse::determinant_is_zero(ctx, bare)? {
+        with_guards(ctx, crate::symbolic::integer(ctx, 0)?, &guards)
+    } else {
+        Ok(value)
+    }
 }
