@@ -109,6 +109,14 @@ becomes false is never built (`Piecewise((1/x, x ≠ 0), otherwise=5)` at `x = 0
    `¬c`.
 4. The remaining branches are constructed again.
 
+A Boolean test short-circuits during substitution too. If substitution into
+an operand reaches a pole, only the paths that stopped earlier remain
+valid. For example, after substituting `y = 0` into a test
+`x > 0 ∧ 1/y > 0`, the test stays false at `x ≤ 0` and is undefined at
+`x > 0`. An explicit replacement for an entire test takes precedence over
+substituting into its operands; internal branch selectors are not input
+subexpressions and therefore cannot match an exact replacement.
+
 **Assumptions (2026-12-18):** `.assume` checks conditions in order, skips
 proved-false branches before rebuilding their values and stops at a proved-true
 branch. A potentially selected but undefined value stays on its branch rather

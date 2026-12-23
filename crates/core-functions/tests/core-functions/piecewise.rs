@@ -129,6 +129,47 @@ fn a_nested_test_is_not_evaluated_outside_its_selected_branch() {
 }
 
 #[test]
+fn substitution_short_circuits_ordered_boolean_tests_at_a_pole() {
+    let _test = verin_test_support::start();
+    with_context(|ctx| {
+        let x = ctx.slot(0)?;
+        let y = ctx.slot(1)?;
+        let zero = integer(ctx, 0);
+        let one = integer(ctx, 1);
+        let minus_one = integer(ctx, -1);
+        let (seven, otherwise) = (integer(ctx, 7), integer(ctx, 3));
+        let truth = constant(ctx, BuiltinFunction::True);
+        let first = relation(ctx, BuiltinFunction::Greater, x, zero);
+        let second = relation(
+            ctx,
+            BuiltinFunction::Greater,
+            ctx.power(y, minus_one)?,
+            zero,
+        );
+        for (operator, stops, reaches, result) in [
+            (BuiltinFunction::And, minus_one, one, otherwise),
+            (BuiltinFunction::Or, one, minus_one, seven),
+            (BuiltinFunction::Implies, minus_one, one, seven),
+        ] {
+            let test = ctx.construct_builtin(operator, &[first, second])?;
+            let f = ctx.lambda(2, piecewise(ctx, &[seven, test, otherwise, truth])?)?;
+            assert_eq!(ctx.apply(f, &[stops, zero])?, result);
+            assert!(
+                matches!(ctx.apply(f, &[reaches, zero]), Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }))
+            );
+            // Substituting only the pole must preserve the part of the
+            // remaining domain where the first operand short-circuits.
+            let specialized = ctx.lambda(1, ctx.apply(f, &[ctx.slot(0)?, zero])?)?;
+            assert_eq!(ctx.apply(specialized, &[stops])?, result);
+            assert!(
+                matches!(ctx.apply(specialized, &[reaches]), Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }))
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn guards_stay_on_their_branch_unless_every_input_needs_them() {
     let _test = verin_test_support::start();
     with_context(|ctx| {

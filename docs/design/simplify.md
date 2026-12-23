@@ -429,12 +429,14 @@ size as their alternate spellings. Only value size
 is compared; retained conditions are reported, not counted as extra value
 size. Verin's output is not pre-simplified by Mathematica to count its size.
 
-**Open domain-change witness outside the scored panel.** Exact
+**Direct Boolean domain-change witness outside the scored panel.** Exact
 substitution into `Piecewise((7, x > 0 ∧ 1/y > 0), otherwise=3)` at
-`x = −1, y = 0` returns undefined instead of `3`. Substitution rebuilds
-both operands of the conjunction before deciding whether the first
-short-circuits. At `x = 1, y = 0`, where the second operand is reached,
-undefined is the correct result.
+`x = −1, y = 0` returned undefined instead of `3`. Substitution now
+rebuilds the test in order and never evaluates the unused reciprocal.
+At `x = 1, y = 0` the reciprocal is reached, so the result stays undefined.
+Substituting just `y = 0` retains precisely the portion that stops before
+the pole. The rule also applies inside guarded tests: it preserves the
+guard's restriction without forcing a skipped Boolean operand.
 
 **Nested domain-change witness outside the scored panel.** For real `x,y`,
 put `u = Piecewise((7, 1/y > 0), otherwise=8)` and
