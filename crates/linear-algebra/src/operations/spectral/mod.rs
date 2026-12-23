@@ -229,8 +229,17 @@ pub(crate) fn minimal_polynomial(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value,
     let (matrix, mut guards) = source(ctx, name, args)?;
     let variable = super::expression(name, args, 1)?;
     let rows = matrix::explicit_rows(ctx, name, matrix)?;
-    if let Some(polynomial) = minimal::small_symbolic(ctx, &rows, variable, &guards)? {
+    let symbolic = if let Some(polynomial) = minimal::small_symbolic(ctx, &rows, variable, &guards)?
+    {
+        Some((polynomial, matrix::read_dense(ctx, name, matrix)?))
+    } else if (3..=8).contains(&rows.len()) {
         let dense = matrix::read_dense(ctx, name, matrix)?;
+        minimal::square_relation_minimal(ctx, &dense, variable, &guards)?
+            .map(|polynomial| (polynomial, dense))
+    } else {
+        None
+    };
+    if let Some((polynomial, dense)) = symbolic {
         guards.extend(verin_core_functions::generator_guards(
             ctx,
             &dense.entries,

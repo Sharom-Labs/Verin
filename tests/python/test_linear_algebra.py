@@ -1131,6 +1131,14 @@ def test_two_axis_spectral_norm_with_symbolic_coupling():
         assert norm.substitute({x: value}).evaluate() == Integer(expected)
 
 
+def test_square_zero_matrix_minimal_polynomial_preserves_degree_change():
+    x, t = Symbol("square_zero_parameter"), Symbol("square_zero_variable")
+    row = [x, -x, 0]
+    result = Matrix([row, row, row]).minimal_polynomial(t)
+    assert result.substitute({x: 0}).evaluate() == t
+    assert result.substitute({x: 1}).evaluate() == t**2
+
+
 def test_matrix_minimal_polynomial_uses_the_biggest_jordan_block():
     x = Symbol("matrix_minpoly_x")
     a = Matrix([[2, 1, 0], [0, 2, 0], [0, 0, 2]])

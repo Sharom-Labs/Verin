@@ -3,7 +3,8 @@
 
 use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, Truth};
 
-use crate::matrix::Rows;
+use super::parameters::{SquareRelation, square_relation};
+use crate::matrix::{Dense, Rows};
 use crate::operations::invalid;
 use crate::symbolic::{
     integer, is_number, mentions,
@@ -61,10 +62,7 @@ pub(super) fn small_symbolic(
             ctx.construct_builtin(F::Equal, &[c, zero])?,
         ],
     )?;
-    let decision = match under(ctx, scalar, conjunction(ctx, guards)?)? {
-        Some(condition) => verin_core_functions::decide(ctx, condition)?,
-        None => Truth::Unknown,
-    };
+    let decision = scalar_decision(ctx, scalar, guards)?;
     if decision == Truth::True {
         return Ok(Some(linear));
     }
@@ -78,10 +76,77 @@ pub(super) fn small_symbolic(
         )?,
         det,
     )?;
-    if decision == Truth::False {
-        return Ok(Some(quadratic));
+    select_degree(ctx, decision, scalar, linear, quadratic).map(Some)
+}
+
+fn scalar_decision(ctx: &Ctx<'_>, scalar: Expr, guards: &[Expr]) -> Result<Truth, Error> {
+    match under(ctx, scalar, conjunction(ctx, guards)?)? {
+        Some(condition) => verin_core_functions::decide(ctx, condition),
+        None => Ok(Truth::Unknown),
     }
-    let otherwise = ctx.construct_builtin(F::True, &[])?;
-    ctx.construct_builtin(F::Piecewise, &[linear, scalar, quadratic, otherwise])
-        .map(Some)
+}
+
+fn select_degree(
+    ctx: &Ctx<'_>,
+    decision: Truth,
+    scalar: Expr,
+    linear: Expr,
+    quadratic: Expr,
+) -> Result<Expr, Error> {
+    match decision {
+        Truth::True => Ok(linear),
+        Truth::False => Ok(quadratic),
+        Truth::Unknown | Truth::UnknownWith(_) => {
+            let otherwise = ctx.construct_builtin(F::True, &[])?;
+            ctx.construct_builtin(F::Piecewise, &[linear, scalar, quadratic, otherwise])
+        }
+    }
+}
+
+/// The exhibited quadratic annihilator is minimal unless the matrix is
+/// scalar. Retain the exact degree-change condition when it is undecided.
+pub(super) fn square_relation_minimal(
+    ctx: &Ctx<'_>,
+    matrix: &Dense,
+    variable: Expr,
+    guards: &[Expr],
+) -> Result<Option<Expr>, Error> {
+    if !(3..=8).contains(&matrix.rows) || super::rational_matrix(ctx, matrix)?.is_some() {
+        return Ok(None);
+    }
+    let Some(relation) = square_relation(ctx, matrix)? else {
+        return Ok(None);
+    };
+    let value = matrix.entry(0, 0);
+    let zero = integer(ctx, 0)?;
+    let mut equations = Vec::new();
+    for (i, &entry) in matrix.entries.iter().enumerate() {
+        ctx.check()?;
+        if mentions(ctx, entry, variable)? {
+            return Err(invalid(
+                "variable",
+                "choose a variable distinct from the matrix parameters",
+            ));
+        }
+        let expected = if i / matrix.rows == i % matrix.rows {
+            value
+        } else {
+            zero
+        };
+        if entry != expected {
+            equations.push(ctx.construct_builtin(F::Equal, &[entry, expected])?);
+        }
+    }
+    let scalar = conjunction(ctx, &equations)?;
+    let decision = scalar_decision(ctx, scalar, guards)?;
+    let linear = subtract(ctx, variable, value)?;
+    if decision == Truth::True {
+        return Ok(Some(linear));
+    }
+    let square = ctx.power(variable, integer(ctx, 2)?)?;
+    let quadratic = match relation {
+        SquareRelation::Idempotent => subtract(ctx, square, variable)?,
+        SquareRelation::ScalarSquare(coefficient) => subtract(ctx, square, coefficient)?,
+    };
+    select_degree(ctx, decision, scalar, linear, quadratic).map(Some)
 }

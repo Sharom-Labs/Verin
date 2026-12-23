@@ -84,3 +84,8 @@ choose `t` distinct from the entry symbols. A symbolic 2×2 matrix has the
 linear polynomial precisely on the scalar-matrix case and its characteristic
 polynomial otherwise. When neither case can be ruled out, the expression is
 `Piecewise`, so specializing the parameters also specializes the degree.
+
+For symbolic matrices of order three through eight, the same degree-change
+logic applies when exact entry arithmetic proves A² = A or A² = c·I. The
+exhibited quadratic is minimal unless the matrix is scalar. Undecided
+relations outside this fragment do not produce a generic polynomial.
