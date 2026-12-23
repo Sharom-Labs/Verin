@@ -89,3 +89,50 @@ fn lambert_w_cases_can_be_specialized_without_evaluating_unreachable_branches() 
         Ok(())
     });
 }
+
+#[test]
+fn real_hyperbolic_kernels_respect_their_ranges_and_symmetric_preimages() {
+    use verin_api::{RewritingOperations, SimplificationOperations};
+
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        for (residual, count) in [
+            ("sinh(2*x-1)-3/2", 1),
+            ("cosh(x)-5/4", 2),
+            ("cosh(x)-1", 1),
+            ("cosh(x)-3/4", 0),
+            ("tanh(x)-1/2", 1),
+            ("tanh(x)+1", 0),
+        ] {
+            let result = solve_with(ctx, residual, "x", "auto")?;
+            assert!(ctx.is_complete(result, Default::default())?, "{residual}");
+            let values = ctx.solution_values(result, Default::default())?;
+            assert_eq!(values.len(), count, "{residual}");
+            let equation = parse(ctx, residual);
+            for tuple in values {
+                let value = ctx.substitute(equation, &[(x, tuple[0])], Default::default())?;
+                assert_eq!(
+                    ctx.force(ctx.simplify(value, Default::default())?)?,
+                    parse(ctx, "0"),
+                    "{residual}"
+                );
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn neither_endpoint_of_the_real_tanh_range_is_a_complex_preimage() {
+    use verin_api::RewritingOperations;
+
+    with_ctx(|ctx| {
+        for residual in ["tanh(z)-1", "tanh(z)+1"] {
+            let result = solve_with(ctx, residual, "z", "auto")?;
+            assert!(ctx.is_complete(result, Default::default())?);
+            assert!(ctx.solution_values(result, Default::default())?.is_empty());
+        }
+        Ok(())
+    });
+}

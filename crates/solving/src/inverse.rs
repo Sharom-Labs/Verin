@@ -331,6 +331,44 @@ fn invert(
             };
             branches.push((truth, vec![(base, true)]));
         }
+        "sinh" if real && is_real(ctx, v)? => {
+            let inverse = build::call(ctx, "arsinh", &[v])?;
+            branches.push((truth, vec![(inverse, false)]));
+        }
+        "cosh" if real && is_real(ctx, v)? => {
+            let above = ctx.construct_builtin(BuiltinFunction::GreaterOrEqual, &[v, one])?;
+            let mut preimages = Vec::new();
+            match build::decide(ctx, above)? {
+                Truth::True => {
+                    let inverse = build::call(ctx, "arcosh", &[v])?;
+                    preimages.push((inverse, false));
+                    if !build::is_zero(ctx, inverse)? {
+                        preimages.push((build::negate(ctx, inverse)?, false));
+                    }
+                }
+                Truth::False => {}
+                // Don't claim a real preimage when the inverse could be complex.
+                _ => return unsolved(),
+            }
+            branches.push((truth, preimages));
+        }
+        // A finite complex tanh never equals ±1 either: solving in exp(2u)
+        // gives a contradiction or would require a zero exponential.
+        "tanh" if is(1)? || is(-1)? => {
+            branches.push((truth, Vec::new()));
+        }
+        "tanh" if real && is_real(ctx, v)? => {
+            let low =
+                ctx.construct_builtin(BuiltinFunction::Greater, &[v, build::integer(ctx, -1)?])?;
+            let high = ctx.construct_builtin(BuiltinFunction::Less, &[v, one])?;
+            let inside = ctx.construct_builtin(BuiltinFunction::And, &[low, high])?;
+            let preimages = match build::decide(ctx, inside)? {
+                Truth::True => vec![(build::call(ctx, "artanh", &[v])?, false)],
+                Truth::False => Vec::new(),
+                _ => return unsolved(),
+            };
+            branches.push((truth, preimages));
+        }
         _ => return unsolved(),
     }
     let mut cases = Vec::new();
