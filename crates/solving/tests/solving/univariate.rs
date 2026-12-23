@@ -71,3 +71,40 @@ fn a_closed_real_discriminant_can_be_separated_from_zero() {
         Ok(())
     });
 }
+
+#[test]
+fn a_parameterized_quadratic_square_keeps_all_specialized_roots() {
+    use crate::engine::*;
+    with_ctx(|ctx| {
+        let answer = solve_with(ctx, "(x^2-1)^2 = a", "x", "auto")?;
+        assert!(
+            ctx.is_complete(answer, Default::default())?,
+            "{}",
+            cases_text(ctx, answer)
+        );
+        let parameter = parse(ctx, "a");
+        for (at, expected) in [
+            ("0", &["-1", "1"][..]),
+            ("1", &["0", "sqrt(2)", "-sqrt(2)"][..]),
+            ("4", &["sqrt(3)", "-sqrt(3)", "I", "-I"][..]),
+        ] {
+            let specialized = ctx.force(ctx.substitute(
+                answer,
+                &[(parameter, parse(ctx, at))],
+                Default::default(),
+            )?)?;
+            let actual = ctx.solution_values(specialized, Default::default())?;
+            assert_eq!(actual.len(), expected.len(), "{at}");
+            let exact = |expr| ctx.force(ctx.to_root(expr, Default::default())?);
+            let actual = actual
+                .iter()
+                .map(|v| exact(v[0]))
+                .collect::<Result<Vec<_>, _>>()?;
+            for root in expected {
+                let root = exact(parse(ctx, root))?;
+                assert!(actual.contains(&root), "{at}: missing {}", text(ctx, root));
+            }
+        }
+        Ok(())
+    });
+}
