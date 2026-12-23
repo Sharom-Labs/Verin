@@ -111,17 +111,17 @@ fn same_product(ctx: &Ctx<'_>, variables: &[Expr], lhs: Expr, rhs: Expr) -> Resu
             else {
                 return Ok(None);
             };
-            match arguments {
+            match *arguments {
                 _ if function == B::Multiply.id() => {
                     if arguments.len() + stack.len() > 32 {
                         return Ok(None);
                     }
                     stack.extend(arguments.iter().map(|&a| (a, reciprocal)));
                 }
-                &[base, exponent] if function == B::Power.id() && exponent == minus_one => {
+                [base, exponent] if function == B::Power.id() && exponent == minus_one => {
                     stack.push((base, !reciprocal));
                 }
-                &[arg] => {
+                [arg] => {
                     let Some([arg]) = ring.read([arg])? else {
                         return Ok(None);
                     };
