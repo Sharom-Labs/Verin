@@ -810,19 +810,13 @@ still have only sampled value agreement. This does not change the size
 ranking or prove the reference results' domains; it supplies additional
 exact evidence about Verin's results only.
 
-One of the two remaining sampled-value cases, `08f01f2c`, has an exact
-zero residual that neither returned form exposes. Name `caseVar0` through
-`caseVar5` in order `a` through `f`. Let `s = b − c`, `u = a√s`,
-`t = f s`, and `L = log(d exp(t)/e)`. The source and returned
-forms both require `a`, `s`, `d`, and `e` to be nonzero. In this domain,
-write `p = u/2` and `q = L/u`. The difference `(p+q)² − (p−q)² = 2L`
-implies `exp(−(p+q)²/2) = (e/d) exp(−t) exp(−(p−q)²/2)`, so the two
-terms cancel. This uses only `exp(log(w)) = w` for `w ≠ 0`; it does not
-split a complex logarithm, square away a branch choice, or define the
-answer at a pole. The two squared numerators in Wolfram `Simplify` are
-just the same `(p ± q)²/2` written over `8u²`. `FullSimplify` timed out.
+For the two rows still classified as sampled-value after machine replay,
+the earlier exact checks of the Verin forms also extend to Wolfram's
+`Simplify` results. In `08f01f2c`, the squared numerators over `8v²` are
+just `(v/2 ± L/v)²/2` in the notation above. Both results give zero on
+the same domain. `FullSimplify` timed out.
 
-The other sampled-value case, `8baa9dd6`, is closed. Put `s = √17`,
+The other row, `8baa9dd6`, is closed. Put `s = √17`,
 `A = √(34−2s)`, `B = √(34+2s)`, and `C = √(2(34+6s+(s−1)A−8B))`.
 The source and Verin both give `(s−1+A+C)/√(2K)`, where
 `K = 4(17−s) + 8B + 2(1−s)A − AC + (1−s)C`. The exact rational
