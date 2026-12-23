@@ -1010,6 +1010,21 @@ fn the_minimal_polynomial_call_accepts_a_matrix_as_well_as_a_scalar() {
 }
 
 #[test]
+fn symbolic_scalar_matrices_have_a_linear_minimal_polynomial() {
+    let session = Session::new();
+    let x = session.symbol("x");
+    let matrix = session.parse("matrix((a,0),(0,a))");
+    let mut result = 0;
+    assert_eq!(
+        unsafe { verin_minimal_polynomial(session.ctx, matrix, x, std::ptr::null(), &mut result) },
+        OK,
+        "{}",
+        session.message()
+    );
+    assert_eq!(result, session.parse("x - a"));
+}
+
+#[test]
 fn spectral_factor_solves_use_the_original_system_coordinates() {
     let session = Session::new();
     let a = session.parse("matrix((1,3),(3,1))");
