@@ -148,6 +148,19 @@ def test_cylindrical_half_order_has_an_exact_elementary_value(fn, order, element
     assert equal
 
 
+@pytest.mark.parametrize("fun,reference", [
+    (special.bessel_first_kind, "0.3730383332861245753994656338151465876192456298613749028664322279585"),
+    (special.bessel_second_kind, "-1.650948629592461391520478081864342302821558786404712515384269245344"),
+    (special.modified_bessel_first_kind, "0.3792297321500994763513089093920236936806624165414787155595720559939"),
+    (special.modified_bessel_second_kind, "2.128905140045967290379988647111117179477089388729696573342628008386"),
+])
+def test_half_order_encloses_the_value_when_the_rational_scaling_is_square(fun, reference):
+    # Independent mpmath at 90 digits. The positive prefactors at 2/9
+    # contain square rational scales 9 (J, Y, I) and 9/4 (K).
+    enclosure = fun(Rational(2, 9), order=Rational(1, 2)).numeric(bits=20).enclosure
+    assert exact(reference).element_of(enclosure).always()
+
+
 @pytest.mark.parametrize("fn,grows", [
     (special.bessel_first_kind, False),
     (special.bessel_second_kind, False),
