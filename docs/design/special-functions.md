@@ -684,6 +684,15 @@ from zero is not certified. At $m=0$ use the trigonometric values; at
 $m=1$ use the hyperbolic values with the same pole check through division.
 This continuation does not select a branch of the complex amplitude.
 
+At fixed rational $0<m<1$, the first imaginary pole pair $\pm iK(1-m)$
+uses exact quarter-period translations. With $k=\sqrt m$, the three
+functions at $w+iK(1-m)$ are $1/(k\operatorname{sn}w)$,
+$-i\operatorname{dn}w/(k\operatorname{sn}w)$, and
+$-i\operatorname{cn}w/\operatorname{sn}w$. Conjugation reverses the two
+imaginary signs at the lower pole. The origin Taylor jets thus give
+Laurent germs, not a finite value at either pole. The amplitude has no
+such meromorphic chart here.
+
 On that real branch with fixed parameter,
 $\operatorname{sn}'=\operatorname{cn}\operatorname{dn}$,
 $\operatorname{cn}'=-\operatorname{sn}\operatorname{dn}$,

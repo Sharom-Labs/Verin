@@ -192,3 +192,28 @@ def test_jacobi_sn_combines_the_imaginary_period_with_nonzero_real_part():
     value = (product + I).numeric(bits=12).enclosure
     assert exact("2").element_of(value.real).always()
     assert exact("1").element_of(value.imaginary).always()
+
+
+@pytest.mark.parametrize("fun,side,residue,linear", [
+    (special.jacobi_sn, 1, "2", "5/12"),
+    (special.jacobi_cn, 1, "-2*I", "-I/6"),
+    (special.jacobi_dn, -1, "I", "-7*I/24"),
+])
+def test_jacobi_laurent_coefficients_at_imaginary_quarter_period(fun, side, residue, linear):
+    from verin import Expression, I
+
+    t = Symbol("jacobi_imaginary_pole_t")
+    k_prime = special.elliptic_integral_first_kind(parameter=Rational(3, 4))
+    function = fun(t + side*I*k_prime, parameter=Rational(1, 4))
+    series = function.series_expansion(t, up_to=1)
+    assert series.coefficient_of(power=t**-1) == Expression.parse(residue)
+    assert series.coefficient_of(power=t) == Expression.parse(linear)
+
+
+def test_jacobi_sn_limit_from_right_at_imaginary_quarter_period():
+    from verin import I, infinity
+
+    t = Symbol("jacobi_imaginary_pole_limit_t", domain=Reals)
+    k_prime = special.elliptic_integral_first_kind(parameter=Rational(3, 4))
+    value = special.jacobi_sn(t + I*k_prime, parameter=Rational(1, 4))
+    assert value.limit(t, to=0, side="right") == infinity
