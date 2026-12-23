@@ -143,6 +143,43 @@ fn rational_sign_cells_exclude_poles_and_preserve_closed_endpoints() {
 }
 
 #[test]
+fn real_exponential_order_keeps_the_orientation_and_the_exact_endpoint() {
+    use crate::engine::NodeView;
+    use verin_api::RewritingOperations;
+
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        for (inequality, interval) in [
+            ("exp(x) < exp(3) ∧ x >= 0", "Interval(0, 3, false, true)"),
+            (
+                "exp(3) >= exp(5-2*x) ∧ x < 3",
+                "Interval(1, 3, false, true)",
+            ),
+        ] {
+            let answer = solve_with(ctx, inequality, "x", "auto")?;
+            assert!(
+                ctx.is_complete(answer, Default::default())?,
+                "{inequality}: {}",
+                cases_text(ctx, answer)
+            );
+            let symbols = ctx.solution_introduced_symbols(answer, Default::default())?;
+            let [parameter] = symbols.as_slice() else {
+                panic!("{inequality}: expected one interval")
+            };
+            let NodeView::Symbol(id) = ctx.view(*parameter)? else {
+                unreachable!()
+            };
+            assert_eq!(
+                ctx.symbol_definition(id)?.domain,
+                Some(parse(ctx, interval)),
+                "{inequality}"
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn an_everywhere_true_on_its_domain_constraint_still_excludes_the_pole() {
     use crate::engine::NodeView;
 
