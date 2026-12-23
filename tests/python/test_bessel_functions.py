@@ -69,6 +69,29 @@ def test_cylindrical_order_one_cubic_series_coefficient(fn, expected):
     assert series.coefficient_of(power=x**3) == Expression.parse(expected)
 
 
+@pytest.mark.parametrize("order,reference", [
+    (0, "1.000015259836933648114294667806876425885073613541577310582555243154"),
+    (-4, "0.9990390995881412152878100625176293357684378827162120133294562555261"),
+    (Rational(-1, 4), "1.00001144485586861544814494313210787142327123731897343026458658257"),
+    (64, "0.778801772866659022390564014261263588082933053797170528346104203917"),
+])
+def test_modified_bessel_i_encloses_large_positive_values(order, reference):
+    from verin import Expression
+
+    # Independently scaled mpmath values at 90 digits. Keeping the scale
+    # symbolic exercises the numerical value without storing a huge integer.
+    scale = Expression.parse("sqrt(16384*pi)*exp(-8192)")
+    value = scale * special.modified_bessel_first_kind(8192, order=order)
+    assert exact(reference).element_of(value.numeric(bits=30).enclosure).always()
+
+
+def test_modified_bessel_i_large_positive_values_satisfy_the_order_recurrence():
+    x = 8192
+    fun = special.modified_bessel_first_kind
+    ratio = (fun(x, order=2) + Rational(2, x) * fun(x, order=1)) / fun(x, order=0)
+    assert exact("1").element_of(ratio.numeric(bits=30).enclosure).always()
+
+
 def test_modified_bessel_k_encloses_nonhalf_integer_tail():
     reference = exact("5.18076454109493975025538416234671612782024940889258673309103483448297636493e-113")
     value = special.modified_bessel_second_kind(256, order=Rational(1, 4))

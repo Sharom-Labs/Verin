@@ -711,7 +711,17 @@ $O(|x|^{-1/4})$. These are not direction-independent limits at complex infinity.
 
 Certified evaluation starts with bounded power series and connection
 formulas whose denominators are certified nonzero, using integer-order
-formulas where they are supported. Airy uses bounded entire series,
+formulas where they are supported. For sufficiently large positive real
+$x$ and $a=\nu+1/2$ in $(0,65]$, scale $I_\nu(x)$ by
+$\sqrt{2\pi x}e^{-x}$. The scaled value is the integral of
+$e^{-t}t^{a-1}(1-t/(2x))^{a-1}/\Gamma(a)$ from zero to $2x$.
+Expand the binomial only for $0\le t\le x$, where the Taylor
+remainder factor at order $N$ is bounded by $2^{N+1}$. Account
+separately for the integral from $x$ to $2x$ and the cost of extending
+each retained moment to infinity. Both remote errors are bounded by
+polynomial-moment factors times $e^{-x/2}$. This certifies the finite
+sum without treating the asymptotic expansion as convergent. Negative
+integer orders use the same chart by reflection. Airy uses bounded entire series,
 a decaying K connection in a sector about the positive ray for Ai,
 bounded Laplace moments on the growing positive real ray for Bi, and
 a bounded Hankel connection on the negative real ray for both functions.

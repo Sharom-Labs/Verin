@@ -15,6 +15,7 @@ use super::{
     intervals::{is_real, lower},
 };
 
+mod growing;
 mod order;
 pub(crate) use order::{
     cylindrical_i_order, cylindrical_j_order, cylindrical_k_order, cylindrical_y_order,
@@ -423,6 +424,20 @@ pub(super) fn value(
     {
         slit_log(x, w, run)?;
         return half_integer(family, x, n, w, run);
+    }
+    if matches!(family, Family::I) {
+        let reflected;
+        let order = if let Some(n) = small_integer(nu)
+            && n < 0
+        {
+            reflected = real(-n);
+            &reflected
+        } else {
+            nu
+        };
+        if let Some(value) = growing::modified_first_tail(x, order, w, run)? {
+            return Ok(value);
+        }
     }
     if matches!(family, Family::K)
         && let Some(value) = modified_second_tail(x, nu, w, run)?
