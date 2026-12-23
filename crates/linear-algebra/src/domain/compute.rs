@@ -15,6 +15,7 @@ use super::lowest_terms::Ring;
 use super::polynomial::{Polynomial, not_exact};
 use super::{Domain, Gaussian, Reach, berkowitz, read_matrix};
 use crate::matrix::Dense;
+use crate::operations::{determinant::normalize_zero, inverse::determinant_is_zero};
 use crate::symbolic::elimination::SymbolicReduction;
 use crate::symbolic::{is_zero, mentions, nonzero_condition};
 
@@ -32,8 +33,23 @@ pub(crate) fn determinant(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Expr>, 
     let Some(read) = super::read_entries(ctx, &dense.entries)? else {
         return Ok(None);
     };
+    // Only opaque generators can contribute relations beyond polynomial
+    // arithmetic. Keep the ordinary rational, Gaussian and symbol paths cheap.
+    let mut opaque = false;
+    for &variable in &read.reader.variables {
+        opaque |= !matches!(ctx.view(variable)?, NodeView::Symbol(_));
+    }
+    let normalize = |value| {
+        if opaque {
+            normalize_zero(ctx, value)
+        } else {
+            Ok(value)
+        }
+    };
     let Some(layout) = read.packed_layout(n, n, Reach::Minors) else {
-        return super::determinant::wide(ctx, read, n);
+        return super::determinant::wide(ctx, read, n)?
+            .map(normalize)
+            .transpose();
     };
     // Leave small or sparse Gaussian matrices to fraction-free elimination.
     let gaussian = n >= 16 && read.reader.variables.is_empty() && read.reader.imaginary.is_some();
@@ -78,19 +94,17 @@ pub(crate) fn determinant(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Expr>, 
             super::interpolate_determinant::Evaluation::new(n, &entries, ctx.run())?
                 .determinant(degree, ctx.run())?
     {
-        return Ok(Some(domain.expression(
-            ctx,
-            &polynomial,
-            &product(ctx, &multipliers)?,
-        )?));
+        let value = domain.expression(ctx, &polynomial, &product(ctx, &multipliers)?)?;
+        return normalize(value).map(Some);
     }
     let elimination = eliminate(&mut domain.arithmetic, n, n, entries, n, false)?;
-    Ok(Some(determinant_expression(
+    normalize(determinant_expression(
         ctx,
         &domain,
         &elimination,
         &multipliers,
-    )?))
+    )?)
+    .map(Some)
 }
 
 /// `±D_n / Π multipliers`, or 0 if the elimination found fewer than `n`
@@ -583,8 +597,8 @@ fn solve_packed(
             return Ok(Square::Singular);
         }
         let determinant = domain.expression(ctx, &denominator, &product(ctx, multipliers)?)?;
-        if is_zero(ctx, determinant)? {
-            return Ok(Square::Outside);
+        if determinant_is_zero(ctx, determinant)? {
+            return Ok(Square::Singular);
         }
         let mut ring = None;
         let solution = numerators
@@ -600,6 +614,10 @@ fn solve_packed(
     let triangular = width < n;
     let elimination = eliminate(&mut domain.arithmetic, n, total, entries, n, !triangular)?;
     if elimination.pivots.len() < n {
+        return Ok(Square::Singular);
+    }
+    let determinant = determinant_expression(ctx, &domain, &elimination, multipliers)?;
+    if determinant_is_zero(ctx, determinant)? {
         return Ok(Square::Singular);
     }
     let last = elimination.last_pivot();
@@ -638,13 +656,6 @@ fn solve_packed(
             };
             solution.push(quotient(ctx, &mut domain, entry, &last, &mut ring)?);
         }
-    }
-    let determinant = determinant_expression(ctx, &domain, &elimination, multipliers)?;
-    if is_zero(ctx, determinant)? {
-        // Generators are independent in the domain; construction may
-        // still know a relation between them that makes the matrix
-        // singular. The expression path decides.
-        return Ok(Square::Outside);
     }
     let guards = nonzero_condition(ctx, determinant)?.into_iter().collect();
     Ok(Square::Solved((solution, guards)))
@@ -872,8 +883,8 @@ fn sparse_inverse(
         Vec::new()
     } else {
         let determinant = domain.expression(ctx, &denominator, &product(ctx, multipliers)?)?;
-        if is_zero(ctx, determinant)? {
-            return Ok(Square::Outside);
+        if determinant_is_zero(ctx, determinant)? {
+            return Ok(Square::Singular);
         }
         nonzero_condition(ctx, determinant)?.into_iter().collect()
     };
@@ -946,8 +957,8 @@ fn univariate_inverse(
         return Ok(Some(Square::Singular));
     }
     let value = domain.expression(ctx, &determinant, &product(ctx, multipliers)?)?;
-    if is_zero(ctx, value)? {
-        return Ok(Some(Square::Outside));
+    if determinant_is_zero(ctx, value)? {
+        return Ok(Some(Square::Singular));
     }
     let multipliers: Vec<_> = multipliers.iter().map(super::Wide::from_integer).collect();
     let mut ring = None;

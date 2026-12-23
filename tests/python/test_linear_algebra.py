@@ -48,6 +48,22 @@ def test_singular_matrices_raise():
         Matrix([[1, 2], [2, 4]]).inverse()
 
 
+@pytest.mark.parametrize("root_index", [0, 1])
+def test_inverse_rejects_exact_algebraic_singularity(root_index):
+    x = Symbol("algebraic_x")
+    a = (x**3 - x - 1).root_of(x, root_index)
+    singular = Matrix([[a**2 - 1, 1], [1, a]])
+    assert singular.det().evaluate() == Integer(0)
+    assert singular.is_invertible() is False
+    with pytest.raises(SingularMatrixError):
+        singular.inverse().evaluate()
+
+    # Increasing the bottom-right entry adds a²−1 = 1/a to the determinant.
+    nonsingular = Matrix([[a**2 - 1, 1], [1, a + 1]])
+    assert nonsingular.is_invertible() is not False
+    nonsingular.inverse().evaluate()
+
+
 @pytest.mark.parametrize("exponent", [None, -1, -2])
 @pytest.mark.parametrize("second_pivot", [1, None])
 def test_inverse_rejects_singularity_proved_by_the_matrix_condition(exponent, second_pivot):

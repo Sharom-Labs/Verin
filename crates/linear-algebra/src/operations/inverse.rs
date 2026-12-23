@@ -122,6 +122,15 @@ fn triangular_invertibility(
     Ok(all_nonzero.then_some(Truth::True))
 }
 
+/// The determinant may vanish only after using a relation between the
+/// entry-domain generators, which polynomial elimination treats as independent.
+pub(crate) fn determinant_is_zero(ctx: &Ctx<'_>, determinant: Expr) -> Result<bool, Error> {
+    let bits = ctx.facts(determinant)?.bits;
+    Ok(bits.contains(FactBits::ZERO)
+        || (!bits.contains(FactBits::NONZERO)
+            && verin_algebraic_numbers::proves_zero(ctx, determinant)?))
+}
+
 /// Decide nonzeroness on the input domain, not on any extra domain used
 /// to compute the determinant.
 pub(crate) fn determinant_nonzero(
@@ -133,11 +142,10 @@ pub(crate) fn determinant_nonzero(
     if required.iter().any(|condition| !guards.contains(condition)) {
         return Ok(Truth::Unknown);
     }
-    let bits = ctx.facts(determinant)?.bits;
-    if bits.contains(FactBits::ZERO) {
+    if determinant_is_zero(ctx, determinant)? {
         return Ok(Truth::False);
     }
-    if bits.contains(FactBits::NONZERO) {
+    if ctx.facts(determinant)?.bits.contains(FactBits::NONZERO) {
         return Ok(Truth::True);
     }
     let zero = integer(ctx, 0)?;
@@ -231,7 +239,7 @@ pub(crate) fn inverse_of(ctx: &Ctx<'_>, dense: &Dense) -> Result<(Expr, Vec<Expr
     }
     let coefficients = characteristic_coefficients(ctx, n, &dense.entries)?;
     let determinant = determinant_from(ctx, n, &coefficients)?;
-    if is_zero(ctx, determinant)? {
+    if determinant_is_zero(ctx, determinant)? {
         return Err(singular());
     }
     // M · B = −c_n · I, so M⁻¹ = B / (−c_n).

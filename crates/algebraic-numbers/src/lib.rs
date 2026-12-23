@@ -31,7 +31,9 @@ mod reading;
 
 use verin_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
 
-pub use embeddings::{compare_real, embedding, factor_coefficients, real_embedding_count};
+pub use embeddings::{
+    compare_real, embedding, factor_coefficients, proves_zero, real_embedding_count,
+};
 pub use function::ROOT;
 
 /// The per-function registry property of functions whose calls are
