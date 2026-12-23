@@ -20,14 +20,17 @@ use std::sync::{Arc, OnceLock};
 
 pub use verin_api::{Budget, IncompletePart, *};
 #[doc(hidden)]
-pub use verin_elementary_functions::is_imaginary_unit;
+pub use verin_core_functions::decide;
+#[doc(hidden)]
+pub use verin_elementary_functions::{gaussian_number, gaussian_parts, is_imaginary_unit};
 pub use verin_execution::{
     CancelToken, Clock, EngineMemory, Interrupt, InterruptKind, Limits, Run,
 };
 pub use verin_kernel::*;
 #[doc(hidden)]
 pub use verin_numeric::{
-    APPROXIMATION, Arithmetic, COMPLEX_INTERVAL, FLOAT, float_ratio, rounded_binary,
+    APPROXIMATION, Arithmetic, COMPLEX_INTERVAL, Dyadic, FLOAT, float_dyadic, float_ratio,
+    rounded_binary,
 };
 #[doc(hidden)]
 pub use verin_rewriting::binder;
@@ -122,6 +125,7 @@ pub fn build_registry() -> Result<Registry, RegistrationError> {
     let mut operations = verin_api::declared_operations();
     operations.extend([
         verin_api::BUDGETED_PENDING_OPERATION,
+        verin_integration::CURVE_PULLBACK,
         verin_integration::ENDPOINT_DERIVATIVE,
         verin_integration::INTEGRAL_ATTEMPTS,
     ]);
@@ -174,5 +178,6 @@ const REGISTRATIONS: &[Registration] = &[
     verin_printing::register_standard,
     verin_parsing::register,
     verin_numeric::register,
+    verin_number_theory::register,
     verin_checking::register,
 ];

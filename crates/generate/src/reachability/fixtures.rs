@@ -30,6 +30,10 @@ const RULE: Input = E("rule((t ↦ (pattern_variable(t, Complexes, (), ()), 2, t
 
 pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
     match (op.name, p.name) {
+        ("chinese_remainder", "residues") => L(&[I(2), I(3)]),
+        ("chinese_remainder", "moduli") => L(&[I(3), I(5)]),
+        (_, "n") if op.area == verin_declarations::Area::NumberTheory => E("360"),
+
         ("polynomial_ring.apply", "ring") => Input::Ring,
         ("ring" | "polynomial_ring.evaluate", "expression") => Input::RingElement,
         ("polynomial_ring", "coefficient_domain") => E("Rationals"),

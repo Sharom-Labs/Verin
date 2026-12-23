@@ -5,6 +5,7 @@ mod parsing;
 mod units;
 mod sets;
 mod numeric;
+mod number_theory;
 mod algebra;
 mod algebraic_numbers;
 mod elementary_functions;

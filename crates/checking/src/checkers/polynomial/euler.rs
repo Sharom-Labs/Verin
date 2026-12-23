@@ -54,6 +54,7 @@ enum Slot {
 struct Coordinates {
     symbols: Vec<Slot>,
     composite_angles: bool,
+    partial_phase: Option<Vec<Expr>>,
     quadratics: Option<Vec<(usize, Rational)>>,
     denominator: i64,
     remaining: usize,
@@ -80,6 +81,7 @@ impl Coordinates {
         Self {
             symbols: Vec::new(),
             composite_angles: false,
+            partial_phase: None,
             quadratics: None,
             waves: false,
             denominator: 1,
@@ -173,6 +175,27 @@ impl Coordinates {
             if !self.total_angle(ctx, child, depth + 1)? {
                 return Ok(false);
             }
+        }
+        Ok(true)
+    }
+
+    // A partial angle is an independent coordinate only after restricting
+    // the proof to where that exact expression has a finite value. Keeping
+    // the required expressions separately prevents a contraction from
+    // removing their original poles.
+    fn phase_atom(&mut self, ctx: &Ctx<'_>, e: Expr, depth: usize) -> Result<bool, Error> {
+        if self.total_angle(ctx, e, depth)? || phase::is_pi(ctx, e)? {
+            return Ok(true);
+        }
+        let Some(required) = self.partial_phase.as_mut() else {
+            return Ok(false);
+        };
+        let facts = ctx.facts(e)?;
+        if !facts.is_finite_scalar() || facts.bits.contains(FactBits::HAS_SLOT_VALUE) {
+            return Ok(false);
+        }
+        if !required.contains(&e) {
+            required.push(e);
         }
         Ok(true)
     }
@@ -283,7 +306,7 @@ impl Coordinates {
                     Some(first) => {
                         others.insert(0, first);
                         for &term in &others {
-                            if !self.total_angle(ctx, term, depth + arguments.len())? {
+                            if !self.phase_atom(ctx, term, depth + arguments.len())? {
                                 return Ok(None);
                             }
                         }
@@ -298,7 +321,7 @@ impl Coordinates {
                 }
                 Ok(Some(x))
             }
-            _ if composite && self.total_angle(ctx, e, depth + 1)? => {
+            _ if composite && self.phase_atom(ctx, e, depth + 1)? => {
                 Ok(Some(Linear::Basis(self.slot(Slot::Expression(e)))))
             }
             _ => Ok(None),
@@ -408,6 +431,15 @@ impl Coordinates {
         }
         match input.view(ctx)? {
             NodeView::Symbol(_) => Ok(self.symbol(ctx, input)?.map(Term::Symbol)),
+            // Treat pi as an exact finite scalar without assuming any
+            // algebraic relation between that scalar and a phase slot.
+            NodeView::Call { arguments: [], .. }
+                if self.partial_phase.is_some()
+                    && let Input::Expr(e) = input
+                    && phase::is_pi(ctx, e)? =>
+            {
+                Ok(Some(Term::Symbol(self.slot(Slot::Expression(e)))))
+            }
             // Construction spells exp(1) as E (`Verin.Rules.expOne`).
             NodeView::Call {
                 function,
@@ -652,11 +684,32 @@ fn exact(
     lg: &[Expr],
     rg: &[Expr],
 ) -> Result<bool, Error> {
+    exact_with_phases(ctx, left, right, lg, rg, false)
+}
+
+fn exact_with_phases(
+    ctx: &Ctx<'_>,
+    left: Input<'_>,
+    right: Input<'_>,
+    lg: &[Expr],
+    rg: &[Expr],
+    partial: bool,
+) -> Result<bool, Error> {
     let mut c = Coordinates::new(ctx);
     c.composite_angles = true;
-    let (Some(l), Some(r)) = (c.side(ctx, left, lg, rg)?, c.side(ctx, right, rg, lg)?) else {
+    c.partial_phase = partial.then(Vec::new);
+    let Some(l) = c.side(ctx, left, lg, rg)? else {
         return Ok(false);
     };
+    let required_left = c.partial_phase.as_mut().map(std::mem::take);
+    let Some(r) = c.side(ctx, right, rg, lg)? else {
+        return Ok(false);
+    };
+    if let (Some(l), Some(r)) = (required_left, c.partial_phase.as_ref())
+        && (l.len() != r.len() || !l.iter().all(|e| r.contains(e)))
+    {
+        return Ok(false);
+    }
     if !c.waves {
         return Ok(false);
     }
@@ -698,7 +751,7 @@ pub(in crate::checkers) fn identity(ctx: &Ctx<'_>, left: Expr, right: Expr) -> R
     }
     let (l, lg) = split(ctx, left)?;
     let (r, rg) = split(ctx, right)?;
-    exact(ctx, Input::Expr(l), Input::Expr(r), &lg, &rg)
+    exact_with_phases(ctx, Input::Expr(l), Input::Expr(r), &lg, &rg, true)
 }
 
 pub(in crate::checkers) fn step(

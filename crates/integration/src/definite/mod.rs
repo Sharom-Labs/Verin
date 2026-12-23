@@ -65,6 +65,29 @@ fn region(ctx: &Ctx<'_>, over: &Value) -> Result<Expr, Error> {
     }
 }
 
+pub(super) fn bound_argument(ctx: &Ctx<'_>, value: &Value) -> Result<Expr, Error> {
+    match value {
+        Value::Expr(e) => Ok(*e),
+        Value::List(items) => {
+            let axes = items
+                .iter()
+                .map(|item| match item {
+                    Value::Expr(e) => Ok(*e),
+                    _ => Err(crate::invalid(
+                        "variable",
+                        "give one or more distinct bound symbols",
+                    )),
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            ctx.construct_builtin(B::Tuple, &axes)
+        }
+        _ => Err(crate::invalid(
+            "variable",
+            "give one or more distinct bound symbols",
+        )),
+    }
+}
+
 fn variables(ctx: &Ctx<'_>, variable: Expr) -> Result<Vec<(Expr, Option<Expr>)>, Error> {
     let variables = match ctx.view(variable)? {
         NodeView::Call {
@@ -146,13 +169,26 @@ pub(super) fn integrate(
     method: &str,
     over: &Value,
 ) -> Result<Expr, Error> {
-    let variables = variables(ctx, variable)?;
+    let bound = variables(ctx, variable)?;
     let over = region(ctx, over)?;
     let body = ctx.force_tree(body)?;
     let over = ctx.force_tree(over)?;
-    let problem = scoped(ctx, body, &variables, over)?;
-    let names = variables.iter().map(|&(name, _)| name).collect::<Vec<_>>();
-    if let [(variable, domain)] = variables.as_slice()
+    if let Some(pullback) = curve_pullback(ctx, body, variable, over)? {
+        if !curve_path_covered(ctx, &pullback)? {
+            return named_node(ctx, body, variable, over);
+        }
+        let over = ctx.construct_builtin(B::Tuple, &pullback.endpoints)?;
+        return integrate(
+            ctx,
+            pullback.integrand,
+            pullback.parameter,
+            method,
+            &Value::Expr(over),
+        );
+    }
+    let problem = scoped(ctx, body, &bound, over)?;
+    let names = bound.iter().map(|&(name, _)| name).collect::<Vec<_>>();
+    if let [(variable, domain)] = bound.as_slice()
         && let Some(path) = path::Path::read(ctx, over)?
     {
         let auto = method == "auto";
@@ -207,7 +243,14 @@ pub fn pending_integral(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Expr>, Error> {
     }) else {
         return Ok(None);
     };
-    named_node(ctx, ctx.force_tree(body)?, variable, ctx.force_tree(over)?).map(Some)
+    let (body, over) = (ctx.force_tree(body)?, ctx.force_tree(over)?);
+    if let Some(path) = curve_pullback(ctx, body, variable, over)?
+        && curve_path_covered(ctx, &path)?
+    {
+        let over = ctx.construct_builtin(B::Tuple, &path.endpoints)?;
+        return named_node(ctx, path.integrand, path.parameter, over).map(Some);
+    }
+    named_node(ctx, body, variable, over).map(Some)
 }
 
 /// FTC for a moving bound of an unevaluated integral. Proving continuity
@@ -399,8 +442,103 @@ pub fn integrate_on_closed_path(
     if ctx.registry().function(crate::INTEGRAL).is_none() {
         return Err(crate::internal("definite integration is not registered"));
     }
-    let integrand = ctx.guarded(integrand, conditions)?;
-    let over = ctx.construct_builtin(B::Tuple, &endpoints)?;
+    closed_path_integral(
+        ctx,
+        ctx.guarded(integrand, conditions)?,
+        variable,
+        endpoints,
+        "auto",
+    )
+}
+
+// Private shape returned by the calculus area's curve-lowering hook.
+struct CurvePullback {
+    integrand: Expr,
+    parameter: Expr,
+    endpoints: [Expr; 2],
+    sources: Vec<Expr>,
+}
+
+fn curve_pullback(
+    ctx: &Ctx<'_>,
+    body: Expr,
+    variable: Expr,
+    over: Expr,
+) -> Result<Option<CurvePullback>, Error> {
+    let unguarded = match ctx.view(over)? {
+        NodeView::Guarded { value, .. } => value,
+        _ => over,
+    };
+    let NodeView::Call { function, .. } = ctx.view(unguarded)? else {
+        return Ok(None);
+    };
+    if function == B::Tuple.id() || ctx.registry().function(crate::CURVE_HEAD) != Some(function) {
+        return Ok(None);
+    }
+    let operation = ctx
+        .operation(crate::CURVE_PULLBACK)
+        .ok_or_else(|| crate::internal("the curve pullback is not registered"))?;
+    let Value::List(parts) = ctx.call(
+        operation,
+        &[Value::Expr(body), Value::Expr(variable), Value::Expr(over)],
+    )?
+    else {
+        return Err(crate::internal(
+            "the curve pullback did not return its integration data",
+        ));
+    };
+    let [
+        Value::Expr(integrand),
+        Value::Expr(parameter),
+        Value::Expr(a),
+        Value::Expr(b),
+        Value::List(sources),
+    ] = parts.as_slice()
+    else {
+        return Err(crate::internal(
+            "the curve pullback did not return its integration data",
+        ));
+    };
+    Ok(Some(CurvePullback {
+        integrand: *integrand,
+        parameter: *parameter,
+        endpoints: [*a, *b],
+        sources: sources
+            .iter()
+            .map(|source| match source {
+                Value::Expr(e) => Ok(*e),
+                _ => Err(crate::internal(
+                    "the curve pullback returned an invalid path obligation",
+                )),
+            })
+            .collect::<Result<Vec<_>, _>>()?,
+    }))
+}
+
+fn curve_path_covered(ctx: &Ctx<'_>, curve: &CurvePullback) -> Result<bool, Error> {
+    if !closed_path_covered(ctx, curve.integrand, curve.parameter, curve.endpoints)? {
+        return Ok(false);
+    }
+    let [a, b] = curve.endpoints;
+    let path = path::Path { a, b, set: false };
+    for &source in &curve.sources {
+        let lambda = binder::abstract_body(ctx, source, &[curve.parameter])?;
+        if !continuity::continuous(ctx, continuity::body(ctx, lambda)?, path, false)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+fn closed_path_covered(
+    ctx: &Ctx<'_>,
+    integrand: Expr,
+    variable: Expr,
+    endpoints: [Expr; 2],
+) -> Result<bool, Error> {
+    let NodeView::Guarded { conditions, .. } = ctx.view(integrand)? else {
+        return Ok(true);
+    };
     let [a, b] = endpoints;
     let (a, b) = if path::proved(ctx, B::Greater, a, b)? {
         (b, a)
@@ -408,13 +546,22 @@ pub fn integrate_on_closed_path(
         (a, b)
     };
     let path = path::Path { a, b, set: false };
-    if let NodeView::Guarded { conditions, .. } = ctx.view(integrand)? {
-        let zero = ctx.integer(verin_kernel::Integer::ZERO)?;
-        let condition = ctx.guarded(zero, conditions)?;
-        let lambda = binder::abstract_body(ctx, condition, &[variable])?;
-        if !continuity::continuous(ctx, continuity::body(ctx, lambda)?, path, false)? {
-            return named_node(ctx, integrand, variable, over);
-        }
+    let zero = ctx.integer(verin_kernel::Integer::ZERO)?;
+    let condition = ctx.guarded(zero, conditions)?;
+    let lambda = binder::abstract_body(ctx, condition, &[variable])?;
+    continuity::continuous(ctx, continuity::body(ctx, lambda)?, path, false)
+}
+
+fn closed_path_integral(
+    ctx: &Ctx<'_>,
+    integrand: Expr,
+    variable: Expr,
+    endpoints: [Expr; 2],
+    method: &str,
+) -> Result<Expr, Error> {
+    let over = ctx.construct_builtin(B::Tuple, &endpoints)?;
+    if !closed_path_covered(ctx, integrand, variable, endpoints)? {
+        return named_node(ctx, integrand, variable, over);
     }
-    integrate(ctx, integrand, variable, "auto", &Value::Expr(over))
+    integrate(ctx, integrand, variable, method, &Value::Expr(over))
 }

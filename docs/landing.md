@@ -73,9 +73,12 @@ while it runs, and waits with a note while another holds it, because Aeneas
 can take minutes. The gate has two ways to skip work after a passing extraction check:
 
 1. If the source fingerprint matches, skip both Charon and Aeneas. This covers
-   the extracted crate and its workspace dependencies (normal and build), Cargo
-   and toolchain configuration, the compiler environment, tools, extraction
-   scripts, and the exact committed model.
+   the extracted crate and its transitive normal/build dependencies (including
+   unpacked registry or patched sources), Cargo resolution and configuration,
+   the compiler environment, the pinned tools and host/Miri libraries, the
+   extraction scripts and flags, and the exact model and leaves. Follow symlinks
+   to their inputs, including directory links. An unrecognized or unreadable
+   input disables the source cache rather than skipping the extraction.
 2. Otherwise run Charon with the extraction's roots and exclusions. If the
    resulting LLBC fingerprint matches, skip Aeneas and the comparison. The
    fingerprint includes the LLBC, tool binaries, scripts, and exact model.
@@ -84,6 +87,10 @@ can take minutes. The gate has two ways to skip work after a passing extraction 
    just because an unrelated function in an embedded file changed. File names
    and spans are retained: Aeneas emits them in Lean source comments. Unknown
    formats and unreadable inputs run the full check.
+
+The checking extraction uses a separate Cargo profile with optimizations and
+line tables off. It retains dev's debug assertions and overflow checks and runs
+the same translation and comparison; ordinary workspace builds are unaffected.
 
 Only successful comparisons seed the LLBC cache. The gate reports separate
 Charon, Aeneas and link/compare timings for checks that run. Both caches share

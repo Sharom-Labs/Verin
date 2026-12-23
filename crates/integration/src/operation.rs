@@ -119,12 +119,13 @@ pub(crate) fn integrate_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<
     match arguments {
         [
             Value::Expr(body),
-            Value::Expr(variable),
+            variable @ (Value::Expr(_) | Value::List(_)),
             Value::Text(method),
             over,
         ] if !matches!(over, Value::Nothing) => {
             Method::parse(method)?;
-            crate::definite::integrate(ctx, *body, *variable, method, over).map(Value::Expr)
+            let variable = crate::definite::bound_argument(ctx, variable)?;
+            crate::definite::integrate(ctx, *body, variable, method, over).map(Value::Expr)
         }
         _ => integrate_at_depth(ctx, arguments, crate::rubi::SEARCH_DEPTH),
     }

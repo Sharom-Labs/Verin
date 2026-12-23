@@ -1,6 +1,7 @@
 """Exercise cache decisions without invoking the real extractors."""
 
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -14,6 +15,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import extract_cache as cache
 import extract_model as model
 import gate
+
+
+RUN = subprocess.run
 
 
 class ExtractionCache(unittest.TestCase):
@@ -40,6 +44,21 @@ class ExtractionCache(unittest.TestCase):
         self.enterContext(patch.object(model.subprocess, 'run', side_effect=self.run_tool))
         # The fake tools are not git checkouts; test_toolchain covers the pin check.
         self.enterContext(patch.object(model, 'toolchain_problem', return_value=None))
+        self.enterContext(patch.object(cache, 'toolchain_problem', return_value=None))
+        suffix = '.exe' if os.name == 'nt' else ''
+        for binary in ('rustc', 'cargo'):
+            self.put(f'toolchain/bin/{binary}{suffix}', binary)
+        self.put('toolchain/lib/rustlib/manifest-rustc-test-host', f'file:bin/rustc{suffix}\n')
+        self.put('toolchain/lib/rustlib/manifest-rust-std-test-host', 'file:lib/host-std.rlib\n')
+        self.put('toolchain/lib/host-std.rlib', 'host std')
+        self.environment = {'HOME': str(self.root)}
+        self.put('.cache/charon/miri-sysroot/nightly/lib/rustlib/test-host/lib/libcore.rmeta', 'core')
+
+    def tool_query(self, command, _environment):
+        return {
+            'toolchain-path': str(self.root / 'toolchain'),
+            'toolchain-version': 'nightly', '-vV': 'host: test-host\n',
+        }[command[-1]]
 
     @staticmethod
     def lean_text(value, extra=''):
@@ -156,11 +175,11 @@ with locks.machine_lock('extract'):
         listing = subprocess.CompletedProcess([], 0, stdout=source + b"\0")
 
         def source_key():
-            with (patch.object(cache, '_run', return_value=str(self.root / 'toolchain')),
+            with (patch.object(cache, '_run', side_effect=self.tool_query),
                   patch.object(cache.Fingerprints, '_graph'),
                   patch.object(cache.Fingerprints, '_crate_directories', return_value=[self.source.parent]),
                   patch.object(cache.subprocess, 'run', return_value=listing)):
-                return cache.Fingerprints({}).of(self.step)
+                return cache.Fingerprints(self.environment).of(self.step)
 
         old = source_key()
         self.assertIsNotNone(old)
@@ -195,6 +214,74 @@ with locks.machine_lock('extract'):
               patch.object(gate.subprocess, 'run', side_effect=run)):
             self.assertEqual(gate.gate_steps(args, [], time.perf_counter(), [], None), 0)
         self.assertEqual(self.commands, ['charon'])
+
+    def test_source_hit_checks_dependencies_and_the_generated_model(self):
+        # A directory symlink is the normal layout for the shared licenses.
+        # Files in the dependency still have to invalidate a passing check.
+        licenses = self.put('LICENSES/license.txt', 'license')
+        try:
+            (self.source.parent / 'LICENSES').symlink_to(licenses.parent, target_is_directory=True)
+        except OSError as failure:
+            self.skipTest(f'creating a directory symlink is unsupported: {failure}')
+        external = Path(self.enterContext(TemporaryDirectory())) / 'lib.rs'
+        external.write_text('original build dependency', encoding='utf-8')
+        RUN(['git', 'init', '-q', self.root], check=True, capture_output=True)
+        graph = {
+            'packages': {
+                name: {'name': name, 'manifest_path': str(file.parent / 'Cargo.toml')}
+                for name, file in [('verin-elementary-functions', self.source),
+                                   ('verin-kernel', self.kernel), ('external', external)]
+            },
+            'nodes': {
+                'verin-elementary-functions': {'deps': [
+                    {'pkg': 'verin-kernel', 'dep_kinds': [{'kind': None}]},
+                ]},
+                'verin-kernel': {'deps': [{'pkg': 'external', 'dep_kinds': [{'kind': 'build'}]}]},
+                'external': {'deps': []},
+            },
+        }
+
+        def run(command, **kwargs):
+            if command[0] == 'git':
+                return RUN(command, **kwargs)
+            if command[0] != self.step:
+                return self.run_tool(command, **kwargs)
+            with patch.object(sys, 'argv', command):
+                try:
+                    model.extract(self.step, (), lambda text: text, 'test extraction')
+                except SystemExit as failure:
+                    return subprocess.CompletedProcess(command, 1, stdout=str(failure))
+            return subprocess.CompletedProcess(command, 0, stdout='')
+
+        args = Namespace(jobs=2, lean_build=None, restart_baselines=False,
+                         no_skip=False, detail=False)
+        with (patch.object(gate, 'steps', return_value=[(self.step, [self.step, '--check'], self.root)]),
+              patch.object(gate, 'common_directory', return_value=self.common),
+              patch.object(gate, 'environment', return_value=self.environment),
+              patch.object(gate, 'git', return_value='head'),
+              patch.object(gate, 'lean_preflight', return_value=(None, False)),
+              patch.object(gate, 'append_history'),
+              patch.object(cache, '_run', side_effect=self.tool_query),
+              patch.object(cache.Fingerprints, '_graph', return_value=graph),
+              patch.object(gate.subprocess, 'run', side_effect=run)):
+            def check(expected, calls):
+                self.commands.clear()
+                self.assertEqual(gate.gate_steps(args, [], time.perf_counter(), [], None), expected)
+                self.assertEqual(self.commands, calls)
+
+            check(0, ['charon', 'aeneas'])
+            check(0, [])
+            for dependency in (self.kernel, external):
+                with self.subTest(dependency=dependency):
+                    dependency.write_text('a changed dependency', encoding='utf-8')
+                    check(0, ['charon'])
+                    check(0, [])
+            self.put(self.output, self.lean_text(2))
+            check(1, ['charon', 'aeneas'])
+            # A failed comparison must not turn the next attempt into a hit.
+            check(1, ['charon', 'aeneas'])
+            self.put(self.output, self.lean)
+            check(0, [])
 
     def test_tool_and_model_changes_invalidate_a_pass(self):
         self.check(['charon', 'aeneas'])

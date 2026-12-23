@@ -11,6 +11,7 @@ These reference skeletons describe the implemented interfaces. See the
 - [`units`](units.md)
 - [`sets`](sets.md)
 - [`numeric`](numeric.md)
+- [`number_theory`](number_theory.md)
 - [`algebra`](algebra.md)
 - [`algebraic_numbers`](algebraic_numbers.md)
 - [`elementary_functions`](elementary_functions.md)
