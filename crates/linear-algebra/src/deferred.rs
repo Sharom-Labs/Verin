@@ -213,6 +213,9 @@ fn finite_entries(ctx: &Ctx<'_>, a: Expr) -> Result<bool, Error> {
 }
 
 fn det_guard(ctx: &Ctx<'_>, a: Expr) -> Result<(Expr, Vec<Expr>), Error> {
+    if operations::inverse::square_product_has_rank_deficit(ctx, a)? {
+        return Err(singular());
+    }
     let (d, mut g) = split_guards(ctx, invoke(ctx, "determinant", &[a])?)?;
     if is_zero(ctx, d)? {
         return Err(singular());

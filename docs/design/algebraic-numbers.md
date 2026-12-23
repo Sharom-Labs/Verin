@@ -280,8 +280,12 @@ to 6144 bits. Unsupported inputs or exhausted budgets raise, not guess.
 | `e.minimal_polynomial(x)` | primitive irreducible polynomial over the rationals |
 | `e.to_root()` | one canonical root of the minimal polynomial |
 
-Root operations return rationals, canonical radicals, or root values. SymPy's names
-are `rootof`/`CRootOf`, `Poly.all_roots`, `Poly.real_roots`.
+Root operations return rationals, canonical radicals, or root values. They
+also accept a univariate `Polynomial` over `Integers` or `Rationals`, such as
+one returned by `characteristic_polynomial(t)` for a matrix in that entry
+domain. Pass the undecorated symbol naming the formal variable. Finite-field
+coefficients are not lifted to rational numbers for these root queries.
+SymPy's names are `rootof`/`CRootOf`, `Poly.all_roots`, `Poly.real_roots`.
 
 ## Printing and parsing (built)
 

@@ -10,8 +10,15 @@ use super::{
 };
 use crate::enclosure::intervals::product_up;
 
-pub(super) fn enclose(z: &Complex, s: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
-    if !is_real(s) || lower(&s.real)?.signum() <= 0 {
+pub(super) fn enclose(
+    z: &Complex,
+    s: &Complex,
+    bits: u64,
+    run: &Run,
+    order_partial: bool,
+) -> Result<Complex, Error> {
+    let s_lower = lower(&s.real)?;
+    if !is_real(s) || s_lower.signum() <= 0 {
         return Err(ArithmeticError::NotDetermined.into());
     }
     let w = bits + 36;
@@ -22,12 +29,21 @@ pub(super) fn enclose(z: &Complex, s: &Complex, bits: u64, run: &Run) -> Result<
     }
     let gap = Dyadic::ONE.subtract(&q)?;
     let tolerance = Dyadic::power_of_two(-(bits as i64) - 10);
+    // For the derivative in s, each Mellin moment inserts log(t)-ψ(s).
+    // Cauchy–Schwarz bounds its absolute expectation by sqrt(ψ₁(s)).
+    // The decreasing trigamma summands give ψ₁(s) ≤ 1/s²+1/s, so the
+    // differentiated coefficients are bounded by 1+1/s.
+    let coefficient_bound = if order_partial {
+        Dyadic::ONE.add(&quotient_up(&Dyadic::ONE, &s_lower, run)?)?
+    } else {
+        Dyadic::ONE
+    };
     let first_omitted_limit = tolerance.multiply(&gap, run)?;
     // Li_s(z) = -Σ u^k Δ^(k−1) f(1), u=z/(z−1), f(j)=j^(−s),
     // with Δf(j)=f(j)−f(j+1). In the positive real Mellin integral the
     // finite difference inserts (1−exp(−t))^(k−1), so the coefficients
     // lie in [0,1]. Summing the remaining geometric series is rigorous.
-    let mut q_power = q.clone();
+    let mut q_power = product_up(&q, &coefficient_bound, run)?;
     let mut truncation = None;
     for n in 0..=192 {
         run.check()?;
@@ -55,6 +71,12 @@ pub(super) fn enclose(z: &Complex, s: &Complex, bits: u64, run: &Run) -> Result<
                 .divide(&base.real.square_root(w, run)?, w, run)?
         } else {
             power(&base, &minus_s, w, run)?.real
+        };
+        let coefficient = if order_partial {
+            let log = crate::enclosure::hooks::log(&base, w, run)?.real;
+            coefficient.multiply(&log.negate(), w, run)?
+        } else {
+            coefficient
         };
         differences.push(coefficient);
     }
