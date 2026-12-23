@@ -983,6 +983,48 @@ vanish. Thus the rotation and the reciprocal spellings preserve the
 domain of this closed value. In general, replacing an inverse tangent by
 cotangent still needs proof that its cosine is nonzero.
 
+### Exact checks for the five sampled value agreements
+
+The rerun records five sampled value agreements. The following checks
+establish equality for the saved values on their full source domains;
+they do not reclassify the original automated audit or change the size
+ranking.
+
+- `verin-haversine-double-angle`: the haversine is
+  `(1 − cos(θ))/2 = sin²(θ/2)` for all complex `θ`. Neither side has a
+  pole or a branch choice. Set `θ = 2x`.
+- `e0d09c3`: the [circular-harmonic proof](#third-rational-fix-shared-circular-harmonics)
+  gives both the value identity and the pole equivalence for the saved
+  quotient, including the requirement that the original phase be defined.
+- `8baa9dd6`: put `s = √17`, `r = √2`, `a = √(17−s)`,
+  `b = √(2(17+s))`, `k = √34−r`, and `c = √(34+6s+k·a−8b)`.
+  The source and the result both have numerator `(s−1+r(a+c))/16`
+  and denominator the principal square root of
+  `D = (17−s)/32 + b/16 − (k+c)a/64 − kc/128`.
+  In forming `b`, the two positive roots can be multiplied without a
+  branch change. The rational bounds `4 < s < 4.2`, `3.5 < a < 3.7`,
+  `6.4 < b < 6.6`, and `4.4 < k < 4.5` give `4.5 < c < 5` and
+  `D > 3/40`. Thus both closed quotients are defined and equal.
+- `92f3bcc4`: the result only groups summands with the same reciprocal
+  fourth power. Write `t` for either of the two sums in the exponent
+  denominators and `L = log(x)` for either of the two logarithms.
+  The exponents `−(t+L)²/t` and `−(t−L)²/t` differ by `−4L`, and
+  `exp(−4L) = x⁻⁴` wherever the original logarithm is defined. Each
+  pair cancels exactly there. The saved expression still requires both
+  `t` values to be nonzero and both logarithms and reciprocal powers
+  to be defined. An unconditional zero would lose those restrictions.
+- `08f01f2c`: put `t = x₁−x₂`, `h = x₀·√t`,
+  `E = exp(x₅t)`, and `L = log(x₃E/x₄)`, using the corpus's symbol
+  indices. With `A = exp(−(h/2+L/h)²/2)` and
+  `B = exp(−(h/2−L/h)²/2)`, the source is
+  `√2·(A − x₄ E⁻¹ B/x₃)/(2√π·h)`. The result brings the factor
+  `x₃` into the common denominator and uses the entire identity
+  `E⁻¹ B = exp(−x₅t−(h/2−L/h)²/2)`. Both keep the same principal
+  square root and logarithm; `t⁻¹ᐟ²` equals `1/√t` for `t ≠ 0`
+  using that same principal value. Both require `x₀`, `t`, `x₃`, and
+  `x₄` to be nonzero and the same logarithm to be defined. No
+  exponential becomes a divisor with a zero.
+
 ### Recheck after preserving partial piecewise tests
 
 The 183-input rerun after the piecewise construction fix above returned
