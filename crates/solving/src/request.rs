@@ -229,6 +229,16 @@ pub(crate) fn prepare(
                 .iter()
                 .any(|f| function == f.id())
         {
+            let [left, right] = arguments else {
+                return Err(invalid("expression", "expected two sides of an inequality"));
+            };
+            // An order comparison needs real operands, not necessarily
+            // real unknowns. In particular, |z| is real for complex z.
+            if ctx.facts(*left)?.domain.standard.contains(D::REALS)
+                && ctx.facts(*right)?.domain.standard.contains(D::REALS)
+            {
+                continue;
+            }
             for &x in vars {
                 if build::mentions(ctx, c, &[x])?
                     && !ctx.facts(x)?.domain.standard.contains(D::REALS)
@@ -243,12 +253,9 @@ pub(crate) fn prepare(
                 {
                     return Err(invalid(
                         "domain",
-                        "order comparisons require real unknowns; use domain=Reals",
+                        "order comparisons need real operands; constrain the unknown to Reals or compare a real-valued expression",
                     ));
                 }
-            }
-            if arguments.len() != 2 {
-                return Err(invalid("expression", "expected two sides of an inequality"));
             }
         }
     }

@@ -210,3 +210,22 @@ fn assert_closed_solutions(cases: &[(&str, &str)]) {
         });
     }
 }
+
+#[test]
+fn a_real_magnitude_bound_filters_complex_roots_without_changing_their_domain() {
+    with_ctx(|ctx| {
+        for (expression, expected) in [
+            ("z^2 + 1 = 0 ∧ abs(z) < 2", &["I", "-I"][..]),
+            ("z^2 + 1 = 0 ∧ abs(z) < 1", &[]),
+        ] {
+            let result = solve_with(ctx, expression, "z", "auto")?;
+            assert!(ctx.is_complete(result, Default::default())?);
+            let roots = ctx.solution_values(result, Default::default())?;
+            assert_eq!(roots.len(), expected.len());
+            for root in expected {
+                assert!(roots.contains(&vec![parse(ctx, root)]));
+            }
+        }
+        Ok(())
+    });
+}
