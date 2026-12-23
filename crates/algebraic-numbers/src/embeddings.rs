@@ -42,6 +42,23 @@ pub fn embedding(ctx: &Ctx<'_>, p: &IntegerPolynomial, index: usize) -> Result<E
     ctx.construct(root_function(ctx)?, &[reading::lambda_of(ctx, p)?, index])
 }
 
+/// Prove that a finite scalar vanishes by finding the relation `X = 0` in
+/// the exact algebraic quotient. A failed or unsupported reduction is not
+/// proof of nonzeroness.
+pub fn proves_zero(ctx: &Ctx<'_>, value: Expr) -> Result<bool, Error> {
+    if !ctx.facts(value)?.is_finite_scalar() {
+        return Ok(false);
+    }
+    use verin_checking::checkers::roots::quotient::bounded_annihilator;
+    match bounded_annihilator(ctx, value, 1) {
+        Ok(relation) => Ok(relation.degree() == Some(1) && relation.coefficient(0).is_zero()),
+        Err(_) => {
+            ctx.check()?;
+            Ok(false)
+        }
+    }
+}
+
 /// Prove the order of two real algebraic expressions. Enclosures resolve
 /// separated values cheaply; exact composition resolves equal values too.
 pub fn compare_real(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<std::cmp::Ordering, Error> {

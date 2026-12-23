@@ -96,6 +96,7 @@ fn domain(
     let mut logarithms = false;
     let mut total_key = None;
     let mut total_on_reals_key = None;
+    let mut constant_key = None;
     while let Some(expression) = pending.pop() {
         let view = ctx.view(expression)?;
         // Leaves need no visit record: they add nothing.
@@ -145,6 +146,16 @@ fn domain(
                 } else if function != BuiltinFunction::Add.id()
                     && function != BuiltinFunction::Multiply.id()
                 {
+                    // A finite constant such as a canonical indexed root
+                    // does not depend on the definedness of its data arguments.
+                    let key = *constant_key
+                        .get_or_insert_with(|| ctx.registry().property_key("constant_enclosure"));
+                    if key.is_some_and(|key| {
+                        matches!(ctx.property(function, key), Some(PropertyValue::Native(_)))
+                    }) && ctx.facts(expression)?.is_finite_scalar()
+                    {
+                        continue;
+                    }
                     // A total function's call, as a declared function's
                     // below: defined wherever its arguments are.
                     let total = has_domain_property(ctx, function, crate::TOTAL, &mut total_key)

@@ -1,12 +1,12 @@
 //! The minimal polynomial of a 2×2 matrix is its characteristic polynomial
 //! unless the matrix is scalar, when the degree drops from two to one.
 
-use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, NodeView, Truth};
+use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, Truth};
 
 use crate::matrix::Rows;
 use crate::operations::invalid;
 use crate::symbolic::{
-    integer,
+    integer, is_number, mentions,
     reduction_cases::{conjunction, under},
     subtract,
 };
@@ -28,22 +28,24 @@ pub(super) fn small_symbolic(
         entries[2] = matrix.entry(ctx, 1, 0)?;
         entries[3] = matrix.entry(ctx, 1, 1)?;
     }
-    let mut symbolic = false;
+    let mut nonrational = false;
     for &entry in &entries[..size * size] {
-        match ctx.view(entry)? {
-            NodeView::Integer(_) | NodeView::Rational(_) => (),
-            NodeView::Symbol(_) if ctx.facts(entry)?.is_finite_scalar() => symbolic = true,
-            _ => return Ok(None),
+        if is_number(ctx, entry)? {
+            continue;
         }
+        if !ctx.facts(entry)?.is_finite_scalar() {
+            return Ok(None);
+        }
+        if mentions(ctx, entry, variable)? {
+            return Err(invalid(
+                "variable",
+                "choose a variable distinct from the matrix parameters",
+            ));
+        }
+        nonrational = true;
     }
-    if !symbolic {
+    if !nonrational {
         return Ok(None);
-    }
-    if entries.contains(&variable) {
-        return Err(invalid(
-            "variable",
-            "choose a variable distinct from the matrix parameters",
-        ));
     }
     let linear = subtract(ctx, variable, a)?;
     if size == 1 {
