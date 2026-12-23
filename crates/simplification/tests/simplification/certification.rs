@@ -166,3 +166,44 @@ fn assert_algebraic_zero(input: &str) {
         Ok(())
     });
 }
+
+#[test]
+fn a_rational_coefficient_cancels_a_power_offset() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes")]);
+        let input = parse(ctx, "(2/3)**(x-2)*4/9");
+        let (result, trace) = record(ctx, |ctx| ctx.simplify(input, SimplifyOptions::default()));
+        let result = result?;
+        let compact = parse(ctx, "(2/3)**x");
+        assert!(
+            verin_simplification::size(ctx, result)? <= verin_simplification::size(ctx, compact)?
+        );
+        assert_eq!(trace.certify(ctx, result)?.1, EvidenceLevel::VerinProved);
+        Ok(())
+    });
+}
+
+#[test]
+fn positive_rational_power_offset_cancellation_keeps_the_exponent_pole() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes"), ("y", "Complexes")]);
+        let input = parse(ctx, "(7/5)**(x/y-1)*7/5");
+        let (result, trace) = record(ctx, |ctx| ctx.simplify(input, SimplifyOptions::default()));
+        let result = result?;
+        let compact = parse(ctx, "(7/5)**(x/y)");
+        assert!(
+            verin_simplification::size(ctx, result)? <= verin_simplification::size(ctx, compact)?
+        );
+        assert_eq!(trace.certify(ctx, result)?.1, EvidenceLevel::VerinProved);
+        let at = |y| {
+            ctx.substitute_exact(
+                result,
+                &[(parse(ctx, "y"), parse(ctx, y))],
+                Default::default(),
+            )
+        };
+        assert_eq!(at("1")?, parse(ctx, "(7/5)**x"));
+        assert!(matches!(at("0"), Err(e) if matches!(e.kind, ErrorKind::Undefined { .. })));
+        Ok(())
+    });
+}
