@@ -146,6 +146,40 @@ def test_bessel_quadratic_germ_at_positive_argument_center(fn, real, imag):
         assert exact(imag).element_of(box.imaginary).always()
 
 
+@pytest.mark.parametrize("fn,power,coefficient", [
+    (special.spherical_bessel_first_kind, 4, Rational(-1, 210)),
+    (special.spherical_bessel_second_kind, -1, Rational(-1, 2)),
+])
+def test_integer_degree_spherical_bessel_origin_needs_no_branch_side(fn, power, coefficient):
+    x = Symbol("spherical_integer_degree_origin_x")
+    germ = fn(x, order=2).series_expansion(x, up_to=4)
+    assert germ.coefficient_of(power=x**power) == coefficient
+
+
+@pytest.mark.parametrize("fn,power,ref", [
+    (special.spherical_bessel_first_kind, Rational(1, 2), "0.62665706865775012560394132120276131325"),
+    (special.spherical_bessel_second_kind, Rational(-3, 2), "-0.79788456080286535587989211986876373695"),
+])
+def test_noninteger_spherical_bessel_origin_includes_the_principal_scale(fn, power, ref):
+    x = Symbol("spherical_fractional_degree_origin_x")
+    germ = fn(x, order=Rational(1, 2)).series_expansion(x, up_to=1, side="right")
+    coefficient = germ.coefficient_of(power=x**power)
+    assert exact(ref).element_of(coefficient.numeric(bits=16).enclosure).always()
+
+
+@pytest.mark.parametrize("fn,imaginary", [
+    (special.hankel_first_kind, "-1.0743757779660044749859913417857276583957748286184914662684405812"),
+    (special.hankel_second_kind, "1.0743757779660044749859913417857276583957748286184914662684405812"),
+])
+def test_hankel_origin_singular_germ_has_the_kind_specific_imaginary_part(fn, imaginary):
+    x = Symbol("hankel_fractional_origin_x")
+    germ = fn(x, order=Rational(1, 3)).series_expansion(x, up_to=1, side="right")
+    coefficient = germ.coefficient_of(power=x**Rational(-1, 3))
+    rect = coefficient.numeric(bits=16).enclosure
+    assert exact("0").element_of(rect.real).always()
+    assert exact(imaginary).element_of(rect.imaginary).always()
+
+
 def test_cylindrical_j_reflects_negative_integer_order_exactly():
     x = Symbol("cylindrical_order_reflection_x")
     assert special.bessel_first_kind(x, order=-3) == -special.bessel_first_kind(x, order=3)

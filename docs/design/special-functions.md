@@ -763,6 +763,16 @@ pole at zero. At regular nonzero arguments either derivative is
 $\nu F_\nu/x-F_{\nu+1}$, equivalently
 $(F_{\nu-1}-F_{\nu+1}-F_\nu/x)/2$. The composition rule is
 guarded on the principal slit plane and excludes the quotient at zero.
+On the positive side at the origin, Hankel jets use $J\pm iY$ and
+spherical jets for supported rational orders use the cylindrical jet
+with its shifted order and square-root scale. For supported
+nonnegative integer spherical degree $n$, there is no cut at the
+origin: the first kind has a Taylor germ starting with
+$x^n/(2n+1)!!$, while the second kind has a Laurent germ starting
+with $-(2n-1)!!x^{-n-1}$. With starting exponent $r$, the ratio of
+successive coefficients of $x^{r+2k}$ is
+$-1/[2k(2k+2r+1)]$ for $k\ge1$. The even steps do not hit the other
+indicial root, so no logarithmic term is required.
 
 For a positive rational argument center and fixed rational order, the
 cylindrical, Hankel, and spherical Taylor jets start at the value and
