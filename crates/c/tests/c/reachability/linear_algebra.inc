@@ -93,6 +93,8 @@ CHECK_C_SYMBOL(verin_contains);
 CHECK_C_SYMBOL(verin_contains_options_init);
 CHECK_C_SYMBOL(verin_decomposition_factor);
 CHECK_C_SYMBOL(verin_decomposition_factor_options_init);
+CHECK_C_SYMBOL(verin_decomposition_kind_of);
+CHECK_C_SYMBOL(verin_decomposition_kind_of_options_init);
 CHECK_C_SYMBOL(verin_decomposition_solve);
 CHECK_C_SYMBOL(verin_decomposition_solve_options_init);
 CHECK_C_SYMBOL(verin_eigenvalue);
@@ -445,6 +447,12 @@ CHECK_C_SYMBOL(verin_frame_tree_options_init);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_decomposition_factor(ctx, parse(ctx, "eigen_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))"), "V", VERIN_NUL_TERMINATED, NULL, &result), "verin_decomposition_factor");
+}
+{
+    char* result = NULL;
+    size_t length = 0;
+    check_operation_status(ctx, verin_decomposition_kind_of(ctx, parse(ctx, "eigen_decomposition(matrix((1,0),(0,1)), matrix((2,0),(0,3)))"), NULL, &result, &length), "verin_decomposition_kind_of");
+    verin_text_free(result);
 }
 {
     verin_expression result = VERIN_NO_EXPRESSION;

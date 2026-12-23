@@ -50,6 +50,13 @@ fn errors_module(py: Python<'_>) -> PyResult<&Bound<'_, PyModule>> {
         .map(|module| module.bind(py))
 }
 
+pub(crate) fn undecidable_comparison(py: Python<'_>) -> PyResult<PyErr> {
+    let exception = errors_module(py)?.getattr("UndecidableComparison")?.call1((
+        "cannot decide whether this expression equals the number; use expression.equal_to(number).always() for a three-valued answer (convert floats with an explicit reading)",
+    ))?;
+    Ok(PyErr::from_value(exception))
+}
+
 /// The Python exception for an engine error, with its structured data as
 /// attributes (`condition`, `name`, `suggestions`, `parameter`).
 /// Expressions in the error belong to the default workspace; see

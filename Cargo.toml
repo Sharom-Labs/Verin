@@ -81,6 +81,12 @@ opt-level = 1
 [profile.dev.package.verin-core-functions]
 opt-level = 1
 
+# Core functions link against number theory. At opt-level 1 rustc reuses the
+# generic kernel code that a dependency has instantiated, so an unoptimized
+# copy there slows core functions down.
+[profile.dev.package.verin-number-theory]
+opt-level = 1
+
 [profile.dev.package.verin-polynomials]
 opt-level = 1
 

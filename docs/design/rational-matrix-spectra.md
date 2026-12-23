@@ -67,3 +67,14 @@ implies independence of all the chain vectors; the engine checks the chain
 relations in the residue field before evaluating any embedding. No separate
 spectral certificate checker is installed for these operations, so the results
 do not expose an `evidence` attribute.
+
+## Minimal polynomials
+
+`A.minimal_polynomial(t)` returns the monic expression of least degree
+annihilating an exact rational matrix: each irreducible characteristic
+factor occurs to the size of its largest Jordan block. For explicit 1×1
+and 2×2 matrices whose entries are rationals or finite scalar symbols,
+choose `t` distinct from the entry symbols. A symbolic 2×2 matrix has the
+linear polynomial precisely on the scalar-matrix case and its characteristic
+polynomial otherwise. When neither case can be ruled out, the expression is
+`Piecewise`, so specializing the parameters also specializes the degree.

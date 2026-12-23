@@ -56,7 +56,7 @@ def test_logic_operators_combine_conditions():
 
 def test_a_python_bool_where_a_condition_belongs_teaches_equal_to():
     with pytest.raises(UsageError, match="equal_to"):
-        (x > 0) & (x == 1)
+        (x > 0) & (x == Integer(1))
 
 
 def test_a_condition_has_no_truth_value():
@@ -182,7 +182,7 @@ def test_dry_run_uses_the_values_domain_and_teaches_condition_syntax():
     assert (1 / x).allows(x.equal_to(0)) is False
     assert x.allows(x < 0) is True
     with pytest.raises(UsageError, match="equal_to"):
-        x.allows(x == 0)
+        x.allows(x == Integer(0))
 
 
 def test_refinement_is_targeted_eager_lazy_and_before_simplify():

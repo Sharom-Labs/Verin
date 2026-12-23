@@ -115,6 +115,7 @@ pub(super) fn at_top(method: &mut Gruntz<'_, '_>, e: Expr) -> Result<Option<Answ
     else {
         return Ok(None);
     };
+    let named = NamedFunctions::default().of(ctx, function);
     if let &[x] = arguments
         && let Some(
             head @ (Named::SineIntegral
@@ -125,7 +126,7 @@ pub(super) fn at_top(method: &mut Gruntz<'_, '_>, e: Expr) -> Result<Option<Answ
             | Named::HyperbolicCosineIntegral
             | Named::ExponentialIntegral
             | Named::LogarithmicIntegral),
-        ) = NamedFunctions::default().of(ctx, function)
+        ) = named
         && let Some(outcome) = integral_real_tail(method, head, x)?
     {
         return Ok(Some(Answer {
@@ -134,7 +135,16 @@ pub(super) fn at_top(method: &mut Gruntz<'_, '_>, e: Expr) -> Result<Option<Answ
             cites: method.cites.clone(),
         }));
     }
-    if NamedFunctions::default().of(ctx, function) == Some(Named::LambertW) {
+    if let Some(head) = named
+        && let Some(outcome) = bessel_airy_at_top(method, head, arguments)?
+    {
+        return Ok(Some(Answer {
+            outcome,
+            conditions: Vec::new(),
+            cites: method.cites.clone(),
+        }));
+    }
+    if named == Some(Named::LambertW) {
         let &[z, k] = arguments else {
             return Ok(None);
         };
@@ -171,7 +181,7 @@ pub(super) fn at_top(method: &mut Gruntz<'_, '_>, e: Expr) -> Result<Option<Answ
         | Named::GammaLower
         | Named::GammaUpper
         | Named::ZetaFunction),
-    ) = NamedFunctions::default().of(ctx, function)
+    ) = named
     else {
         return Ok(None);
     };
@@ -275,4 +285,59 @@ fn integral_real_tail(
         (Named::ExponentialIntegral, -1) => Outcome::Value(ctx.integer(Integer::ZERO)?),
         _ => return Ok(None),
     }))
+}
+
+/// Only real rays and fixed real orders are used here. On the negative
+/// ray the Airy solutions are linear combinations of J at orders ±1/3
+/// with prefactors O(sqrt(|x|)); their positive arguments grow as
+/// |x|^(3/2), so both solutions decay as O(|x|^(-1/4)). The
+/// K tail and its Hankel rotation decay as exp(-x)/sqrt(x) and 1/sqrt(x)
+/// respectively; the spherical normalization adds another 1/sqrt(x).
+/// The Ai connection to K then decays as well. For I at fixed order,
+/// the coefficients of its defining series are eventually positive;
+/// a positive term with higher exponent dominates the finite prefix.
+/// For Bi even the positive initial slope gives an unbounded lower bound.
+fn bessel_airy_at_top(
+    method: &mut Gruntz<'_, '_>,
+    head: Named,
+    arguments: &[Expr],
+) -> Result<Option<Outcome>, Stop> {
+    let ctx = method.ctx;
+    let x = match (head, arguments) {
+        (Named::AiryAi | Named::AiryBi, [x]) => *x,
+        (
+            Named::BesselJ
+            | Named::BesselY
+            | Named::BesselI
+            | Named::BesselK
+            | Named::HankelFirst
+            | Named::HankelSecond
+            | Named::SphericalJ
+            | Named::SphericalY,
+            [x, order],
+        ) => {
+            if method.mentions(*order)?
+                || !ctx.facts(*order)?.is_finite_scalar()
+                || !super::outcome::is_real(ctx, *order)?
+            {
+                return Ok(None);
+            }
+            *x
+        }
+        _ => return Ok(None),
+    };
+    if !super::outcome::is_real(ctx, x)? {
+        return Ok(None);
+    }
+    let ray = soften(method.limit(x))?;
+    Ok(match ray {
+        Some(Outcome::PositiveInfinity) if matches!(head, Named::BesselI | Named::AiryBi) => {
+            Some(Outcome::PositiveInfinity)
+        }
+        Some(Outcome::PositiveInfinity) => Some(Outcome::Value(ctx.integer(Integer::ZERO)?)),
+        Some(Outcome::NegativeInfinity) if matches!(head, Named::AiryAi | Named::AiryBi) => {
+            Some(Outcome::Value(ctx.integer(Integer::ZERO)?))
+        }
+        _ => None,
+    })
 }

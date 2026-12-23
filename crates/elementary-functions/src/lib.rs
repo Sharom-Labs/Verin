@@ -103,6 +103,27 @@ pub const TOTAL: &str = "total";
 pub const EXPONENTIAL_BASE: &str = "exponential_base";
 
 pub use constants::is_imaginary_unit;
+
+/// Exact real and imaginary coefficients of a canonical Gaussian rational.
+#[doc(hidden)]
+pub fn gaussian_parts(
+    ctx: &verin_kernel::Ctx<'_>,
+    value: verin_kernel::Expr,
+) -> Result<Option<(verin_kernel::Rational, verin_kernel::Rational)>, verin_kernel::Error> {
+    complex_parts::gaussian::read(ctx, value)
+        .map(|parts| parts.map(|parts| (parts.real, parts.imaginary)))
+}
+
+/// Construct a number from exact rectangular coefficients.
+#[doc(hidden)]
+pub fn gaussian_number(
+    ctx: &verin_kernel::Ctx<'_>,
+    real: &verin_kernel::Rational,
+    imaginary: &verin_kernel::Rational,
+) -> Result<verin_kernel::Expr, verin_kernel::Error> {
+    complex_parts::gaussian::build(ctx, real, imaginary)
+}
+
 pub use notation::OPERATIONS;
 
 #[doc(hidden)]

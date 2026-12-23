@@ -2,7 +2,7 @@
 //! eigenvalue for the spectral norm; no singular vectors are needed.
 
 use verin_kernel::{
-    BuiltinFunction as F, Ctx, Error, Expr, Integer, NodeView, Rational, StaticNotation,
+    BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational, StaticNotation,
     StaticNotations, Value,
 };
 
@@ -150,8 +150,57 @@ fn spectral(ctx: &Ctx<'_>, matrix: &Dense) -> Result<Expr, Error> {
     if matrix.rows == 1 || matrix.columns == 1 {
         return frobenius(ctx, matrix);
     }
+    if matrix.rows == 2 || matrix.columns == 2 {
+        return two_axis_spectral(ctx, matrix);
+    }
     Err(invalid(
         "matrix",
-        "p=2 requires rational entries, a diagonal matrix, or a single row or column",
+        "p=2 requires rational entries, a diagonal matrix, or at most two rows or columns",
     ))
+}
+
+fn two_axis_spectral(ctx: &Ctx<'_>, matrix: &Dense) -> Result<Expr, Error> {
+    // Use the smaller Hermitian Gram matrix, M*Mᴴ or Mᴴ*M. The diagonal
+    // entries are squared lengths; the off-diagonal entries are conjugates.
+    let rows = matrix.rows == 2;
+    let length = if rows { matrix.columns } else { matrix.rows };
+    let axis = |i, j| {
+        if rows {
+            matrix.entry(i, j)
+        } else {
+            matrix.entry(j, i)
+        }
+    };
+    let two = integer(ctx, 2)?;
+    let square_magnitude = |e| ctx.power(magnitude(ctx, e)?, two);
+    let mut first = Vec::with_capacity(length);
+    let mut second = Vec::with_capacity(length);
+    let mut cross = Vec::with_capacity(length);
+    for i in 0..length {
+        ctx.check()?;
+        let (a, b) = (axis(0, i), axis(1, i));
+        first.push(square_magnitude(a)?);
+        second.push(square_magnitude(b)?);
+        let Value::Expr(a_conjugate) = ctx.call_named("conjugate", &[Value::Expr(a)])? else {
+            return Err(Error::new(
+                ErrorKind::Internal,
+                "conjugation did not return an expression",
+            ));
+        };
+        cross.push(ctx.multiply(a_conjugate, b)?);
+    }
+    let a = sum(ctx, &first)?;
+    let b = sum(ctx, &second)?;
+    let delta = ctx.power(subtract(ctx, a, b)?, two)?;
+    let coupling = ctx.multiply(integer(ctx, 4)?, square_magnitude(sum(ctx, &cross)?)?)?;
+    let root = |e| super::spectral::singular::root(ctx, e);
+    let discriminant = root(ctx.add(delta, coupling)?)?;
+    let half = ctx.rational(Rational::new(
+        Integer::ONE,
+        Integer::from_i64(2),
+        ctx.run(),
+    )?)?;
+    // A sum of squares gives the discriminant, including coincident
+    // eigenvalues. The plus root is largest without comparing expressions.
+    root(ctx.multiply(half, sum(ctx, &[a, b, discriminant])?)?)
 }
