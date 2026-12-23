@@ -790,6 +790,13 @@ for the nested cube-root residual only with `FullSimplify`:
 Counts use the panel's leaf measure. The companion exact test also
 checks that a nonzero conjugate is not accepted as zero.
 
+The release rerun after merging `fb0603d2` completed all 183 Verin calls
+within the five-second cap. All values and condition lists matched the
+preceding panel exactly, so its value and domain audits still apply. No
+new correctness witness appeared. The rankings remain 41 / 100 / 41
+against `Simplify` and 53 / 106 / 19 against `FullSimplify`. The rerun
+used shared CPU slots and is not a new speed comparison.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
