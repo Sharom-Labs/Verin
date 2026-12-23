@@ -159,7 +159,7 @@ def test_bound_names_are_round_trip_presentation_only():
     from verin import Naturals, NoLimit, infinity
 
     k, j = Symbol("shownK"), Symbol("shownJ")
-    a, b = (1 / k**2).sum(k, (1, infinity)), (1 / j**2).sum(j, (1, infinity))
+    a, b = (1 / (1 + k**k)).sum(k, (1, infinity)), (1 / (1 + j**j)).sum(j, (1, infinity))
     assert a == b and hash(a) == hash(b)
     for variable, value in (("shownK", a), ("shownJ", b)):
         assert variable in str(value) and "#1" not in str(value)
@@ -200,3 +200,70 @@ def test_small_symbolic_closed_forms_are_normalized():
     assert "(normalizeN + 1)" in square_text and "(2·normalizeN + 1)" in square_text
     telescope_text = str((1 / (k * (k + 1))).sum(k, (1, n)))
     assert "normalizeN/(normalizeN + 1)" in telescope_text
+
+
+@pytest.mark.parametrize(("body", "start", "expected"), [
+    ("1/n^6", 1, "pi^6/945"),
+    ("n^3/3^n", 1, "33/8"),
+    ("(-1)^(n+1)/n", 1, "log(2)"),
+    ("1/(n*(n+1)*(n+2))", 1, "1/4"),
+    ("(-1)^n/(2*n+1)", 0, "pi/4"),
+    ("1/(4*n^2-1)", 1, "1/2"),
+    ("1/(n^2*(n+1))", 1, "pi^2/6-1"),
+    ("(-1)^n/(2*n+5)", 0, "pi/4-2/3"),
+])
+def test_infinite_sums_return_exact_values(body, start, expected):
+    from verin import infinity
+
+    n = Symbol("n")
+    answer = Expression.parse(body).sum(n, (start, infinity)).evaluate()
+    assert answer == Expression.parse(expected)
+
+
+def test_partial_fraction_sums_check_convergence_and_original_poles():
+    from verin import infinity
+
+    n = Symbol("n")
+    assert (1 / n - 1 / (2 * n + 1)).sum(n, (1, infinity)).evaluate() == infinity
+    assert (1 / (2 * n + 1) - 1 / n).sum(n, (1, infinity)).evaluate() == -infinity
+    rational_pole = (1 / (n**2 - 4)).sum(n, (1, infinity)).evaluate()
+    assert not rational_pole.is_complete()
+
+
+def test_symbolic_geometric_moment_keeps_its_convergence_condition():
+    from verin import Rational, Undefined, infinity
+
+    n = Symbol("n")
+    r = Symbol("r", domain=Reals)
+    answer = (n * r**n).sum(n, (1, infinity)).evaluate()
+    assert answer.substitute({r: Rational(-1, 2)}) == Rational(-2, 9)
+    assert answer.substitute({r: Integer(0)}) == Integer(0)
+    with pytest.raises(Undefined):
+        answer.substitute({r: Integer(2)})
+
+
+def test_noncontracting_polynomial_geometric_sums_report_their_outcomes():
+    from verin import NoLimit, infinity
+
+    n = Symbol("n")
+    over = (1, infinity)
+    assert (-n * 2**n).sum(n, over).evaluate() == -infinity
+    result = (n * (-1)**n).sum(n, over).evaluate()
+    assert isinstance(result, NoLimit)
+    assert result.bounds == [-infinity, infinity]
+
+
+def test_infinite_rational_product_checks_scale_decay_and_denominator_poles():
+    from verin import NoLimit, infinity
+
+    n = Symbol("n")
+    over = (1, infinity)
+    factor = (n + 1)**2 / (n * (n + 2))
+    assert factor.product(n, over) == Integer(2)
+    assert (n / (n + 2)).product(n, over) == Integer(0)
+    assert ((n + 2) / n).product(n, over) == infinity
+    oscillation = (-factor).product(n, over)
+    assert isinstance(oscillation, NoLimit)
+    assert oscillation.bounds == [Integer(-2), Integer(2)]
+    # A zero at index 2 does not license a value when index 3 is undefined.
+    assert not ((n - 2) / (n - 3)).product(n, over).is_complete()
