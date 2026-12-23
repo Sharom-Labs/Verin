@@ -429,14 +429,23 @@ size as their alternate spellings. Only value size
 is compared; retained conditions are reported, not counted as extra value
 size. Verin's output is not pre-simplified by Mathematica to count its size.
 
-**Open domain-change witness outside the scored panel.** For real `x,y`,
+**Open domain-change witness outside the scored panel.** Exact
+substitution into `Piecewise((7, x > 0 ∧ 1/y > 0), otherwise=3)` at
+`x = −1, y = 0` returns undefined instead of `3`. Substitution rebuilds
+both operands of the conjunction before deciding whether the first
+short-circuits. At `x = 1, y = 0`, where the second operand is reached,
+undefined is the correct result.
+
+**Nested domain-change witness outside the scored panel.** For real `x,y`,
 put `u = Piecewise((7, 1/y > 0), otherwise=8)` and
 `v = Piecewise((u, x > 0), otherwise=3)`. At `x = −1, y = 0` the outer
 otherwise branch should return `3` without asking the inner test. The
 constructor instead splices the inner branches into the outer partition.
 Exact substitution then encounters the pole inside the combined test and
 returns undefined. At `x = 1, y = 0` the pole is reached and the result
-should still be undefined.
+should still be undefined. The constructor now leaves an inner partition
+with partial tests nested, so substituting into the outer otherwise branch
+does not touch the inner pole.
 
 **Fixed domain-change witness outside the scored panel.** For real `x`,
 `Piecewise((7, abs(1/x) >= 0), otherwise=3)` was constructed as the
