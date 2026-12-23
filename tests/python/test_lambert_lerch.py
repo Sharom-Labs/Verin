@@ -147,3 +147,24 @@ def test_lerch_encloses_the_order_derivative_for_a_complex_shift():
     enclosed_real = exact("-0.249353081085704658872294614696204687448117").element_of(value.real).always()
     enclosed_imaginary = exact("-0.143270346678310200816304663173416122535307").element_of(value.imaginary).always()
     assert enclosed_real and enclosed_imaginary
+
+
+@pytest.mark.parametrize("center,reference", [
+    (Rational(1, 8), "0.532190847301578663547101712716821136304326834879315472401460467255"),
+    (Rational(-1, 8), "0.310628275290605448012508947360609723651076009702333458665024033438"),
+])
+def test_lerch_regular_germ_retains_the_shift(center, reference):
+    # Independently differentiated and summed the defining disk series.
+    x = Symbol("lerch_regular_jet_x")
+    germ = special.lerch_transcendent(x, s=1, a=Rational(1, 2)).series_expansion(x, at=center, up_to=2)
+    quadratic = germ.coefficient_of(power=(x-center)**2)
+    assert exact(reference).element_of(quadratic.numeric(bits=12).enclosure).always()
+
+
+def test_lerch_regular_germ_at_order_zero_matches_the_geometric_series():
+    x = Symbol("lerch_geometric_jet_x")
+    center = Rational(-1, 8)
+    germ = special.lerch_transcendent(x, s=0, a=Rational(3, 2)).series_expansion(x, at=center, up_to=2)
+    quadratic = germ.coefficient_of(power=(x-center)**2)
+    # At order zero the defining series sums to 1/(1-x), independent of a.
+    assert Rational(512, 729).element_of(quadratic.numeric(bits=12).enclosure).always()
