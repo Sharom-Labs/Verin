@@ -394,6 +394,13 @@ fixed positive real Hurwitz shift $a$, the linear coefficient at order
 zero is $\log\Gamma(a)-\log(2\pi)/2$, which reduces to $-\log(2)/2$ at
 $a=1/2$. The Laurent constant at
 one is $-\psi(a)$, with residue one as in the Riemann specialization.
+At fixed rational order $s\ne1$, expand a varying shift about a positive
+rational center using coefficients $(-1)^k(s)_k\zeta(s+k,a)/k!$.
+When $s+k=1$ and $k>0$, the zero of the rising factorial cancels the
+pole and the coefficient is $-1/k$. At a one-sided approach to zero
+through positive shifts, first separate $a^{-s}$ using the shift identity
+$\zeta(s,a)=a^{-s}+\zeta(s,a+1)$. The germ does not assign a value on the
+excluded boundary.
 
 `polylog(z, order=s)` continues $\sum_{n\ge1}z^n n^{-s}$ from the unit disk
 on the complex plane slit along $[1,\infty)$, with value zero at zero.
