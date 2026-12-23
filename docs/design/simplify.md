@@ -429,6 +429,13 @@ size as their alternate spellings. Only value size
 is compared; retained conditions are reported, not counted as extra value
 size. Verin's output is not pre-simplified by Mathematica to count its size.
 
+**Known domain-change witness outside the scored panel.** With real `x`,
+`Piecewise((7, abs(1/x) >= 0), otherwise=3)` was constructed as the
+unconditional value `7`. At `x = 0` the first test is undefined, so the
+source selects neither branch. The sign fact holds only where `1/x` is
+defined. `exp(1/x) > 0` exhibits the same defect. These are correctness
+regressions, not additional size measurements.
+
 The audit separately checks exact symbolic equality and agreement at exact
 substitutions (evaluated at up to 70 digits), including poles, negative and
 complex values, and piecewise boundaries where applicable. It keeps the
