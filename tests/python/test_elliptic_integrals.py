@@ -112,6 +112,33 @@ def test_incomplete_third_kind_preserves_both_denominators_in_the_amplitude_deri
     assert exact("1.425393290199596718317618564692018781621").element_of(slope).always()
 
 
+@pytest.mark.parametrize("parameter_varies", [False, True])
+def test_complete_third_kind_partials_are_regular_on_the_parameter_diagonal(parameter_varies):
+    x = Symbol("elliptic_third_diagonal_x")
+    fixed = exact("0.125")
+    n, m = (fixed, x) if parameter_varies else (x, fixed)
+    f = special.elliptic_integral_third_kind(characteristic=n, parameter=m)
+    slope = f.derivative(x).substitute({x: fixed}).numeric(bits=18).enclosure
+    # mpmath (90 digits) for the characteristic partial. On n=m the
+    # parameter's differentiated integrand is exactly half as large.
+    reference = exact("1.0095368368383493131906144521511249114822559707724388428908698155")
+    if parameter_varies:
+        reference /= 2
+    assert reference.element_of(slope).always()
+
+
+def test_incomplete_third_kind_retains_all_three_chain_rule_terms():
+    from verin import I
+
+    x = Symbol("elliptic_third_coupled_x")
+    phi = exact("0.25") + I / 8 + x / 2
+    f = special.elliptic_integral_third_kind(phi, characteristic=x, parameter=x / 2)
+    slope = f.derivative(x).substitute({x: exact("0.125")}).numeric(bits=18).enclosure
+    # mpmath (90 digits), differentiating the full complex-valued call.
+    assert exact("0.513042148973958805154166226392000394029953053581572081606936").element_of(slope.real).always()
+    assert exact("0.020277606744489895454671142563565776939822133496392208001874").element_of(slope.imaginary).always()
+
+
 def test_elliptic_text_does_not_guess_a_bare_parameter():
     assert Expression.parse("elliptic_integral_first_kind(modulus=1/2)") == special.elliptic_integral_first_kind(parameter=exact("0.25"))
     with pytest.raises(InvalidArgument, match="supply parameter=m or modulus=k"):

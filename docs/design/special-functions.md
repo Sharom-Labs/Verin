@@ -468,9 +468,15 @@ requires $1-n\sin^2\phi$ off the nonpositive-real slit: otherwise the
 straight path meets a pole. For the complete branch the corresponding
 characteristic cut is $n\in[1,\infty)$, distinct from the parameter cut.
 The fixed-characteristic, fixed-parameter amplitude derivative is the
-reciprocal of $(1-n\sin^2\phi)\sqrt{1-m\sin^2\phi}$. The enclosure
-majorant includes the geometric series of this extra factor, and the
-complete evaluator rejects the singular endpoint $n=1$.
+reciprocal of $(1-n\sin^2\phi)\sqrt{1-m\sin^2\phi}$. On the complete
+and incomplete moment charts, the characteristic and parameter partials
+multiply the original integrand by $\sin^2\theta/(1-n\sin^2\theta)$ and
+$\sin^2\theta/[2(1-m\sin^2\theta)]$, respectively. The resulting extra
+sine square shifts the moments by one, and a geometric-series majorant
+with the raised denominator exponent bounds the omitted coefficients.
+This does not require dividing by $n-m$. The chain rule includes each
+varying argument and retains the original cut conditions. The complete
+evaluator rejects the singular endpoint $n=1$.
 
 ## Exact orthogonal polynomials and spherical harmonics
 
