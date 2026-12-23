@@ -34,25 +34,35 @@ SAMPLED = r'''
 suiteSize[HoldComplete[Times[1, x_]]] := suiteSize[HoldComplete[x]];
 suiteSize[HoldComplete[Power[n_Integer, -1]]] /; n != 0 := 1;
 suiteSize[HoldComplete[Power[-1, Rational[1, 2]]]] := 1;
+(* The cheap point evaluator does not always recognize exact poles at
+   algebraic roots or at inverse trigonometric/exponential coordinates.
+   Refine unresolved points and potential counterexamples, without deciding
+   that a small nonzero number is zero. Bound this fallback at each point. *)
+frontierExact[e_] := Quiet[FullSimplify[RootReduce[e], TimeConstraint -> .12]];
+frontierZeroQ[e_] := With[{q = Quiet[e == 0]},
+    If[BooleanQ[q], q, TrueQ[frontierExact[e] === 0]]];
+frontierExactPole[h_] := MemberQ[Cases[h, Power[b_, e_] :>
+    (NumericQ[b] && TrueQ[Quiet[Re[e] <= 0]] && frontierZeroQ[b]), {0, Infinity}], True];
 (* Resolve the first active piecewise branch before testing its enclosing
    arithmetic. An inactive pole is not a source obstruction; an undefined
    ordered test is not False. Inspect shorter positions first so a nested
    branch is not visited before its enclosing branch selects it. *)
-frontierAt[h_] := Module[{held = h, failure = False, pos, pw, n, i, test, selected, value},
+frontierAt[h_, exact_:False] := Module[{held = h, failure = False, pos, pw, n, i, test, selected, value},
     While[failure === False && !FreeQ[held, _Piecewise],
         pos = First[MinimalBy[Position[held, _Piecewise, {1, Infinity}], Length]];
         pw = Extract[held, pos, HoldComplete];
         n = Replace[pw, HoldComplete[Piecewise[{pairs___}, ___]] :> Length[HoldComplete[pairs]]];
         selected = If[MatchQ[pw, HoldComplete[Piecewise[_]]], HoldComplete[0], Extract[pw, {1, 2}, HoldComplete]];
-        Do[test = frontierAt[Extract[pw, {1, 1, i, 2}, HoldComplete]];
+        Do[test = frontierAt[Extract[pw, {1, 1, i, 2}, HoldComplete], exact];
             If[test === True, selected = Extract[pw, {1, 1, i, 1}, HoldComplete]; Break[]];
             If[test =!= False,
                 selected = If[comparisonUndefined[test], HoldComplete[Undefined], HoldComplete[$Failed]];
                 Break[]], {i, n}];
-        value = frontierAt[selected];
+        value = frontierAt[selected, exact];
         If[comparisonUndefined[value] || value === $Failed, failure = value,
             held = ReplacePart[held, pos -> value]]];
-    If[failure =!= False, failure, If[suiteDefined[held], Quiet[ReleaseHold[held]], Undefined]]];
+    If[failure =!= False, failure,
+        If[suiteDefined[held] && !(exact && frontierExactPole[held]), Quiet[ReleaseHold[held]], Undefined]]];
 frontierSheets[points_, vs_] := If[points === {} || vs === {}, {},
     With[{base = Select[Last[points], !MemberQ[vs, First[#]] &]},
         Table[Join[base, (# -> z & /@ vs)], {z, {-2, -2+I/7, -2-I/7}}]]];
@@ -60,12 +70,15 @@ frontierAxisPoints[points_, vs_] := If[points === {} || vs === {}, {},
     With[{base = Last[points], unit = Join[Select[Last[points], !MemberQ[vs, First[#]] &], (# -> 1 & /@ vs)]},
         Flatten[Table[Join[Select[p, First[#] =!= x &], {x -> z}],
             {p, {base,unit}}, {x, Take[vs,UpTo[4]]}, {z, {0,-1,Pi/2,I Pi/2,I Pi}}],2]]];
-frontierProbe[source_, candidate_, guards_, sourceGuards_, point_] := Module[{a, b, g, d},
-    a = If[MemberQ[Quiet[ReleaseHold[sourceGuards /. point]], False], Undefined,
-        frontierAt[source /. point]];
-    b = frontierAt[candidate /. point];
+frontierAtPoint[source_, candidate_, guards_, sourceGuards_, point_, exact_] := Module[{a, b, g, sg, d},
+    sg = Quiet[ReleaseHold[sourceGuards /. point]];
     g = Quiet[ReleaseHold[guards /. point]];
+    If[exact, sg = (If[BooleanQ[#], #, frontierExact[#]] & /@ sg);
+        g = (If[BooleanQ[#], #, frontierExact[#]] & /@ g)];
+    a = If[MemberQ[sg, False], Undefined, frontierAt[source /. point, exact]];
+    b = frontierAt[candidate /. point, exact];
     Which[
+        !AllTrue[sg, BooleanQ], "unverified-point",
         suiteFinite[a] && (comparisonUndefined[b] || MemberQ[g, False]), "lost-domain",
         comparisonUndefined[a] && suiteFinite[b] && AllTrue[g, TrueQ], "extended-domain",
         suiteFinite[a] && suiteFinite[b] && !AllTrue[g, TrueQ], "unverified-guard",
@@ -82,15 +95,22 @@ frontierProbe[source_, candidate_, guards_, sourceGuards_, point_] := Module[{a,
                     True, "unverified-point"]],
         comparisonUndefined[a] && (comparisonUndefined[b] || MemberQ[g, False]), "both-undefined",
         True, "unverified-point"]];
+frontierProbe[source_, candidate_, guards_, sourceGuards_, point_] := Module[{verdict},
+    verdict = frontierAtPoint[source, candidate, guards, sourceGuards, point, False];
+    If[MemberQ[{"unverified-point", "unverified-guard", "wrong-value", "lost-domain", "extended-domain"}, verdict],
+        TimeConstrained[frontierAtPoint[source, candidate, guards, sourceGuards, point, True], .55, verdict],
+        verdict]];
 frontierAudit[source_, candidate_, guards_, sourceGuards_, assumptions_, points_, closed_, finite_] := Module[
     {bindings, results, agree, evidence, domain, verdict, index},
     bindings = comparisonUnbound[{source,candidate,guards,sourceGuards} /. #] & /@ points;
     If[AnyTrue[bindings, # =!= {} &], Return[<|"status" -> "unbound", "missing" -> bindings|>]];
     results = frontierProbe[source, candidate, guards, sourceGuards, #] & /@ points;
     agree = Count[results, "agreement"];
-    evidence = If[agree > 0 && !MemberQ[results, "wrong-value" | "lost-domain"],
-        If[suiteEqual[ReleaseHold[source], ReleaseHold[candidate], assumptions], "value-equal", "sampled"],
-        "unverified"];
+    evidence = Which[
+        agree > 0 && !MemberQ[results, "wrong-value" | "lost-domain"],
+            If[suiteEqual[ReleaseHold[source], ReleaseHold[candidate], assumptions], "value-equal", "sampled"],
+        closed && results === {"both-undefined"}, "empty-domain",
+        True, "unverified"];
     verdict = SelectFirst[{"wrong-value", "lost-domain", "extended-domain", "unverified-guard"},
         MemberQ[results, #] &, If[MemberQ[results, "unverified-point"], "unverified-point", evidence]];
     domain = Which[
@@ -192,46 +212,66 @@ def audit(session, case, result, *, is_native):
     ''')
 
 
-def measure_case(session, case, executable, index, previous=None):
+def measure_case(session, case, executable, index, previous=None, *, reaudit=False, reuse_audits=True):
     row = {k: case[k] for k in ('id', 'origin', 'source', 'expression', 'domains', 'families')}
     previous = previous or {}
-    if 'version' in previous:
-        row['version'] = previous['version']
-    for mode in MODES:
-        if mode in previous and status(previous[mode]) not in RETRY:
-            row[mode] = previous[mode].copy()
-    treatments = [('verin', lambda: native(case, executable)),
-                  *((mode, lambda m=mode: reference(session, case, m)) for mode in MODES if mode not in row)]
+    for key in ('version', 'audit_version'):
+        if key in previous:
+            row[key] = previous[key]
+    if reaudit:
+        treatments = [(name, None) for name in ('verin', *MODES)]
+        for name, _ in treatments:
+            row[name] = previous[name].copy()
+    else:
+        treatments = [('verin', lambda: native(case, executable))]
+        for mode in MODES:
+            saved = previous.get(mode, {})
+            if saved.get('result') and saved.get('sample') and not saved['sample']['aborted']:
+                row[mode] = saved.copy()
+                if not reuse_audits or status(saved) in RETRY:
+                    treatments.append((mode, None))
+            else:
+                treatments.append((mode, lambda m=mode: reference(session, case, m)))
     startup_error = None
 
-    def ensure_kernel():
+    def ensure_kernel(*, audit_only=False):
         nonlocal startup_error
         if startup_error:
             raise KernelUnavailable(startup_error)
         try:
-            row['version'] = boot(session)
+            row['audit_version' if audit_only else 'version'] = boot(session)
         except KernelUnavailable as exc:
             startup_error = str(exc)
             raise
 
     for name, measure in treatments[::(-1 if index % 2 else 1)]:
+        if measure is None:
+            continue
         try:
             if name != 'verin':
                 ensure_kernel()
             row[name] = measure()
         except KernelUnavailable as exc:
             row[name] = {'error': str(exc)}
-    for name, _ in treatments:
-        if row[name].get('error'):
-            row[name]['audit'] = {'status': 'measurement-error', 'reason': row[name]['error']}
-            continue
+    for name, measure in treatments:
         old = previous.get(name, {})
-        if (name == 'verin' and old.get('simplify') == row[name].get('simplify') and
+        failed = row[name].get('error')
+        if failed and name in MODES and (old.get('sample') or {}).get('aborted'):
+            # An interrupted retry did not supersede a measured timeout.
+            row[name] = old.copy() | {'last_retry_error': failed}
+        elif failed:
+            row[name]['audit'] = {'status': 'measurement-error', 'reason': failed}
+            continue
+        if name in MODES and (row[name].get('sample') or {}).get('aborted'):
+            row[name]['audit'] = {'status': 'timeout'}
+            continue
+        if (not reaudit and reuse_audits and name == 'verin' and
+                old.get('simplify') == row[name].get('simplify') and
                 'audit' in old and status(old) not in RETRY):
             row[name]['audit'] = old['audit']
             continue
         try:
-            ensure_kernel()
+            ensure_kernel(audit_only=measure is None or 'version' in row)
             row[name]['audit'] = audit(session, case, row[name], is_native=name == 'verin')
         except KernelUnavailable as exc:
             row[name]['audit'] = {'status': 'audit-error', 'reason': str(exc)}
@@ -256,7 +296,9 @@ def milliseconds(result, name):
         values = result.get('wall_nanoseconds', [])
         return statistics.median(values) / 1e6 if values else None
     sample = result.get('sample') or {}
-    return 1e3 * sample['seconds'] if sample and not sample['aborted'] else None
+    # Display charged time even for censored calls. The audit status marks
+    # them as timeouts, so they are never successful size comparisons.
+    return 1e3 * sample['seconds'] if sample else None
 
 
 def report(rows):
@@ -303,6 +345,16 @@ def report(rows):
     return '\n'.join(lines) + '\n'
 
 
+def auditor_digest():
+    # Translations, probe selection and Wolfram's prelude also affect checks.
+    here = Path(__file__)
+    sources = ('mathematica_kernel.py', 'mathematica_real_simplify.py', 'mathematica_simplify.py',
+               'mathematica_verin.py', 'sympy_simplify_replay.py')
+    digests = [hashlib.sha256(path.read_bytes()).digest()
+               for path in (here, *(here.with_name(name) for name in sources))]
+    return hashlib.sha256(b''.join(digests)).hexdigest()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
@@ -310,8 +362,11 @@ def main():
     parser.add_argument('--revision', required=True, help='revision of the sweep executable')
     parser.add_argument('--only', action='append', default=[], help='select input IDs by substring')
     parser.add_argument('--retry-errors', action='store_true')
-    parser.add_argument('--reuse-references', type=Path,
-                        help='reuse a prior panel’s Wolfram results and audits of identical Verin values and conditions')
+    saved_mode = parser.add_mutually_exclusive_group()
+    saved_mode.add_argument('--reuse-references', type=Path,
+                            help='reuse a prior panel’s completed Wolfram measurements; reuse their audits only under the same auditor')
+    saved_mode.add_argument('--reaudit', type=Path,
+                            help='verify a prior panel under this auditor without changing its results or timings')
     parser.add_argument('--load', type=float, default=8)
     args = parser.parse_args()
     cases = list(panel())
@@ -323,14 +378,25 @@ def main():
     metadata = dict(revision=subprocess.check_output(['git', 'rev-parse', args.revision], text=True).strip(),
                     executable=executable_hash,
                     fixture=hashlib.sha256(json.dumps(cases, sort_keys=True).encode()).hexdigest(),
-                    auditor=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(), cap=CAP)
+                    auditor=auditor_digest(), cap=CAP)
     previous = {}
+    reuse_audits = True
     if args.reuse_references:
-        saved = json.loads(args.reuse_references.read_text())
-        if any(saved['metadata'].get(key) != metadata[key] for key in ('fixture', 'auditor', 'cap')):
-            parser.error('reference reuse requires the same workload, auditor and cap')
+        saved_bytes = args.reuse_references.read_bytes()
+        saved = json.loads(saved_bytes)
+        if any(saved['metadata'].get(key) != metadata[key] for key in ('fixture', 'cap')):
+            parser.error('reference reuse requires the same workload and cap')
         previous = saved['rows']
-        metadata['reference_panel'] = saved['metadata']['executable']
+        reuse_audits = saved['metadata'].get('auditor') == metadata['auditor']
+        metadata['reference_panel'] = hashlib.sha256(saved_bytes).hexdigest()
+    elif args.reaudit:
+        saved_bytes = args.reaudit.read_bytes()
+        saved = json.loads(saved_bytes)
+        if any(saved['metadata'].get(key) != metadata[key]
+               for key in ('fixture', 'cap', 'revision', 'executable')):
+            parser.error('re-audit requires the same workload, cap, revision and executable')
+        previous = saved['rows']
+        metadata['reaudited_from'] = hashlib.sha256(saved_bytes).hexdigest()
     data = json.loads(args.output.read_text()) if args.output.exists() else dict(metadata=metadata, rows={})
     if data['metadata'] != metadata:
         parser.error('the executable, workload, or auditor changed; use another output')
@@ -343,6 +409,8 @@ def main():
             continue
         prior = data['rows'].get(case_id)
         if not prior or (args.retry_errors and any(status(prior[n]) in RETRY for n in names)):
+            if args.reaudit and case_id not in previous:
+                parser.error(f're-audit needs the recorded results for {case_id}')
             pending.append((i, case, prior))
     start = 0
     while start < len(pending):
@@ -352,7 +420,8 @@ def main():
             until = time.monotonic() + 30
             for i, case, prior in pending[start:start + 8]:
                 case_id = case['id']
-                row = measure_case(session, case, executable, i, prior or previous.get(case_id))
+                row = measure_case(session, case, executable, i, prior or previous.get(case_id),
+                                   reaudit=bool(args.reaudit), reuse_audits=prior is not None or reuse_audits)
                 if prior:
                     # Do not lose completed sides while retrying a failure.
                     row = {**prior, **row}

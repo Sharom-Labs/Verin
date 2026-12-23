@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mathematica_simplify import MissingProbeVariable, check, rankings, report, save
 from mathematica_simplify_ladders import ladder_cases
 from mathematica_sweeps import SWEEPS
+import simplify_frontier as frontier
 
 
 def case(name, verin_leaves, verin_ms, *, status="value-equal", hole=False):
@@ -36,6 +37,77 @@ class SimplifyProbeTests(unittest.TestCase):
         native = {"simplify": {"complete": True, "value": "0", "conditions": []}}
         with self.assertRaisesRegex(MissingProbeVariable, r"unbound-wave.*probe 2: b, f"):
             check(session, fixture, {"result": "0"}, native)
+
+
+class FrontierAuditTests(unittest.TestCase):
+    def test_report_displays_censored_time_without_a_size_verdict(self):
+        row = {'id': 'rational', 'families': ['rational'],
+               'verin': {'wall_nanoseconds': [1000], 'audit': {'status': 'value-equal', 'size': 1}},
+               'Simplify': {'sample': {'seconds': .002, 'aborted': False},
+                            'audit': {'status': 'value-equal', 'size': 2}},
+               'FullSimplify': {'sample': {'seconds': 4.5, 'aborted': True},
+                                'audit': {'status': 'timeout'}}}
+        frontier.compare_sizes(row)
+        self.assertIn('| rational | 0.001 / value-equal | 2.000 / value-equal | 4500.000 / timeout | -1 / — |',
+                      frontier.report([row]))
+
+    def test_interrupted_retry_does_not_erase_a_measured_timeout(self):
+        fixture = dict(id='scalar', origin='stored-tests', source='test_simplify',
+                       expression='x', domains={'x': 'Complexes'}, families=['rational'])
+        native = {'simplify': {'value': 'x'}, 'wall_nanoseconds': [1000]}
+        old = {'verin': native | {'audit': {'status': 'value-equal'}},
+               'Simplify': {'result': 'x', 'sample': {'seconds': .001, 'aborted': False},
+                            'audit': {'status': 'value-equal'}},
+               'FullSimplify': {'result': '$Aborted', 'sample': {'seconds': 4.5, 'aborted': True},
+                                'audit': {'status': 'timeout'}}}
+        with (patch.object(frontier, 'native', return_value=native),
+              patch.object(frontier, 'boot', side_effect=frontier.KernelUnavailable('startup interrupted'))):
+            row = frontier.measure_case(object(), fixture, None, 0, old)
+        self.assertEqual(row['FullSimplify'], old['FullSimplify'] | {'last_retry_error': 'startup interrupted'})
+
+    def test_reaudit_keeps_each_saved_result_and_time(self):
+        # Updating correctness evidence must not relabel the same run as a
+        # fresh timing, or change which engine/version produced an answer.
+        fixture = dict(id='rational-square', origin='stored-tests', source='test_simplify',
+                       expression='(x+y)**2/(x+y)', domains={'x': 'Complexes', 'y': 'Complexes'},
+                       families=['rational'])
+        old = {'version': 'measurement version',
+               'verin': {'simplify': {'value': 'x+y', 'conditions': ['(x+y).not_equal_to(0)']},
+                         'wall_nanoseconds': [700], 'audit': {'status': 'audit-error'}},
+               'Simplify': {'result': 'x + y', 'sample': {'seconds': .003},
+                            'audit': {'status': 'audit-error'}},
+               'FullSimplify': {'result': 'y + x', 'sample': {'seconds': .005},
+                                'audit': {'status': 'audit-error'}}}
+        with (patch.object(frontier, 'boot', return_value='audit version'),
+              patch.object(frontier, 'audit', return_value={'status': 'value-equal', 'size': 3})):
+            row = frontier.measure_case(object(), fixture, None, 0, old, reaudit=True)
+        self.assertEqual(row['version'], 'measurement version')
+        self.assertEqual(row['audit_version'], 'audit version')
+        for name in ('verin', 'Simplify', 'FullSimplify'):
+            self.assertEqual(row[name], old[name] | {'audit': {'status': 'value-equal', 'size': 3}})
+            self.assertEqual(old[name]['audit'], {'status': 'audit-error'})
+
+    def test_new_auditor_rechecks_reused_measurements_without_retiming_wolfram(self):
+        fixture = dict(id='rational-square', origin='stored-tests', source='test_simplify',
+                       expression='(x+y)**2/(x+y)', domains={'x': 'Complexes', 'y': 'Complexes'},
+                       families=['rational'])
+        saved_audit = {'status': 'sampled'}
+        measurement = {'result': 'x + y', 'sample': {'seconds': .003, 'aborted': False}}
+        simplify = {'value': 'x+y'}
+        old = {'version': 'measurement version',
+               'verin': {'simplify': simplify, 'wall_nanoseconds': [800], 'audit': saved_audit},
+               **{mode: measurement | {'audit': saved_audit} for mode in frontier.MODES}}
+        new_audit = {'status': 'value-equal', 'size': 3}
+        with (patch.object(frontier, 'boot', return_value='audit version'),
+              patch.object(frontier, 'audit', return_value=new_audit),
+              patch.object(frontier, 'native', return_value={'simplify': simplify, 'wall_nanoseconds': [725]}),
+              patch.object(frontier, 'reference', side_effect=AssertionError('reference was remeasured'))):
+            row = frontier.measure_case(object(), fixture, None, 0, old, reuse_audits=False)
+        self.assertEqual(row['version'], 'measurement version')
+        self.assertEqual(row['audit_version'], 'audit version')
+        self.assertEqual(row['verin'], {'simplify': simplify, 'wall_nanoseconds': [725], 'audit': new_audit})
+        for mode in frontier.MODES:
+            self.assertEqual(row[mode], measurement | {'audit': new_audit})
 
 
 class SimplifyRankingsTests(unittest.TestCase):
