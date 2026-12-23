@@ -142,11 +142,16 @@ fn spectral(ctx: &Ctx<'_>, matrix: &Dense) -> Result<Expr, Error> {
         }
         return Ok(largest);
     }
-    let a = rational_matrix(ctx, matrix)?.ok_or_else(|| {
-        invalid(
-            "matrix",
-            "p=2 requires rational entries or a diagonal matrix",
-        )
-    })?;
-    super::spectral::spectral_norm(ctx, &a)
+    if let Some(a) = rational_matrix(ctx, matrix)? {
+        return super::spectral::spectral_norm(ctx, &a);
+    }
+    // A single row or column has at most one nonzero singular value,
+    // so its spectral norm is its Frobenius norm over complex scalars too.
+    if matrix.rows == 1 || matrix.columns == 1 {
+        return frobenius(ctx, matrix);
+    }
+    Err(invalid(
+        "matrix",
+        "p=2 requires rational entries, a diagonal matrix, or a single row or column",
+    ))
 }

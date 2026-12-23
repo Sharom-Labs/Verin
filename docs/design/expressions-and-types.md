@@ -192,6 +192,10 @@ algorithms over arbitrary fields by this constructor.
   (without forming `exp(A)`) as a certified enclosure, or an honest incomplete one.
 - `inverse`, `determinant`, the matrix exponential, and matrix powers are
   deferred (see [evaluation and laziness](evaluation-and-laziness.md)).
+- `A.norm()` defaults to the Frobenius norm. `A.norm(p=2)` is the spectral
+  norm: it supports rational matrices and finite scalar entries on a
+  diagonal, in a single row, or in a single column. For a single row or
+  column the two norms agree, including for complex and symbolic entries.
 
 ### Deferred operations
 
