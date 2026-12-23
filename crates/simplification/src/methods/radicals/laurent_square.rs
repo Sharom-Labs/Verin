@@ -12,41 +12,51 @@ struct Scan {
     symbols: Vec<Expr>,
 }
 
+// Bound the expanded support as well as the input tree: multiplying
+// short sums can otherwise hide a large dense factorization problem.
+const MAX_TERMS: u16 = 64;
+
 fn laurent(
     ctx: &Ctx<'_>,
     expr: Expr,
     power: u64,
     monomial: bool,
     scan: &mut Scan,
-) -> Result<bool, Error> {
+) -> Result<Option<u16>, Error> {
     let Some(n) = scan.left.checked_sub(1) else {
-        return Ok(false);
+        return Ok(None);
     };
     scan.left = n;
     match ctx.view(expr)? {
-        NodeView::Integer(n) => Ok(n.bit_length() <= 32),
+        NodeView::Integer(n) => Ok((n.bit_length() <= 32).then_some(1)),
         NodeView::Rational(q) => {
-            Ok(q.numerator().bit_length().max(q.denominator().bit_length()) <= 32)
+            Ok((q.numerator().bit_length().max(q.denominator().bit_length()) <= 32).then_some(1))
         }
         NodeView::Symbol(_) => {
             if !scan.symbols.contains(&expr) {
                 if scan.symbols.len() == 5 {
-                    return Ok(false);
+                    return Ok(None);
                 }
                 scan.symbols.push(expr);
             }
-            Ok(sign(ctx, expr)?.real)
+            Ok(sign(ctx, expr)?.real.then_some(1))
         }
         NodeView::Call {
             function,
             arguments,
         } if (!monomial && function == B::Add.id()) || function == B::Multiply.id() => {
+            let sum = function == B::Add.id();
+            let mut terms = if sum { 0 } else { 1 };
             for &arg in arguments {
-                if !laurent(ctx, arg, power, monomial, scan)? {
-                    return Ok(false);
+                let Some(n) = laurent(ctx, arg, power, monomial, scan)? else {
+                    return Ok(None);
+                };
+                terms = if sum { terms + n } else { terms * n };
+                if terms > MAX_TERMS {
+                    return Ok(None);
                 }
             }
-            Ok(true)
+            Ok(Some(terms))
         }
         NodeView::Call {
             function,
@@ -55,14 +65,14 @@ fn laurent(
             let Some(n) = small_integer(ctx, *exponent)?
                 .filter(|n| (1..=12 / power).contains(&n.unsigned_abs()))
             else {
-                return Ok(false);
+                return Ok(None);
             };
             scan.pole |= n < 0;
             // Permit products of monomials under an integer power, not
             // large dense powers or inverses of arbitrary sums.
             laurent(ctx, *base, power * n.unsigned_abs(), true, scan)
         }
-        _ => Ok(false),
+        _ => Ok(None),
     }
 }
 
@@ -80,7 +90,7 @@ pub(super) fn recover(
         pole: false,
         symbols: Vec::new(),
     };
-    if !laurent(ctx, base, 1, false, &mut scan)? || !scan.pole {
+    if laurent(ctx, base, 1, false, &mut scan)?.is_none() || !scan.pole {
         return Ok(None);
     }
     let factored = match super::super::rational::operation(tools, "factor", base) {

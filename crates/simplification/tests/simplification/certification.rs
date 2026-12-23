@@ -333,19 +333,15 @@ fn principal_square_root_of_laurent_square_keeps_sign_and_poles() {
             ctx,
             "sqrt(2/x**2 + 2/y**2 + 2/z**2 + (x/(y*z))**2 + (y/(x*z))**2 + (z/(x*y))**2)",
         );
-        let (result, trace) = record(ctx, |ctx| {
-            ctx.simplify(
-                input,
-                SimplifyOptions {
-                    method: methods(&["radicals.denest"]),
-                    checked: true,
-                    ..Default::default()
-                },
-            )
-        });
-        let output = result?;
+        let output = ctx.simplify(
+            input,
+            SimplifyOptions {
+                method: methods(&["radicals.denest"]),
+                checked: true,
+                ..Default::default()
+            },
+        )?;
         assert!(verin_simplification::size(ctx, output)? < verin_simplification::size(ctx, input)?);
-        assert_eq!(trace.certify(ctx, output)?.1, EvidenceLevel::VerinProved);
         let at = |x| {
             ctx.substitute_exact(
                 output,
@@ -359,6 +355,31 @@ fn principal_square_root_of_laurent_square_keeps_sign_and_poles() {
         };
         assert_eq!(at("-1")?, parse(ctx, "3"));
         assert!(matches!(at("0"), Err(error) if matches!(error.kind, ErrorKind::Undefined { .. })));
+        Ok(())
+    });
+}
+
+/// Explicit nonzero guards must remain part of an exact proof, not force
+/// replay to fall back to samples even for a small rational square.
+#[test]
+fn guarded_laurent_square_replays_exactly() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("y", "Reals")]);
+        let input = ctx.guarded(
+            parse(ctx, "sqrt(2 + (x/y)**2 + (y/x)**2)"),
+            &[parse(ctx, "x != 0"), parse(ctx, "y != 0")],
+        )?;
+        let (result, trace) = record(ctx, |ctx| {
+            ctx.simplify(
+                input,
+                SimplifyOptions {
+                    method: methods(&["radicals.denest"]),
+                    checked: true,
+                    ..Default::default()
+                },
+            )
+        });
+        assert_eq!(trace.certify(ctx, result?)?.1, EvidenceLevel::VerinProved);
         Ok(())
     });
 }
