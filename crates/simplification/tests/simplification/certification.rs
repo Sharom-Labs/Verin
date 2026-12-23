@@ -470,3 +470,38 @@ fn terms_collect_positive_fractional_power_content() {
         Ok(())
     });
 }
+
+/// A polynomial part can be separated from a proper fraction without
+/// discarding the original affine pole.
+#[test]
+fn monic_affine_quotient_separates_without_losing_its_pole() {
+    with_ctx(|ctx| {
+        declare(
+            ctx,
+            &[
+                ("x", "Complexes"),
+                ("y", "Complexes"),
+                ("z", "Complexes"),
+                ("a", "Complexes"),
+                ("b", "Complexes"),
+            ],
+        );
+        let input = parse(ctx, "(a*(x+y*z)+y*b)/(x+y*z)");
+        let result = ctx.simplify(
+            input,
+            SimplifyOptions {
+                method: methods(&["rational"]),
+                ..Default::default()
+            },
+        )?;
+        assert!(verin_simplification::size(ctx, result)? < verin_simplification::size(ctx, input)?);
+        assert!(verin_checking::exact_simplification(ctx, input, result)?);
+        let point = [("x", "-1"), ("y", "1"), ("z", "1"), ("a", "1"), ("b", "1")]
+            .map(|(var, value)| (parse(ctx, var), parse(ctx, value)));
+        assert!(
+            matches!(ctx.substitute_exact(result, &point, Default::default()),
+            Err(err) if matches!(err.kind, ErrorKind::Undefined { .. }))
+        );
+        Ok(())
+    });
+}

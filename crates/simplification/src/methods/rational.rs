@@ -5,6 +5,7 @@
 
 mod angle_quotient;
 mod homogeneous;
+mod monic_quotient;
 mod residual_zero;
 mod separate;
 mod trig_quotient;
@@ -142,6 +143,11 @@ pub(crate) fn rational(
     }
     if division {
         if function == B::Multiply.id() {
+            if !tools.exploring
+                && let Some(rewrite) = monic_quotient::separate(tools, node, arguments)?
+            {
+                return Ok(Some(rewrite));
+            }
             if !tools.exploring
                 && let Some(rewrite) = separate::separate(tools, node, arguments)?
             {
