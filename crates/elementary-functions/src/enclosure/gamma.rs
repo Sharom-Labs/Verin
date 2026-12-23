@@ -12,6 +12,9 @@ use super::{
     invalid, precision,
 };
 
+mod shape;
+pub(crate) use shape::upper_shape_at_integer;
+
 const MAX_SEGMENTS: usize = 4096;
 const MAX_RADIUS_BITS: i64 = 12;
 

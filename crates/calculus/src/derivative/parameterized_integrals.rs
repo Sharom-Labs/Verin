@@ -148,7 +148,9 @@ impl Differentiator<'_, '_> {
         if !ctx.facts(z)?.bits.contains(FactBits::POSITIVE) {
             guards.push(ctx.construct_builtin(B::Not, &[member(ctx, z, "NonpositiveReals")?])?);
         }
-        super::complete_gamma::conditions(ctx, Named::GammaFunction, &[a], &mut guards)?;
+        if function == Named::GammaLower {
+            super::complete_gamma::conditions(ctx, Named::GammaFunction, &[a], &mut guards)?;
+        }
         self.definedness.add_conditions(&guards);
         if da == self.zero {
             return Ok(self.zero);
@@ -168,10 +170,34 @@ impl Differentiator<'_, '_> {
         } else {
             let gamma = Named::GammaFunction.call(ctx, &[a])?;
             let digamma = Named::Polygamma.call(ctx, &[a, self.zero])?;
-            ctx.add(
+            let regular = ctx.add(
                 ctx.multiply(gamma, digamma)?,
                 ctx.multiply(minus, lower_partial)?,
-            )?
+            )?;
+            if ctx.facts(a)?.bits.contains(FactBits::POSITIVE) {
+                regular
+            } else {
+                // The complement formula has a spurious shape singularity.
+                // Retain the actual analytic partial there, without exposing
+                // a new function or evaluating the two separate poles.
+                let integral = member(ctx, a, "Integers")?;
+                let nonpositive = member(ctx, a, "NonpositiveReals")?;
+                let pole = ctx.construct_builtin(B::And, &[integral, nonpositive])?;
+                let head = ctx.registry().function(function.name()).ok_or_else(|| {
+                    Error::new(ErrorKind::Internal, "gamma_upper is not registered")
+                })?;
+                let partial = verin_sets::derivative_of::build(ctx, ctx.function_value(head)?, 2)?;
+                let removable = ctx.apply(partial, &[z, a])?;
+                ctx.construct_builtin(
+                    B::Piecewise,
+                    &[
+                        removable,
+                        pole,
+                        regular,
+                        ctx.construct_builtin(B::True, &[])?,
+                    ],
+                )?
+            }
         };
         self.multiply(&[result, da])
     }
