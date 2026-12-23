@@ -279,12 +279,23 @@ pub(crate) fn sum_power_series(
         if *exp == int(-1)? {
             factorial |= matches!(ctx.view(*base)?, NodeView::Call {function,..} if Some(function)==factorial_head);
             logarithmic |= *base == n || *base == ctx.add(n, one)?;
-        } else if ctx.facts(*base)?.slots.is_empty()
-            && ctx.facts(*base)?.is_finite_scalar()
-            && !ctx.facts(*exp)?.slots.is_empty()
-            && !bases.contains(base)
-        {
-            bases.push(*base);
+        } else if ctx.facts(*base)?.is_finite_scalar() && binder::slotless_scalar(ctx, *base)? {
+            if !bases.contains(base) {
+                bases.push(*base);
+            }
+            // Canonical powers of -1 absorb a rational inner exponent:
+            // I^n is stored as (-1)^(n/2). Reconstruct this candidate and
+            // still require exact equality with the entire term formula.
+            if *base == int(-1)?
+                && let Some((a, b)) = affine(ctx, *exp, n)?
+                && a.is_zero()
+                && !b.is_integer()
+            {
+                let z = ctx.power(*base, ctx.rational(b)?)?;
+                if !bases.contains(&z) {
+                    bases.push(z);
+                }
+            }
         }
     }
     if !factorial && !logarithmic {

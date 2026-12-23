@@ -124,7 +124,10 @@ fn extract(
         };
         *p += 1;
     }
-    if factors.iter().any(|(_, p)| *p != 0) || !ctx.facts(other)?.slots.is_empty() {
+    if factors.iter().any(|(_, p)| *p != 0)
+        || !crate::binder::slotless_scalar(ctx, upper)?
+        || !crate::binder::slotless_scalar(ctx, other)?
+    {
         return Ok(None);
     }
     Ok(Some((factorial, other, t)))
