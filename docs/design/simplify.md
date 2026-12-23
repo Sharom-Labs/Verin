@@ -1354,6 +1354,49 @@ includes a `cot` call that Verin represents as a quotient. The next gap,
 `08f01f2c` (8 excess leaves), is a cancellable rational and exponential
 residual with source-domain restrictions.
 
+### Cancel exponential residuals on their original domain
+
+The 183-input remeasurement of `fefcc9ea` changed two answers.
+Both became guarded zeroes. There were no wrong-value or domain-change
+witnesses, and all Verin calls finished within the cap (longest 192.477
+ms). The Mathematica references are unchanged.
+
+| Input | Verin before → after | Simplify | FullSimplify | Verin time |
+|---|---:|---:|---:|---:|
+| `92f3bcc4` | 159 → 1 | 158 | timed out | 2.207 ms |
+| `15927cf6` | 85 → 1 | 81 | 81 | 0.636 ms |
+
+The measure counts value leaves; conditions are recorded and audited
+separately. The independent audit agreed at 43 defined points and seven
+undefined points for each answer. The changed-call times are unpaired.
+
+For an exact check, put `t = u + v` and `L = Log[z]`. Every pair in
+these two inputs has phases `−(t+L)²/t` and `−(t−L)²/t`, with a
+coefficient `−z⁻⁴` on the second exponential. Their phase difference is
+`−4L`; hence the ratio of the exponentials is `exp(−4L) = z⁻⁴`.
+This uses an integer multiple of the existing logarithm, not a rule that
+splits a principal logarithm. The source is defined exactly where each
+logarithm argument and each distinct `t` are nonzero. The two zero
+results retain precisely those conditions.
+
+| Family | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify | Excess vs Simplify | Excess vs FullSimplify |
+|---|---:|---:|---:|---:|
+| All (183 distinct inputs) | 34 / 104 / 44 | 49 / 108 / 21 | 93 | 311 |
+| Rational | 21 / 29 / 7 | 25 / 27 / 2 | 51 | 144 |
+| Assumptions | 13 / 14 / 5 | 16 / 14 / 2 | 38 | 48 |
+| Radical | 12 / 27 / 27 | 24 / 26 / 13 | 38 | 235 |
+| Exponential and logarithmic | 13 / 23 / 9 | 17 / 23 / 3 | 37 | 61 |
+| Trigonometric | 12 / 44 / 9 | 16 / 46 / 3 | 32 | 61 |
+| Complex | 2 / 14 / 10 | 7 / 18 / 1 | 8 | 87 |
+| Hyperbolic | 2 / 6 / 3 | 4 / 6 / 1 | 7 | 23 |
+| Piecewise | 1 / 2 / 1 | 1 / 2 / 1 | 5 | 5 |
+| Algebraic | 0 / 3 / 4 | 0 / 4 / 3 | 0 | 0 |
+
+Excess excludes witnessed reference domain extensions. Rational remains
+first at 51 excess leaves. After the reciprocal-trigonometric notation
+gap in `b3a52b9c`, the next rational case is `08f01f2c`, whose phases
+contain both a principal root and its reciprocal.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
