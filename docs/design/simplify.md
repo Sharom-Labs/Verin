@@ -724,6 +724,24 @@ answers and the exact half-angle proof for `44ba894f` gives
 `c68b7dce` on the shared domain. These are quality counts, not a new
 paired speed measurement.
 
+The largest remaining gap without a reference domain discrepancy is
+`3e4f8c5f`: 83 versus 22 leaves. Write its phase as `θ=2πi(b−a)/n`,
+with `a,b,n` integers. At `n=0` the first condition is undefined: the
+otherwise branch must not be selected. At `n≠0`, a true test `exp(θ)=1`
+selects `n/n=1`. A false test makes the other branch's divisor
+`1−exp(θ)` nonzero, while `exp(nθ)=1` since `b−a` is an integer. That
+branch has value zero. So the reference piecewise result keeps the
+source domain. Shortening the integer phase and applying strict scalar
+arithmetic inside an ordered branch need separate proofs: a cancellation
+inside one branch does not justify requiring its poles in another.
+
+The next large same-domain radical gap, `6d50afc5`, has a real Laurent
+polynomial under its square root. Multiplying the radicand by `x²y²z²`
+gives `(x²+y²+z²)²`; the source excludes `xyz=0`. Taking the principal
+root gives `(x²+y²+z²)/|xyz|`, because the numerator is nonnegative on
+all three real domains. Cancelling or splitting this square must not
+assume the variables individually positive or fill their poles.
+
 ### Closed algebraic zero proofs
 
 A small, closed residual that mixes radicals with rational angles, or
