@@ -88,6 +88,76 @@ fn a_quadratic_root_away_from_an_algebraic_denominator_is_kept() {
 }
 
 #[test]
+fn symbolic_affine_fractions_preserve_poles_in_finite_and_degenerate_cases() {
+    use crate::engine::*;
+    with_ctx(|ctx| {
+        let answer = solve_with(ctx, "y = b/(1+a*x)", "x", "auto")?;
+        assert!(
+            ctx.is_complete(answer, Default::default())?,
+            "{}",
+            cases_text(ctx, answer)
+        );
+        let set = ctx.solution_set(answer, Default::default())?;
+        for (a, b, y, expected) in [
+            ("2", "6", "1", "FiniteSet(5/2)"),
+            ("2", "0", "1", "FiniteSet()"),
+            ("2", "0", "0", "ImageSet(x, x, where=1+2*x != 0)"),
+        ] {
+            let replacement = [
+                (parse(ctx, "a"), parse(ctx, a)),
+                (parse(ctx, "b"), parse(ctx, b)),
+                (parse(ctx, "y"), parse(ctx, y)),
+            ];
+            let actual = ctx.force(ctx.substitute(set, &replacement, Default::default())?)?;
+            assert_eq!(
+                actual,
+                parse(ctx, expected),
+                "{a}, {b}, {y}: {}",
+                text(ctx, actual)
+            );
+        }
+        // A constant nonzero denominator may leave a vacuous restriction
+        // after specializing the symbolic family.
+        let actual = ctx.force(ctx.substitute(
+            set,
+            &[
+                (parse(ctx, "a"), parse(ctx, "0")),
+                (parse(ctx, "b"), parse(ctx, "4")),
+                (parse(ctx, "y"), parse(ctx, "4")),
+            ],
+            Default::default(),
+        )?)?;
+        let unrestricted = parse(ctx, "ImageSet(x, x)");
+        if actual != unrestricted {
+            let NodeView::Call {
+                function,
+                arguments: [element, parameter, restriction],
+            } = ctx.view(actual)?
+            else {
+                panic!(
+                    "expected an everywhere-defined identity family: {}",
+                    text(ctx, actual)
+                );
+            };
+            let NodeView::Call {
+                function: expected,
+                arguments,
+            } = ctx.view(unrestricted)?
+            else {
+                unreachable!();
+            };
+            assert_eq!(function, expected);
+            assert_eq!(&[*element, *parameter], arguments);
+            assert_eq!(
+                verin_core_functions::decide(ctx, *restriction)?,
+                Truth::True
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn a_pole_moved_into_the_numerator_is_not_a_solution() {
     assert_eq!(solved("1/(1 + 1/(x - 1))", "x"), "FiniteSet()");
 }
