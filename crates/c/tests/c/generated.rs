@@ -1025,6 +1025,37 @@ fn symbolic_scalar_matrices_have_a_linear_minimal_polynomial() {
 }
 
 #[test]
+fn decomposition_kind_is_readable_for_a_parameter_dependent_result() {
+    let session = Session::new();
+    let matrix = session.parse("matrix((x,0),(0,1))");
+    let mut decomposition = 0;
+    let mut text = std::ptr::null_mut();
+    let mut length = 0;
+    // SAFETY: inputs and output slots belong to this live context.
+    unsafe {
+        assert_eq!(
+            verin_decomposition(session.ctx, matrix, 6, std::ptr::null(), &mut decomposition),
+            OK,
+            "{}",
+            session.message(),
+        ); // VERIN_DECOMPOSITION_KIND_QR
+        assert_eq!(
+            verin_decomposition_kind_of(
+                session.ctx,
+                decomposition,
+                std::ptr::null(),
+                &mut text,
+                &mut length
+            ),
+            OK,
+            "{}",
+            session.message(),
+        );
+    }
+    assert_eq!(take_text(text, length), "qr");
+}
+
+#[test]
 fn spectral_factor_solves_use_the_original_system_coordinates() {
     let session = Session::new();
     let a = session.parse("matrix((1,3),(3,1))");
