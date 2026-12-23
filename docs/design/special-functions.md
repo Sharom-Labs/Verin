@@ -667,11 +667,22 @@ $\tanh x,\operatorname{sech}x,\operatorname{sech}x,\arcsin(\tanh x)$.
 The complex argument functions sn, cn and dn continue meromorphically
 from zero; do not certify across poles. The amplitude is the analytic
 continuation of the local inverse at zero, with the square-root branch
-fixed by $A'(0)=1$. It is not a single-valued inverse globally. This
-implementation certifies the real branch only, on $0\le m\le1$; it does
-not choose a complex continuation across a cut in the argument or
-parameter. Neither real parameter endpoint is a pole of the four functions
-at finite real $x$. Other parameter regions and ambiguous boxes fail closed.
+fixed by $A'(0)=1$. It is not a single-valued inverse globally. Its
+certified enclosure remains real only, on $0\le m\le1$. Neither real
+parameter endpoint is a pole of the four functions at finite real $x$.
+Other parameter regions and unresolved boxes fail closed.
+
+The sn, cn and dn enclosures extend to complex arguments at real
+$0\le m\le1$. Compute the real triples $(s,c,d)$ at $x=\Re z$ with
+parameter $m$, and $(t,u,v)$ at $y=\Im z$ with parameter $1-m$.
+Combine imaginary-argument transformation and addition formulas, clearing
+the common factor $u^2$ before interval division. The common denominator
+is $u^2+ms^2t^2$, and the three numerators are $sv+itucd$,
+$cu-istdv$, and $dvu-imstc$, respectively. The cleared form covers
+regular points where $u=0$. A box whose denominator cannot be separated
+from zero is not certified. At $m=0$ use the trigonometric values; at
+$m=1$ use the hyperbolic values with the same pole check through division.
+This continuation does not select a branch of the complex amplitude.
 
 On that real branch with fixed parameter,
 $\operatorname{sn}'=\operatorname{cn}\operatorname{dn}$,
@@ -694,7 +705,13 @@ At a fixed rational parameter in $[0,1]$, the coupled system gives Taylor
 jets at rational real argument centers. At a nonzero center the seeds
 are the values of the three Jacobi functions there, and the amplitude
 uses its unwrapped value. Along real argument paths with a fixed
-parameter, continuity gives finite limits by substitution.
+parameter, continuity gives finite limits by substitution. On unbounded
+real paths at fixed rational $0\le m<1$, the unwrapped amplitude tends
+to the corresponding signed infinity. If the argument eventually varies
+continuously, sn and cn oscillate over $[-1,1]$, and dn over
+$[\sqrt{1-m},1]$ (constant at $m=0$). At $m=1$, the real endpoint
+formulas instead give sn tending to $\pm1$, cn and dn to zero, and
+the amplitude to $\pm\pi/2$.
 
 For $0<m<1$ the real descending Landen transformation uses the
 arithmetic/geometric mean iteration. From $a_0=1$, $b_0=\sqrt{1-m}$,

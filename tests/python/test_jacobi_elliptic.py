@@ -128,3 +128,67 @@ def test_jacobi_amplitude_regular_germ_stays_on_the_unwrapped_branch():
 def test_jacobi_real_finite_limit_at_fixed_unit_parameter():
     x = Symbol("jacobi_limit_x", domain=Reals)
     assert special.jacobi_dn(x, parameter=1).limit(x, to=2) == special.jacobi_dn(2, parameter=1)
+
+
+@pytest.mark.parametrize("fn,parameter,sign,expected", [
+    (special.jacobi_sn, 1, 1, "1"),
+    (special.jacobi_sn, 1, -1, "-1"),
+    (special.jacobi_cn, 1, -1, "0"),
+    (special.jacobi_dn, 1, 1, "0"),
+    (special.jacobi_amplitude, 1, -1, "-pi/2"),
+    (special.jacobi_dn, 0, 1, "1"),
+    (special.jacobi_amplitude, Rational(1, 4), 1, "∞"),
+    (special.jacobi_amplitude, Rational(1, 4), -1, "-∞"),
+])
+def test_jacobi_unbounded_real_argument_limits(fn, parameter, sign, expected):
+    from verin import Expression, infinity
+
+    t = Symbol("jacobi_real_tail_t", domain=Reals)
+    assert fn(sign*(t + 1), parameter=parameter).limit(t, to=infinity) == Expression.parse(expected)
+
+
+@pytest.mark.parametrize("fn,low", [
+    (special.jacobi_sn, -1),
+    (special.jacobi_cn, -1),
+    (special.jacobi_dn, Rational(1, 2)),
+])
+def test_jacobi_periodic_limit_reports_its_range(fn, low):
+    from verin import Integer, NoLimit, infinity
+
+    t = Symbol("jacobi_periodic_tail_t", domain=Reals)
+    result = fn(2*t + 1, parameter=Rational(3, 4)).limit(t, to=infinity)
+    assert isinstance(result, NoLimit)
+    assert result.bounds == [Integer(low) if isinstance(low, int) else low, Integer(1)]
+
+
+# mpmath at 90 digits on the meromorphic continuations.
+@pytest.mark.parametrize("fun,real,imaginary", [
+    (special.jacobi_sn, "0.36766959134514421774887084897617517832289507176914172334634589138",
+     "0.114777301097814642290519447139753934671650272829775413368085046835"),
+    (special.jacobi_cn, "0.938091976315469498853509866332623499439490059825957519664251465225",
+     "-0.0449850595205823060410070338938857227843440929644219615190637619505"),
+    (special.jacobi_dn, "0.984689299436357384054074744466922830215893030796892837643143836717",
+     "-0.0107140707770683884369325717432736686340569093898164211984626313385"),
+])
+def test_jacobi_meromorphic_functions_enclose_complex_values(fun, real, imaginary):
+    from verin import I
+
+    value = fun((3 + I)/8, parameter=Rational(1, 4)).numeric(bits=16).enclosure
+    assert exact(real).element_of(value.real).always()
+    assert exact(imaginary).element_of(value.imaginary).always()
+
+
+def test_jacobi_sn_combines_the_imaginary_period_with_nonzero_real_part():
+    from verin import I
+
+    m = Rational(1, 4)
+    x = Rational(3, 8)
+    complementary_quarter_period = special.elliptic_integral_first_kind(parameter=1 - m)
+    z = x + I*complementary_quarter_period
+    # sn(x+iK'|m) sn(x|m) = 1/sqrt(m) even at cn(K'|1-m)=0.
+    # Translate the zero imaginary component before requesting relative
+    # precision: the interval approximation of K' cannot prove that zero.
+    product = special.jacobi_sn(z, parameter=m) * special.jacobi_sn(x, parameter=m)
+    value = (product + I).numeric(bits=12).enclosure
+    assert exact("2").element_of(value.real).always()
+    assert exact("1").element_of(value.imaginary).always()
