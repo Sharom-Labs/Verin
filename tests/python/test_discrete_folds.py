@@ -436,5 +436,6 @@ def test_creative_telescoping_does_not_propagate_through_a_singular_initial_step
     assert certificate.kind == 'creative_telescoping' and evidence == 'verin_proved'
     leading = certificate.payload[3].arguments[-1]
     assert leading.substitute({n: 0}).evaluate() == Integer(0)
-    assert answer.substitute({n: 0}).evaluate() == Integer(0)
-    assert answer.substitute({n: 1}).evaluate() == Integer(3)
+    # Although S(0) = 0, S(1) = 3. The recurrence cannot propagate the
+    # initial zero across its singular first step.
+    assert not answer.is_complete()
