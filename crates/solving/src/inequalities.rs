@@ -5,8 +5,8 @@ use std::{cmp::Ordering, collections::HashMap};
 
 use verin_checking::checkers::roots::minimal::area;
 use verin_kernel::{
-    BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, NodeView, Rational, SymbolOptions, Truth,
-    Value,
+    BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, NodeView, Rational, StandardDomain,
+    SymbolOptions, Truth, Value,
 };
 
 use crate::{build, domain, polynomial, value};
@@ -110,6 +110,25 @@ fn cuts(
         return Ok(false);
     }
     let (mut left, mut right, mut test) = (*l, *r, test);
+    // The real exponential is strictly increasing. Erase it only when
+    // both arguments are proved real and the reduction cannot cancel poles.
+    if let Some(&[a]) = build::builtin_arguments(ctx, left, F::Exp)?
+        && let Some(&[b]) = build::builtin_arguments(ctx, right, F::Exp)?
+        && ctx
+            .facts(a)?
+            .domain
+            .standard
+            .contains(StandardDomain::REALS)
+        && ctx
+            .facts(b)?
+            .domain
+            .standard
+            .contains(StandardDomain::REALS)
+        && verin_core_functions::generator_guards(ctx, &[a, b], &[])?.is_empty()
+    {
+        (left, right) = (a, b);
+        test = ctx.construct(function, &[left, right])?;
+    }
     if let Some(comparison) = crate::magnitude::Comparison::read(ctx, left, right)?
         && let Some((a, b)) = comparison.squares(ctx, &[])?
     {
