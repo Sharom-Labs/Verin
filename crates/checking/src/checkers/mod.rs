@@ -696,32 +696,6 @@ fn claim_is_bound(ctx: &Ctx<'_>, kind: &str, certificate: &Certificate) -> Resul
     Ok(claimed == selected.as_slice())
 }
 
-/// The exact result of the principal-root check can discharge the same
-/// construction step, but not one on different or fewer premises.
-fn square_claim_covers_step(
-    ctx: &Ctx<'_>,
-    left: Expr,
-    right: Expr,
-    step: &ConstructionStep,
-) -> Result<bool, Error> {
-    let (base, guards) = match ctx.view(left)? {
-        NodeView::Guarded { value, conditions } => (value, conditions),
-        _ => (left, &[][..]),
-    };
-    let NodeView::Call {
-        function,
-        arguments,
-    } = ctx.view(base)?
-    else {
-        return Ok(false);
-    };
-    Ok(step.function == function
-        && step.arguments == arguments
-        && step.conditions == guards
-        && step.assumed.is_empty()
-        && ctx.guarded(step.output, guards)? == ctx.guarded(right, guards)?)
-}
-
 /// Checks a certificate: its kind must be one this crate checks, every
 /// cited theorem must exist in Verin's Lean library (otherwise `Failed`),
 /// every step must hold, and the level is the claim's.
@@ -761,7 +735,10 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
     }) {
         return Ok(EvidenceLevel::Failed);
     }
-    let steps = rewrite_chain_steps(ctx, certificate)?;
+    let mut exact_steps = true;
+    for step in rewrite_chain_steps(ctx, certificate)? {
+        exact_steps &= check_step(ctx, &step)? == EvidenceLevel::VerinProved;
+    }
     let (header, _) = crate::certificate::chain_payload(ctx, certificate)?;
     let (given, equation) = match ctx.view(certificate.claim)? {
         NodeView::Call {
@@ -781,23 +758,14 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
         return Ok(EvidenceLevel::Unsupported);
     }
     let [left, right] = header.unwrap_or([left, right]);
-    let square = radicals::real_rational_square(ctx, left, right)?;
-    let mut exact_steps = true;
-    for step in steps {
-        // The whole equality already proves a step with the same power,
-        // premises and result. Other steps still need independent checks.
-        if square && header.is_some() && square_claim_covers_step(ctx, left, right, &step)? {
-            continue;
-        }
-        exact_steps &= check_step(ctx, &step)? == EvidenceLevel::VerinProved;
-    }
-    if square || (left == right && defined_somewhere(ctx, left)?) {
+    if left == right && defined_somewhere(ctx, left)? {
         return Ok(EvidenceLevel::VerinProved);
     }
     if polynomial::exact_identity(ctx, left, right)?
         || (exact_steps && polynomial::euler::identity(ctx, left, right)?)
         || algebraic_zero_identity(ctx, left, right)?
         || polynomial::radical_zero::identity(ctx, left, right)?
+        || radicals::real_rational_square(ctx, left, right)?
         || polynomial::positive_power_shift::identity(ctx, left, right)?
         || polynomial::integer_period::constant_identity(ctx, left, right)?
         || piecewise::same_order_identity(ctx, left, right)?
