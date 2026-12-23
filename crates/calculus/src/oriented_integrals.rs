@@ -8,12 +8,13 @@ use verin_rewriting::{binder, free_symbols, substitute};
 
 use crate::{coordinates, derivative::derivative, invalid};
 
-const CURVE: &str = "parametric_curve";
-static ROWS: [N; 4] = [
+const CURVE: &str = verin_integration::CURVE_HEAD;
+static ROWS: [N; 5] = [
     N::operation("curve.parametric", parametric, 0),
     N::operation("curve.reversed", reversed, 0),
     N::head(CURVE, 4).with_metadata(curve_metadata),
     N::operation("vector.line_integral", line_integral, 0),
+    N::operation(verin_integration::CURVE_PULLBACK, scalar_pullback, 0),
 ];
 pub(crate) const NOTATIONS: StaticNotations = StaticNotations::new(&ROWS);
 
@@ -334,4 +335,103 @@ fn line_integral(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     Ok(Value::Expr(verin_integration::integrate_on_closed_path(
         ctx, body, t, bounds, &guards,
     )?))
+}
+
+// The existing `integrate` operation calls this private lowering hook when
+// `over` is a Curve. It returns a guarded scalar integrand in a fresh real
+// parameter and ordered bounds, independently of traversal direction.
+fn scalar_pullback(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    let [
+        Value::Expr(scalar),
+        Value::Expr(variable),
+        Value::Expr(over),
+    ] = args
+    else {
+        return Err(invalid("over", "give a parametric Curve"));
+    };
+    let Curve {
+        map,
+        a,
+        b,
+        mut guards,
+        ..
+    } = read_curve(ctx, *over)?;
+    let t = real_parameter(ctx, 0)?;
+    let points = instantiate_curve(ctx, map, t, &mut guards)?;
+    let axes = match ctx.view(*variable)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == B::Tuple.id() => arguments,
+        _ => std::slice::from_ref(variable),
+    };
+    if axes.len() != points.len() {
+        return Err(invalid(
+            "variable",
+            "give one spatial axis per curve component, in order",
+        ));
+    }
+    let mut ambient = None;
+    for (i, &axis) in axes.iter().enumerate() {
+        let owner = coordinates::infer(ctx, axis)?;
+        if i == 0 {
+            ambient = owner;
+        } else if owner != ambient {
+            return Err(invalid(
+                "variable",
+                "use one Cartesian chart for all spatial axes",
+            ));
+        }
+    }
+    let points_in_chart = match ambient {
+        Some(owner) => {
+            let chart = coordinates::require(ctx, owner)?;
+            if chart.kind != coordinates::Kind::Cartesian || chart.axes != axes {
+                return Err(invalid(
+                    "variable",
+                    "give the Cartesian chart axes in chart order",
+                ));
+            }
+            let world = ctx.construct(
+                ctx.registry()
+                    .function("frame_world")
+                    .expect("registered world frame"),
+                &[],
+            )?;
+            if chart.frame != world {
+                coordinates::change_frame(ctx, &points, world, chart.frame, true)?
+            } else {
+                points.clone()
+            }
+        }
+        None => points.clone(),
+    };
+    let substitutions = axes
+        .iter()
+        .copied()
+        .zip(points_in_chart)
+        .collect::<Vec<_>>();
+    let mut domain = crate::derivative::Definedness::default();
+    domain.add_term(ctx, *scalar)?;
+    for condition in domain.guards_for(ctx, &[])? {
+        guards.push(substitute(ctx, condition, &substitutions)?);
+    }
+    let pulled = strip(ctx, substitute(ctx, *scalar, &substitutions)?, &mut guards)?;
+    let two = ctx.integer(verin_kernel::Integer::from_i64(2))?;
+    let minus_one = ctx.integer(verin_kernel::Integer::from_i64(-1))?;
+    let half = ctx.power(two, minus_one)?;
+    let terms = points
+        .into_iter()
+        .map(|point| {
+            let (velocity, _) = derivative(ctx, point, t, 1)?;
+            let velocity = strip(ctx, velocity, &mut guards)?;
+            ctx.power(velocity, two)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let norm_squared = ctx.construct_builtin(B::Add, &terms)?;
+    let speed = ctx.power(norm_squared, half)?;
+    let integrand = ctx.guarded(ctx.multiply(pulled, speed)?, &guards)?;
+    Ok(Value::List(
+        [integrand, t, a, b].into_iter().map(Value::Expr).collect(),
+    ))
 }
