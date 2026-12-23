@@ -478,7 +478,11 @@ outer guards, local guards are retained for the domain audit but do not
 add to value size. The report lists witnessed domain changes before any
 size gaps. A sampled
 agreement or lack of witnesses does not certify equality on the entire
-domain. Timeouts, missing translations and unresolved checks are not wins.
+domain. A raw leaf count is not a size verdict: a wrong answer, an
+empty input domain, a timeout, an untranslated result, or unresolved
+value or domain evidence has no per-input size verdict. A witnessed
+Mathematica domain extension still has a comparison on the shared domain
+when the value evidence supports it.
 For a quality rerun, `--reuse-references` retains completed Wolfram
 measurements from the same workload and cap. A changed auditor rechecks
 those answers without timing them again. Verin is always timed again;
@@ -510,9 +514,11 @@ clock samples. It resolved the flagged probes for `e0f000dd` and `c68b7dce`
 of the closed input `6721b148`. To see the latter exactly, put `r = √5`,
 `a = √(5 + r)` and `b = √(5 − r)`. Both roots are positive, so `ab = 2r`.
 The denominator is `1440(a + 2b)² − 36000 − 7200r`; substituting
-`a² = 5 + r`, `b² = 5 − r` and `ab = 2r` makes it zero. This case is
-excluded from the size ranking, not scored as a win for the reference
-`ComplexInfinity`.
+`a² = 5 + r`, `b² = 5 − r` and `ab = 2r` makes it zero. Both references
+return `ComplexInfinity`, so the automatic reference domain-loss flags
+for this closed input are not genuine witnesses: the source has no
+finite value to lose. The case is excluded from the size ranking for
+both references.
 
 The evaluator still left a guard undecided at a transcendental root on
 `44ba894f`. An exact half-angle check resolves
@@ -1020,14 +1026,18 @@ ranking.
   branch change. The rational bounds `4 < s < 4.2`, `3.5 < a < 3.7`,
   `6.4 < b < 6.6`, and `4.4 < k < 4.5` give `4.5 < c < 5` and
   `D > 3/40`. Thus both closed quotients are defined and equal.
-- `92f3bcc4`: the result only groups summands with the same reciprocal
-  fourth power. Write `t` for either of the two sums in the exponent
-  denominators and `L = log(x)` for either of the two logarithms.
-  The exponents `−(t+L)²/t` and `−(t−L)²/t` differ by `−4L`, and
+- `92f3bcc4` and `15927cf6`: write `t` for a sum in an exponent
+  denominator and `L = log(x)` for the corresponding logarithm. The
+  exponents `−(t+L)²/t` and `−(t−L)²/t` differ by `−4L`, and
   `exp(−4L) = x⁻⁴` wherever the original logarithm is defined. Each
-  pair cancels exactly there. The saved expression still requires both
-  `t` values to be nonzero and both logarithms and reciprocal powers
-  to be defined. An unconditional zero would lose those restrictions.
+  pair cancels exactly there, without rewriting the principal logarithm.
+  For `92f3bcc4`, Verin groups summands with the same reciprocal fourth
+  power; the two original sums `t` and both logarithm arguments must
+  remain nonzero. For `15927cf6`, there is just one sum `t` and two
+  logarithm arguments, all of which must remain nonzero. Both completed
+  references for `15927cf6` use reciprocal exponentials; these introduce
+  no further exclusions since a finite exponential is never zero.
+  An unconditional zero would lose the original restrictions.
 - `08f01f2c`: put `t = x₁−x₂`, `h = x₀·√t`,
   `E = exp(x₅t)`, and `L = log(x₃E/x₄)`, using the corpus's symbol
   indices. With `A = exp(−(h/2+L/h)²/2)` and
@@ -1103,8 +1113,38 @@ No value or condition list changed, so the existing value and domain
 audits, leaf counts, and family order still apply. The off-panel empty
 membership witness is covered by its exact solve regression. The
 in-panel `power-shift` still uses seven leaves against three for both
-references; extracting a bounded integral offset from a positive
-rational base is one remaining rational improvement.
+references.
+
+### Positive rational power offsets
+
+The 183-input rerun at `ee7ebf4d` changed only `power-shift`, from
+`2^(x−2)·4` to `2^x` (seven leaves to three, tying both references).
+For a positive rational base `b`, principal powers use the real
+`log(b)`. Thus `b^(z+k) = b^k·b^z` for finite complex `z` and an integer
+`k`. The checked rewrite matches `b^(−k)` as an exact rational
+coefficient, bounds the shift, and does not modify the domain of `z`.
+The independent audit found symbolic equality and agreement at all 12
+trial points. The same identity proves equality on the entire source
+domain, including for complex `x`.
+
+| Family | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify | Excess vs Simplify | Excess vs FullSimplify |
+|---|---:|---:|---:|---:|
+| All (183 distinct inputs) | 39 / 102 / 41 | 51 / 108 / 19 | 209 | 426 |
+| Rational (58 inputs) | 25 / 27 / 5 | 26 / 27 / 1 | 156 | 248 |
+
+The excess columns exclude witnessed reference domain extensions; all
+other family counts are unchanged. No Verin wrong-value or domain-change
+witness appeared. All Verin calls completed (longest 158.775 ms). The
+changed answer took 0.092 ms against the saved 33.867 and 117.305 ms;
+this is a quality rerun, not a new paired speed comparison. The leading
+same-domain gaps are ordered integer phase (`3e4f8c5f`, 83 vs 22 leaves),
+a principal Laurent square root (`6d50afc5`, 53 vs 20), and the closed
+complex angle quotient (`b8234d17`, 49 vs 38).
+
+A fresh 183-input run at `9c4d83a0` after merging main returned the same
+values and conditions on every input. All calls completed (longest
+157.468 ms), so the saved reference and correctness audits still apply
+and the rankings are unchanged.
 
 ## OpenSymbolicRules search moves
 
