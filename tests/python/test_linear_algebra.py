@@ -1222,6 +1222,24 @@ def test_symbolic_diagonalizability_uses_proved_structure():
     assert Matrix([[x, x], [0, x]]).is_diagonalizable() is Unknown
 
 
+@pytest.mark.parametrize(
+    "relation, expected",
+    [("projection", True), ("involution", True), ("square_zero", False), ("may_vanish", Unknown)],
+)
+def test_symbolic_diagonalizability_uses_exact_square_relations(relation, expected):
+    x, y = Symbol("square_relation_x"), Symbol("square_relation_y")
+    if relation == "square_zero":
+        row = [1, x, -1 - x]
+    elif relation == "may_vanish":
+        row = [x, -x, 0]
+    else:
+        row = [x, y, 1 - x - y]
+    matrix = Matrix([row, row, row])
+    if relation == "involution":
+        matrix = 2 * matrix - Matrix.identity(3)
+    assert matrix.is_diagonalizable() is expected
+
+
 @pytest.mark.parametrize("offset, expected", [(0, False), (2, True)])
 def test_symbolic_diagonalizability_of_independent_blocks(offset, expected):
     x = Symbol("block_diagonalizability_x")

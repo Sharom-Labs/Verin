@@ -48,8 +48,11 @@ exact-rational slice it can prove, for example, that a symbolic 2×2 matrix
 with nonzero discriminant has an eigenbasis, or that one with zero
 discriminant and a provably nonzero off-diagonal entry does not. For a
 triangular 3×3 matrix with a proved double root and a distinct simple root,
-it tests whether the double root has a two-dimensional eigenspace. It
-returns unknown when the available facts do not settle the question.
+it tests whether the double root has a two-dimensional eigenspace. For
+small finite symbolic matrices it can also prove diagonalizability when
+A² = A or A² = c·I with c nonzero, and disprove it when A² = 0 and A is
+provably nonzero. It returns unknown when the available facts do not
+settle the question.
 `A.decomposition("eigen")` unpacks as `V, D`, with
 A·V = V·D. A proved shortage of independent eigenvectors raises
 `NotDiagonalizableError`. For defective matrices use `P, J = A.decomposition("jordan")`;

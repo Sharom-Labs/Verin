@@ -98,6 +98,55 @@ pub(super) fn diagonalizable(ctx: &Ctx<'_>, a: &Dense) -> Result<Truth, Error> {
     })
 }
 
+/// An idempotent, or a matrix squaring to a nonzero scalar times I, is
+/// annihilated by a polynomial with distinct roots. A nonzero matrix
+/// squaring to zero instead has a nontrivial Jordan block.
+pub(super) fn square_relation_diagonalizable(ctx: &Ctx<'_>, a: &Dense) -> Result<Truth, Error> {
+    // This fallback is cubic; keep it to bounded dense symbolic problems.
+    if !(3..=8).contains(&a.rows) {
+        return Ok(Truth::Unknown);
+    }
+    let mut nonzero = false;
+    for &entry in &a.entries {
+        ctx.check()?;
+        let facts = ctx.facts(entry)?;
+        if !facts.is_finite_scalar() {
+            return Ok(Truth::Unknown);
+        }
+        nonzero |= facts.bits.contains(FactBits::NONZERO);
+    }
+    let Some(square) = crate::domain::power::power(ctx, a, 2)? else {
+        return Ok(Truth::Unknown);
+    };
+    let zero = integer(ctx, 0)?;
+    let scalar = square[0];
+    let equal = |left, right| -> Result<bool, Error> {
+        Ok(left == right
+            || normalized_zero_facts(ctx, subtract(ctx, left, right)?)?.contains(FactBits::ZERO))
+    };
+    let (mut idempotent, mut scalar_square) = (true, true);
+    for (index, (&previous, &computed)) in a.entries.iter().zip(&square).enumerate() {
+        ctx.check()?;
+        idempotent = idempotent && equal(computed, previous)?;
+        let diagonal = index / a.rows == index % a.rows;
+        scalar_square = scalar_square && equal(computed, if diagonal { scalar } else { zero })?;
+        if !idempotent && !scalar_square {
+            return Ok(Truth::Unknown);
+        }
+    }
+    if idempotent {
+        return Ok(Truth::True);
+    }
+    let facts = normalized_zero_facts(ctx, scalar)?;
+    Ok(if facts.contains(FactBits::NONZERO) {
+        Truth::True
+    } else if facts.contains(FactBits::ZERO) && nonzero {
+        Truth::False
+    } else {
+        Truth::Unknown
+    })
+}
+
 fn normalized_zero_facts(ctx: &Ctx<'_>, value: Expr) -> Result<FactBits, Error> {
     let facts = ctx.facts(value)?.bits;
     if facts.0 & (FactBits::ZERO | FactBits::NONZERO) != 0 {

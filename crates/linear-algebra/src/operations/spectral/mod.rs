@@ -374,12 +374,14 @@ pub(crate) fn is_diagonalizable(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, 
         return Ok(Value::Truth(Truth::Unknown));
     }
     if rational_matrix(ctx, &dense)?.is_none() {
-        let truth = parameters::diagonalizable(ctx, &dense)?;
-        return Ok(Value::Truth(if truth == Truth::Unknown {
-            blocks::diagonalizable(ctx, &dense)?
-        } else {
-            truth
-        }));
+        let mut truth = parameters::diagonalizable(ctx, &dense)?;
+        if truth == Truth::Unknown {
+            truth = blocks::diagonalizable(ctx, &dense)?;
+        }
+        if truth == Truth::Unknown {
+            truth = parameters::square_relation_diagonalizable(ctx, &dense)?;
+        }
+        return Ok(Value::Truth(truth));
     }
     with_spectrum(ctx, matrix, name, |ctx, spectrum| {
         for factor in &spectrum.factors {
