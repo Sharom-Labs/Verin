@@ -285,3 +285,32 @@ def test_polylog_encloses_the_order_derivative_inside_the_disk():
     enclosed_real = exact("-0.000386967303748490452929450139146767872191").element_of(value.real).always()
     enclosed_imaginary = exact("-0.015125541614567584354425113188283548083788").element_of(value.imaginary).always()
     assert enclosed_real and enclosed_imaginary
+
+
+@pytest.mark.parametrize("point,reference,imaginary", [
+    (exact("-1.25"), "-0.256160918540231939688085223896709149665943067924158462830457248", None),
+    (-1 + I / 4, "-0.19324935684748385897055195534954839557312175459660085705981974",
+     "0.0633886205038038409349790911148035077646506863394357300307153581"),
+])
+def test_polylog_encloses_the_order_derivative_outside_the_disk(point, reference, imaginary):
+    # Independent 75-digit quadrature of the differentiated Mellin integral.
+    s = Symbol("polylog_left_order_s")
+    slope = special.polylog(point, order=s).derivative(s).substitute({s: exact("0.5")})
+    value = slope.numeric(bits=12).enclosure
+    if imaginary is None:
+        assert exact(reference).element_of(value).always()
+    else:
+        assert exact(reference).element_of(value.real).always()
+        assert exact(imaginary).element_of(value.imaginary).always()
+
+
+def test_polylog_order_derivative_at_minus_one_cancels_the_zeta_pole():
+    from verin import log
+
+    s = Symbol("polylog_eta_order_s")
+    value = special.polylog(-1, order=s).derivative(s).substitute({s: 1})
+    # (2^(1-s)-1) ζ(s) has a removable pole at s=1. Its slope is
+    # log(2)^2/2 - γ log(2), independently from the zeta Laurent germ.
+    ln2 = log(2)
+    expected = ln2 * (ln2 / 2 + special.polygamma(1, order=0))
+    assert exact("1").element_of((1 + value - expected).numeric(bits=12).enclosure).always()

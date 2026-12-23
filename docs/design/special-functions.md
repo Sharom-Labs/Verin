@@ -457,7 +457,13 @@ $(1-e^{-t})^{k-1}$ into the normalized positive integral for $f(1)$.
 The transformed series agrees with the defining series near zero and
 continues it on $|u|<1$. The numerical route bounds the omitted geometric
 series and uses extra working bits for cancellation in the finite
-differences. It does not enclose order derivatives outside the disk.
+differences. On the same positive real order chart, differencing
+$f'(j)=-\log(j)j^{-s}$ (the derivative in $s$) gives the order partial.
+Differentiation of each normalized Mellin moment inserts
+$\log t-\psi(s)$. Its absolute expectation is bounded by
+$\sqrt{\psi^{(1)}(s)}$ by Cauchy–Schwarz; the decreasing summands of
+trigamma give $\psi^{(1)}(s)\le s^{-2}+s^{-1}$. Thus $1+1/s$ bounds
+every differentiated coefficient and multiplies the geometric tail.
 Each evaluator declines if branch membership or requested precision
 cannot be proved.
 
