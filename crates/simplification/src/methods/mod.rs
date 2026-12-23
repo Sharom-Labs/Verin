@@ -163,7 +163,7 @@ pub static METHODS: &[Method] = &[
         family: "rational",
         description: "Rational normalization of a whole arithmetic tree: cancel common factors (keeping holes as guards), or factor a polynomial.",
         run: rational::rational,
-        heads: &[B::Add, B::Multiply, B::Power],
+        heads: &[B::Add, B::Multiply, B::Power, B::Exp],
         named: false,
         base_head: None,
         applies: None,
@@ -181,7 +181,7 @@ pub static METHODS: &[Method] = &[
     Method {
         name: "piecewise",
         family: "piecewise",
-        description: "Zip sums and products of piecewise values with identical ordered tests.",
+        description: "Lift strict scalar arithmetic into one piecewise partition, or zip two partitions with identical ordered tests.",
         run: piecewise::simplify,
         heads: &[B::Add, B::Multiply],
         named: false,

@@ -166,3 +166,89 @@ fn assert_algebraic_zero(input: &str) {
         Ok(())
     });
 }
+
+/// Cancel periodic exponential factors on the selected branch only. The
+/// argument's cancellation must not create a value at its original pole.
+#[test]
+fn ordered_piecewise_simplifies_an_integer_phase_without_hoisting_its_pole() {
+    with_ctx(|ctx| {
+        declare(
+            ctx,
+            &[
+                ("n", "Integers"),
+                ("a", "Integers"),
+                ("b", "Integers"),
+                ("x", "Reals"),
+            ],
+        );
+        let input = parse(
+            ctx,
+            "piecewise(exp(n*(2*pi*I*a/n+2*pi*I*b/n)), x>0, 3, true)",
+        );
+        let options = SimplifyOptions {
+            checked: true,
+            ..Default::default()
+        };
+        let (output, recording) = record(ctx, |ctx| ctx.simplify(input, options));
+        let output = output?;
+        assert!(verin_simplification::size(ctx, output)? < verin_simplification::size(ctx, input)?);
+        let (_, evidence) = recording.certify(ctx, output)?;
+        assert_eq!(evidence, EvidenceLevel::VerinProved);
+        let at = |n, x| {
+            ctx.substitute_exact(
+                output,
+                &[
+                    (parse(ctx, "n"), parse(ctx, n)),
+                    (parse(ctx, "x"), parse(ctx, x)),
+                ],
+                Default::default(),
+            )
+        };
+        assert_eq!(at("0", "-1")?, parse(ctx, "3"));
+        assert_eq!(at("3", "1")?, parse(ctx, "1"));
+        assert!(
+            matches!(at("0", "1"), Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }))
+        );
+
+        // With the real phase variable x=1/2, the same division
+        // produces an odd multiple of πi, not a period.
+        let nonperiodic = parse(ctx, "exp(n*(2*pi*I*x/n+2*pi*I*b/n))");
+        let claimed = ctx.guarded(parse(ctx, "1"), &[parse(ctx, "n != 0")])?;
+        assert!(!verin_checking::exact_simplification(
+            ctx,
+            nonperiodic,
+            claimed
+        )?);
+        Ok(())
+    });
+}
+
+#[test]
+fn lifting_a_strict_scalar_into_piecewise_keeps_the_pole_on_both_branches() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("n", "Integers")]);
+        let input = parse(ctx, "Piecewise((n, x>0), otherwise=0)/n");
+        let (output, recording) =
+            record(ctx, |ctx| ctx.simplify(input, SimplifyOptions::default()));
+        let output = output?;
+        assert!(verin_simplification::size(ctx, output)? < verin_simplification::size(ctx, input)?);
+        assert_eq!(
+            recording.certify(ctx, output)?.1,
+            EvidenceLevel::VerinProved
+        );
+        let x = parse(ctx, "x");
+        let n = parse(ctx, "n");
+        let zero = parse(ctx, "0");
+        let one = parse(ctx, "1");
+        let at = |point, scale| {
+            ctx.substitute_exact(output, &[(x, point), (n, scale)], Default::default())
+        };
+        for (point, value) in [(one, one), (zero, zero)] {
+            assert_eq!(at(point, one)?, value);
+            assert!(
+                matches!(at(point, zero), Err(e) if matches!(e.kind, ErrorKind::Undefined { .. }))
+            );
+        }
+        Ok(())
+    });
+}
