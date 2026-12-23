@@ -170,3 +170,30 @@ def test_log_gamma_has_a_real_logarithmic_expansion_at_zero_from_the_right():
     x = Symbol("log_gamma_series_x")
     s = special.log_gamma(x).series_expansion(x, up_to=0, side="right")
     assert s.without_big_o() == -log(x)
+
+
+@pytest.mark.parametrize("side", [-1, 1])
+@pytest.mark.parametrize("pole", [0, -1])
+def test_log_gamma_lateral_pole_jet_preserves_the_unwrapped_phase(side, pole):
+    from verin import Expression, Symbol, log
+
+    t = Symbol("log_gamma_lateral_pole_t")
+    result = special.log_gamma(pole + side*I*t).series_expansion(t, up_to=0, side="right")
+    pi = Expression.parse("pi")
+    # The vanishing factor contributes ±iπ/2; each of the negative
+    # factors in the gamma recurrence contributes another ±iπ.
+    assert result.without_big_o() == -log(t) - side*(1 - 2*pole)*I*pi/2
+
+
+@pytest.mark.parametrize("side", [-1, 1])
+def test_log_gamma_lateral_regular_center_has_boundary_value(side):
+    from verin import Symbol
+
+    t = Symbol("log_gamma_lateral_regular_t")
+    fun = special.log_gamma(-exact("0.5") + side*I*t)
+    result = fun.series_expansion(t, up_to=0, side="right").without_big_o()
+    value = result.numeric(bits=14).enclosure
+    # Half-integer gamma norm and the unwrapped phase on each boundary.
+    assert exact("1.265512123484645396488945797134705923899147540817911039877491545").element_of(value.real).always()
+    pi = exact("3.141592653589793238462643383279502884197169399375105820974944592")
+    assert (-side*pi).element_of(value.imaginary).always()

@@ -335,6 +335,14 @@ the recurrence to obtain a Laurent expansion on the punctured neighborhood.
 At zero approached from the positive ray,
 $\log\Gamma(z)=\log\Gamma(1+z)-\log z$ gives the logarithmic expansion.
 This does not assign a value at zero or define an expansion across the cut.
+At a nonpositive rational center, a one-sided path whose leading displacement
+has nonzero imaginary part fixes the lateral chart. Shift to a positive
+center by the same recurrence: for each factor with negative real center
+use $\operatorname{Log}w=\operatorname{Log}(-w)\pm i\pi$ with the certified
+side. At a pole, keep the logarithm of the vanishing factor as well. In
+particular, for $z=-1+it$ and $t\to0^+$ the constant including the log term
+is $-\log t-3i\pi/2$, not a phase wrapped into the principal range. A
+path on the removed negative real axis is not assigned a boundary value.
 
 `polygamma(x, order=n)` requires a nonnegative integer order (zero is
 digamma). It is meromorphic, with poles at the nonpositive integers and
