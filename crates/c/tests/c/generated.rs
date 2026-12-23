@@ -964,6 +964,61 @@ fn matrix_invertibility_exposes_all_three_truth_values() {
 }
 
 #[test]
+fn adjugate_of_a_singular_matrix_stays_in_the_entry_field() {
+    let session = Session::new();
+    let input = session.parse("matrix((1,2),(3,1))");
+    let mut field = 0;
+    let mut matrix = 0;
+    let mut adjugate = 0;
+    let mut product = 0;
+    let mut entry = 0;
+    // SAFETY: all handles and output slots belong to this live context.
+    unsafe {
+        assert_eq!(
+            verin_finite_field(session.ctx, 5, std::ptr::null(), &mut field),
+            OK
+        );
+        let mut options = MaybeUninit::<verin_matrix_options>::uninit();
+        verin_matrix_options_init(options.as_mut_ptr());
+        let mut options = options.assume_init();
+        options.entry_domain = field;
+        let rows = verin_value_new_expression(input);
+        let status = verin_matrix(session.ctx, rows, &options, &mut matrix);
+        verin_value_free(rows);
+        assert_eq!(status, OK, "{}", session.message());
+        // The determinant is −5, so no inverse exists in the entry field.
+        assert_eq!(
+            verin_adjugate(session.ctx, matrix, std::ptr::null(), &mut adjugate),
+            OK,
+            "{}",
+            session.message()
+        );
+        assert_eq!(
+            verin_entry(session.ctx, adjugate, 1, 0, std::ptr::null(), &mut entry),
+            OK
+        );
+        assert_eq!(entry, session.integer(2)); // −3 mod 5
+        assert_eq!(
+            verin_matrix_multiply(
+                session.ctx,
+                matrix,
+                adjugate,
+                std::ptr::null(),
+                &mut product
+            ),
+            OK,
+            "{}",
+            session.message()
+        );
+        assert_eq!(
+            verin_entry(session.ctx, product, 0, 0, std::ptr::null(), &mut entry),
+            OK
+        );
+        assert_eq!(entry, session.integer(0)); // 1 + 2·2 is zero in the entry field.
+    }
+}
+
+#[test]
 fn matrix_norm_uses_frobenius_by_default_and_accepts_an_induced_order() {
     let session = Session::new();
     let a = session.parse("matrix((3,), (-4,))");
