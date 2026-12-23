@@ -151,12 +151,16 @@ pub(super) fn integrate(
     let body = ctx.force_tree(body)?;
     let over = ctx.force_tree(over)?;
     if let Some(pullback) = curve_pullback(ctx, body, variable, over)? {
-        return closed_path_integral(
+        if !curve_path_covered(ctx, &pullback)? {
+            return named_node(ctx, body, variable, over);
+        }
+        let over = ctx.construct_builtin(B::Tuple, &pullback.endpoints)?;
+        return integrate(
             ctx,
             pullback.integrand,
             pullback.parameter,
-            pullback.endpoints,
             method,
+            &Value::Expr(over),
         );
     }
     let problem = scoped(ctx, body, &bound, over)?;
@@ -218,7 +222,7 @@ pub fn pending_integral(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Expr>, Error> {
     };
     let (body, over) = (ctx.force_tree(body)?, ctx.force_tree(over)?);
     if let Some(path) = curve_pullback(ctx, body, variable, over)?
-        && closed_path_covered(ctx, path.integrand, path.parameter, path.endpoints)?
+        && curve_path_covered(ctx, &path)?
     {
         let over = ctx.construct_builtin(B::Tuple, &path.endpoints)?;
         return named_node(ctx, path.integrand, path.parameter, over).map(Some);
@@ -429,6 +433,7 @@ struct CurvePullback {
     integrand: Expr,
     parameter: Expr,
     endpoints: [Expr; 2],
+    sources: Vec<Expr>,
 }
 
 fn curve_pullback(
@@ -464,6 +469,7 @@ fn curve_pullback(
         Value::Expr(parameter),
         Value::Expr(a),
         Value::Expr(b),
+        Value::List(sources),
     ] = parts.as_slice()
     else {
         return Err(crate::internal(
@@ -474,7 +480,31 @@ fn curve_pullback(
         integrand: *integrand,
         parameter: *parameter,
         endpoints: [*a, *b],
+        sources: sources
+            .iter()
+            .map(|source| match source {
+                Value::Expr(e) => Ok(*e),
+                _ => Err(crate::internal(
+                    "the curve pullback returned an invalid path obligation",
+                )),
+            })
+            .collect::<Result<Vec<_>, _>>()?,
     }))
+}
+
+fn curve_path_covered(ctx: &Ctx<'_>, curve: &CurvePullback) -> Result<bool, Error> {
+    if !closed_path_covered(ctx, curve.integrand, curve.parameter, curve.endpoints)? {
+        return Ok(false);
+    }
+    let [a, b] = curve.endpoints;
+    let path = path::Path { a, b, set: false };
+    for &source in &curve.sources {
+        let lambda = binder::abstract_body(ctx, source, &[curve.parameter])?;
+        if !continuity::continuous(ctx, continuity::body(ctx, lambda)?, path, false)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 fn closed_path_covered(

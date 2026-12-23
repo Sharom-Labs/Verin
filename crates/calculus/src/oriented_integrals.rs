@@ -420,18 +420,26 @@ fn scalar_pullback(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let two = ctx.integer(verin_kernel::Integer::from_i64(2))?;
     let minus_one = ctx.integer(verin_kernel::Integer::from_i64(-1))?;
     let half = ctx.power(two, minus_one)?;
+    // Check the sources before multiplying; a zero speed may otherwise
+    // erase a singularity that never appeared as an explicit guard.
+    let mut sources = vec![Value::Expr(pulled)];
     let terms = points
         .into_iter()
         .map(|point| {
             let (velocity, _) = derivative(ctx, point, t, 1)?;
             let velocity = strip(ctx, velocity, &mut guards)?;
+            sources.extend([Value::Expr(point), Value::Expr(velocity)]);
             ctx.power(velocity, two)
         })
         .collect::<Result<Vec<_>, _>>()?;
     let norm_squared = ctx.construct_builtin(B::Add, &terms)?;
     let speed = ctx.power(norm_squared, half)?;
     let integrand = ctx.guarded(ctx.multiply(pulled, speed)?, &guards)?;
-    Ok(Value::List(
-        [integrand, t, a, b].into_iter().map(Value::Expr).collect(),
-    ))
+    Ok(Value::List(vec![
+        Value::Expr(integrand),
+        Value::Expr(t),
+        Value::Expr(a),
+        Value::Expr(b),
+        Value::List(sources),
+    ]))
 }
