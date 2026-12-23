@@ -478,7 +478,11 @@ outer guards, local guards are retained for the domain audit but do not
 add to value size. The report lists witnessed domain changes before any
 size gaps. A sampled
 agreement or lack of witnesses does not certify equality on the entire
-domain. Timeouts, missing translations and unresolved checks are not wins.
+domain. A raw leaf count is not a size verdict: a wrong answer, an
+empty input domain, a timeout, an untranslated result, or unresolved
+value or domain evidence has no per-input size verdict. A witnessed
+Mathematica domain extension still has a comparison on the shared domain
+when the value evidence supports it.
 For a quality rerun, `--reuse-references` retains completed Wolfram
 measurements from the same workload and cap. A changed auditor rechecks
 those answers without timing them again. Verin is always timed again;
@@ -510,9 +514,11 @@ clock samples. It resolved the flagged probes for `e0f000dd` and `c68b7dce`
 of the closed input `6721b148`. To see the latter exactly, put `r = √5`,
 `a = √(5 + r)` and `b = √(5 − r)`. Both roots are positive, so `ab = 2r`.
 The denominator is `1440(a + 2b)² − 36000 − 7200r`; substituting
-`a² = 5 + r`, `b² = 5 − r` and `ab = 2r` makes it zero. This case is
-excluded from the size ranking, not scored as a win for the reference
-`ComplexInfinity`.
+`a² = 5 + r`, `b² = 5 − r` and `ab = 2r` makes it zero. Both references
+return `ComplexInfinity`, so the automatic reference domain-loss flags
+for this closed input are not genuine witnesses: the source has no
+finite value to lose. The case is excluded from the size ranking for
+both references.
 
 The evaluator still left a guard undecided at a transcendental root on
 `44ba894f`. An exact half-angle check resolves
