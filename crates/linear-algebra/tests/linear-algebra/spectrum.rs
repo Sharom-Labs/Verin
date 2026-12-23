@@ -248,6 +248,25 @@ fn minimal_polynomial_uses_the_largest_block_at_each_irreducible_factor() {
 }
 
 #[test]
+fn specializing_an_off_diagonal_parameter_can_lower_the_minimal_polynomial_degree() {
+    use crate::support::parse;
+
+    with_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        let b = parse(ctx, "b");
+        let a = matrix(ctx, &[&["2", "b"], &["0", "2"]]);
+        let polynomial = ctx.minimal_polynomial(a, x, Default::default())?;
+        for (value, expected) in [("0", "x - 2"), ("1", "x^2 - 4*x + 4")] {
+            assert_eq!(
+                ctx.substitute(polynomial, &[(b, parse(ctx, value))], Default::default())?,
+                parse(ctx, expected),
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn spectral_factor_solves_work_for_multiple_right_sides() {
     with_ctx(|ctx| {
         let a = integers(ctx, &[&[4, 2], &[2, 1]]);

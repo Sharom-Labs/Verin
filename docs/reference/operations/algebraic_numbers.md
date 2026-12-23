@@ -55,7 +55,7 @@ Returns the real roots of this polynomial, with multiplicity, ascending.
 
 ## `minimal_polynomial`
 
-Returns the minimal polynomial: primitive integer form for an algebraic scalar, or the monic polynomial of least degree annihilating a square exact rational matrix. The algebraic-value checker covers scalar inputs only.
+Returns the minimal polynomial: primitive integer form for an algebraic scalar, or the monic polynomial of least degree annihilating a supported square matrix. For symbolic matrices of order at most two it keeps the cases on which the degree changes. The algebraic-value checker covers scalar inputs only.
 
 - Python: `value.minimal_polynomial(…)`
 - Rust: `ctx.minimal_polynomial(…)`
@@ -64,7 +64,7 @@ Returns the minimal polynomial: primitive integer form for an algebraic scalar, 
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `expression` | `expression` | Required | An algebraic constant or a square matrix with exact rational entries. |
+| `expression` | `expression` | Required | An algebraic constant, square exact rational matrix, or matrix of order at most two with rational entries and finite scalar symbols. |
 | `variable` | `expression` | Required | The polynomial's variable, a symbol. |
 
 **Claim:** For an algebraic scalar, the primitive irreducible integer polynomial with positive leading coefficient vanishing at the expression.

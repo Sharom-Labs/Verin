@@ -57,8 +57,8 @@ void verin_real_roots_options_init(verin_real_roots_options* options);
 verin_status verin_real_roots(verin_context* ctx, verin_expression polynomial, verin_expression variable, const verin_real_roots_options* options, verin_value** result);
 
 /*
- * minimal_polynomial: Returns the minimal polynomial: primitive integer form for an algebraic scalar, or the monic polynomial of least degree annihilating a square exact rational matrix. The algebraic-value checker covers scalar inputs only.
- *   expression (expression): An algebraic constant or a square matrix with exact rational entries.
+ * minimal_polynomial: Returns the minimal polynomial: primitive integer form for an algebraic scalar, or the monic polynomial of least degree annihilating a supported square matrix. For symbolic matrices of order at most two it keeps the cases on which the degree changes. The algebraic-value checker covers scalar inputs only.
+ *   expression (expression): An algebraic constant, square exact rational matrix, or matrix of order at most two with rational entries and finite scalar symbols.
  *   variable (expression): The polynomial's variable, a symbol.
  * Result (expression): an expression.
  * Claim (algebraic_value): For an algebraic scalar, the primitive irreducible integer polynomial with positive leading coefficient vanishing at the expression.

@@ -136,9 +136,9 @@ pub trait AlgebraicNumbersOperations {
     /// Certificate: `root_isolation`, checked by `root_counts`.
     fn real_roots(&self, polynomial: Expr, variable: Expr, options: RealRootsOptions) -> Result<Vec<Expr>, Error>;
 
-    /// Returns the minimal polynomial: primitive integer form for an algebraic scalar, or the monic polynomial of least degree annihilating a square exact rational matrix. The algebraic-value checker covers scalar inputs only.
+    /// Returns the minimal polynomial: primitive integer form for an algebraic scalar, or the monic polynomial of least degree annihilating a supported square matrix. For symbolic matrices of order at most two it keeps the cases on which the degree changes. The algebraic-value checker covers scalar inputs only.
     ///
-    /// - `expression`: An algebraic constant or a square matrix with exact rational entries.
+    /// - `expression`: An algebraic constant, square exact rational matrix, or matrix of order at most two with rational entries and finite scalar symbols.
     /// - `variable`: The polynomial's variable, a symbol.
     ///
     /// Claim (`algebraic_value`): For an algebraic scalar, the primitive irreducible integer polynomial with positive leading coefficient vanishing at the expression.
