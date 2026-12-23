@@ -412,3 +412,41 @@ fn exponential_residual_cancels_with_its_phase_domain() {
         Ok(())
     });
 }
+
+/// A principal root and its reciprocal in different terms of a phase
+/// can cancel without assuming the base is positive or filling its pole.
+#[test]
+fn exponential_residual_cancels_reciprocal_radical_powers() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Complexes"), ("y", "Complexes")]);
+        let input = parse(
+            ctx,
+            "exp(-(sqrt(x)+log(y)/sqrt(x))^2)-exp(-(sqrt(x)-log(y)/sqrt(x))^2)/y^4",
+        );
+        let result = ctx.simplify(
+            input,
+            SimplifyOptions {
+                method: methods(&["rational"]),
+                ..Default::default()
+            },
+        )?;
+        let zero = parse(ctx, "0");
+        assert!(matches!(ctx.view(result)?, NodeView::Guarded { value, .. } if value == zero));
+        assert!(verin_checking::exact_simplification(ctx, input, result)?);
+        let (x, y) = (parse(ctx, "x"), parse(ctx, "y"));
+        let at = |a, b| {
+            ctx.substitute_exact(
+                result,
+                &[(x, parse(ctx, a)), (y, parse(ctx, b))],
+                Default::default(),
+            )
+        };
+        assert_eq!(at("-1", "-1")?, zero);
+        for point in [("0", "1"), ("1", "0")] {
+            assert!(
+                matches!(at(point.0, point.1), Err(err) if matches!(err.kind, ErrorKind::Undefined { .. }))
+            );
+        }
+        Ok(())
+    });
+}

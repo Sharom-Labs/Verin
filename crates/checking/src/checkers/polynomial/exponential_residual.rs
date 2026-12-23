@@ -156,7 +156,7 @@ fn reads_zero(ctx: &Ctx<'_>, expr: Expr) -> Result<bool, Error> {
     if let NodeView::Integer(n) = ctx.view(expr)? {
         return Ok(n.is_zero());
     }
-    let atoms = Atoms::of(ctx, &[expr])?;
+    let atoms = Atoms::with_reciprocal_powers(ctx, &[expr])?;
     Ok(atoms.list.len() <= 12
         && atoms
             .read(ctx, expr)?
@@ -174,7 +174,7 @@ struct Shift {
 fn shift_order(ctx: &Ctx<'_>, delta: Expr, phase: Expr) -> Result<Option<i64>, Error> {
     let (delta, _) = super::split(ctx, delta)?;
     let (phase, _) = super::split(ctx, phase)?;
-    let atoms = Atoms::of(ctx, &[delta, phase])?;
+    let atoms = Atoms::with_reciprocal_powers(ctx, &[delta, phase])?;
     if atoms.list.len() > 12 {
         return Ok(None);
     }
