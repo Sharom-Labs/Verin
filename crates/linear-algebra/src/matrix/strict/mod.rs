@@ -545,32 +545,48 @@ pub(crate) fn dispatch(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Option
                     ring.scalar(ring.cofactor(&a, i, j)?, &guards)?
                 }
                 "minimal_polynomial" => {
-                    let Some(CoefficientDomain::Finite(p)) = ring.coeff else {
-                        return Err(invalid(
-                            "entry_domain",
-                            "minimal_polynomial supports declared finite fields",
-                        ));
+                    let coefficients = match ring.coeff {
+                        Some(CoefficientDomain::Standard(_)) => {
+                            let body = build(ctx, a.rows, a.columns, &a.entries)?;
+                            crate::operations::spectral::rational_minimal_polynomial(ctx, body)?
+                                .coefficients()
+                                .iter()
+                                .rev()
+                                .map(|coefficient| {
+                                    crate::operations::rational_expression(ctx, coefficient)
+                                })
+                                .collect::<Result<Vec<_>, _>>()?
+                        }
+                        Some(CoefficientDomain::Finite(p)) => {
+                            let modulus =
+                                verin_number_theory::Modulus::new(p).ok_or_else(domain_error)?;
+                            let entries = a
+                                .entries
+                                .iter()
+                                .map(|&e| {
+                                    let NodeView::Integer(value) = ctx.view(e)? else {
+                                        return Err(domain_error());
+                                    };
+                                    Ok(verin_number_theory::remainder_u64(value, p))
+                                })
+                                .collect::<Result<Vec<_>, Error>>()?;
+                            crate::exact::finite_minimal::coefficients(
+                                &entries,
+                                a.rows,
+                                modulus,
+                                ctx.run(),
+                            )?
+                            .into_iter()
+                            .map(|c| ctx.integer(Integer::from_u64(c)))
+                            .collect::<Result<Vec<_>, _>>()?
+                        }
+                        None => {
+                            return Err(invalid(
+                                "entry_domain",
+                                "minimal_polynomial does not support a polynomial entry ring",
+                            ));
+                        }
                     };
-                    let modulus = verin_number_theory::Modulus::new(p).ok_or_else(domain_error)?;
-                    let entries = a
-                        .entries
-                        .iter()
-                        .map(|&e| {
-                            let NodeView::Integer(value) = ctx.view(e)? else {
-                                return Err(domain_error());
-                            };
-                            Ok(verin_number_theory::remainder_u64(value, p))
-                        })
-                        .collect::<Result<Vec<_>, Error>>()?;
-                    let coefficients = crate::exact::finite_minimal::coefficients(
-                        &entries,
-                        a.rows,
-                        modulus,
-                        ctx.run(),
-                    )?
-                    .into_iter()
-                    .map(|c| ctx.integer(Integer::from_u64(c)))
-                    .collect::<Result<Vec<_>, _>>()?;
                     let variable = expression(op, args, 1)?;
                     let polynomial =
                         verin_algebra::formal_polynomial(ctx, domain, variable, &coefficients)?;
