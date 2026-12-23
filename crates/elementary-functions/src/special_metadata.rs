@@ -211,7 +211,7 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
             Some(crate::elliptic_notation::construct_jacobi)
         ),
         "lerch_transcendent" => entry!(
-            lerch_transcendent, None,
+            lerch_transcendent, Some(crate::lerch_notation::construct),
             crate::FIRST_PARTIAL_ENCLOSURE => PropertyValue::Native(enclosure::lerch_order_partial)
         ),
         "polylog" => entry!(

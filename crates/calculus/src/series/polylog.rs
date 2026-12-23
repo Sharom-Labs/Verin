@@ -1,6 +1,6 @@
-//! Polylogarithm jets at zero and the left-hand singular germ at one.
+//! Polylogarithm Taylor jets on the disk and left-hand germs at one.
 
-use verin_kernel::{BuiltinFunction, Error, Expr, Integer, NodeView};
+use verin_kernel::{BuiltinFunction, Error, Expr, Integer, NodeView, Rational};
 
 use super::{
     coefficient::Coefficient,
@@ -66,9 +66,21 @@ impl Expander<'_, '_> {
         let n = match ctx.view(s)? {
             NodeView::Integer(s) => s.to_i64().filter(|n| (1..=16).contains(n)),
             _ => None,
-        }
-        .ok_or_else(|| self.no_rule(e))?;
-        if center != Coefficient::one() || !self.place.one_sided() {
+        };
+        let Some(n) = n.filter(|_| center.is_one()) else {
+            let Coefficient::Rational(point) = center else {
+                return Err(self.no_rule(e));
+            };
+            if point <= Rational::ONE.negate() || point > Rational::ONE {
+                return Err(self.no_rule(e));
+            }
+            // Li_s(z) = z Φ(z,s,1), first on the defining disk. Use
+            // the same analytic and Mellin jets without duplicating
+            // their path guards or fractional remainder arithmetic.
+            let lerch = Named::Lerch.call(ctx, &[z, s, int(1)?])?;
+            return self.expand(ctx.multiply(z, lerch)?, bound);
+        };
+        if !self.place.one_sided() {
             return Err(self.no_rule(e));
         }
         let delta = ctx.add(int(1)?, ctx.multiply(int(-1)?, z)?)?;

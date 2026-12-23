@@ -879,6 +879,51 @@ fn eigenvalue_prefix_preserves_multiplicity_for_a_symbolic_triangular_matrix() {
 }
 
 #[test]
+fn c_eigenspace_exposes_the_distinct_root_and_its_geometric_multiplicity() {
+    let session = Session::new();
+    let matrix = session.parse("matrix((2,1),(0,2))");
+    let mut sequence = 0;
+    let mut prefix = std::ptr::null_mut();
+    let (mut space, mut root, mut multiplicity, mut dimension) = (0, 0, 0, 0);
+    // SAFETY: output slots and handles are valid for this live context.
+    unsafe {
+        assert_eq!(
+            verin_eigenvectors(session.ctx, matrix, std::ptr::null(), &mut sequence),
+            OK,
+            "{}",
+            session.message(),
+        );
+        assert_eq!(
+            verin_sequence_prefix(session.ctx, sequence, 2, std::ptr::null(), &mut prefix),
+            OK,
+            "{}",
+            session.message(),
+        );
+        assert_eq!(verin_value_list_length(prefix), 1);
+        assert_eq!(
+            verin_value_expression(verin_value_list_item(prefix, 0), &mut space),
+            OK
+        );
+        verin_value_free(prefix);
+        assert_eq!(
+            verin_eigenvalue(session.ctx, space, std::ptr::null(), &mut root),
+            OK
+        );
+        assert_eq!(
+            verin_algebraic_multiplicity(session.ctx, space, std::ptr::null(), &mut multiplicity),
+            OK
+        );
+        assert_eq!(
+            verin_dimension(session.ctx, space, std::ptr::null(), &mut dimension),
+            OK
+        );
+    }
+    assert_eq!(root, session.integer(2));
+    assert_eq!(multiplicity, session.integer(2));
+    assert_eq!(dimension, session.integer(1));
+}
+
+#[test]
 fn left_polar_uses_the_gram_matrix_on_the_row_side() {
     let session = Session::new();
     let matrix = session.parse("matrix((0,2,0),(3,0,0))");

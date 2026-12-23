@@ -223,14 +223,21 @@ pub(super) fn spectral_norm(
 /// the minimal polynomial is the size of the largest Jordan block at a
 /// root. Compute that size in the residue field, without any embeddings.
 pub(crate) fn minimal_polynomial(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
-    use verin_polynomials::RationalPolynomial;
-
     let name = "minimal_polynomial";
     let (matrix, mut guards) = source(ctx, name, args)?;
     let variable = super::expression(name, args, 1)?;
     let rows = matrix::explicit_rows(ctx, name, matrix)?;
-    if let Some(polynomial) = minimal::small_symbolic(ctx, &rows, variable, &guards)? {
+    let symbolic = if let Some(polynomial) = minimal::small_symbolic(ctx, &rows, variable, &guards)?
+    {
+        Some((polynomial, matrix::read_dense(ctx, name, matrix)?))
+    } else if (3..=8).contains(&rows.len()) {
         let dense = matrix::read_dense(ctx, name, matrix)?;
+        minimal::square_relation_minimal(ctx, &dense, variable, &guards)?
+            .map(|polynomial| (polynomial, dense))
+    } else {
+        None
+    };
+    if let Some((polynomial, dense)) = symbolic {
         guards.extend(verin_core_functions::generator_guards(
             ctx,
             &dense.entries,
@@ -238,7 +245,35 @@ pub(crate) fn minimal_polynomial(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value,
         )?);
         return Ok(Value::Expr(with_guards(ctx, polynomial, &guards)?));
     }
-    let polynomial = with_spectrum(ctx, matrix, name, |ctx, spectrum| {
+    let polynomial = rational_minimal_polynomial(ctx, matrix)?;
+    let mut terms = Vec::new();
+    for (power, coefficient) in polynomial.coefficients().iter().enumerate() {
+        if coefficient.is_zero() {
+            continue;
+        }
+        let coefficient = super::rational_expression(ctx, coefficient)?;
+        terms.push(match power {
+            0 => coefficient,
+            1 => ctx.multiply(coefficient, variable)?,
+            _ => {
+                let power = ctx.integer(Integer::from_u64(power as u64))?;
+                ctx.multiply(coefficient, ctx.power(variable, power)?)?
+            }
+        });
+    }
+    let result = crate::symbolic::sum(ctx, &terms)?;
+    Ok(Value::Expr(with_guards(ctx, result, &guards)?))
+}
+
+/// The monic minimal polynomial over the rationals. Extending the field
+/// in characteristic zero does not change the first dependence of the powers.
+pub(crate) fn rational_minimal_polynomial(
+    ctx: &Ctx<'_>,
+    matrix: Expr,
+) -> Result<verin_polynomials::RationalPolynomial, Error> {
+    use verin_polynomials::RationalPolynomial;
+
+    with_spectrum(ctx, matrix, "minimal_polynomial", |ctx, spectrum| {
         let run = ctx.run();
         let mut result = RationalPolynomial::constant(Rational::ONE);
         for factor in &spectrum.factors {
@@ -260,24 +295,7 @@ pub(crate) fn minimal_polynomial(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value,
             }
         }
         Ok(result)
-    })?;
-    let mut terms = Vec::new();
-    for (power, coefficient) in polynomial.coefficients().iter().enumerate() {
-        if coefficient.is_zero() {
-            continue;
-        }
-        let coefficient = super::rational_expression(ctx, coefficient)?;
-        terms.push(match power {
-            0 => coefficient,
-            1 => ctx.multiply(coefficient, variable)?,
-            _ => {
-                let power = ctx.integer(Integer::from_u64(power as u64))?;
-                ctx.multiply(coefficient, ctx.power(variable, power)?)?
-            }
-        });
-    }
-    let result = crate::symbolic::sum(ctx, &terms)?;
-    Ok(Value::Expr(with_guards(ctx, result, &guards)?))
+    })
 }
 
 pub(crate) fn eigenvalues(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
@@ -365,12 +383,14 @@ pub(crate) fn is_diagonalizable(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, 
         return Ok(Value::Truth(Truth::Unknown));
     }
     if rational_matrix(ctx, &dense)?.is_none() {
-        let truth = parameters::diagonalizable(ctx, &dense)?;
-        return Ok(Value::Truth(if truth == Truth::Unknown {
-            blocks::diagonalizable(ctx, &dense)?
-        } else {
-            truth
-        }));
+        let mut truth = parameters::diagonalizable(ctx, &dense)?;
+        if truth == Truth::Unknown {
+            truth = blocks::diagonalizable(ctx, &dense)?;
+        }
+        if truth == Truth::Unknown {
+            truth = parameters::square_relation_diagonalizable(ctx, &dense)?;
+        }
+        return Ok(Value::Truth(truth));
     }
     with_spectrum(ctx, matrix, name, |ctx, spectrum| {
         for factor in &spectrum.factors {

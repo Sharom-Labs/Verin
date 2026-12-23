@@ -1,6 +1,7 @@
 //! Proposed `method="inverse"`: one equation in one unknown where the
 //! unknown occurs only inside one function call `h(u)` (a kernel). The
-//! equation is solved as a polynomial in a stand-in `t = h(u)`; each value
+//! equation is solved as a polynomial or Laurent polynomial in a stand-in
+//! `t = h(u)`; each value
 //! `t = v` is inverted with every branch (`exp(u) = v` gives
 //! `u = log(v) + 2πⅈn` for a complex `u`, `u = log(v)` for a real `u` where
 //! `v > 0`), and `u = w` is solved for the unknown. Families range over a
@@ -13,6 +14,7 @@ use verin_kernel::{
 
 use crate::build::{self, mentions};
 use crate::operation::Solver;
+use crate::polynomial::{self, Polynomial};
 use crate::value::{self, Case};
 
 /// The fresh-symbol indices this method uses.
@@ -24,6 +26,25 @@ pub(crate) fn solve(
     form: Expr,
     unknown: Expr,
     depth: u32,
+) -> Result<Option<Vec<Case>>, Error> {
+    solve_kernel(solver, form, unknown, depth, false)
+}
+
+pub(crate) fn solve_laurent(
+    solver: &Solver<'_, '_>,
+    form: Expr,
+    unknown: Expr,
+    depth: u32,
+) -> Result<Option<Vec<Case>>, Error> {
+    solve_kernel(solver, form, unknown, depth, true)
+}
+
+fn solve_kernel(
+    solver: &Solver<'_, '_>,
+    form: Expr,
+    unknown: Expr,
+    depth: u32,
+    laurent: bool,
 ) -> Result<Option<Vec<Case>>, Error> {
     let ctx = solver.ctx;
     let mut kernels = Vec::new();
@@ -45,13 +66,37 @@ pub(crate) fn solve(
     if mentions(ctx, in_stand_in, &[unknown])? {
         return Ok(None);
     }
-    let Some(p) = crate::polynomial::read(ctx, in_stand_in, &[stand_in])? else {
-        return Ok(None);
+    let (numerator, p) = if laurent {
+        let Some(found) = clear_kernel_poles(ctx, in_stand_in, stand_in)? else {
+            return Ok(None);
+        };
+        found
+    } else {
+        let Some(p) = polynomial::read(ctx, in_stand_in, &[stand_in])? else {
+            return Ok(None);
+        };
+        (in_stand_in, p)
     };
-    let outer = crate::univariate::solve(solver, &[in_stand_in], &[p], stand_in, depth)?;
-    let mut cases = Vec::new();
+    let outer = crate::univariate::solve(solver, &[numerator], &[p], stand_in, depth)?;
+    let mut prepared = Vec::with_capacity(outer.len());
     for case in outer {
-        let Some(values) = value::finite_members(ctx, case.set)? else {
+        let mut roots = value::finite_members(ctx, case.set)?;
+        if let (true, Some(values)) = (laurent, &mut roots) {
+            let mut kept = Vec::with_capacity(values.len());
+            for &value in values.iter() {
+                match build::algebraic_zero(ctx, value)? {
+                    Truth::True => {}
+                    Truth::False => kept.push(value),
+                    _ => return Ok(None),
+                }
+            }
+            *values = kept;
+        }
+        prepared.push((case, roots));
+    }
+    let mut cases = Vec::new();
+    for (case, roots) in prepared {
+        let Some(values) = roots else {
             cases.push(Case {
                 condition: case.condition,
                 set: solver.unsolved_set(&[form], &[unknown])?,
@@ -90,6 +135,42 @@ pub(crate) fn solve(
         }
     }
     Ok(Some(cases))
+}
+
+/// Clear a power of the stand-in, but retain its pole (including a pole
+/// cancelled by fraction normalization). Other denominators need a more
+/// general root filter and do not enter this route.
+fn clear_kernel_poles(
+    ctx: &Ctx<'_>,
+    expression: Expr,
+    t: Expr,
+) -> Result<Option<(Expr, Polynomial)>, Error> {
+    let fraction = polynomial::fraction(ctx, expression)?;
+    let mut excluded = vec![fraction.denominator];
+    for guard in fraction.guards {
+        let Some(&[left, right]) = build::builtin_arguments(ctx, guard, BuiltinFunction::NotEqual)?
+        else {
+            return Ok(None);
+        };
+        excluded.push(build::subtract(ctx, left, right)?);
+    }
+    let mut excludes_zero = false;
+    for base in excluded {
+        let Some(p) = polynomial::read(ctx, base, &[t])? else {
+            return Ok(None);
+        };
+        let [(powers, coefficient)] = p.terms.as_slice() else {
+            return Ok(None);
+        };
+        if !build::rational_value(ctx, *coefficient)?.is_some_and(|q| q.signum() != 0) {
+            return Ok(None);
+        }
+        excludes_zero |= powers[0] != 0;
+    }
+    if !excludes_zero {
+        return Ok(None);
+    }
+    Ok(polynomial::read(ctx, fraction.numerator, &[t])?.map(|p| (fraction.numerator, p)))
 }
 
 /// Exponentials of integer multiples of one argument, `exp(kᵢ·u)`, as
@@ -330,6 +411,44 @@ fn invert(
                 build::add(ctx, &[build::call(ctx, "arctan", &[v])?, pi_n])?
             };
             branches.push((truth, vec![(base, true)]));
+        }
+        "sinh" if real && is_real(ctx, v)? => {
+            let inverse = build::call(ctx, "arsinh", &[v])?;
+            branches.push((truth, vec![(inverse, false)]));
+        }
+        "cosh" if real && is_real(ctx, v)? => {
+            let above = ctx.construct_builtin(BuiltinFunction::GreaterOrEqual, &[v, one])?;
+            let mut preimages = Vec::new();
+            match build::decide(ctx, above)? {
+                Truth::True => {
+                    let inverse = build::call(ctx, "arcosh", &[v])?;
+                    preimages.push((inverse, false));
+                    if !build::is_zero(ctx, inverse)? {
+                        preimages.push((build::negate(ctx, inverse)?, false));
+                    }
+                }
+                Truth::False => {}
+                // Don't claim a real preimage when the inverse could be complex.
+                _ => return unsolved(),
+            }
+            branches.push((truth, preimages));
+        }
+        // A finite complex tanh never equals ±1 either: solving in exp(2u)
+        // gives a contradiction or would require a zero exponential.
+        "tanh" if is(1)? || is(-1)? => {
+            branches.push((truth, Vec::new()));
+        }
+        "tanh" if real && is_real(ctx, v)? => {
+            let low =
+                ctx.construct_builtin(BuiltinFunction::Greater, &[v, build::integer(ctx, -1)?])?;
+            let high = ctx.construct_builtin(BuiltinFunction::Less, &[v, one])?;
+            let inside = ctx.construct_builtin(BuiltinFunction::And, &[low, high])?;
+            let preimages = match build::decide(ctx, inside)? {
+                Truth::True => vec![(build::call(ctx, "artanh", &[v])?, false)],
+                Truth::False => Vec::new(),
+                _ => return unsolved(),
+            };
+            branches.push((truth, preimages));
         }
         _ => return unsolved(),
     }
