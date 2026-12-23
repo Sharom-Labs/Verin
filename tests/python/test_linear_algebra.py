@@ -633,6 +633,23 @@ def test_symbolic_eigenvalues_keep_order_and_algebraic_multiplicity():
     assert counts == {Integer(2): Integer(2), Integer(3): Integer(1)}
 
 
+def test_generic_eigenspace_does_not_enumerate_specialized_pivots():
+    from verin import settings
+
+    # These nilpotent blocks share the only eigenvalue, zero, but their
+    # ranks can drop independently. The generic kernel has one axis per block.
+    n = 10
+    parameters = [Symbol(f"eigengeneric_pivot_{i}") for i in range(n)]
+    rows = [[0] * (2 * n) for _ in range(2 * n)]
+    for i, parameter in enumerate(parameters):
+        rows[2 * i][2 * i + 1] = parameter
+    spaces = Matrix(rows).eigenvectors()
+    with settings(time_limit=0.25):
+        generic = spaces.generic
+        assert len(generic) == 1
+        assert len(generic[0].basis) == n
+
+
 def test_symbolic_eigenvalue_order_declines_if_parameters_can_reverse_it():
     from verin import PrecisionNotReached, Reals
 
