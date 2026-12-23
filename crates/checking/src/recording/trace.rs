@@ -97,6 +97,16 @@ fn certificate_binds_result(
             return Ok(false);
         }
     }
+    if matches!(
+        (operation, kind.name.as_str()),
+        ("sum", "gosper_sum" | "wz_sum")
+    ) {
+        let &[body, lower, upper, .., result] = arguments else {
+            return Ok(false);
+        };
+        return Ok(output == &Value::Expr(result)
+            && verin_discrete::sum_certificate_matches(ctx, inputs, body, lower, upper)?);
+    }
     let index = match (operation, kind.name.as_str()) {
         ("gcd", "gcd_cofactors")
         | ("discriminant", "discriminant")

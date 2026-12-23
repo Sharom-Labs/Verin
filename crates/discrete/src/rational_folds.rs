@@ -9,6 +9,7 @@ use verin_kernel::{
 
 use super::{binder, div, geometric::one, int, neg, polynomial, rational, sub, truth};
 
+mod product_normal;
 mod series;
 pub(super) fn infinite_sum(ctx: &Ctx<'_>, lambda: Expr, a: Expr) -> Result<Option<Expr>, Error> {
     series::sum(ctx, lambda, a)
@@ -59,12 +60,27 @@ impl Factors {
         let run = ctx.run();
         let two = Rational::from_integer(Integer::from_i64(2));
         let lead = b.add(&c, run)?.divide(&two, run)?.subtract(&a, run)?;
+        let linear = b.subtract(&a, run)?.subtract(&lead, run)?;
+        self.quadratic_coefficients(ctx, a, linear, lead, power)
+    }
+
+    fn quadratic_coefficients(
+        &mut self,
+        ctx: &Ctx<'_>,
+        constant: Rational,
+        linear: Rational,
+        lead: Rational,
+        power: i64,
+    ) -> Result<bool, Error> {
         if lead.is_zero() {
             return Ok(false);
         }
-        let linear = b.subtract(&a, run)?.subtract(&lead, run)?;
+        let run = ctx.run();
+        let two = Rational::from_integer(Integer::from_i64(2));
         let disc = linear.power(2, run)?.subtract(
-            &two.power(2, run)?.multiply(&a, run)?.multiply(&lead, run)?,
+            &two.power(2, run)?
+                .multiply(&constant, run)?
+                .multiply(&lead, run)?,
             run,
         )?;
         if disc.signum() < 0 {
@@ -376,7 +392,7 @@ pub(super) fn product(
     let NodeView::Lambda { arity: 1, body } = ctx.view(lambda)? else {
         return Ok(None);
     };
-    let Some(f) = Factors::read(ctx, body)? else {
+    let Some(f) = product_normal::read(ctx, body)? else {
         return Ok(None);
     };
     if !f.numerator.is_empty() {
@@ -416,7 +432,7 @@ pub(super) fn infinite_product(
     let NodeView::Lambda { arity: 1, body } = ctx.view(lambda)? else {
         return Ok(None);
     };
-    let Some(f) = Factors::read(ctx, body)? else {
+    let Some(f) = product_normal::read(ctx, body)? else {
         return Ok(None);
     };
     if !f.numerator.is_empty() {
