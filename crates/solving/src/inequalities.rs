@@ -227,8 +227,12 @@ pub(crate) fn restrict(
     next: &mut u32,
 ) -> Result<Option<Expr>, Error> {
     let [x] = free else { return Ok(None) };
-    if domain::of(ctx, *x)? != domain::Domain::Reals {
-        return Ok(None);
+    match domain::of(ctx, *x)? {
+        domain::Domain::Reals => {}
+        domain::Domain::Other(set) if build::is_call(ctx, set, "Integers")? => {
+            return crate::integer_window::restrict(ctx, element, *x, test);
+        }
+        _ => return Ok(None),
     }
     let mut points = Vec::new();
     let mut constraints = Vec::new();

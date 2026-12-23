@@ -28,6 +28,7 @@ mod exponential;
 mod function;
 mod groebner;
 mod inequalities;
+mod integer_window;
 mod inverse;
 mod lambert;
 mod linear;
