@@ -266,6 +266,15 @@ upper expansion subtracts it from the complete value. For nonpositive
 integer upper shapes, $\Gamma(n,x)=x^n E_{1-n}(x)$ gives the logarithmic
 and polar terms as $x$ approaches zero through positive reals; it does
 not supply a lower-gamma value at a shape pole.
+At a positive rational argument center $c$ and fixed rational shape, the
+signed argument derivative fixes the regular germ. Write it as
+$f(c)\sum b_k w^k$ with $w=x-c$ and $b_0=1$. The differential equation
+$(c+w)f'=(a-1-c-w)f$ gives
+$c(k+1)b_{k+1}=(a-1-c-k)b_k-b_{k-1}$, with $b_{-1}=0$.
+The degree-$k+1$ coefficient is $f(c)b_k/(k+1)$ and the constant is
+the corresponding incomplete gamma value. This also applies to the upper
+function at a nonpositive integer shape, without using the meromorphic
+lower value there.
 Along the positive real tail, the upper value tends to zero for any fixed
 finite shape. The lower value tends to complete gamma when the shape is
 not a pole. At finite points, substitution gives the limit jointly in
@@ -327,6 +336,14 @@ the recurrence to obtain a Laurent expansion on the punctured neighborhood.
 At zero approached from the positive ray,
 $\log\Gamma(z)=\log\Gamma(1+z)-\log z$ gives the logarithmic expansion.
 This does not assign a value at zero or define an expansion across the cut.
+At a nonpositive rational center, a one-sided path whose leading displacement
+has nonzero imaginary part fixes the lateral chart. Shift to a positive
+center by the same recurrence: for each factor with negative real center
+use $\operatorname{Log}w=\operatorname{Log}(-w)\pm i\pi$ with the certified
+side. At a pole, keep the logarithm of the vanishing factor as well. In
+particular, for $z=-1+it$ and $t\to0^+$ the constant including the log term
+is $-\log t-3i\pi/2$, not a phase wrapped into the principal range. A
+path on the removed negative real axis is not assigned a boundary value.
 
 `polygamma(x, order=n)` requires a nonnegative integer order (zero is
 digamma). It is meromorphic, with poles at the nonpositive integers and

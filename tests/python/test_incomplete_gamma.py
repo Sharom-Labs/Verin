@@ -262,3 +262,27 @@ def test_upper_gamma_shape_derivative_encloses_the_middle_annulus(shape, z, real
     else:
         assert exact(real).element_of(box.real).always()
         assert exact(imaginary).element_of(box.imaginary).always()
+
+
+@pytest.mark.parametrize("fun,shape,reference", [
+    (special.gamma_lower, "1/2", "0.0607283376210163019838208904266302091636166634843110027015322952"),
+    (special.gamma_upper, "1/2", "-0.0607283376210163019838208904266302091636166634843110027015322952"),
+    (special.gamma_upper, "-1", "-0.104678346736300413573637751716450318654352122416308820892169656"),
+])
+def test_incomplete_gamma_regular_argument_jet_encloses_cubic_coefficient(fun, shape, reference):
+    # mpmath at 90 digits: differentiate three times at 3/2 and divide by 3!.
+    x = Symbol("incomplete_gamma_regular_argument_x")
+    at = Expression.parse("3/4")
+    jet = fun(2*x, s=Expression.parse(shape)).series_expansion(x, at=at, up_to=3)
+    cubic = jet.coefficient_of(power=(x - at)**3) / 8
+    assert exact(reference).element_of(cubic.numeric(bits=16).enclosure).always()
+
+
+def test_incomplete_gamma_regular_argument_jets_cancel_in_the_complement():
+    x = Symbol("incomplete_gamma_regular_complement_x")
+    at = Expression.parse("3/2")
+    shape = Expression.parse("1/2")
+    upper = special.gamma_upper(x, s=shape).series_expansion(x, at=at, up_to=2)
+    lower = special.gamma_lower(x, s=shape).series_expansion(x, at=at, up_to=2)
+    quadratic = (x - at)**2
+    assert upper.coefficient_of(power=quadratic) + lower.coefficient_of(power=quadratic) == exact("0")
