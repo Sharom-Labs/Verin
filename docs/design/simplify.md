@@ -433,8 +433,13 @@ size. Verin's output is not pre-simplified by Mathematica to count its size.
 `Piecewise((7, abs(1/x) >= 0), otherwise=3)` was constructed as the
 unconditional value `7`. At `x = 0` the first test is undefined, so the
 source selects neither branch. The sign fact holds only where `1/x` is
-defined. `exp(1/x) > 0` exhibits the same defect. These are correctness
-regressions, not additional size measurements.
+defined. `exp(1/x) > 0` exhibited the same defect. These are correctness
+regressions, not additional size measurements. The fix checks definedness
+before treating a fact as a constant test. It also requires total tests
+before combining adjacent equal-valued branches, so a later `True` cannot
+hide an earlier pole. The regression verifies that the result remains
+undefined at zero whether the partial test is true or false when defined,
+or both branches return the same value.
 
 The audit separately checks exact symbolic equality and agreement at exact
 substitutions (evaluated at up to 70 digits), including poles, negative and
@@ -935,6 +940,16 @@ The changed call took 164.900 ms, down from 2482.580 ms in the previous
 rerun, versus 83.000 ms for `Simplify` and 74.981 ms for `FullSimplify`.
 These are single-call measurements under different machine loads, not a
 new paired speed ranking.
+
+Some of the remaining leaf excess is representational. For example,
+`two-angle-cotangent-product` has the same two quotients and poles as
+Wolfram's `Cot[x] Cot[x+y]`, but uses ten more leaves: Verin's existing
+`cot` spelling constructs `cos(u)/sin(u)` and does not keep a cotangent
+node. This is still counted as larger. `1/tan(u)` is not an interchangeable
+shortening: it is undefined where `cos(u)=0` and `sin(u)≠0`, where the
+cotangent is zero. A compact reciprocal-function notation that round-trips
+through the existing names is a possible output improvement, not a reason
+to remove these gaps from the ranking.
 
 ## OpenSymbolicRules search moves
 
