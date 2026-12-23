@@ -171,7 +171,7 @@ Returns the sum of the diagonal entries of a square matrix.
 
 ## `norm`
 
-Returns the Frobenius norm by default or the indicated induced norm. The spectral norm currently supports exact rational or diagonal matrices.
+Returns the Frobenius norm by default or the indicated induced norm. The spectral norm supports exact rational matrices, diagonal matrices, and matrices with a single row or column.
 
 - Python: `value.norm(…)`
 - Rust: `ctx.norm(…)`
