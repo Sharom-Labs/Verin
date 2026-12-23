@@ -378,7 +378,7 @@ class LinearAlgebraMatrixMethods:
     __slots__ = ()
 
     def norm(self, *, p: Expression | int | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
-        """Returns the Frobenius norm by default or the indicated induced norm. The spectral norm currently supports exact rational or diagonal matrices.
+        """Returns the Frobenius norm by default or the indicated induced norm. The spectral norm supports exact rational matrices, diagonal matrices, and matrices with a single row or column.
 
         Args:
             p: Use 1 for the maximum column sum, 2 for the spectral norm, or infinity for the maximum row sum. Omit p for the Frobenius norm.
