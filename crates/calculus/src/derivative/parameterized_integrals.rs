@@ -90,15 +90,11 @@ impl Differentiator<'_, '_> {
         shape: Expr,
     ) -> Result<Expr, Error> {
         let shape_term = if self.mentions(shape)? {
-            if function == Named::GeneralizedExponentialIntegral {
-                return Err(Error::new(
-                    ErrorKind::InvalidArgument {
-                        parameter: "expression".into(),
-                    },
-                    "this derivative requires a fixed shape or order",
-                ));
-            }
-            Some(self.gamma_shape_partial(function, z, shape)?)
+            Some(if function == Named::GeneralizedExponentialIntegral {
+                self.generalized_exponential_order_partial(e, z, shape)?
+            } else {
+                self.gamma_shape_partial(function, z, shape)?
+            })
         } else {
             None
         };
@@ -116,23 +112,46 @@ impl Differentiator<'_, '_> {
         self.definedness.add_conditions(&guards);
         let minus_one = ctx.integer(Integer::from_i64(-1))?;
         let shape_down = ctx.add(shape, minus_one)?;
-        if function == Named::GeneralizedExponentialIntegral {
+        let argument_term = if function == Named::GeneralizedExponentialIntegral {
             self.cite("Verin.Rules.derivativeGeneralizedExponentialIntegral");
-            return self.multiply(&[minus_one, function.call(ctx, &[z, shape_down])?, dz]);
-        }
-        let power = ctx.power(z, shape_down)?;
-        let exp = ctx.construct_builtin(B::Exp, &[ctx.multiply(minus_one, z)?])?;
-        let argument_term = if function == Named::GammaUpper {
-            self.cite("Verin.Rules.derivativeGammaUpper");
-            self.multiply(&[minus_one, power, exp, dz])?
+            self.multiply(&[minus_one, function.call(ctx, &[z, shape_down])?, dz])?
         } else {
-            self.cite("Verin.Rules.derivativeGammaLower");
-            self.multiply(&[power, exp, dz])?
+            let power = ctx.power(z, shape_down)?;
+            let exp = ctx.construct_builtin(B::Exp, &[ctx.multiply(minus_one, z)?])?;
+            if function == Named::GammaUpper {
+                self.cite("Verin.Rules.derivativeGammaUpper");
+                self.multiply(&[minus_one, power, exp, dz])?
+            } else {
+                self.cite("Verin.Rules.derivativeGammaLower");
+                self.multiply(&[power, exp, dz])?
+            }
         };
         match shape_term {
             Some(term) => ctx.add(argument_term, term),
             None => Ok(argument_term),
         }
+    }
+
+    /// Differentiate E_s(z) = z^(s−1) Γ(1−s,z) in the order only.
+    /// The gamma shape derivative supplies the guard for the common slit.
+    fn generalized_exponential_order_partial(
+        &mut self,
+        e: Expr,
+        z: Expr,
+        order: Expr,
+    ) -> Result<Expr, Error> {
+        let ctx = self.ctx;
+        let ds = self.node(order)?;
+        if ds == self.zero {
+            return Ok(self.zero);
+        }
+        let minus = ctx.integer(Integer::from_i64(-1))?;
+        let shape = ctx.add(self.one, ctx.multiply(minus, order)?)?;
+        let gamma_term = self.gamma_shape_partial(Named::GammaUpper, z, shape)?;
+        let log = ctx.construct_builtin(B::Log, &[z])?;
+        let exponent = ctx.add(order, minus)?;
+        let log_term = self.multiply(&[ds, log, e])?;
+        ctx.add(log_term, ctx.multiply(ctx.power(z, exponent)?, gamma_term)?)
     }
 
     /// On the slit plane and away from the lower shape poles, differentiate

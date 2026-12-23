@@ -44,7 +44,7 @@ pub fn preserve(
         applications,
         logarithms,
         ..
-    }) = domain(ctx, first, rest, false)?
+    }) = domain(ctx, first, rest, false, None)?
     else {
         return Ok(false);
     };
@@ -68,7 +68,22 @@ pub fn preserve(
 
 /// Whether dropping this value needs no additional definedness conditions.
 pub(crate) fn defined(ctx: &Ctx<'_>, expression: Expr) -> Result<bool, Error> {
-    Ok(domain(ctx, expression, &[], false)?.is_some_and(|d| d.requirements.is_empty()))
+    defined_under(ctx, expression, &[])
+}
+
+/// Defined after preceding ordered tests have proved some bases nonzero.
+pub(crate) fn defined_under(
+    ctx: &Ctx<'_>,
+    expression: Expr,
+    nonzero: &[Expr],
+) -> Result<bool, Error> {
+    if matches!(
+        ctx.view(expression)?,
+        NodeView::Symbol(_) | NodeView::Slot(_) | NodeView::Integer(_) | NodeView::Rational(_)
+    ) {
+        return Ok(true);
+    }
+    Ok(domain(ctx, expression, &[], false, Some(nonzero))?.is_some())
 }
 
 struct Domain {
@@ -84,11 +99,14 @@ fn domain(
     first: Expr,
     expressions: &[Expr],
     retain_opaque: bool,
+    known_nonzero: Option<&[Expr]>,
 ) -> Result<Option<Domain>, Error> {
     let mut pending: Buffer<Expr, 16> = Buffer::new(first);
     pending.push(first);
     pending.extend_from_slice(expressions);
     let mut seen = IdSet::default();
+    let mut inline_seen = Buffer::<Expr, 8>::new(first);
+    let mut use_inline_seen = known_nonzero.is_some();
     let mut requirements = Vec::new();
     let mut opaque = Vec::new();
     let mut conditions = Vec::new();
@@ -106,8 +124,21 @@ fn domain(
         ) {
             continue;
         }
-        if !seen.insert(expression) {
-            continue;
+        if use_inline_seen && inline_seen.as_slice().len() < 8 {
+            if inline_seen.as_slice().contains(&expression) {
+                continue;
+            }
+            inline_seen.push(expression);
+        } else {
+            if use_inline_seen {
+                use_inline_seen = false;
+                while let Some(visited) = inline_seen.pop() {
+                    seen.insert(visited);
+                }
+            }
+            if !seen.insert(expression) {
+                continue;
+            }
         }
         ctx.check()?;
         match view {
@@ -122,7 +153,13 @@ fn domain(
                 if function == BuiltinFunction::Power.id() {
                     let base = arguments[0];
                     let exponent = ctx.facts(arguments[1])?.bits;
-                    if !facts::nonzero(ctx.facts(base)?.bits) && !facts::nonnegative(exponent) {
+                    if !facts::nonnegative(exponent)
+                        && !facts::nonzero(ctx.facts(base)?.bits)
+                        && !known_nonzero.is_some_and(|known| known.contains(&base))
+                    {
+                        if known_nonzero.is_some() {
+                            return Ok(None);
+                        }
                         if !exponent.contains(FactBits::NEGATIVE) {
                             if !retain_opaque {
                                 return Ok(None);
@@ -136,7 +173,9 @@ fn domain(
                     // The unary principal logarithm is defined exactly
                     // where its argument is defined and is not zero.
                     let argument = arguments[0];
-                    if !facts::nonzero(ctx.facts(argument)?.bits) {
+                    if !facts::nonzero(ctx.facts(argument)?.bits)
+                        && !known_nonzero.is_some_and(|known| known.contains(&argument))
+                    {
                         if !retain_opaque {
                             return Ok(None);
                         }
@@ -236,7 +275,7 @@ pub fn generator_guards(
         let Some((&first, rest)) = expressions.split_first() else {
             return Ok(None);
         };
-        domain(ctx, first, rest, true)
+        domain(ctx, first, rest, true, None)
     };
     let Some(source) = read(input)? else {
         return Ok(Vec::new());

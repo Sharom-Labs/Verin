@@ -7,6 +7,8 @@ use verin_kernel::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, IdSet, Int
 
 use super::{arithmetic::Polynomial, reading::Atoms};
 
+mod content;
+
 #[derive(Default)]
 pub(super) struct Scan {
     pub(super) roots: Vec<(Expr, Expr)>,
@@ -168,14 +170,38 @@ fn prove(ctx: &Ctx<'_>, input: Expr) -> Result<Option<Expr>, Error> {
     if !scan.read(ctx, input, 32)? || scan.roots.is_empty() || scan.poles.is_empty() {
         return Ok(None);
     }
+    let normalized = match content::normalize(ctx, input, &scan) {
+        Err(e) if matches!(e.kind, ErrorKind::Undefined { .. }) => None,
+        other => other?,
+    };
+    let zero = ctx.integer(Integer::ZERO)?;
+    if let Some(value) = normalized
+        && let Some(guarded_zero) = scan.guard(ctx, zero)?
+    {
+        // Rebuilding can already expose zero (with the original
+        // guard). Otherwise eliminate the remaining root relations.
+        let mut coordinates = Scan::default();
+        if value == guarded_zero
+            || (coordinates.read(ctx, value, 32)? && vanishes(ctx, value, &coordinates)?)
+        {
+            return Ok(Some(guarded_zero));
+        }
+    }
+    if vanishes(ctx, input, &scan)? {
+        return scan.guard(ctx, zero);
+    }
+    Ok(None)
+}
+
+fn vanishes(ctx: &Ctx<'_>, input: Expr, scan: &Scan) -> Result<bool, Error> {
     let mut values = vec![input];
     values.extend(scan.roots.iter().map(|&(_, base)| base));
     let atoms = Atoms::of(ctx, &values)?;
     if atoms.list.len() > 16 {
-        return Ok(None);
+        return Ok(false);
     }
     let Some(reading) = atoms.read(ctx, input)? else {
-        return Ok(None);
+        return Ok(false);
     };
     let mut numerator = reading.numerator;
     // Outer radicals have to be eliminated first. Their radicands can
@@ -183,22 +209,19 @@ fn prove(ctx: &Ctx<'_>, input: Expr) -> Result<Option<Expr>, Error> {
     // property even if some roots occur in more than one subexpression.
     for &(root, base) in scan.roots.iter().rev() {
         let Some(index) = atoms.index_of(root) else {
-            return Ok(None);
+            return Ok(false);
         };
         if numerator.degree_in(index).unwrap_or(0) < 2 {
             continue;
         }
         let Some(base) = atoms.read(ctx, base)? else {
-            return Ok(None);
+            return Ok(false);
         };
         let Some(reduced) = reduce(ctx, index, numerator, &base.numerator, &base.denominator)?
         else {
-            return Ok(None);
+            return Ok(false);
         };
         numerator = reduced;
     }
-    if !numerator.is_zero() {
-        return Ok(None);
-    }
-    scan.guard(ctx, ctx.integer(Integer::ZERO)?)
+    Ok(numerator.is_zero())
 }

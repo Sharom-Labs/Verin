@@ -153,8 +153,16 @@ struct Tower {
     levels: Vec<Level>,
     values: IdMap<Expr, Vector>,
     roots: IdMap<Expr, Vec<Vector>>,
+    constant_residual: bool,
 }
 impl Tower {
+    fn dimension_limit(&self) -> usize {
+        if self.constant_residual {
+            32
+        } else {
+            MAX_DIMENSION
+        }
+    }
     fn dimension(&self) -> usize {
         self.levels
             .last()
@@ -165,7 +173,7 @@ impl Tower {
             return Ok(relation.remove(0));
         }
         let stride = self.dimension();
-        if relation.is_empty() || relation.len() > MAX_DIMENSION / stride {
+        if relation.is_empty() || relation.len() > self.dimension_limit() / stride {
             return Err(limit());
         }
         self.levels.push(Level { stride, relation });
@@ -294,7 +302,7 @@ impl Tower {
             }
         }
         let mut v = self.read(ctx, base)?;
-        if d > MAX_DIMENSION / self.dimension() {
+        if d > self.dimension_limit() / self.dimension() {
             return Err(limit());
         }
         if n < 0 {
@@ -346,6 +354,26 @@ impl Tower {
             v
         } else if function == B::Power.id() {
             self.power(ctx, arguments[0], arguments[1])?
+        } else if self.constant_residual
+            && (function == B::Sin.id() || function == B::Cos.id() || function == B::Tan.id())
+            && let [angle] = arguments
+        {
+            let p =
+                super::trig_relation::polynomial(ctx, function, *angle)?.ok_or_else(unsupported)?;
+            let monic = RationalPolynomial::from_integer_polynomial(&p)
+                .make_monic(ctx.run())
+                .map_err(internal)?;
+            let relation = monic.coefficients()[..monic.coefficients().len() - 1]
+                .iter()
+                .map(|q| {
+                    if q.is_zero() {
+                        vec![]
+                    } else {
+                        vec![q.negate()]
+                    }
+                })
+                .collect();
+            self.adjoin(relation)?
         } else if Some(function) == ctx.registry().function("root") {
             self.root(ctx, arguments[0])?
         } else {
@@ -394,4 +422,15 @@ pub(in crate::checkers) fn reduces_to_zero(ctx: &Ctx<'_>, e: Expr) -> Result<boo
             Ok(false)
         }
     }
+}
+
+/// Reconstruct a bounded relation for the constant-zero proof, enabling the
+/// rational-angle generators only for this small, total grammar.
+pub(super) fn residual_relation(ctx: &Ctx<'_>, e: Expr) -> Result<Vector, Error> {
+    let mut t = Tower {
+        constant_residual: true,
+        ..Tower::default()
+    };
+    let v = t.read(ctx, e)?;
+    dependence(&t.levels, &v, t.dimension_limit(), ctx.run())
 }

@@ -12,6 +12,7 @@ use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, NodeView, StandardDomain, Truth,
 };
 
+use crate::buffer::Buffer;
 use crate::facts::{nonnegative, nonpositive, nonzero};
 
 /// Decides `condition` from facts.
@@ -64,6 +65,131 @@ pub fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
         [element, set] if is(F::Element) => membership(ctx, element, set),
         _ => Ok(Truth::Unknown),
     }
+}
+
+/// Prove that every reachable test is defined, using only the nonzero
+/// facts contributed by earlier operands on the path to that test.
+pub(super) fn condition_is_total(ctx: &Ctx<'_>, condition: Expr) -> Result<bool, Error> {
+    condition_total(ctx, condition, &mut Buffer::new(condition), &mut 64)
+}
+
+fn condition_total(
+    ctx: &Ctx<'_>,
+    condition: Expr,
+    nonzero: &mut Buffer<Expr, 4>,
+    remaining: &mut u8,
+) -> Result<bool, Error> {
+    use BuiltinFunction as F;
+    let Some(left) = remaining.checked_sub(1) else {
+        return Ok(false);
+    };
+    *remaining = left;
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(condition)?
+    else {
+        return Ok(false);
+    };
+    let is = |builtin: F| function == builtin.id();
+    if is(F::True) || is(F::False) {
+        return Ok(true);
+    }
+    if is(F::And) || is(F::Or) || is(F::Implies) {
+        let original = nonzero.as_slice().len();
+        let on_true = !is(F::Or);
+        let total = (|| {
+            for (index, &test) in arguments.iter().enumerate() {
+                if !condition_total(ctx, test, nonzero, remaining)? {
+                    return Ok(false);
+                }
+                if index + 1 != arguments.len()
+                    && let Some(base) = nonzero_on_path(ctx, test, on_true)?
+                {
+                    nonzero.push(base);
+                }
+            }
+            Ok(true)
+        })();
+        while nonzero.as_slice().len() > original {
+            nonzero.pop();
+        }
+        return total;
+    }
+    if let [test] = arguments
+        && is(F::Not)
+    {
+        return condition_total(ctx, *test, nonzero, remaining);
+    }
+    let defined = |value| crate::guards::defined_under(ctx, value, nonzero.as_slice());
+    if let [value, set] = arguments
+        && is(F::Element)
+    {
+        if !defined(*value)? {
+            return Ok(false);
+        }
+        if let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(*set)?
+        {
+            // A finite set is defined when all its members are defined.
+            // In particular the empty set is not a declared symbol domain.
+            if Some(function) == ctx.registry().function("FiniteSet") {
+                for &member in arguments {
+                    if !defined(member)? {
+                        return Ok(false);
+                    }
+                }
+                return Ok(true);
+            }
+            if arguments.is_empty() {
+                match ctx.domain_facts(*set) {
+                    Ok(Some(_)) => return Ok(true),
+                    Err(error) if matches!(error.kind, ErrorKind::InvalidArgument { ref parameter } if parameter == "domain") =>
+                        {}
+                    Err(error) => return Err(error),
+                    Ok(None) => {}
+                }
+            }
+        }
+        return defined(*set);
+    }
+    if let [left, right] = arguments
+        && [
+            F::Equal,
+            F::NotEqual,
+            F::Greater,
+            F::GreaterOrEqual,
+            F::Less,
+            F::LessOrEqual,
+        ]
+        .into_iter()
+        .any(is)
+    {
+        return Ok(defined(*left)? && defined(*right)?);
+    }
+    Ok(false)
+}
+
+fn nonzero_on_path(ctx: &Ctx<'_>, test: Expr, on_true: bool) -> Result<Option<Expr>, Error> {
+    use BuiltinFunction as F;
+    let NodeView::Call {
+        function,
+        arguments: [a, b],
+    } = ctx.view(test)?
+    else {
+        return Ok(None);
+    };
+    if function != (if on_true { F::NotEqual } else { F::Equal }).id() {
+        return Ok(None);
+    }
+    for (&zero, &base) in [(a, b), (b, a)] {
+        if matches!(ctx.view(zero)?, NodeView::Integer(n) if n.is_zero()) {
+            return Ok(Some(base));
+        }
+    }
+    Ok(None)
 }
 
 fn negate(truth: Truth) -> Truth {
