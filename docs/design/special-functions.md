@@ -639,6 +639,19 @@ subtracts its degree from the order, without changing the shift. At zero
 the ordinary defining-series coefficients avoid the inverse powers of
 $z_0$ altogether.
 
+For fixed rational $s$ and $a>0$, a germ approaching one from inside
+the disk can use the log coordinate $u=\operatorname{Log}z$. Mellin
+inversion for $z^a\Phi(z,s,a)$ gives the singular term
+$\Gamma(1-s)(-u)^{s-1}$ and analytic coefficients
+$\zeta(s-k,a)/k!$ of $u^k$. They are the residues of the Hurwitz zeta
+pole and the gamma poles, respectively. At positive integer $s=m$,
+the pole at $k=m-1$ collides with the first residue. Cancelling their
+residues gives $[\psi(m)-\psi(a)-\log(-u)]/(m-1)!$ as the factor of
+$u^{m-1}$, instead of evaluating either pole. The local rule requires a
+positive real leading coefficient of $-u$ along the chosen side; it
+neither crosses the principal cut nor provides a numerical continuation
+outside the disk.
+
 ## Jacobi elliptic functions and amplitude
 
 All four functions take `x` and exactly one of `parameter=m` and
