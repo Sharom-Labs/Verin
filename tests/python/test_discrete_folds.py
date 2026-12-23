@@ -333,15 +333,28 @@ def test_infinite_sum_inverts_complete_power_series(body, lo, value):
     assert Expression.parse(body).sum(k, (lo, infinity)).evaluate() == Expression.parse(value)
 
 
+def test_odd_factorial_series_accepts_a_symbolic_parameter():
+    from verin import infinity
+
+    k = Symbol("odd_series_k")
+    x = Symbol("odd_series_real", domain=Reals)
+    term = Expression.parse("odd_series_x^(2*odd_series_k+1)/factorial(2*odd_series_k+1)")
+    term = term.substitute({Symbol("odd_series_x"): x})
+    assert term.sum(k, (0, infinity)).evaluate() == Expression.parse(
+        "sinh(odd_series_x)"
+    ).substitute({Symbol("odd_series_x"): x})
+
+
 def test_log_power_series_parameter_boundary_is_not_discarded():
     from verin import Undefined, infinity
 
     k, x = Symbol("log_k"), Symbol("log_x", domain=Reals)
     answer = (x**k / k).sum(k, (1, infinity)).evaluate()
     assert answer.substitute({x: -1}).evaluate() == Expression.parse("-log(2)")
-    with pytest.raises(Undefined):
-        answer.substitute({x: 1}).evaluate()
-    assert (1/k).sum(k, (1, infinity)).evaluate() == infinity
+    for outside in (1, 2, -2):
+        with pytest.raises(Undefined):
+            answer.substitute({x: outside}).evaluate()
+    assert (1 / k).sum(k, (1, infinity)).evaluate() == infinity
 
 
 @pytest.mark.parametrize(("factor", "first", "value"), [

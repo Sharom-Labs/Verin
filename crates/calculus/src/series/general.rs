@@ -252,6 +252,12 @@ pub(crate) fn sum_power_series(
         } if function == B::Multiply.id() => arguments,
         _ => std::slice::from_ref(&body),
     };
+    // Complete formulas expose at most a base power, a coefficient
+    // denominator, and an alternating sign. Don't inspect arbitrary
+    // products when looking for those shapes.
+    if parts.len() > 3 {
+        return Ok(None);
+    }
     let int = |n| ctx.integer(Integer::from_i64(n));
     let one = int(1)?;
     let n = ctx.slot(0)?;
