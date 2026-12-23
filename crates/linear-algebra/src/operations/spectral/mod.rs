@@ -1,5 +1,6 @@
 //! Dispatch for rational matrix spectra and decompositions.
 
+mod blocks;
 mod core;
 mod minimal;
 mod order;
@@ -364,7 +365,12 @@ pub(crate) fn is_diagonalizable(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, 
         return Ok(Value::Truth(Truth::Unknown));
     }
     if rational_matrix(ctx, &dense)?.is_none() {
-        return Ok(Value::Truth(parameters::diagonalizable(ctx, &dense)?));
+        let truth = parameters::diagonalizable(ctx, &dense)?;
+        return Ok(Value::Truth(if truth == Truth::Unknown {
+            blocks::diagonalizable(ctx, &dense)?
+        } else {
+            truth
+        }));
     }
     with_spectrum(ctx, matrix, name, |ctx, spectrum| {
         for factor in &spectrum.factors {
