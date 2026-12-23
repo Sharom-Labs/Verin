@@ -205,9 +205,16 @@ keep an unevaluated integral when existence or evaluation is undecided, and
 report nonexistence only when proved.
 
 The direction and measure are separate. Reversal negates the tangential
-integral, while `f.integral(over=C)` uses speed and is unchanged on reversal.
-The scalar measure operation and componentwise vector integral can follow the
-tangential slice. Surface flux needs an oriented surface parameterization:
+integral, while `f.integrate((x, y), over=C)` integrates against arc length
+and is unchanged on reversal. The tuple binds the ambient Cartesian axes
+in component order; other field variables remain parameters. The curve
+parameter is bound independently. A chart-owned tuple uses its frame to
+interpret the field. A stationary point has zero speed but cannot erase a
+hole in the field or curve. Numeric quadrature observes the same path
+conditions as symbolic evaluation.
+
+A componentwise vector integral can follow the tangential slice. Surface
+flux needs an oriented surface parameterization:
 `F.flux(through=S)` pairs the field with the ordered area normal, not a unit
 normal alone. Do not infer outward orientation for a generic surface patch;
 `region.boundary` supplies positive orientation for a boundary. Curvilinear
