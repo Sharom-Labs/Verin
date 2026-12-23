@@ -921,6 +921,20 @@ def test_schur_unitary_similarity_for_nonreal_spectrum(real):
         assert t[0, 1] * t[1, 0] == Integer(-4)
 
 
+@pytest.mark.parametrize("real", [False, True])
+def test_symbolic_schur_of_lower_triangular_matrices(real):
+    from verin import Complexes, Reals
+
+    field = Reals if real else Complexes
+    x = Symbol(f"schur_lower_x_{real}", domain=field)
+    y = Symbol(f"schur_lower_y_{real}", domain=field)
+    a = Matrix([[x, 0, 0], [1, y, 0], [y, x, x]])
+    q, t = a.decomposition("schur", over=field)
+    assert q.transpose() * q == Matrix.identity(3)
+    assert a * q == q * t
+    assert all(t[i, j] == Integer(0) for i in range(3) for j in range(i))
+
+
 @pytest.mark.parametrize("a_rows, spectrum", [
     ([[2, 1, 1], [1, 2, 1], [1, 1, 2]], [1, 1, 4]),
     ([[10, -2, -4, 0], [-2, 10, 0, -4], [-4, 0, 10, -2], [0, -4, -2, 10]], [4, 8, 12, 16]),
