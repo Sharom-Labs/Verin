@@ -854,6 +854,34 @@ also admit direct domain checks:
   terms sum to `log(1/x)/(x²−1)`, cancelling the coefficient in the
   cubic-denominator term. Verin preserves `0` through its reciprocals
   and `±1` through guards, without moving a complex logarithm branch.
+- `piecewise-zip-under-product`: both tests partition the real line at
+  `x=1`. All three answers give `2(x+3)` above the boundary and `10`
+  at or below it. None has an undefined branch.
+- `shared-denominator`: on `z+t ≠ 0`, the terms containing `x` sum to
+  `−x+(z+t)x/(z+t)=0`. The denominator remains in all three results, so
+  even a simultaneous zero of the numerator does not fill the exclusion.
+- `log-positive-scaling`: multiplication by positive `2` preserves the
+  principal argument, including on the negative real axis. Thus
+  `log(2x)−log(2)=log(x)` for all nonzero complex `x`, the common domain.
+  In `log-pythagoras` the complex Pythagorean identity makes the source
+  log argument the nonzero constant `2` everywhere.
+- `closed-log-power`: for `z=1+i` and the principal `s=√(1−z²)`,
+  `(s+iz)(s−iz)=1`, so the logarithm in the source exists. The principal
+  identity `arccos(z)=π/2+i log(s+iz)` applies off the real inverse-cosine
+  cuts. Its square is the source exponent; the positive base `2` adds
+  no exclusions.
+- `cosecant-minus-cotangent`, `cancel-function`, `cancel-affine-function`,
+  and `deep-absolute-cancel` preserve, respectively, the nonzero
+  conditions on `sin(x)`, `f(x)`, `2x+3f(y)`, and `x−1`. In each case
+  elementary algebra gives the reported Verin value on that domain, but
+  the unguarded Wolfram result also admits points where the divisor is zero.
+- The four `nested-*-euler-*` rows use the entire circular and hyperbolic
+  exponential identities before applying the declared total complex
+  function `f`. No division, branch choice, or excluded point is involved.
+- In `d6ae8b13`, writing `x=caseVar0`, `p=caseVar1`, `q=caseVar2`, the
+  exponents on the positive base `p` add to `−1+q−q(1−(x+q)/q)+1−q=x`.
+  Only the sine zeros are excluded; `q>0` by declaration. Wolfram's
+  cosecant is the same reciprocal and has the same poles.
 
 ## OpenSymbolicRules search moves
 
