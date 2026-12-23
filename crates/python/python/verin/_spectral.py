@@ -83,8 +83,7 @@ def install(sequence, subspace, row_reduction, decomposition, eigen, jordan):
     row_reduction.matrix = property(lambda self: _verin.call("row_reduction.matrix", self))
     row_reduction.pivot_columns = property(lambda self: _verin.call("row_reduction.pivot_columns", self))
     decomposition.solve = _solve
-    eigen.kind = property(lambda self: "eigen")
-    jordan.kind = property(lambda self: "jordan")
+    decomposition.kind = property(lambda self: _verin.call("decomposition.kind_of", self))
     sequence.__len__ = _length
     sequence.__getitem__ = _getitem
     sequence.__iter__ = _iterate
@@ -108,8 +107,7 @@ def _factor_property(letter, optional):
     return property(get)
 
 
-def _install_decomposition(cls, kind, letters, *, optional="", aliases=None):
-    cls.kind = property(lambda self: kind)
+def _install_decomposition(cls, letters, *, optional="", aliases=None):
     for letter in letters:
         setattr(cls, letter, _factor_property(letter, letter in optional))
     for alias, letter in (aliases or {}).items():

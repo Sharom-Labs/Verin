@@ -26,3 +26,13 @@ factorial arguments use factorial ratios. A provably decaying geometric
 sequence of factors yields a zero partial-product limit. Repeated factors of
 −1 have a proved `NoLimit` outcome; no limit is asserted for unrecognized
 factors.
+
+On right-infinite integer ranges, a product of rational affine factors first
+checks that every denominator is nonzero on the range. A numerator zero then
+forces the partial products to be eventually zero. Otherwise the degree and
+scale determine the leading growth; when those balance, the first inverse
+power of the index decides power growth or decay. In the remaining balanced
+case the gamma-ratio limit is nonzero and the gamma values at the starting
+shifts give its magnitude. An eventual sign flip is tracked separately from
+magnitude, so a shrinking alternating product still tends to zero while a
+nondecaying alternating product has `NoLimit`.

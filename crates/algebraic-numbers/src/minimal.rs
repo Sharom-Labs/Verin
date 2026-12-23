@@ -40,7 +40,7 @@ pub(crate) fn polynomial(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> 
         }
         return Err(invalid(
             "expression",
-            "minimal_polynomial needs an algebraic scalar or an explicit rational matrix",
+            "minimal_polynomial needs an algebraic scalar or a supported explicit matrix",
         ));
     }
     compose(ctx, args, Some(x))

@@ -1,4 +1,4 @@
-//! Fixed-order derivatives of cylindrical functions on their analytic sheets.
+//! Derivatives of cylindrical functions on their analytic sheets.
 
 use verin_kernel::{
     BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, FactBits, Integer, NodeView,
@@ -45,20 +45,28 @@ impl Differentiator<'_, '_> {
         let &[x, nu] = args else {
             unreachable!("cylindrical arity is checked by construction")
         };
-        if self.mentions(nu)? {
-            return Err(Error::new(
-                ErrorKind::InvalidArgument {
-                    parameter: "order".into(),
-                },
-                "a cylindrical derivative requires a fixed order",
-            ));
-        }
         let mut guards = Vec::new();
+        let order_term = if self.mentions(nu)? {
+            let name = f.name();
+            // Unlike fixed integer order, a varying order does not remove
+            // the argument cut in a whole neighborhood.
+            if !ctx.facts(x)?.bits.contains(FactBits::POSITIVE) {
+                guards.push(ctx.construct_builtin(B::Not, &[member(ctx, x, "NonpositiveReals")?])?);
+            }
+            let head = ctx.registry().function(name).ok_or_else(|| {
+                Error::new(ErrorKind::Internal, format!("{name} is not registered"))
+            })?;
+            let partial = verin_sets::derivative_of::build(ctx, ctx.function_value(head)?, 2)?;
+            let dnu = self.argument(nu)?;
+            self.multiply(&[ctx.apply(partial, args)?, dnu])?
+        } else {
+            self.zero
+        };
         conditions(ctx, f, args, &mut guards)?;
         self.definedness.add_conditions(&guards);
         let dx = self.argument(x)?;
         if dx == self.zero {
-            return Ok(dx);
+            return Ok(order_term);
         }
         let minus = ctx.integer(Integer::from_i64(-1))?;
         let a = f.call(ctx, &[x, ctx.add(nu, minus)?])?;
@@ -78,7 +86,7 @@ impl Differentiator<'_, '_> {
             } else {
                 "Verin.Rules.derivativeSphericalBesselSecondKind"
             });
-            return self.multiply(&[half, slope, dx]);
+            return ctx.add(self.multiply(&[half, slope, dx])?, order_term);
         }
         let exact_integer = matches!(ctx.view(nu)?, NodeView::Integer(_));
         if !exact_integer
@@ -124,6 +132,6 @@ impl Differentiator<'_, '_> {
             _ => unreachable!("not a cylindrical Bessel function"),
         };
         self.cite(theorem);
-        self.multiply(&[half, slope, dx])
+        ctx.add(self.multiply(&[half, slope, dx])?, order_term)
     }
 }

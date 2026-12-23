@@ -69,7 +69,9 @@ use verin_kernel::{Ctx, Error, ErrorKind, Value};
 
 pub(crate) use airy::{airy_ai, airy_bi};
 pub(crate) use bessel::{
-    bessel_first_kind, bessel_second_kind, modified_bessel_first_kind, modified_bessel_second_kind,
+    bessel_first_kind, bessel_second_kind, cylindrical_i_order, cylindrical_j_order,
+    cylindrical_k_order, cylindrical_y_order, hankel_first_order, hankel_second_order,
+    modified_bessel_first_kind, modified_bessel_second_kind, spherical_j_order, spherical_y_order,
 };
 pub(crate) use bessel_composed::{
     hankel_first_kind, hankel_second_kind, spherical_bessel_first_kind,
@@ -90,7 +92,9 @@ pub(crate) use lerch::lerch_transcendent;
 pub(crate) use error_functions::{
     complementary_error_function, error_function, imaginary_error_function,
 };
-pub(crate) use gamma::{gamma_lower, gamma_upper, generalized_exponential_integral};
+pub(crate) use gamma::{
+    gamma_lower, gamma_upper, generalized_exponential_integral, upper_shape_at_integer,
+};
 pub(crate) use hooks::{
     arccos, arcosh, arcsin, arctan, arctan_xy, arsinh, artanh, cosh, sinh, tanh,
 };

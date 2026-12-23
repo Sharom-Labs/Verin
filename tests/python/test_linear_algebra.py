@@ -49,9 +49,11 @@ def test_singular_matrices_raise():
 
 
 @pytest.mark.parametrize("exponent", [None, -1, -2])
-def test_inverse_rejects_singularity_proved_by_the_matrix_condition(exponent):
+@pytest.mark.parametrize("second_pivot", [1, None])
+def test_inverse_rejects_singularity_proved_by_the_matrix_condition(exponent, second_pivot):
     x = Symbol("inverse_x")
-    matrix = Matrix([[x, 0], [0, 1]]).assume(x.equal_to(0))
+    y = Symbol("inverse_y") if second_pivot is None else second_pivot
+    matrix = Matrix([[x, 0], [0, y]]).assume(x.equal_to(0))
     with pytest.raises(SingularMatrixError):
         (matrix.inverse() if exponent is None else matrix ** exponent).evaluate()
 
@@ -62,6 +64,12 @@ def test_invertibility_respects_conditions_on_the_matrix():
     assert a.is_invertible() is Unknown
     assert a.assume(x.not_equal_to(0)).is_invertible() is True
     assert a.assume(x.equal_to(0), refine=True).is_invertible() is False
+
+    y = Symbol("invertibility_y")
+    triangular = Matrix([[x, 1], [0, y]])
+    assert triangular.assume(x.equal_to(0)).is_invertible() is False
+    assert triangular.assume(x.not_equal_to(0)).is_invertible() is Unknown
+    assert triangular.assume(x.not_equal_to(0) & y.not_equal_to(0)).is_invertible() is True
 
 
 def test_linear_solve():
@@ -209,6 +217,7 @@ def test_symbolic_orthogonal_decomposition_selects_restarts(kind):
         cls = HessenbergDecomposition
     d = a.decomposition(kind)
     assert isinstance(d, cls)
+    assert d.kind == kind
     assert len(d.cases) == 2
     assert d.generic.condition.substitute({x: 0}).always() is False
     with pytest.raises(ShapeMismatch, match="cases"):
@@ -913,6 +922,20 @@ def test_schur_unitary_similarity_for_nonreal_spectrum(real):
         assert t[0, 1] * t[1, 0] == Integer(-4)
 
 
+@pytest.mark.parametrize("real", [False, True])
+def test_symbolic_schur_of_lower_triangular_matrices(real):
+    from verin import Complexes, Reals
+
+    field = Reals if real else Complexes
+    x = Symbol(f"schur_lower_x_{real}", domain=field)
+    y = Symbol(f"schur_lower_y_{real}", domain=field)
+    a = Matrix([[x, 0, 0], [1, y, 0], [y, x, x]])
+    q, t = a.decomposition("schur", over=field)
+    assert q.transpose() * q == Matrix.identity(3)
+    assert a * q == q * t
+    assert all(t[i, j] == Integer(0) for i in range(3) for j in range(i))
+
+
 @pytest.mark.parametrize("a_rows, spectrum", [
     ([[2, 1, 1], [1, 2, 1], [1, 1, 2]], [1, 1, 4]),
     ([[10, -2, -4, 0], [-2, 10, 0, -4], [-4, 0, 10, -2], [0, -4, -2, 10]], [4, 8, 12, 16]),
@@ -1010,12 +1033,40 @@ def test_vector_shaped_spectral_norm_allows_symbolic_entries():
         assert norm.substitute({x: value}).evaluate() == Integer(expected)
 
 
+def test_two_axis_spectral_norm_uses_the_hermitian_gram_matrix():
+    from verin import I
+
+    a = Matrix([[1, I], [1, -I], [1, I]])
+    assert a.norm(p=2) == Integer(2)
+    assert a.transpose().norm(p=2) == Integer(2)
+
+
+def test_two_axis_spectral_norm_with_symbolic_coupling():
+    x = Symbol("two_axis_norm_parameter")
+    norm = Matrix([[1, 0], [0, 1], [x, x]]).norm(p=2)
+    for value, expected in [(0, 1), (2, 3)]:
+        assert norm.substitute({x: value}).evaluate() == Integer(expected)
+
+
 def test_matrix_minimal_polynomial_uses_the_biggest_jordan_block():
     x = Symbol("matrix_minpoly_x")
     a = Matrix([[2, 1, 0], [0, 2, 0], [0, 0, 2]])
     assert a.minimal_polynomial(x) == (x**2 - 4*x + 4)
     with pytest.raises(ShapeMismatch):
         Matrix([[1, 2]]).minimal_polynomial(x)
+
+
+@pytest.mark.parametrize("upper, lower, diagonal, expected", [
+    (0, 0, 2, 3),  # Scalar specialization: t - 2 at t=5.
+    (1, 0, 2, 9),  # Repeated root but a length-two Jordan chain.
+    (0, 1, 2, 9),
+    (0, 0, 3, 6),  # Two distinct diagonal entries.
+    (1, 2, 2, 7),  # The off-diagonal product contributes to the determinant.
+])
+def test_symbolic_matrix_minimal_polynomial_preserves_degree_changes(upper, lower, diagonal, expected):
+    t, b, c, d = (Symbol(f"matrix_minpoly_{name}") for name in ("t", "b", "c", "d"))
+    polynomial = Matrix([[2, b], [c, d]]).minimal_polynomial(t)
+    assert polynomial.substitute({b: upper, c: lower, d: diagonal, t: 5}).evaluate() == Integer(expected)
 
 
 @pytest.mark.parametrize("kind, options", [

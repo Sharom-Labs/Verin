@@ -9,6 +9,7 @@ mod numerical;
 #[doc(hidden)]
 pub use numerical::{InversePower, NumericSum, numeric_sum, pending_sum};
 mod polynomial;
+mod polynomial_geometric;
 mod powers;
 mod rational_folds;
 mod rational_interval;
@@ -314,9 +315,27 @@ fn closed_form(
             ctx.guarded(value, &guards).map(Some)
         }
         Domain::Right(start)
+            if !product && let Some(value) = rational_folds::infinite_sum(ctx, body, start)? =>
+        {
+            Ok(Some(value))
+        }
+        Domain::Right(start)
             if !product && let Some(infinity) = powers::harmonic(ctx, body, start)? =>
         {
             Ok(Some(infinity))
+        }
+        Domain::Right(start)
+            if product
+                && let Some(value) =
+                    rational_folds::infinite_product(ctx, body, start, problem)? =>
+        {
+            Ok(Some(value))
+        }
+        Domain::Right(start)
+            if !product
+                && let Some(value) = polynomial_geometric::sum(ctx, body, start, problem)? =>
+        {
+            Ok(Some(value))
         }
         Domain::Right(start) | Domain::Left(start) => geometric::infinite(
             ctx,

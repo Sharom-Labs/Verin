@@ -1,6 +1,7 @@
 //! Dispatch for rational matrix spectra and decompositions.
 
 mod core;
+mod minimal;
 mod order;
 pub(super) mod parameters;
 pub(super) mod schur;
@@ -226,6 +227,10 @@ pub(crate) fn minimal_polynomial(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value,
     let name = "minimal_polynomial";
     let (matrix, guards) = source(ctx, name, args)?;
     let variable = super::expression(name, args, 1)?;
+    let rows = matrix::explicit_rows(ctx, name, matrix)?;
+    if let Some(polynomial) = minimal::small_symbolic(ctx, &rows, variable, &guards)? {
+        return Ok(Value::Expr(with_guards(ctx, polynomial, &guards)?));
+    }
     let polynomial = with_spectrum(ctx, matrix, name, |ctx, spectrum| {
         let run = ctx.run();
         let mut result = RationalPolynomial::constant(Rational::ONE);

@@ -676,6 +676,17 @@ pub const OPERATIONS: &[Operation] = &[
         Type::Matrix,
         "Returns the named factor of the decomposition.",
     ),
+    Operation {
+        claim: Claim::None { reason: STRUCTURAL },
+        certificate: Certification::None { reason: STRUCTURAL },
+        ..spectral_protocol(
+            "decomposition.kind_of",
+            "decomposition.kind",
+            &[DECOMPOSITION],
+            Type::Text,
+            "Returns the decomposition kind without observing a case or computing a factor.",
+        )
+    },
     spectral_protocol(
         "decomposition.solve",
         "decomposition.solve(b)",
