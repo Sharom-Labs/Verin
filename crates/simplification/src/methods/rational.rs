@@ -23,9 +23,6 @@ pub(crate) fn rational(
     root: bool,
 ) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
-    if !root {
-        return Ok(None);
-    }
     let NodeView::Call {
         function,
         arguments,
@@ -33,6 +30,18 @@ pub(crate) fn rational(
     else {
         return Ok(None);
     };
+    // A power's exponent is an arithmetic subproblem even when the
+    // enclosing power is itself a factor of a larger expression.
+    if function == B::Power.id()
+        && !tools.exploring
+        && let [base, exponent] = arguments
+        && let Some(rewrite) = rational_exponent(tools, node, *base, *exponent)?
+    {
+        return Ok(Some(rewrite));
+    }
+    if !root {
+        return Ok(None);
+    }
     let is_sum = function == B::Add.id();
     if !is_sum && function != B::Multiply.id() && function != B::Power.id() {
         return Ok(None);
@@ -98,6 +107,48 @@ pub(crate) fn rational(
         candidates.push(Rewrite::new(operation(tools, "factor", node)?, &[]));
     }
     tools.best(node, candidates)
+}
+
+/// A short product containing a fractional sum can cancel in the
+/// exponent without any laws for changing a principal power's branch.
+fn rational_exponent(
+    tools: &mut Tools<'_, '_>,
+    input: Expr,
+    base: Expr,
+    exponent: Expr,
+) -> Result<Option<Rewrite>, Error> {
+    let ctx = tools.ctx;
+    let Some(factors) = arguments_of(ctx, exponent, B::Multiply.id())? else {
+        return Ok(None);
+    };
+    if factors.len() > 6 {
+        return Ok(None);
+    }
+    let mut coupled = false;
+    for &factor in factors {
+        if let Some(terms) = arguments_of(ctx, factor, B::Add.id())?
+            && terms.len() <= 6
+            && crate::size(ctx, factor)? <= 24
+            && divides(ctx, factor, &mut 0)?
+        {
+            coupled = true;
+            break;
+        }
+    }
+    if !coupled || crate::size(ctx, exponent)? > 32 {
+        return Ok(None);
+    }
+    let normalized = operation(tools, "cancel", exponent)?;
+    if normalized == exponent {
+        return Ok(None);
+    }
+    let output = ctx.power(base, normalized)?;
+    if tools.size(output)? < tools.size(input)?
+        && verin_checking::exact_simplification(ctx, exponent, normalized)?
+    {
+        return Ok(Some(Rewrite::new(output, &[])));
+    }
+    Ok(None)
 }
 
 /// Try normalizing a wide residual before traversing all its

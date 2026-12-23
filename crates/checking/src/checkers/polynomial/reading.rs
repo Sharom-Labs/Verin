@@ -445,7 +445,23 @@ pub(super) fn prove_identity(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result
         ) else {
             return Ok(false);
         };
-        proves(tree.atoms.len(), &a, &b, &tree.literals, ctx.run())
+        // Guard-only coverage is useful for Laurent identities in scalar
+        // variables. For opaque atoms, leave that broader search to a
+        // checker that knows their relations (e.g. the wave coordinates).
+        // Otherwise a cheap decline here can become a full rational
+        // expansion before the specialized checker is reached.
+        let guard_atoms = match &tree.atoms {
+            TreeAtoms::Known(known) => known.only_symbols(ctx)?,
+            TreeAtoms::Discover(_) => false,
+        };
+        proves(
+            tree.atoms.len(),
+            &a,
+            &b,
+            &tree.literals,
+            guard_atoms,
+            ctx.run(),
+        )
     };
     match answer {
         Ok(b) => Ok(b),

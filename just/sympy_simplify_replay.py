@@ -368,11 +368,22 @@ def measure_literal_batch(session, problems):
     return None
 
 
-def native_result(text):
-    """Read code-form structure without executing it, including branch guards."""
+def native_result(text, *, local_guards=False):
+    """Read code form without executing it. The caller must audit local guards."""
     node = ast.parse(text, mode='eval').body
 
+    def held_call(n):
+        return isinstance(n, ast.Call) and (
+            isinstance(n.func, ast.Name) and n.func.id == 'Piecewise'
+            or local_guards and isinstance(n.func, ast.Attribute) and n.func.attr == 'assume'
+        )
+
     def convert(n):
+        if (local_guards and isinstance(n, ast.Call)
+                and isinstance(n.func, ast.Attribute) and n.func.attr == 'assume'):
+            if len(n.args) != 1 or n.keywords:
+                raise Untranslated('unrecognized local guard')
+            return f'ConditionalExpression[{convert(n.func.value)},{convert(n.args[0])}]'
         if isinstance(n, ast.Attribute) and ast.unparse(n) in ('Condition.true', 'Condition.false'):
             return 'True' if n.attr == 'true' else 'False'
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == 'Piecewise':
@@ -389,17 +400,16 @@ def native_result(text):
         if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.Invert):
             return 'Not[' + convert(n.operand) + ']'
         raw = ast.unparse(n)
-        if 'Piecewise' not in raw:
+        if 'Piecewise' not in raw and not (local_guards and '.assume(' in raw):
             return condition(raw)
-        # Translate a nested branch list before handing the surrounding
-        # scalar syntax to the ordinary converter. The placeholders exist
-        # only in the inert translation, never in either engine.
+        # Translate nested partitions and guards before handing the scalar
+        # syntax to the ordinary converter. The placeholders are inert.
         parts = {}
         occupied = {part.id for part in ast.walk(n) if isinstance(part, ast.Name)}
 
         class NestedBranches(ast.NodeTransformer):
             def visit_Call(self, call):
-                if isinstance(call.func, ast.Name) and call.func.id == 'Piecewise':
+                if held_call(call):
                     name = 'verinAuditBranch'
                     while name in occupied:
                         name += 'X'

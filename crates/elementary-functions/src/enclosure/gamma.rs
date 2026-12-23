@@ -483,6 +483,28 @@ fn generalized(z: &Complex, order: &Complex, bits: u64, run: &Run) -> Result<Com
         }
         return Err(ArithmeticError::NotDetermined.into());
     }
+    // For small positive real arguments, the integer-order recurrence is
+    // cheap and avoids the path subdivision at nonpositive gamma shapes.
+    // Limit the argument to one so rounding errors do not grow as the
+    // recurrence multiplies them by z/k.
+    if let Some(n @ 1..=16) = small_integer(order)
+        && bits <= 96
+        && is_real(z)
+        && lower(&z.real)?.signum() > 0
+        && upper(&z.real)? <= Dyadic::ONE
+    {
+        let negative = negate(z);
+        let mut value = negate(&super::integrals::ei(&negative, bits + 8, run)?);
+        if n > 1 {
+            let exp = complex::exp(&negative, w, run)?;
+            for k in 1..n {
+                run.check()?;
+                let difference = add(&exp, &negate(&product(z, &value, w, run)?), w)?;
+                value = quotient(&difference, &real(k), w, run)?;
+            }
+        }
+        return Ok(value);
+    }
     let shape = add(&real(1), &negate(order), w)?;
     let gamma = upper_gamma(z, &shape, w, run)?;
     let factor = power(z, &negate(&shape), w, run)?;
