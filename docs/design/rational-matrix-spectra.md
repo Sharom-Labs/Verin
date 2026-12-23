@@ -81,3 +81,13 @@ choose `t` distinct from the entry symbols. A symbolic 2×2 matrix has the
 linear polynomial precisely on the scalar-matrix case and its characteristic
 polynomial otherwise. When neither case can be ruled out, the expression is
 `Piecewise`, so specializing the parameters also specializes the degree.
+
+For a matrix in a declared finite field, `A.minimal_polynomial(t)` returns
+a scoped polynomial over that field. It finds the first exact linear
+dependence of I, A, A², … in the field arithmetic. Unlike the characteristic
+polynomial, its degree can be smaller than the matrix order.
+
+A declared integer, rational, real or complex entry domain is also kept
+in the scoped minimal polynomial when all entries are exact rationals.
+Extending the coefficient field in characteristic zero does not change
+which matrix powers are linearly independent.

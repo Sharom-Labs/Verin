@@ -358,6 +358,11 @@ int main(void) {
     CHECK(verin_matrix_multiply(ctx, strict_matrix, strict_matrix, NULL, &squared_matrix) == VERIN_OK);
     CHECK(verin_entry(ctx, squared_matrix, 0, 0, NULL, &evaluated) == VERIN_OK);
     check_text(ctx, evaluated, "1");
+    CHECK(verin_minimal_polynomial(ctx, strict_matrix, x, NULL, &polynomial) == VERIN_OK);
+    verin_value* at_one = verin_value_new_expression(parse(ctx, "1"));
+    CHECK(verin_polynomial_ring_evaluate(ctx, polynomial, at_one, NULL, &evaluated) == VERIN_OK);
+    check_text(ctx, evaluated, "2"); /* 1 - 2 in characteristic three. */
+    verin_value_free(at_one);
     verin_value_free(rows);
     verin_value_free(row);
     verin_value_free(point);

@@ -223,8 +223,6 @@ pub(super) fn spectral_norm(
 /// the minimal polynomial is the size of the largest Jordan block at a
 /// root. Compute that size in the residue field, without any embeddings.
 pub(crate) fn minimal_polynomial(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
-    use verin_polynomials::RationalPolynomial;
-
     let name = "minimal_polynomial";
     let (matrix, mut guards) = source(ctx, name, args)?;
     let variable = super::expression(name, args, 1)?;
@@ -238,7 +236,35 @@ pub(crate) fn minimal_polynomial(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value,
         )?);
         return Ok(Value::Expr(with_guards(ctx, polynomial, &guards)?));
     }
-    let polynomial = with_spectrum(ctx, matrix, name, |ctx, spectrum| {
+    let polynomial = rational_minimal_polynomial(ctx, matrix)?;
+    let mut terms = Vec::new();
+    for (power, coefficient) in polynomial.coefficients().iter().enumerate() {
+        if coefficient.is_zero() {
+            continue;
+        }
+        let coefficient = super::rational_expression(ctx, coefficient)?;
+        terms.push(match power {
+            0 => coefficient,
+            1 => ctx.multiply(coefficient, variable)?,
+            _ => {
+                let power = ctx.integer(Integer::from_u64(power as u64))?;
+                ctx.multiply(coefficient, ctx.power(variable, power)?)?
+            }
+        });
+    }
+    let result = crate::symbolic::sum(ctx, &terms)?;
+    Ok(Value::Expr(with_guards(ctx, result, &guards)?))
+}
+
+/// The monic minimal polynomial over the rationals. Extending the field
+/// in characteristic zero does not change the first dependence of the powers.
+pub(crate) fn rational_minimal_polynomial(
+    ctx: &Ctx<'_>,
+    matrix: Expr,
+) -> Result<verin_polynomials::RationalPolynomial, Error> {
+    use verin_polynomials::RationalPolynomial;
+
+    with_spectrum(ctx, matrix, "minimal_polynomial", |ctx, spectrum| {
         let run = ctx.run();
         let mut result = RationalPolynomial::constant(Rational::ONE);
         for factor in &spectrum.factors {
@@ -260,24 +286,7 @@ pub(crate) fn minimal_polynomial(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value,
             }
         }
         Ok(result)
-    })?;
-    let mut terms = Vec::new();
-    for (power, coefficient) in polynomial.coefficients().iter().enumerate() {
-        if coefficient.is_zero() {
-            continue;
-        }
-        let coefficient = super::rational_expression(ctx, coefficient)?;
-        terms.push(match power {
-            0 => coefficient,
-            1 => ctx.multiply(coefficient, variable)?,
-            _ => {
-                let power = ctx.integer(Integer::from_u64(power as u64))?;
-                ctx.multiply(coefficient, ctx.power(variable, power)?)?
-            }
-        });
-    }
-    let result = crate::symbolic::sum(ctx, &terms)?;
-    Ok(Value::Expr(with_guards(ctx, result, &guards)?))
+    })
 }
 
 pub(crate) fn eigenvalues(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
