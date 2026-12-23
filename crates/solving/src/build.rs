@@ -305,7 +305,7 @@ fn join_conditions(
 // Decide order for exact real coordinates by enclosing the difference. Two
 // overlapping approximations do not prove equality, and an unresolved sign
 // leaves the original qualifier in place.
-fn decide_real_order(ctx: &Ctx<'_>, test: Expr) -> Result<Truth, Error> {
+pub(crate) fn decide_real_order(ctx: &Ctx<'_>, test: Expr) -> Result<Truth, Error> {
     use BuiltinFunction as F;
     use verin_checking::checkers::{ClosedEvaluation, ClosedRefinement, RealComponent};
     use verin_kernel::{ErrorKind, StandardDomain};
