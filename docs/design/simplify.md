@@ -499,8 +499,15 @@ recovered two answers and recorded four capped calls in total (4.501 to
 A targeted audit of the four unresolved rows kept the original answers and
 clock samples. It resolved the flagged probes for `e0f000dd` and `c68b7dce`
 (no Verin domain difference at those probes) and checked the empty domain
-of the closed input `6721b148`. The evaluator still left a guard undecided
-at a transcendental root on `44ba894f`. An exact half-angle check resolves
+of the closed input `6721b148`. To see the latter exactly, put `r = √5`,
+`a = √(5 + r)` and `b = √(5 − r)`. Both roots are positive, so `ab = 2r`.
+The denominator is `1440(a + 2b)² − 36000 − 7200r`; substituting
+`a² = 5 + r`, `b² = 5 − r` and `ab = 2r` makes it zero. This case is
+excluded from the size ranking, not scored as a win for the reference
+`ComplexInfinity`.
+
+The evaluator still left a guard undecided at a transcendental root on
+`44ba894f`. An exact half-angle check resolves
 that case: writing `t = tan(x/2)`, `c = (2 - √3)/3`, `d = (8 + 4√3)/9`,
 the source denominator `2 + cos(x + π/3) + sin(x)` is
 `(3/2) · (d + (t + c)²) / (1 + t²)`. Wherever `cos(x/2) ≠ 0`, `1 + t²`
@@ -1045,6 +1052,14 @@ classifications apply. The nested-test regression checks both sides of
 selection at the pole: the outer otherwise value is `3`, and selecting
 the inner test remains undefined. This fix does not yet change direct
 Boolean substitution or shorten the ordered phase example.
+
+The subsequent ordered Boolean substitution fix completed all 183 Verin
+calls, with the same values and conditions as the previous run. The
+longest call was 176.597 ms under shared load; this is not a new comparative
+speed measurement. With frozen Mathematica results and audits, the size
+counts and largest same-domain gap remain unchanged. The fix addresses the
+off-panel witness above, where exact substitution had reached an inactive
+reciprocal.
 
 ## OpenSymbolicRules search moves
 
