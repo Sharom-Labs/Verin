@@ -61,6 +61,11 @@ fn one(
     }
     let coefficients = p.univariate(ctx, 0)?;
     let degree = coefficients.len() - 1;
+    if let [form] = forms
+        && let Some(cases) = quadratic_square(ctx, *form, unknown)?
+    {
+        return Ok(cases);
+    }
     let zeros = coefficients
         .iter()
         .map(|&coefficient| zero_conditions(ctx, coefficient))
@@ -363,4 +368,63 @@ pub(crate) fn vanishes_at(
         }
     }
     Ok(result)
+}
+
+/// A rational quadratic in an unexpanded square can be inverted without
+/// a general symbolic quartic formula. The outer square supplies two
+/// complex levels, and the quadratic supplies both preimages of each.
+fn quadratic_square(ctx: &Ctx<'_>, form: Expr, x: Expr) -> Result<Option<Vec<Case>>, Error> {
+    use BuiltinFunction as F;
+    if domain::of(ctx, x)? != Domain::Complexes {
+        return Ok(None);
+    }
+    let Some(&[left, right]) = build::builtin_arguments(ctx, form, F::Add)? else {
+        return Ok(None);
+    };
+    let two = build::integer(ctx, 2)?;
+    let (inner, offset) = match build::builtin_arguments(ctx, left, F::Power)? {
+        Some(&[base, exponent]) if exponent == two => (base, right),
+        _ => match build::builtin_arguments(ctx, right, F::Power)? {
+            Some(&[base, exponent]) if exponent == two => (base, left),
+            _ => return Ok(None),
+        },
+    };
+    if build::mentions(ctx, offset, &[x])?
+        || !ctx.facts(offset)?.is_finite_scalar()
+        || !verin_core_functions::generator_guards(ctx, &[inner, offset], &[])?.is_empty()
+    {
+        return Ok(None);
+    }
+    let Some(p) = polynomial::read(ctx, inner, &[x])? else {
+        return Ok(None);
+    };
+    if p.total_degree() != 2 || !p.is_rational(ctx)? {
+        return Ok(None);
+    }
+    let a = p.coefficient(ctx, &[2])?;
+    let b = p.coefficient(ctx, &[1])?;
+    let c = p.coefficient(ctx, &[0])?;
+    let half = build::divide(ctx, build::integer(ctx, 1)?, two)?;
+    let level = ctx.power(build::negate(ctx, offset)?, half)?;
+    let twice_a = build::multiply(ctx, &[two, a])?;
+    let four_a = build::multiply(ctx, &[two, twice_a])?;
+    let minus_b = build::negate(ctx, b)?;
+    let b_squared = ctx.power(b, two)?;
+    let mut roots = Vec::with_capacity(4);
+    for target in [level, build::negate(ctx, level)?] {
+        let discriminant = build::subtract(
+            ctx,
+            b_squared,
+            build::multiply(ctx, &[four_a, build::subtract(ctx, c, target)?])?,
+        )?;
+        let discriminant_root = ctx.power(discriminant, half)?;
+        for radical in [discriminant_root, build::negate(ctx, discriminant_root)?] {
+            roots.push(build::divide(
+                ctx,
+                build::add(ctx, &[minus_b, radical])?,
+                twice_a,
+            )?);
+        }
+    }
+    value::always(ctx, value::finite_set(ctx, &roots)?).map(Some)
 }
