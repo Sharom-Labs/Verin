@@ -72,13 +72,27 @@ fn a_parameter_constraint_qualifies_the_roots_of_both_arms() {
         assert!(ctx.is_complete(out, Default::default())?);
         let set = ctx.solution_set(out, Default::default())?;
         let y = parse(ctx, "y");
-        for (input, expected) in [
-            ("2", "FiniteSet(1, 5)"),
-            ("0", "FiniteSet()"),
-            ("-2", "FiniteSet()"),
-        ] {
+        for (input, expected) in [("2", &["1", "5"][..]), ("0", &[]), ("-2", &[])] {
             let selected = ctx.substitute(set, &[(y, parse(ctx, input))], Default::default())?;
-            assert_eq!(ctx.force(selected)?, parse(ctx, expected), "y={input}");
+            let selected = ctx.force(selected)?;
+            let NodeView::Call {
+                function,
+                arguments,
+            } = ctx.view(selected)?
+            else {
+                panic!(
+                    "expected a finite set at y={input}: {}",
+                    text(ctx, selected)
+                );
+            };
+            assert_eq!(Some(function), ctx.registry().function("FiniteSet"));
+            assert_eq!(arguments.len(), expected.len(), "y={input}");
+            for member in expected {
+                assert!(
+                    arguments.contains(&parse(ctx, member)),
+                    "at y={input}, missing {member}"
+                );
+            }
         }
         Ok(())
     });
