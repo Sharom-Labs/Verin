@@ -18,12 +18,20 @@ pub(crate) fn proves(
     l: &Subject,
     r: &Subject,
     lits: &[Rational],
+    guard_atoms: bool,
     run: &Run,
 ) -> Checked<bool> {
     let ring = Ring(width);
+    let covers = |value: &Kind, other: &Subject| {
+        if guard_atoms {
+            covered(value, other)
+        } else {
+            claim::covered(value, claim::value(other))
+        }
+    };
     let (mut a, mut b) = (Poles::default(), Poles::default());
-    let left = read(&ring, claim::value(l), r, lits, &mut a, run)?;
-    let right = read(&ring, claim::value(r), l, lits, &mut b, run)?;
+    let left = read(&ring, claim::value(l), r, lits, &mut a, covers, run)?;
+    let right = read(&ring, claim::value(r), l, lits, &mut b, covers, run)?;
     if !checked(cross_products(
         &left.numerator,
         &left.denominator,
@@ -36,8 +44,8 @@ pub(crate) fn proves(
     // An unequal formal numerator cannot certify the claim, regardless of
     // which explicit guards it carries. Lower the guard polynomials only
     // after the value comparison succeeds.
-    inspect_guards(&ring, l, r, lits, &mut a, run)?;
-    inspect_guards(&ring, r, l, lits, &mut b, run)?;
+    inspect_guards(&ring, l, r, lits, &mut a, covers, run)?;
+    inspect_guards(&ring, r, l, lits, &mut b, covers, run)?;
     a.agrees_with(&b, run)
 }
 
@@ -62,9 +70,10 @@ fn read(
     other: &Subject,
     lits: &[Rational],
     poles: &mut Poles,
+    covers: impl Fn(&Kind, &Subject) -> bool + Copy,
     run: &Run,
 ) -> Checked<Fraction<Pair>> {
-    if !covered(value, other) {
+    if !covers(value, other) {
         return Err(ArithmeticError::NotDetermined);
     }
     let mut f = reading::read(ring, value, lits, run)?.ok_or(ArithmeticError::NotDetermined)?;
@@ -85,14 +94,15 @@ fn inspect_guards(
     other: &Subject,
     lits: &[Rational],
     poles: &mut Poles,
+    covers: impl Fn(&Kind, &Subject) -> bool + Copy,
     run: &Run,
 ) -> Checked<()> {
     match s {
         Subject::Value(_) => Ok(()),
         Subject::UnlessEqual(inner, l, r) => {
-            inspect_guards(ring, inner, other, lits, poles, run)?;
-            let a = read(ring, l, other, lits, poles, run)?;
-            let b = read(ring, r, other, lits, poles, run)?;
+            inspect_guards(ring, inner, other, lits, poles, covers, run)?;
+            let a = read(ring, l, other, lits, poles, covers, run)?;
+            let b = read(ring, r, other, lits, poles, covers, run)?;
             poles.push(checked(cross_difference(
                 &a.numerator,
                 &a.denominator,
