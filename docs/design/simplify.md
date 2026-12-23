@@ -822,6 +822,18 @@ split a complex logarithm, square away a branch choice, or define the
 answer at a pole. The two squared numerators in Wolfram `Simplify` are
 just the same `(p ± q)²/2` written over `8u²`. `FullSimplify` timed out.
 
+The other sampled-value case, `8baa9dd6`, is closed. Put `s = √17`,
+`A = √(34−2s)`, `B = √(34+2s)`, and `C = √(2(34+6s+(s−1)A−8B))`.
+The source and Verin both give `(s−1+A+C)/√(2K)`, where
+`K = 4(17−s) + 8B + 2(1−s)A − AC + (1−s)C`. The exact rational
+bounds `4.12 < s < 4.13`, `5 < A < 5.1`, and `6.49 < B < 6.51`
+follow by squaring. They imply `0 < C < 7` and `K > 13`, so principal
+roots and reciprocal powers here have no sign or domain ambiguity.
+Wolfram's `Simplify` replaces `AC` in `K` by twice a square root.
+Its radicand is `(17−s)(34+6s+(s−1)A−8B) = (AC/2)²` after expanding
+and using `s² = 17`. Thus all three completed forms agree exactly;
+`FullSimplify` timed out.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
