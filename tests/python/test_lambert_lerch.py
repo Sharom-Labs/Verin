@@ -147,3 +147,50 @@ def test_lerch_encloses_the_order_derivative_for_a_complex_shift():
     enclosed_real = exact("-0.249353081085704658872294614696204687448117").element_of(value.real).always()
     enclosed_imaginary = exact("-0.143270346678310200816304663173416122535307").element_of(value.imaginary).always()
     assert enclosed_real and enclosed_imaginary
+
+
+@pytest.mark.parametrize("center,reference", [
+    (Rational(1, 8), "0.532190847301578663547101712716821136304326834879315472401460467255"),
+    (Rational(-1, 8), "0.310628275290605448012508947360609723651076009702333458665024033438"),
+])
+def test_lerch_regular_germ_retains_the_shift(center, reference):
+    # Independently differentiated and summed the defining disk series.
+    x = Symbol("lerch_regular_jet_x")
+    germ = special.lerch_transcendent(x, s=1, a=Rational(1, 2)).series_expansion(x, at=center, up_to=2)
+    quadratic = germ.coefficient_of(power=(x-center)**2)
+    assert exact(reference).element_of(quadratic.numeric(bits=12).enclosure).always()
+
+
+def test_lerch_regular_germ_at_order_zero_matches_the_geometric_series():
+    x = Symbol("lerch_geometric_jet_x")
+    center = Rational(-1, 8)
+    germ = special.lerch_transcendent(x, s=0, a=Rational(3, 2)).series_expansion(x, at=center, up_to=2)
+    quadratic = germ.coefficient_of(power=(x-center)**2)
+    # At order zero the defining series sums to 1/(1-x), independent of a.
+    assert Rational(512, 729).element_of(quadratic.numeric(bits=12).enclosure).always()
+
+
+@pytest.mark.parametrize("sign,reference", [
+    (-1, "1.77245385090551602729816748334114518279754945612238712821380779"),
+    (1, "-3.54490770181103205459633496668229036559509891224477425642761558"),
+])
+def test_lerch_endpoint_retains_the_fractional_singular_germ(sign, reference):
+    x = Symbol("lerch_fractional_endpoint_x")
+    s = 1 + Rational(sign, 2)
+    jet = special.lerch_transcendent(1 - x, s=s, a=2).series_expansion(x, up_to=1, side="right")
+    coefficient = jet.coefficient_of(power=x**Rational(sign, 2))
+    assert exact(reference).element_of(coefficient.numeric(bits=16).enclosure).always()
+
+
+@pytest.mark.parametrize("order,up_to,reference", [
+    (1, 0, "-0.306852819440054690582767878541823431924499865639744745879319991"),
+    (2, 1, "0.943294543416480218236214272562962094400149735233469248410776454"),
+])
+def test_lerch_endpoint_integer_pole_cancellation_matches_the_polylog_connection(order, up_to, reference):
+    x = Symbol("lerch_logarithmic_endpoint_x")
+    f = special.lerch_transcendent(1 - x, s=order, a=2)
+    jet = f.series_expansion(x, up_to=up_to, side="right")
+    value = jet.without_big_o().substitute({x: Rational(1, 2)})
+    # For a=2, z² Phi(z,s,2) = Li_s(z) - z. Expand the known
+    # logarithmic germs for Li_1 and Li_2 before evaluating the jet.
+    assert exact(reference).element_of(value.numeric(bits=16).enclosure).always()

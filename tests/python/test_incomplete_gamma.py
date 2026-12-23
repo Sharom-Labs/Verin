@@ -173,6 +173,41 @@ def test_upper_gamma_shape_derivative_encloses_the_removable_values(shape, argum
         assert exact(imaginary).element_of(enclosure.imaginary).always()
 
 
+# Independent horizontal-ray quadrature at 95 decimal digits, with the
+# dominant z**(a-1)*exp(-z) factor scaled out before taking the reference.
+@pytest.mark.parametrize("shape,z,real,imaginary", [
+    (0, 4096, "8.3159804148892235073506380299761015374813877771453006912168413434", None),
+    (-2, 4096, "8.3119237189811442139638753520212859820364672950005633987239671722", None),
+    (-2, 512 + 2*I, "6.2039895336773973399059937353252382682454586161979320908051487717",
+     "0.0040166779564747246598232599417842586993560914557027864363172908221"),
+])
+def test_upper_gamma_shape_derivative_encloses_the_right_tail(shape, z, real, imaginary):
+    from verin import exp
+
+    s = Symbol("upper_gamma_shape_tail_partial")
+    derivative = special.gamma_upper(z, s=s).derivative(s).substitute({s: shape})
+    enclosure = (exp(z)*z**(1-shape)*derivative).numeric(bits=18).enclosure
+    if imaginary is None:
+        assert exact(real).element_of(enclosure).always()
+    else:
+        assert exact(real).element_of(enclosure.real).always()
+        assert exact(imaginary).element_of(enclosure.imaginary).always()
+
+
+def test_upper_gamma_shape_tail_satisfies_the_adjacent_shape_identity():
+    from verin import exp, log
+
+    s = Symbol("upper_gamma_shape_tail_recurrence")
+    z = 4096
+    derivative = special.gamma_upper(z, s=s).derivative(s)
+    near = derivative.substitute({s: -2})
+    adjacent = derivative.substitute({s: -1})
+    value = special.gamma_upper(z, s=-2)
+    # Differentiate U(a+1,z)=a U(a,z)+z**a exp(-z), then scale.
+    shifted = 1 + exp(z)*z**2*(adjacent - value + 2*near) - log(z)
+    assert exact("1").element_of(shifted.numeric(bits=10).enclosure).always()
+
+
 def test_upper_gamma_shape_derivative_respects_the_adjacent_shape_identity():
     from verin import exp
 

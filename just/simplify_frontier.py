@@ -23,6 +23,7 @@ from sympy_simplify_replay import AUDIT, native_result
 CAP = 5
 MODES = ('Simplify', 'FullSimplify')
 BAD = {'wrong-value', 'lost-domain', 'extended-domain'}
+COMPARABLE = {'value-equal', 'sampled'}
 RETRY = {'measurement-error', 'audit-error', 'audit-timeout', 'timeout', 'untranslated'}
 
 # Numerical agreement is separate from exact symbolic agreement. In
@@ -289,17 +290,25 @@ def measure_case(session, case, executable, index, previous=None, *, reaudit=Fal
     return row
 
 
+def status(result):
+    return result['audit'].get('status', 'audit-error')
+
+
+def size_eligible(row, mode):
+    reference = row[mode]
+    verdict = status(reference)
+    return status(row['verin']) in COMPARABLE and (
+        verdict in COMPARABLE or (verdict == 'extended-domain'
+                                  and reference['audit'].get('value_evidence') in COMPARABLE))
+
+
 def compare_sizes(row):
     for mode in MODES:
         a, b = (row[name]['audit'].get('size') for name in ('verin', mode))
-        delta = a - b if a is not None and b is not None else None
+        delta = a - b if a is not None and b is not None and size_eligible(row, mode) else None
         row[mode]['size_delta'] = delta
         row[mode]['verin_size'] = ('unmeasured' if delta is None else 'larger' if delta > 0
                                    else 'smaller' if delta < 0 else 'same')
-
-
-def status(result):
-    return result['audit'].get('status', 'audit-error')
 
 
 def milliseconds(result, name):
@@ -333,27 +342,21 @@ def report(rows):
               '| Family | Inputs | Larger / same / smaller vs Simplify | '
               'Larger / same / smaller vs FullSimplify | Excess vs Simplify | Excess vs FullSimplify |',
               '|---|---:|---:|---:|---:|---:|']
-    comparable = ('value-equal', 'sampled')
     summaries = []
     for family in {f for row in rows for f in row['families']}:
         members = [r for r in rows if family in r['families']]
-        subset = [r for r in members if status(r['verin']) in comparable]
         counts, excess = [], []
         for mode in MODES:
             ds = []
             extra = 0
-            for row in subset:
+            for row in members:
                 reference = row[mode]
                 delta = reference['size_delta']
-                if delta is None:
-                    continue
-                verdict = status(reference)
-                if verdict in comparable:
-                    extra += max(0, delta)
-                elif (verdict != 'extended-domain'
-                      or reference['audit'].get('value_evidence') not in comparable):
+                if delta is None or not size_eligible(row, mode):
                     continue
                 ds.append(delta)
+                if status(reference) != 'extended-domain':
+                    extra += max(0, delta)
             counts.append(' / '.join(map(str, (sum(d > 0 for d in ds), ds.count(0), sum(d < 0 for d in ds)))))
             excess.append(extra)
         summaries.append((excess, family, len(members), counts))
@@ -366,7 +369,7 @@ def report(rows):
         for name in ('verin', *MODES):
             t = milliseconds(row[name], name)
             entries.append(f'{t:.3f} / {status(row[name])}' if t is not None else f'— / {status(row[name])}')
-        sizes = [row[m]['size_delta'] for m in MODES]
+        sizes = [row[m]['size_delta'] if size_eligible(row, m) else None for m in MODES]
         lines.append(f'| {row["id"]} | {" | ".join(entries)} | {" / ".join(str(d) if d is not None else "—" for d in sizes)} |')
     return '\n'.join(lines) + '\n'
 

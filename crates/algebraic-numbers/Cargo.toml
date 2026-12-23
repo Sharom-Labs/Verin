@@ -12,13 +12,13 @@ description = "Internal part of Verin: exact algebraic numbers. No stability pro
 test = false
 
 [dependencies]
+verin-algebra.workspace = true
 verin-kernel.workspace = true
 verin-polynomials.workspace = true
 verin-checking.workspace = true
 verin-number-theory.workspace = true
 
 [dev-dependencies]
-verin-algebra = { path = "../algebra" }
 verin-api = { path = "../api" }
 verin-conditions = { path = "../conditions" }
 verin-core-functions = { path = "../core-functions" }

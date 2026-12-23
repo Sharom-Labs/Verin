@@ -58,6 +58,12 @@ pub(crate) fn read_rational_polynomial(
         claim::{Subject, proves},
         solutions::horner,
     };
+    if let Some(coefficients) =
+        verin_algebra::rational_scoped_coefficients(ctx, polynomial, variable)?
+    {
+        let p = RationalPolynomial::new(coefficients);
+        return Ok(matches!(p.degree(), Some(1..)).then_some(p));
+    }
     let Some(mut t) = solution_trees(ctx, &[variable], &[polynomial])? else {
         return Ok(None);
     };

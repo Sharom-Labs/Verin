@@ -77,16 +77,15 @@ pub(super) fn diagonalizable(ctx: &Ctx<'_>, a: &Dense) -> Result<Truth, Error> {
         ctx.check()?;
         for j in 0..i {
             let delta = subtract(ctx, a.entry(i, i), a.entry(j, j))?;
-            let mut facts = ctx.facts(delta)?.bits;
-            if facts.0 & (FactBits::ZERO | FactBits::NONZERO) == 0 {
-                // Normalize cancellations such as x − (x + 1), regardless
-                // of the order in which the diagonal entries are visited.
-                facts = ctx.facts(expand(ctx, delta)?)?.bits;
-            }
+            let facts = normalized_zero_facts(ctx, delta)?;
             all_distinct &= facts.contains(FactBits::NONZERO);
             all_equal &= facts.contains(FactBits::ZERO);
             if !all_distinct && !all_equal {
-                return Ok(Truth::Unknown);
+                return if a.rows == 3 {
+                    triangular_repeated_root(ctx, a, upper)
+                } else {
+                    Ok(Truth::Unknown)
+                };
             }
         }
     }
@@ -97,6 +96,48 @@ pub(super) fn diagonalizable(ctx: &Ctx<'_>, a: &Dense) -> Result<Truth, Error> {
     } else {
         Truth::Unknown
     })
+}
+
+fn normalized_zero_facts(ctx: &Ctx<'_>, value: Expr) -> Result<FactBits, Error> {
+    let facts = ctx.facts(value)?.bits;
+    if facts.0 & (FactBits::ZERO | FactBits::NONZERO) != 0 {
+        return Ok(facts);
+    }
+    // A difference may only cancel after normalization, e.g. x − (x + 1).
+    Ok(ctx.facts(expand(ctx, value)?)?.bits)
+}
+
+/// A triangular 3×3 matrix with a double root λ and a simple root μ is
+/// diagonalizable exactly when A − λI has rank one. Eliminate the proved
+/// nonzero pivot μ − λ. In the resulting 2×2 Schur complement, triangularity
+/// and the two zero diagonal entries leave only one possible nonzero entry.
+fn triangular_repeated_root(ctx: &Ctx<'_>, a: &Dense, upper: bool) -> Result<Truth, Error> {
+    for [i, j, k] in [[0, 1, 2], [0, 2, 1], [1, 2, 0]] {
+        let repeat = subtract(ctx, a.entry(i, i), a.entry(j, j))?;
+        if !normalized_zero_facts(ctx, repeat)?.contains(FactBits::ZERO) {
+            continue;
+        }
+        let pivot = subtract(ctx, a.entry(k, k), a.entry(i, i))?;
+        if !normalized_zero_facts(ctx, pivot)?.contains(FactBits::NONZERO) {
+            continue;
+        }
+        let (row, column) = if upper { (i, j) } else { (j, i) };
+        // Test the remaining entry after clearing its nonzero denominator.
+        let clear = subtract(
+            ctx,
+            ctx.multiply(pivot, a.entry(row, column))?,
+            ctx.multiply(a.entry(row, k), a.entry(k, column))?,
+        )?;
+        let facts = normalized_zero_facts(ctx, clear)?;
+        return Ok(if facts.contains(FactBits::ZERO) {
+            Truth::True
+        } else if facts.contains(FactBits::NONZERO) {
+            Truth::False
+        } else {
+            Truth::Unknown
+        });
+    }
+    Ok(Truth::Unknown)
 }
 
 fn discriminant(ctx: &Ctx<'_>, a: &Dense) -> Result<Expr, Error> {

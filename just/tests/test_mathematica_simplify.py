@@ -63,6 +63,25 @@ class FrontierAuditTests(unittest.TestCase):
         self.assertIn('| rational | 0.001 / value-equal | 2.000 / value-equal | 4500.000 / timeout | -1 / — |',
                       frontier.report([row]))
 
+    def test_measured_leaves_do_not_score_a_wrong_answer_or_an_empty_domain(self):
+        row = {'id': 'scalar', 'families': ['rational'],
+               'verin': {'audit': {'status': 'wrong-value', 'size': 1, 'witness': 'x = 2'}},
+               'Simplify': {'audit': {'status': 'value-equal', 'size': 2}},
+               'FullSimplify': {'audit': {'status': 'value-equal', 'size': 3}}}
+        frontier.compare_sizes(row)
+        self.assertEqual(row['verin']['audit']['size'], 1)
+        self.assertTrue(all(row[mode]['verin_size'] == 'unmeasured' for mode in frontier.MODES))
+        report = frontier.report([row])
+        self.assertLess(report.index('wrong-value at x = 2'), report.index('## Family ranking'))
+        self.assertIn('| scalar | — / wrong-value | — / value-equal | — / value-equal | — / — |', report)
+
+        # Older recordings may have a numeric delta even when no common
+        # defined value was measured. Keep those timings, not the verdict.
+        row['verin']['audit']['status'] = 'empty-domain'
+        row['Simplify']['size_delta'] = -1
+        self.assertIn('| scalar | — / empty-domain | — / value-equal | — / value-equal | — / — |',
+                      frontier.report([row]))
+
     def test_family_priority_keeps_witnessed_domain_extensions_out_of_excess(self):
         def row(id, family, deltas, verdict='value-equal', *, verin_verdict='value-equal'):
             record = {'id': id, 'families': [family],

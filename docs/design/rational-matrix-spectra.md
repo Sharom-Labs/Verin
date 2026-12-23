@@ -42,12 +42,15 @@ Without a filter, the length of the sequence does not depend on ordering.
 
 `A.eigenvectors()` gives one `Eigenspace` per distinct eigenvalue. It states
 both the root's `algebraic_multiplicity` and the `dimension` of its null space.
-The basis vectors are exact column matrices. `A.is_diagonalizable()` reports
+The basis is a list of exact vectors. `A.is_diagonalizable()` reports
 whether an eigenbasis exists over the complex numbers. Outside the
 exact-rational slice it can prove, for example, that a symbolic 2×2 matrix
 with nonzero discriminant has an eigenbasis, or that one with zero
-discriminant and a provably nonzero off-diagonal entry does not. It returns
-unknown when the available facts do not settle the question. `A.decomposition("eigen")` unpacks as `V, D`, with
+discriminant and a provably nonzero off-diagonal entry does not. For a
+triangular 3×3 matrix with a proved double root and a distinct simple root,
+it tests whether the double root has a two-dimensional eigenspace. It
+returns unknown when the available facts do not settle the question.
+`A.decomposition("eigen")` unpacks as `V, D`, with
 A·V = V·D. A proved shortage of independent eigenvectors raises
 `NotDiagonalizableError`. For defective matrices use `P, J = A.decomposition("jordan")`;
 then A·P = P·J and the Jordan blocks have ones on the superdiagonal.
