@@ -2,7 +2,7 @@
 
 import pytest
 
-from verin import Coordinates, Integer, InvalidArgument, Undefined, Vector, pi
+from verin import Coordinates, Integer, InvalidArgument, Undefined, Unknown, Vector, pi
 
 
 @pytest.mark.parametrize("coefficient", [-2, 0, 5])
@@ -121,7 +121,7 @@ def test_conservativity_needs_a_potential_not_only_zero_curl():
     with pytest.raises(InvalidArgument, match="not conservative"):
         twisting.potential()
     vortex = Vector(chart, (-y / (x**2 + y**2), x / (x**2 + y**2)))
-    assert vortex.is_conservative() is not True
+    assert vortex.is_conservative() is Unknown
 
 
 def test_frame_tree_finds_the_frame_in_an_owned_coordinate_expression():
@@ -160,8 +160,7 @@ def test_polar_vector_laplacian_accounts_for_the_varying_basis():
     assert result == [-Integer(1) / 4, Integer(0)]
 
 
-
-@pytest.mark.parametrize("case", ["rational", "exponential", "trigonometric"])
+@pytest.mark.parametrize("case", ["rational", "rational_log", "exponential", "trigonometric"])
 def test_cartesian_potential_recovers_nonpolynomial_gradient(case):
     from verin import cos, exp, sin
 
@@ -171,6 +170,10 @@ def test_cartesian_potential_recovers_nonpolynomial_gradient(case):
         field = Vector(chart, (x**-2, y))
         point = {x: Integer(2), y: Integer(3)}
         expected = [Integer(1) / 4, Integer(3)]
+    elif case == "rational_log":
+        field = Vector(chart, (1 / x, y))
+        point = {x: Integer(-2), y: Integer(3)}
+        expected = [-Integer(1) / 2, Integer(3)]
     elif case == "exponential":
         field = Vector(chart, (exp(x + y), exp(x + y)))
         point = {x: Integer(1), y: Integer(-1)}
@@ -181,6 +184,63 @@ def test_cartesian_potential_recovers_nonpolynomial_gradient(case):
         expected = [Integer(1), Integer(0)]
     answer = field.potential()
     assert answer.gradient(chart).substitute(point).components() == expected
-    if case == "rational":
+    if case.startswith("rational"):
         with pytest.raises(Undefined):
             answer.substitute({x: Integer(0), y: Integer(3)})
+
+
+@pytest.mark.parametrize("kind", ["polar", "cylindrical", "spherical"])
+def test_coordinate_potential_recovers_metric_gradient_and_retains_origin(kind):
+    from verin import cos, sin
+
+    names = {"radius": f"potential_{kind}_r", "azimuth": f"potential_{kind}_a"}
+    if kind == "spherical":
+        names["polar"] = "potential_spherical_p"
+    chart = getattr(Coordinates, kind)(**names)
+    axes = tuple(chart)
+    r = axes[0]
+    if kind == "polar":
+        _, a = axes
+        components = (2 * r * a, r)
+        inside = (Integer(2), Integer(1))
+    elif kind == "cylindrical":
+        _, a, z = axes
+        components = (2 * r * a * z, r * z, r**2 * a)
+        inside = (Integer(2), Integer(1), Integer(3))
+    else:
+        _, p, a = axes
+        components = (sin(p) * cos(a), cos(p) * cos(a), -sin(a))
+        inside = (Integer(2), pi / 3, pi / 4)
+    field = Vector(chart, components)
+    at = dict(zip(axes, inside))
+    result = field.potential()
+    assert result.gradient(chart).substitute(at).components() == field.substitute(at).components()
+    with pytest.raises(Undefined):
+        result.substitute({**at, r: Integer(0)})
+    with pytest.raises(Undefined):
+        result.substitute({**at, a: pi})
+    if kind == "spherical":
+        with pytest.raises(Undefined):
+            result.substitute({**at, p: Integer(0)})
+
+
+def test_polynomial_potential_verifies_mixed_terms_in_an_exact_sum():
+    chart = Coordinates.cartesian("potential_mixed_x", "potential_mixed_y", "potential_mixed_z")
+    x, y, z = chart
+    field = Vector(chart, (3 * x**2 + y * z, x * z, x * y))
+    at = {x: Integer(2), y: Integer(3), z: Integer(5)}
+    assert field.potential().gradient(chart).substitute(at).components() == [
+        Integer(27), Integer(10), Integer(6),
+    ]
+
+
+def test_potential_of_vortex_restricted_to_half_plane_keeps_its_condition():
+    chart = Coordinates.cartesian("potential_half_x", "potential_half_y")
+    x, y = chart
+    field = Vector(chart, (-y / (x**2 + y**2), x / (x**2 + y**2))).assume(x.greater_than(0))
+    potential = field.potential()
+    assert potential.gradient(chart).substitute({x: Integer(1), y: Integer(2)}).components() == [
+        -Integer(2) / 5, Integer(1) / 5,
+    ]
+    with pytest.raises(Undefined):
+        potential.substitute({x: Integer(-1), y: Integer(2)})

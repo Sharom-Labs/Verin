@@ -1963,7 +1963,7 @@ unsafe fn vector_potential_options(ctx: &Ctx<'_>, options: *const verin_vector_p
     Ok(chosen)
 }
 
-/// Returns a verified polynomial potential and a fresh additive constant; raises if no potential is established.
+/// Returns a potential verified on the field’s domain, with a fresh additive constant; raises if no potential is established.
 ///
 /// # Safety
 ///

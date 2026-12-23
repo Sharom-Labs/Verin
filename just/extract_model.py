@@ -28,7 +28,7 @@ def normalize_source_locations(text: str) -> str:
     )
 
 
-def extract(step, flags, transform, description):
+def extract(step, flags, transform, description, *, cargo_flags=()):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--gate-cache", type=Path, help=argparse.SUPPRESS)
@@ -47,10 +47,10 @@ def extract(step, flags, transform, description):
         work = Path(directory)
         llbc = work / "model.llbc"
         charon = time.perf_counter()
-        subprocess.run(
-            ["charon", "cargo", "--preset=aeneas", *flags, "--dest-file", llbc],
-            cwd=cwd, env=environment, check=True,
-        )
+        command = ["charon", "cargo", "--preset=aeneas", *flags, "--dest-file", llbc]
+        if cargo_flags:
+            command.extend(("--", *cargo_flags))
+        subprocess.run(command, cwd=cwd, env=environment, check=True)
         charon_seconds = time.perf_counter() - charon
         key = None
         entry = f"{step}:llbc"

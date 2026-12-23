@@ -70,4 +70,4 @@ if __name__ == "__main__":
         "--include=verin_polynomials::multivariate::rational",
         "--include=verin_polynomials::univariate::modular",
         "--opaque=verin_polynomials::multivariate::rational::core",
-    ), link, __doc__)
+    ), link, __doc__, cargo_flags=("--profile", "extract-checking", "--locked", "--offline"))

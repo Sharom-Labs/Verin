@@ -13,12 +13,15 @@ use verin_kernel::{
     Settings, Truth, Value,
 };
 
-use self::core::{Spectrum, SpectrumMemo, evaluate};
+use self::core::{Spectrum, evaluate};
 use self::order::{Key, Order};
 use crate::matrix::{self, split_guards, with_guards};
 use crate::operations::{invalid, not_square, rational_matrix};
 
 const SPECTRUM: &str = "eigenvalues";
+const SPECTRUM_STOP: &str = "matrix spectrum memo";
+// This catalog is exact and independent of presentation settings.
+static EXACT_SETTINGS: LazyLock<Arc<Settings>> = LazyLock::new(|| Arc::new(Settings::default()));
 
 fn operation(ctx: &Ctx<'_>, name: &str) -> Result<verin_kernel::OperationId, Error> {
     ctx.operation(name)
@@ -66,17 +69,43 @@ fn pending(
     )
 }
 
-fn with_spectrum<T>(
+enum Catalog {
+    Rational(Spectrum),
+    Symbolic(Vec<Expr>),
+}
+
+/// The memo's owner is the interned matrix, not the ordinary evictable
+/// result cache and not a particular ordered or filtered spectrum view.
+#[derive(Default)]
+struct SpectrumMemo(Mutex<Option<Arc<Catalog>>>);
+
+impl SpectrumMemo {
+    fn get(&self, compute: impl FnOnce() -> Result<Catalog, Error>) -> Result<Arc<Catalog>, Error> {
+        if let Some(existing) = self.0.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            return Ok(Arc::clone(existing));
+        }
+        // Don't hold the lock during an interruptible computation, and
+        // never memoize an interrupted or incomplete result.
+        let value = Arc::new(compute()?);
+        let mut memo = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        Ok(Arc::clone(memo.get_or_insert(value)))
+    }
+}
+
+fn catalog_of(ctx: &Ctx<'_>, dense: &matrix::Dense) -> Result<Catalog, Error> {
+    if let Some(matrix) = rational_matrix(ctx, dense)? {
+        Spectrum::new(ctx, matrix).map(Catalog::Rational)
+    } else {
+        parameters::roots(ctx, dense).map(Catalog::Symbolic)
+    }
+}
+
+fn remember_catalog<T>(
     ctx: &Ctx<'_>,
     source: Expr,
-    name: &str,
-    body: impl FnOnce(&Ctx<'_>, &Spectrum) -> Result<T, Error>,
+    compute: impl FnOnce(&Ctx<'_>) -> Result<Catalog, Error>,
+    body: impl FnOnce(&Ctx<'_>, &Catalog) -> Result<T, Error>,
 ) -> Result<T, Error> {
-    // The characteristic factors and their exact embeddings do not depend
-    // on working precision or rounding. Use one key per explicit rational
-    // matrix; the user-facing sequence still captures its own settings.
-    static EXACT_SETTINGS: LazyLock<Arc<Settings>> =
-        LazyLock::new(|| Arc::new(Settings::default()));
     let operation = operation(ctx, SPECTRUM)?;
     let memo = ctx.unbounded_pending(
         PendingSpec {
@@ -85,21 +114,83 @@ fn with_spectrum<T>(
             settings: Arc::clone(&EXACT_SETTINGS),
             facts: Facts::default(),
         },
-        "matrix spectrum memo",
+        SPECTRUM_STOP,
     )?;
     ctx.with_unbounded::<SpectrumMemo, _>(memo, operation, |ctx, _, state| {
-        let spectrum = state.get(ctx, || {
-            let dense = matrix::read_dense(ctx, name, source)?;
-            rational_matrix(ctx, &dense)?.ok_or_else(|| {
-                invalid(
-                    "matrix",
-                    "this spectral operation currently needs exact rational entries",
-                )
-            })
-        })?;
-        body(ctx, &spectrum)
+        let catalog = state.get(|| compute(ctx))?;
+        body(ctx, &catalog)
     })?
     .ok_or_else(|| internal("missing matrix spectrum memo"))
+}
+
+fn remembered_symbolic_roots(ctx: &Ctx<'_>, source: Expr) -> Result<Option<Vec<Expr>>, Error> {
+    let Some(memo) = ctx.existing_unbounded_state::<SpectrumMemo>(
+        operation(ctx, SPECTRUM)?,
+        &[Value::Expr(source)],
+        &EXACT_SETTINGS,
+        SPECTRUM_STOP,
+    )?
+    else {
+        return Ok(None);
+    };
+    let catalog = memo.0.lock().unwrap_or_else(|e| e.into_inner());
+    Ok(match catalog.as_deref() {
+        Some(Catalog::Symbolic(roots)) => Some(roots.clone()),
+        _ => None,
+    })
+}
+
+fn with_catalog<T>(
+    ctx: &Ctx<'_>,
+    source: Expr,
+    name: &str,
+    body: impl FnOnce(&Ctx<'_>, &Catalog) -> Result<T, Error>,
+) -> Result<T, Error> {
+    remember_catalog(
+        ctx,
+        source,
+        |ctx| catalog_of(ctx, &matrix::read_dense(ctx, name, source)?),
+        body,
+    )
+}
+
+fn with_spectrum<T>(
+    ctx: &Ctx<'_>,
+    source: Expr,
+    name: &str,
+    body: impl FnOnce(&Ctx<'_>, &Spectrum) -> Result<T, Error>,
+) -> Result<T, Error> {
+    let unsupported = || {
+        invalid(
+            "matrix",
+            "this spectral operation currently needs exact rational entries",
+        )
+    };
+    remember_catalog(
+        ctx,
+        source,
+        |ctx| {
+            let dense = matrix::read_dense(ctx, name, source)?;
+            let matrix = rational_matrix(ctx, &dense)?.ok_or_else(unsupported)?;
+            Spectrum::new(ctx, matrix).map(Catalog::Rational)
+        },
+        |ctx, catalog| match catalog {
+            Catalog::Rational(spectrum) => body(ctx, spectrum),
+            Catalog::Symbolic(_) => Err(unsupported()),
+        },
+    )
+}
+
+fn eigenvalue_prefix(
+    ctx: &Ctx<'_>,
+    matrix: Expr,
+    order: Order,
+    take: usize,
+) -> Result<Vec<Expr>, Error> {
+    with_catalog(ctx, matrix, SPECTRUM, |ctx, catalog| match catalog {
+        Catalog::Rational(spectrum) => order.prefix(ctx, spectrum, take),
+        Catalog::Symbolic(roots) => order.symbolic_prefix(ctx, roots, take),
+    })
 }
 
 pub(super) fn spectral_norm(
@@ -215,9 +306,7 @@ fn prefix(ctx: &Ctx<'_>, view: Expr, take: usize) -> Result<Vec<Expr>, Error> {
         } else {
             usize::MAX
         };
-        let values = with_spectrum(ctx, matrix, SPECTRUM, |ctx, spectrum| {
-            order.prefix(ctx, spectrum, computed)
-        })?;
+        let values = eigenvalue_prefix(ctx, matrix, order, computed)?;
         let mut values: Vec<_> = values
             .into_iter()
             .map(|e| with_guards(ctx, e, &guards))
@@ -242,8 +331,9 @@ fn length(ctx: &Ctx<'_>, sequence: Expr) -> Result<usize, Error> {
         ctx.with_unbounded::<ViewMemo, _>(sequence, operation(ctx, SPECTRUM)?, |ctx, spec, _| {
             let (matrix, _) = source(ctx, SPECTRUM, &spec.arguments)?;
             let order = Order::parse(ctx, &spec.arguments[1..])?;
-            with_spectrum(ctx, matrix, SPECTRUM, |ctx, spectrum| {
-                order.length(ctx, spectrum)
+            with_catalog(ctx, matrix, SPECTRUM, |ctx, catalog| match catalog {
+                Catalog::Rational(spectrum) => order.length(ctx, spectrum),
+                Catalog::Symbolic(roots) => Ok(order.symbolic_filter(ctx, roots)?.len()),
             })
         })?
     {
@@ -637,13 +727,10 @@ fn extreme(ctx: &Ctx<'_>, args: &[Value], descending: bool) -> Result<Value, Err
             );
             options[3] = Value::Nothing;
             let order = Order::parse(ctx, &options)?;
-            with_spectrum(ctx, matrix, SPECTRUM, |ctx, spectrum| {
-                let values = order.prefix(ctx, spectrum, 1)?;
-                values
-                    .first()
-                    .map(|&value| with_guards(ctx, value, &guards))
-                    .transpose()
-            })
+            eigenvalue_prefix(ctx, matrix, order, 1)?
+                .first()
+                .map(|&value| with_guards(ctx, value, &guards))
+                .transpose()
         })?;
     let value = if let Some(value) = value {
         value

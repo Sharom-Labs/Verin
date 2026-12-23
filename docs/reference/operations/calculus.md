@@ -330,7 +330,7 @@ Decides conservativity when an exact potential or a nonconservative witness is f
 
 ## `vector.potential`
 
-Returns a verified polynomial potential and a fresh additive constant; raises if no potential is established.
+Returns a potential verified on the field’s domain, with a fresh additive constant; raises if no potential is established.
 
 - Python: `value.potential(…)`
 - Rust: `ctx.vector_potential(…)`

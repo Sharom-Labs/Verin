@@ -61,7 +61,11 @@ const RECEIVERS: &[&str] = &[
 fn checked_truth(operation: &Operation) -> bool {
     operation.result == Type::Truth
         && (operation.area == Area::Conditions
-            || matches!(operation.name, "is_diagonalizable" | "is_invertible"))
+            || operation.area == Area::NumberTheory
+            || matches!(
+                operation.name,
+                "is_diagonalizable" | "is_invertible" | "vector.is_conservative"
+            ))
 }
 
 pub fn outputs(areas: &[(Area, Vec<&Operation>)]) -> Vec<OutputFile> {
@@ -69,6 +73,7 @@ pub fn outputs(areas: &[(Area, Vec<&Operation>)]) -> Vec<OutputFile> {
     for (area, operations) in areas {
         let path = match area {
             Area::SpecialFunctions => "crates/python/python/verin/special/__init__".to_owned(),
+            Area::NumberTheory => "crates/python/python/verin/number_theory/__init__".to_owned(),
             _ => format!("{DIRECTORY}/{}", area.module_name()),
         };
         files.push(OutputFile {
@@ -120,12 +125,12 @@ fn package_file(areas: &[(Area, Vec<&Operation>)]) -> String {
         "re-exported. Each method calls the native entry point `_verin.call`.\n\"\"\"\n\n",
     );
     for (area, _) in areas {
-        if *area != Area::SpecialFunctions {
+        if !matches!(area, Area::SpecialFunctions | Area::NumberTheory) {
             writeln!(out, "from . import {}", area.module_name()).unwrap();
         }
     }
     for (area, _) in areas {
-        if *area != Area::SpecialFunctions {
+        if !matches!(area, Area::SpecialFunctions | Area::NumberTheory) {
             writeln!(out, "from .{} import *  # noqa: F403", area.module_name()).unwrap();
         }
     }
@@ -133,7 +138,7 @@ fn package_file(areas: &[(Area, Vec<&Operation>)]) -> String {
         let constant = format!("{}_METHODS", receiver.to_ascii_uppercase());
         writeln!(out, "\n{constant} = (").unwrap();
         for (area, operations) in areas {
-            if *area == Area::SpecialFunctions {
+            if matches!(area, Area::SpecialFunctions | Area::NumberTheory) {
                 continue;
             }
             if matches!(*receiver, "Expression" | "Condition")
@@ -175,7 +180,7 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
             .collect();
         let constant = format!("{}_METHODS", receiver.to_ascii_uppercase());
         if members.is_empty() {
-            if area == Area::SpecialFunctions {
+            if matches!(area, Area::SpecialFunctions | Area::NumberTheory) {
                 continue;
             }
             if !matches!(*receiver, "Expression" | "Condition") {
@@ -676,7 +681,9 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
             parameters.push("*".to_owned());
             keyword_marker = true;
         }
-        let kind = if operation.style == CallStyle::MathFunction {
+        let kind = if operation.area == Area::NumberTheory && parameter.name == "n" {
+            "int | Expression".to_owned()
+        } else if operation.style == CallStyle::MathFunction {
             match parameter.kind {
                 Type::Bool => "bool".to_owned(),
                 Type::Optional(_) => "_ExactOperand | None".to_owned(),
@@ -811,7 +818,9 @@ fn write_function(
 ) {
     let (parameters, arguments) = python_parameters(operation, method);
     let name = member(operation);
-    let result = if operation.name == "characters" {
+    let result = if operation.name == "prime_factors" {
+        "dict[int, int]".to_owned()
+    } else if operation.name == "characters" {
         "list[Character]".to_owned()
     } else if checked_truth(operation) {
         "bool | _Unknown".to_owned()
@@ -917,7 +926,9 @@ fn write_function(
     };
     let entry = if deferred { deferred_entry } else { "call" };
     let dispatch = format!("_verin.{entry}({arguments})");
-    let conversion = if operation.name == "characters" {
+    let conversion = if operation.name == "prime_factors" {
+        Some("dict(result)")
+    } else if operation.name == "characters" {
         Some("_character_table(result)")
     } else if operation.result == Type::List(&Type::IncompletePart) {
         Some("[_IncompletePart._from_row(*row) for row in result]")

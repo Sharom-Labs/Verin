@@ -12,6 +12,8 @@ mod extended_gcd;
 mod factorization;
 mod integers;
 mod modular;
+mod operations;
+
 mod primality;
 mod residue;
 mod roots;
@@ -22,6 +24,8 @@ pub use error::NumberTheoryError;
 pub use extended_gcd::{extended_gcd, extended_gcd_u64, gcd_u64};
 pub use factorization::{PrattCertificate, U64Factorization, factor_u64};
 pub use modular::Modulus;
+pub use operations::register;
+
 pub use primality::{Primality, is_prime_u64, primality};
 pub use residue::remainder_u64;
 pub use roots::{

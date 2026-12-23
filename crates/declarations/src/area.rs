@@ -20,6 +20,8 @@ pub enum Area {
     // Areas.
     Sets,
     Numeric,
+    NumberTheory,
+
     Algebra,
     AlgebraicNumbers,
     ElementaryFunctions,
@@ -44,6 +46,7 @@ impl Area {
         Area::Units,
         Area::Sets,
         Area::Numeric,
+        Area::NumberTheory,
         Area::Algebra,
         Area::AlgebraicNumbers,
         Area::ElementaryFunctions,
@@ -69,6 +72,8 @@ impl Area {
             Area::Units => "units",
             Area::Sets => "sets",
             Area::Numeric => "numeric",
+            Area::NumberTheory => "number-theory",
+
             Area::Algebra => "algebra",
             Area::AlgebraicNumbers => "algebraic-numbers",
             Area::ElementaryFunctions | Area::SpecialFunctions => "elementary-functions",

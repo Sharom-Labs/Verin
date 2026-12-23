@@ -925,7 +925,7 @@ pub trait CalculusOperations {
     /// No certificate: The result is obtained by construction from the chart or the field's components.
     fn vector_is_conservative(&self, vector: Expr, options: VectorIsConservativeOptions) -> Result<Truth, Error>;
 
-    /// Returns a verified polynomial potential and a fresh additive constant; raises if no potential is established.
+    /// Returns a potential verified on the field’s domain, with a fresh additive constant; raises if no potential is established.
     ///
     /// - `vector`: A vector field.
     ///

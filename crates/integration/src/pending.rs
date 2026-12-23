@@ -11,11 +11,12 @@ pub(crate) fn facts(ctx: &Ctx<'_>, _: &str, args: &[Value]) -> Result<Facts, Err
         [indefinite @ .., Value::Nothing] => indefinite,
         [
             Value::Expr(body),
-            Value::Expr(variable),
+            variable @ (Value::Expr(_) | Value::List(_)),
             Value::Text(method),
             over,
         ] => {
-            return crate::definite::pending_facts(ctx, *body, *variable, method, over);
+            let variable = crate::definite::bound_argument(ctx, variable)?;
+            return crate::definite::pending_facts(ctx, *body, variable, method, over);
         }
         _ => args,
     };
