@@ -240,7 +240,16 @@ times a bound on the normalized residual integral. For $t\ge0$,
 $|1+t/x|\ge1$ and $\log|1+t/x|\le t/\Re x$ when $\Re x>0$.
 With $\Re(a-1)\le\Re x/2$, the integral is bounded by
 $2e^{\pi|\Im a|/2}$. Only use this route when the resulting error bound
-meets the working target. On the same right tail, the lower enclosure can
+meets the working target. For exact shapes from $-64$ through zero in
+the right tail, differentiate that same finite sum and its remainder.
+The normalized residual integral has magnitude at most one: $\Re(a)-1$
+is negative and $|1+t/x|\ge1$. Its shape derivative adds
+$\operatorname{Log}(1+t/x)$, of magnitude at most $t/\Re x+\pi/2$;
+the integrated bound is less than two for $\Re x\ge32$. Include both
+this residual and the derivative of the common leading power when
+certifying the shape partial. This avoids subtracting individually
+singular complete and lower shape partials. On the same right tail, the
+lower enclosure can
 subtract the upper enclosure from complete gamma. Elsewhere the lower
 enclosure uses the convergent series $x^a\sum_{k\ge0}(-x)^k/[k!(a+k)]$ and a geometric tail
 majorant, retaining the meromorphic dependence on shape. At zero and

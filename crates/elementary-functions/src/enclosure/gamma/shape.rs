@@ -1,9 +1,9 @@
 //! The removable upper incomplete gamma shape derivative at integer poles.
 
 use super::{
-    ArithmeticError, Complex, Ctx, Dyadic, Error, Run, Value, add, check, decode, encode, exact,
-    integer, is_real, negate, norm, one, power, precision, product, real, scaled, slit_log,
-    small_integer, widened,
+    ArithmeticError, Complex, Ctx, Dyadic, Error, Run, Value, add, check, complex, decode, encode,
+    exact, integer, is_real, lower, negate, norm, one, power, precision, product, quotient, real,
+    scaled, slit_log, small_integer, widened,
 };
 use crate::enclosure::{complete_gamma::digamma_box, constants::pi_ball};
 
@@ -24,7 +24,65 @@ pub(crate) fn upper_shape_at_integer(ctx: &Ctx<'_>, args: &[Value]) -> Result<Va
     }
     check(&z.real)?;
     check(&z.imaginary)?;
-    Ok(encode(&at_integer(&z, -a, bits, ctx.run())?))
+    let run = ctx.run();
+    if let Some(value) = right_tail(&z, a, bits, run)? {
+        return Ok(encode(&value));
+    }
+    Ok(encode(&at_integer(&z, -a, bits, run)?))
+}
+
+/// Differentiate the integration-by-parts expansion before estimating the
+/// residual. Outside this right-half-plane chart, use the local pole
+/// cancellation instead; do not extrapolate an asymptotic series.
+fn right_tail(z: &Complex, a: i64, bits: u64, run: &Run) -> Result<Option<Complex>, Error> {
+    if lower(&z.real)? < integer(32) {
+        return Ok(None);
+    }
+    let w = bits + 32;
+    let log = slit_log(z, w, run)?;
+    let log_bound = norm(&log)?.add(&integer(2))?;
+    let target = Dyadic::power_of_two(-(bits as i64) - 12);
+    let inv = quotient(&real(1), z, w, run)?;
+    let mut term = real(1);
+    let mut term_slope = real(0);
+    let mut sum = log.clone();
+    let mut previous = None;
+    for k in 0..128 {
+        run.check()?;
+        let factor = real(a - 1 - k);
+        term_slope = product(
+            &inv,
+            &add(&term, &product(&factor, &term_slope, w, run)?, w)?,
+            w,
+            run,
+        )?;
+        term = product(&inv, &product(&term, &factor, w, run)?, w, run)?;
+        // The normalized omitted integral I has |I| ≤ 1 since a≤0 and
+        // |1+t/z|≥1. Its order derivative adds Log(1+t/z), bounded
+        // by t/Re(z)+π/2 in magnitude, so |∂a I| < 2. Also account
+        // for the derivative of z^(a−1) in the common leading factor.
+        let error = norm(&term_slope)?.add(&norm(&term)?.multiply(&log_bound, run)?)?;
+        if error <= target {
+            let normalized = widened(sum, &error, is_real(z))?;
+            let leading = product(
+                &complex::exp(&negate(z), w, run)?,
+                &power(z, &real(a - 1), w, run)?,
+                w,
+                run,
+            )?;
+            return Ok(Some(product(&leading, &normalized, w, run)?));
+        }
+        if previous.as_ref().is_some_and(|p| error >= *p) {
+            return Ok(None);
+        }
+        previous = Some(error);
+        sum = add(
+            &sum,
+            &add(&term_slope, &product(&log, &term, w, run)?, w)?,
+            w,
+        )?;
+    }
+    Ok(None)
 }
 
 fn at_integer(z: &Complex, n: i64, bits: u64, run: &Run) -> Result<Complex, Error> {
