@@ -209,6 +209,7 @@ def test_symbolic_orthogonal_decomposition_selects_restarts(kind):
         cls = HessenbergDecomposition
     d = a.decomposition(kind)
     assert isinstance(d, cls)
+    assert d.kind == kind
     assert len(d.cases) == 2
     assert d.generic.condition.substitute({x: 0}).always() is False
     with pytest.raises(ShapeMismatch, match="cases"):

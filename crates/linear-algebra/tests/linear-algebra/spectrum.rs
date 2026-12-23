@@ -248,6 +248,16 @@ fn minimal_polynomial_uses_the_largest_block_at_each_irreducible_factor() {
 }
 
 #[test]
+fn decomposition_kind_does_not_need_a_selected_factorization_case() {
+    with_ctx(|ctx| {
+        let a = matrix(ctx, &[&["x", "0"], &["0", "1"]]);
+        let d = ctx.decomposition(a, DecompositionKind::Qr, Default::default())?;
+        assert_eq!(ctx.decomposition_kind_of(d, Default::default())?, "qr");
+        Ok(())
+    });
+}
+
+#[test]
 fn spectral_factor_solves_work_for_multiple_right_sides() {
     with_ctx(|ctx| {
         let a = integers(ctx, &[&[4, 2], &[2, 1]]);

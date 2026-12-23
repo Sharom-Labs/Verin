@@ -848,6 +848,35 @@ fn the_c_spectrum_preserves_repeated_eigenvalues_and_detects_defectiveness() {
 }
 
 #[test]
+fn full_pivoting_does_not_change_the_reported_decomposition_kind() {
+    let session = Session::new();
+    let matrix = session.parse("matrix((0,1),(2,0))");
+    let mut options = MaybeUninit::<verin_decomposition_options>::uninit();
+    let mut d = 0;
+    let mut name = std::ptr::null_mut();
+    let mut length = 0;
+    // SAFETY: the calls use live handles, initialized options and valid outputs.
+    unsafe {
+        verin_decomposition_options_init(options.as_mut_ptr());
+        let mut options = options.assume_init();
+        options.pivoting = 3; // VERIN_DECOMPOSITION_PIVOTING_FULL
+        assert_eq!(
+            verin_decomposition(session.ctx, matrix, 3, &options, &mut d), // LU
+            OK,
+            "{}",
+            session.message()
+        );
+        assert_eq!(
+            verin_decomposition_kind_of(session.ctx, d, std::ptr::null(), &mut name, &mut length),
+            OK,
+            "{}",
+            session.message()
+        );
+    }
+    assert_eq!(take_text(name, length), "lu");
+}
+
+#[test]
 fn left_polar_uses_the_gram_matrix_on_the_row_side() {
     let session = Session::new();
     let matrix = session.parse("matrix((0,2,0),(3,0,0))");

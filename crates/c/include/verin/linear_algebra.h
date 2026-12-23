@@ -667,6 +667,20 @@ void verin_decomposition_factor_options_init(verin_decomposition_factor_options*
 verin_status verin_decomposition_factor(verin_context* ctx, verin_expression decomposition, const char* factor, size_t factor_length, const verin_decomposition_factor_options* options, verin_expression* result);
 
 /*
+ * decomposition.kind_of: Returns the decomposition kind without observing a case or computing a factor.
+ *   decomposition (expression): A matrix decomposition.
+ * Result (text): text, freed with verin_text_free.
+ * No claim: The result rearranges the input's entries; there is nothing to prove.
+ * No certificate: The result rearranges the input's entries; there is nothing to prove.
+ */
+typedef struct verin_decomposition_kind_of_options {
+    size_t size; /* sizeof(verin_decomposition_kind_of_options), set by verin_decomposition_kind_of_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_decomposition_kind_of_options;
+void verin_decomposition_kind_of_options_init(verin_decomposition_kind_of_options* options);
+verin_status verin_decomposition_kind_of(verin_context* ctx, verin_expression decomposition, const verin_decomposition_kind_of_options* options, char** result, size_t* result_length);
+
+/*
  * decomposition.solve: Solves the original system using the existing factors.
  *   decomposition (expression): A matrix decomposition.
  *   right_side (expression): The right side of the original linear system.
