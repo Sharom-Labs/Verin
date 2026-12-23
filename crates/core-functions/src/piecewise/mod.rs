@@ -198,7 +198,17 @@ fn add_decided(
         NodeView::Guarded { value, conditions } => (value, Some(conditions)),
         _ => (condition, None),
     };
-    match decide(ctx, plain)? {
+    // A fact about a value can hold everywhere that value exists without
+    // making its test safe to erase from an ordered evaluation.
+    let truth = decide(ctx, plain)?;
+    let truth = if matches!(truth, Truth::True | Truth::False)
+        && !decide::condition_is_total(ctx, plain)?
+    {
+        Truth::Unknown
+    } else {
+        truth
+    };
+    match truth {
         // A guarded condition proved false still needs its guards where
         // it is reached, so its branch stays.
         Truth::False if guards.is_none() => {

@@ -42,14 +42,7 @@ pub fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
         for &part in arguments {
             match decide(ctx, part)? {
                 truth if truth == stop => return Ok(stop),
-                Truth::Unknown | Truth::UnknownWith(_) => {
-                    // A later absorbing constant cannot skip a pole in an
-                    // earlier test that is evaluated first.
-                    if !condition_is_total(ctx, part)? {
-                        return Ok(Truth::Unknown);
-                    }
-                    result = Truth::Unknown;
-                }
+                Truth::Unknown | Truth::UnknownWith(_) => result = Truth::Unknown,
                 _ => {}
             }
         }
@@ -57,14 +50,11 @@ pub fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
     }
     match *arguments {
         [part] if is(F::Not) => Ok(negate(decide(ctx, part)?)),
-        [left, right] if is(F::Implies) => match decide(ctx, left)? {
-            Truth::False => Ok(Truth::True),
-            Truth::True => decide(ctx, right),
-            _ if condition_is_total(ctx, left)? && decide(ctx, right)? == Truth::True => {
-                Ok(Truth::True)
-            }
-            _ => Ok(Truth::Unknown),
-        },
+        [left, right] if is(F::Implies) => Ok(match (decide(ctx, left)?, decide(ctx, right)?) {
+            (Truth::False, _) | (_, Truth::True) => Truth::True,
+            (Truth::True, Truth::False) => Truth::False,
+            _ => Truth::Unknown,
+        }),
         [left, right] if is(F::Equal) => equal(ctx, left, right),
         [left, right] if is(F::NotEqual) => Ok(negate(equal(ctx, left, right)?)),
         [left, right] if is(F::Greater) => order(ctx, left, right, false),
@@ -118,6 +108,18 @@ pub(super) fn condition_is_total(ctx: &Ctx<'_>, condition: Expr) -> Result<bool,
                 if !crate::guards::defined(ctx, value)? {
                     return Ok(false);
                 }
+            }
+        } else if let [value, set] = arguments
+            && function == F::Element.id()
+        {
+            // Standard constant domains are total even when they do not
+            // carry a scalar function's totality property.
+            let standard_constant = matches!(ctx.view(*set)?, NodeView::Call { arguments: [], .. })
+                && ctx.domain_facts(*set)?.is_some();
+            if !crate::guards::defined(ctx, *value)?
+                || (!standard_constant && !crate::guards::defined(ctx, *set)?)
+            {
+                return Ok(false);
             }
         } else {
             return Ok(false);
@@ -180,12 +182,11 @@ fn equal(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<Truth, Error> {
     if let (Some(a), Some(b)) = (exact(ctx, left)?, exact(ctx, right)?) {
         return Ok(decided(a == b));
     }
-    let truth = match difference(ctx, left, right)? {
+    Ok(match difference(ctx, left, right)? {
         Some(bits) if bits.contains(FactBits::ZERO) => Truth::True,
         Some(bits) if nonzero(bits) => Truth::False,
         _ => Truth::Unknown,
-    };
-    require_total_operands(ctx, left, right, truth)
+    })
 }
 
 /// `left > right`, or `left ≥ right` when `or_equal`.
@@ -202,39 +203,20 @@ fn order(ctx: &Ctx<'_>, left: Expr, right: Expr, or_equal: bool) -> Result<Truth
     };
     let positive = bits.contains(FactBits::POSITIVE);
     let negative = bits.contains(FactBits::NEGATIVE);
-    let truth = match or_equal {
+    Ok(match or_equal {
         false if positive => Truth::True,
         false if nonpositive(bits) => Truth::False,
         true if nonnegative(bits) => Truth::True,
         true if negative => Truth::False,
         _ => Truth::Unknown,
-    };
-    require_total_operands(ctx, left, right, truth)
-}
-
-fn require_total_operands(
-    ctx: &Ctx<'_>,
-    left: Expr,
-    right: Expr,
-    truth: Truth,
-) -> Result<Truth, Error> {
-    if matches!(truth, Truth::True | Truth::False)
-        && (!crate::guards::defined(ctx, left)? || !crate::guards::defined(ctx, right)?)
-    {
-        return Ok(Truth::Unknown);
-    }
-    Ok(truth)
+    })
 }
 
 /// Membership in a standard number set (with sign facts), as the sets
 /// crate describes the set. Exact numbers are decided either way; other
 /// values only when their facts prove membership.
 fn membership(ctx: &Ctx<'_>, element: Expr, set: Expr) -> Result<Truth, Error> {
-    let truth = membership_at(ctx, element, set, 64)?;
-    if matches!(truth, Truth::True | Truth::False) && !crate::guards::defined(ctx, element)? {
-        return Ok(Truth::Unknown);
-    }
-    Ok(truth)
+    membership_at(ctx, element, set, 64)
 }
 
 fn membership_at(ctx: &Ctx<'_>, element: Expr, set: Expr, remaining: u8) -> Result<Truth, Error> {
