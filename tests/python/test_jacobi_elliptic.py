@@ -64,3 +64,35 @@ def test_jacobi_functions_have_their_fixed_parameter_origin_jets(fn, power, expe
     x = Symbol("jacobi_fixed_parameter_origin_x")
     germ = fn(x, parameter=exact("0.25")).series_expansion(x, up_to=3)
     assert germ.coefficient_of(power=x**power) == Expression.parse(expected)
+
+
+@pytest.mark.parametrize("fun,reference", [
+    (special.jacobi_sn, "-0.27011982948618919427889660057694533475192197148339860470206920777"),
+    (special.jacobi_cn, "-0.39031900417391107636861148610117982803741673079291529601463025679"),
+    (special.jacobi_dn, "-0.066611283262557870067808431642686493945679681256017963503871393641"),
+])
+def test_jacobi_regular_germ_encloses_its_quadratic_coefficient(fun, reference):
+    # Independent mpmath derivatives at 80 digits, divided by 2!.
+    x = Symbol("jacobi_regular_jet_x", domain=Reals)
+    center = Rational(1, 2)
+    germ = fun(2 * x, parameter=Rational(1, 4)).series_expansion(x, at=center / 2, up_to=2)
+    coefficient = germ.coefficient_of(power=(x - center / 2)**2) / 4
+    assert exact(reference).element_of(coefficient.numeric(bits=14).enclosure).always()
+
+
+def test_jacobi_amplitude_regular_germ_stays_on_the_unwrapped_branch():
+    x = Symbol("jacobi_unwrapped_jet_x", domain=Reals)
+    m = Rational(1, 4)
+    germ = special.jacobi_amplitude(x, parameter=m).series_expansion(x, at=5, up_to=1)
+    slope = germ.coefficient_of(power=x-5)
+    # The positive local slope holds without wrapping the center into the
+    # principal arcsine interval.
+    assert germ.coefficient_of(power=x**0) == special.jacobi_amplitude(5, parameter=m)
+    assert exact("0.8663799570174629094795079333638324675322897604069584644945105471").element_of(
+        slope.numeric(bits=14).enclosure
+    ).always()
+
+
+def test_jacobi_real_finite_limit_at_fixed_unit_parameter():
+    x = Symbol("jacobi_limit_x", domain=Reals)
+    assert special.jacobi_dn(x, parameter=1).limit(x, to=2) == special.jacobi_dn(2, parameter=1)

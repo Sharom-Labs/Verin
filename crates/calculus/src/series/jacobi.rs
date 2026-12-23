@@ -1,5 +1,5 @@
-//! At their common origin the real Jacobi functions have the initial
-//! values (0,1,1,0) and the polynomial differential system in the design.
+//! Local jets of the fixed-parameter real Jacobi functions from the
+//! polynomial differential system. At zero the seeds are exact scalars.
 
 use verin_kernel::{Error, Expr, Rational};
 
@@ -33,10 +33,13 @@ impl Expander<'_, '_> {
                 bound
             },
         )?;
-        if x.logs != 0 || x.coefficient_logs != 0 || !self.constant_part(&x, head.name())?.is_zero()
-        {
+        if x.logs != 0 || x.coefficient_logs != 0 {
             return Err(self.no_rule(e));
         }
+        let (center, x) = self.split_constant(x, head.name())?;
+        let Coefficient::Rational(center) = center else {
+            return Err(self.no_rule(e));
+        };
         let v = x.valuation().unwrap_or(x.order);
         let count = if x.is_zero_exactly() {
             0
@@ -47,13 +50,30 @@ impl Expander<'_, '_> {
             return Err(self.no_rule(e));
         }
         let a = &self.arithmetic;
+        let [s0, c0, d0, a0] = if center.is_zero() {
+            [
+                Coefficient::zero(),
+                Coefficient::one(),
+                Coefficient::one(),
+                Coefficient::zero(),
+            ]
+        } else {
+            let point = self.ctx.rational(center)?;
+            let parameter = self.ctx.rational(m.clone())?;
+            let value = |f: Named| a.read(f.call(self.ctx, &[point, parameter])?);
+            [
+                value(Named::JacobiSn)?,
+                value(Named::JacobiCn)?,
+                value(Named::JacobiDn)?,
+                if head == Named::JacobiAmplitude {
+                    value(head)?
+                } else {
+                    Coefficient::zero()
+                },
+            ]
+        };
         let m = Coefficient::Rational(m.negate());
-        let (mut sn, mut cn, mut dn, mut am) = (
-            vec![Coefficient::zero()],
-            vec![Coefficient::one()],
-            vec![Coefficient::one()],
-            vec![Coefficient::zero()],
-        );
+        let (mut sn, mut cn, mut dn, mut am) = (vec![s0], vec![c0], vec![d0], vec![a0]);
         let product = |u: &[Coefficient], v: &[Coefficient]| -> Result<Coefficient, Error> {
             let mut acc = Coefficient::zero();
             for (u, v) in u.iter().zip(v.iter().rev()) {
