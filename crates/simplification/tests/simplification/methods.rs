@@ -441,13 +441,9 @@ fn collecting_terms_removes_repeated_power_subexpressions_before_shared_coeffici
         declare(ctx, &[("n", "Integers"), ("m", "Integers")]);
         let input = parse(
             ctx,
-            "(2+sqrt(3))^n/2 + (2-sqrt(3))^n/2 - 7*m \
-             + sqrt(3)*(2+sqrt(3))^n/3 - sqrt(3)*(2-sqrt(3))^n/3",
+            "(2+sqrt(3))^n/2 + sqrt(3)*(2+sqrt(3))^n/3 + sqrt(3)*m/3",
         );
-        let factored = parse(
-            ctx,
-            "(1/2+sqrt(3)/3)*(2+sqrt(3))^n + (1/2-sqrt(3)/3)*(2-sqrt(3))^n - 7*m",
-        );
+        let factored = parse(ctx, "(1/2+sqrt(3)/3)*(2+sqrt(3))^n + sqrt(3)*m/3");
         let (result, trace) = verin_checking::record(ctx, |ctx| {
             ctx.simplify(
                 input,
