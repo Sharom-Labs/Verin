@@ -8,8 +8,7 @@ use crate::rewrite::{factor_slice, integer, power_parts, product, sign, small_in
 
 struct Scan {
     left: u8,
-    pole: bool,
-    symbols: [Option<Expr>; 5],
+    symbols: [Option<(Expr, i64)>; 5],
 }
 
 // Bound the expanded support as well as the input tree: multiplying
@@ -19,7 +18,7 @@ const MAX_TERMS: u16 = 64;
 fn laurent(
     ctx: &Ctx<'_>,
     expr: Expr,
-    power: u64,
+    power: i64,
     monomial: bool,
     scan: &mut Scan,
 ) -> Result<Option<u16>, Error> {
@@ -34,9 +33,16 @@ fn laurent(
         }
         NodeView::Symbol(_) => {
             for symbol in &mut scan.symbols {
-                if symbol.is_none() || *symbol == Some(expr) {
-                    *symbol = Some(expr);
-                    return Ok(Some(1));
+                match symbol {
+                    Some((key, lowest)) if *key == expr => {
+                        *lowest = (*lowest).min(power);
+                        return Ok(Some(1));
+                    }
+                    None => {
+                        *symbol = Some((expr, power));
+                        return Ok(Some(1));
+                    }
+                    _ => (),
                 }
             }
             Ok(None)
@@ -63,14 +69,13 @@ fn laurent(
             arguments: [base, exponent],
         } if function == B::Power.id() => {
             let Some(n) = small_integer(ctx, *exponent)?
-                .filter(|n| (1..=12 / power).contains(&n.unsigned_abs()))
+                .filter(|n| (1..=12 / power.unsigned_abs()).contains(&n.unsigned_abs()))
             else {
                 return Ok(None);
             };
-            scan.pole |= n < 0;
             // Permit products of monomials under an integer power, not
             // large dense powers or inverses of arbitrary sums.
-            laurent(ctx, *base, power * n.unsigned_abs(), true, scan)
+            laurent(ctx, *base, power * n, true, scan)
         }
         _ => Ok(None),
     }
@@ -87,13 +92,23 @@ pub(super) fn recover(
     }
     let mut scan = Scan {
         left: 96,
-        pole: false,
         symbols: [None; 5],
     };
-    if laurent(ctx, base, 1, false, &mut scan)?.is_none() || !scan.pole {
+    if laurent(ctx, base, 1, false, &mut scan)?.is_none() {
         return Ok(None);
     }
-    for symbol in scan.symbols.into_iter().flatten() {
+    // A single inverse atom squared only needs the existing affine-square
+    // machinery. Leave the factorizer for substantial Laurent denominators.
+    let symbols = scan.symbols.into_iter().flatten();
+    if symbols
+        .clone()
+        .map(|(_, power)| (-power).max(0))
+        .sum::<i64>()
+        <= 2
+    {
+        return Ok(None);
+    }
+    for (symbol, _) in symbols {
         if !sign(ctx, symbol)?.real {
             return Ok(None);
         }

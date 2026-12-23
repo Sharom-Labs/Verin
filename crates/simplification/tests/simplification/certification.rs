@@ -328,11 +328,8 @@ fn positive_rational_power_offset_cancellation_keeps_the_exponent_pole() {
 #[test]
 fn principal_square_root_of_laurent_square_keeps_sign_and_poles() {
     with_ctx(|ctx| {
-        declare(ctx, &[("x", "Reals"), ("y", "Reals"), ("z", "Reals")]);
-        let input = parse(
-            ctx,
-            "sqrt(2/x**2 + 2/y**2 + 2/z**2 + (x/(y*z))**2 + (y/(x*z))**2 + (z/(x*y))**2)",
-        );
+        declare(ctx, &[("x", "Reals"), ("y", "Reals")]);
+        let input = parse(ctx, "sqrt(1/x**4 + 2/x**2/y + 1/y**2)");
         let output = ctx.simplify(
             input,
             SimplifyOptions {
@@ -342,19 +339,16 @@ fn principal_square_root_of_laurent_square_keeps_sign_and_poles() {
             },
         )?;
         assert!(verin_simplification::size(ctx, output)? < verin_simplification::size(ctx, input)?);
-        let at = |x| {
-            ctx.substitute_exact(
-                output,
-                &[
-                    (parse(ctx, "x"), parse(ctx, x)),
-                    (parse(ctx, "y"), parse(ctx, "1")),
-                    (parse(ctx, "z"), parse(ctx, "2")),
-                ],
-                Default::default(),
-            )
-        };
-        assert_eq!(at("-1")?, parse(ctx, "3"));
-        assert!(matches!(at("0"), Err(error) if matches!(error.kind, ErrorKind::Undefined { .. })));
+        let (x, y) = (parse(ctx, "x"), parse(ctx, "y"));
+        let (zero, one, negative_half) = (parse(ctx, "0"), parse(ctx, "1"), parse(ctx, "-1/2"));
+        let at = |a, b| ctx.substitute_exact(output, &[(x, a), (y, b)], Default::default());
+        // The signed square root is 1 + 1 / (-1/2) = -1, not +1.
+        assert_eq!(at(one, negative_half)?, one);
+        for (a, b) in [(zero, negative_half), (one, zero)] {
+            assert!(
+                matches!(at(a, b), Err(err) if matches!(err.kind, ErrorKind::Undefined { .. }))
+            );
+        }
         Ok(())
     });
 }
