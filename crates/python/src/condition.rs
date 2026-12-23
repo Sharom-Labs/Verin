@@ -22,8 +22,8 @@ fn other_condition(
         return Err(errors::usage(
             other.py(),
             format!(
-                "`{operator}` got a Python bool where a condition is expected; `==` compares \
-                 structure and gives a bool, so write `a.equal_to(b)` for an equation"
+                "`{operator}` got a Python bool where a condition is expected; write \
+                 `a.equal_to(b)` for an equation (`==` does not build a condition)"
             ),
         ));
     }

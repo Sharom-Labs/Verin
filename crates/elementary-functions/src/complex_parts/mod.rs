@@ -12,7 +12,7 @@ mod conjugate;
 mod definedness;
 mod enclosure;
 mod facts;
-mod gaussian;
+pub(super) mod gaussian;
 mod magnitude;
 mod negation;
 mod operations;

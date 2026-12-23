@@ -15,6 +15,21 @@ Approved 2026-12-16.
 The words "certified" and "certificate" are reserved for formal, re-checkable
 proofs (Lean). Numeric guarantees use "guaranteed".
 
+## Comparing with Python numbers
+
+`Matrix([[2, 3], [4, 6]]).det() == 0` is true. An explicit Verin number
+compares with a Python `int` (not `bool`), `float`, `Fraction`, or finite
+`complex` by its exact value and hashes like an equal Python number. For example,
+`exact("0.125") == 0.125`, but `exact("0.1") != 0.1`: the second Python
+float stores a different rational. Signed infinities compare and hash like
+the corresponding Python float infinities.
+
+Comparing two expressions is structural. When comparing to a Python number,
+a provably different expression compares unequal; if the result cannot be
+decided, Verin raises `UndecidableComparison` rather than guessing. To ask a
+symbolic question, use `expression.equal_to(0).always()`; this can return
+`Unknown`.
+
 ## Correct rounding
 
 A correctly rounded result is the exact result rounded once to the target
