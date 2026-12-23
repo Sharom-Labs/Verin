@@ -232,6 +232,8 @@ _FREE_EXPORTS = [
 ]
 globals().update({name: getattr(_operations, name) for name in _FREE_EXPORTS})
 
+from verin import number_theory as number_theory  # noqa: E402
+
 from verin import special as special  # noqa: E402
 
 
@@ -340,6 +342,8 @@ class Decorations:
 
 
 __all__ = [
+    "number_theory",
+
     "special",
     "Attempt",
     "Approximation",

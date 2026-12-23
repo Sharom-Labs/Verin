@@ -8,6 +8,8 @@ pub mod conditions;
 pub mod elementary_functions;
 pub mod integration;
 pub mod linear_algebra;
+pub mod number_theory;
+
 pub mod numeric;
 pub mod parsing;
 pub mod printing;
