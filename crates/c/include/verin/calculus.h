@@ -356,7 +356,7 @@ void verin_vector_is_conservative_options_init(verin_vector_is_conservative_opti
 verin_status verin_vector_is_conservative(verin_context* ctx, verin_expression vector, const verin_vector_is_conservative_options* options, verin_truth* result);
 
 /*
- * vector.potential: Returns a verified polynomial potential and a fresh additive constant; raises if no potential is established.
+ * vector.potential: Returns a potential verified on the field’s domain, with a fresh additive constant; raises if no potential is established.
  *   vector (expression): A vector field.
  * Result (expression): an expression.
  * No claim: The result is obtained by construction from the chart or the field's components.

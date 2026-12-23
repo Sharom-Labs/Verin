@@ -376,6 +376,10 @@ impl Store {
         self.pendings.get(id.0)
     }
 
+    pub(crate) fn existing_pending(&self, key: u128) -> Option<Expr> {
+        lock(&self.pending_index).get(&key).copied()
+    }
+
     /// Returns the pending value for `key`, creating it with `create` (which
     /// receives the new entry's identifier) if it is new. `create` must not
     /// run user code: it runs under the pending-table lock.

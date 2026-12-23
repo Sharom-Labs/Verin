@@ -5,6 +5,7 @@
 #include "units.inc"
 #include "sets.inc"
 #include "numeric.inc"
+#include "number_theory.inc"
 #include "algebra.inc"
 #include "algebraic_numbers.inc"
 #include "elementary_functions.inc"

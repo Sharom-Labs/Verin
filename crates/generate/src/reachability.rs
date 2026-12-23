@@ -29,10 +29,10 @@ pub(crate) struct PythonPath {
 }
 
 pub(crate) fn python_path(operation: &Operation) -> PythonPath {
-    let owner = python::on(operation).unwrap_or(if operation.area == Area::SpecialFunctions {
-        "verin.special"
-    } else {
-        "verin"
+    let owner = python::on(operation).unwrap_or(match operation.area {
+        Area::SpecialFunctions => "verin.special",
+        Area::NumberTheory => "verin.number_theory",
+        _ => "verin",
     });
     let member = python::member(operation);
     let (owner, member, display) = match operation.name {
@@ -77,10 +77,9 @@ pub(crate) fn python_path(operation: &Operation) -> PythonPath {
                 (owner, member, display)
             }
             _ => {
-                let display = if operation.area == Area::SpecialFunctions {
-                    format!("special.{member}(…)")
-                } else {
-                    format!("{member}(…)")
+                let display = match owner.strip_prefix("verin.") {
+                    Some(module) => format!("{module}.{member}(…)"),
+                    None => format!("{member}(…)"),
                 };
                 (owner, member, display)
             }

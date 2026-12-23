@@ -37,6 +37,7 @@ pub const OPERATIONS: &[&str] = &[
     "curve.parametric",
     "curve.reversed",
     "vector.line_integral",
+    verin_integration::CURVE_PULLBACK,
     "coordinates.cartesian",
     "coordinates.cylindrical",
     "coordinates.polar",

@@ -139,6 +139,35 @@ impl<'w> Ctx<'w> {
             })
     }
 
+    /// Reads initialized unbounded state without creating a pending value.
+    /// The producer still owns the state and its synchronization.
+    #[doc(hidden)]
+    pub fn existing_unbounded_state<T: Default + Send + Sync + 'static>(
+        &self,
+        operation: OperationId,
+        arguments: &[Value],
+        settings: &crate::Settings,
+        stop: &'static str,
+    ) -> Result<Option<&T>, Error> {
+        let key = self.pending_key(operation, arguments, settings, Some(stop))?;
+        let Some(expression) = self.store().existing_pending(key) else {
+            return Ok(None);
+        };
+        let NodeView::Pending(id) = self.view(expression)? else {
+            return Err(internal("pending index contains a settled node"));
+        };
+        self.store()
+            .pending(id)
+            .and_then(|entry| entry.unbounded.as_ref())
+            .and_then(|pending| pending.state.get())
+            .map(|state| {
+                state
+                    .downcast_ref::<T>()
+                    .ok_or_else(|| internal("wrong type of pending memo"))
+            })
+            .transpose()
+    }
+
     /// Inspects an unbounded computation produced by `operation`, without
     /// forcing it. `body` uses its captured settings, not the caller's local
     /// assumptions, so memoized answers can be shared across callers.

@@ -8,6 +8,7 @@ mod parsing;
 mod units;
 mod sets;
 mod numeric;
+mod number_theory;
 mod algebra;
 mod algebraic_numbers;
 mod elementary_functions;
@@ -25,6 +26,7 @@ pub use parsing::*;
 pub use units::*;
 pub use sets::*;
 pub use numeric::*;
+pub use number_theory::*;
 pub use algebra::*;
 pub use algebraic_numbers::*;
 pub use elementary_functions::*;
@@ -44,6 +46,7 @@ pub(crate) const OPERATIONS: &[&[crate::operations::OperationInfo]] = &[
     units::OPERATIONS,
     sets::OPERATIONS,
     numeric::OPERATIONS,
+    number_theory::OPERATIONS,
     algebra::OPERATIONS,
     algebraic_numbers::OPERATIONS,
     elementary_functions::OPERATIONS,

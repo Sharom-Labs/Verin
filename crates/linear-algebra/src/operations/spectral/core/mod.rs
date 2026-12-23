@@ -4,7 +4,7 @@
 mod chains;
 mod field;
 
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 
 use verin_algebraic_numbers::{embedding, factor_coefficients};
 use verin_kernel::{Ctx, Error, ErrorKind, Expr, Rational};
@@ -160,28 +160,6 @@ impl Spectrum {
             return Err(inconsistent());
         }
         Ok(Self { matrix, factors })
-    }
-}
-
-/// The memo's owner is the interned matrix, not the ordinary evictable
-/// result cache and not a particular ordered or filtered spectrum view.
-#[derive(Default)]
-pub(super) struct SpectrumMemo(Mutex<Option<Arc<Spectrum>>>);
-
-impl SpectrumMemo {
-    pub(super) fn get(
-        &self,
-        ctx: &Ctx<'_>,
-        matrix: impl FnOnce() -> Result<RationalMatrix, Error>,
-    ) -> Result<Arc<Spectrum>, Error> {
-        if let Some(existing) = self.0.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
-            return Ok(Arc::clone(existing));
-        }
-        // Don't hold the lock during an interruptible computation, and
-        // never memoize an interrupted or incomplete result.
-        let value = Arc::new(Spectrum::new(ctx, matrix()?)?);
-        let mut memo = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        Ok(Arc::clone(memo.get_or_insert(value)))
     }
 }
 

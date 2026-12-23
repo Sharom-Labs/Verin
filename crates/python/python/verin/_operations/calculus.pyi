@@ -3,7 +3,8 @@ from typing import Literal, Protocol
 
 from datetime import timedelta
 
-from verin import Coordinates, Covector, Curve, Expression, Frame, LazyExpression, Matrix, NoLimit, SeriesExpansion, Truth, Vector
+from verin import Coordinates, Covector, Curve, Expression, Frame, LazyExpression, Matrix, NoLimit, SeriesExpansion, Vector
+from verin._predicates import _Unknown, _decision
 
 
 class _SumCall(Protocol):
@@ -84,7 +85,7 @@ NOLIMIT_METHODS: tuple[type, ...] = (CalculusNoLimitMethods,)
 
 
 class CalculusVectorMethods:
-    def is_conservative(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Truth | Expression: ...
+    def is_conservative(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> bool | _Unknown | Expression: ...
     def potential(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
     def in_coordinates(self, coordinates: Coordinates, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Vector | Expression: ...
     def line_integral(self, *, along: Curve, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...

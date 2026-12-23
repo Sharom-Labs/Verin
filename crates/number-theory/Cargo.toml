@@ -14,6 +14,8 @@ test = false
 [dependencies]
 verin-arithmetic.workspace = true
 verin-execution.workspace = true
+verin-kernel.workspace = true
+
 
 [dev-dependencies]
 verin-test-support = { path = "../test-support" }

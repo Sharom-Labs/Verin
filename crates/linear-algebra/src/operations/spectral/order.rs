@@ -5,7 +5,8 @@ use std::cmp::Ordering;
 
 use verin_algebraic_numbers::{compare_real, real_embedding_count};
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeView, StandardDomain, Truth, Value,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, Integer, NodeView, StandardDomain,
+    Truth, Value,
 };
 
 use super::core::{Factor, Spectrum};
@@ -150,6 +151,96 @@ impl Order {
             }
         }
         Ok(out)
+    }
+
+    pub(super) fn symbolic_filter(self, ctx: &Ctx<'_>, roots: &[Expr]) -> Result<Vec<Expr>, Error> {
+        let mut values = Vec::with_capacity(roots.len());
+        for &root in roots {
+            ctx.check()?;
+            let real = ctx
+                .facts(root)?
+                .domain
+                .standard
+                .contains(StandardDomain::REALS);
+            if self.real_only && !real {
+                let reals = ctx
+                    .registry()
+                    .function("Reals")
+                    .ok_or_else(|| Error::new(ErrorKind::Internal, "missing real domain"))?;
+                let claim = ctx.construct_builtin(
+                    BuiltinFunction::Element,
+                    &[root, ctx.construct(reals, &[])?],
+                )?;
+                match verin_core_functions::decide(ctx, claim)? {
+                    Truth::True => {}
+                    Truth::False => continue,
+                    _ => {
+                        return Err(Error::new(
+                            ErrorKind::PrecisionNotReached,
+                            "could not decide whether a symbolic eigenvalue is real",
+                        ));
+                    }
+                }
+            }
+            let real = real || self.real_only;
+            if let Some(set) = self.within
+                && !contains(ctx, set, root, real, || {
+                    if real {
+                        Ok(root)
+                    } else {
+                        expression_operation(ctx, "conjugate", &[Value::Expr(root)])
+                    }
+                })?
+            {
+                continue;
+            }
+            values.push(root);
+        }
+        Ok(values)
+    }
+
+    pub(super) fn symbolic_prefix(
+        self,
+        ctx: &Ctx<'_>,
+        roots: &[Expr],
+        take: usize,
+    ) -> Result<Vec<Expr>, Error> {
+        let mut scored = self
+            .symbolic_filter(ctx, roots)?
+            .into_iter()
+            .map(|value| Ok((self.score_value(ctx, value)?, value)))
+            .collect::<Result<Vec<_>, Error>>()?;
+        stable_sort(&mut scored, &|a, b| {
+            if a.0 == b.0 {
+                return Ok(Ordering::Equal);
+            }
+            let difference = crate::symbolic::expand(ctx, subtract(ctx, a.0, b.0)?)?;
+            let facts = ctx.facts(difference)?.bits;
+            let order = if facts.contains(FactBits::ZERO) {
+                Ordering::Equal
+            } else if facts.contains(FactBits::POSITIVE) {
+                Ordering::Greater
+            } else if facts.contains(FactBits::NEGATIVE) {
+                Ordering::Less
+            } else if !crate::symbolic::has_symbols(ctx, difference)? {
+                return self.compare(ctx, difference, ctx.integer(Integer::ZERO)?);
+            } else {
+                return Err(Error::new(
+                    ErrorKind::PrecisionNotReached,
+                    "could not prove the order of two symbolic eigenvalues",
+                ));
+            };
+            Ok(if self.descending {
+                order.reverse()
+            } else {
+                order
+            })
+        })?;
+        Ok(scored
+            .into_iter()
+            .take(take)
+            .map(|(_, root)| root)
+            .collect())
     }
 
     fn real_counts(self, ctx: &Ctx<'_>, spectrum: &Spectrum) -> Result<Vec<usize>, Error> {
