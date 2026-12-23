@@ -2,7 +2,7 @@
 
 import pytest
 
-from verin import I, Symbol, Undefined, exact, special
+from verin import I, PrecisionNotReached, Symbol, Undefined, exact, special
 
 
 def test_zeta_default_is_the_riemann_value():
@@ -314,3 +314,17 @@ def test_polylog_order_derivative_at_minus_one_cancels_the_zeta_pole():
     ln2 = log(2)
     expected = ln2 * (ln2 / 2 + special.polygamma(1, order=0))
     assert exact("1").element_of((1 + value - expected).numeric(bits=12).enclosure).always()
+
+
+def test_hurwitz_nonpositive_integer_orders_produce_exact_values():
+    # ζ(s,1/2)=(2**s−1)ζ(s); shifting the parameter adds a finite sum.
+    a = exact("1.5")
+    assert special.zeta_function(-2, a=a) == exact("-0.25")
+    # B₂(1/2+i)=(i)**2−1/12; use a complex shift in the right half-plane.
+    value = special.zeta_function(-1, a=exact("0.5") + I)
+    assert value.expand() == 13 / exact("24")
+
+
+def test_hurwitz_negative_order_does_not_remove_the_shift_domain():
+    with pytest.raises(PrecisionNotReached):
+        special.zeta_function(-1, a=-1).numeric(bits=12)
