@@ -4,6 +4,9 @@
 use verin_rewriting::binder;
 mod domain;
 mod geometric;
+mod hypergeometric;
+#[doc(hidden)]
+pub use hypergeometric::replay as replay_sum_certificate;
 mod numerical;
 
 #[doc(hidden)]
@@ -32,7 +35,10 @@ const NO_LIMIT: &str = "no_limit";
 const OSCILLATION_BOUNDS: &str = "oscillation_bounds";
 
 /// Register the discrete fold operations and their scoped expression heads.
-pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+pub fn register(
+    builder: &mut RegistryBuilder,
+    sum: verin_kernel::Implementation,
+) -> Result<(), RegistrationError> {
     binder::register_names(builder)?;
     numerical::register(builder)?;
     let incomplete = builder.property_key(verin_rewriting::UNEVALUATED_OPERATION);
@@ -50,14 +56,10 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         })?;
         builder.function_property(head, incomplete, PropertyValue::Flag(true))?;
     }
-    builder.operation_with_pending_facts(
-        SUM,
-        |ctx, args| operation(ctx, args, false),
-        numerical::facts,
-    )?;
+    builder.operation_with_pending_facts(SUM, sum, numerical::facts)?;
     builder.operation_with_pending_facts(
         PRODUCT,
-        |ctx, args| operation(ctx, args, true),
+        |ctx, args| operation(ctx, args, true, None),
         numerical::validate,
     )
 }
@@ -159,7 +161,55 @@ fn input(ctx: &Ctx<'_>, args: &[Value]) -> Result<Input, Error> {
     })
 }
 
-fn operation(ctx: &Ctx<'_>, args: &[Value], product: bool) -> Result<Value, Error> {
+/// Tie a recorded telescoping identity to the scoped sum that produced it.
+#[doc(hidden)]
+pub fn sum_certificate_matches(
+    ctx: &Ctx<'_>,
+    args: &[Value],
+    body: Expr,
+    lower: Expr,
+    upper: Expr,
+) -> Result<bool, Error> {
+    let Input {
+        source,
+        variables,
+        over,
+        domains,
+    } = input(ctx, args)?;
+    if variables.len() != 1 {
+        return Ok(false);
+    }
+    let domain = Domain::read(ctx, over, 1)?;
+    let bounds_match = match domain {
+        Domain::Range(a, b) => a == lower && b == upper,
+        Domain::Right(a) => a == lower && upper == ctx.construct_builtin(B::Infinity, &[])?,
+        _ => false,
+    };
+    Ok(bounds_match
+        && admissible(ctx, declared_domain(&domains), domain)?
+        && binder::abstract_body(ctx, source, &variables)? == body)
+}
+
+/// Result of recognizing a complete power-series term formula.
+#[doc(hidden)]
+pub enum SeriesTail {
+    Value(Expr),
+    RealOscillation,
+}
+
+type SeriesSum = fn(&Ctx<'_>, Expr, Expr) -> Result<Option<SeriesTail>, Error>;
+
+#[doc(hidden)]
+pub fn sum_operation(ctx: &Ctx<'_>, args: &[Value], series: SeriesSum) -> Result<Value, Error> {
+    operation(ctx, args, false, Some(series))
+}
+
+fn operation(
+    ctx: &Ctx<'_>,
+    args: &[Value],
+    product: bool,
+    series: Option<SeriesSum>,
+) -> Result<Value, Error> {
     let Input {
         source,
         variables,
@@ -168,6 +218,14 @@ fn operation(ctx: &Ctx<'_>, args: &[Value], product: bool) -> Result<Value, Erro
     } = input(ctx, args)?;
     let domain = Domain::read(ctx, over, variables.len())?;
     let body = binder::abstract_body(ctx, source, &variables)?;
+    if !product
+        && variables.len() == 1
+        && hypergeometric::candidate(ctx, body, domain)?
+        && admissible(ctx, declared_domain(&domains), domain)?
+        && let Some(value) = hypergeometric::sum(ctx, body, domain, args)?
+    {
+        return Ok(Value::Expr(value));
+    }
     if !product
         && !ctx.recording()
         && matches!(domains.as_slice(), [None])
@@ -195,6 +253,25 @@ fn operation(ctx: &Ctx<'_>, args: &[Value], product: bool) -> Result<Value, Erro
             binder::with_names(ctx, value, &variables)?
         } else {
             value
+        };
+        return Ok(Value::Expr(value));
+    }
+    if let (Some(series), Domain::Right(start)) = (series, domain)
+        && variables.len() == 1
+        && admissible(ctx, declared_domain(&domains), domain)?
+        && let Some(answer) = series(ctx, body, start)?
+    {
+        let value = match answer {
+            SeriesTail::Value(value) => value,
+            SeriesTail::RealOscillation => {
+                let lo = ctx.construct_builtin(B::NegativeInfinity, &[])?;
+                let hi = ctx.construct_builtin(B::Infinity, &[])?;
+                binder::with_names(
+                    ctx,
+                    geometric::oscillation(ctx, problem, lo, hi)?,
+                    &variables,
+                )?
+            }
         };
         return Ok(Value::Expr(value));
     }

@@ -200,7 +200,8 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
         ),
         "elliptic_integral_third_kind" => entry!(
             elliptic_integral_third_kind,
-            Some(crate::elliptic_notation::construct_third)
+            Some(crate::elliptic_notation::construct_third),
+            crate::FIRST_PARTIAL_ENCLOSURE => PropertyValue::Native(enclosure::elliptic_third_partial)
         ),
         "jacobi_sn" => entry!(jacobi_sn, Some(crate::elliptic_notation::construct_jacobi)),
         "jacobi_cn" => entry!(jacobi_cn, Some(crate::elliptic_notation::construct_jacobi)),
@@ -209,8 +210,15 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
             jacobi_amplitude,
             Some(crate::elliptic_notation::construct_jacobi)
         ),
-        "lerch_transcendent" => entry!(lerch_transcendent, None),
-        "polylog" => entry!(polylog, Some(crate::polylog_notation::construct)),
+        "lerch_transcendent" => entry!(
+            lerch_transcendent, None,
+            crate::FIRST_PARTIAL_ENCLOSURE => PropertyValue::Native(enclosure::lerch_order_partial)
+        ),
+        "polylog" => entry!(
+            polylog,
+            Some(crate::polylog_notation::construct),
+            crate::FIRST_PARTIAL_ENCLOSURE => PropertyValue::Native(enclosure::polylog_order_partial)
+        ),
         "zeta_function" => entry!(
             zeta_function,
             Some(crate::zeta_notation::construct),

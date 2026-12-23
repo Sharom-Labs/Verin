@@ -20,6 +20,7 @@ mod components;
 pub use closed_numeric::{ClosedEvaluation, ClosedRefinement, RealComponent, evaluate_closed};
 pub use quadrature::{integrate_improper_real, integrate_real};
 pub mod derivatives;
+mod discrete;
 mod enclosures;
 mod evaluate;
 mod gamma;
@@ -90,6 +91,7 @@ const ALL: &[&Checks] = &[
     &derivatives::antiderivative::CHECKS,
     &derivatives::obstruction::CHECKS,
     &derivatives::series::CHECKS,
+    &discrete::CHECKS,
     &lifted::CHECKS,
     &limits::CHECKS,
     &matrices::ADJUGATE,

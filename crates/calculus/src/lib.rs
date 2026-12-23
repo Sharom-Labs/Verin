@@ -85,7 +85,9 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     for &table in STATIC_NOTATIONS {
         builder.static_notations(table)?;
     }
-    verin_discrete::register(builder)?;
+    verin_discrete::register(builder, |ctx, args| {
+        verin_discrete::sum_operation(ctx, args, series::sum_power_series)
+    })?;
     series::node::register(builder)?;
     series::reading::register(builder)?;
     limit::heads::register(builder)?;

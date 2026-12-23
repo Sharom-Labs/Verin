@@ -13,6 +13,7 @@ test = false
 
 [dependencies]
 verin-arithmetic.workspace = true
+verin-discrete.workspace = true
 verin-execution.workspace = true
 verin-format.workspace = true
 verin-kernel.workspace = true

@@ -36,3 +36,8 @@ case the gamma-ratio limit is nonzero and the gamma values at the starting
 shifts give its magnitude. An eventual sign flip is tracked separately from
 magnitude, so a shrinking alternating product still tends to zero while a
 nondecaying alternating product has `NoLimit`.
+
+Small sums of rational factors, such as `1 - 1/n^2`, can first be put
+over a shared denominator and split into rational affine factors. This
+retains the original denominator's pole check and feeds the same
+factorial-ratio or gamma-ratio method, rather than a separate product table.

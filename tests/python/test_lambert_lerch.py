@@ -66,6 +66,26 @@ def test_lambert_principal_origin_jet_is_the_local_inverse():
     assert germ.coefficient_of(power=x**3) == Rational(3, 2)
 
 
+def test_lambert_regular_jet_inverts_the_forward_map_to_second_order():
+    from verin import E
+
+    t = Symbol("lambert_regular_principal_t")
+    jet = lambert_w(E + t).series_expansion(t, up_to=2).without_big_o()
+    forward = (jet * exp(jet)).series_expansion(t, up_to=2)
+    first = forward.coefficient_of(power=t).numeric(bits=14).enclosure
+    second = (1 + forward.coefficient_of(power=t**2)).numeric(bits=14).enclosure
+    assert exact("1").element_of(first).always() and exact("1").element_of(second).always()
+
+
+def test_lambert_regular_lower_jet_encloses_its_quadratic_coefficient():
+    t = Symbol("lambert_regular_lower_t")
+    jet = lambert_w(t - Rational(1, 4), branch=-1).series_expansion(t, up_to=2)
+    coefficient = jet.coefficient_of(power=t**2).numeric(bits=14).enclosure
+    # Independent mpmath, 90 decimal digits, for W_{-1}''(-1/4)/2.
+    reference = exact("-3.706792365883180261782055753260605529054887750632548540556684918689")
+    assert reference.element_of(coefficient).always()
+
+
 @pytest.mark.parametrize("branch, sign", [(0, 1), (-1, -1)])
 def test_lambert_branches_split_as_opposite_square_roots(branch, sign):
     from verin import E
@@ -117,3 +137,13 @@ def test_lerch_is_continuous_in_the_disk_at_a_positive_shift():
     q = Rational(1, 4)
     value = special.lerch_transcendent(x, s=2, a=2)
     assert value.limit(x, to=q) == special.lerch_transcendent(q, s=2, a=2)
+
+
+def test_lerch_encloses_the_order_derivative_for_a_complex_shift():
+    # mpmath at 90 decimal digits, at s=3/4 and a=(10+i)/8.
+    s = Symbol("lerch_complex_shift_order_s")
+    function = special.lerch_transcendent((1 + I) / 8, s=s, a=(10 + I) / 8)
+    value = function.derivative(s).substitute({s: Rational(3, 4)}).numeric(bits=16).enclosure
+    enclosed_real = exact("-0.249353081085704658872294614696204687448117").element_of(value.real).always()
+    enclosed_imaginary = exact("-0.143270346678310200816304663173416122535307").element_of(value.imaginary).always()
+    assert enclosed_real and enclosed_imaginary
