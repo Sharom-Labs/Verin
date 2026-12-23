@@ -832,3 +832,94 @@ pub(super) fn square_root_quotient_step(
     };
     Ok(function == B::Multiply.id() && square_root_quotient(ctx, arguments)? == Some(output))
 }
+/// A principal square root equals a nonnegative real result whose square
+/// is the radicand with the same poles. Recover a signed real witness
+/// from the result, including products where `abs` has already distributed.
+pub(super) fn real_rational_square(
+    ctx: &Ctx<'_>,
+    input: Expr,
+    output: Expr,
+) -> Result<bool, Error> {
+    let NodeView::Call {
+        function,
+        arguments: [radicand, exponent],
+    } = ctx.view(input)?
+    else {
+        return Ok(false);
+    };
+    if function != B::Power.id()
+        || !matches!(ctx.view(*exponent)?, NodeView::Rational(q)
+            if q.numerator().to_i64() == Some(1) && q.denominator().to_i64() == Some(2))
+    {
+        return Ok(false);
+    }
+    let (value, guards) = match ctx.view(output)? {
+        NodeView::Guarded { value, conditions } => (value, conditions),
+        _ => (output, &[][..]),
+    };
+    let Some(witness) = signed_witness(ctx, value, &mut 64)? else {
+        return Ok(false);
+    };
+    let squared = ctx.power(witness, ctx.integer(Integer::from_i64(2))?)?;
+    super::polynomial::exact_identity(ctx, *radicand, ctx.guarded(squared, guards)?)
+}
+
+/// If this succeeds, `value = abs(witness)`, including definedness.
+/// Products and nonzero integer powers retain that relation even when
+/// their factors or bases may vanish: either side inverts at the same poles.
+fn signed_witness(ctx: &Ctx<'_>, value: Expr, left: &mut u8) -> Result<Option<Expr>, Error> {
+    use verin_kernel::StandardDomain;
+
+    let Some(rest) = left.checked_sub(1) else {
+        return Ok(None);
+    };
+    *left = rest;
+    let real = |e| {
+        let facts = ctx.facts(e)?;
+        Ok::<_, Error>(
+            facts.is_finite_scalar() && facts.domain.standard.contains(StandardDomain::REALS),
+        )
+    };
+    match ctx.view(value)? {
+        NodeView::Call {
+            function,
+            arguments: [arg],
+        } if function == B::Magnitude.id() => Ok(real(*arg)?.then_some(*arg)),
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == B::Multiply.id() => {
+            let mut factors = Vec::new();
+            for &e in arguments {
+                let Some(witness) = signed_witness(ctx, e, left)? else {
+                    return Ok(None);
+                };
+                factors.push(witness);
+            }
+            ctx.construct_builtin(B::Multiply, &factors).map(Some)
+        }
+        NodeView::Call {
+            function,
+            arguments: [base, n],
+        } if function == B::Power.id()
+            && matches!(ctx.view(*n)?, NodeView::Integer(n) if !n.is_zero()) =>
+        {
+            if let Some(root) = signed_witness(ctx, *base, left)? {
+                return ctx.power(root, *n).map(Some);
+            }
+            // Even powers of sign-indefinite arguments may already be
+            // nonnegative; let the regular facts check decide below.
+            nonnegative_real(ctx, value, real(value)?)
+        }
+        _ => nonnegative_real(ctx, value, real(value)?),
+    }
+}
+
+fn nonnegative_real(ctx: &Ctx<'_>, value: Expr, real: bool) -> Result<Option<Expr>, Error> {
+    Ok((real
+        && ctx
+            .facts(value)?
+            .bits
+            .contains(FactBits::NONNEGATIVE | FactBits::POSITIVE | FactBits::ZERO))
+    .then_some(value))
+}

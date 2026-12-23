@@ -267,6 +267,7 @@ fn exact_simplification_at(
         || polynomial::square_instance(ctx, expression, result)?
         || radicals::inverse_identity(ctx, expression, result)?
         || polynomial::radical_zero::identity(ctx, expression, result)?
+        || radicals::real_rational_square(ctx, expression, result)?
         || polynomial::exact_identity(ctx, expression, result)?
         || polynomial::quadratic_quotient::identity(ctx, expression, result)?
         || quadratic_circle::identity(ctx, expression, result)?
@@ -764,6 +765,7 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
         || (exact_steps && polynomial::euler::identity(ctx, left, right)?)
         || algebraic_zero_identity(ctx, left, right)?
         || polynomial::radical_zero::identity(ctx, left, right)?
+        || radicals::real_rational_square(ctx, left, right)?
         || polynomial::positive_power_shift::identity(ctx, left, right)?
         || polynomial::integer_period::constant_identity(ctx, left, right)?
         || piecewise::same_order_identity(ctx, left, right)?

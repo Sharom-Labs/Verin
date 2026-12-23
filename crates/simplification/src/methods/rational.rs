@@ -429,7 +429,7 @@ fn primitive_affine_sum(ctx: &Ctx<'_>, terms: &[Expr]) -> Result<bool, Error> {
     Ok(count != 0)
 }
 
-fn operation(tools: &Tools<'_, '_>, name: &str, e: Expr) -> Result<Expr, Error> {
+pub(super) fn operation(tools: &Tools<'_, '_>, name: &str, e: Expr) -> Result<Expr, Error> {
     let ctx = tools.ctx;
     let result = ctx
         .call_named(name, &[Value::Expr(e)])
