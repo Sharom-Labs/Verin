@@ -94,11 +94,11 @@ fn extract(
         return Ok(None);
     }
     *multiplicity -= 1;
-    let Some((other, p)) = factors.iter_mut().find(|(_, p)| *p > 0) else {
+    let Some(index) = factors.iter().position(|&(_, p)| p > 0) else {
         return Ok(None);
     };
-    let other = *other;
-    *p -= 1;
+    let other = factors[index].0;
+    factors[index].1 -= 1;
     let k = ctx.slot(0)?;
     for arg in [k, sub(ctx, upper, k)?] {
         let Some((_, p)) = factors.iter_mut().find(|(e, _)| *e == arg && *p < 0) else {
