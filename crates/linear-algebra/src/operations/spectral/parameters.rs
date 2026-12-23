@@ -98,6 +98,74 @@ pub(super) fn diagonalizable(ctx: &Ctx<'_>, a: &Dense) -> Result<Truth, Error> {
     })
 }
 
+pub(super) enum SquareRelation {
+    Idempotent,
+    ScalarSquare(Expr),
+}
+
+/// A uniform annihilating relation in the finite entry domain.
+pub(super) fn square_relation(ctx: &Ctx<'_>, a: &Dense) -> Result<Option<SquareRelation>, Error> {
+    // This fallback is cubic; keep it to bounded dense symbolic problems.
+    if !a.is_square() || !(3..=8).contains(&a.rows) {
+        return Ok(None);
+    }
+    for &entry in &a.entries {
+        ctx.check()?;
+        let facts = ctx.facts(entry)?;
+        if !facts.is_finite_scalar() {
+            return Ok(None);
+        }
+    }
+    let Some(square) = crate::domain::power::power(ctx, a, 2)? else {
+        return Ok(None);
+    };
+    let zero = integer(ctx, 0)?;
+    let scalar = square[0];
+    let equal = |left, right| -> Result<bool, Error> {
+        Ok(left == right
+            || normalized_zero_facts(ctx, subtract(ctx, left, right)?)?.contains(FactBits::ZERO))
+    };
+    let (mut idempotent, mut scalar_square) = (true, true);
+    for (index, (&previous, &computed)) in a.entries.iter().zip(&square).enumerate() {
+        ctx.check()?;
+        idempotent = idempotent && equal(computed, previous)?;
+        let diagonal = index / a.rows == index % a.rows;
+        scalar_square = scalar_square && equal(computed, if diagonal { scalar } else { zero })?;
+        if !idempotent && !scalar_square {
+            return Ok(None);
+        }
+    }
+    Ok(Some(if idempotent {
+        SquareRelation::Idempotent
+    } else {
+        SquareRelation::ScalarSquare(scalar)
+    }))
+}
+
+/// An idempotent, or a matrix squaring to a nonzero scalar times I, is
+/// annihilated by a polynomial with distinct roots. A nonzero matrix
+/// squaring to zero instead has a nontrivial Jordan block.
+pub(super) fn square_relation_diagonalizable(ctx: &Ctx<'_>, a: &Dense) -> Result<Truth, Error> {
+    let scalar = match square_relation(ctx, a)? {
+        Some(SquareRelation::Idempotent) => return Ok(Truth::True),
+        Some(SquareRelation::ScalarSquare(value)) => value,
+        None => return Ok(Truth::Unknown),
+    };
+    let facts = normalized_zero_facts(ctx, scalar)?;
+    if facts.contains(FactBits::NONZERO) {
+        return Ok(Truth::True);
+    }
+    if facts.contains(FactBits::ZERO) {
+        for &entry in &a.entries {
+            ctx.check()?;
+            if ctx.facts(entry)?.bits.contains(FactBits::NONZERO) {
+                return Ok(Truth::False);
+            }
+        }
+    }
+    Ok(Truth::Unknown)
+}
+
 fn normalized_zero_facts(ctx: &Ctx<'_>, value: Expr) -> Result<FactBits, Error> {
     let facts = ctx.facts(value)?.bits;
     if facts.0 & (FactBits::ZERO | FactBits::NONZERO) != 0 {

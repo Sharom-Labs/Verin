@@ -33,14 +33,18 @@ impl Expander<'_, '_> {
             return Err(self.no_rule(e));
         };
         if head == Named::LogGamma && point.signum() <= 0 {
-            if !point.is_zero() || !self.place.one_sided() {
+            if point.signum() < 0 {
+                return self.lateral_log_gamma(e, x, point, bound);
+            }
+            if !self.place.one_sided() {
                 return Err(self.no_rule(e));
             }
             let approach = self.with_valuation(x, bound)?;
-            if approach.valuation().is_none_or(|v| v <= 0)
-                || !self.arithmetic.is_positive(&approach.coefficients[0])?
-            {
+            if approach.valuation().is_none_or(|v| v <= 0) {
                 return Err(self.no_rule(e));
+            }
+            if !self.arithmetic.is_positive(&approach.coefficients[0])? {
+                return self.lateral_log_gamma(e, x, point, bound);
             }
             let shifted = ctx.add(x, ctx.integer(Integer::ONE)?)?;
             let regular = self.expand(head.call(ctx, &[shifted])?, bound)?;
@@ -85,6 +89,92 @@ impl Expander<'_, '_> {
         self.gamma_regular_jet(x, head, point, order, bound)
     }
 
+    /// Continue the shift formula to a negative real center through a
+    /// certified half-plane. Each negative factor contributes its own
+    /// signed iπ, including when gamma's principal logarithm would wrap.
+    fn lateral_log_gamma(
+        &mut self,
+        e: Expr,
+        x: Expr,
+        point: Rational,
+        bound: Bound,
+    ) -> Result<Series, Error> {
+        if !self.place.one_sided() {
+            return Err(self.no_rule(e));
+        }
+        let (Some(n), Some(d)) = (point.numerator().to_i64(), point.denominator().to_i64()) else {
+            return Err(self.no_rule(e));
+        };
+        let floor = n.div_euclid(d);
+        if floor < -128 {
+            return Err(self.no_rule(e));
+        }
+        let shift = 1 - floor;
+        let ctx = self.ctx;
+        let int = |n| ctx.integer(Integer::from_i64(n));
+        let delta = ctx.add(x, ctx.rational(point.negate())?)?;
+        let approach = self.with_valuation(delta, Bound::new(0, 1))?;
+        if approach.valuation().is_none_or(|v| v <= 0)
+            || approach.logs != 0
+            || approach.coefficient_logs != 0
+        {
+            return Err(self.no_rule(e));
+        }
+        let imaginary = ctx
+            .registry()
+            .function("imaginary_part")
+            .expect("registered imaginary part");
+        let leading = self.arithmetic.to_expr(&approach.coefficients[0])?;
+        let component = self
+            .arithmetic
+            .read(ctx.construct(imaginary, &[leading])?)?;
+        let side = if self.arithmetic.is_positive(&component)? {
+            1
+        } else if self
+            .arithmetic
+            .is_positive(&self.arithmetic.negate(&component)?)?
+        {
+            -1
+        } else {
+            // A real leading term does not decide which side of the slit
+            // the path follows. Do not silently choose a boundary value.
+            return Err(self.no_rule(e));
+        };
+        let log = |z| ctx.construct_builtin(BuiltinFunction::Log, &[z]);
+        let i_pi = log(int(-1)?)?;
+        let shifted = ctx.add(x, int(shift)?)?;
+        let mut expression = Named::LogGamma.call(ctx, &[shifted])?;
+        for k in 0..shift {
+            ctx.check()?;
+            let factor = ctx.add(x, int(k)?)?;
+            let value = if k < -floor {
+                // Near a negative factor, Log(factor)=Log(-factor) ± iπ.
+                ctx.add(
+                    log(ctx.multiply(int(-1)?, factor)?)?,
+                    ctx.multiply(int(side)?, i_pi)?,
+                )?
+            } else if point.is_integer() {
+                // The vanishing factor is in the certified half-plane.
+                // Rotate it to the right half-plane before taking its log.
+                let imaginary = ctx
+                    .registry()
+                    .function("I")
+                    .expect("registered imaginary unit");
+                let rotation = ctx.multiply(int(-side)?, ctx.construct(imaginary, &[])?)?;
+                let angle = ctx.rational(Rational::from_i128_ratio(i128::from(side), 2)?)?;
+                ctx.add(
+                    log(ctx.multiply(rotation, factor)?)?,
+                    ctx.multiply(angle, i_pi)?,
+                )?
+            } else {
+                log(factor)?
+            };
+            expression = ctx.add(expression, ctx.multiply(int(-1)?, value)?)?;
+        }
+        self.cite("Verin.Rules.logGammaShift");
+        self.expand(expression, bound)
+    }
+
     /// The shape recurrence gives an entire exponential polynomial for
     /// positive integers. For nonpositive integer upper shapes, the
     /// generalized exponential integral supplies the logarithmic germ.
@@ -97,6 +187,16 @@ impl Expander<'_, '_> {
     ) -> Result<Series, Error> {
         let ctx = self.ctx;
         let [x, shape] = [args[0], args[1]];
+        if let Coefficient::Rational(a) = self.arithmetic.read(shape)?
+            && (!a.is_integer() || (head == Named::GammaUpper && a.signum() <= 0))
+        {
+            let probe = self.expand(x, Bound::new(0, 1))?;
+            if let Coefficient::Rational(c) = self.constant_part(&probe, head.name())?
+                && c.signum() > 0
+            {
+                return self.incomplete_gamma_regular(e, head, [x, shape], [a, c], bound);
+            }
+        }
         let NodeView::Integer(n) = ctx.view(shape)? else {
             return self.incomplete_gamma_puiseux(e, head, x, shape, bound);
         };
@@ -137,6 +237,100 @@ impl Expander<'_, '_> {
             ctx.add(complete, ctx.multiply(minus_one, upper)?)?
         };
         self.expand(expression, bound)
+    }
+
+    /// At a positive center c, the signed argument derivative is
+    /// f(c+w)=±(c+w)^(a−1) exp(−c−w). If b_k are the Taylor
+    /// coefficients normalized by f(c), then (c+w)f'=(a−1−c−w)f
+    /// gives c(k+1)b_(k+1)=(a−1−c−k)b_k−b_(k−1).
+    fn incomplete_gamma_regular(
+        &mut self,
+        e: Expr,
+        head: Named,
+        [x, shape]: [Expr; 2],
+        [a, c]: [Rational; 2],
+        bound: Bound,
+    ) -> Result<Series, Error> {
+        let ctx = self.ctx;
+        let run = ctx.run();
+        let inner = self.expand(
+            x,
+            if bound.numerator < 0 {
+                Bound::new(0, 1)
+            } else {
+                bound
+            },
+        )?;
+        if inner.logs != 0 || inner.coefficient_logs != 0 {
+            return Err(self.no_rule(e));
+        }
+        let (_, delta) = self.split_constant(inner, head.name())?;
+        let center = ctx.rational(c.clone())?;
+        let constant = self.arithmetic.read(head.call(ctx, &[center, shape])?)?;
+        if delta.is_zero_exactly() {
+            return Ok(Series::constant(constant).truncated_to(bound));
+        }
+        let v = delta.valuation().unwrap_or(delta.order);
+        if v <= 0 {
+            return Err(self.no_rule(e));
+        }
+        let count = (bound.units(delta.denominator) - 1).div_euclid(v).max(0);
+        if count > 128 {
+            return Err(self.no_rule(e));
+        }
+        let shift = a.add(&Rational::ONE.negate(), run)?;
+        let negative = ctx.rational(c.negate())?;
+        let exponential = ctx.construct_builtin(BuiltinFunction::Exp, &[negative])?;
+        let mut scale = ctx.multiply(
+            ctx.power(center, ctx.rational(shift.clone())?)?,
+            exponential,
+        )?;
+        if head == Named::GammaUpper {
+            scale = ctx.multiply(ctx.integer(Integer::from_i64(-1))?, scale)?;
+        }
+        let arithmetic = &self.arithmetic;
+        let scale = arithmetic.read(scale)?;
+        let offset = shift.add(&c.negate(), run)?;
+        let mut previous = Rational::ZERO;
+        let mut current = Rational::ONE;
+        let mut coefficients = vec![constant];
+        for k in 1..=count {
+            ctx.check()?;
+            let n = Rational::from_integer(Integer::from_i64(k));
+            let coefficient = Coefficient::Rational(current.divide(&n, run)?);
+            coefficients.push(arithmetic.multiply(&scale, &coefficient)?);
+            if k != count {
+                let multiplier =
+                    offset.add(&Rational::from_integer(Integer::from_i64(1 - k)), run)?;
+                let numerator = multiplier
+                    .multiply(&current, run)?
+                    .add(&previous.negate(), run)?;
+                let next = numerator.divide(&c.multiply(&n, run)?, run)?;
+                previous = current;
+                current = next;
+            }
+        }
+        let mut series = Series::constant(Coefficient::zero());
+        for coefficient in coefficients.into_iter().rev() {
+            let product = Series::multiply(arithmetic, &delta, &series)?.truncated_to(bound);
+            series = Series::add(arithmetic, &product, &Series::constant(coefficient))?;
+        }
+        let order = (count + 1).checked_mul(v).ok_or_else(|| self.no_rule(e))?;
+        let remainder = Series {
+            denominator: delta.denominator,
+            start: order,
+            order,
+            coefficients: Vec::new(),
+            logs: 0,
+            coefficient_logs: 0,
+        };
+        let result = Series::add(arithmetic, &series, &remainder)?.truncated_to(bound);
+        self.cite(if head == Named::GammaUpper {
+            "Verin.Rules.derivativeGammaUpper"
+        } else {
+            "Verin.Rules.derivativeGammaLower"
+        });
+        Ok(result)
     }
 
     /// At the origin, integrate the convergent exponential series in the

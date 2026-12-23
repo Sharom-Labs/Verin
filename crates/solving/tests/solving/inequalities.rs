@@ -1,6 +1,31 @@
 //! Real sign cells use exact algebraic cuts, including common roots and
 //! unlike roots where rounded approximations could coincide.
-use crate::{engine::SolvingOperations, support::*};
+use crate::{
+    engine::{RewritingOperations, SolvingOperations},
+    support::*,
+};
+
+#[test]
+fn a_bounded_window_of_a_periodic_family_checks_both_endpoints() {
+    use verin_api::RewritingOperations;
+
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        for (input, expected) in [
+            ("sin(x) = 0 ∧ x >= 0 ∧ x < 2*pi", ["0", "pi"]),
+            ("cos(x) = -1 ∧ x >= -pi ∧ x <= pi", ["-pi", "pi"]),
+        ] {
+            let answer = solve_with(ctx, input, "x", "auto")?;
+            assert!(ctx.is_complete(answer, Default::default())?, "{input}");
+            let roots = ctx.solution_values(answer, Default::default())?;
+            assert_eq!(roots.len(), expected.len(), "{input}");
+            for root in expected {
+                assert!(roots.contains(&vec![parse(ctx, root)]), "{input}: {root}");
+            }
+        }
+        Ok(())
+    });
+}
 
 #[test]
 fn a_shared_irrational_cut_can_be_an_isolated_solution() {
@@ -195,6 +220,28 @@ fn closed_order_qualifiers_separate_a_bound_that_rounds_to_the_candidate() {
     )]);
 }
 
+#[test]
+fn nested_real_magnitudes_include_their_minimum_only_for_a_closed_bound() {
+    use verin_api::RewritingOperations;
+
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        for (input, expected) in [
+            ("abs(2*abs(x)-1)+abs(x) <= 1/2", &["-1/2", "1/2"][..]),
+            ("abs(2*abs(x)-1)+abs(x) < 1/2", &[]),
+        ] {
+            let result = solve_with(ctx, input, "x", "auto")?;
+            assert!(ctx.is_complete(result, Default::default())?, "{input}");
+            let roots = ctx.solution_values(result, Default::default())?;
+            assert_eq!(roots.len(), expected.len(), "{input}");
+            for root in expected {
+                assert!(roots.contains(&vec![parse(ctx, root)]), "{input}: {root}");
+            }
+        }
+        Ok(())
+    });
+}
+
 /// Each statement in `x` has exactly the expected real solution.
 fn assert_closed_solutions(cases: &[(&str, &str)]) {
     for &(statement, expected) in cases {
@@ -209,4 +256,42 @@ fn assert_closed_solutions(cases: &[(&str, &str)]) {
             Ok(())
         });
     }
+}
+
+#[test]
+fn a_real_magnitude_bound_filters_complex_roots_without_changing_their_domain() {
+    with_ctx(|ctx| {
+        for (expression, expected) in [
+            ("z^2 + 1 = 0 ∧ abs(z) < 2", &["I", "-I"][..]),
+            ("z^2 + 1 = 0 ∧ abs(z) < 1", &[]),
+        ] {
+            let result = solve_with(ctx, expression, "z", "auto")?;
+            assert!(ctx.is_complete(result, Default::default())?);
+            let roots = ctx.solution_values(result, Default::default())?;
+            assert_eq!(roots.len(), expected.len());
+            for root in expected {
+                assert!(roots.contains(&vec![parse(ctx, root)]));
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn order_on_a_compound_operand_tests_its_reality_at_complex_candidates() {
+    with_ctx(|ctx| {
+        let retained = solve_with(ctx, "z^2 + 1 = 0 ∧ z^2 < 0", "z", "auto")?;
+        let rejected = solve_with(ctx, "z^2 + 1 = 0 ∧ z^2 > 0", "z", "auto")?;
+        assert!(ctx.is_complete(retained, Default::default())?);
+        assert!(ctx.is_complete(rejected, Default::default())?);
+        let roots = ctx.solution_values(retained, Default::default())?;
+        assert_eq!(roots.len(), 2);
+        assert!(roots.contains(&vec![parse(ctx, "I")]));
+        assert!(roots.contains(&vec![parse(ctx, "-I")]));
+        assert!(
+            ctx.solution_values(rejected, Default::default())?
+                .is_empty()
+        );
+        Ok(())
+    });
 }

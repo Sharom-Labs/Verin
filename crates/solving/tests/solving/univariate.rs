@@ -52,3 +52,22 @@ fn a_cubic_over_parameters_is_unsolved() {
         "solve((x³ + a·x + 1 = 0,), (x,))"
     );
 }
+
+#[test]
+fn a_closed_real_discriminant_can_be_separated_from_zero() {
+    use verin_api::{RewritingOperations, SolvingOperations};
+
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        for (equation, count) in [("x^2 = 1 - arcosh(2)", 0), ("x^2 = arcosh(2) - 1", 2)] {
+            let answer = solve_with(ctx, equation, "x", "auto")?;
+            assert!(ctx.is_complete(answer, Default::default())?, "{equation}");
+            assert_eq!(
+                ctx.solution_values(answer, Default::default())?.len(),
+                count,
+                "{equation}"
+            );
+        }
+        Ok(())
+    });
+}
