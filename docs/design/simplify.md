@@ -897,6 +897,45 @@ also admit direct domain checks:
   same amount using `R²=−AB`. Verin's guards retain `AB≠0`; the
   reference results omit that restriction.
 
+### Normalize positive scales in principal square roots
+
+The exact rational residual checker now factors out positive rational
+content before assigning coordinates to principal square roots. For
+`c>0`, `√(c z)=√c·√z`, including on the complex cut: positive scaling
+preserves the principal argument. Coordinates of roots in nested
+radicands are normalized first. Only the value proof uses the new
+coordinates; the returned zero keeps the original inversion conditions.
+
+The rerun changed `c68b7dce` from 397 value leaves to one, a guarded zero.
+The zero identity was proved above. The new condition list retains
+`1+x²`, `1+x¹⁰`, and both sets of four quadratic denominators, along with
+the always-nonzero `√5±1`. The two spellings of each sign's quadratic
+have the same zeros by the positive-scaling calculation above. In fact,
+the product identity `P=(1+y)S₊S₋=1+y⁵`, with `y=x²`, shows that all the
+retained exclusions are exactly the roots of `1+x¹⁰`. The reference zero
+has no such exclusion. The measured value size ties both references; the
+outputs do not have the same domain. The independent audit found 12
+agreeing points and five jointly undefined points, with none unresolved.
+
+| Family | Larger / same / smaller vs Simplify | Larger / same / smaller vs FullSimplify |
+|---|---:|---:|
+| All (183 distinct inputs) | 40 / 101 / 41 | 52 / 107 / 19 |
+| Rational | 26 / 26 / 5 | 27 / 26 / 1 |
+
+All 183 Verin calls completed. `c68b7dce` was the only changed answer;
+the other audits and the reference timings were reused. There were no
+wrong-value or domain-change witnesses in the panel. The previously
+reported piecewise construction defect is outside the panel. Excluding
+reference domain extensions, 18 rational answers remain larger than
+`Simplify`, with a total positive excess of 160 leaves. The largest
+same-domain gap remains the ordered integer-phase piecewise input
+`3e4f8c5f` (83 versus 22 leaves).
+
+The changed call took 164.900 ms, down from 2482.580 ms in the previous
+rerun, versus 83.000 ms for `Simplify` and 74.981 ms for `FullSimplify`.
+These are single-call measurements under different machine loads, not a
+new paired speed ranking.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
