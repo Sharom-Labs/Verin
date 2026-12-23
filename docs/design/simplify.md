@@ -799,6 +799,17 @@ new correctness witness appeared. The rankings remain 41 / 100 / 41
 against `Simplify` and 53 / 106 / 19 against `FullSimplify`. The rerun
 used shared CPU slots and is not a new speed comparison.
 
+A separate evidence replay covered the 88 inputs where the reference audit
+had only sampled the domain or had not symbolically settled the value.
+Using the original declarations and a cap of five seconds per input,
+Verin's `simplify.report(minimum_evidence="proved")` returned the same
+code-form result, including its conditions, with exact evidence for 64 of
+those inputs. The other 24 did not reach the requested evidence level:
+22 have a symbolic value match but only sampled domain evidence, and two
+still have only sampled value agreement. This does not change the size
+ranking or prove the reference results' domains; it supplies additional
+exact evidence about Verin's results only.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
