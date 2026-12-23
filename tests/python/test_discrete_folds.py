@@ -446,7 +446,7 @@ def test_gamma_ratio_closure_checks_a_singular_initial_step_separately():
 def _parameterized_sum(body, n, k, parameters):
     from verin import settings
 
-    source = Expression.parse(body).substitute(parameters)
+    source = Expression.parse(body).substitute(parameters) if isinstance(body, str) else body
     with settings(recording=True) as cfg:
         answer = source.sum(k, (0, n)).evaluate()
         certificate, evidence = cfg.recording.certify(answer)
@@ -493,6 +493,26 @@ def test_vandermonde_certifies_three_independent_indices_and_keeps_factorial_dom
         answer.substitute({n:3,m:3,r:2}).evaluate()
 
 
+
+def test_zero_extended_vandermonde_restarts_after_its_singular_step():
+    from math import comb
+
+    from verin import Naturals, Piecewise
+
+    n, m, r = (Symbol(f"supported_vandermonde_{key}", domain=Naturals) for key in "nmr")
+    k = Symbol("supported_vandermonde_k")
+    names = dict(zip("nmrk", (n, m, r, k)))
+    term = Expression.parse(
+        "factorial(sv_n)*factorial(sv_m)/(factorial(sv_k)*"
+        "factorial(sv_n-sv_k)*factorial(sv_r-sv_k)*factorial(sv_m-sv_r+sv_k))"
+    ).substitute({Symbol(f"sv_{key}"): value for key, value in names.items()})
+    support = (r - k >= 0) & (r - k <= m)
+    answer = _parameterized_sum(Piecewise((term, support), otherwise=0), n, k, {})
+    # At n=1 the recurrence has zero leading coefficient when m=2, r=4.
+    for N in range(5):
+        expected = sum(comb(N, j) * comb(2, 4 - j) for j in range(N + 1) if 0 <= 4 - j <= 2)
+        assert answer.substitute({n: N, m: 2, r: 4}).evaluate() == Integer(expected)
+
 def test_saalschuetz_certifies_a_balanced_gamma_sum_with_independent_parameters():
     from fractions import Fraction
     from math import factorial, comb
@@ -507,7 +527,9 @@ def test_saalschuetz_certifies_a_balanced_gamma_sum_with_independent_parameters(
             '(factorial(saal_k)*factorial(saal_n-saal_k)*gamma(s_a)*gamma(s_b)*'
             'gamma(s_h+saal_n)*gamma(s_a+s_b+s_h+saal_k))')
     answer = _parameterized_sum(body,n,k,{Symbol('saal_n'): n, Symbol('s_a'):a, Symbol('s_b'):b, Symbol('s_h'):h})
-    gamma = lambda i: factorial(i-1)
+    def gamma(i):
+        return factorial(i - 1)
+
     for N,A,B,H in ((0,1,2,3),(1,1,2,3),(3,2,1,1),(4,2,3,4)):
         C=A+B+H
         expected=sum(Fraction(comb(N,j)*gamma(A+j)*gamma(B+j)*gamma(H+N-j)*gamma(C),

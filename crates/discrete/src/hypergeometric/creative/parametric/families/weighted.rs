@@ -36,6 +36,9 @@ pub(super) fn read(f: &Fold<'_, '_>) -> Result<Option<Spec>, Error> {
     let (Some(x), Some(y)) = (x, y) else {
         return Ok(None);
     };
+    if !ctx.facts(x)?.is_finite_scalar() || !ctx.facts(y)?.is_finite_scalar() {
+        return Ok(None);
+    }
     let one = int(ctx, 1)?;
     let n1 = ctx.add(f.n, one)?;
     let k1 = ctx.add(f.k, one)?;
