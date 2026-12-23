@@ -6,6 +6,7 @@
 mod angle_quotient;
 mod homogeneous;
 mod residual_zero;
+mod separate;
 mod trig_quotient;
 
 use verin_kernel::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, NodeView, Value};
@@ -79,13 +80,18 @@ pub(crate) fn rational(
         return Ok(Some(rewrite));
     }
     if division {
-        if function == B::Multiply.id()
-            && let Some(output) = cancel_magnitudes(tools, arguments)?
-        {
-            candidates.push(Rewrite::new(
-                output,
-                &["Verin.Rules.absMultiply", "Verin.Rules.absRealPower"],
-            ));
+        if function == B::Multiply.id() {
+            if !tools.exploring
+                && let Some(rewrite) = separate::separate(tools, node, arguments)?
+            {
+                return Ok(Some(rewrite));
+            }
+            if let Some(output) = cancel_magnitudes(tools, arguments)? {
+                candidates.push(Rewrite::new(
+                    output,
+                    &["Verin.Rules.absMultiply", "Verin.Rules.absRealPower"],
+                ));
+            }
         }
         candidates.push(Rewrite::new(operation(tools, "cancel", node)?, &[]));
     } else if is_sum && !(tools.measure.is_default() && primitive_affine_sum(ctx, arguments)?) {
@@ -166,8 +172,13 @@ fn circular(
         return Ok(None);
     }
     let result = (|| {
-        if division && let Some(rewrite) = angle_quotient::recover(tools, node)? {
-            return Ok(Some(rewrite));
+        if division {
+            if let Some(rewrite) = angle_quotient::recover(tools, node)? {
+                return Ok(Some(rewrite));
+            }
+            if let Some(rewrite) = trig_quotient::harmonics(tools, node)? {
+                return Ok(Some(rewrite));
+            }
         }
         trig_quotient::normalize(tools, node, division)
     })();
