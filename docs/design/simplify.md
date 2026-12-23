@@ -1097,6 +1097,15 @@ suspended or timed out. The saved answers for that input have a direct
 exact check: all three select `x` for real `x ≥ 0` and `−x` for real
 `x < 0`, with neither branch introducing any restriction.
 
+The qualification follow-up (`d2201ab4`) also completed all 183 Verin
+calls under the five-second cap (longest: 639.901 ms under shared load).
+No value or condition list changed, so the existing value and domain
+audits, leaf counts, and family order still apply. The off-panel empty
+membership witness is covered by its exact solve regression. The
+in-panel `power-shift` still uses seven leaves against three for both
+references; extracting a bounded integral offset from a positive
+rational base is one remaining rational improvement.
+
 ## OpenSymbolicRules search moves
 
 `strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
