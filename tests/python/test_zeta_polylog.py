@@ -143,14 +143,15 @@ def test_dilogarithm_encloses_off_disk_principal_value():
     assert exact("2.07264797177475670867075413083924942041343053103583985784746300448246947165").element_of(rect.imaginary).always()
 
 
-def test_dilogarithm_enclosures_satisfy_duplication_off_the_real_axis():
-    z = I * exact("0.75")
-    li2 = lambda arg: special.polylog(arg, order=2)
+@pytest.mark.parametrize("z,order", [(I * exact("0.75"), 2), (2 * I, 3)], ids=["inside", "outside"])
+def test_polylogarithm_enclosures_satisfy_duplication_off_the_real_axis(z, order):
+    li = lambda arg: special.polylog(arg, order=order)
     # Shift the zero residual to 1+i for a significant-digit request.
-    shifted = 1 + I + 2 * (li2(z) + li2(-z)) - li2(z**2)
+    shifted = 1 + I + 2**(order-1) * (li(z) + li(-z)) - li(z**2)
     rect = shifted.numeric(bits=12).enclosure
-    assert exact("1").element_of(rect.real).always()
-    assert exact("1").element_of(rect.imaginary).always()
+    enclosed_real = exact("1").element_of(rect.real).always()
+    enclosed_imaginary = exact("1").element_of(rect.imaginary).always()
+    assert enclosed_real and enclosed_imaginary
 
 
 def test_polylog_origin_jet_depends_on_the_order():
@@ -165,6 +166,32 @@ def test_dilogarithm_has_a_logarithmic_germ_on_approach_to_one():
     # At x=7/8, the jet is π²/6 + (log(1/8)-1)/8.
     value = germ.without_big_o().substitute({x: exact("0.875")})
     assert exact("1.26000387413824694544095312109922").element_of(value.numeric(bits=22).enclosure).always()
+
+
+@pytest.mark.parametrize("point,order,real,imaginary", [
+    (-3, 3, "-2.34879055458407655780587066980679877811372484281262041120975552", None),
+    (2 + I / 2, 4, "2.24470867562794686585320787816819226611114113796557007623925644",
+     "0.82519045982867664060235795247716016980714069775092413938274081"),
+], ids=["odd-real", "even-complex"])
+def test_positive_integer_polylog_inversion_encloses_the_principal_value(point, order, real, imaginary):
+    # mpmath at 90 decimal digits; neither point lies in the defining disk.
+    value = special.polylog(point, order=order).numeric(bits=24).enclosure
+    enclosed_real = exact(real).element_of(value if imaginary is None else value.real).always()
+    enclosed_imaginary = imaginary is None or exact(imaginary).element_of(value.imaginary).always()
+    assert enclosed_real and enclosed_imaginary
+
+
+@pytest.mark.parametrize("point,real,imaginary", [
+    (exact("-1.125"), "-0.6504670973315183824258320776403503436447803113007839375561056940153", None),
+    (exact("-1.0625") + I / 16, "-0.6286307969152380625932761380493542851704930931654411666329969309979",
+     "0.02276106980200232488013381885311070421734047960610130914973543036517"),
+], ids=["negative-real", "complex"])
+def test_noninteger_polylog_encloses_principal_values_in_the_left_chart(point, real, imaginary):
+    # Independent mpmath at 90 decimal digits. Both points lie outside the defining disk.
+    value = special.polylog(point, order=exact("0.5")).numeric(bits=14).enclosure
+    enclosed_real = exact(real).element_of(value if imaginary is None else value.real).always()
+    enclosed_imaginary = imaginary is None or exact(imaginary).element_of(value.imaginary).always()
+    assert enclosed_real and enclosed_imaginary
 
 
 def test_polylog_specializes_to_zeta_at_the_convergent_endpoint():
@@ -247,4 +274,14 @@ def test_zeta_order_derivative_encloses_the_continued_value(point, shift, real, 
     # mpmath 1.4.1 at 80 decimal digits, differentiating in order.
     enclosed_real = exact(real).element_of(value if imaginary is None else value.real).always()
     enclosed_imaginary = imaginary is None or exact(imaginary).element_of(value.imaginary).always()
+    assert enclosed_real and enclosed_imaginary
+
+
+def test_polylog_encloses_the_order_derivative_inside_the_disk():
+    # mpmath at 90 decimal digits, differentiating in complex order.
+    s = Symbol("polylog_complex_order_s")
+    function = special.polylog((1 + I) / 8, order=s)
+    value = function.derivative(s).substitute({s: (3 + I) / 4}).numeric(bits=16).enclosure
+    enclosed_real = exact("-0.000386967303748490452929450139146767872191").element_of(value.real).always()
+    enclosed_imaginary = exact("-0.015125541614567584354425113188283548083788").element_of(value.imaginary).always()
     assert enclosed_real and enclosed_imaginary

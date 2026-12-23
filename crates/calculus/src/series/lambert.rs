@@ -2,6 +2,8 @@
 
 use verin_kernel::{Error, Expr, Integer, NodeView, Rational};
 
+mod regular;
+
 use super::{
     coefficient::Coefficient,
     expand::Expander,
@@ -40,6 +42,20 @@ impl Expander<'_, '_> {
             // Multiplying first would ask a structural simplifier to prove
             // that E*exp(-1) is exactly one.
             let offset = ctx.add(z, inv_e)?;
+            let a = &self.arithmetic;
+            // e < 3 certifies a branch-interior neighborhood for rational
+            // centers at or above −1/3, even when mixed-sign facts are unknown.
+            let rational_interior = match &center {
+                Coefficient::Rational(q) => q.add(&rat(1, 3)?, ctx.run())?.signum() >= 0,
+                _ => false,
+            };
+            let real_interior = rational_interior
+                || (a.is_real(&center)?
+                    && (a.is_positive(&center)?
+                        || a.is_positive(&a.add(&center, &a.read(inv_e)?)?)?));
+            if real_interior && (branch == 0 || a.is_positive(&a.negate(&center)?)?) {
+                return self.lambert_regular(e, z, &center, branch, bound);
+            }
             let d = self.with_valuation(offset, Bound::new(0, 1))?;
             if !self.place.one_sided()
                 || d.valuation().is_none_or(|k| k <= 0)

@@ -110,16 +110,38 @@ fn exact_point(
         (Family::Gegenbauer, 0) if ctx.facts(args[2])?.is_finite_scalar() && odd()? => {
             Integer::ZERO
         }
-        (Family::Laguerre, 0) if literal(ctx, args[2])? == Some(0) => Integer::ONE,
-        (Family::Jacobi, 1)
-            if literal(ctx, args[2])? == Some(0) && ctx.facts(args[3])?.is_finite_scalar() =>
-        {
-            Integer::ONE
-        }
-        (Family::Jacobi, -1)
-            if literal(ctx, args[3])? == Some(0) && ctx.facts(args[2])?.is_finite_scalar() =>
-        {
-            parity()?
+        (Family::Laguerre, 0) | (Family::Jacobi | Family::Gegenbauer, -1 | 1) => {
+            let shift = match f {
+                Family::Laguerre => literal(ctx, args[2])?,
+                Family::Jacobi => {
+                    let shape = if point == 1 { 2 } else { 3 };
+                    if !ctx.facts(args[5 - shape])?.is_finite_scalar() {
+                        return Ok(None);
+                    }
+                    literal(ctx, args[shape])?
+                }
+                Family::Gegenbauer => {
+                    // (2 alpha)_n / n! = choose(n + 2 alpha - 1, n).
+                    if !matches!(
+                        ctx.view(args[2])?,
+                        NodeView::Integer(_) | NodeView::Rational(_)
+                    ) {
+                        return Ok(None);
+                    }
+                    let twice = times(ctx, 2, args[2])?;
+                    literal(ctx, twice)?.and_then(|k| k.checked_sub(1))
+                }
+                _ => unreachable!(),
+            };
+            let Some(shift @ -128..=128) = shift else {
+                return Ok(None);
+            };
+            let value = shifted_binomial(ctx, degree, shift)?;
+            if point < 0 && odd()? {
+                value.negate()
+            } else {
+                value
+            }
         }
         (Family::Associated, -1 | 1) => {
             let NodeView::Integer(order) = ctx.view(args[2])? else {
@@ -141,6 +163,33 @@ fn exact_point(
         _ => return Ok(None),
     };
     Ok(Some(ctx.integer(value)?))
+}
+
+/// The polynomial normalization at the endpoint is choose(n+a,n).
+/// Positive a uses symmetry to index by a instead of n. Negative a
+/// either gives zero or has the finite signed binomial at −a−1.
+fn shifted_binomial(ctx: &Ctx<'_>, degree: &Integer, shift: i64) -> Result<Integer, Error> {
+    let (base, count) = if shift >= 0 {
+        (degree.clone(), shift)
+    } else if let Some(n) = degree.to_i64().filter(|&n| n < -shift) {
+        (Integer::from_i64(-shift - 1 - n), n)
+    } else {
+        return Ok(Integer::ZERO);
+    };
+    let mut result = Integer::ONE;
+    for k in 1..=count {
+        ctx.check()?;
+        let k = Integer::from_i64(k);
+        result = result
+            .multiply(&base.add(&k), ctx.run())?
+            .divide_floor(&k, ctx.run())?
+            .0;
+    }
+    Ok(if shift < 0 && count % 2 == 1 {
+        result.negate()
+    } else {
+        result
+    })
 }
 
 fn phase_option(ctx: &Ctx<'_>, arg: Expr) -> Result<bool, Error> {

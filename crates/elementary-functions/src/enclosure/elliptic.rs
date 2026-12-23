@@ -16,6 +16,7 @@ use super::{
 };
 
 mod complex_agm;
+mod moment_coefficients;
 mod real_pair;
 
 #[derive(Clone, Copy)]
@@ -148,12 +149,47 @@ fn central(
     bits: u64,
     run: &Run,
 ) -> Result<Complex, Error> {
+    central_moments(kind, phi, m, characteristic, None, bits, run)
+}
+
+#[derive(Clone, Copy)]
+enum ThirdPartial {
+    Characteristic,
+    Parameter,
+}
+
+fn central_moments(
+    kind: Kind,
+    phi: Option<&Complex>,
+    m: &Complex,
+    characteristic: Option<&Complex>,
+    partial: Option<ThirdPartial>,
+    bits: u64,
+    run: &Run,
+) -> Result<Complex, Error> {
     let w = bits + 36;
     let half_pi = scale(&pi_ball(w, run)?, -1)?;
     let real_inputs = is_real(m) && phi.is_none_or(is_real) && characteristic.is_none_or(is_real);
-    let exp = if matches!(kind, Kind::Second) { -1 } else { 1 };
+    let exp = match (kind, partial) {
+        (_, Some(ThirdPartial::Parameter)) => 3,
+        (Kind::Second, _) => -1,
+        _ => 1,
+    };
+    let n_exp = if matches!(partial, Some(ThirdPartial::Characteristic)) {
+        4
+    } else {
+        2
+    };
+    let offset = i64::from(partial.is_some());
     let mut factors = Vec::with_capacity(3);
-    let mut moment = exact(Dyadic::ONE);
+    // Each partial contributes one extra sine square. The parameter
+    // partial also contributes 1/2 from the inverse square root.
+    let initial_moment = if phi.is_some() && partial.is_some() {
+        exact(Dyadic::ONE).divide(&exact(integer(3)), w, run)?
+    } else {
+        exact(Dyadic::power_of_two(-offset))
+    };
+    let mut moment = initial_moment.clone();
     let prefactor = if let Some(phi) = phi {
         // The inverse of sin on the central strip uses its principal root.
         if magnitude(&phi.real)? >= lower(&half_pi)? {
@@ -164,15 +200,24 @@ fn central(
         factors.push(Factor::new(product(m, &s2, w, run)?, exp));
         factors.push(Factor::new(s2.clone(), 1));
         if let Some(n) = characteristic {
-            factors.push(Factor::new(product(n, &s2, w, run)?, 2));
+            factors.push(Factor::new(product(n, &s2, w, run)?, n_exp));
         }
-        sin
+        if partial.is_some() {
+            product(&sin, &s2, w, run)?
+        } else {
+            sin
+        }
     } else {
         factors.push(Factor::new(m.clone(), exp));
         if let Some(n) = characteristic {
-            factors.push(Factor::new(n.clone(), 2));
+            factors.push(Factor::new(n.clone(), n_exp));
         }
         Complex::real(half_pi)
+    };
+    let prefactor = if matches!(partial, Some(ThirdPartial::Parameter)) {
+        scaled(&prefactor, &exact(Dyadic::power_of_two(-1)), w, run)?
+    } else {
+        prefactor
     };
     let q = factors
         .iter()
@@ -194,20 +239,27 @@ fn central(
     }
     let q = exact(q);
     let prefactor_bound = exact(norm(&prefactor)?);
-    let d = factors.len() as i64;
+    let d: i64 = factors
+        .iter()
+        .map(|f| if f.half_exponent > 2 { 2 } else { 1 })
+        .sum();
     let tolerance = Dyadic::power_of_two(-(bits as i64 + 8));
-    let mut sum = real(1);
+    let mut sum = Complex::real(initial_moment);
     let mut power = exact(Dyadic::ONE);
     let mut combinations = exact(Dyadic::ONE);
     let mut pair = vec![real(1)];
+    let mut recurrence = partial
+        .map(|_| moment_coefficients::MomentCoefficients::new(&factors, w, run))
+        .transpose()?;
     for j in 1..=384_i64 {
         run.check()?;
         power = power.multiply(&q, w, run)?;
         combinations = combinations
             .multiply(&exact(integer(j + d - 1)), w, run)?
             .divide(&exact(integer(j)), w, run)?;
-        // Each binomial coefficient has modulus at most one. Thus the
-        // absolute coefficient sum at degree j is <= C(j+d-1,d-1) q^j.
+        // Each factor is majorized by (1-qt)^(-1) or (1-qt)^(-2),
+        // according to its exponent. Their product gives the coefficient
+        // bound C(j+d-1,d-1) q^j, since the moments are at most one.
         // Subsequent majorant terms have ratios <= q (j+d)/(j+1).
         let ratio =
             q.multiply(&exact(integer(j + d)), w, run)?
@@ -224,27 +276,31 @@ fn central(
                 return widened(product(&sum, &prefactor, w, run)?, &radius, real_inputs);
             }
         }
-        for f in &mut factors {
-            f.extend(j, w, run)?;
-        }
+        let degree = j + offset;
         if phi.is_some() {
-            // The integrals of t^(2j) over [0,1] are 1/(2j+1).
-            moment = exact(Dyadic::ONE).divide(&exact(integer(2 * j + 1)), w, run)?;
+            moment = exact(Dyadic::ONE).divide(&exact(integer(2 * degree + 1)), w, run)?;
         } else {
             // Normalized sine moments on [0,π/2].
             moment = moment
-                .multiply(&exact(integer(2 * j - 1)), w, run)?
-                .divide(&exact(integer(2 * j)), w, run)?;
+                .multiply(&exact(integer(2 * degree - 1)), w, run)?
+                .divide(&exact(integer(2 * degree)), w, run)?;
         }
-        let j = j as usize;
-        let coefficient = match factors.as_slice() {
-            [a] => a.coefficients[j].clone(),
-            [a, b] => convolve(&a.coefficients, &b.coefficients, j, w, run)?,
-            [a, b, c] => {
-                pair.push(convolve(&a.coefficients, &b.coefficients, j, w, run)?);
-                convolve(&pair, &c.coefficients, j, w, run)?
+        let coefficient = if let Some(recurrence) = &mut recurrence {
+            recurrence.next(w, run)?
+        } else {
+            for f in &mut factors {
+                f.extend(j, w, run)?;
             }
-            _ => unreachable!("there are one to three elliptic factors"),
+            let j = j as usize;
+            match factors.as_slice() {
+                [a] => a.coefficients[j].clone(),
+                [a, b] => convolve(&a.coefficients, &b.coefficients, j, w, run)?,
+                [a, b, c] => {
+                    pair.push(convolve(&a.coefficients, &b.coefficients, j, w, run)?);
+                    convolve(&pair, &c.coefficients, j, w, run)?
+                }
+                _ => unreachable!("there are one to three elliptic factors"),
+            }
         };
         sum = add(&sum, &scaled(&coefficient, &moment, w, run)?, w)?;
     }
@@ -388,6 +444,45 @@ pub(crate) fn elliptic_integral_second_kind(ctx: &Ctx<'_>, args: &[Value]) -> Re
 
 pub(crate) fn elliptic_integral_third_kind(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     from_arguments(ctx, args, Kind::Third)
+}
+
+pub(crate) fn elliptic_third_partial(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    let bits = precision(args.first())?;
+    let (phi, n, m, index) = match args {
+        [_, Value::Integer(index), n, m] => (None, decode(n)?, decode(m)?, index.to_i64()),
+        [_, Value::Integer(index), phi, n, m] => (
+            Some(decode(phi)?),
+            decode(n)?,
+            decode(m)?,
+            index.to_i64().and_then(|i| i.checked_sub(1)),
+        ),
+        _ => {
+            return Err(invalid(
+                "expected precision, coordinate, and elliptic arguments",
+            ));
+        }
+    };
+    let partial = match index {
+        Some(1) => ThirdPartial::Characteristic,
+        Some(2) => ThirdPartial::Parameter,
+        _ => return Err(ArithmeticError::NotDetermined.into()),
+    };
+    if bits > 512 {
+        return Err(ArithmeticError::NotDetermined.into());
+    }
+    for arg in phi.iter().chain([&n, &m]) {
+        super::intervals::check(&arg.real)?;
+        super::intervals::check(&arg.imaginary)?;
+    }
+    Ok(encode(&central_moments(
+        Kind::Third,
+        phi.as_ref(),
+        &m,
+        Some(&n),
+        Some(partial),
+        bits,
+        ctx.run(),
+    )?))
 }
 
 fn from_arguments(ctx: &Ctx<'_>, args: &[Value], kind: Kind) -> Result<Value, Error> {

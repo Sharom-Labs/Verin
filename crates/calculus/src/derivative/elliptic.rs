@@ -76,26 +76,13 @@ fn conditions(ctx: &Ctx<'_>, f: Named, args: &[Expr], out: &mut Vec<Expr>) -> Re
     Ok(())
 }
 
-fn varying(message: &'static str) -> Error {
-    Error::new(
-        ErrorKind::InvalidArgument {
-            parameter: "expression".into(),
-        },
-        message,
-    )
-}
-
 impl Differentiator<'_, '_> {
     pub(super) fn elliptic(&mut self, f: Named, args: &[Expr]) -> Result<Expr, Error> {
         let ctx = self.ctx;
         let minus = ctx.integer(Integer::from_i64(-1))?;
         let (phi, characteristic, m) = parts(f, args);
-        if let Some(n) = characteristic
-            && (self.mentions(n)? || self.mentions(m)?)
-        {
-            return Err(varying(
-                "the third-kind elliptic derivative requires fixed characteristic and parameter",
-            ));
+        if let Some(n) = characteristic {
+            return self.elliptic_third(args, phi, n, m);
         }
         if let Some(phi) = phi {
             let mut guards = Vec::new();
@@ -103,11 +90,6 @@ impl Differentiator<'_, '_> {
             self.definedness.add_conditions(&guards);
             let dphi = self.argument(phi)?;
             let root = ctx.construct_builtin(B::Sqrt, &[radicand(ctx, Some(phi), m)?])?;
-            if let Some(n) = characteristic {
-                let den = self.multiply(&[root, radicand(ctx, Some(phi), n)?])?;
-                self.cite("Verin.Rules.derivativeEllipticThirdKindAmplitude");
-                return self.multiply(&[ctx.power(den, minus)?, dphi]);
-            }
             let slope = if f == Named::EllipticFirst {
                 self.cite("Verin.Rules.derivativeEllipticFirstKindAmplitude");
                 ctx.power(root, minus)?
@@ -125,9 +107,6 @@ impl Differentiator<'_, '_> {
             }
             let partial = self.incomplete_parameter_partial(f, phi, m, root)?;
             return ctx.add(amplitude, self.multiply(&[partial, dm])?);
-        }
-        if characteristic.is_some() {
-            return Ok(self.zero);
         }
         let dm = self.argument(m)?;
         if dm == self.zero {
@@ -177,6 +156,48 @@ impl Differentiator<'_, '_> {
         let at_zero = ctx.construct_builtin(B::Equal, &[m, self.zero])?;
         let always = ctx.construct_builtin(B::True, &[])?;
         ctx.construct_builtin(B::Piecewise, &[origin, at_zero, away, always])
+    }
+
+    fn elliptic_third(
+        &mut self,
+        args: &[Expr],
+        phi: Option<Expr>,
+        n: Expr,
+        m: Expr,
+    ) -> Result<Expr, Error> {
+        let ctx = self.ctx;
+        let head = Named::EllipticThird;
+        let mut guards = Vec::new();
+        conditions(ctx, head, args, &mut guards)?;
+        self.definedness.add_conditions(&guards);
+        let mut result = self.zero;
+        if let Some(phi) = phi {
+            let dphi = self.argument(phi)?;
+            let root = ctx.construct_builtin(B::Sqrt, &[radicand(ctx, Some(phi), m)?])?;
+            let den = self.multiply(&[root, radicand(ctx, Some(phi), n)?])?;
+            let inverse = ctx.power(den, ctx.integer(Integer::from_i64(-1))?)?;
+            self.cite("Verin.Rules.derivativeEllipticThirdKindAmplitude");
+            result = self.multiply(&[inverse, dphi])?;
+        }
+        for (coordinate, argument) in [(1, n), (2, m)] {
+            let slope = self.argument(argument)?;
+            if slope == self.zero {
+                continue;
+            }
+            // Keep the analytic partial in a form whose enclosure is
+            // regular even when the characteristic equals the parameter.
+            let id = ctx.registry().function(head.name()).ok_or_else(|| {
+                Error::new(ErrorKind::Internal, "elliptic integral is not registered")
+            })?;
+            let partial = verin_sets::derivative_of::build(
+                ctx,
+                ctx.function_value(id)?,
+                coordinate + usize::from(phi.is_some()),
+            )?;
+            let applied = ctx.apply(partial, args)?;
+            result = ctx.add(result, self.multiply(&[applied, slope])?)?;
+        }
+        Ok(result)
     }
 
     /// Differentiate the straight-path primitives on the regular moment

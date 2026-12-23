@@ -110,7 +110,29 @@ def test_legendre_reflection_has_the_parity_of_the_degree(degree):
     assert special.legendre(-x, degree=degree) == (-1)**degree * special.legendre(x, degree=degree)
 
 
-@pytest.mark.parametrize("x,alpha,beta,expected", [(1, 0, 2, 1), (-1, 2, 0, -1)])
+_LARGE_ODD_DEGREE = (1 << 80) + 1
+
+
+@pytest.mark.parametrize("x,alpha,beta,expected", [
+    (1, 0, 2, 1), (-1, 2, 0, -1),
+    (1, 1, -3, _LARGE_ODD_DEGREE + 1), (-1, -3, 1, -(_LARGE_ODD_DEGREE + 1)),
+    (1, -1, 3, 0),
+])
 def test_jacobi_endpoints_depend_on_the_corresponding_shape(x, alpha, beta, expected):
-    value = special.jacobi_polynomial(x, degree=(1 << 80) + 1, alpha=alpha, beta=beta)
+    value = special.jacobi_polynomial(x, degree=_LARGE_ODD_DEGREE, alpha=alpha, beta=beta)
     assert value == Integer(expected)
+
+
+@pytest.mark.parametrize("function,x,alpha,expected", [
+    (special.laguerre, 0, 1, _LARGE_ODD_DEGREE + 1),
+    (special.laguerre, 0, -1, 0),
+    (special.gegenbauer, 1, Rational(1, 2), 1),
+    (special.gegenbauer, -1, 1, -(_LARGE_ODD_DEGREE + 1)),
+])
+def test_orthogonal_point_values_do_not_expand_a_huge_degree(function, x, alpha, expected):
+    assert function(x, degree=_LARGE_ODD_DEGREE, alpha=alpha) == Integer(expected)
+
+
+def test_laguerre_at_zero_keeps_the_signed_binomial_for_negative_integral_shape():
+    # L_2^(-5)(x) = x^2/2 + 3x + 6, including the constant term.
+    assert special.laguerre(0, degree=2, alpha=-5) == Integer(6)

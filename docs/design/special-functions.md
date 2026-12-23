@@ -422,10 +422,28 @@ This estimate is applied to the analytic remainder, not to the zeta pole.
 The differentiated integral term retains the pole and rejects boxes on
 which its denominator cannot be separated from zero.
 Polylogarithm's defining series is enclosed by bounding the
-ratio of absolute terms uniformly beyond a chosen index. The exact orders
-zero and one also have elementary enclosures off the cut; at the endpoint
-one use the zeta enclosure. Both evaluators decline when they cannot prove
-branch membership and enclose the requested precision within their limits.
+ratio of absolute terms uniformly beyond a chosen index. Its order
+partial is enclosed on the same open disk by multiplying each summand
+by $-\log n$. The first term vanishes, and for $n\ge2$ the factor
+$\log(n+1)/\log n\le \exp(2/n)$ is included in the ratio bound. The
+exact orders zero and one also have elementary value enclosures off the
+cut; at the endpoint one use the zeta enclosure for the value. For exact
+integer orders 3 through 16, inversion outside the unit disk uses
+principal $\log(-z)$ off the positive-real cut and the reciprocal series,
+with sign set by the order's parity. The centered Bernoulli polynomial
+in this identity has real coefficients in $\log(-z)$. If the reciprocal
+series cannot be enclosed, inversion certifies no value. For positive
+real order, a left-hand chart also uses Euler's change of variable
+$u=z/(z-1)$. In $-\sum_{k\ge1}u^k\Delta^{k-1}f(1)$, where
+$f(j)=j^{-s}$ and $\Delta f(j)=f(j)-f(j+1)$, the coefficients lie in
+$[0,1]$: the Mellin integral for the finite difference inserts
+$(1-e^{-t})^{k-1}$ into the normalized positive integral for $f(1)$.
+The transformed series agrees with the defining series near zero and
+continues it on $|u|<1$. The numerical route bounds the omitted geometric
+series and uses extra working bits for cancellation in the finite
+differences. It does not enclose order derivatives outside the disk.
+Each evaluator declines if branch membership or requested precision
+cannot be proved.
 
 ## Elliptic integrals: parameter, amplitude and principal branches
 
@@ -479,9 +497,15 @@ requires $1-n\sin^2\phi$ off the nonpositive-real slit: otherwise the
 straight path meets a pole. For the complete branch the corresponding
 characteristic cut is $n\in[1,\infty)$, distinct from the parameter cut.
 The fixed-characteristic, fixed-parameter amplitude derivative is the
-reciprocal of $(1-n\sin^2\phi)\sqrt{1-m\sin^2\phi}$. The enclosure
-majorant includes the geometric series of this extra factor, and the
-complete evaluator rejects the singular endpoint $n=1$.
+reciprocal of $(1-n\sin^2\phi)\sqrt{1-m\sin^2\phi}$. On the complete
+and incomplete moment charts, the characteristic and parameter partials
+multiply the original integrand by $\sin^2\theta/(1-n\sin^2\theta)$ and
+$\sin^2\theta/[2(1-m\sin^2\theta)]$, respectively. The resulting extra
+sine square shifts the moments by one, and a geometric-series majorant
+with the raised denominator exponent bounds the omitted coefficients.
+This does not require dividing by $n-m$. The chain rule includes each
+varying argument and retains the original cut conditions. The complete
+evaluator rejects the singular endpoint $n=1$.
 
 ## Exact orthogonal polynomials and spherical harmonics
 
@@ -526,8 +550,14 @@ principal power, or entire angular expression. The finite constructor
 polls the run budget instead of imposing a polynomial-degree cutoff.
 Expansions whose indices do not fit in native integers stay named.
 Chebyshev values at $x=\pm 1$ require no expansion and work at any
-nonnegative integer degree. A retained call is not silently differentiated
-as a polynomial or evaluated numerically. No integration rules or
+nonnegative integer degree. Laguerre at zero and Jacobi and Gegenbauer
+at $\pm1$ use the endpoint binomial when the effective shape shift is a
+small integer. With degree $n$ and shift $a$, a nonnegative $a$ uses
+$\binom{n+a}{a}$; for negative $a$ the same polynomial normalization
+vanishes once $n\ge-a$. This avoids work proportional to the degree,
+without dividing by any expression that could vanish for a shape.
+A retained call is not silently differentiated as a polynomial or
+evaluated numerically. No integration rules or
 compiled-expression operations are added.
 
 ## Lambert W and Lerch transcendent
@@ -541,6 +571,11 @@ Other branches remain symbolic. Ambiguous real-domain boundaries are not
 crossed. With branch fixed, the derivative on the open real branch is
 $e^{-W}/(1+W)$; this form is also valid at $W_0(0)=0$, and does not divide
 by zero there. The derivative is not finite at the meeting point.
+Taylor jets at certified real interior points use the derivatives
+$e^{-nW}P_n(W)/(1+W)^{2n-1}$ for $n\ge1$, with $P_1=1$ and
+$P_{n+1}=(1+W)P'_n-((3n-1)+nW)P_n$. This follows by differentiating
+with respect to $W$ and applying the inverse derivative. It does not
+assign an ordinary Taylor jet at either branch's singular points.
 
 `lerch_transcendent(z, s=, a=)` uses the principal powers in
 $\Phi(z,s,a)=\sum_{n\ge0} z^n(a+n)^{-s}$, starting at $|z|<1$,
@@ -557,8 +592,13 @@ strictly below one makes a certified geometric tail possible; otherwise
 return no enclosure.
 
 With $s,a$ fixed within the series domain, the argument derivative is
-$\Phi(z,s-1,a+1)-a\Phi(z,s,a+1)$, including at zero. Varying $s$ or $a$
-is not this derivative rule.
+$\Phi(z,s-1,a+1)-a\Phi(z,s,a+1)$, including at zero. The shift partial
+is $-s\Phi(z,s+1,a)$. For the order partial, multiply the summand by
+$-\log(a+n)$. From a fixed tail index $N$ the norm of this logarithm
+is bounded by $|\log(a+N)|+(n-N)/(\operatorname{Re}a+N)$, by integrating
+$1/(a+t)$ along the horizontal segment. The geometric majorant and
+its first moment then enclose the differentiated tail on the same disk
+and right half-plane. The chain rule uses each varying argument.
 
 ## Jacobi elliptic functions and amplitude
 
