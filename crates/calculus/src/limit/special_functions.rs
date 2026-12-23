@@ -1,7 +1,7 @@
 //! Limits of special functions along a real tail, after resolving the
 //! tendency and real domain of the argument.
 
-use verin_kernel::{BuiltinFunction, Expr, Integer, NodeView, Rational};
+use verin_kernel::{BuiltinFunction, Expr, FactBits, Integer, NodeView, Rational};
 
 use super::{Answer, Outcome, Stop, attempt, gruntz::Gruntz, soften};
 use crate::derivative::{
@@ -143,6 +143,25 @@ pub(super) fn at_top(method: &mut Gruntz<'_, '_>, e: Expr) -> Result<Option<Answ
             conditions: Vec::new(),
             cites: method.cites.clone(),
         }));
+    }
+    if named == Some(Named::Polylog) {
+        let &[z, s] = arguments else { return Ok(None) };
+        if !method.mentions(s)?
+            && ctx.facts(s)?.is_finite_scalar()
+            && ctx.facts(s)?.bits.contains(FactBits::POSITIVE)
+            && super::outcome::is_real(ctx, z)?
+            && matches!(soften(method.limit(z))?, Some(Outcome::NegativeInfinity))
+        {
+            // For fixed s>0, the Mellin integral for -Li_s(-r) on
+            // [0, log r] bounds it below by (log r)^s/(2 Γ(s+1)).
+            method.cite("Verin.Rules.polylogAtBot");
+            return Ok(Some(Answer {
+                outcome: Outcome::NegativeInfinity,
+                conditions: Vec::new(),
+                cites: method.cites.clone(),
+            }));
+        }
+        return Ok(None);
     }
     if named == Some(Named::LambertW) {
         let &[z, k] = arguments else {
