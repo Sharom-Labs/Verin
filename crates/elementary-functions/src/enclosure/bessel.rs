@@ -15,6 +15,9 @@ use super::{
     intervals::{is_real, lower},
 };
 
+mod order;
+pub(crate) use order::{cylindrical_i_order, cylindrical_j_order};
+
 #[derive(Clone, Copy)]
 pub(super) enum Family {
     J,

@@ -654,6 +654,15 @@ Certified evaluation starts with bounded power series and connection
 formulas whose denominators are certified nonzero, using integer-order
 formulas where they are supported. Airy uses bounded entire series;
 Hankel and spherical enclosures compose the cylindrical enclosures.
+For the first-kind $J$ and $I$, the order partial differentiates the
+principal first-kind series on the argument slit plane, where
+$\Re\nu>-1$. The initial term acquires the factor
+$\log(x/2)-\psi(\nu+1)$; each subsequent ratio differentiates its
+factor $1/(\nu+j)$. When successive undifferentiated terms contract by
+at most one half, the differentiated tail is bounded by a geometric sum
+and its first moment. The chain rule retains both partials if both
+argument and order vary; an integer order does not remove the cut for a
+varying order.
 Unsupported regions, ambiguous cuts or removable parameter singularities
 without a certified limit, and unproved precision all fail closed.
 

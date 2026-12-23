@@ -93,7 +93,10 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
         "hankel_second_kind" => entry!(hankel_second_kind, None),
         "spherical_bessel_first_kind" => entry!(spherical_bessel_first_kind, None),
         "spherical_bessel_second_kind" => entry!(spherical_bessel_second_kind, None),
-        "bessel_first_kind" => entry!(bessel_first_kind, Some(crate::bessel::cylindrical_j)),
+        "bessel_first_kind" => entry!(
+            bessel_first_kind, Some(crate::bessel::cylindrical_j),
+            crate::FIRST_PARTIAL_ENCLOSURE => PropertyValue::Native(enclosure::cylindrical_j_order)
+        ),
         "bessel_second_kind" => entry!(
             bessel_second_kind,
             Some(|c| cylindrical_half(c, HalfFamily::Y))
@@ -101,7 +104,8 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
         "modified_bessel_first_kind" => {
             entry!(
                 modified_bessel_first_kind,
-                Some(|c| cylindrical_half(c, HalfFamily::I))
+                Some(|c| cylindrical_half(c, HalfFamily::I)),
+                crate::FIRST_PARTIAL_ENCLOSURE => PropertyValue::Native(enclosure::cylindrical_i_order)
             )
         }
         "modified_bessel_second_kind" => {
