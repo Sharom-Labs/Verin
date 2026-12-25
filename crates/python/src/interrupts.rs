@@ -45,6 +45,14 @@ pub(crate) fn _mark_main_thread() {
     });
 }
 
+/// Discard cancellation state belonging to threads that did not survive a fork.
+#[pyfunction]
+pub(crate) fn _reset_interrupt_after_fork() {
+    FLAG.store(false, Ordering::SeqCst);
+    let released = STATE.with(|state| state.released.get());
+    CALL.store(if released == 0 { IDLE } else { RUNNING }, Ordering::SeqCst);
+}
+
 /// Cancels the main thread's engine call, if one is running. Called by the
 /// watcher thread when SIGINT arrives.
 #[pyfunction]

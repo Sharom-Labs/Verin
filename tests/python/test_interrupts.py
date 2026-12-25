@@ -4,6 +4,7 @@ import _thread
 import os
 import random
 import signal
+import subprocess
 import sys
 import time
 from contextlib import contextmanager
@@ -83,3 +84,30 @@ def test_custom_signal_handler_exception_is_delivered_once():
         assert calls == [signal.SIGINT]
         assert Rational(2, 6) == Rational(1, 3)
         assert calls == [signal.SIGINT]
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="requires POSIX fork")
+def test_the_child_receives_ctrl_c_after_fork():
+    # Isolate the fork so the test runner owns neither the child nor its signals.
+    subprocess.run(
+        [sys.executable, "-c", """
+import os
+import signal
+from verin import Cancelled, Rational, _verin
+
+signal.signal(signal.SIGINT, signal.default_int_handler)
+if child := os.fork():
+    _, status = os.waitpid(child, 0)
+    assert os.waitstatus_to_exitcode(status) == 0, status
+else:
+    _verin._set_test_interrupt(lambda: os.kill(os.getpid(), signal.SIGINT))
+    try:
+        Rational(2**60000 - 1, 2**61000 + 1)
+    except Cancelled:
+        assert Rational(2, 4) == Rational(1, 2)
+        os._exit(0)
+    raise AssertionError("the child's engine call did not receive Ctrl-C")
+"""],
+        check=True,
+        timeout=8,
+    )

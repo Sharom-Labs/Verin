@@ -19,13 +19,13 @@ import threading
 
 from verin import _verin
 
-_installed = False
+_watcher: tuple[socket.socket, socket.socket, int] | None = None
 
 
 def install() -> None:
     """Starts the watcher, once, if called on the main thread."""
-    global _installed
-    if _installed or threading.current_thread() is not threading.main_thread():
+    global _watcher
+    if _watcher is not None or threading.current_thread() is not threading.main_thread():
         return
     reader, writer = socket.socketpair()
     writer.setblocking(False)
@@ -36,10 +36,32 @@ def install() -> None:
         writer.close()
         return
     _verin._mark_main_thread()
-    _installed = True
+    _watcher = (reader, writer, previous)
     threading.Thread(
         target=_watch, args=(reader, writer, previous), name="verin-interrupts", daemon=True
     ).start()
+
+
+def _after_fork() -> None:
+    # Only the forking thread survived. The inherited sockets still lead to
+    # the parent's watcher, so do not deliver the child's signals to them.
+    global _watcher
+    if _watcher is None:
+        return
+    reader, writer, previous = _watcher
+    _watcher = None
+    current = signal.set_wakeup_fd(-1)
+    owned = current == writer.fileno()
+    reader.close()
+    writer.close()
+    signal.set_wakeup_fd(previous if owned else current, warn_on_full_buffer=False)
+    _verin._reset_interrupt_after_fork()
+    if owned:
+        install()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_after_fork)
 
 
 def _watch(reader: socket.socket, writer: socket.socket, previous: int) -> None:
