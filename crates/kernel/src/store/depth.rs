@@ -5,7 +5,7 @@ use super::{Error, ErrorKind, Expr, Facts, Node, NodeRecord, Store, UNSETTLED};
 use crate::{Truth, Value};
 use std::sync::atomic::AtomicU8;
 
-const MAX_DEPTH: u8 = 48;
+const MAX_DEPTH: u8 = 72;
 
 impl Store {
     pub(crate) fn record(
