@@ -432,3 +432,13 @@ fn linear_leading_coefficient_that_is_a_unit_at_the_origin() {
     let got = assert_factors(&input);
     assert_eq!(factor_list(&got), vec![(a, 1), (b, 1)]);
 }
+
+#[test]
+fn a_large_monomial_factors_with_a_small_working_set() {
+    let _test = verin_test_support::start();
+    let input = sparse(1, "-3*x^400000");
+    let cap = verin_execution::process_resident_memory().map(|bytes| bytes + (4 << 20));
+    let result = input.factor(&run().within_budget(None, cap)).unwrap();
+    assert_eq!(result.content, integer(-3));
+    assert_eq!(result.factors, vec![(sparse(1, "x"), 400000)]);
+}

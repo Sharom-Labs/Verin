@@ -530,3 +530,23 @@ fn limit_replay_checks_the_leading_quotient() {
     });
 }
 mod series;
+
+#[test]
+fn solution_replay_refuses_a_header_for_another_equation() {
+    with_ctx(|ctx| {
+        let mut c = solved(ctx, false)?;
+        let NodeView::Call {
+            function,
+            arguments: &[_, vars, cases],
+        } = ctx.view(c.payload[2])?
+        else {
+            panic!("expected a finite solution");
+        };
+        let other = relation(ctx, BuiltinFunction::Equal, symbol(ctx, "x"), int(ctx, 0));
+        let header = ctx.claim_call(BuiltinFunction::Tuple, &[other])?;
+        c.payload[2] = ctx.construct(function, &[header, vars, cases])?;
+        c.claim = ctx.claim_call(BuiltinFunction::Tuple, &c.payload)?;
+        assert!(lean_claim(ctx, &c).is_err());
+        Ok(())
+    });
+}

@@ -414,3 +414,112 @@ fn a_failed_root_call_does_not_certify_its_intermediate_expansion() {
         Ok(())
     });
 }
+
+/// A valid proof of the same output for a different problem is not evidence.
+fn check_modified_inputs(
+    ctx: &Ctx<'_>,
+    name: &str,
+    result: Result<Expr, Error>,
+    log: &verin_checking::Recording,
+    changes: &[(usize, Value)],
+) -> Result<(), Error> {
+    use verin_checking::{RecordedStep, check_operation_step};
+    let output = Value::Expr(result?);
+    let operation = ctx.operation(name).unwrap();
+    let step = log
+        .steps()
+        .into_iter()
+        .find_map(|step| match step {
+            RecordedStep::Operation(s)
+                if s.operation == operation && s.output == output && s.certificate.is_some() =>
+            {
+                Some(s)
+            }
+            _ => None,
+        })
+        .expect("missing certificate");
+    assert_ne!(
+        check_operation_step(ctx, &step)?,
+        EvidenceLevel::Unsupported
+    );
+    for &(index, ref replacement) in changes {
+        let mut changed = step.clone();
+        assert_ne!(changed.inputs[index], *replacement);
+        changed.inputs[index] = replacement.clone();
+        assert_eq!(
+            check_operation_step(ctx, &changed)?,
+            EvidenceLevel::Unsupported,
+            "{name} input {index}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn solution_step_binds_equations_and_unknowns() {
+    use verin_api::SolvingOperations;
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let f = ctx.add(ctx.power(x, int(ctx, 2))?, int(ctx, -4))?;
+        let (answer, log) = record(ctx, |ctx| ctx.solve(f, &[x], Default::default()));
+        check_modified_inputs(
+            ctx,
+            "solve",
+            answer,
+            &log,
+            &[
+                (0, Value::Expr(x)),
+                (1, Value::List(vec![Value::Expr(symbol(ctx, "y"))])),
+            ],
+        )
+    });
+}
+
+#[test]
+fn limit_step_binds_point_and_side() {
+    use verin_api::{CalculusOperations, LimitOptions};
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let f = ctx.add(x, int(ctx, 1))?;
+        let to = Some(int(ctx, 0));
+        let (answer, log) = record(ctx, |ctx| {
+            ctx.limit(
+                f,
+                x,
+                LimitOptions {
+                    to,
+                    ..Default::default()
+                },
+            )
+        });
+        check_modified_inputs(
+            ctx,
+            "limit",
+            answer,
+            &log,
+            &[
+                (2, Value::Expr(int(ctx, 1))),
+                (3, Value::Text("left".into())),
+            ],
+        )
+    });
+}
+
+#[test]
+fn antiderivative_step_binds_integrand_and_variable() {
+    use verin_api::IntegrationOperations;
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let (answer, log) = record(ctx, |ctx| ctx.integrate(x, x, Default::default()));
+        check_modified_inputs(
+            ctx,
+            "integrate",
+            answer,
+            &log,
+            &[
+                (0, Value::Expr(int(ctx, 1))),
+                (1, Value::Expr(symbol(ctx, "y"))),
+            ],
+        )
+    });
+}

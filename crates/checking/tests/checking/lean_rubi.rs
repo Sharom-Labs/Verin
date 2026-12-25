@@ -292,3 +292,23 @@ fn lean_coverage_on_rubi_problems() {
     }
     println!("Lean Rubi sample: {counts:?}");
 }
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn the_whole_derivative_theorem_concludes_the_real_branch() {
+    with_ctx(|ctx| {
+        let mut c = certificate(ctx, "log(x)")?;
+        let NodeView::Guarded { value, .. } = ctx.view(c.payload[2])? else {
+            panic!("expected a positive-ray guard");
+        };
+        c.payload[2] = value;
+        c.claim = ctx.claim_call(BuiltinFunction::Tuple, &c.payload[..3])?;
+        let statement = lean_claim(ctx, &c)?.statement;
+        let (_, conclusion) = statement.split_once("(nhds verin_t)) : ").unwrap();
+        assert!(
+            conclusion.contains("(0 : ℝ) < verin_v") && conclusion.contains("HasDerivAt"),
+            "{statement}"
+        );
+        Ok(())
+    });
+}
