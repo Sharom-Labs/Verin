@@ -1,0 +1,61 @@
+# Solutions of `equations` (separated by `;`) for `unknowns` in the given domains,
+# known from the reason given, not from this program. `members` lists all
+# solutions after `only`, and some of them after `some`; `others` are no
+# solutions. With a parameter, the answer is read at the value in `parameter`.
+# Rows marked `open` in the first column may stay unsolved.
+#
+# state	domains	unknowns	equations	parameter	members	others	reason
+right	x: Complexes	x	exp(x) = 0		only	0; 1; I	exp has no zeros
+right	x: Complexes	x	x*exp(x) = 0		only 0	1	a product, and exp has no zeros
+right	x: Complexes	x	(x^2 - 1)*exp(x) = 0		only 1; -1	0	a product
+right	x: PositiveReals	x	x*(x + 1)*exp(x) = 0		only	1	0 and -1 are not positive
+right	x: Complexes	x	exp(x) - exp(2*x) = 0		some 0; 2*pi*I; -2*pi*I	1; pi*I	exp(x) = 1
+right	x: Complexes	x	exp(x)*log(x) = 0		only 1	0; 2	log(x) = 0 only at 1
+right	x: Complexes	x	x*exp(1/x) = 0		only	0; 1	undefined at 0, no zero elsewhere
+open	x: Complexes, a: Complexes	x	a*exp(x) = 0	a = 0	some 0; 1; I		holds everywhere
+open	x: Complexes, a: Complexes	x	a*exp(x) = 0	a = 2	only	0; 1; I	exp has no zeros
+open	x: Complexes	x	x/x - 1 = 0		some 2; -3; I	0	an identity, undefined at 0
+open	x: Complexes	x	log(x) - log(x) = 0		some 2; -3; I	0	an identity, undefined at 0
+open	x: Complexes	x	1/x - 1/x = 0		some 2; -3; I	0	an identity, undefined at 0
+open	x: Complexes	x	(x^2 - 1)/(x - 1) - x - 1 = 0		some 2; -3; I	1	an identity, undefined at 1
+open	x: Complexes	x	tan(x)*cos(x) - sin(x) = 0		some 2; -3; I	pi/2; -pi/2	an identity, undefined at the poles of tan
+right	x: Complexes	x	1/(x - 1) - 1/(x - 1) + x - 1 = 0		only	1; 0	the only candidate 1 is a pole
+open	x: Complexes	x	sin(x)^2 + cos(x)^2 - 1 = 0		some 0; 2; -3; I		an identity
+open	x: Complexes	x	exp(2*x) - exp(x)^2 = 0		some 0; 2; -3; I		an identity
+open	x: Complexes	x	(exp(x) + 1)^2 - exp(2*x) - 2*exp(x) - 1 = 0		some 0; 2; -3; I		an identity
+open	x: Reals	x	log(x) + log(x + 1) - log(x^2 + x) = 0		some 2; 1/2; -1/3	0; -1; -3	the phases add up except for x < -1, where the sum is 2*pi*I
+open	x: PositiveReals	x	log(x^2) - 2*log(x) = 0		some 2; 1/3	-3	an identity for x > 0
+open	x: Reals	x	log(x^2) - 2*log(x) = 0		some 2; 1/3	0; -3	the difference is -2*pi*I for x < 0
+open	x: Reals	x	sqrt(x^2) - x = 0		some 0; 2	-3	sqrt(x^2) = |x|
+open	x: Integers	x	exp(x) - 2 = 0		only	0; 1	log(2) is not an integer
+right	x: Integers	x	exp(x) - 1 = 0		only 0	1	0 is an integer
+open	x: Integers	x	x^2 - 2 = 0		only	1; 2	sqrt(2) is irrational
+open	x: Integers	x	sin(x) = 0		only 0	1; 3	n*pi is an integer only for n = 0
+right	x: Integers	x	cos(pi*x) - 1 = 0		some 0; 2; -4	1; 3	cos(pi*n) = (-1)^n
+right	x: Integers	x	2*x^2 - 3*x + 1 = 0		only 1	0; 2	the other root is 1/2
+right	x: PositiveReals	x	exp(x) - 1/2 = 0		only	1	log(1/2) < 0
+right	x: NegativeReals	x	exp(x) - 1/2 = 0		only -log(2)	-1	log(1/2) < 0
+right	x: PositiveReals	x	exp(x) - 1 = 0		only	1	0 is not positive
+right	x: NonnegativeReals	x	exp(x) - 1 = 0		only 0	1	0 is nonnegative
+right	x: PositiveReals, a: Reals	x	exp(x) - a = 0	a = 2	only log(2)	1	log(a) > 0 for a > 1
+open	x: PositiveReals, a: Reals	x	exp(x) - a = 0	a = 1/2	only	1	log(a) < 0 for a < 1
+right	x: PositiveReals, a: Reals	x	exp(x) - a = 0	a = 0	only	1	exp has no zeros
+right	x: PositiveReals, a: Reals	x	exp(x) - a = 0	a = -1	only	1	exp(x) > 0 for real x
+right	x: PositiveReals	x	cosh(x) - 2 = 0		only log(2 + sqrt(3))	1	the other root is negative
+right	x: NegativeReals	x	cosh(x) - 2 = 0		only -log(2 + sqrt(3))	-1	the other root is positive
+open	x: Interval(0, 1, false, false)	x	exp(x) - 5 = 0		only	0; 1	log(5) > 1
+open	x: Interval(0, 1, false, false)	x	exp(x) - 2 = 0		only log(2)	0; 1	0 < log(2) < 1
+open	x: Interval(0, 1, false, false)	x	sin(x) = 0		only 0	1; 1/2	n*pi is in [0, 1] only for n = 0
+open	x: Interval(0, 1, false, false)	x	x^2 - x - 1 = 0		only	0; 1	the roots are 1.618... and -0.618...
+open	x: PositiveReals, a: Reals	x	x^2 - a = 0	a = 2	only sqrt(2)	1	one root is positive
+right	x: PositiveReals, a: Reals	x	x^2 - a = 0	a = 0	only	1	0 is not positive
+open	x: PositiveReals, a: Reals	x	x^2 - a = 0	a = -1	only	1	the roots are not real
+right	p: PositiveReals, y: Complexes	p, y	p + y = 0; y^2 = 1		only 1, -1		p = -y > 0
+open	p: Reals, y: Complexes	p, y	p + y = 0; y^2 = -1		only		p = -y is not real
+right	n: Integers, y: Reals	n, y	n + y = 1/2; y^2 = 1/4		only 0, 1/2; 1, -1/2		both n are integers
+right	n: Integers, y: Reals	n, y	2*n + y = 1; y^2 = 4		only		n = -1/2 or 3/2
+open	p: PositiveReals, y: Reals, a: Reals	p, y	p + y = a; y^2 = 1	a = 2	only 1, 1; 3, -1		p = a - y > 0
+open	p: PositiveReals, y: Reals, a: Reals	p, y	p + y = a; y^2 = 1	a = 1/2	only 3/2, -1		p = a - y > 0
+open	p: PositiveReals, y: Reals, a: Reals	p, y	p + y = a; y^2 = 1	a = 1	only 2, -1		p = a - y > 0
+open	p: PositiveReals, y: Reals, a: Reals	p, y	p + y = a; y^2 = 1	a = -1	only		p = a - y > 0
+open	p: PositiveReals, y: Reals, a: Reals	p, y	p + y = a; y^2 = 1	a = -2	only		p = a - y > 0

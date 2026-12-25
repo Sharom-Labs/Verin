@@ -49,19 +49,26 @@ const GROWTH: [&str; 22] = [
 /// Where the values are taken, the second well past the first.
 const FAR: [&str; 2] = ["900", "3600"];
 
-struct Numbers(u64);
+/// How many of [`GROWTH`] have cheap enclosures.
+const ELEMENTARY: usize = 13;
+
+struct Numbers {
+    state: u64,
+    /// Only the first so many of [`GROWTH`] are used.
+    pool: usize,
+}
 
 impl Numbers {
     fn next(&mut self, below: usize) -> usize {
-        self.0 = self
-            .0
+        self.state = self
+            .state
             .wrapping_mul(6364136223846793005)
             .wrapping_add(1442695040888963407);
-        ((self.0 >> 33) % below as u64) as usize
+        ((self.state >> 33) % below as u64) as usize
     }
 
     fn piece(&mut self) -> &'static str {
-        GROWTH[self.next(GROWTH.len())]
+        GROWTH[self.next(self.pool)]
     }
 
     fn expression(&mut self) -> String {
@@ -183,8 +190,8 @@ fn false_limits_disagree_with_values_far_out() {
     });
 }
 
-fn growth_agrees_with_values(seed: u64, count: usize) {
-    let mut numbers = Numbers(seed);
+fn growth_agrees_with_values(pool: usize, seed: u64, count: usize) {
+    let mut numbers = Numbers { state: seed, pool };
     let mut wrong = String::new();
     let mut compared = 0;
     for _ in 0..count {
@@ -216,14 +223,20 @@ fn growth_agrees_with_values(seed: u64, count: usize) {
     assert!(2 * compared > count, "{compared} of {count} compared");
 }
 
+/// Regular tier: a few expressions of elementary functions.
+#[test]
+fn limits_of_elementary_functions_agree_with_values_far_out() {
+    growth_agrees_with_values(ELEMENTARY, 7, 3);
+}
+
 #[test]
 #[ignore = "slow: enclosures of large values"]
 fn limits_of_growth_functions_agree_with_values_far_out() {
-    growth_agrees_with_values(5, 40);
+    growth_agrees_with_values(GROWTH.len(), 5, 40);
 }
 
 #[test]
 #[ignore = "slow: enclosures of large values"]
 fn limits_of_growth_functions_agree_with_values_far_out_more_often() {
-    growth_agrees_with_values(1224, 600);
+    growth_agrees_with_values(GROWTH.len(), 1224, 600);
 }

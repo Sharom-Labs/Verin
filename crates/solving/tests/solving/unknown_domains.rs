@@ -34,14 +34,11 @@ fn a_factor_that_is_an_exponential_adds_no_solution() {
 #[test]
 fn periodic_solutions_follow_the_domain() {
     // Which members of the family are in the set is not decided.
-    for (set, input) in [
-        ("Integers", "sin(x)"),
-        ("Integers", "cos(x) - 1"),
-        ("PositiveReals", "sin(x)"),
-    ] {
-        let got = solved_declared(&[("x", set)], input, "x");
-        assert!(got.starts_with("solve("), "{input}, x in {set}: {got}");
-    }
+    wrong(&[
+        ("Integers", "sin(x)", "solve((sin(x) = 0,), (x,))"),
+        ("Integers", "cos(x) - 1", "solve((cos(x) - 1 = 0,), (x,))"),
+        ("PositiveReals", "sin(x)", "solve((sin(x) = 0,), (x,))"),
+    ]);
     assert_eq!(
         solved_declared(&[("x", "Reals")], "sin(x)", "x"),
         "ImageSet(_0·π, _0)"
@@ -101,7 +98,7 @@ fn an_equation_polynomial_algebra_cannot_read_is_unsolved() {
 }
 
 #[test]
-fn an_equation_that_always_holds_is_not_empty() {
+fn an_identity_that_is_not_recognized_is_unsolved() {
     let got = solved("(exp(x) + 1)^2 - exp(2*x) - 2*exp(x) - 1", "x");
-    assert_ne!(got, "FiniteSet()");
+    assert!(got.starts_with("solve("), "{got}");
 }

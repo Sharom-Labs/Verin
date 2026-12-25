@@ -1,0 +1,118 @@
+# Limits of `expression` in a real `x` whose answers are known from the reason
+# given, not from this program. A parameter `s` is real; `answer` then lists one
+# answer per value of `s`. An answer that leaves the limit undecided is not wrong:
+# rows marked `open` in the first column are allowed to.
+#
+# state	to	side	expression	answer	reason
+right	infinity	both	gamma_function(x)*exp(-x)	infinity	Stirling; values: 2.4168135e+7825
+right	infinity	both	gamma_function(x)*exp(x)*x^(1/2-x)	sqrt(2*pi)	Stirling; values: errors 0.00689 to 6.96e-5
+right	infinity	both	1/gamma_function(x)	0	Stirling; values: errors 3.23e-32 to 3.74e-9129
+right	infinity	both	exp(x^2)/gamma_function(x)	infinity	x^2 beats x log x; values: 1.267524e+3900486
+right	infinity	both	log_gamma(x)/(x*log(x))	1	Stirling; values: errors 0.109 to 0.0136
+open	infinity	both	log_gamma(x) - x*log(x) + x	-infinity	Stirling: -log(x)/2 + log(2 pi)/2; values: -35.922423
+open	infinity	both	log_gamma(x) - (x-1/2)*log(x) + x	log(2*pi)/2	Stirling constant; values: errors 0.00274 to 2.78e-5
+right	infinity	both	gamma_function(x+1)/gamma_function(x) - x	0	identically 0 (recurrence); values: errors 2.49e-60 to 0.0
+right	infinity	both	gamma_function(x+1/2)/(gamma_function(x)*sqrt(x))	1	DLMF 5.11.12; values: errors 0.00411 to 4.17e-5
+right	infinity	both	log(gamma_function(x))/x	infinity	Stirling, grows like log x; values: 72.682723
+open	infinity	both	polygamma(x, 0) - log(x)	0	DLMF 5.11.2; values: errors 0.0166 to 0.000167
+right	infinity	both	x*polygamma(x, 1)	1	psi' ~ 1/x; values: errors 0.0166 to 0.000167
+right	infinity	both	x^2*polygamma(x, 2)	-1	psi'' ~ -1/x^2, sign (-1)^(k+1); values: errors 0.0335 to 0.000333
+right	infinity	both	polygamma(x, 1)*exp(x)	infinity	only algebraic decay; values: 3.6900498e+1299
+right	infinity	both	gamma_upper(x, 1/2)*exp(x)*sqrt(x)	1	Gamma(s,x) ~ x^(s-1) exp(-x); values: errors 0.0157 to 0.000167
+right	infinity	both	gamma_upper(x, -3/2)*exp(x)*x^(5/2)	1	same, negative order; values: errors 0.074 to 0.000832
+right	infinity	both	gamma_upper(x, 1/2)*exp(2*x)	infinity	exp(x)/sqrt(x); values: 2.0205747e+1301
+right	infinity	both	gamma_lower(x, 1/2)	sqrt(pi)	Gamma(1/2); values: errors 1.15e-14 to 0.0
+right	infinity	both	imaginary_error_function(x)*exp(-x^2)*x	1/sqrt(pi)	erfi ~ exp(x^2)/(x sqrt(pi)); values: errors 0.000306 to 3.13e-8
+right	-infinity	both	imaginary_error_function(x)*exp(-x)	-infinity	odd, exp(x^2) growth; values: -7.0586061e+3910913
+right	infinity	both	complementary_error_function(x)*exp(x)	0	exp(-x^2); values: errors 7.81e-390 to 6.14e-3908316
+right	infinity	both	complementary_error_function(x)*exp(x^2)*x	1/sqrt(pi)	DLMF 7.12.1; values: errors 0.000305 to 3.13e-8
+right	infinity	both	exponential_integral(x)*x*exp(-x)	1	Ei ~ exp(x)/x; values: errors 0.0353 to 0.000334
+right	-infinity	both	exponential_integral(x)*x*exp(-x)	1	Ei ~ exp(x)/x also at -oo; values: errors 0.0309 to 0.000333
+right	-infinity	both	exponential_integral(x)*exp(-2*x)	-infinity	exp(-x)/x at -oo; values: -3.6882061e+1299
+right	infinity	both	hyperbolic_sine_integral(x)*exp(-x)*x	1/2	Shi ~ exp(x)/(2x); values: errors 0.0177 to 0.000167
+right	-infinity	both	hyperbolic_sine_integral(x)*exp(x)	0	Shi odd: -exp(-x)/(2|x|)*exp(x) -> 0; values: errors 0.017 to 0.000167
+right	infinity	both	hyperbolic_cosine_integral(x)*exp(-x)	0	Chi ~ exp(x)/(2x); values: errors 0.017 to 0.000167
+right	infinity	both	logarithmic_integral(x)*log(x)/x	1	prime number theorem scale; values: errors 0.148 to 0.014
+right	infinity	both	airy_ai(x)*exp(2*x^(3/2)/3)*x^(1/4)	1/(2*sqrt(pi))	DLMF 9.7.5; values: errors 0.000175 to 1.79e-7
+right	infinity	both	airy_bi(x)*exp(-x)	infinity	exp(2 x^(3/2)/3); values: 2.3418536e+285201
+right	infinity	both	airy_ai(x)*airy_bi(x)*sqrt(x)	1/(2*pi)	product of the leading terms; values: errors 8.88e-7 to 9.21e-13
+right	infinity	both	modified_bessel_first_kind(x, 0)*exp(-x)	0	I_0 ~ exp(x)/sqrt(2 pi x); values: errors 0.00399 to 3.99e-17
+right	infinity	both	modified_bessel_first_kind(x, -1/3)*exp(-x)*sqrt(x)	1/sqrt(2*pi)	any real order; values: errors 0.000929 to 9.24e-6
+right	infinity	both	modified_bessel_second_kind(x, 1)*exp(x)*sqrt(x)	sqrt(pi/2)	DLMF 10.40.2; values: errors 0.0153 to 0.000157
+right	infinity	both	modified_bessel_first_kind(x, 1)*modified_bessel_second_kind(x, 1)*x	1/2	DLMF 10.40; values: errors 0.000203 to 2.08e-8
+right	infinity	both	lambert_w(x, 0)/log(x)	1	W ~ log x; values: errors 0.215 to 0.0576
+open	infinity	both	lambert_w(x, 0) - log(x)	-infinity	-log log x; values: -4.2404952
+right	infinity	both	sinh(x)*exp(-x)	1/2	definition; values: errors 2.09e-27 to 0.0
+right	-infinity	both	cosh(x)*exp(x)	1/2	definition; values: errors 2.09e-27 to 0.0
+right	infinity	both	(1 - tanh(x))*exp(2*x)	2	2/(1+exp(-2x)); values: errors 8.36e-27 to 3.82e-1396
+right	infinity	both	cosh(x)^2 - sinh(x)^2	1	identity; values: errors 0.0 to 5.32e-1396
+right	infinity	both	zeta_function(x)	1	Dirichlet series; values: errors 7.21e-10 to 6.29e-904
+open	infinity	both	(zeta_function(x) - 1)*2^x	1	next term (2/3)^x; values: errors 4.49e-6 to 9.74e-299
+right	infinity	both	exp(-x)/sine_integral(x)	0	Si -> pi/2; values: errors 4.16e-14 to 5.75e-1304
+right	infinity	both	log(x+1)/log(x)	1	elementary; values: errors 1.09e-5 to 1.36e-34
+right	infinity	both	exp(sqrt(log(x)))/x	0	sqrt(log) < log; values: errors 0.209 to 0.00565
+right	infinity	both	arctan(x)	pi/2	definition; values: errors 0.0329 to 0.000333
+right	-infinity	both	arctan(x)	-pi/2	definition; values: errors 0.0329 to 0.000333
+right	infinity	both	x*(arctan(x) - pi/2)	-1	arctan(x)=pi/2-arctan(1/x); values: errors 0.000361 to 3.7e-8
+right	infinity	both	arsinh(x) - log(x)	log(2)	log form; values: errors 0.000271 to 2.78e-8
+right	infinity	both	arcosh(x) - log(x)	log(2)	log form; values: errors 0.000271 to 2.78e-8
+right	infinity	both	exp(-x)*sin(x)	0	bounded factor; values: errors 5.59e-14 to 1.34e-1304
+open	infinity	both	exp(-2*x)/(exp(exp(-x)*sin(x)) - 1)	no_limit	poles at x=n pi; ->0 between them; values: 1.51e+48 at x=15.708-+tiny; 5.26e+55 at x=28.2743-+tiny
+open	infinity	both	exp(-x)/(exp(sin(log(x))/x) - 1)	no_limit	poles at x=exp(n pi); values:
+open	infinity	both	exp(-x)/(exp(x + exp(-x)*sin(x)) - exp(x))	no_limit	poles at x=n pi; values: 1.51e+48 at x=15.708-+tiny; 5.26e+55 at x=28.2743-+tiny
+open	infinity	both	exp(-x)/sin(x)	no_limit	poles at x=n pi; values: 1.51e+48 at x=15.708-+tiny; 5.26e+55 at x=28.2743-+tiny
+open	infinity	both	tan(x)*exp(-x)	no_limit	poles at x=(n+1/2) pi; values: 3.13e+49 at x=17.2788-+tiny; 1.09e+56 at x=29.8451-+tiny
+open	infinity	both	exp(-x)/bessel_first_kind(x, 0)	no_limit	J_0 has infinitely many real zeros; values: sign change of J_0 at x=124.87931
+open	infinity	both	exp(-x)/airy_ai(-x)	no_limit	Ai has infinitely many negative zeros; values: sign change of Ai at x=32.7381
+open	infinity	both	exp(x)*(2 + sin(x))	infinity	factor between 1 and 3; values: 2.0495882e+1303
+open	infinity	both	exp(x)*(1 + sin(x))	no_limit	0 at x=(2n+3/2) pi, large elsewhere; values: 0.0 vs 3.62e+24
+right	infinity	both	sin(x)/x	0	bounded factor; values: errors 6.29e-5 to 3.08e-34
+right	infinity	both	cos(x^2 + x)	no_limit	takes 1 and -1; values 1 and -1 at x near 56
+right	infinity	both	1/(s*x + 1)	s=0: 1; s=2: 0; s=-3: 0	cases; values: s=0: errors 0.0 to 0.0; s=2: errors 0.0162 to 0.000167; s=-3: errors 0.0111 to 0.000111
+right	infinity	both	(x + 1)/(s*x^2 + 1)	s=0: infinity; s=2: 0; s=-3: 0	cases; values: s=0: 3001.37; s=2: errors 0.017 to 0.000167; s=-3: errors 0.0113 to 0.000111
+right	0	both	x^2/(s*x + x^2)	s=0: 1; s=2: 0; s=-3: 0	cases; values: s=0: errors 0.0 to 0.0; s=2: errors 5.0e-5 to 5.0e-13; s=-3: errors 3.33e-5 to 3.33e-13
+right	infinity	both	1/(s*exp(x) + 1)	s=0: 1; s=2: 0; s=-3: 0	cases; values: s=0: errors 0.0 to 0.0; s=2: errors 3.23e-14 to 4.52e-1304; s=-3: errors 2.15e-14 to 3.01e-1304
+right	infinity	both	(1 + s^2*exp(x))^(1/x)	s=0: 1; s=2: exp(1); s=-3: exp(1)	cases; values: s=0: errors 0.0 to 0.0; s=2: errors 0.000377 to 3.77e-32; s=-3: errors 0.000597 to 5.97e-32
+right	infinity	both	log(1 + s^2*exp(x))/x	s=0: 0; s=2: 1; s=-3: 1	cases; values: s=0: errors 0.0 to 0.0; s=2: errors 0.000139 to 1.39e-32; s=-3: errors 0.00022 to 2.2e-32
+open	infinity	both	1/(1 + x*(sin(s)^2 + cos(s)^2 - 1))	s=0: 1; s=2: 1; s=-3: 1	the coefficient of x is identically 0; values: 1 at x=1e6 for s=0.3, 2, -7
+right	infinity	both	log(exp(4*I - x)) + x	4*I - 2*pi*I	principal log: 4 > pi; values: errors 3.11e-61 to 3.11e-61
+right	infinity	both	log(exp(4*I - x) + exp(-2*x)) + x	4*I - 2*pi*I	principal log: 4 > pi; values: errors 6.46e-14 to 3.11e-61
+right	infinity	both	sqrt(exp(6*I - 2*x))*exp(x)	-exp(3*I)	principal root: arg 6-2pi; values: errors 8.02e-62 to 7.78e-62
+right	infinity	both	exp(x + I)	complex_infinity	direction exp(I), not real; values: value at last point has modulus 1.11e+1303, arg 1.0
+right	-infinity	both	log(x)*exp(-x)	infinity	log(x) = log(-x) + pi*I: the direction tends to that of the positive reals
+right	0	right	log(-1 + I*x)	pi*I	above the cut; values: errors 0.0001 to 1.0e-12
+right	0	left	log(-1 + I*x)	-pi*I	below the cut; values: errors 0.0001 to 1.0e-12
+right	0	right	log(-1 - I*x)	-pi*I	below the cut; values: errors 0.0001 to 1.0e-12
+right	0	left	log(-2 - x + I*x^2)	log(2) + pi*I	above the cut although the first coefficient is real; values: errors 5.0e-5 to 5.0e-13
+right	0	left	log(-2 + x - I*x^3)	log(2) + pi*I	x^3<0: above the cut; values: errors 5.0e-5 to 5.0e-13
+right	0	right	sqrt(-4 - I*x)	-2*I	below; values: errors 2.5e-5 to 2.5e-13
+right	0	left	sqrt(-4 - I*x)	2*I	above; values: errors 2.5e-5 to 2.5e-13
+right	0	right	(-8 - I*x)^(1/3)	1 - sqrt(3)*I	below; values: errors 8.33e-6 to 8.33e-14
+right	0	right	(-8 + I*x)^(1/3)	1 + sqrt(3)*I	above; values: errors 8.33e-6 to 8.33e-14
+right	0	right	sqrt(-x^2 - I*x^3)/x	-I	below: root is -I x; values: errors 5.0e-5 to 5.0e-13
+right	0	left	sqrt(-x^2 - I*x^3)/x	-I	above: root is I|x|, divided by x<0; values: errors 5.0e-5 to 5.0e-13
+open	0	right	arcsin(2 + I*x)	pi/2 + I*log(2+sqrt(3))	upper side; values: errors 5.77e-5 to 5.77e-13
+open	0	right	arcsin(2 - I*x)	pi/2 - I*log(2+sqrt(3))	lower side; values: errors 5.77e-5 to 5.77e-13
+open	0	right	arccos(2 + I*x)	-I*log(2+sqrt(3))	upper side; values: errors 5.77e-5 to 5.77e-13
+open	0	right	arccos(-2 - I*x)	pi + I*log(2+sqrt(3))	lower side; values: errors 5.77e-5 to 5.77e-13
+open	0	right	arctan(2*I + x)	pi/2 + I*log(3)/2	right of the cut; values: errors 3.33e-5 to 3.33e-13
+open	0	left	arctan(2*I + x)	-pi/2 + I*log(3)/2	left of the cut; values: errors 3.33e-5 to 3.33e-13
+open	0	right	arcosh(1/2 + I*x)	I*pi/3	above; values: errors 0.000115 to 1.15e-12
+open	0	left	arcosh(1/2 + I*x)	-I*pi/3	below; values: errors 0.000115 to 1.15e-12
+open	0	right	artanh(2 + I*x)	log(3)/2 + I*pi/2	above; values: errors 3.33e-5 to 3.33e-13
+open	0	right	artanh(2 - I*x)	log(3)/2 - I*pi/2	below; values: errors 3.33e-5 to 3.33e-13
+open	0	right	arsinh(2*I + x)	log(2+sqrt(3)) + I*pi/2	right; values: errors 5.77e-5 to 5.77e-13
+open	0	left	arsinh(2*I + x)	-log(2+sqrt(3)) + I*pi/2	left; values: errors 5.77e-5 to 5.77e-13
+open	0	right	polylog(2 + I*x, 2) - polylog(2 - I*x, 2)	2*pi*I*log(2)	jump of Li_2; values: errors 7.85e-9 to 7.85e-25
+open	0	right	exponential_integral(-1 + I*x) - exponential_integral(-1 - I*x)	2*pi*I	jump of Ei; values: errors 7.36e-5 to 7.36e-13
+open	0	right	lambert_w(-1 + I*x, 0) + lambert_w(-1 - I*x, 0)	2*real_part(lambert_w(-1, 0))	conjugate values; values: errors 0.000119 to 1.19e-12
+right	infinity	both	s*x/(s*x)	s=0: undefined; s=2: 1; s=-3: 1	0/0 for s=0
+right	infinity	both	1/(s*log(x) + 1)	s=0: 1; s=2: 0; s=-3: 0	cases
+right	infinity	both	1/(s*x*exp(x) + x)	s=0: 0; s=2: 0; s=-3: 0	x*exp(x) or x diverges
+right	infinity	both	x/(s*exp(x) + x)	s=0: 1; s=2: 0; s=-3: 0	exp(x) dominates unless s = 0
+right	0	right	x/(s*x^2 + s^2*x + x^3)^(1/2)	s=0: infinity; s=2: 0; s=-3: 0	x^(-1/2) for s = 0, else sqrt(x)/|s|
+open	0	right	(s^2 + x)^(1/2)/x^(1/2)	s=0: 1; s=2: infinity; s=-3: infinity	sqrt(x)/sqrt(x) for s = 0
+open	infinity	both	exp(x + I*log(x))	complex_infinity	the direction rotates
+open	infinity	both	exp(-x + I*log(x))	0	modulus exp(-x)
+right	infinity	both	exp(x)/exp(x + 4*I)	exp(-4*I)	quotient of the exponentials
+right	infinity	both	log(exp(x + 4*I)) - x	4*I - 2*pi*I	principal log: 4 > pi
