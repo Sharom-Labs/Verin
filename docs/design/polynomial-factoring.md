@@ -37,9 +37,9 @@ that must occur together in every factor. A single group proves
 irreducibility; several groups are accepted only if their lifted products
 all divide exactly and exhaust the input. Overflow, an inconclusive
 partition, or failed reconstruction does not exclude any factors: the
-subset search remains a fallback. Above degree 512, it has a fixed trial
-budget, and a large unresolved image returns undecided rather than trying
-all subsets. The lattice attempt itself is limited by both the polynomial
+subset search remains a fallback. Above degree 512, it has a trial
+budget that resets after each exact split. Exhausting that budget without
+another split returns undecided rather than trying all subsets. The lattice attempt itself is limited by both the polynomial
 degree and the number of modular leaves.
 
 Lift a balanced product tree of monic factors and Bézout inverses by squaring

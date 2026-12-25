@@ -1,3 +1,5 @@
+use verin_kernel::ErrorKind;
+
 use super::is_not_polynomial;
 use crate::support::*;
 
@@ -119,6 +121,40 @@ fn algebraic_coefficients_contribute_their_exact_relations() {
         assert_eq!(gcd(ctx, quadratic, linear)?, linear);
         assert_eq!(gcd(ctx, linear, quadratic)?, linear);
         assert_eq!(gcd(ctx, parse(ctx, "x^2 - 3"), linear)?, parse(ctx, "1"));
+        Ok(())
+    });
+}
+
+#[test]
+fn gcd_does_not_treat_composite_radicals_as_independent() {
+    with_ctx(|ctx| {
+        for (left, right) in [
+            ("x^4-2*x^2-1", "x-sqrt(1+sqrt(2))"),
+            ("x^2-a-1", "x-sqrt(a+1)"),
+        ] {
+            let divisor = parse(ctx, right);
+            match gcd(ctx, parse(ctx, left), divisor) {
+                Ok(value) => assert_eq!(value, divisor),
+                Err(error) => assert_eq!(error.kind, ErrorKind::PrecisionNotReached),
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn gcd_with_radicals_uses_known_coefficient_support() {
+    with_ctx(|ctx| {
+        for (left, right, expected) in [
+            ("sqrt(2)*x", "sqrt(3)*x", "x"),
+            ("sqrt(2)*x^513", "x^514", "x^513"),
+            ("sqrt(2)*x^2*y", "sqrt(3)*x*y^2+I*x^2*y", "x*y"),
+        ] {
+            assert_eq!(
+                gcd(ctx, parse(ctx, left), parse(ctx, right))?,
+                parse(ctx, expected)
+            );
+        }
         Ok(())
     });
 }

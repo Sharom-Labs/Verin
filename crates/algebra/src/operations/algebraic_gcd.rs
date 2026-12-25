@@ -16,6 +16,64 @@ type Polynomial = Vec<Coefficient>;
 const MAX_EXTENSION: usize = 32;
 const MAX_DEGREE: usize = 512;
 
+/// With a monomial operand, the GCD depends only on the support of the
+/// two polynomials. A coefficient with exactly one radical monomial is
+/// nonzero without needing relations between different radicals.
+fn monomial_gcd(
+    ctx: &Ctx<'_>,
+    generators: &Generators,
+    roots: &[NumericRoot],
+    left: Expr,
+    right: Expr,
+) -> Result<Option<Expr>, Error> {
+    let read = |e| crate::ring::reduce_roots(ctx, to_polynomial(ctx, generators, e)?, roots);
+    let a = read(left)?;
+    let b = read(right)?;
+    if a.terms().len() != 1 && b.terms().len() != 1 {
+        return Ok(None);
+    }
+    let minima = |p: &MultivariateRationalPolynomial| -> Result<_, Error> {
+        let mut support = std::collections::BTreeSet::new();
+        let mut minimum: Option<Vec<u32>> = None;
+        for (term, _) in p.terms() {
+            ctx.check()?;
+            let mut exponents = term.exponents().to_vec();
+            for root in roots {
+                exponents[root.index] = 0;
+            }
+            if !support.insert(exponents.clone()) {
+                // Two radical products contribute to the same coefficient.
+                // They might cancel in their actual algebraic extension.
+                return Ok(None);
+            }
+            if let Some(current) = &mut minimum {
+                for (value, exponent) in current.iter_mut().zip(exponents) {
+                    *value = (*value).min(exponent);
+                }
+            } else {
+                minimum = Some(exponents);
+            }
+        }
+        Ok(Some(minimum))
+    };
+    let (Some(a), Some(b)) = (minima(&a)?, minima(&b)?) else {
+        return Ok(None);
+    };
+    let exponents = match (a, b) {
+        (Some(a), Some(b)) => a.into_iter().zip(b).map(|(a, b)| a.min(b)).collect(),
+        (Some(only), None) | (None, Some(only)) => only,
+        (None, None) => unreachable!("one operand is a nonzero monomial"),
+    };
+    let result = MultivariateRationalPolynomial::new(
+        generators.count(),
+        MonomialOrder::Lexicographic,
+        vec![(Monomial::new(exponents), Rational::ONE)],
+        ctx.run(),
+    )
+    .map_err(from_polynomial)?;
+    to_expression(ctx, generators, &result).map(Some)
+}
+
 pub(super) fn gcd(
     ctx: &Ctx<'_>,
     generators: &Generators,
@@ -24,11 +82,11 @@ pub(super) fn gcd(
     right: Expr,
 ) -> Result<Expr, Error> {
     let [root] = roots else {
-        return Err(undecided());
+        return monomial_gcd(ctx, generators, roots, left, right)?.ok_or_else(undecided);
     };
     let degree = root.order as usize;
     if generators.count() > 2 || degree > MAX_EXTENSION {
-        return Err(undecided());
+        return monomial_gcd(ctx, generators, roots, left, right)?.ok_or_else(undecided);
     }
     let mut modulus = vec![Rational::ZERO; degree + 1];
     modulus[0] = root.value.negate();
@@ -38,7 +96,7 @@ pub(super) fn gcd(
         modulus: Coefficient::new(modulus),
     };
     let variable = (generators.count() == 2).then(|| 1 - root.index);
-    let read = |expression| -> Result<Polynomial, Error> {
+    let read = |expression| -> Result<Option<Polynomial>, Error> {
         let polynomial = to_polynomial(ctx, generators, expression)?;
         let mut coefficients = Vec::<Vec<Rational>>::new();
         for (monomial, c) in polynomial.terms() {
@@ -46,7 +104,7 @@ pub(super) fn gcd(
             let exponents = monomial.exponents();
             let x = variable.map_or(0, |i| exponents[i] as usize);
             if x > MAX_DEGREE {
-                return Err(undecided());
+                return Ok(None);
             }
             let power = exponents[root.index];
             let q = root.value.power(i64::from(power / root.order), ctx.run())?;
@@ -62,9 +120,11 @@ pub(super) fn gcd(
         }
         let mut coefficients: Polynomial = coefficients.into_iter().map(Coefficient::new).collect();
         trim(&mut coefficients);
-        Ok(coefficients)
+        Ok(Some(coefficients))
     };
-    let (mut a, mut b) = (read(left)?, read(right)?);
+    let (Some(mut a), Some(mut b)) = (read(left)?, read(right)?) else {
+        return monomial_gcd(ctx, generators, roots, left, right)?.ok_or_else(undecided);
+    };
     while !b.is_empty() {
         ctx.check()?;
         let r = field.remainder(a, &b)?;

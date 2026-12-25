@@ -473,3 +473,24 @@ fn shared_variables_do_not_require_the_cofactors_to_generate_one() {
         Ok(())
     });
 }
+
+#[test]
+fn algebraic_coefficient_gcds_are_not_refuted_by_the_cartesian_checker() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let two = int(ctx, 2);
+        let radical = ctx.power(two, fraction(ctx, 1, 2))?;
+        let left = ctx.add(ctx.power(x, two)?, int(ctx, -2))?;
+        let right = ctx.add(x, ctx.multiply(int(ctx, -1), radical)?)?;
+        assert_eq!(
+            checked(
+                ctx,
+                "gcd",
+                &[Value::Expr(left), Value::Expr(right)],
+                &Value::Expr(right)
+            )?,
+            EvidenceLevel::Inconclusive
+        );
+        Ok(())
+    });
+}

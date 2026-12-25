@@ -89,8 +89,12 @@ impl Binomial {
         })
     }
 
+    pub(crate) fn negative_real(&self) -> bool {
+        self.degree % 2 == self.parity
+    }
+
     pub(crate) fn real_count(&self) -> usize {
-        usize::from(self.parity == 0) + usize::from(self.degree % 2 == self.parity)
+        usize::from(self.parity == 0) + usize::from(self.negative_real())
     }
 
     /// Real roots first, in ascending order. Then consider conjugate
@@ -98,7 +102,7 @@ impl Binomial {
     /// taking the member with negative imaginary part first.
     pub(crate) fn root(&self, ctx: &Ctx<'_>, index: usize) -> Result<Expr, Error> {
         let n = self.degree as u64;
-        let negative = self.degree % 2 == self.parity;
+        let negative = self.negative_real();
         if index == 0 && negative {
             return ctx.multiply(ctx.integer(Integer::from_i64(-1))?, self.radius);
         }

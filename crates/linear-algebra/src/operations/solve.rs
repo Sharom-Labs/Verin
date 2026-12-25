@@ -77,7 +77,7 @@ fn solve(ctx: &Ctx<'_>, matrix: &Dense, right: &Dense) -> Result<(Expr, Vec<Expr
             Square::Singular => return augmented(ctx, matrix, right),
             Square::Outside => {}
         }
-        return ctx.with_time_budget(super::inverse::SYMBOLIC_BUDGET, |ctx| {
+        return super::inverse::with_symbolic_budget(ctx, |ctx| {
             if let Some(result) = solve_fractions(ctx, matrix, right)? {
                 return Ok(result);
             }

@@ -180,3 +180,76 @@ fn random_rational_function_systems_agree_with_exact_specializations() {
         Ok(())
     });
 }
+
+#[test]
+fn callers_set_the_time_limit_for_fraction_systems() {
+    use std::{sync::Arc, time::Duration};
+    use verin_execution::{EngineMemory, FakeClock};
+
+    // Drive the clock with observed work so the test needs no sleep and
+    // does not depend on how quickly a particular machine clears a row.
+    struct ClockRecorder(Arc<FakeClock>);
+    impl Recorder for ClockRecorder {
+        fn record(&self, _: Step) {
+            self.0.advance(Duration::from_secs(3));
+        }
+    }
+
+    let _test = verin_test_support::start();
+    for invert in [true, false] {
+        let clock = FakeClock::new();
+        let run = Run::new(
+            Limits {
+                time_limit: Some(Duration::from_secs(300)),
+                ..Limits::default()
+            },
+            Clock::Fake(clock.clone()),
+            CancelToken::new(),
+            EngineMemory::new(),
+            1,
+        );
+        Workspace::new(registry())
+            .run(
+                Arc::new(Settings {
+                    recording: true,
+                    ..Settings::default()
+                }),
+                &run,
+                |ctx| -> Result<(), Error> {
+                    let a = matrix(ctx, &[&["1/(x+1)"]]);
+                    let b = integers(ctx, &[&[2]]);
+                    let output =
+                        ctx.with_recorder(Arc::new(ClockRecorder(clock.clone())), |ctx| {
+                            if invert {
+                                inverse(ctx, a)
+                            } else {
+                                ctx.force(solve(ctx, a, b)?)
+                            }
+                        })?;
+                    assert!(clock.elapsed() > Duration::from_secs(2));
+                    let x = parse(ctx, "x");
+                    let at_x = ctx.force(ctx.substitute_exact(
+                        output,
+                        &[(x, parse(ctx, "1"))],
+                        Default::default(),
+                    )?)?;
+                    assert_eq!(at_x, integers(ctx, &[&[if invert { 2 } else { 4 }]]));
+                    Ok(())
+                },
+            )
+            .unwrap();
+    }
+}
+
+#[test]
+fn small_univariate_fraction_inverse_is_reduced() {
+    with_ctx(|ctx| {
+        let a = matrix(ctx, &[&["x/(x+1)", "0"], &["0", "x"]]);
+        let inverse = inverse(ctx, a)?;
+        let NodeView::Guarded { value, .. } = ctx.view(inverse)? else {
+            panic!("inverse lost the source domain");
+        };
+        assert_eq!(value, matrix(ctx, &[&["(x+1)/x", "0"], &["0", "1/x"]]));
+        Ok(())
+    });
+}

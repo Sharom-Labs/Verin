@@ -162,11 +162,11 @@ verin_status verin_apart(verin_context* ctx, verin_expression expression, verin_
 verin_status verin_apart_lazy(verin_context* ctx, verin_expression expression, verin_expression variable, const verin_apart_options* options, verin_expression* result);
 
 /*
- * gcd: Returns the greatest common divisor of two polynomials over the rationals, or over the Gaussian rationals when either contains `I`.
+ * gcd: Returns the greatest common divisor over the rationals or Gaussian rationals. With other numeric radical coefficients the result is monic: a monomial operand can be handled when the coefficient support is known, and otherwise univariate polynomials of degree at most 512 with a single rational radical of order at most 32 are supported when the requisite coefficient inverses exist. Other algebraic extensions, including radicals of composite symbolic bases, can be undecided.
  *   expression (expression): A polynomial.
  *   other (expression): Another polynomial.
  * Result (expression): an expression.
- * Claim (greatest_common_divisor): The result divides `expression` and `other` as polynomials over the rationals (the Gaussian rationals when either contains `I`), and every common divisor divides it; normalized to a positive leading coefficient (positive real part and nonnegative imaginary part) with the gcd of the contents.
+ * Claim (greatest_common_divisor): The result divides `expression` and `other` over their supported coefficient field, and every common divisor divides it. With rational or Gaussian rational coefficients it has the gcd of the contents and a canonical leading coefficient (positive real part and nonnegative imaginary part); with other supported algebraic coefficients it is monic when nonzero.
  * Certificate: gcd_cofactors, checked by gcd_cofactors.
  */
 typedef struct verin_gcd_options {

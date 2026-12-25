@@ -28,20 +28,17 @@ pub(super) fn analyze(input: &Poly, run: &Run) -> Result<Option<Outcome>, Polyno
             return Ok(None);
         }
     }
-    let Ok(degree) = u32::try_from(n) else {
-        return Ok(None);
-    };
     let q = Rational::new(c[0].negate(), c[n].clone(), run)?;
-    if q.abs() == Rational::ONE && n <= 4096 {
+    if q.abs() == Rational::ONE {
         return Ok(Some(Outcome::Complete(roots_of_unity(
             n,
             q.signum() > 0,
             run,
         )?)));
     }
-    let check = |prime: u32| -> Result<Option<Poly>, PolynomialError> {
+    let check = |prime: usize| -> Result<Option<Poly>, PolynomialError> {
         if let Some(r) = rational_root(&q, prime, run)? {
-            let step = n / prime as usize;
+            let step = n / prime;
             let mut d = vec![Integer::ZERO; step + 1];
             d[0] = r.numerator().negate();
             d[step] = r.denominator().clone();
@@ -49,7 +46,7 @@ pub(super) fn analyze(input: &Poly, run: &Run) -> Result<Option<Outcome>, Polyno
         }
         Ok(None)
     };
-    let mut remaining = degree;
+    let mut remaining = n;
     let mut prime = 2;
     while prime <= remaining / prime {
         run.check()?;
@@ -87,7 +84,11 @@ pub(super) fn analyze(input: &Poly, run: &Run) -> Result<Option<Outcome>, Polyno
     )])))
 }
 
-fn rational_root(q: &Rational, index: u32, run: &Run) -> Result<Option<Rational>, PolynomialError> {
+fn rational_root(
+    q: &Rational,
+    index: usize,
+    run: &Run,
+) -> Result<Option<Rational>, PolynomialError> {
     if q.signum() < 0 && index.is_multiple_of(2) {
         return Ok(None);
     }
@@ -95,10 +96,11 @@ fn rational_root(q: &Rational, index: u32, run: &Run) -> Result<Option<Rational>
         if *value == Integer::ONE || *value == Integer::from_i64(-1) {
             return Ok(Some(value.clone()));
         }
-        if u64::from(index) >= value.bit_length() {
+        if index as u64 >= value.bit_length() {
             return Ok(None);
         }
-        match integer_root(value, index, run) {
+        let order = u32::try_from(index).map_err(|_| PolynomialError::Undecided)?;
+        match integer_root(value, order, run) {
             Ok((value, exact)) => Ok(exact.then_some(value)),
             Err(NumberTheoryError::Interrupted(interrupt)) => Err(interrupt.into()),
             Err(_) => Err(PolynomialError::Undecided),

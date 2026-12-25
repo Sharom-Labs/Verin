@@ -515,8 +515,8 @@ pub(crate) fn solve_square(
 }
 
 /// A cleared system already has explicit guards for its original poles.
-/// Keep the common denominator instead of launching up to n² multivariate
-/// gcds merely to change the presentation of a guarded answer.
+/// Avoid up to n² multivariate GCDs merely to change the presentation of
+/// a guarded answer; the small univariate path still reduces fractions.
 pub(crate) fn solve_cleared(
     ctx: &Ctx<'_>,
     matrix: &Dense,
@@ -562,6 +562,15 @@ fn solve_square_with(
         .then(|| super::minor_degree(&read.terms, n, total, 0))
         .and_then(|degree| usize::try_from(degree).ok())
         .filter(|degree| (8..=super::interpolate_determinant::MAX_DEGREE).contains(degree));
+    let form = SolveForm {
+        cleared: !lowest_terms,
+        reduce_entries: lowest_terms
+            || (n <= 4
+                && width <= 4
+                && read.domain.variables.len() == 1
+                && read.domain.imaginary.is_none()
+                && super::minor_degree(&read.terms, n, total, 0) <= 64),
+    };
     let (mut domain, entries, multipliers) = read.by_rows(ctx)?;
     if let Some(degree) = degree
         && let Some((numerators, denominator)) =
@@ -572,7 +581,7 @@ fn solve_square_with(
     if !lowest_terms && (3..=6).contains(&n) && domain.variables.len() >= 2 {
         return solve_cleared_by_cofactors(ctx, n, width, &mut domain, &entries);
     }
-    solve_packed(ctx, n, width, domain, entries, &multipliers, lowest_terms)
+    solve_packed(ctx, n, width, domain, entries, &multipliers, form)
 }
 
 /// On small multivariate systems, reuse the same cofactors for the
@@ -644,6 +653,11 @@ fn write_interpolated_solve(
     Ok(Square::Solved((solution, guards)))
 }
 
+struct SolveForm {
+    cleared: bool,
+    reduce_entries: bool,
+}
+
 fn solve_packed(
     ctx: &Ctx<'_>,
     n: usize,
@@ -651,7 +665,7 @@ fn solve_packed(
     mut domain: Domain<'_>,
     entries: Vec<Polynomial>,
     multipliers: &[Integer],
-    lowest_terms: bool,
+    form: SolveForm,
 ) -> Result<Square, Error> {
     let total = n + width;
     // For a small sparse polynomial system with one right-hand side,
@@ -667,7 +681,7 @@ fn solve_packed(
             return Ok(Square::Singular);
         }
         let mut ring = None;
-        let reciprocal = common_reciprocal(ctx, &domain, &denominator, lowest_terms)?;
+        let reciprocal = common_reciprocal(ctx, &domain, &denominator, form.reduce_entries)?;
         let solution = numerators
             .iter()
             .map(|entry| {
@@ -678,7 +692,7 @@ fn solve_packed(
                 }
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let guards = solve_guards(ctx, determinant, lowest_terms)?;
+        let guards = solve_guards(ctx, determinant, !form.cleared)?;
         return Ok(Square::Solved((solution, guards)));
     }
     // For narrow right-hand sides, do not reduce every earlier row on
@@ -721,7 +735,7 @@ fn solve_packed(
     };
     let mut ring = None;
     let mut solution = Vec::with_capacity(n * width);
-    let reciprocal = common_reciprocal(ctx, &domain, &last, lowest_terms)?;
+    let reciprocal = common_reciprocal(ctx, &domain, &last, form.reduce_entries)?;
     for row in 0..n {
         for column in 0..width {
             let entry = match &numerators {
@@ -735,7 +749,7 @@ fn solve_packed(
             });
         }
     }
-    let guards = solve_guards(ctx, determinant, lowest_terms)?;
+    let guards = solve_guards(ctx, determinant, !form.cleared)?;
     Ok(Square::Solved((solution, guards)))
 }
 
@@ -960,7 +974,18 @@ pub(crate) fn inverse(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Guarded>, E
                 },
             ));
         }
-        solve_packed(ctx, n, n, domain, joined, &multipliers, true)?
+        solve_packed(
+            ctx,
+            n,
+            n,
+            domain,
+            joined,
+            &multipliers,
+            SolveForm {
+                cleared: false,
+                reduce_entries: true,
+            },
+        )?
     };
     match result {
         Square::Outside => Ok(None),
@@ -980,7 +1005,7 @@ pub(crate) fn inverse(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Guarded>, E
 /// `[A | I]` together, so that the augmented right side is the diagonal
 /// matrix of row multipliers, not another identity matrix.
 fn inverse_of_fractions(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Guarded>, Error> {
-    ctx.with_time_budget(crate::operations::inverse::SYMBOLIC_BUDGET, |ctx| {
+    crate::operations::inverse::with_symbolic_budget(ctx, |ctx| {
         let n = dense.rows;
         let zero = ctx.integer(Integer::ZERO)?;
         let one = ctx.integer(Integer::ONE)?;

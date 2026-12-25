@@ -195,3 +195,50 @@ fn shifted_reciprocal_and_reducible_binomials() {
     assert!(got.check(&input, &run).unwrap());
     assert_eq!(got.factors, expected);
 }
+
+#[test]
+fn irreducible_binomial_shortcuts_have_no_degree_ceiling() {
+    let _test = verin_test_support::start();
+    // Eisenstein at 2 in the first case; in the second, 9 is not a
+    // p-th power for any prime p dividing the odd degree.
+    for (degree, constant) in [(4100, -2), (4101, -9)] {
+        let mut coefficients = vec![Integer::ZERO; degree + 1];
+        coefficients[0] = integer(constant);
+        coefficients[degree] = Integer::ONE;
+        let input = IntegerPolynomial::new(coefficients);
+        let run = run().within(std::time::Duration::from_millis(100));
+        assert_eq!(input.factor(&run).unwrap().factors, [(input, 1)]);
+    }
+}
+
+#[test]
+#[ignore = "slow: verifies exact factors of shifted and repeated high-degree inputs"]
+fn high_degree_shortcuts_cover_square_free_layers_and_zero_roots() {
+    let _test = verin_test_support::start();
+    let run = run();
+    let binomial = |degree| {
+        let mut coefficients = vec![Integer::ZERO; degree + 1];
+        coefficients[0] = integer(-2);
+        coefficients[degree] = Integer::ONE;
+        IntegerPolynomial::new(coefficients)
+    };
+    let prime_degree = binomial(4123);
+    let repeated = binomial(999);
+    let x = IntegerPolynomial::variable();
+    let squared = repeated.power(2, &run).unwrap();
+    let x_times = |n| x.multiply(&binomial(n), &run).unwrap();
+    for (input, expected) in [
+        (prime_degree.clone(), vec![(prime_degree, 1)]),
+        (squared, vec![(repeated.clone(), 2)]),
+        (x_times(999), vec![(x.clone(), 1), (repeated, 1)]),
+        (x_times(1404), vec![(x.clone(), 1), (binomial(1404), 1)]),
+    ] {
+        assert_eq!(
+            input
+                .factor(&run.within(std::time::Duration::from_secs(3)))
+                .unwrap()
+                .factors,
+            expected
+        );
+    }
+}

@@ -26,6 +26,26 @@ use super::reading::Atoms;
 use super::split;
 use crate::core::algebra::{self, Cofactors};
 
+// The Cartesian polynomial reader already handles I. Other roots are
+// atoms there, not independent variables of the coefficient field.
+fn has_root_atoms(ctx: &Ctx<'_>, atoms: &Atoms) -> Result<bool, Error> {
+    let root = ctx.registry().function("root");
+    for &atom in &atoms.list {
+        ctx.check()?;
+        if let verin_kernel::NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(atom)?
+            && (Some(function) == root
+                || (function == BuiltinFunction::Power.id()
+                    && matches!(arguments, [_, power] if matches!(ctx.view(*power)?, verin_kernel::NodeView::Rational(q) if !q.is_integer()))))
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// `gcd(a, b) = g`.
 pub(crate) fn check_gcd(
     ctx: &Ctx<'_>,
@@ -39,6 +59,9 @@ pub(crate) fn check_gcd(
     let (b, _) = split(ctx, *b)?;
     let (g, _) = split(ctx, *g)?;
     let atoms = Atoms::of(ctx, &[a, b, g])?;
+    if has_root_atoms(ctx, &atoms)? {
+        return Ok(EvidenceLevel::Inconclusive);
+    }
     let (Some(pa), Some(pb), Some(pg)) = (
         atoms.polynomial(ctx, a)?,
         atoms.polynomial(ctx, b)?,
@@ -90,6 +113,9 @@ pub(crate) fn check_gcd_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Evide
         return Ok(EvidenceLevel::Failed);
     };
     let atoms = Atoms::of(ctx, payload)?;
+    if has_root_atoms(ctx, &atoms)? {
+        return Ok(EvidenceLevel::Inconclusive);
+    }
     let mut read = Vec::with_capacity(payload.len());
     for &e in payload {
         let Some(p) = atoms.polynomial(ctx, e)? else {

@@ -51,14 +51,15 @@ pub(crate) fn under(ctx: &Ctx<'_>, e: Expr, premises: Expr) -> Result<Option<Exp
     }
 }
 
-/// Detect opposite zero tests after removing nonzero rational factors,
-/// including tests written with the two operands exchanged. Keep the
-/// original conditions for display and for the general assumptions engine.
+/// Detect opposite zero tests, including a zero cofactor of a required
+/// nonzero product. Keep the original conditions for display and for the
+/// general assumptions engine.
 pub(crate) fn consistent(ctx: &Ctx<'_>, zero: Expr, guards: &[Expr]) -> Result<bool, Error> {
     if guards.len() < 2 {
         return Ok(under(ctx, zero, conjunction(ctx, guards)?)?.is_some());
     }
     let mut relations = IdMap::default();
+    let mut nonzero = Vec::new();
     for &guard in guards {
         ctx.check()?;
         let NodeView::Call {
@@ -87,8 +88,81 @@ pub(crate) fn consistent(ctx: &Ctx<'_>, zero: Expr, guards: &[Expr]) -> Result<b
         if relations.insert(key, equal) == Some(!equal) {
             return Ok(false);
         }
+        if !equal {
+            nonzero.push(difference);
+        }
+    }
+    if relations.values().any(|&is_zero| is_zero) {
+        for difference in nonzero {
+            for required in nonzero_factors(ctx, difference)? {
+                if relations.get(&zero_test_key(ctx, required)?) == Some(&true) {
+                    return Ok(false);
+                }
+            }
+        }
     }
     Ok(under(ctx, zero, conjunction(ctx, guards)?)?.is_some())
+}
+
+// A nonzero product requires each factor nonzero. Find common explicit
+// factors in short expanded sums; no general factorization or assumption
+// that a symbolic multiplier is invertible. The reverse implication
+// (product = 0 => cofactor = 0) would not be valid.
+fn nonzero_factors(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<Expr>, Error> {
+    fn operands<'a>(ctx: &Ctx<'a>, e: Expr, op: F) -> Result<Option<&'a [Expr]>, Error> {
+        Ok(match ctx.view(e)? {
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == op.id() => Some(arguments),
+            _ => None,
+        })
+    }
+    if let Some(factors) = operands(ctx, e, F::Multiply)? {
+        return Ok(if factors.len() <= 16 {
+            factors.to_vec()
+        } else {
+            Vec::new()
+        });
+    }
+    let Some(terms) = operands(ctx, e, F::Add)?.filter(|terms| (2..=16).contains(&terms.len()))
+    else {
+        return Ok(Vec::new());
+    };
+    let mut rows = Vec::with_capacity(terms.len());
+    for term in terms {
+        ctx.check()?;
+        let factors = operands(ctx, *term, F::Multiply)?.unwrap_or(std::slice::from_ref(term));
+        if factors.len() > 16 {
+            return Ok(Vec::new());
+        }
+        rows.push(factors.to_vec());
+    }
+    let mut common = Vec::new();
+    for factor in rows[0].clone() {
+        let positions: Option<Vec<_>> = rows
+            .iter()
+            .map(|row| row.iter().position(|&f| f == factor))
+            .collect();
+        if let Some(positions) = positions {
+            common.push(factor);
+            for (row, position) in rows.iter_mut().zip(positions) {
+                row.remove(position);
+            }
+        }
+    }
+    if !common.is_empty() {
+        let terms = rows
+            .iter()
+            .map(|row| match row.as_slice() {
+                [] => integer(ctx, 1),
+                [value] => Ok(*value),
+                _ => ctx.construct_builtin(F::Multiply, row),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        common.push(ctx.construct_builtin(F::Add, &terms)?);
+    }
+    Ok(common)
 }
 
 // Write a sum up to a nonzero rational multiple. Use the same anchor term

@@ -178,32 +178,32 @@ impl IntegerPolynomial {
         run.check()?;
         let mut first = None;
         let mut shortcut = None;
-        // Below the small-field GCD's word-accumulation limit, a
-        // degree-preserving square-free image can avoid a large-prime GCD.
-        // Keep the small-input path for x-divisible inputs, where testing
-        // several images costs more than ordinary square-free splitting.
-        let early_layer = if self.degree().is_some_and(|degree| {
-            (2..4096).contains(&degree) && (degree > 64 || !self.coefficient(0).is_zero())
-        }) {
+        // A successful shortcut also proves the primitive input square-free.
+        // Try it before Yun so sparse high-degree inputs need no dense GCD.
+        // Only the small-prime square-free witness has a degree ceiling.
+        let has_zero_root = self.coefficient(0).is_zero();
+        let early_layer = if self
+            .degree()
+            .is_some_and(|degree| degree >= 64 || (degree >= 2 && !has_zero_root))
+        {
             let mut content = self.content(run)?;
             if self.leading_coefficient().is_negative() {
                 content = content.negate();
             }
             let primitive = self.divide_coefficients(&content, run)?;
-            if primitive.coefficients().len() >= 65 {
-                shortcut = recombine::shortcut(&primitive, run)?;
-            }
+            shortcut = recombine::shortcut(&primitive, run)?;
             if shortcut.is_some() {
-                // An Eisenstein polynomial is irreducible; a binomial
-                // with nonzero constant is square-free in characteristic 0.
                 Some((content, vec![(primitive, 1)]))
-            } else {
+            } else if primitive.coefficients().len() <= 4096 {
                 first = prime::early_image(&primitive, run)?;
                 first.as_ref().map(|_| (content, vec![(primitive, 1)]))
+            } else {
+                None
             }
         } else {
             None
         };
+        let whole_layer = early_layer.is_some() && !has_zero_root;
         let (content, layers) = match early_layer {
             Some(layers) => layers,
             None => self.square_free_decomposition(run)?,
@@ -265,7 +265,12 @@ impl IntegerPolynomial {
                     };
                     let callback =
                         progress_checkpoint.then_some(&mut callback as &mut Progress<'_>);
-                    let pieces = match shortcut.take() {
+                    let answer = if whole_layer {
+                        shortcut.take()
+                    } else {
+                        recombine::shortcut(&layer, run)?
+                    };
+                    let pieces = match answer {
                         Some(answer) => recombine::finish_shortcut(layer, answer, run, callback)?,
                         None => recombine::split(layer, first.take(), run, callback)?,
                     };

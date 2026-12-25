@@ -54,19 +54,35 @@ fn roots(
     let real_only = matches!(selection, Selection::Real);
     let polynomial = expression(arguments, 0, "polynomial")?;
     let variable = expression(arguments, 1, "variable")?;
-    if !ctx.recording()
-        && let Some((degree, q)) = crate::reading::binomial(ctx, polynomial, variable)?
+    if (real_only || !ctx.recording())
+        && let Some(data) = crate::reading::binomial(ctx, polynomial, variable)?
     {
-        let roots = crate::radicals::Binomial::new(ctx, q, degree)?;
+        let roots = crate::radicals::Binomial::new(ctx, data.q, data.degree)?;
         let mut values = Vec::new();
-        for index in 0..if real_only {
+        let mut repeat = |value, count| -> Result<(), Error> {
+            for _ in 0..count {
+                ctx.check()?;
+                values.push(Value::Expr(value));
+            }
+            Ok(())
+        };
+        let negative = usize::from(roots.negative_real());
+        if negative != 0 {
+            repeat(roots.root(ctx, 0)?, data.copies)?;
+        }
+        if data.zeros != 0 {
+            repeat(ctx.integer(Integer::ZERO)?, data.zeros)?;
+        }
+        for index in negative..if real_only {
             roots.real_count()
         } else {
-            degree
+            data.degree
         } {
-            ctx.check()?;
-            values.push(Value::Expr(roots.root(ctx, index)?));
+            repeat(roots.root(ctx, index)?, data.copies)?;
         }
+        // This exact formula needs no isolation. In recording mode the
+        // expensive generic box certificate is unavailable for this path;
+        // do not claim isolation evidence without computing it.
         return Ok(Value::List(values));
     }
     let read = polynomial_argument(ctx, polynomial, variable)?;

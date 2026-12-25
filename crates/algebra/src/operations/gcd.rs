@@ -9,8 +9,10 @@
 //! With `I` in an argument the gcd is over the Gaussian rationals instead
 //! (see `gaussian_gcd`): `gcd(x**2 + 1, x - I)` is `x - I`.
 //!
-//! With one other numeric radical among the coefficients, univariate
-//! Euclid works over that algebraic coefficient field and is monic.
+//! With numeric radicals as coefficients the answer is monic. A monomial
+//! argument needs only nonzero coefficients and exponent minima; otherwise
+//! Euclid supports one rational radical (order at most 32) in a univariate
+//! polynomial (degree at most 512). Unsupported extensions are undecided.
 //! Negative powers of the variable raise `NotPolynomial`.
 
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Rational, Value};
@@ -56,12 +58,27 @@ fn polynomial_gcd(
             }
         }
     }
+    for (_, base, _, _) in generators.root_generators() {
+        // A root of a plain symbol already uses that symbol's generator
+        // relation. A composite or nested base does not: it cannot be
+        // substituted as an independent polynomial variable.
+        if !matches!(
+            ctx.view(base)?,
+            NodeView::Integer(_) | NodeView::Rational(_) | NodeView::Symbol(_)
+        ) {
+            return Err(super::algebraic_gcd::undecided());
+        }
+    }
     let imaginary = imaginary_unit(ctx, &generators)?;
     let roots = numeric_roots(ctx, &generators)?;
     if !roots.is_empty() && (roots.len() != 1 || imaginary.is_none()) {
-        let result = ctx.with_time_budget(std::time::Duration::from_secs(2), |ctx| {
-            super::algebraic_gcd::gcd(ctx, &generators, &roots, left, right)
-        })?;
+        let compute =
+            |ctx: &Ctx<'_>| super::algebraic_gcd::gcd(ctx, &generators, &roots, left, right);
+        let result = if ctx.run().limits().time_limit.is_some() {
+            compute(ctx)
+        } else {
+            ctx.with_time_budget(std::time::Duration::from_secs(2), compute)
+        }?;
         // The rational/Cartesian checker cannot replay arithmetic in this field.
         return Ok((result, None));
     }

@@ -156,3 +156,38 @@ fn high_degree_binomial_real_roots() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: checks the indexed root beyond the old factorization ceiling"]
+fn indexed_root_of_large_eisenstein_binomial() {
+    with_ctx(|ctx| {
+        let root = ctx.with_time_budget(std::time::Duration::from_secs(2), |ctx| {
+            root_of(ctx, "x^4100-2", 0)
+        })?;
+        assert_eq!(root, parse(ctx, "-2^(1/4100)"));
+        Ok(())
+    });
+}
+
+#[test]
+fn sparse_real_roots_keep_zero_and_repeated_roots_when_recorded() {
+    with_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        for (poly, expected) in [
+            ("x^10008-2*x", &["0", "2^(1/10007)"][..]),
+            ("(x^10007-2)^2", &["2^(1/10007)", "2^(1/10007)"]),
+            ("x^130-4*x^65+4", &["2^(1/65)", "2^(1/65)"]),
+        ] {
+            let p = parse(ctx, poly);
+            let compute = |ctx: &Ctx<'_>| {
+                ctx.with_time_budget(std::time::Duration::from_millis(100), |ctx| {
+                    ctx.real_roots(p, x, Default::default())
+                })
+            };
+            let expected = expected.iter().map(|e| parse(ctx, e)).collect::<Vec<_>>();
+            assert_eq!(compute(ctx)?, expected);
+            assert_eq!(verin_checking::record(ctx, compute).0?, expected);
+        }
+        Ok(())
+    });
+}

@@ -1,10 +1,9 @@
-//! `inverse`: Gauss-Jordan over the rationals for numbers-only matrices;
-//! otherwise the Cayley-Hamilton adjugate over the determinant, each entry
-//! in lowest terms, guarded by `determinant ≠ 0` unless the determinant is
-//! a nonzero constant. An exactly singular matrix raises `SingularMatrix`.
+//! `inverse`: exact rational or polynomial-domain elimination, with a
+//! Cayley–Hamilton fallback. Fractions are reduced when inexpensive; larger
+//! cleared systems can keep a shared denominator. The determinant must be
+//! nonzero, and an exactly singular matrix raises `SingularMatrix`.
 //!
-//! Inversion also preserves input-entry domains and the conditions found
-//! when cancelling each entry. Nonsingularity does not exclude input poles.
+//! The input-entry domain and any additional cancellation guards are retained.
 
 use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, NodeView, StaticNotation,
@@ -24,7 +23,15 @@ const IS_INVERTIBLE: &str = "is_invertible";
 
 /// The expression fallback may expand non-polynomial entries and invoke
 /// an expensive gcd. Even an unlimited enclosing run gets a bounded attempt.
-pub(crate) const SYMBOLIC_BUDGET: std::time::Duration = std::time::Duration::from_secs(2);
+/// Keep unbounded symbolic fallback calls responsive without overriding a
+/// time limit already set on the run (including an operation-local limit).
+pub(crate) fn with_symbolic_budget<R>(ctx: &Ctx<'_>, compute: impl FnOnce(&Ctx<'_>) -> R) -> R {
+    if ctx.run().limits().time_limit.is_some() {
+        compute(ctx)
+    } else {
+        ctx.with_time_budget(std::time::Duration::from_secs(2), compute)
+    }
+}
 
 static ROWS: [StaticNotation; 1] = [StaticNotation::operation(IS_INVERTIBLE, is_invertible, 0)];
 pub(crate) const NOTATIONS: StaticNotations = StaticNotations::new(&ROWS);
@@ -271,7 +278,7 @@ pub(crate) fn inverse_of(ctx: &Ctx<'_>, dense: &Dense) -> Result<(Expr, Vec<Expr
     if let Some((entries, guards)) = crate::domain::compute::inverse(ctx, dense)? {
         return Ok((build(ctx, n, n, &entries)?, guards));
     }
-    ctx.with_time_budget(SYMBOLIC_BUDGET, |ctx| expression_inverse(ctx, dense))
+    with_symbolic_budget(ctx, |ctx| expression_inverse(ctx, dense))
 }
 
 fn expression_inverse(ctx: &Ctx<'_>, dense: &Dense) -> Result<(Expr, Vec<Expr>), Error> {

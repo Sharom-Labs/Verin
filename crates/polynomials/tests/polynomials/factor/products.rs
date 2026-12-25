@@ -291,3 +291,51 @@ fn seeded_high_degree_products_reconstruct_their_factors() {
         assert_eq!(got.factors, [(linear, 1), (large, 1)]);
     }
 }
+
+#[test]
+fn nonmonic_product_with_more_than_thirty_two_linear_factors() {
+    let _test = verin_test_support::start();
+    let run = run();
+    let factors = std::iter::once((polynomial(&[-33, 2]), 1))
+        .chain((1..=32).rev().map(|i| (polynomial(&[-i, 1]), 1)))
+        .collect::<Vec<_>>();
+    let input = factors
+        .iter()
+        .fold(polynomial(&[1]), |product, (factor, _)| {
+            product.multiply(factor, &run).unwrap()
+        });
+    assert_eq!(input.factor(&run).unwrap().factors, factors);
+}
+
+#[test]
+#[ignore = "slow: factors degree-520 products with many modular factors"]
+fn large_products_with_many_linear_factors() {
+    let _test = verin_test_support::start();
+    let run = run();
+    let mut factors = (1..=519)
+        .rev()
+        .map(|i| (polynomial(&[-i, 1]), 1))
+        .collect::<Vec<_>>();
+    let product = factors
+        .iter()
+        .fold(polynomial(&[1]), |product, (factor, _)| {
+            product.multiply(factor, &run).unwrap()
+        });
+    let linear = polynomial(&[-520, 1]);
+    let input = product.multiply(&linear, &run).unwrap();
+    let budget = || run.within(std::time::Duration::from_secs(120));
+    factors.insert(0, (linear, 1));
+    let result = input.factor(&budget()).unwrap();
+    assert_eq!(result.content, integer(1));
+    assert_eq!(result.factors, factors);
+    factors.remove(0);
+
+    // The quadratic is irreducible, and at good primes where it stays
+    // irreducible the modular image has many leaves but is not fully split.
+    let quadratic = polynomial(&[1, 0, 2]);
+    let input = product.multiply(&quadratic, &run).unwrap();
+    factors.push((quadratic, 1));
+    let result = input.factor(&budget()).unwrap();
+    assert_eq!(result.content, integer(1));
+    assert_eq!(result.factors, factors);
+}

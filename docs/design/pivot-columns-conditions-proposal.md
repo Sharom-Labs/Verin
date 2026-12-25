@@ -29,6 +29,15 @@ constant: only the pivot indices must agree. Avoid forcing every branch
 for rational and other exact numeric matrices; their existing one-pass
 elimination already supplies both the matrix and its pivot list.
 
+Proving that one list works can require visiting many feasible cases.
+Stop as soon as a second distinct pivot list is found, and put a work
+limit on the case search; reaching the limit without a proof is an
+undecided projection, not permission to return the generic list.
+
+`row_reduction.pivot_columns` also returns a bare list, even on a selected
+case. Keep the case or read its condition alongside those indices when
+passing them on; the list alone does not preserve the case's scope.
+
 A bare list cannot carry a condition through every interface. Returning
 a guarded tuple in some calls and a list in others would change the
 contract and make it easy for callers to discard the condition again.

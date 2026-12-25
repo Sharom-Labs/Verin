@@ -184,28 +184,44 @@ fn evidence(prime: u64, count: usize, primes: &[u64]) -> IrreducibilityEvidence 
     }
 }
 
+enum EarlySplit {
+    Complete(Vec<Piece>),
+    Divisor(TrialSplit),
+}
+
 pub(super) fn split(
     input: IntegerPolynomial,
     first: Option<ModularPolynomial>,
     run: &Run,
-    progress: Option<&mut super::Progress<'_>>,
+    mut progress: Option<&mut super::Progress<'_>>,
 ) -> Result<Vec<Piece>, PolynomialError> {
     let (reduction, trial) = prime::choose_or_split(&input, first, run, |parts, possible| {
+        // A highly split image can already provide a complete exact
+        // factorization. Avoid factoring further modular images first.
+        if parts.len() > 32
+            && let Some(pieces) = trial_linear_factors(&input, parts, possible, run, &mut progress)?
+        {
+            return Ok(Some(EarlySplit::Complete(pieces)));
+        }
         if input.coefficients().len() >= 512 && constant::applicable(&input, parts, run)? {
-            return trial_split(&input, parts, possible, run);
+            return Ok(trial_split(&input, parts, possible, run)?.map(EarlySplit::Divisor));
         }
         Ok(None)
     })?;
-    if let Some(trial) = trial {
-        return finish_trial(trial, &reduction, run, progress);
+    match trial {
+        Some(EarlySplit::Complete(pieces)) => Ok(pieces),
+        Some(EarlySplit::Divisor(trial)) => finish_trial(trial, &reduction, run, progress),
+        None => split_with_reduction(input, &reduction, run, progress, false),
     }
-    split_with_reduction(input, &reduction, run, progress, false)
 }
 
 pub(super) fn shortcut(
     input: &IntegerPolynomial,
     run: &Run,
 ) -> Result<Option<binomial::Outcome>, PolynomialError> {
+    if input.coefficients().len() < 65 || input.coefficient(0).is_zero() {
+        return Ok(None);
+    }
     if let Some(proof) = eisenstein::certify(input, run)? {
         return Ok(Some(binomial::Outcome::Complete(vec![(
             input.clone(),
@@ -274,7 +290,7 @@ fn trial_linear_factors(
     run: &Run,
     progress: &mut Option<&mut super::Progress<'_>>,
 ) -> Result<Option<Vec<Piece>>, PolynomialError> {
-    if !(8..=128).contains(&factors.len()) || input.degree() != Some(factors.len()) || !possible[1]
+    if !(8..=1024).contains(&factors.len()) || input.degree() != Some(factors.len()) || !possible[1]
     {
         return Ok(None);
     }
@@ -526,11 +542,6 @@ fn split_with_reduction(
         return Ok(pieces);
     }
     let large = input.degree().is_some_and(|degree| degree > 512);
-    // At high degree a failed trace partition is not a proof. Do not
-    // turn it into an exhaustive 2^r search at full lift precision.
-    if large && factors.len() > 32 {
-        return Err(PolynomialError::Undecided);
-    }
     let filter_bits = if log_derivative::applicable(input.degree().unwrap_or(0), factors.len()) {
         24
     } else {
@@ -572,7 +583,10 @@ fn split_with_reduction(
         }
     }
     let mut size = 1;
-    let mut remaining = if large { 4096 } else { usize::MAX };
+    // Bound unsuccessful trials per remaining cofactor, not successful
+    // divisions: highly split products can make steady progress.
+    let trial_limit = if large { 4096 } else { usize::MAX };
+    let mut remaining = trial_limit;
     while size <= search.leaves.len() / 2 {
         run.check()?;
         if let Some(divisor) = search.find(size, &mut remaining, run)? {
@@ -580,6 +594,7 @@ fn split_with_reduction(
                 progress(&divisor, &search.remaining)?;
             }
             pieces.push((divisor, evidence(prime, size, primes)));
+            remaining = trial_limit;
         } else {
             size += 1;
         }

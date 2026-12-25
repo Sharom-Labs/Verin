@@ -234,3 +234,28 @@ fn row_reduction_pivots_agree_with_a_specialized_matrix() {
         Ok(())
     });
 }
+
+#[test]
+fn symbolic_reduction_excludes_nonzero_multiples_of_a_zero_pivot() {
+    with_ctx(|ctx| {
+        let matrix = matrix(ctx, &[&["a-b", "1"], &["a*c-b*c", "1"]]);
+        let reduction = ctx.row_reduce(matrix, Default::default())?;
+        let mut pivots = ctx
+            .matrix_cases(reduction, Default::default())?
+            .into_iter()
+            .map(|case| ctx.row_reduction_pivot_columns(case, Default::default()))
+            .collect::<Result<Vec<_>, _>>()?;
+        pivots.sort();
+        // Two nonzero first-pivot cases, depending on c=1, and one
+        // zero first-column case. In the latter column 1 is the pivot.
+        assert_eq!(
+            pivots,
+            [
+                vec![Integer::ZERO],
+                vec![Integer::ZERO, Integer::ONE],
+                vec![Integer::ONE]
+            ]
+        );
+        Ok(())
+    });
+}
