@@ -414,13 +414,19 @@ impl ModularMultivariate {
 
     /// `self` as a dense polynomial in `variable`, which must be the only
     /// variable present.
-    pub(crate) fn to_univariate(&self, variable: usize) -> ModularPolynomial {
+    pub(crate) fn to_univariate(
+        &self,
+        variable: usize,
+    ) -> Result<ModularPolynomial, PolynomialError> {
         let degree = self.degree_in(variable) as usize;
+        if degree >= super::MAX_SLOTS {
+            return Err(PolynomialError::Undecided);
+        }
         let mut coefficients = vec![0u64; degree + 1];
         for (exponents, value) in &self.terms {
             coefficients[exponents[variable] as usize] = *value;
         }
-        ModularPolynomial::new(self.modulus, coefficients)
+        Ok(ModularPolynomial::new(self.modulus, coefficients))
     }
 
     pub(crate) fn from_univariate(

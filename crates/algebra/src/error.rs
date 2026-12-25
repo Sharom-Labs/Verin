@@ -11,7 +11,7 @@ pub(crate) fn from_polynomial(error: PolynomialError) -> Error {
         PolynomialError::Interrupted(interrupt) => Error::from(interrupt),
         PolynomialError::Undecided => Error::new(
             ErrorKind::SolutionNotFound,
-            "the polynomial computation exceeds the supported dense workspace and no sparse result was established",
+            "the polynomial computation could not decide within its resource bounds",
         ),
         PolynomialError::ExponentOverflow => Error::new(
             ErrorKind::InvalidArgument {

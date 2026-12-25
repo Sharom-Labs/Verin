@@ -140,6 +140,11 @@ fn divide_heap(
         if !rest.is_zero() {
             return Ok(None);
         }
+        // A sparse binomial can have a dense quotient. Bound the actual
+        // output, not its degree; do not penalize already-large inputs.
+        if quotient.len() >= super::MAX_SLOTS.max(dividend_terms.len()) {
+            return Err(PolynomialError::Undecided);
+        }
         quotient.push((quotient_monomial, quotient_coefficient));
         push_next(
             &mut heap,

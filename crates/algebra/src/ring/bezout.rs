@@ -57,8 +57,7 @@ pub(crate) fn dense(polynomial: &Polynomial, index: usize) -> Result<RationalPol
         .map(|(monomial, _)| monomial.exponents()[index] as usize)
         .max()
         .unwrap_or(0);
-    let mut coefficients =
-        vec![Rational::ZERO; super::univariate::dense_len(degree, polynomial.terms().len())?];
+    let mut coefficients = vec![Rational::ZERO; super::univariate::dense_len(degree)?];
     for (monomial, coefficient) in polynomial.terms() {
         coefficients[monomial.exponents()[index] as usize] = coefficient.clone();
     }

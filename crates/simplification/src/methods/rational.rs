@@ -467,7 +467,14 @@ pub(super) fn operation(tools: &Tools<'_, '_>, name: &str, e: Expr) -> Result<Ex
         // An arithmetic tree can contain atoms the polynomial reader does
         // not admit (for example Gamma at an argument that might be a pole).
         // This proposal is optional; other methods can still simplify it.
-        Err(error) if error.kind == ErrorKind::NotPolynomial => Ok(e),
+        Err(error)
+            if matches!(
+                error.kind,
+                ErrorKind::NotPolynomial | ErrorKind::SolutionNotFound
+            ) =>
+        {
+            Ok(e)
+        }
         result => result,
     }
 }

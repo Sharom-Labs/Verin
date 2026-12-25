@@ -33,6 +33,7 @@ pub(crate) struct Ring {
 
 pub(crate) fn from_polynomial(error: PolynomialError) -> Error {
     match error {
+        PolynomialError::Undecided => Error::new(ErrorKind::SolutionNotFound, error.to_string()),
         PolynomialError::Interrupted(interrupt) => Error::from(interrupt),
         other => Error::new(
             ErrorKind::Internal,

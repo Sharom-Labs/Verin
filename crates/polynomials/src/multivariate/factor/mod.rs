@@ -133,12 +133,12 @@ impl MultivariateIntegerPolynomial {
             .collect();
         if used
             .iter()
-            .any(|&i| !super::dense_fits(degree_list[i], self.terms().len()))
+            .any(|&i| super::prefer_sparse(degree_list[i], self.terms().len()))
+            && let Some(shift) = super::gcd::lowest_exponents(self)
         {
             // Remove common powers in one pass, before square-free
             // decomposition can enumerate their multiplicities.
             let lex = self.with_order(MonomialOrder::Lexicographic);
-            let shift = super::gcd::lowest_exponents(&lex).ok_or(PolynomialError::Undecided)?;
             let reduced = super::gcd::shift(lex, &shift, false)?.with_order(order);
             let mut result = reduced.factor(run)?;
             for (variable, exponent) in shift.into_iter().enumerate() {
@@ -182,6 +182,35 @@ impl MultivariateIntegerPolynomial {
         }
         if used.len() == 1 {
             return univariate_factorization(self, used[0], run, progress);
+        }
+        // A primitive polynomial linear in one variable is irreducible
+        // regardless of the degrees of its other variables (Gauss's lemma).
+        if degree_list
+            .iter()
+            .any(|&d| d as usize >= super::MAX_SLOTS / 8)
+            && let Some(variable) = degree_list.iter().position(|&d| d == 1)
+            && is_constant(&self.content_in(variable, run)?)
+        {
+            let mut content = self.content(run)?;
+            if self.terms()[0].1.is_negative() {
+                content = content.negate();
+            }
+            let factor = super::variables::divide_coefficients(self, &content, run)?;
+            if let Some(slot) = progress {
+                *slot = Some(FactorProgress {
+                    content: content.clone(),
+                    layers: vec![FactorLayer {
+                        multiplicity: 1,
+                        factors: vec![factor.clone()],
+                        pending: Vec::new(),
+                    }],
+                });
+            }
+            return Ok(MultivariateIntegerFactorization {
+                content,
+                factors: vec![(factor, 1)],
+                evidence: vec![MultivariateIrreducibilityEvidence::Linear { variable }],
+            });
         }
         let lexicographic = self.with_order(MonomialOrder::Lexicographic);
         if let Some(factored) = linear_projection::try_split(&lexicographic, order, run)? {
@@ -496,7 +525,7 @@ fn dense(
     variable: usize,
 ) -> Result<IntegerPolynomial, PolynomialError> {
     let degree = degrees(polynomial)[variable];
-    if !super::dense_fits(degree, polynomial.terms().len()) {
+    if degree as usize >= super::MAX_SLOTS {
         return Err(PolynomialError::Undecided);
     }
     let mut coefficients = vec![Integer::ZERO; degree as usize + 1];

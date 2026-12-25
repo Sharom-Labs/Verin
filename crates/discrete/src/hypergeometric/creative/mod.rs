@@ -34,6 +34,7 @@ const MAX_X_K: u32 = 8;
 
 fn polynomial_error(e: PolynomialError) -> Error {
     match e {
+        PolynomialError::Undecided => Error::new(ErrorKind::SolutionNotFound, e.to_string()),
         PolynomialError::Interrupted(i) => i.into(),
         _ => Error::new(
             ErrorKind::Internal,

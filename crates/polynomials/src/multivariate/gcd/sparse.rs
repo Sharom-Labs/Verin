@@ -59,6 +59,9 @@ pub(super) fn sparse_image(
     }
     let left_degree = a.degree_in(0) as usize;
     let right_degree = b.degree_in(0) as usize;
+    if main_degree.max(left_degree).max(right_degree) >= super::super::MAX_SLOTS {
+        return Err(PolynomialError::Undecided);
+    }
     let mut groups = vec![Vec::new(); main_degree + 1];
     for (term, (exponents, _)) in form.terms.iter().enumerate() {
         groups[exponents[0] as usize].push(term);

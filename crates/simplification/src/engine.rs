@@ -301,6 +301,11 @@ impl Engine<'_, '_, '_> {
     fn completed<T>(&mut self, attempt: Result<T, Error>) -> Result<Option<T>, Error> {
         match attempt {
             Ok(value) => Ok(self.room().then_some(value)),
+            // An undecided optional proposal is not a failure of simplify.
+            Err(error) if error.kind == ErrorKind::SolutionNotFound => {
+                self.tools.ctx.check()?;
+                Ok(None)
+            }
             Err(error)
                 if matches!(
                     &error.kind,

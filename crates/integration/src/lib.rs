@@ -91,6 +91,9 @@ pub(crate) fn internal(message: &str) -> Error {
 /// A polynomial error as a Verin error.
 pub(crate) fn polynomial_error(error: verin_polynomials::PolynomialError) -> Error {
     match error {
+        verin_polynomials::PolynomialError::Undecided => {
+            Error::new(ErrorKind::SolutionNotFound, error.to_string())
+        }
         verin_polynomials::PolynomialError::Interrupted(interrupt) => interrupt.into(),
         other => Error::new(ErrorKind::Internal, other.to_string()),
     }

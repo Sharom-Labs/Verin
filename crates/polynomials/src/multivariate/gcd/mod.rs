@@ -566,15 +566,19 @@ fn univariate(
     let count = left.variable_count();
     let order = left.order();
     let fits = |p: &MultivariateIntegerPolynomial| {
-        super::dense_fits(p.terms()[0].0.exponents()[index], p.terms().len())
+        let degree = p.terms()[0].0.exponents()[index];
+        (degree as usize) < super::MAX_SLOTS && !super::prefer_sparse(degree, p.terms().len())
     };
-    if fits(left) && fits(right) {
+    let dense_gcd = || -> Result<Triple, PolynomialError> {
         let (g, a, b) = dense(left, index).gcd(&dense(right, index), run)?;
-        return Ok((
+        Ok((
             sparse(&g, count, index, order)?,
             sparse(&a, count, index, order)?,
             sparse(&b, count, index, order)?,
-        ));
+        ))
+    };
+    if fits(left) && fits(right) {
+        return dense_gcd();
     }
     let steps = deflation(&[left, right]);
     if steps[index] > 1 {
@@ -594,9 +598,20 @@ fn univariate(
     if coprime::coprime(left, right, run)? {
         return Ok((one(), left.clone(), right.clone()));
     }
-    // The cofactors themselves can be dense even when the inputs are
-    // binomials. Never fall through to an unbounded division or allocation.
-    Err(PolynomialError::Undecided)
+    let degree = |p: &MultivariateIntegerPolynomial| p.terms()[0].0.exponents()[index];
+    let result = if degree(left) < degree(right) {
+        sparse_reduction(right, left, index, run).map(|(g, b, a)| (g, a, b))
+    } else {
+        sparse_reduction(left, right, index, run)
+    };
+    match result {
+        Err(PolynomialError::Undecided)
+            if (degree(left).max(degree(right)) as usize) < super::MAX_SLOTS =>
+        {
+            dense_gcd()
+        }
+        other => other,
+    }
 }
 
 /// `polynomial`, in `x_index` only, as a dense polynomial.
@@ -627,4 +642,60 @@ fn sparse(
         }
     }
     MultivariateIntegerPolynomial::new(count, order, terms)
+}
+
+/// Euclid's first step in Z[x]/(small), without filling the gaps in large.
+/// The inputs are primitive. A monic divisor gives an integral remainder;
+/// bound coefficient growth as well as the degree of every temporary.
+fn sparse_reduction(
+    large: &MultivariateIntegerPolynomial,
+    small: &MultivariateIntegerPolynomial,
+    index: usize,
+    run: &Run,
+) -> Result<Triple, PolynomialError> {
+    if small.terms()[0].0.exponents()[index] > 256 || small.terms()[0].1.abs() != Integer::ONE {
+        return Err(PolynomialError::Undecided);
+    }
+    let divisor = dense(small, index);
+    let bounded = |p: &IntegerPolynomial| -> Result<(), PolynomialError> {
+        if p.coefficients().iter().any(|c| c.bit_length() > 4096) {
+            return Err(PolynomialError::Undecided);
+        }
+        Ok(())
+    };
+    bounded(&divisor)?;
+    let product = |a: &IntegerPolynomial, b: &IntegerPolynomial| -> Result<_, PolynomialError> {
+        let r = a.multiply(b, run)?.divide_with_remainder(&divisor, run)?.1;
+        bounded(&r)?;
+        Ok(r)
+    };
+    let mut powers = vec![IntegerPolynomial::variable()];
+    let mut remainder = IntegerPolynomial::zero();
+    let mut previous = large.terms()[0].0.exponents()[index];
+    for (power, c) in large
+        .terms()
+        .iter()
+        .map(|(m, c)| (m.exponents()[index], c))
+        .chain(std::iter::once((0, &Integer::ZERO)))
+    {
+        run.check()?;
+        let mut gap = previous - power;
+        previous = power;
+        while gap != 0 {
+            let i = gap.trailing_zeros() as usize;
+            while powers.len() <= i {
+                let last = &powers[powers.len() - 1];
+                powers.push(product(last, last)?);
+            }
+            remainder = product(&remainder, &powers[i])?;
+            gap &= gap - 1;
+        }
+        remainder = remainder.add(&IntegerPolynomial::constant(c.clone()));
+        bounded(&remainder)?;
+    }
+    let (g, b, _) = divisor.gcd(&remainder, run)?;
+    let lift = |p| sparse(p, large.variable_count(), index, large.order());
+    let g = lift(&g)?;
+    let a = divide_exactly(large, &g, run)?.ok_or(PolynomialError::Undecided)?;
+    Ok((g, a, lift(&b)?))
 }

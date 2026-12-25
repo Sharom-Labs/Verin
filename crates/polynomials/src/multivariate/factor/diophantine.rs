@@ -54,13 +54,13 @@ impl Levels {
         }
         let mut univariate = Vec::with_capacity(factors.len());
         for factor in &by_level[0] {
-            univariate.push(factor.to_univariate(0));
+            univariate.push(factor.to_univariate(0)?);
         }
         let mut fractions = Vec::with_capacity(factors.len());
         let mut index = 0;
         while index < univariate.len() {
             run.check()?;
-            let others = cofactors[0][index].to_univariate(0);
+            let others = cofactors[0][index].to_univariate(0)?;
             let (_, reduced) = others.divide_with_remainder(&univariate[index], run)?;
             let (gcd, inverse, _) = reduced.extended_gcd(&univariate[index], run)?;
             if gcd.degree() != Some(0) {
@@ -88,7 +88,7 @@ impl Levels {
         run.check()?;
         let count = c.variable_count;
         if level == 0 {
-            let right = c.to_univariate(0);
+            let right = c.to_univariate(0)?;
             let mut result = Vec::with_capacity(self.univariate.len());
             let mut index = 0;
             while index < self.univariate.len() {
