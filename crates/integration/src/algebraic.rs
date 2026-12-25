@@ -541,7 +541,10 @@ fn again(i: &Integrator<'_, '_>, e: Expr, cases: u32) -> Result<Expr, Error> {
     // introduce a spurious case on that generator being zero.
     let mut scale = Vec::new();
     let mut integrand = body;
-    if let NodeView::Call { function, arguments } = ctx.view(body)?
+    if let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(body)?
         && function == B::Multiply.id()
     {
         let mut dep = Dependence::new(i.variable);
