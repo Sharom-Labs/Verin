@@ -59,6 +59,9 @@ impl Lexer<'_> {
     fn run(&mut self) -> Result<(), Error> {
         // Stop before allocating the remaining token stream on giant inputs.
         let mut open = 0usize;
+        // Implication is right associative even without parentheses. A
+        // comma starts a sibling argument, not a deeper implication.
+        let mut implications = [0u8; crate::MAX_NESTING + 1];
         loop {
             let mut spaces = 0;
             while self.peek(0).is_some_and(char::is_whitespace) {
@@ -75,6 +78,14 @@ impl Lexer<'_> {
                 Kind::Open | Kind::OpenBracket => {
                     open += 1;
                     if open > crate::MAX_NESTING {
+                        return Err(crate::too_deep());
+                    }
+                    implications[open] = 0;
+                }
+                Kind::Comma => implications[open] = 0,
+                Kind::Implies => {
+                    implications[open] += 1;
+                    if usize::from(implications[open]) > crate::MAX_NESTING {
                         return Err(crate::too_deep());
                     }
                 }

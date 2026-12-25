@@ -267,6 +267,9 @@ fn recursive_syntax_is_bounded_even_before_a_node_is_constructed() {
             assert!(matches!(error.kind, ErrorKind::InvalidArgument { .. }));
             assert!(error.message.contains("nesting"), "{prefix}: {error}");
         }
+        // Sibling implications do not form a right-associated chain.
+        let siblings = ["x<y ⇒ y<x"; 40].join(", ");
+        parse(ctx, &format!("f({siblings})"));
         // Neither long flat sums nor sequential groups are deep.
         assert_eq!(parse(ctx, &("(1)+".repeat(100) + "1")), integer(ctx, 101));
         Ok(())
