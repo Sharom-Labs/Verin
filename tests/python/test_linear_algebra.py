@@ -1350,6 +1350,24 @@ def test_an_undecided_closed_pivot_is_not_a_parameter_case(operation):
             result.evaluate()
 
 
+@pytest.mark.slow
+def test_determinant_budget_limits_nested_polynomial_expansion():
+    from datetime import timedelta
+    from time import monotonic
+
+    from verin import Expression
+
+    # Each nested product adds one term, but the whole entry takes quadratic
+    # work to read. The coefficients stay small throughout the expansion.
+    layers = 10_000
+    entry = Expression.parse("z*(1+" * layers + "z" + ")" * layers)
+    pending = Matrix([[entry]]).det(budget=timedelta(seconds=0.25))
+    started = monotonic()
+    result = pending.evaluate()
+    assert monotonic() - started < 4
+    assert [part.reason for part in result.incomplete_parts()] == ["time_limit"]
+
+
 def test_inversion_and_negative_powers_share_the_closed_zero_test():
     import verin as v
 

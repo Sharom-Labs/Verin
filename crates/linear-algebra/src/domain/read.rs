@@ -193,7 +193,10 @@ impl Reader<'_, '_> {
             let Some(terms) = self.read(argument)? else {
                 return Ok(None);
             };
-            for (exponents, (re, im)) in terms {
+            for (i, (exponents, (re, im))) in terms.into_iter().enumerate() {
+                if i & 255 == 255 {
+                    self.ctx.check()?;
+                }
                 insert(&mut total, exponents, re, im, self.ctx)?;
             }
         }
@@ -291,8 +294,14 @@ fn insert(
 fn multiply(left: &Terms, right: &Terms, ctx: &Ctx<'_>) -> Result<Terms, Error> {
     let run = ctx.run();
     let mut total = Terms::new();
+    let mut pairs = 0u8;
     for (left_exponents, (a, b)) in left {
         for (right_exponents, (c, d)) in right {
+            // Small rational products do not poll the run on their own.
+            pairs = pairs.wrapping_add(1);
+            if pairs == 0 {
+                ctx.check()?;
+            }
             let length = left_exponents.len().max(right_exponents.len());
             let mut exponents = vec![0u32; length];
             for (index, slot) in exponents.iter_mut().enumerate() {
