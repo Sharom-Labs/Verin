@@ -20,7 +20,7 @@ pub(crate) fn matrix_power_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
         return Ok(Value::Expr(v));
     }
 
-    let (dense, mut guards) = matrix_argument(ctx, "matrix_power", arguments, 0)?;
+    let (mut dense, mut guards) = matrix_argument(ctx, "matrix_power", arguments, 0)?;
     let Some(Value::Integer(exponent)) = arguments.get(1) else {
         return Err(invalid("exponent", "the exponent must be an integer"));
     };
@@ -33,6 +33,7 @@ pub(crate) fn matrix_power_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
         .and_then(|value| u64::try_from(value).ok())
         .ok_or_else(|| invalid("exponent", "the exponent is too large"))?;
     if exponent.is_negative() {
+        super::normalize_entries(ctx, &mut dense, &mut guards)?;
         check_input_conditions(ctx, &dense, &guards)?;
     }
     let result = if exponent.is_negative() {

@@ -41,7 +41,7 @@ fn is_invertible(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
         return Ok(result);
     }
     let input = super::expression(IS_INVERTIBLE, arguments, 0)?;
-    let (matrix, guards) = split_guards(ctx, ctx.force(input)?)?;
+    let (matrix, mut guards) = split_guards(ctx, ctx.force(input)?)?;
     if !crate::deferred::explicit(ctx, matrix)?
         && let Some(shape) = &ctx.facts(matrix)?.domain.shape
         && let [rows, columns] = shape.0.as_slice()
@@ -55,10 +55,11 @@ fn is_invertible(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
         };
         return Ok(Value::Truth(truth));
     }
-    let dense = read_dense(ctx, IS_INVERTIBLE, matrix)?;
+    let mut dense = read_dense(ctx, IS_INVERTIBLE, matrix)?;
     if !dense.is_square() {
         return Ok(Value::Truth(Truth::False));
     }
+    super::normalize_entries(ctx, &mut dense, &mut guards)?;
     dense_invertibility(ctx, &dense, &guards).map(Value::Truth)
 }
 

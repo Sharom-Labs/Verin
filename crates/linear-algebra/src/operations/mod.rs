@@ -98,6 +98,15 @@ pub(crate) fn elimination_argument(
     index: usize,
 ) -> Result<(Dense, Vec<Expr>), Error> {
     let (mut dense, mut guards) = matrix_argument(ctx, operation, arguments, index)?;
+    normalize_entries(ctx, &mut dense, &mut guards)?;
+    Ok((dense, guards))
+}
+
+pub(crate) fn normalize_entries(
+    ctx: &Ctx<'_>,
+    dense: &mut Dense,
+    guards: &mut Vec<Expr>,
+) -> Result<(), Error> {
     for entry in &mut dense.entries {
         let value = verin_algebra::zero::normalize(ctx, *entry)?;
         if value != *entry {
@@ -111,7 +120,7 @@ pub(crate) fn elimination_argument(
             *entry = bare;
         }
     }
-    Ok((dense, guards))
+    Ok(())
 }
 
 /// Preserve domains of entries erased by a strict matrix computation.

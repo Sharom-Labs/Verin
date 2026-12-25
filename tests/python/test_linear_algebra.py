@@ -1348,3 +1348,17 @@ def test_an_undecided_closed_pivot_is_not_a_parameter_case(operation):
         result = getattr(matrix, operation)()
         if operation == "det":
             result.evaluate()
+
+
+def test_inversion_and_negative_powers_share_the_closed_zero_test():
+    import verin as v
+
+    zero = v.Expression.parse("log(35)-log(5)-log(7)")
+    x = v.Symbol("closed_zero_diagonal")
+    matrix = v.Matrix([[x * zero**2]])
+    assert matrix.is_invertible() is False
+    with pytest.raises(v.SingularMatrix):
+        matrix.inverse().evaluate()
+    with pytest.raises(v.SingularMatrix):
+        (matrix**-1).evaluate()
+    assert (v.Matrix([[1 + x * zero**2]])**-1).evaluate() == v.Matrix([[1]])
