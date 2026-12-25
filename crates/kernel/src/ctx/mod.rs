@@ -21,7 +21,7 @@ pub use unit_products::UnitProducts;
 use std::cmp::Ordering;
 use std::sync::Arc;
 
-use verin_execution::{Interrupt, Run};
+use verin_execution::{Interrupt, Run, StackProbe};
 
 use crate::store::{NodeRecord, Store};
 use crate::{
@@ -39,6 +39,7 @@ pub struct Ctx<'w> {
     workspace: &'w Workspace,
     settings: Arc<Settings>,
     run: &'w Run,
+    stack: StackProbe,
     recorder: Option<Arc<dyn Recorder>>,
     /// Content key of the operation invocation in progress, from which fresh
     /// symbols derive their identity.
@@ -49,11 +50,17 @@ pub struct Ctx<'w> {
 }
 
 impl<'w> Ctx<'w> {
-    pub(crate) fn new(workspace: &'w Workspace, settings: Arc<Settings>, run: &'w Run) -> Ctx<'w> {
+    pub(crate) fn new(
+        workspace: &'w Workspace,
+        settings: Arc<Settings>,
+        run: &'w Run,
+        stack: StackProbe,
+    ) -> Ctx<'w> {
         Ctx {
             workspace,
             settings,
             run,
+            stack,
             recorder: None,
             invocation: 0,
             checkpoints: None,
@@ -84,7 +91,7 @@ impl<'w> Ctx<'w> {
     /// Stops the computation if it was cancelled or hit a limit.
     #[inline]
     pub fn check(&self) -> Result<(), Interrupt> {
-        self.run.check()
+        self.run.check_on_stack(self.stack)
     }
 
     fn nested(
@@ -97,6 +104,7 @@ impl<'w> Ctx<'w> {
             workspace: self.workspace,
             settings,
             run: self.run,
+            stack: self.stack,
             recorder,
             invocation,
             checkpoints: None,
@@ -116,6 +124,7 @@ impl<'w> Ctx<'w> {
             workspace: self.workspace,
             settings: self.settings.clone(),
             run: &run,
+            stack: self.stack,
             recorder: self.recorder.clone(),
             invocation: self.invocation,
             checkpoints: None,
@@ -141,6 +150,7 @@ impl<'w> Ctx<'w> {
             workspace: self.workspace,
             settings: self.settings.clone(),
             run: &run,
+            stack: self.stack,
             recorder: self.recorder.clone(),
             invocation: self.invocation,
             checkpoints: self.checkpoints.clone(),

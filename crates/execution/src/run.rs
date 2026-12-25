@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::process_memory::MemorySampler;
-use crate::{Clock, EngineMemory, Interrupt, InterruptKind, Limits};
+use crate::{Clock, EngineMemory, Interrupt, InterruptKind, Limits, StackProbe};
 
 /// Lets a host cancel a computation from another thread.
 #[derive(Clone, Debug, Default)]
@@ -93,7 +93,14 @@ impl Run {
 
     /// Returns an interrupt if the computation must stop now.
     pub fn check(&self) -> Result<(), Interrupt> {
-        if crate::sample_stack() {
+        self.check_on_stack(StackProbe::DYNAMIC)
+    }
+
+    /// Reuse an entry's stack snapshot, without suppressing deep checkpoints.
+    #[doc(hidden)]
+    #[inline]
+    pub fn check_on_stack(&self, stack: StackProbe) -> Result<(), Interrupt> {
+        if stack.sample() {
             return Err(Interrupt {
                 kind: InterruptKind::StackLimit,
             });

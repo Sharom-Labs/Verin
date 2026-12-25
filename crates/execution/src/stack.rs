@@ -10,10 +10,29 @@ pub const MAX_EXPRESSION_DEPTH: u16 = 72;
 pub const MAX_CONTAINER_DEPTH: usize = 256;
 
 pub const ENGINE_STACK: usize = 512 * 1024 * 1024;
+const DEEP_STACK: usize = 256 * 1024;
+
+/// Snapshot for checkpoints on the shallow part of an active stack.
+#[derive(Clone, Copy)]
+#[doc(hidden)]
+pub struct StackProbe(usize);
+
+impl StackProbe {
+    pub(crate) const DYNAMIC: Self = Self(0);
+
+    #[inline]
+    pub(crate) fn sample(self) -> bool {
+        let marker = 0u8;
+        // A different worker, or a suspended entry, falls back to the
+        // dynamic gauge. Only addresses in this entry's shallow range skip it.
+        let distance = self.0.wrapping_sub(std::ptr::addr_of!(marker) as usize);
+        distance >= DEEP_STACK && sample_stack()
+    }
+}
 
 #[cfg(not(any(target_family = "wasm", all(windows, target_arch = "aarch64"))))]
 mod native {
-    use super::ENGINE_STACK;
+    use super::{DEEP_STACK, ENGINE_STACK, StackProbe};
     use corosensei::{
         CoroutineResult, ScopedCoroutine, Yielder,
         stack::{DefaultStack, Stack},
@@ -37,11 +56,11 @@ mod native {
     struct Gauge {
         top: Cell<usize>,
         deep: Cell<bool>,
+        cache: Cache,
     }
 
     thread_local! {
-        static CACHE: Cache = const { Cache(Cell::new(None)) };
-        static GAUGE: Gauge = const { Gauge { top: Cell::new(0), deep: Cell::new(false) } };
+        static GAUGE: Gauge = const { Gauge { top: Cell::new(0), deep: Cell::new(false), cache: Cache(Cell::new(None)) } };
     }
     scoped_tls::scoped_thread_local!(static PARENT: Yielder<(), ()>);
 
@@ -72,7 +91,7 @@ mod native {
     pub fn sample() -> bool {
         GAUGE.with(|gauge| {
             let used = gauge.distance();
-            if (256 * 1024..ENGINE_STACK).contains(&used) {
+            if (DEEP_STACK..ENGINE_STACK).contains(&used) {
                 gauge.deep.set(true);
                 // Emergency margin for unwinding and paths that compose several
                 // individually bounded recursions. Not the logical depth limit.
@@ -103,33 +122,43 @@ mod native {
     }
 
     #[inline]
-    pub fn enter<R>(body: impl FnOnce() -> R) -> R {
+    pub fn enter<R>(body: impl FnOnce(StackProbe) -> R) -> R {
         GAUGE.with(|gauge| {
             if gauge.distance() < ENGINE_STACK {
-                return body();
+                return body(StackProbe(gauge.top.get()));
             }
-            CACHE.with(|cache| {
-                let mut stack = cache.0.take().unwrap_or_else(spare_stack);
-                let result = run(gauge, &mut stack, body);
-                if !result.1 {
-                    cache.0.set(Some(stack));
-                }
-                result.0
-            })
+            let mut stack = gauge.cache.0.take().unwrap_or_else(spare_stack);
+            let probe = StackProbe(stack.base().get());
+            let (result, deep) = run(gauge, &mut stack, || body(probe));
+            if !deep {
+                gauge.cache.0.set(Some(stack));
+            }
+            result
         })
     }
 
     fn run<R>(gauge: &Gauge, stack: &mut DefaultStack, body: impl FnOnce() -> R) -> (R, bool) {
+        let mut body = Some(body);
+        let mut output = None;
+        let deep = switch(gauge, stack, &mut || {
+            output = Some(body.take().expect("a stack entry runs once")());
+        });
+        (output.expect("the stack entry returned"), deep)
+    }
+
+    // Keep captures and results on the caller's stack. Only the borrowed
+    // entry point crosses the coroutine interface, regardless of their size.
+    fn switch(gauge: &Gauge, stack: &mut DefaultStack, invoke: &mut dyn FnMut()) -> bool {
         let _entry = Entry {
             gauge,
             previous_top: gauge.top.replace(stack.base().get()),
             previous_deep: gauge.deep.replace(false),
         };
-        let call = ScopedCoroutine::with_stack(stack, |parent, ()| PARENT.set(parent, body));
-        let CoroutineResult::Return(result) = call.scope(|mut call| call.resume(())) else {
+        let call = ScopedCoroutine::with_stack(stack, |parent, ()| PARENT.set(parent, invoke));
+        let CoroutineResult::Return(()) = call.scope(|mut call| call.resume(())) else {
             unreachable!("engine calls never yield")
         };
-        (result, gauge.deep.get())
+        gauge.deep.get()
     }
 
     /// Measure demand-paged stack memory by unmapping only the fresh stack
@@ -147,7 +176,8 @@ mod native {
 
 #[cfg(any(target_family = "wasm", all(windows, target_arch = "aarch64")))]
 mod native {
-    pub fn enter<R>(body: impl FnOnce() -> R) -> R {
+    pub fn enter<R>(body: impl FnOnce(super::StackProbe) -> R) -> R {
+        let body = || body(super::StackProbe::DYNAMIC);
         #[cfg(target_family = "wasm")]
         return body();
         #[cfg(windows)]
@@ -161,6 +191,13 @@ mod native {
     }
 }
 
+#[doc(hidden)]
+pub use native::enter as on_engine_stack_with_probe;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub use native::measure as measure_stack;
-pub use native::{enter as on_engine_stack, host as on_host_stack, sample as sample_stack};
+pub use native::{host as on_host_stack, sample as sample_stack};
+
+#[inline]
+pub fn on_engine_stack<R>(body: impl FnOnce() -> R) -> R {
+    native::enter(|_| body())
+}

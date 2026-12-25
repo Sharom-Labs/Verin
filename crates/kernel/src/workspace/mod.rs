@@ -117,8 +117,8 @@ impl Workspace {
         run: &Run,
         body: impl FnOnce(&Ctx<'_>) -> R,
     ) -> R {
-        verin_execution::on_engine_stack(|| {
-            let ctx = Ctx::new(self, settings, run);
+        verin_execution::on_engine_stack_with_probe(|probe| {
+            let ctx = Ctx::new(self, settings, run, probe);
             body(&ctx)
         })
     }
