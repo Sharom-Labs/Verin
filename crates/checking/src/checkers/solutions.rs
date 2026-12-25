@@ -71,9 +71,9 @@ pub(crate) fn check_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<EvidenceL
     let Some(&[header, listed, sets]) = named(ctx, result, "solution")? else {
         return Ok(Unsupported);
     };
-    if !header_matches_forms(ctx, &forms, header)? {
-        return Ok(Unsupported);
-    }
+    // A mismatched header cannot earn evidence. Still check the proposed
+    // members against the input: a wrong or missing root can refute it.
+    let bound = header_matches_forms(ctx, &forms, header)?;
     let mut vars = tuple_items(ctx, unknowns)?;
     let declared = tuple_items(ctx, listed)?;
     let explicit = !vars.is_empty();
@@ -106,7 +106,7 @@ pub(crate) fn check_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<EvidenceL
         }
         && let Some(n) = complete(ctx, *form, *unknown, &roots)?
     {
-        return Ok(n);
+        return Ok(if bound { n } else { Unsupported });
     }
     for (condition, set) in cases {
         let parts = union_parts(ctx, set)?;
@@ -140,7 +140,7 @@ pub(crate) fn check_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<EvidenceL
             }
         }
     }
-    Ok(if any && level != EvidenceLevel::Inconclusive {
+    Ok(if bound && any && level != EvidenceLevel::Inconclusive {
         level
     } else {
         Unsupported
