@@ -222,7 +222,7 @@ impl<'w> Printer<'_, 'w> {
                 write_integer(self.out, value.denominator(), false);
                 self.out.push(')');
             }
-            NodeView::Symbol(id) => self.symbol(id)?,
+            NodeView::Symbol(id) => self.symbol(e, id)?,
             NodeView::Function(id) => name::write_function(self.ctx, id, self.out)?,
             NodeView::Slot(0) if self.operator_parameter.is_some() => {
                 self.out
@@ -279,15 +279,10 @@ impl<'w> Printer<'_, 'w> {
         Ok(())
     }
 
-    fn symbol(&mut self, id: SymbolId) -> Result<(), Error> {
+    fn symbol(&mut self, e: Expr, id: SymbolId) -> Result<(), Error> {
         let def = self.ctx.symbol_definition(id)?;
-        if let Some(origin) = def.fresh {
-            self.out.push('_');
-            write_unsigned(
-                self.out,
-                self.scope.fresh_number(self.ctx, id, origin.local_index)?,
-            );
-            return Ok(());
+        if def.fresh.is_some() {
+            return self.exact_data(e);
         }
         if name::bare_symbol(self.ctx, def.name, def.decorations) {
             self.out.push_str(def.name);
@@ -405,13 +400,7 @@ impl<'w> Printer<'_, 'w> {
                         || (!name::bare_symbol(self.ctx, definition.name, definition.decorations)
                             || matches!(definition.name, "I" | "E" | "pi" | "oo"))
                     {
-                        use std::fmt::Write as _;
-                        self.out.push_str("__import__('verin._verin', fromlist=['_unpickle_expression'])._unpickle_expression(bytes.fromhex('");
-                        for byte in verin_storage::encode_expression(self.ctx, e)? {
-                            write!(self.out, "{byte:02x}").unwrap();
-                        }
-                        self.out.push_str("'))");
-                        return Ok(());
+                        return self.exact_data(e);
                     }
                 }
                 NodeView::Call { arguments, .. } => pending.extend_from_slice(arguments),
@@ -437,7 +426,24 @@ impl<'w> Printer<'_, 'w> {
         Ok(())
     }
 
+    fn exact_data(&mut self, e: Expr) -> Result<(), Error> {
+        use std::fmt::Write as _;
+        let data = verin_storage::encode_expression(self.ctx, e)?;
+        self.out.push_str("__import__('verin._verin', fromlist=['_unpickle_expression'])._unpickle_expression(bytes.fromhex('");
+        for (index, byte) in data.into_iter().enumerate() {
+            if index.is_multiple_of(4096) {
+                self.ctx.check()?;
+            }
+            write!(self.out, "{byte:02x}").unwrap();
+        }
+        self.out.push_str("'))");
+        Ok(())
+    }
+
     fn call(&mut self, e: Expr, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
+        if self.ctx.registry().function("solution") == Some(function) {
+            return self.exact_data(e);
+        }
         if verin_rewriting::binder::names(self.ctx, e)?.is_some()
             || matches!(
                 self.ctx

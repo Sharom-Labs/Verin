@@ -393,3 +393,22 @@ def test_cyclic_or_too_deep_arguments_are_rejected_before_dispatch():
         nested = [nested]
     with pytest.raises(TypeError, match="nest too deeply"):
         Matrix(nested)
+
+
+def test_repr_recreates_introduced_symbols_without_caller_names():
+    import verin as v
+
+    general = v.sin(y).equal_to(0).solve(y).general_solution
+    solution = (v.cos(x) - general).equal_to(0).solve(x)
+    # The matrix exercises the ordinary code printer, not the solution head.
+    for original in (solution, v.Matrix([[general], [general]])):
+        assert eval(repr(original), vars(v)) == original
+
+
+def test_latex_distinguishes_a_symbol_named_pi_from_the_constant():
+    constant = Expression.parse("pi")
+    symbol = Symbol("pi")
+    assert constant.to_latex() == r"\pi"
+    assert symbol.to_latex() == r"\mathit{pi}"
+    rendered = (constant * symbol).to_latex()
+    assert r"\pi" in rendered and r"\mathit{pi}" in rendered

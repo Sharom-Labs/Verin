@@ -133,7 +133,9 @@ fn accent(mark: Mark) -> &'static str {
 }
 
 fn write_base(base: &str, function: bool, out: &mut String) {
-    if let Some(command) = greek_latex(base) {
+    if (function || base != "pi")
+        && let Some(command) = greek_latex(base)
+    {
         out.push_str(command);
     } else if function && OPERATOR_NAMES.contains(&base) {
         out.push('\\');
