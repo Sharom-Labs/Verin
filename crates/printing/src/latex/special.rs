@@ -23,6 +23,67 @@ impl<'w> Printer<'_, 'w> {
         Ok(())
     }
 
+    pub(super) fn fold_bounds(
+        &mut self,
+        head: &str,
+        range: Expr,
+        index: impl FnOnce(&mut Self) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        self.out.push_str(match head {
+            "sum" => r"\sum_{",
+            "product" => r"\prod_{",
+            _ => r"\int_{",
+        });
+        if let Some([lo, hi]) = crate::bound::endpoint_pair(self.ctx, range)? {
+            if head != "integral" {
+                index(self)?;
+                self.out.push('=');
+            }
+            self.expression(lo, level::GUARD)?;
+            self.out.push_str("}^{");
+            self.expression(hi, level::GUARD)?;
+        } else {
+            index(self)?;
+            self.out.push_str(r"\,\in\,");
+            self.expression(range, level::GUARD)?;
+        }
+        self.out.push('}');
+        Ok(())
+    }
+
+    pub(super) fn series(&mut self, parts: crate::one_line::series::Parts) -> Result<(), Error> {
+        for (index, &term) in parts.terms.iter().enumerate() {
+            if index == 0 {
+                self.expression(term, level::SUM)?;
+            } else if crate::structure::is_negative_term(self.ctx, term, true)? {
+                self.out.push_str(" - ");
+                let minus_one = self.ctx.integer(verin_kernel::Integer::from_i64(-1))?;
+                self.expression(self.ctx.multiply(minus_one, term)?, level::PRODUCT)?;
+            } else {
+                self.out.push_str(" + ");
+                self.expression(term, level::PRODUCT)?;
+            }
+        }
+        if !parts.terms.is_empty() {
+            self.out.push_str(" + ");
+        }
+        self.out.push_str(r"O\left(");
+        self.expression(parts.remainder, level::SUM)?;
+        if let Some((point, mark)) = parts.approach {
+            self.out.push_str(", ");
+            self.expression(parts.variable, level::SUM)?;
+            self.out.push_str(r" \to ");
+            self.expression(point, level::SUM)?;
+            match mark {
+                "⁺" => self.out.push_str("^{+}"),
+                "⁻" => self.out.push_str("^{-}"),
+                _ => {}
+            }
+        }
+        self.out.push_str(r"\right)");
+        Ok(())
+    }
+
     pub(super) fn matrix_script(
         &mut self,
         base: Expr,

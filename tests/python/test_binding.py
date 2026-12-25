@@ -108,6 +108,26 @@ def test_repr_rebuilds_values_that_need_math_text(text):
     assert eval(repr(expression), {"Expression": Expression, "x": x}) == expression
 
 
+@pytest.mark.parametrize("name", ["pi", "π", "cos", "I", "ⅈ", "ℝ", "∞", "α", "x₁", "f′", "x̂", "1", "net mass", ""])
+def test_repr_preserves_a_symbol_in_inert_math_text(name):
+    s = Symbol(name)
+    expression = (1 / (x**5 - x - s)).integrate(x).evaluate()
+    assert eval(repr(expression), {"Expression": Expression}) == expression
+
+
+@pytest.mark.parametrize("form", ["pretty", "pretty_ascii"])
+def test_pretty_power_groups_a_fraction_base(form):
+    lines = (Rational(1, 2)**x).to_text(form).splitlines()
+    assert lines[0].strip() == "x"
+    assert all(line.lstrip()[0] in "⎛⎜⎝(/|\\" for line in lines[1:])
+
+
+@pytest.mark.parametrize("symbol,constant,latex", [("i", "I", r"\mathrm{i}"), ("e", "E", r"\mathrm{e}")])
+def test_latex_distinguishes_constants_and_symbols(symbol, constant, latex):
+    assert Symbol(symbol).to_latex() == symbol
+    assert Expression.parse(constant).to_latex() == latex
+
+
 def test_repr_rebuilds_finite_sets_with_their_constructor():
     from verin import FiniteSet
 
@@ -326,3 +346,16 @@ def test_notebook_treats_newlines_and_angle_brackets_in_names_as_math_text():
         r"\mathit{note\mathtt{\backslash n}\mathtt{\backslash n}\lt{}tag\gt{}}",
         "$$",
     ]
+
+
+@pytest.mark.parametrize("mapping", [False, True])
+def test_cyclic_python_container_is_rejected_during_conversion(mapping):
+    if mapping:
+        value = {}
+        value[x] = (value,)
+    else:
+        value = []
+        value.append(value)
+    with pytest.raises(RecursionError):
+        x.substitute({x: value})
+    assert x.substitute({x: 2}) == 2

@@ -114,7 +114,7 @@ fn matrices_print_as_pmatrix() {
 }
 
 #[test]
-fn an_unhandled_head_in_the_bundled_renderer_is_an_internal_error() -> Result<(), Error> {
+fn a_head_without_conventional_notation_prints_as_an_escaped_operator() -> Result<(), Error> {
     use std::sync::Arc;
     use verin_api::{PrintingOperations, ToTextForm, ToTextOptions};
     use verin_execution::Run;
@@ -123,7 +123,7 @@ fn an_unhandled_head_in_the_bundled_renderer_is_an_internal_error() -> Result<()
     let mut builder = RegistryBuilder::new();
     verin_printing::register_standard(&mut builder).unwrap();
     let head = builder
-        .function(function("unhandled", Some(0), Decorations::default()))
+        .function(function("unknown_head", Some(0), Decorations::default()))
         .unwrap();
     let workspace = Workspace::new(Arc::new(
         builder.finish(verin_printing::OPERATIONS).unwrap(),
@@ -131,17 +131,16 @@ fn an_unhandled_head_in_the_bundled_renderer_is_an_internal_error() -> Result<()
     test.track_engine_memory(workspace.engine_memory());
     workspace.run(Arc::new(Settings::default()), &Run::unlimited(), |ctx| {
         let e = ctx.construct(head, &[])?;
-        let error = ctx
-            .to_text(
+        assert_eq!(
+            ctx.to_text(
                 e,
                 ToTextOptions {
                     form: Some(ToTextForm::Latex),
                     ..Default::default()
                 },
-            )
-            .unwrap_err();
-        assert_eq!(error.kind, ErrorKind::Internal);
-        assert!(error.message.contains("unhandled"));
+            )?,
+            r"\operatorname{unknown\_head}",
+        );
         Ok::<_, Error>(())
     })?;
     drop(workspace);

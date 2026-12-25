@@ -197,3 +197,22 @@ def test_exponential_and_logarithmic_integral_complex_principal_branch(fun, re, 
 
 def test_logarithmic_integral_has_a_continuous_real_endpoint_at_zero():
     assert special.logarithmic_integral(0) == Expression.parse("0")
+
+
+def test_exponent_one_preserves_a_special_function_with_unknown_scalar_facts():
+    value = special.gamma_function(Symbol("gamma_argument"))
+    assert value**1 == value
+
+
+@pytest.mark.parametrize("name,keywords", [
+    ("bessel_first_kind", {"order": 2}),
+    ("jacobi_polynomial", {"degree": 3, "alpha": 1, "beta": 2}),
+    ("generalized_exponential_integral", {"order": 3}),
+    ("gamma_function", {}),
+])
+def test_special_values_round_trip_and_display(name, keywords):
+    z = Symbol("z")
+    value = getattr(special, name)(z, **keywords)
+    assert eval(repr(value), {"special": special, "z": z}) == value
+    assert value.to_latex()
+    assert value._repr_latex_()

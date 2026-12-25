@@ -15,10 +15,6 @@ use crate::structure::{
 };
 use crate::units;
 
-/// Presence of this private registry property key marks the bundled build.
-/// No per-node lookup: only the extension fallback consults it.
-pub(crate) const REQUIRE_SPELLING: &str = "verin.printing.require_latex_spelling";
-
 pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Error> {
     Printer {
         ctx,
@@ -104,7 +100,7 @@ impl<'w> Printer<'_, 'w> {
             NodeView::Rational(value) => {
                 write_frac(self.out, value.numerator(), value.denominator(), false)
             }
-            NodeView::Symbol(id) => name::write_symbol(self.ctx, id, self.out)?,
+            NodeView::Symbol(id) => name::write_symbol(self.ctx, id, &self.scope, self.out)?,
             NodeView::Function(id) => name::write_function(self.ctx, id, self.out)?,
             NodeView::Slot(index) => {
                 if (index as usize) < self.slots.len() {
@@ -279,6 +275,11 @@ impl<'w> Printer<'_, 'w> {
             self.out.push_str(r"\right)\right)");
             return Ok(());
         }
+        if Some(function) == crate::one_line::series::head(self.ctx)
+            && let Some(parts) = crate::one_line::series::parts(self.ctx, arguments)?
+        {
+            return self.grouped(required, |p| p.series(parts));
+        }
         match crate::bound::view(self.ctx, e)? {
             Some(crate::bound::View::Fold {
                 head,
@@ -287,17 +288,14 @@ impl<'w> Printer<'_, 'w> {
                 over,
             }) => {
                 return self.grouped(required, |p| {
-                    p.out.push_str(match head {
-                        "sum" => r"\sum_{",
-                        "product" => r"\prod_{",
-                        _ => r"\int_{",
-                    });
-                    p.expression(indices, level::GUARD)?;
-                    p.out.push_str(r"\,\in\,");
-                    p.expression(over, level::GUARD)?;
-                    p.out.push_str(r"}\left(");
+                    p.fold_bounds(head, over, |p| p.expression(indices, level::GUARD))?;
+                    p.out.push_str(r"\left(");
                     p.expression(body, level::GUARD)?;
                     p.out.push_str(r"\right)");
+                    if head == "integral" && crate::bound::endpoint_pair(p.ctx, over)?.is_some() {
+                        p.out.push_str(r"\,\mathrm{d}");
+                        p.expression(indices, level::GUARD)?;
+                    }
                     Ok(())
                 });
             }
@@ -522,19 +520,22 @@ impl<'w> Printer<'_, 'w> {
                     if let NodeView::Lambda { arity: 1, body } = self.ctx.view(*lambda)? {
                         return self.grouped(required, |p| {
                             let names = p.scope.fresh(p.ctx, 1, &p.slots)?;
-                            p.out.push_str(match name {
-                                "sum" => r"\sum_{",
-                                "product" => r"\prod_{",
-                                _ => r"\int_{",
-                            });
-                            p.out.push_str(&names[0]);
-                            p.out.push_str(r"\,\in\,");
-                            p.expression(*over, level::GUARD)?;
-                            p.out.push_str(r"}\left(");
+                            p.fold_bounds(name, *over, |p| {
+                                p.out.push_str(&names[0]);
+                                Ok(())
+                            })?;
+                            p.out.push_str(r"\left(");
+                            let differential = (name == "integral"
+                                && crate::bound::endpoint_pair(p.ctx, *over)?.is_some())
+                            .then(|| names[0].clone());
                             p.slots.extend(names);
                             p.expression(body, level::GUARD)?;
                             p.slots.pop();
                             p.out.push_str(r"\right)");
+                            if let Some(name) = differential {
+                                p.out.push_str(r"\,\mathrm{d}");
+                                p.out.push_str(&name);
+                            }
                             Ok(())
                         });
                     }
@@ -586,7 +587,7 @@ impl<'w> Printer<'_, 'w> {
             self.out.push_str(r"\right)");
             return Ok(());
         }
-        name::write_head(self.ctx, descriptor, self.out)?;
+        name::write_head(descriptor, self.out)?;
         if descriptor.arity != Some(0) || !arguments.is_empty() {
             self.arguments(arguments)?;
         }
@@ -780,7 +781,7 @@ impl<'w> Printer<'_, 'w> {
                     && !negated
                     && crate::one_line::is_imaginary_unit(self.ctx, &[base, exponent])?
                 {
-                    self.out.push('i');
+                    self.out.push_str(r"\mathrm{i}");
                     return Ok(());
                 }
 

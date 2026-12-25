@@ -4,20 +4,12 @@ use verin_kernel::{BuiltinFunction, Error, Expr, NodeView};
 
 use super::{Printer, level};
 
+#[path = "generated/special_keywords.rs"]
+mod generated;
+
 impl Printer<'_, '_> {
     pub(super) fn special(&mut self, name: &str, arguments: &[Expr]) -> Result<bool, Error> {
         match (name, arguments) {
-            ("gamma_function" | "log_gamma" | "zeta_function", &[z]) => {
-                self.start_special(name, z)?;
-            }
-            ("polylog" | "polygamma", &[z, order]) => {
-                self.start_special(name, z)?;
-                self.keyword("order", order)?;
-            }
-            ("zeta_function", &[s, a]) => {
-                self.start_special(name, s)?;
-                self.keyword("a", a)?;
-            }
             ("hypergeometric", &[z, upper, lower]) => {
                 self.start_special(name, z)?;
                 self.parameter_list("upper", upper, false)?;
@@ -31,7 +23,31 @@ impl Printer<'_, '_> {
                 self.parameter_list("upper_per_variable", bs, true)?;
                 self.keyword("lower", c)?;
             }
-            _ => return Ok(false),
+            ("jacobi_sn" | "jacobi_cn" | "jacobi_dn" | "jacobi_amplitude", &[z, m]) => {
+                self.start_special(name, z)?;
+                self.keyword("parameter", m)?;
+            }
+            _ => {
+                let Some(keywords) = generated::keywords(name) else {
+                    return Ok(false);
+                };
+                if arguments.len() > keywords.len() {
+                    return Ok(false);
+                }
+                self.out.push_str("special.");
+                self.out.push_str(name);
+                self.out.push('(');
+                for (index, (&argument, keyword)) in arguments.iter().zip(keywords).enumerate() {
+                    if index != 0 {
+                        self.out.push_str(", ");
+                    }
+                    if let Some(keyword) = keyword {
+                        self.out.push_str(keyword);
+                        self.out.push('=');
+                    }
+                    self.expression(argument, level::OR)?;
+                }
+            }
         }
         self.out.push(')');
         Ok(true)

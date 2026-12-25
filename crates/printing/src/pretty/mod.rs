@@ -221,21 +221,9 @@ impl<'w> Printer<'_, 'w> {
                 indices,
                 over,
             }) => {
-                let operator = match head {
-                    "sum" => "∑",
-                    "product" => "∏",
-                    _ => "∫",
-                };
-                let bounds = L::line([
-                    self.expression(indices, level::GUARD)?,
-                    self.alphabet.text(" ∈ "),
-                    self.expression(over, level::GUARD)?,
-                ]);
-                return Ok(L::line([
-                    L::stack(vec![self.alphabet.text(operator), bounds], 0),
-                    self.alphabet.text(" "),
-                    self.expression(body, level::GUARD)?.parens(self.alphabet),
-                ]));
+                let index = self.expression(indices, level::GUARD)?;
+                let body = self.expression(body, level::GUARD)?;
+                return self.fold(head, index, over, body);
             }
             Some(crate::bound::View::Outcome { .. }) => return self.one_line(e),
             None => {}
@@ -253,28 +241,19 @@ impl<'w> Printer<'_, 'w> {
             }
         }
         if let [lambda, over, ..] = args
-            && (self.ctx.registry().function("sum") == Some(function)
-                || self.ctx.registry().function("product") == Some(function))
+            && let Some(head @ ("sum" | "product" | "integral")) = self
+                .ctx
+                .registry()
+                .function_descriptor(function)
+                .map(|d| d.name.as_str())
             && let NodeView::Lambda { arity: 1, body } = self.ctx.view(*lambda)?
         {
-            let name = if self.ctx.registry().function("sum") == Some(function) {
-                "∑"
-            } else {
-                "∏"
-            };
             let names = self.scope.fresh(self.ctx, 1, &self.slots)?;
-            let bounds = L::line([
-                self.alphabet.text(format!("{} ∈ ", names[0])),
-                self.expression(*over, level::GUARD)?,
-            ]);
+            let index = self.alphabet.text(&names[0]);
             self.slots.extend(names);
             let body = self.expression(body, level::GUARD)?;
             self.slots.pop();
-            return Ok(L::line([
-                L::stack(vec![self.alphabet.text(name), bounds], 0),
-                self.alphabet.text(" "),
-                body.parens(self.alphabet),
-            ]));
+            return self.fold(head, index, *over, body);
         }
         match (classify(function), args) {
             (Operator::Add, _) => self.sum(args),
@@ -544,6 +523,38 @@ impl<'w> Printer<'_, 'w> {
         })
     }
 
+    fn fold(&mut self, head: &str, index: L, range: Expr, body: L) -> Result<L, Error> {
+        let operator = self.alphabet.text(match head {
+            "sum" => "∑",
+            "product" => "∏",
+            _ => "∫",
+        });
+        let integral = head == "integral";
+        let alphabet = self.alphabet;
+        let join = |indices: L, relation, other| L::line([indices, alphabet.text(relation), other]);
+        let (limits, differential) =
+            if let Some([a, b]) = crate::bound::endpoint_pair(self.ctx, range)? {
+                let (lo, hi) = (
+                    self.expression(a, level::GUARD)?,
+                    self.expression(b, level::GUARD)?,
+                );
+                let (lo, differential) = if integral {
+                    (lo, Some(L::line([self.alphabet.text(" d"), index])))
+                } else {
+                    (join(index, " = ", lo), None)
+                };
+                (L::stack(vec![hi, operator, lo], 1), differential)
+            } else {
+                let range = self.expression(range, level::GUARD)?;
+                (L::stack(vec![operator, join(index, " ∈ ", range)], 0), None)
+            };
+        Ok(L::line(
+            [limits, self.alphabet.text(" "), body.parens(self.alphabet)]
+                .into_iter()
+                .chain(differential),
+        ))
+    }
+
     fn power(&mut self, base: Expr, exponent: Expr, absolute: bool) -> Result<L, Error> {
         let view = resolve(self.ctx, exponent, true)?.1;
         let exponent = match view {
@@ -573,6 +584,34 @@ impl<'w> Printer<'_, 'w> {
             ),
             _ => self.expression(exponent, level::GUARD)?,
         };
-        Ok(L::power(self.expression(base, level::ATOM)?, exponent))
+        let layout = self.expression(base, level::ATOM)?;
+        // A fraction or a fold has parts below its baseline. Attach the
+        // exponent to the whole value, not to its last line or bound.
+        let (base, view) = resolve(self.ctx, base, true)?;
+        let needs_group = match view {
+            NodeView::Rational(q) => !is_negative(q.numerator()),
+            NodeView::Call { function, .. } => {
+                let scoped = verin_rewriting::binder::names(self.ctx, base)?.map(|(bare, _)| bare);
+                let function = match scoped.map(|bare| self.ctx.view(bare)).transpose()? {
+                    Some(NodeView::Call { function, .. }) => function,
+                    _ => function,
+                };
+                self.ctx
+                    .registry()
+                    .function_descriptor(function)
+                    .is_some_and(|d| {
+                        matches!(d.name.as_str(), "sum" | "product" | "integral" | "limit")
+                    })
+            }
+            _ => false,
+        };
+        Ok(L::power(
+            if needs_group {
+                layout.parens(self.alphabet)
+            } else {
+                layout
+            },
+            exponent,
+        ))
     }
 }

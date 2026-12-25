@@ -9,13 +9,18 @@ use crate::names::{
 };
 use crate::numbers::write_unsigned;
 
-pub(super) fn write_symbol(ctx: &Ctx<'_>, id: SymbolId, out: &mut String) -> Result<(), Error> {
+pub(super) fn write_symbol(
+    ctx: &Ctx<'_>,
+    id: SymbolId,
+    scope: &crate::bound::Scope<'_>,
+    out: &mut String,
+) -> Result<(), Error> {
     let definition = ctx.symbol_definition(id)?;
     if let Some(origin) = definition.fresh {
         // Fresh symbols have no name: they print by the index their
         // operation asked for.
         out.push('_');
-        write_unsigned(out, u64::from(origin.local_index));
+        write_unsigned(out, scope.fresh_number(ctx, id, origin.local_index)?);
         write_marks(definition.decorations, out);
         return Ok(());
     }

@@ -1,7 +1,9 @@
 //! A lexical binder's presentation uses the caller's names, unless doing
 //! so after a substitution would capture a free symbol.
 
-use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, IdSet, NodeView, SymbolOptions};
+use verin_kernel::{
+    BuiltinFunction as B, Ctx, Error, Expr, IdSet, NodeView, SymbolId, SymbolOptions,
+};
 use verin_rewriting::binder;
 
 pub(crate) enum View<'w> {
@@ -68,6 +70,17 @@ pub(crate) fn view<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<Option<View<'w>>, Error
     }))
 }
 
+/// An ordered endpoint pair, as distinct from a set used as a domain.
+pub(crate) fn endpoint_pair(ctx: &Ctx<'_>, range: Expr) -> Result<Option<[Expr; 2]>, Error> {
+    Ok(match ctx.view(range)? {
+        NodeView::Call {
+            function,
+            arguments: &[a, b],
+        } if function == B::Tuple.id() => Some([a, b]),
+        _ => None,
+    })
+}
+
 fn displayed_names(ctx: &Ctx<'_>, body: Expr, names: &[Expr]) -> Result<Vec<Expr>, Error> {
     let mut occupied = IdSet::default();
     let mut seen = IdSet::default();
@@ -124,6 +137,7 @@ fn displayed_names(ctx: &Ctx<'_>, body: Expr, names: &[Expr]) -> Result<Vec<Expr
 pub(crate) struct Scope<'w> {
     root: Expr,
     reserved: std::cell::RefCell<Option<std::collections::HashSet<&'w str>>>,
+    fresh_numbers: std::cell::RefCell<Option<std::collections::HashMap<SymbolId, u64>>>,
 }
 
 impl<'w> Scope<'w> {
@@ -131,7 +145,86 @@ impl<'w> Scope<'w> {
         Self {
             root,
             reserved: Default::default(),
+            fresh_numbers: Default::default(),
         }
+    }
+
+    /// Keep local suffixes where possible, allocating a distinct suffix for
+    /// every other identity in the same printout. Reserve user-written
+    /// names first, and reserve all original suffixes before replacing any.
+    pub(crate) fn fresh_number(
+        &self,
+        ctx: &Ctx<'_>,
+        id: SymbolId,
+        local: u32,
+    ) -> Result<u64, Error> {
+        let mut numbers = self.fresh_numbers.borrow_mut();
+        if numbers.is_none() {
+            let mut used = std::collections::HashSet::new();
+            let mut introduced = Vec::new();
+            let mut seen = IdSet::default();
+            let mut todo = vec![self.root];
+            while let Some(e) = todo.pop() {
+                let e = ctx.force(e)?;
+                if !seen.insert(e) {
+                    continue;
+                }
+                ctx.check()?;
+                match ctx.view(e)? {
+                    NodeView::Symbol(id) => {
+                        let def = ctx.symbol_definition(id)?;
+                        if let Some(fresh) = def.fresh {
+                            introduced.push((id, u64::from(fresh.local_index)));
+                        } else if let Some(i) = def
+                            .name
+                            .strip_prefix('_')
+                            .and_then(|s| s.parse::<u64>().ok())
+                        {
+                            used.insert(i);
+                        }
+                    }
+                    NodeView::Call { arguments, .. } => {
+                        todo.extend(arguments.iter().rev().copied())
+                    }
+                    NodeView::Apply { head, arguments } => {
+                        todo.extend(arguments.iter().rev().copied());
+                        todo.push(head);
+                    }
+                    NodeView::Guarded { value, conditions } => {
+                        todo.extend(conditions.iter().rev().copied());
+                        todo.push(value);
+                    }
+                    NodeView::Lambda { body, .. } | NodeView::Operator { formula: body, .. } => {
+                        todo.push(body)
+                    }
+                    _ => {}
+                }
+            }
+            let reserved: std::collections::HashSet<_> =
+                introduced.iter().map(|&(_, local)| local).collect();
+            let mut allocated = std::collections::HashMap::new();
+            let mut next = 0;
+            for (id, local) in introduced {
+                if allocated.contains_key(&id) {
+                    continue;
+                }
+                let display = if used.insert(local) {
+                    local
+                } else {
+                    while reserved.contains(&next) || !used.insert(next) {
+                        next += 1;
+                    }
+                    next
+                };
+                allocated.insert(id, display);
+            }
+            *numbers = Some(allocated);
+        }
+        Ok(numbers
+            .as_ref()
+            .and_then(|n| n.get(&id))
+            .copied()
+            .unwrap_or(u64::from(local)))
     }
 
     pub(crate) fn fresh(

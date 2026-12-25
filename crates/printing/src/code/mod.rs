@@ -236,11 +236,7 @@ impl<'w> Printer<'_, 'w> {
                 if let Some(table) = verin_rewriting::table_parts(self.ctx, e)? {
                     return self.table(table);
                 }
-                let mut math = String::new();
-                crate::one_line::write_with_scope(self.ctx, e, &mut math, &self.scope, &[], true)?;
-                self.out.push_str("Expression.parse(");
-                name::write_string(&math, self.out);
-                self.out.push(')');
+                self.inert(e)?;
             }
             NodeView::Call {
                 function,
@@ -286,7 +282,10 @@ impl<'w> Printer<'_, 'w> {
         let def = self.ctx.symbol_definition(id)?;
         if let Some(origin) = def.fresh {
             self.out.push('_');
-            write_unsigned(self.out, u64::from(origin.local_index));
+            write_unsigned(
+                self.out,
+                self.scope.fresh_number(self.ctx, id, origin.local_index)?,
+            );
             return Ok(());
         }
         if name::bare_symbol(self.ctx, def.name, def.decorations) {
@@ -386,6 +385,57 @@ impl<'w> Printer<'_, 'w> {
         Ok(())
     }
 
+    /// Only use math text for an inert value if its names have unambiguous
+    /// spellings. Otherwise keep the exact value (including decorators and
+    /// declarations) in the same data-only format used for expression pickle.
+    fn inert(&mut self, e: Expr) -> Result<(), Error> {
+        let mut seen = verin_kernel::IdSet::default();
+        let mut pending = vec![e];
+        while let Some(part) = pending.pop() {
+            let part = self.ctx.force(part)?;
+            if !seen.insert(part) {
+                continue;
+            }
+            self.ctx.check()?;
+            match self.ctx.view(part)? {
+                NodeView::Symbol(id) => {
+                    let definition = self.ctx.symbol_definition(id)?;
+                    if definition.fresh.is_some()
+                        || (!name::bare_symbol(self.ctx, definition.name, definition.decorations)
+                            || matches!(definition.name, "I" | "E" | "pi" | "oo"))
+                    {
+                        use std::fmt::Write as _;
+                        self.out.push_str("__import__('verin._verin', fromlist=['_unpickle_expression'])._unpickle_expression(bytes.fromhex('");
+                        for byte in verin_storage::encode_expression(self.ctx, e)? {
+                            write!(self.out, "{byte:02x}").unwrap();
+                        }
+                        self.out.push_str("'))");
+                        return Ok(());
+                    }
+                }
+                NodeView::Call { arguments, .. } => pending.extend_from_slice(arguments),
+                NodeView::Apply { head, arguments } => {
+                    pending.push(head);
+                    pending.extend_from_slice(arguments);
+                }
+                NodeView::Lambda { body, .. } | NodeView::Operator { formula: body, .. } => {
+                    pending.push(body)
+                }
+                NodeView::Guarded { value, conditions } => {
+                    pending.push(value);
+                    pending.extend_from_slice(conditions);
+                }
+                _ => {}
+            }
+        }
+        let mut text = String::new();
+        crate::one_line::write_with_scope(self.ctx, e, &mut text, &self.scope, &[], true)?;
+        self.out.push_str("Expression.parse(");
+        name::write_string(&text, self.out);
+        self.out.push(')');
+        Ok(())
+    }
+
     fn call(&mut self, e: Expr, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
         if verin_rewriting::binder::names(self.ctx, e)?.is_some()
             || matches!(
@@ -397,11 +447,7 @@ impl<'w> Printer<'_, 'w> {
             )
             || verin_incomplete::view(self.ctx, e, function, arguments)?.is_some()
         {
-            let mut text = String::new();
-            crate::one_line::write_with_scope(self.ctx, e, &mut text, &self.scope, &[], true)?;
-            self.out.push_str("Expression.parse(");
-            name::write_string(&text, self.out);
-            self.out.push(')');
+            self.inert(e)?;
             return Ok(());
         }
         if let [value, index] = arguments
@@ -653,11 +699,7 @@ impl<'w> Printer<'_, 'w> {
                         | "uncomputed"
                 ) {
                     // These inert heads have no corresponding Python callable.
-                    let mut text = String::new();
-                    crate::one_line::write(self.ctx, e, &mut text)?;
-                    self.out.push_str("Expression.parse(");
-                    name::write_string(&text, self.out);
-                    self.out.push(')');
+                    self.inert(e)?;
                     return Ok(());
                 }
                 name::write_function(self.ctx, function, self.out)?;

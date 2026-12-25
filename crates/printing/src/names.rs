@@ -95,7 +95,7 @@ pub(crate) fn standard_character(name: &str) -> Option<(char, &'static str)> {
         "Integers" => ('ℤ', "\\mathbb{Z}"),
         "Naturals" => ('ℕ', "\\mathbb{N}"),
         "infinity" => ('∞', "\\infty"),
-        "E" => ('ℯ', "e"),
+        "E" => ('ℯ', r"\mathrm{e}"),
         _ => return None,
     })
 }

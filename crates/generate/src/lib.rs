@@ -50,6 +50,7 @@ pub fn generate(operations: &[&Operation]) -> Result<Vec<OutputFile>, Vec<Proble
     let mut files = rust::outputs(&areas);
     files.extend(python::outputs(&areas));
     files.push(elementary::output(operations));
+    files.push(elementary::python_notation(operations));
     files.extend(c::outputs(&areas));
     files.extend(documentation::outputs(&areas));
     files.extend(reachability::outputs(&areas));

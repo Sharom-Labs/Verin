@@ -34,11 +34,9 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     builder.operation("to_python", to_python_operation)
 }
 
-/// Marks the bundled registry so missing LaTeX for any of its registered
-/// heads is an error, not a fallback. Custom registries use `register`.
+/// Registers printers for the bundled registry.
 #[doc(hidden)]
 pub fn register_standard(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    builder.property_key(latex::REQUIRE_SPELLING);
     register(builder)
 }
 

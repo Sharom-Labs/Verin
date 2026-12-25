@@ -13,11 +13,16 @@ const OPERATOR_NAMES: [&str; 17] = [
     "exp", "log", "ln", "det", "gcd",
 ];
 
-pub(super) fn write_symbol(ctx: &Ctx<'_>, id: SymbolId, out: &mut String) -> Result<(), Error> {
+pub(super) fn write_symbol(
+    ctx: &Ctx<'_>,
+    id: SymbolId,
+    scope: &crate::bound::Scope<'_>,
+    out: &mut String,
+) -> Result<(), Error> {
     let definition = ctx.symbol_definition(id)?;
     if let Some(origin) = definition.fresh {
         out.push_str("\\_");
-        write_unsigned(out, u64::from(origin.local_index));
+        write_unsigned(out, scope.fresh_number(ctx, id, origin.local_index)?);
         return Ok(());
     }
     write_name(definition.name, definition.decorations, false, out);
@@ -37,14 +42,10 @@ pub(crate) fn descriptor<'w>(
 }
 
 pub(super) fn write_function(ctx: &Ctx<'_>, id: FunctionId, out: &mut String) -> Result<(), Error> {
-    write_head(ctx, descriptor(ctx, id)?, out)
+    write_head(descriptor(ctx, id)?, out)
 }
 
-pub(super) fn write_head(
-    ctx: &Ctx<'_>,
-    descriptor: &FunctionDescriptor,
-    out: &mut String,
-) -> Result<(), Error> {
+pub(super) fn write_head(descriptor: &FunctionDescriptor, out: &mut String) -> Result<(), Error> {
     if let Some(latex) = super::notation::head(&descriptor.name) {
         if descriptor.decorations.is_empty() {
             out.push_str(latex);
@@ -53,29 +54,13 @@ pub(super) fn write_head(
         }
         return Ok(());
     }
-    extension_head(ctx, descriptor, out)
-}
-
-#[cold]
-fn extension_head(
-    ctx: &Ctx<'_>,
-    descriptor: &FunctionDescriptor,
-    out: &mut String,
-) -> Result<(), Error> {
-    if ctx
-        .registry()
-        .property_key(super::REQUIRE_SPELLING)
-        .is_some()
-    {
-        return Err(Error::new(
-            ErrorKind::Internal,
-            format!(
-                "no LaTeX spelling for bundled head {:?}; please report this bug",
-                descriptor.name
-            ),
-        ));
+    if descriptor.decorations.is_empty() {
+        out.push_str(r"\operatorname{");
+        write_escaped(&descriptor.name, out);
+        out.push('}');
+    } else {
+        write_name(&descriptor.name, &descriptor.decorations, true, out);
     }
-    write_name(&descriptor.name, &descriptor.decorations, true, out);
     Ok(())
 }
 

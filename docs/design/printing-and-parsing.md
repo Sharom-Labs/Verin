@@ -266,10 +266,9 @@ symbol in the workspace.
 
 ## Unusual names in exact output (approved 2026-12-19)
 
-When a lexical value (`t ↦ …`) contains a free symbol whose name would be misread in math
-text (a registered head such as `cos`, a non-identifier such as `net mass`, or a name a
-binder would capture), `repr` falls back to Python constructors:
-`Lambda(1, Slot(1) + Symbol("cos") + Symbol("net mass"))`. The math grammar gets no escape
-syntax, and `str` stays readable. Tests cover head collisions, non-identifiers, and binder
-capture.
-
+When a lexical value (`t ↦ …`) contains a symbol whose name would be misread in math
+text (a registered head such as `cos`, a non-identifier such as `net mass`, or a
+fresh symbol), `repr` does not reparse its math text. It uses the existing
+single-expression data decoder to preserve the symbol definitions and scopes,
+without adding a public Python constructor for lambdas or a math escape syntax.
+`str` keeps the readable form. For standalone source use `to_python()`.

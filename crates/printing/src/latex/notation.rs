@@ -1,6 +1,6 @@
 //! Explicit LaTeX spellings for the standard registry. An extension's own
-//! named function can still print as a named operator in a custom registry;
-//! the bundled registry requires every head to choose its spelling here.
+//! named function and a bundled head without conventional notation print
+//! as named operators.
 
 pub(super) fn head(name: &str) -> Option<&'static str> {
     if let Some((_, latex)) = crate::names::standard_character(name) {
@@ -31,7 +31,7 @@ pub(super) fn head(name: &str) -> Option<&'static str> {
         "negative_infinity" => r"-\infty",
         "complex_infinity" => r"\tilde{\infty}",
         "pi" => r"\pi",
-        "I" => "i",
+        "I" => r"\mathrm{i}",
         "exp" => r"\exp",
         "log" => r"\log",
         "sin" => r"\sin",
@@ -57,6 +57,8 @@ pub(super) fn head(name: &str) -> Option<&'static str> {
         "inverse_haversine" => r"\operatorname{inverse\,haversine}",
         "gudermannian" => r"\operatorname{gd}",
         "sqrt" => r"\operatorname{sqrt}",
+        "gamma_function" => r"\Gamma",
+        "log_gamma" => r"\operatorname{log\Gamma}",
         "abs" => r"\operatorname{abs}",
         "conjugate" => r"\operatorname{conj}",
         "real_part" => r"\operatorname{Re}",
