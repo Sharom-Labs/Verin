@@ -134,32 +134,33 @@ def cache_status() -> CacheStatus:
 _SCALARS = (bool, int, str, type(None))
 
 
+def _leaves(value: Any) -> Iterator[Any]:
+    """Inspect each host container once; conversion checks depth and cycles."""
+    seen: set[int] = set()
+    todo = [value]
+    while todo:
+        item = todo.pop()
+        if not isinstance(item, (list, tuple, dict)):
+            yield item
+        elif id(item) not in seen:
+            seen.add(id(item))
+            if isinstance(item, dict):
+                for key, child in reversed(item.items()):
+                    todo.extend((child, key))
+            else:
+                todo.extend(reversed(item))
+
+
 def _why_not(value: Any) -> str | None:
     """Why ``value`` cannot be saved, or ``None`` if it can."""
-    if isinstance(value, (Expression, *_SCALARS)):
-        return None
-    if isinstance(value, (list, tuple)):
-        for item in value:
-            if (why := _why_not(item)) is not None:
-                return why
-        return None
-    if isinstance(value, dict):
-        for key, item in value.items():
-            for part in (key, item):
-                if (why := _why_not(part)) is not None:
-                    return why
-        return None
-    return f"contains a {type(value).__name__}"
+    for part in _leaves(value):
+        if not isinstance(part, (Expression, *_SCALARS)):
+            return f"contains a {type(part).__name__}"
+    return None
 
 
 def _has_expression(value: Any) -> bool:
-    if isinstance(value, Expression):
-        return True
-    if isinstance(value, (list, tuple)):
-        return any(_has_expression(item) for item in value)
-    if isinstance(value, dict):
-        return any(_has_expression(k) or _has_expression(v) for k, v in value.items())
-    return False
+    return any(isinstance(part, Expression) for part in _leaves(value))
 
 
 def _save(

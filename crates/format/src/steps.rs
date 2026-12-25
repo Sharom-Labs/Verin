@@ -215,12 +215,29 @@ fn read_construction(
     })
 }
 
+// Lists are owned trees, unlike expression handles. Bound both directions
+// so a successful read is also safe to clone and drop on a worker.
+const VALUE_DEPTH: usize = verin_kernel::MAX_CONTAINER_DEPTH;
+
 pub(super) fn write_value(
     ctx: &Ctx<'_>,
     writer: &mut ExpressionWriter<'_, '_>,
     out: &mut Encoder,
     value: &Value,
 ) -> Result<(), Error> {
+    write_nested(ctx, writer, out, value, 0)
+}
+
+fn write_nested(
+    ctx: &Ctx<'_>,
+    writer: &mut ExpressionWriter<'_, '_>,
+    out: &mut Encoder,
+    value: &Value,
+    depth: usize,
+) -> Result<(), Error> {
+    if depth > VALUE_DEPTH || (depth == VALUE_DEPTH && matches!(value, Value::List(_))) {
+        return Err(invalid("value nesting exceeds the supported list depth"));
+    }
     match value {
         Value::Expr(e) => {
             let number = writer.number(*e)?;
@@ -256,7 +273,7 @@ pub(super) fn write_value(
             out.byte(5);
             out.length(items.len());
             for item in items {
-                write_value(ctx, writer, out, item)?;
+                write_nested(ctx, writer, out, item, depth + 1)?;
             }
         }
         Value::Certificate(certificate) => {
@@ -274,7 +291,20 @@ pub(super) fn read_value(
     reader: &ExpressionReader,
     input: &mut Decoder<'_>,
 ) -> Result<Value, Error> {
-    Ok(match input.byte()? {
+    read_nested(ctx, reader, input, 0)
+}
+
+pub(super) fn read_nested(
+    ctx: &Ctx<'_>,
+    reader: &ExpressionReader,
+    input: &mut Decoder<'_>,
+    depth: usize,
+) -> Result<Value, Error> {
+    let tag = input.byte()?;
+    if depth > VALUE_DEPTH || (depth == VALUE_DEPTH && tag == 5) {
+        return Err(invalid("value nesting exceeds the supported list depth"));
+    }
+    Ok(match tag {
         0 => Value::Expr(reader.expression(input)?),
         1 => match input.byte()? {
             0 => Value::Bool(false),
@@ -294,7 +324,7 @@ pub(super) fn read_value(
             let count = input.length()?;
             Value::List(
                 (0..count)
-                    .map(|_| read_value(ctx, reader, input))
+                    .map(|_| read_nested(ctx, reader, input, depth + 1))
                     .collect::<Result<_, Error>>()?,
             )
         }

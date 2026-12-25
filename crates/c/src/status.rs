@@ -48,6 +48,7 @@ pub fn kind(kind: &ErrorKind) -> (i32, &'static std::ffi::CStr) {
             InterruptKind::TimeLimit { .. }
             | InterruptKind::MemoryLimit { .. }
             | InterruptKind::EngineMemoryLimit { .. } => (600, c"InternalError"),
+            InterruptKind::StackLimit => (506, c"InvalidArgument"),
             InterruptKind::Cancelled => (303, c"Cancelled"),
         },
         ErrorKind::PrecisionNotReached => (401, c"PrecisionNotReached"),

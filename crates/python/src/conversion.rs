@@ -353,28 +353,6 @@ const CONVERTERS: &[(&str, Converter)] = &[
             Err(_) => None,
         })
     }),
-    ("list or tuple", |o| {
-        if !(o.is_instance_of::<PyList>() || o.is_instance_of::<PyTuple>()) {
-            return Ok(None);
-        }
-        let items = o
-            .try_iter()?
-            .map(|item| argument(&item?))
-            .collect::<PyResult<_>>()?;
-        Ok(Some(Argument::List(items)))
-    }),
-    // A mapping ("from: to") crosses as a list of two-item lists, in the
-    // dict's order.
-    ("dict", |o| {
-        let Ok(dict) = o.cast::<PyDict>() else {
-            return Ok(None);
-        };
-        let items = dict
-            .iter()
-            .map(|(key, value)| Ok(Argument::List(vec![argument(&key)?, argument(&value)?])))
-            .collect::<PyResult<_>>()?;
-        Ok(Some(Argument::List(items)))
-    }),
 ];
 
 /// The host spellings of a schema budget. Keep `timedelta` exact to
@@ -533,7 +511,98 @@ pub(crate) fn fraction(object: &Bound<'_, PyAny>) -> PyResult<Option<Argument>> 
     )))
 }
 
+/// A host container is not an expression: conversion runs on Python's
+/// stack, and the object may even contain itself. Finish children before
+/// their parent without recursive calls into the converter.
+pub(crate) enum Container {
+    List,
+    Tuple,
+    Dict,
+}
+
+pub(crate) fn containers<T>(
+    root: &Bound<'_, PyAny>,
+    pair_lists: bool,
+    leaf: impl Fn(&Bound<'_, PyAny>) -> PyResult<T>,
+    finish: impl Fn(Container, Vec<T>) -> T,
+) -> PyResult<T> {
+    enum Job<'py> {
+        Visit(Bound<'py, PyAny>, usize),
+        Finish(Container, usize),
+    }
+    let mut todo = vec![Job::Visit(root.clone(), 0)];
+    let mut values = Vec::new();
+    while let Some(job) = todo.pop() {
+        match job {
+            Job::Finish(kind, start) => {
+                let children = values.split_off(start);
+                values.push(finish(kind, children));
+            }
+            Job::Visit(item, depth) => {
+                let kind = if item.is_instance_of::<PyList>() {
+                    Container::List
+                } else if item.is_instance_of::<PyTuple>() {
+                    Container::Tuple
+                } else if item.is_instance_of::<PyDict>() {
+                    Container::Dict
+                } else {
+                    values.push(leaf(&item)?);
+                    continue;
+                };
+                let depth = depth
+                    + if pair_lists && matches!(kind, Container::Dict) {
+                        2
+                    } else {
+                        1
+                    };
+                if depth > verin::MAX_CONTAINER_DEPTH {
+                    return Err(PyTypeError::new_err(format!(
+                        "containers nest too deeply (maximum nesting {}); check for cycles",
+                        verin::MAX_CONTAINER_DEPTH
+                    )));
+                }
+                todo.push(Job::Finish(kind, values.len()));
+                let first = todo.len();
+                if let Ok(dict) = item.cast::<PyDict>() {
+                    for (key, value) in dict.iter() {
+                        todo.push(Job::Visit(key, depth));
+                        todo.push(Job::Visit(value, depth));
+                    }
+                } else {
+                    for child in item.try_iter()? {
+                        todo.push(Job::Visit(child?, depth));
+                    }
+                }
+                todo[first..].reverse();
+            }
+        }
+    }
+    Ok(values.pop().expect("converted root"))
+}
+
+pub(crate) fn pairs<T>(items: Vec<T>) -> impl Iterator<Item = (T, T)> {
+    let mut iter = items.into_iter();
+    std::iter::from_fn(move || Some((iter.next()?, iter.next().expect("dictionary value"))))
+}
+
 pub(crate) fn argument(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
+    if object.is_instance_of::<PyList>()
+        || object.is_instance_of::<PyTuple>()
+        || object.is_instance_of::<PyDict>()
+    {
+        return containers(object, true, argument_leaf, |kind, items| match kind {
+            Container::Dict => Argument::List(
+                pairs(items)
+                    .map(|(k, v)| Argument::List(vec![k, v]))
+                    .collect(),
+            ),
+            _ => Argument::List(items),
+        });
+    }
+    argument_leaf(object)
+}
+
+fn argument_leaf(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
     if object.is_none() {
         return Ok(Argument::Ready(Value::Nothing));
     }
@@ -549,7 +618,7 @@ pub(crate) fn argument(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
     let accepted: Vec<&str> = CONVERTERS
         .iter()
         .map(|(name, _)| *name)
-        .chain(["None", "Fraction"])
+        .chain(["list or tuple", "dict", "None", "Fraction"])
         .collect();
     Err(PyTypeError::new_err(format!(
         "cannot pass a {} to Verin; accepted: {}",
@@ -563,6 +632,8 @@ pub(crate) fn argument(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
 pub(crate) enum Output {
     Expression(Described),
     List(Vec<Output>),
+    Tuple(Vec<Output>),
+    Mapping(Vec<(Output, Output)>),
     Other(Value),
     Certificate(Box<Output>),
 }
@@ -594,12 +665,50 @@ impl Output {
     ) -> PyResult<Py<PyAny>> {
         match self {
             Output::Expression(described) => described.wrap(py, workspace.clone()),
-            Output::List(items) => {
-                let items = items
-                    .into_iter()
-                    .map(|item| item.into_python(py, workspace))
-                    .collect::<PyResult<Vec<_>>>()?;
-                PyList::new(py, items)?.into_py_any(py)
+            tree @ (Output::List(_) | Output::Tuple(_) | Output::Mapping(_)) => {
+                enum Job {
+                    Visit(Output),
+                    Finish(Container, usize),
+                }
+                let mut todo = vec![Job::Visit(tree)];
+                let mut values = Vec::new();
+                while let Some(job) = todo.pop() {
+                    match job {
+                        Job::Visit(item) => match item {
+                            Output::List(items) => {
+                                todo.push(Job::Finish(Container::List, values.len()));
+                                todo.extend(items.into_iter().rev().map(Job::Visit));
+                            }
+                            Output::Tuple(items) => {
+                                todo.push(Job::Finish(Container::Tuple, values.len()));
+                                todo.extend(items.into_iter().rev().map(Job::Visit));
+                            }
+                            Output::Mapping(items) => {
+                                todo.push(Job::Finish(Container::Dict, values.len()));
+                                for (k, v) in items.into_iter().rev() {
+                                    todo.push(Job::Visit(v));
+                                    todo.push(Job::Visit(k));
+                                }
+                            }
+                            leaf => values.push(leaf.into_python(py, workspace)?),
+                        },
+                        Job::Finish(kind, start) => {
+                            let items = values.split_off(start);
+                            values.push(match kind {
+                                Container::List => PyList::new(py, items)?.into_py_any(py)?,
+                                Container::Tuple => PyTuple::new(py, items)?.into_py_any(py)?,
+                                Container::Dict => {
+                                    let mapping = PyDict::new(py);
+                                    for (k, v) in pairs(items) {
+                                        mapping.set_item(k, v)?;
+                                    }
+                                    mapping.into_py_any(py)?
+                                }
+                            });
+                        }
+                    }
+                }
+                Ok(values.pop().expect("converted root"))
             }
             Output::Other(value) => plain(py, value),
             Output::Certificate(fields) => py

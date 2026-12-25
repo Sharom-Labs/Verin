@@ -147,3 +147,29 @@ fn associative_ordered_matching_binds_contiguous_parts_without_reversing_them() 
         Ok(())
     });
 }
+
+#[test]
+fn wide_ordered_arguments_bind_the_last_placeholder() {
+    match_last(512);
+}
+
+#[test]
+#[ignore = "slow: ordered matching across a very wide row"]
+fn ordered_matching_does_not_use_a_frame_per_sibling() {
+    match_last(1_024);
+    match_last(20_000);
+}
+
+fn match_last(width: usize) {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
+        let mut items = vec![x; width];
+        items.push(placeholder(ctx, "last"));
+        let pattern = call(ctx, "f", &items);
+        *items.last_mut().unwrap() = y;
+        let subject = call(ctx, "f", &items);
+        assert_eq!(all_matches(ctx, pattern, subject, 2), vec![vec![y]]);
+        Ok(())
+    });
+}

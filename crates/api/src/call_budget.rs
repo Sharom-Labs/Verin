@@ -220,7 +220,7 @@ fn resource_stop(error: &Error) -> Option<Resource> {
         InterruptKind::MemoryLimit { .. } | InterruptKind::EngineMemoryLimit { .. } => {
             Some(Resource::Memory)
         }
-        InterruptKind::Cancelled => None,
+        InterruptKind::StackLimit | InterruptKind::Cancelled => None,
     }
 }
 

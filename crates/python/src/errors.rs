@@ -25,6 +25,7 @@ fn class_name(kind: &ErrorKind) -> &'static str {
             InterruptKind::TimeLimit { .. }
             | InterruptKind::MemoryLimit { .. }
             | InterruptKind::EngineMemoryLimit { .. } => "InternalError",
+            InterruptKind::StackLimit => "InvalidArgument",
             InterruptKind::Cancelled => "Cancelled",
         },
         ErrorKind::PrecisionNotReached => "PrecisionNotReached",

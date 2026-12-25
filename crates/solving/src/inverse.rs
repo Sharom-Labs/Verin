@@ -702,6 +702,12 @@ fn solve_argument(
     if u == unknown {
         return Ok(Some(vec![w]));
     }
+    // This is a fresh solve, not a walk down the input. Each inverse
+    // can introduce another integer family and several new equations.
+    // Stop the search with the original unsolved case, never a partial set.
+    if depth >= 32 {
+        return Ok(None);
+    }
     let equation = build::subtract(ctx, u, w)?;
     let cases = solver.solve(&[equation], &[unknown], depth + 1)?;
     let [case] = cases.as_slice() else {

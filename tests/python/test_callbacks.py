@@ -90,3 +90,24 @@ print("done")
 """
     run = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=120)
     assert run.stdout.split() == ["cancelled", "done"], run.stderr
+
+
+def test_callbacks_can_reenter_on_the_callers_thread_and_context(call):
+    from contextvars import ContextVar
+    from threading import get_ident
+
+    caller = get_ident()
+    active = ContextVar("active")
+    active.set("inside")
+    seen = []
+
+    def callback(form):
+        assert get_ident() == caller
+        assert active.get() == "inside"
+        assert Expression.parse("sin(" * 300 + "x" + ")" * 300).operation_count() == 300
+        seen.append(form)
+        if call is through_cost:
+            return int(form.operation_count())
+
+    call(Expression.parse(SOURCE), callback)
+    assert seen

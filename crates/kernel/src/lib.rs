@@ -49,6 +49,9 @@ mod registry;
 mod report;
 mod settings;
 mod store;
+pub use verin_execution::{
+    MAX_CONTAINER_DEPTH, MAX_EXPRESSION_DEPTH, on_engine_stack, on_host_stack,
+};
 mod symbol;
 mod value;
 mod workspace;

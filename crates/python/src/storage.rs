@@ -5,10 +5,9 @@
 
 use std::sync::Arc;
 
-use pyo3::IntoPyObjectExt;
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
-use pyo3::types::{PyBool, PyBytes, PyDict, PyList, PyString, PyTuple};
+use pyo3::types::{PyBool, PyBytes, PyString};
 use verin::{Ctx, Error, Integer, Value};
 
 use crate::workspaces::Workspace;
@@ -49,12 +48,20 @@ enum Object {
 
 impl Object {
     fn of(object: &Bound<'_, PyAny>, home: &Arc<Workspace>) -> PyResult<Object> {
-        let all = |items: Bound<'_, PyAny>| -> PyResult<Vec<Object>> {
-            items
-                .try_iter()?
-                .map(|item| Object::of(&item?, home))
-                .collect()
-        };
+        use crate::conversion::{Container, containers, pairs};
+        containers(
+            object,
+            false,
+            |item| Self::leaf(item, home),
+            |kind, items| match kind {
+                Container::List => Object::List(items),
+                Container::Tuple => Object::Tuple(items),
+                Container::Dict => Object::Mapping(pairs(items).collect()),
+            },
+        )
+    }
+
+    fn leaf(object: &Bound<'_, PyAny>, home: &Arc<Workspace>) -> PyResult<Object> {
         if let Ok(expression) = object.cast::<Expression>() {
             return Ok(Object::Expression(Handle::of(expression.get(), home)));
         }
@@ -69,19 +76,6 @@ impl Object {
         }
         if object.is_none() {
             return Ok(Object::Ready(Value::Nothing));
-        }
-        if object.is_instance_of::<PyList>() {
-            return Ok(Object::List(all(object.clone())?));
-        }
-        if object.is_instance_of::<PyTuple>() {
-            return Ok(Object::Tuple(all(object.clone())?));
-        }
-        if let Ok(mapping) = object.cast::<PyDict>() {
-            return mapping
-                .iter()
-                .map(|(key, value)| Ok((Object::of(&key, home)?, Object::of(&value, home)?)))
-                .collect::<PyResult<_>>()
-                .map(Object::Mapping);
         }
         Err(PyTypeError::new_err(format!(
             "cannot save a {}; Verin saves its own values, and lists, tuples, and dictionaries \
@@ -110,58 +104,26 @@ impl Object {
     }
 }
 
-/// A loaded item, with expression classes decided inside the engine call.
-enum Loaded {
-    Value(Output),
-    List(Vec<Loaded>),
-    Tuple(Vec<Loaded>),
-    Mapping(Vec<(Loaded, Loaded)>),
-}
-
-impl Loaded {
-    fn of(ctx: &Ctx<'_>, item: SavedItem) -> Result<Loaded, Error> {
-        let all = |items: Vec<SavedItem>| -> Result<Vec<Loaded>, Error> {
-            items
-                .into_iter()
-                .map(|item| Loaded::of(ctx, item))
-                .collect()
-        };
-        Ok(match item {
-            SavedItem::Value(value) => Loaded::Value(Output::of(ctx, value)?),
-            SavedItem::List(items) => Loaded::List(all(items)?),
-            SavedItem::Tuple(items) => Loaded::Tuple(all(items)?),
-            SavedItem::Mapping(pairs) => Loaded::Mapping(
-                pairs
-                    .into_iter()
-                    .map(|(key, value)| Ok((Loaded::of(ctx, key)?, Loaded::of(ctx, value)?)))
-                    .collect::<Result<_, Error>>()?,
-            ),
-        })
-    }
-
-    fn into_python(self, py: Python<'_>, workspace: &Arc<Workspace>) -> PyResult<Py<PyAny>> {
-        let all = |items: Vec<Loaded>| -> PyResult<Vec<Py<PyAny>>> {
-            items
-                .into_iter()
-                .map(|item| item.into_python(py, workspace))
-                .collect()
-        };
-        match self {
-            Loaded::Value(output) => output.into_python(py, workspace),
-            Loaded::List(items) => PyList::new(py, all(items)?)?.into_py_any(py),
-            Loaded::Tuple(items) => PyTuple::new(py, all(items)?)?.into_py_any(py),
-            Loaded::Mapping(pairs) => {
-                let mapping = PyDict::new(py);
-                for (key, value) in pairs {
-                    mapping.set_item(
-                        key.into_python(py, workspace)?,
-                        value.into_python(py, workspace)?,
-                    )?;
-                }
-                mapping.into_py_any(py)
-            }
-        }
-    }
+/// Classify the whole saved tree on the engine stack, then use the same
+/// nonrecursive host conversion as for ordinary operation results.
+fn loaded(ctx: &Ctx<'_>, item: &SavedItem) -> Result<Output, Error> {
+    let all = |items: &[SavedItem]| {
+        items
+            .iter()
+            .map(|item| loaded(ctx, item))
+            .collect::<Result<Vec<_>, _>>()
+    };
+    Ok(match item {
+        SavedItem::Value(value) => Output::of(ctx, value.clone())?,
+        SavedItem::List(items) => Output::List(all(items)?),
+        SavedItem::Tuple(items) => Output::Tuple(all(items)?),
+        SavedItem::Mapping(pairs) => Output::Mapping(
+            pairs
+                .iter()
+                .map(|(k, v)| Ok((loaded(ctx, k)?, loaded(ctx, v)?)))
+                .collect::<Result<_, Error>>()?,
+        ),
+    })
 }
 
 /// Encodes `values` under `names` in the current workspace. Returns the
@@ -222,7 +184,7 @@ pub(crate) fn _load(
             let mut items = Vec::new();
             for (name, item) in work.items() {
                 names.push(name.clone());
-                items.push(Loaded::of(ctx, item.clone())?);
+                items.push(loaded(ctx, item)?);
             }
             Ok((
                 names,

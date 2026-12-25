@@ -102,8 +102,10 @@ impl Workspace {
         run: &Run,
         body: impl FnOnce(&Ctx<'_>) -> R,
     ) -> R {
-        let ctx = Ctx::new(self, settings, run);
-        body(&ctx)
+        verin_execution::on_engine_stack(|| {
+            let ctx = Ctx::new(self, settings, run);
+            body(&ctx)
+        })
     }
 
     /// Starts a new generation: symbols, nodes, pending values, and

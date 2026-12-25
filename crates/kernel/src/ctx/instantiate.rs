@@ -13,10 +13,9 @@ use crate::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, FunctionId, IdMap, IdS
 /// inside one another is bounded, by how deep it nests: one level for each
 /// expression entered on the way, and two for each application.
 ///
-/// Measured on a recursive piecewise function and one with a deeper body, a
-/// level takes about 0.7 KB of stack, and 4.4 KB without optimization. The
-/// limit keeps to 1.8 MB, within the 2 MB a thread has by default.
-const MAX_LEVELS: u32 = if cfg!(debug_assertions) { 400 } else { 2_700 };
+/// Reserve separately for an outer walk, the dynamically nested chain
+/// and its final body. Each has the same budget in all native builds.
+const MAX_LEVELS: u32 = crate::MAX_EXPRESSION_DEPTH as u32;
 
 /// Nodes visited before results are remembered. A small body is done sooner
 /// and allocates no table; a large shared one stays linear.
@@ -216,6 +215,16 @@ impl Instantiation<'_, '_, '_> {
             return Ok(e);
         }
         let new = if changed { new.as_slice() } else { arguments };
+        // Re-entering this exact application with the same arguments
+        // cannot make progress. Stop before allocating a chain of frames.
+        if !self.outermost
+            && depth == 0
+            && new == self.values
+            && let NodeView::Lambda { body, .. } = self.ctx.view(new_head)?
+            && body == e
+        {
+            return Err(too_deep());
+        }
         let outer = if self.outermost { 1 } else { self.level };
         self.ctx.apply_nested(new_head, new, outer)
     }

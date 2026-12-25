@@ -105,6 +105,11 @@ impl<'b> ValueReader<'b> {
         read_value(ctx, &self.expressions, &mut self.input)
     }
 
+    /// Read a value under containers already entered by the outer format.
+    pub fn nested_value(&mut self, ctx: &Ctx<'_>, depth: usize) -> Result<Value, Error> {
+        super::steps::read_nested(ctx, &self.expressions, &mut self.input, depth)
+    }
+
     pub fn expression(&mut self) -> Result<Expr, Error> {
         self.expressions.expression(&mut self.input)
     }

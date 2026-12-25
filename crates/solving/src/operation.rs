@@ -587,7 +587,7 @@ impl Solver<'_, '_> {
         let ctx = self.ctx;
         let mut result = Vec::with_capacity(forms.len());
         for &form in forms {
-            if !has_negative_power(ctx, form, &mut Vec::new())? {
+            if !has_negative_power(ctx, form, &mut verin_kernel::IdSet::default())? {
                 result.push(form);
                 continue;
             }
@@ -777,7 +777,7 @@ impl Solver<'_, '_> {
         // which cannot by itself establish the domain of periodic families.
         if let ([form], [unknown]) = (forms, unknowns)
             && self.allows(Method::Inverse)
-            && has_negative_power(self.ctx, *form, &mut Vec::new())?
+            && has_negative_power(self.ctx, *form, &mut verin_kernel::IdSet::default())?
             && let Some(cases) = inverse::solve_laurent(self, *form, *unknown, depth)?
         {
             return Ok(cases);
@@ -822,11 +822,14 @@ fn scalar_power_base(ctx: &Ctx<'_>, mut form: Expr) -> Result<Expr, Error> {
 }
 
 /// Whether `e` has a power with a negative exponent (a denominator).
-fn has_negative_power(ctx: &Ctx<'_>, e: Expr, seen: &mut Vec<Expr>) -> Result<bool, Error> {
-    if seen.contains(&e) {
+fn has_negative_power(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    seen: &mut verin_kernel::IdSet<Expr>,
+) -> Result<bool, Error> {
+    if !seen.insert(e) {
         return Ok(false);
     }
-    seen.push(e);
     match ctx.view(e)? {
         NodeView::Call {
             function,

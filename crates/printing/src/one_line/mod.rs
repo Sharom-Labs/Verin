@@ -95,6 +95,7 @@ fn imaginary_unit_registered(ctx: &Ctx<'_>) -> bool {
 impl<'w> Printer<'_, 'w> {
     /// Prints `e`, in parentheses if it binds more loosely than `required`.
     fn expression(&mut self, e: Expr, required: u8) -> Result<(), Error> {
+        self.scope.visit(self.ctx)?;
         let (e, view) = resolve(self.ctx, e, !self.reconstruct)?;
         if !self.reconstruct
             && matches!(view, NodeView::Call { .. })
@@ -532,6 +533,11 @@ impl<'w> Printer<'_, 'w> {
         let end = self.out.len() - CLOSE.len();
         self.out.truncate(end);
         for _ in 1..count {
+            if end - start >= 4096 {
+                self.ctx.check()?;
+            } else {
+                self.scope.visit(self.ctx)?;
+            }
             self.out.push_str(", ");
             self.out.extend_from_within(start..end);
         }

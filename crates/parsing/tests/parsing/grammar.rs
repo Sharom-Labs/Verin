@@ -182,9 +182,17 @@ fn a_nonterminating_lexical_call_returns_an_error() {
 
 #[test]
 fn a_recursive_function_is_computed() {
-    // Frames are several times larger without optimization, so the limit on
-    // what one application sets off is lower there.
-    let depth = if cfg!(debug_assertions) { 70 } else { 500 };
+    recursive_count(70);
+}
+
+#[test]
+#[cfg(not(target_family = "wasm"))]
+#[ignore = "slow: recursive applications beyond the former debug limit"]
+fn recursive_applications_have_room_for_deep_bodies() {
+    recursive_count(500);
+}
+
+fn recursive_count(depth: i64) {
     with_ctx(|ctx| {
         let count = "((r, n) ↦ Piecewise((0, n ≤ 0), otherwise=r(r, n - 1) + 1))";
         let text = format!("{count}({count}, {depth})");
@@ -259,6 +267,103 @@ fn lambdas_number_their_slots_from_one() {
         // Slots out of order are a tuple, not a lambda's parameters.
         let error = parse_error(ctx, "(#2 ↦ #2)");
         assert!(!error.message.is_empty());
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: exercises the full expression depth budget"]
+fn recursive_syntax_is_bounded_even_before_a_node_is_constructed() {
+    with_ctx(|ctx| {
+        for (prefix, atom, suffix) in [
+            ("(", "x", ")"),
+            ("(t ↦ ", "x", ")"),
+            ("x^", "x", ""),
+            ("-", "x", ""),
+            ("√", "x", ""),
+            ("¬", "x < y", ""),
+            ("x < y ⇒ ", "x < y", ""),
+        ] {
+            let text = prefix.repeat(21_000) + atom + &suffix.repeat(21_000);
+            let error = parse_error(ctx, &text);
+            assert!(matches!(error.kind, ErrorKind::InvalidArgument { .. }));
+            assert!(error.message.contains("nesting"), "{prefix}: {error}");
+        }
+        // Sibling implications do not form a right-associated chain.
+        let siblings = ["x<y ⇒ y<x"; 40].join(", ");
+        parse(ctx, &format!("f({siblings})"));
+        // Neither long flat sums nor sequential groups are deep.
+        assert_eq!(parse(ctx, &("(1)+".repeat(100) + "1")), integer(ctx, 101));
+        Ok(())
+    });
+}
+
+#[test]
+#[cfg(not(target_family = "wasm"))]
+fn ordinary_nested_mathematics_round_trips() {
+    nested_round_trip("(1+x*".repeat(40) + "x" + &")".repeat(40));
+    nested_round_trip("√".repeat(100) + "x");
+}
+
+#[test]
+#[cfg(not(target_family = "wasm"))]
+fn continued_fraction_round_trips() {
+    nested_round_trip("(x+1/".repeat(100) + "x" + &")".repeat(100));
+}
+
+#[test]
+#[cfg(not(target_family = "wasm"))]
+fn repeated_calls_and_implications_round_trip() {
+    nested_round_trip("sin(".repeat(100) + "x" + &")".repeat(100));
+    nested_round_trip("x<y ⇒ ".repeat(100) + "y<x");
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn nested_round_trip(text: String) {
+    with_ctx(|ctx| {
+        let e = parse(ctx, &text);
+        assert_eq!(parse(ctx, &line(ctx, e)), e);
+        Ok(())
+    });
+}
+
+#[test]
+#[cfg(not(target_family = "wasm"))]
+#[ignore = "slow: parse and print ten thousand nested binders"]
+fn deep_binders_preserve_the_innermost_slot() {
+    with_ctx(|ctx| {
+        let text = "(t ↦ ".repeat(10_000) + "t" + &")".repeat(10_000);
+        let e = parse(ctx, &text);
+        let printed = line(ctx, e);
+        assert_eq!(printed.matches('↦').count(), 10_000);
+        assert_eq!(parse(ctx, &printed), e);
+        Ok(())
+    });
+}
+
+#[test]
+fn repeated_conjunctions_have_the_same_arguments_as_a_flat_chain() {
+    with_ctx(|ctx| {
+        let test = parse(ctx, "x < y");
+        let mut conjunction = test;
+        for _ in 1..100 {
+            conjunction = ctx.construct_builtin(BuiltinFunction::And, &[conjunction, test])?;
+        }
+        assert_eq!(conjunction, parse(ctx, &["x < y"; 100].join(" ∧ ")));
+        Ok(())
+    });
+}
+
+#[test]
+#[cfg(not(target_family = "wasm"))]
+fn implication_depth_crosses_a_byte_without_wrapping() {
+    with_ctx(|ctx| {
+        let test = parse(ctx, "x < y");
+        let mut implication = test;
+        for _ in 0..256 {
+            implication = ctx.construct_builtin(BuiltinFunction::Implies, &[test, implication])?;
+        }
+        assert_eq!(implication, parse(ctx, &["x < y"; 257].join(" ⇒ ")));
         Ok(())
     });
 }

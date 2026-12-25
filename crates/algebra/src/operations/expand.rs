@@ -80,11 +80,16 @@ fn expand_after_scan(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Re
         Err(error) => return Err(error),
     };
     let value = expanded(ctx, &generators, prepared)?;
-    guards.extend(verin_core_functions::generator_guards(
-        ctx,
-        &generators.expressions,
-        &[value],
-    )?);
+    // If conversion preserved the entire expression it cannot have
+    // erased a generator. Scanning every unchanged suffix for domain
+    // loss makes expanding a composition quadratic.
+    if value != prepared {
+        guards.extend(verin_core_functions::generator_guards(
+            ctx,
+            &generators.expressions,
+            &[value],
+        )?);
+    }
     with_guards(ctx, value, &guards)
 }
 

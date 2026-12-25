@@ -50,6 +50,7 @@ fn write_frac(out: &mut String, numerator: &Integer, denominator: &Integer, abso
 
 impl<'w> Printer<'_, 'w> {
     fn expression(&mut self, e: Expr, required: u8) -> Result<(), Error> {
+        self.scope.visit(self.ctx)?;
         let (e, view) = resolve(self.ctx, e, true)?;
         if required > level::GUARD && self.level(&view)? < required {
             self.out.push_str("\\left(");

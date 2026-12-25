@@ -81,3 +81,23 @@ fn an_expression_value() {
         verin_value_free(value);
     }
 }
+
+#[test]
+fn one_list_beyond_the_container_limit_is_refused() {
+    let _test = verin_test_support::start();
+    unsafe {
+        let mut failed = std::ptr::null_mut();
+        // A complete value at the boundary is live and readable. A list
+        // around it would exceed the limit; reject it before copying.
+        let mut nested = verin::Value::Nothing;
+        for _ in 0..verin::MAX_CONTAINER_DEPTH {
+            nested = verin::Value::List(vec![nested]);
+        }
+        let items = [std::ptr::from_ref(&nested)];
+        assert_eq!(
+            verin_value_new_list(items.as_ptr(), 1, &mut failed),
+            USAGE_ERROR
+        );
+        assert!(failed.is_null());
+    }
+}

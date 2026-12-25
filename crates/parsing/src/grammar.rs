@@ -48,6 +48,7 @@ pub(crate) fn parse(ctx: &Ctx<'_>, text: &str, hold: bool) -> Result<Expr, Error
         diagnostic: false,
         names: HashMap::new(),
         binders: Vec::new(),
+        depth: 0,
         nesting: 0,
         side_marks: false,
         big_o: None,
@@ -69,6 +70,8 @@ struct Parser<'c, 'w, 's> {
     /// Lists and magnitudes around the current position: a series'
     /// remainder is read only outside them.
     nesting: usize,
+    /// Active recursive edges, independent of the series grammar.
+    depth: usize,
     /// Leave a superscript `⁺` or `⁻` after a value unread (a series'
     /// approach, `x → 0⁺`).
     side_marks: bool,
@@ -141,6 +144,24 @@ fn negated(value: &Integer) -> Integer {
 }
 
 impl<'w> Parser<'_, 'w, '_> {
+    #[inline]
+    fn descend<T>(
+        &mut self,
+        levels: usize,
+        read: impl FnOnce(&mut Self) -> Result<T, Error>,
+    ) -> Result<T, Error> {
+        if levels > crate::MAX_NESTING + 1 - self.depth {
+            return Err(crate::too_deep());
+        }
+        if (self.depth + levels) / 128 != self.depth / 128 {
+            self.ctx.check()?;
+        }
+        self.depth += levels;
+        let result = read(self);
+        self.depth -= levels;
+        result
+    }
+
     fn peek(&self) -> &Token {
         // The lexer always ends with `End`, which is never consumed.
         &self.tokens[self.position.min(self.tokens.len() - 1)]
@@ -640,7 +661,7 @@ impl<'w> Parser<'_, 'w, '_> {
         let left = self.or()?;
         if self.peek().kind == Kind::Implies {
             self.advance();
-            let right = self.implies()?;
+            let right = self.descend(1, Self::implies)?;
             return self.construct(BuiltinFunction::Implies, &[left, right]);
         }
         Ok(left)
@@ -673,7 +694,7 @@ impl<'w> Parser<'_, 'w, '_> {
     fn not(&mut self) -> Result<Expr, Error> {
         if self.peek().kind == Kind::Not {
             self.advance();
-            let operand = self.not()?;
+            let operand = self.descend(1, Self::not)?;
             return self.construct(BuiltinFunction::Not, &[operand]);
         }
         self.relation()
@@ -874,22 +895,29 @@ impl<'w> Parser<'_, 'w, '_> {
         match self.peek().kind {
             Kind::Minus => {
                 self.advance();
-                let operand = self.unary()?;
+                let operand = self.descend(1, Self::unary)?;
                 self.negate(operand)
             }
             Kind::Plus => {
                 self.advance();
-                self.unary()
+                self.descend(1, Self::unary)
             }
             _ => self.power(),
         }
     }
 
     fn power(&mut self) -> Result<Expr, Error> {
-        let base = self.postfix()?;
+        // Every return from a primary (group, call, lambda, magnitude,
+        // index, ...) to the expression grammar passes through here. A
+        // prefix radical recurses directly into another primary instead.
+        let mut levels = 1;
+        while matches!(self.tokens[self.position + levels - 1].kind, Kind::Root(_)) {
+            levels += 1;
+        }
+        let base = self.descend(levels, Self::postfix)?;
         if self.peek().kind == Kind::Power {
             self.advance();
-            let exponent = self.unary()?;
+            let exponent = self.descend(1, Self::unary)?;
             return self.construct(BuiltinFunction::Power, &[base, exponent]);
         }
         Ok(base)
@@ -971,6 +999,7 @@ impl<'w> Parser<'_, 'w, '_> {
             diagnostic: self.diagnostic,
             names: HashMap::new(),
             binders: self.binders.clone(),
+            depth: self.depth,
             nesting: 1,
             side_marks: false,
             big_o: None,
@@ -985,7 +1014,7 @@ impl<'w> Parser<'_, 'w, '_> {
     fn partial(&mut self, position: u64, partial: &Token) -> Result<Expr, Error> {
         let token = self.take();
         let inner = match token.kind {
-            Kind::Partial(inner) => self.partial(inner, &token)?,
+            Kind::Partial(inner) => self.descend(1, |p| p.partial(inner, &token))?,
             Kind::Name {
                 ref name,
                 ref decorations,
@@ -1090,7 +1119,7 @@ impl<'w> Parser<'_, 'w, '_> {
             }
             Kind::Integer(ref digits) if digits == "1" => self.ctx.integer(Integer::from_i64(1))?,
             Kind::Open => {
-                let inner = self.units_in_parentheses(&token)?;
+                let inner = self.descend(1, |p| p.units_in_parentheses(&token))?;
                 self.expect(Kind::Close)?;
                 inner
             }
@@ -1112,7 +1141,7 @@ impl<'w> Parser<'_, 'w, '_> {
         }
         if self.peek().kind == Kind::Power {
             self.advance();
-            let exponent = self.unary()?;
+            let exponent = self.descend(1, Self::unary)?;
             value = self.construct(BuiltinFunction::Power, &[value, exponent])?;
         }
         Ok(value)

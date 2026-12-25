@@ -103,6 +103,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
                 });
                 descriptor.facts = Some(facts::compute);
             }
+            And | Or => descriptor.properties.associative = true,
             Power => {
                 descriptor.construct = Some(power::construct);
                 descriptor.facts = Some(facts::compute);

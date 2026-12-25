@@ -103,6 +103,25 @@ pub extern "C" fn verin_value_new_nothing() -> *mut Value {
     raw::into_raw(Value::Nothing)
 }
 
+// Check before cloning. A borrowed list may already be at the limit.
+fn fits_in_list(value: &Value) -> bool {
+    let Value::List(items) = value else {
+        return true;
+    };
+    let mut agenda = vec![(items.as_slice(), 1usize)];
+    while let Some((items, depth)) = agenda.pop() {
+        if depth >= verin::MAX_CONTAINER_DEPTH {
+            return false;
+        }
+        for item in items {
+            if let Value::List(children) = item {
+                agenda.push((children, depth + 1));
+            }
+        }
+    }
+    true
+}
+
 /// A list of copies of `items` (the program still frees its own).
 ///
 /// # Safety
@@ -124,8 +143,11 @@ pub unsafe extern "C" fn verin_value_new_list(
         let mut copies = Vec::with_capacity(items.len());
         for &item in items {
             match raw::object(item) {
-                Some(item) => copies.push(item.clone()),
-                None => return status::USAGE_ERROR,
+                Some(item) if fits_in_list(item) => copies.push(match item {
+                    Value::List(_) => verin::on_engine_stack(|| item.clone()),
+                    _ => item.clone(),
+                }),
+                _ => return status::USAGE_ERROR,
             }
         }
         give(Value::List(copies), result)
@@ -142,7 +164,17 @@ pub unsafe extern "C" fn verin_value_new_list(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn verin_value_free(value: *mut Value) {
     // SAFETY: as the contract states.
-    drop(unsafe { raw::from_raw(value) });
+    let Some(value) = (unsafe { raw::from_raw(value) }) else {
+        return;
+    };
+    // Do not recurse through Vec::drop on the C caller's stack.
+    if let Value::List(mut items) = *value {
+        while let Some(item) = items.pop() {
+            if let Value::List(children) = item {
+                items.extend(children);
+            }
+        }
+    }
 }
 
 /// What the value holds: `VERIN_VALUE_EXPRESSION`, ...; 0 for null.

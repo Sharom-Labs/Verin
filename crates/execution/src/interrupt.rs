@@ -19,6 +19,8 @@ pub enum InterruptKind {
     MemoryLimit { limit: u64, measured: u64 },
     /// The engine-accounted memory limit was reached.
     EngineMemoryLimit { limit: u64, measured: u64 },
+    /// The engine stack approached its emergency reserve.
+    StackLimit,
     /// The user or host cancelled the computation.
     Cancelled,
 }
@@ -38,6 +40,9 @@ impl fmt::Display for Interrupt {
                 f,
                 "engine memory limit of {limit} bytes reached (engine uses {measured}); resume with a larger memory_limit_engine"
             ),
+            InterruptKind::StackLimit => {
+                write!(f, "operation nesting exceeds the engine stack budget")
+            }
             InterruptKind::Cancelled => write!(f, "cancelled"),
         }
     }

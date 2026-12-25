@@ -355,3 +355,41 @@ def test_pretty_definite_integral_labels_its_endpoints_and_differential():
     assert top.lstrip().startswith("b")
     assert "∫" in middle and middle.rstrip().endswith("dx")
     assert bottom.lstrip().startswith("0")
+
+
+@pytest.mark.slow
+def test_deep_input_on_a_worker_raises_and_releases_its_workspace():
+    from concurrent.futures import ThreadPoolExecutor
+
+    from verin import Expression, InvalidArgument, Symbol, Workspace, sin
+
+    def exercise():
+        with Workspace():
+            with pytest.raises(InvalidArgument, match="nesting"):
+                Expression.parse("sin(" * 21_000 + "x" + ")" * 21_000)
+            e = Symbol("x")
+            with pytest.raises(InvalidArgument, match="nesting"):
+                for _ in range(21_000):
+                    e = sin(e)
+            assert str(Expression.parse("2 + 3")) == "5"
+
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        worker.submit(exercise).result()
+
+
+def test_cyclic_or_too_deep_arguments_are_rejected_before_dispatch():
+    from verin import Matrix, Symbol
+
+    items = []
+    items.append(items)
+    with pytest.raises(TypeError, match="nest too deeply"):
+        Matrix(items)
+    mapping = {}
+    mapping[1] = mapping
+    with pytest.raises(TypeError, match="nest too deeply"):
+        Symbol("x").substitute(mapping)
+    nested = 1
+    for _ in range(257):
+        nested = [nested]
+    with pytest.raises(TypeError, match="nest too deeply"):
+        Matrix(nested)

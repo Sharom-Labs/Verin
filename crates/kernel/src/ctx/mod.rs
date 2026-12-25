@@ -225,7 +225,12 @@ impl<'w> Ctx<'w> {
     #[inline]
     fn record_or_panic(&self, e: Expr) -> &'w NodeRecord {
         match self.workspace.record(e) {
-            Ok(record) => record,
+            Ok(record) => {
+                if record.depth & 127 == 127 {
+                    verin_execution::sample_stack();
+                }
+                record
+            }
             Err(error) => invalid_handle(e, error),
         }
     }
@@ -246,7 +251,11 @@ impl<'w> Ctx<'w> {
     /// by 13%; found 2026-12-17 by paired A/B).
     #[inline(always)]
     pub fn view(&self, e: Expr) -> Result<NodeView<'w>, Error> {
-        Ok(self.record_of(e)?.node.view())
+        let record = self.record_of(e)?;
+        if record.depth & 127 == 127 && verin_execution::sample_stack() {
+            self.check()?;
+        }
+        Ok(record.node.view())
     }
 
     /// The kind of `e`'s node (for a guarded value, `Guarded`), without

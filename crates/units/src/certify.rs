@@ -152,32 +152,31 @@ fn collect_units(
 
 /// Whether a unit occurs anywhere in `e`.
 fn mentions_unit(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
-    if unit_of(ctx, e)?.is_some() {
-        return Ok(true);
-    }
-    Ok(match ctx.view(e)? {
-        NodeView::Call { arguments, .. } => {
-            for &argument in arguments {
-                if mentions_unit(ctx, argument)? {
-                    return Ok(true);
-                }
-            }
-            false
+    let mut seen = verin_kernel::IdSet::default();
+    let mut todo = vec![e];
+    while let Some(e) = todo.pop() {
+        if !seen.insert(e) {
+            continue;
         }
-        NodeView::Apply { head, arguments } => {
-            if mentions_unit(ctx, head)? {
+        if seen.len().is_multiple_of(256) {
+            ctx.check()?;
+        }
+        if unit_of(ctx, e)?.is_some() {
+            return Ok(true);
+        }
+        match ctx.view(e)? {
+            NodeView::Call { arguments, .. } => todo.extend_from_slice(arguments),
+            NodeView::Apply { head, arguments } => {
+                todo.extend_from_slice(arguments);
+                todo.push(head);
+            }
+            NodeView::Guarded { .. } | NodeView::Pending(_) | NodeView::Lambda { .. } => {
                 return Ok(true);
             }
-            for &argument in arguments {
-                if mentions_unit(ctx, argument)? {
-                    return Ok(true);
-                }
-            }
-            false
+            _ => {}
         }
-        NodeView::Guarded { .. } | NodeView::Pending(_) | NodeView::Lambda { .. } => true,
-        _ => false,
-    })
+    }
+    Ok(false)
 }
 
 /// The catalogue's nine axes and π have fixed numbers. All other scalar
