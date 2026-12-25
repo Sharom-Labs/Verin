@@ -5,22 +5,30 @@ use crate::{field::RationalField, polynomial::Pair, rational::Factoring};
 use verin_kernel::Rational;
 use verin_polynomials::MultivariateIntegerPolynomial;
 
+#[path = "../../../polynomials/src/dense_budget.rs"]
+mod budget;
+
 pub(super) fn dense(
     k: &RationalField<'_, '_>,
     p: &MultivariateIntegerPolynomial,
-) -> Polynomial<Rational> {
+) -> Result<Polynomial<Rational>, Error> {
     let mut v = Vec::new();
     for (m, c) in p.terms() {
         let n = m.exponents()[0] as usize;
+        if n >= budget::MAX_SLOTS {
+            return Err(crate::polynomial_error(
+                verin_polynomials::PolynomialError::Undecided,
+            ));
+        }
         if v.len() <= n {
             v.resize(n + 1, Rational::ZERO);
         }
         v[n] = Rational::from_integer(c.clone());
     }
-    Polynomial::new(k, v)
+    Ok(Polynomial::new(k, v))
 }
 pub(super) fn parts(q: &RationalField<'_, '_>, f: &F) -> Result<Pair<Rational>, Error> {
-    rational::lowest_terms(q, &dense(q, &f.numerator), &dense(q, &f.denominator))
+    rational::lowest_terms(q, &dense(q, &f.numerator)?, &dense(q, &f.denominator)?)
 }
 fn lift(k: &K<'_, '_>, p: &Polynomial<Rational>) -> Result<F, Error> {
     let x = k.parameter(0)?;

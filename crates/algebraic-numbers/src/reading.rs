@@ -6,6 +6,9 @@ use verin_polynomials::IntegerPolynomial;
 
 use crate::invalid;
 
+#[path = "../../polynomials/src/dense_budget.rs"]
+mod budget;
+
 /// The coefficients (constant term first) of `e`, an expanded polynomial in
 /// `variable` with rational coefficients; `None` when it is not one.
 pub(crate) fn coefficients(
@@ -25,6 +28,12 @@ pub(crate) fn coefficients(
         let Some((power, coefficient)) = monomial(ctx, term, variable)? else {
             return Ok(None);
         };
+        if power >= budget::MAX_SLOTS {
+            return Err(Error::new(
+                verin_kernel::ErrorKind::SolutionNotFound,
+                "the root polynomial exceeds the dense coefficient budget",
+            ));
+        }
         if result.len() <= power {
             result.resize(power + 1, Rational::ZERO);
         }
