@@ -242,6 +242,7 @@ impl Expression {
         Ok(hash)
     }
 
+    #[inline]
     fn observed(&self, py: Python<'_>) -> PyResult<Expr> {
         let e = self.handle;
         let pending = self
@@ -249,9 +250,18 @@ impl Expression {
             .read()
             .has_pending(e)
             .map_err(|error| errors::to_python(py, error))?;
-        if !pending {
-            return Ok(e);
+        if pending {
+            self.observe_pending(py, e)
+        } else {
+            Ok(e)
         }
+    }
+
+    // Published values need only a handle lookup. A pending value needs a
+    // detached engine call, which does not belong to that lookup's frame.
+    #[cold]
+    #[inline(never)]
+    fn observe_pending(&self, py: Python<'_>, e: Expr) -> PyResult<Expr> {
         engine::run(py, &self.workspace, move |ctx| match ctx.force_tree(e) {
             Err(verin::Error {
                 kind: verin::ErrorKind::Incomplete { expression, .. },
