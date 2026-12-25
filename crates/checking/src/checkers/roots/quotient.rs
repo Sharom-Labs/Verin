@@ -154,6 +154,7 @@ struct Tower {
     values: IdMap<Expr, Vector>,
     roots: IdMap<Expr, Vec<Vector>>,
     constant_residual: bool,
+    trigonometric_values: IdMap<(bool, i64, i64), Vector>,
 }
 impl Tower {
     fn dimension_limit(&self) -> usize {
@@ -358,22 +359,29 @@ impl Tower {
             && (function == B::Sin.id() || function == B::Cos.id() || function == B::Tan.id())
             && let [angle] = arguments
         {
-            let p =
-                super::trig_relation::polynomial(ctx, function, *angle)?.ok_or_else(unsupported)?;
-            let monic = RationalPolynomial::from_integer_polynomial(&p)
-                .make_monic(ctx.run())
-                .map_err(internal)?;
-            let relation = monic.coefficients()[..monic.coefficients().len() - 1]
-                .iter()
-                .map(|q| {
-                    if q.is_zero() {
-                        vec![]
-                    } else {
-                        vec![q.negate()]
-                    }
-                })
-                .collect();
-            self.adjoin(relation)?
+            let key = super::trig_relation::key(ctx, function, *angle)?.ok_or_else(unsupported)?;
+            if let Some(value) = self.trigonometric_values.get(&key) {
+                value.clone()
+            } else {
+                let p = super::trig_relation::polynomial(ctx, function, *angle)?
+                    .ok_or_else(unsupported)?;
+                let monic = RationalPolynomial::from_integer_polynomial(&p)
+                    .make_monic(ctx.run())
+                    .map_err(internal)?;
+                let relation = monic.coefficients()[..monic.coefficients().len() - 1]
+                    .iter()
+                    .map(|q| {
+                        if q.is_zero() {
+                            vec![]
+                        } else {
+                            vec![q.negate()]
+                        }
+                    })
+                    .collect();
+                let value = self.adjoin(relation)?;
+                self.trigonometric_values.insert(key, value.clone());
+                value
+            }
         } else if Some(function) == ctx.registry().function("root") {
             self.root(ctx, arguments[0])?
         } else {

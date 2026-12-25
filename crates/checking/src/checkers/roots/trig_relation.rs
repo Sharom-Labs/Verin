@@ -52,6 +52,23 @@ fn phase(ctx: &Ctx<'_>, f: FunctionId, angle: Expr) -> Result<Option<(i64, i64)>
     Ok((n <= MAX_ORDER && !(f == B::Tan.id() && n == 2)).then_some((m, n)))
 }
 
+/// The same key means the same value, not merely the same annihilator.
+/// Sine has already been shifted into cosine, which is even and 2π-periodic.
+pub(super) fn key(
+    ctx: &Ctx<'_>,
+    f: FunctionId,
+    angle: Expr,
+) -> Result<Option<(bool, i64, i64)>, Error> {
+    Ok(phase(ctx, f, angle)?.map(|(m, n)| {
+        if f == B::Tan.id() {
+            (true, m.rem_euclid(n), n)
+        } else {
+            let m = m.rem_euclid(2 * n);
+            (false, m.min(2 * n - m), n)
+        }
+    }))
+}
+
 pub(super) fn eligible(ctx: &Ctx<'_>, f: FunctionId, angle: Expr) -> Result<bool, Error> {
     Ok(phase(ctx, f, angle)?.is_some())
 }
