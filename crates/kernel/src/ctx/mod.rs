@@ -275,6 +275,14 @@ impl<'w> Ctx<'w> {
         Ok(self.record_of(e)?.node.kind())
     }
 
+    /// The unassumed operand facts and its node kind, from one record read.
+    #[doc(hidden)]
+    #[inline]
+    pub fn stored_facts_and_kind(&self, e: Expr) -> Result<(&'w crate::Facts, NodeKind), Error> {
+        let record = self.record_of(e)?;
+        Ok((&record.facts, record.node.kind()))
+    }
+
     /// Canonical structural order: depends only on structure, never on
     /// creation order or thread scheduling. `Equal` exactly when `a == b`.
     ///

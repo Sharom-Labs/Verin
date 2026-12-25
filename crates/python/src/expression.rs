@@ -93,13 +93,9 @@ fn apply_arithmetic(
     // Shape and pending are carried by the same facts. Check both before
     // following the matrix and forcing paths, which must keep their order.
     // These fixed Python operators run at an unassumed API boundary.
-    let left = ctx.stored_facts(a)?;
-    let right_pending;
-    if left.domain.shape.is_some() || {
-        let right = ctx.stored_facts(b)?;
-        right_pending = right.bits.0 & FactBits::HAS_PENDING != 0;
-        right.domain.shape.is_some()
-    } {
+    let (left, left_kind) = ctx.stored_facts_and_kind(a)?;
+    let (right, right_kind) = ctx.stored_facts_and_kind(b)?;
+    if left.domain.shape.is_some() || right.domain.shape.is_some() {
         let value =
             verin::matrix_binary(ctx, operation, a, b)?.expect("a matrix operand was observed");
         return Ok((value, ctx.node_kind(value)?));
@@ -109,14 +105,21 @@ fn apply_arithmetic(
     } else {
         a
     };
-    let forced_b = if right_pending { ctx.force_tree(b)? } else { b };
-    if (forced_a, forced_b) != (a, b)
-        && let Some(value) = verin::matrix_binary(ctx, operation, forced_a, forced_b)?
-    {
+    let forced_b = if right.bits.0 & FactBits::HAS_PENDING != 0 {
+        ctx.force_tree(b)?
+    } else {
+        b
+    };
+    let forced = (forced_a, forced_b) != (a, b);
+    if forced && let Some(value) = verin::matrix_binary(ctx, operation, forced_a, forced_b)? {
         return Ok((value, ctx.node_kind(value)?));
     }
     let (a, b) = (forced_a, forced_b);
-    if let Some(value) = verin::rounded_binary(ctx, operation, a, b)? {
+    // An explicit rounded number is a call. For unforced leaves we
+    // already have both kinds, so skip the redundant numeric lookup.
+    if (forced || matches!(left_kind, NodeKind::Call(_)) || matches!(right_kind, NodeKind::Call(_)))
+        && let Some(value) = verin::rounded_binary(ctx, operation, a, b)?
+    {
         return Ok((value, ctx.node_kind(value)?));
     }
     let commutative = |function| {
