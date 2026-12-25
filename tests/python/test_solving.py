@@ -433,3 +433,20 @@ def test_exponential_solver_does_not_treat_nonpositive_bases_as_root_free():
     assert not Expression.parse('(-2)^x = 4').solve(x, domain=Reals).is_complete
     base = Symbol('base_without_positivity')
     assert not (base**x - 4).solve(x, domain=Reals).is_complete
+
+
+@pytest.mark.parametrize(("render", "spelling"), [
+    (str, r"_(\d+)"),
+    (repr, r"_(\d+)"),
+    (lambda e: e.to_latex(), r"\\_(\d+)"),
+])
+def test_distinct_introduced_integers_have_distinct_printed_names(render, spelling):
+    import re
+
+    from verin import sin
+
+    x, y = Symbol("first_period"), Symbol("second_period")
+    [m] = sin(x).equal_to(0).solve(x).introduced_symbols
+    [n] = sin(y).equal_to(0).solve(y).introduced_symbols
+    assert m != n
+    assert len(set(re.findall(spelling, render(m - n)))) == 2

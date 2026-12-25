@@ -544,3 +544,12 @@ def test_pretty_and_latex_print_inclusive_bounds(operation, glyph, command):
     assert "k = 1" in pretty and "n" in pretty and glyph in pretty
     assert command + "_{k=1}^{n}" in fold.to_latex()
     assert r"\in" not in fold.to_latex()
+
+
+@pytest.mark.parametrize(("operation", "operator"), [("sum", "sum"), ("product", "prod")])
+def test_inclusive_folds_display_the_index_and_both_endpoints(operation, operator):
+    k, n, x = (Symbol(name) for name in ("k", "n", "x"))
+    fold = getattr(x**k, operation)(k, (1, n))
+    first, *_, last = fold.to_text("pretty").splitlines()
+    assert "n" in first and "k = 1" in last
+    assert rf"\{operator}_{{k=1}}^{{n}}" in fold.to_latex()

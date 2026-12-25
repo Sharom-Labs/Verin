@@ -359,3 +359,12 @@ def test_cyclic_python_container_is_rejected_during_conversion(mapping):
     with pytest.raises(RecursionError):
         x.substitute({x: value})
     assert x.substitute({x: 2}) == 2
+
+
+def test_pretty_definite_integral_labels_its_endpoints_and_differential():
+    b = Symbol("b")
+    integral = (x**x).integrate(x, over=(0, b))
+    top, middle, bottom = integral.to_text("pretty").splitlines()
+    assert top.lstrip().startswith("b")
+    assert "∫" in middle and middle.rstrip().endswith("dx")
+    assert bottom.lstrip().startswith("0")
