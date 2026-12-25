@@ -99,8 +99,11 @@ impl RegistryBuilder {
                     pending_facts,
                     structural_prefix,
                 } = operations[*number as usize];
+                let mut hash = crate::hash::ContentHasher::new(crate::hash::tag::INVOCATION);
+                hash.text(operation_names.get(*number));
                 OperationEntry {
                     implementation,
+                    invocation_prefix: hash.state(),
                     checkers,
                     cacheable,
                     cache_when,

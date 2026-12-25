@@ -200,6 +200,10 @@ impl<'w> Ctx<'w> {
             .operation_entry(operation)
             .ok_or_else(|| internal("unknown operation"))?;
         hasher.text(registry.operation_name(operation));
+        self.hash_arguments(hasher, arguments)
+    }
+
+    fn hash_arguments(&self, hasher: &mut ContentHasher, arguments: &[Value]) -> Result<(), Error> {
         hasher.length(arguments.len());
         for argument in arguments {
             self.hash_value(hasher, argument)?;
@@ -213,10 +217,17 @@ impl<'w> Ctx<'w> {
     pub(crate) fn invocation_key(
         &self,
         operation: OperationId,
+        prefix: u128,
         arguments: &[Value],
     ) -> Result<u128, Error> {
-        let mut hasher = ContentHasher::new(tag::INVOCATION);
-        self.hash_call(&mut hasher, operation, arguments)?;
+        let mut hasher = if prefix == 0 {
+            let mut hasher = ContentHasher::new(tag::INVOCATION);
+            hasher.text(self.registry().operation_name(operation));
+            hasher
+        } else {
+            ContentHasher::resume(prefix)
+        };
+        self.hash_arguments(&mut hasher, arguments)?;
         Ok(hasher.finish())
     }
 

@@ -159,6 +159,9 @@ pub type PendingFacts = fn(&Ctx<'_>, &str, &[Value]) -> Result<crate::Facts, Err
 
 pub(crate) struct OperationEntry {
     pub(crate) implementation: Implementation,
+    // Saved invocation hash before the argument count; catalogue rows
+    // without a stored prefix still hash their name on demand.
+    pub(crate) invocation_prefix: u128,
     /// Where this operation's checkers are in [`Registry`]'s flat list.
     pub(crate) checkers: (u32, u32),
     /// Calls go through the workspace's result cache, if one is attached.
