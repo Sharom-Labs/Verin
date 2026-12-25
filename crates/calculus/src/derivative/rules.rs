@@ -91,7 +91,11 @@ impl Differentiator<'_, '_> {
             base_derivative
         } else {
             let reciprocal = ctx.power(base, self.integer(-1)?)?;
-            self.multiply(&[exponent, base_derivative, reciprocal])?
+            // Keep a cancellation's guard as a derivative requirement.
+            // Feeding it back into every enclosing product would rebuild
+            // the entire differentiated exponent under that guard.
+            let term = self.multiply(&[exponent, base_derivative, reciprocal])?;
+            super::strip(ctx, &mut self.definedness, term)?
         };
         let inner = self.add(&[from_exponent, from_base])?;
         self.multiply(&[e, inner])
@@ -104,6 +108,17 @@ impl Differentiator<'_, '_> {
         function: Elementary,
         argument: Expr,
     ) -> Result<Expr, Error> {
+        // Multiplication is flat. Building every partial product of a long
+        // composition retains a quadratic number of factors in the store.
+        if matches!(
+            function,
+            Elementary::Sin | Elementary::Cos | Elementary::Exp
+        ) && argument != self.current_variable()
+            && let verin_kernel::NodeView::Call { function: f, .. } = self.ctx.view(argument)?
+            && Elementary::of(f) == Some(function)
+        {
+            return self.composition(e, function);
+        }
         let inner = self.node(argument)?;
         if inner == self.zero {
             self.definedness.add_term(self.ctx, e)?;
@@ -134,5 +149,48 @@ impl Differentiator<'_, '_> {
             }
         };
         self.multiply(&[outer, inner])
+    }
+
+    fn composition(&mut self, e: Expr, function: Elementary) -> Result<Expr, Error> {
+        let ctx = self.ctx;
+        let mut current = e;
+        let mut layers = Vec::new();
+        while current != self.current_variable()
+            && !self.memo.contains_key(&current)
+            && let verin_kernel::NodeView::Call {
+                function: f,
+                arguments: &[argument],
+            } = ctx.view(current)?
+            && Elementary::of(f) == Some(function)
+        {
+            ctx.check()?;
+            layers.push((current, argument));
+            current = argument;
+        }
+        let inner = self.node(current)?;
+        if inner == self.zero {
+            self.definedness.add_term(ctx, e)?;
+            return Ok(self.zero);
+        }
+        self.cite(match function {
+            Elementary::Sin => "Verin.Rules.derivativeSin",
+            Elementary::Cos => "Verin.Rules.derivativeCos",
+            Elementary::Exp => "Verin.Rules.derivativeExp",
+            _ => unreachable!(),
+        });
+        let mut factors = Vec::with_capacity(layers.len() + 2);
+        if function == Elementary::Cos && !layers.len().is_multiple_of(2) {
+            factors.push(self.integer(-1)?);
+        }
+        for (value, argument) in layers.into_iter().rev() {
+            factors.push(match function {
+                Elementary::Sin => ctx.construct_builtin(BuiltinFunction::Cos, &[argument])?,
+                Elementary::Cos => ctx.construct_builtin(BuiltinFunction::Sin, &[argument])?,
+                Elementary::Exp => value,
+                _ => unreachable!(),
+            });
+        }
+        factors.push(inner);
+        self.multiply(&factors)
     }
 }

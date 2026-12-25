@@ -9,6 +9,8 @@ pub(super) struct Layout {
     rows: Vec<String>,
     width: usize,
     baseline: usize,
+    // A single unpadded row of glyphs whose widths add across joins.
+    simple: bool,
 }
 
 impl Layout {
@@ -26,12 +28,18 @@ impl Layout {
             }
             text = escaped;
         }
-        Self::rows(vec![text], 0)
+        let simple = text.chars().all(|c| {
+            c.is_ascii() || matches!(c, '·' | '×' | '↦' | '⇒' | '∧' | '∨' | '≤' | '≥' | '≠')
+        });
+        let mut layout = Self::rows(vec![text], 0);
+        layout.simple = simple;
+        layout
     }
 
     fn rows(rows: Vec<String>, baseline: usize) -> Self {
         let width = rows.iter().map(|row| row.width()).max().unwrap_or(0);
         Self {
+            simple: false,
             rows,
             width,
             baseline,
@@ -40,6 +48,22 @@ impl Layout {
 
     pub(super) fn line(parts: impl IntoIterator<Item = Self>) -> Self {
         let parts: Vec<_> = parts.into_iter().collect();
+        // Do not run Unicode width analysis over the whole inner expression
+        // again at each enclosing call. Other strings may contain joiners.
+        if parts.iter().all(|p| p.simple) {
+            let mut row = String::with_capacity(parts.iter().map(|p| p.rows[0].len()).sum());
+            let mut width = 0;
+            for part in parts {
+                width += part.width;
+                row.push_str(&part.rows[0]);
+            }
+            return Self {
+                rows: vec![row],
+                width,
+                baseline: 0,
+                simple: true,
+            };
+        }
         let above = parts.iter().map(|p| p.baseline).max().unwrap_or(0);
         let below = parts
             .iter()
@@ -75,6 +99,24 @@ impl Layout {
         Self::stack(vec![top, bar, bottom], 1)
     }
 
+    pub(super) fn tower(bases: Vec<Self>, top: Self) -> Self {
+        let width = top.width + bases.iter().map(|base| base.width).sum::<usize>();
+        let below = bases[0].rows.len() - bases[0].baseline;
+        let mut rows = Vec::new();
+        let mut indent = width;
+        for part in std::iter::once(top).chain(bases.into_iter().rev()) {
+            indent -= part.width;
+            let padding = " ".repeat(indent);
+            rows.extend(part.rows.into_iter().map(|row| format!("{padding}{row}")));
+        }
+        Self {
+            baseline: rows.len() - below,
+            rows,
+            width,
+            simple: false,
+        }
+    }
+
     pub(super) fn power(base: Self, exponent: Self) -> Self {
         let height = exponent.rows.len() + base.rows.len();
         let baseline = exponent.rows.len() + base.baseline;
@@ -85,6 +127,7 @@ impl Layout {
         }
         rows.extend(base.rows);
         Self {
+            simple: false,
             rows,
             width,
             baseline,
@@ -119,6 +162,7 @@ impl Layout {
             rows.extend(part.rows.into_iter().map(|row| format!("{prefix}{row}")));
         }
         Self {
+            simple: false,
             rows,
             width,
             baseline,
@@ -139,6 +183,7 @@ impl Layout {
                     |(column, (mut cell, width))| {
                         let gap = Self::text(if column == 0 { "" } else { "  " });
                         let left = Self::text(" ".repeat((width - cell.width) / 2));
+                        cell.simple = false;
                         cell.width = width - left.width;
                         [gap, left, cell]
                     },

@@ -37,7 +37,7 @@ use crate::series::leading::Leading;
 
 /// Nested limit computations deeper than this are undecided.
 const DEPTH: u32 = 40;
-/// Limit computations per call beyond this are undecided.
+/// Budget for limit computations and pairwise scale comparisons.
 const BUDGET: u32 = 4000;
 /// Times one problem may move up (`y → exp(y)`).
 const MOVES_UP: u32 = 8;

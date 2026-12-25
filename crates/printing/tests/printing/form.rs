@@ -48,3 +48,16 @@ fn write_text_appends_to_a_string() {
         Ok(())
     });
 }
+
+#[test]
+fn a_power_tower_indents_by_the_width_of_each_base() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let wide = symbol(ctx, "wide");
+        let e = power(ctx, x, power(ctx, wide, power(ctx, x, x)));
+        let mut out = String::new();
+        verin_printing::write_text(ctx, e, verin_printing::Form::Pretty, &mut out)?;
+        assert_eq!(out, "      x\n     x\n wide\nx");
+        Ok(())
+    });
+}

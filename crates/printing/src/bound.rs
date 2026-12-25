@@ -123,6 +123,7 @@ fn displayed_names(ctx: &Ctx<'_>, body: Expr, names: &[Expr]) -> Result<Vec<Expr
 /// confusing a dummy root variable with the surrounding expression's x.
 pub(crate) struct Scope<'w> {
     root: Expr,
+    visits: std::cell::Cell<u32>,
     names: std::cell::RefCell<Option<Names<'w>>>,
 }
 
@@ -136,8 +137,21 @@ impl<'w> Scope<'w> {
     pub(crate) fn new(root: Expr) -> Self {
         Self {
             root,
+            visits: Default::default(),
             names: Default::default(),
         }
+    }
+
+    // A DAG can print exponentially many occurrences of one small node.
+    // Count visits, not distinct handles or bytes (some layouts buffer).
+    #[inline]
+    pub(crate) fn visit(&self, ctx: &Ctx<'_>) -> Result<(), Error> {
+        let visits = self.visits.get().wrapping_add(1);
+        self.visits.set(visits);
+        if visits.is_multiple_of(256) {
+            ctx.check()?;
+        }
+        Ok(())
     }
 
     pub(crate) fn fresh(
@@ -169,7 +183,9 @@ impl<'w> Scope<'w> {
                 i => format!("t{}", i - 3),
             };
             names.next += 1;
-            if !names.reserved.contains(candidate.as_str()) && ctx.registry().function(&candidate).is_none() {
+            if !names.reserved.contains(candidate.as_str())
+                && ctx.registry().function(&candidate).is_none()
+            {
                 names.available.push(candidate);
             }
         }

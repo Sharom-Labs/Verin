@@ -148,6 +148,11 @@ pub(super) fn indexed(ctx: &Ctx<'_>, q: &Poly, index: usize) -> Result<Option<In
 }
 
 pub(super) fn singleton(ctx: &Ctx<'_>, q: &Poly, a: &Interval) -> Result<bool, Error> {
+    // As for indexed roots: both packing and the signed remainder chain
+    // recurse on degree, which is independent of expression height.
+    if !matches!(q.degree(), Some(1..=48)) {
+        return Ok(false);
+    }
     let run = ctx.run();
     let mut lits = vec![];
     let p = P::from_integer_polynomial(q);

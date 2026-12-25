@@ -68,6 +68,7 @@ impl<'w> Printer<'_, 'w> {
     }
 
     fn expression(&mut self, e: Expr, required: u8) -> Result<L, Error> {
+        self.scope.visit(self.ctx)?;
         let (e, view) = resolve(self.ctx, e, true)?;
         let binding = match &view {
             NodeView::Guarded { .. } => level::GUARD,
@@ -544,6 +545,25 @@ impl<'w> Printer<'_, 'w> {
         })
     }
 
+    // Pad each row of a right-associated power tower once. Leave the
+    // final power to the ordinary radical, reciprocal and i cases.
+    fn tower(&mut self, base: Expr, mut exponent: Expr) -> Result<L, Error> {
+        let mut bases = vec![self.expression(base, level::ATOM)?];
+        while let NodeView::Call {
+            function,
+            arguments: [next, rest],
+        } = self.ctx.view(exponent)?
+            && function == B::Power.id()
+            && matches!(self.ctx.view(*rest)?, NodeView::Call { function, .. } if function == B::Power.id())
+        {
+            self.scope.visit(self.ctx)?;
+            bases.push(self.expression(*next, level::ATOM)?);
+            exponent = *rest;
+        }
+        let top = self.expression(exponent, level::GUARD)?;
+        Ok(L::tower(bases, top))
+    }
+
     fn power(&mut self, base: Expr, exponent: Expr, absolute: bool) -> Result<L, Error> {
         let view = resolve(self.ctx, exponent, true)?.1;
         let exponent = match view {
@@ -571,6 +591,9 @@ impl<'w> Printer<'_, 'w> {
                 integer(q.numerator(), true),
                 integer(q.denominator(), true),
             ),
+            NodeView::Call { function, .. } if function == B::Power.id() => {
+                return self.tower(base, exponent);
+            }
             _ => self.expression(exponent, level::GUARD)?,
         };
         Ok(L::power(self.expression(base, level::ATOM)?, exponent))

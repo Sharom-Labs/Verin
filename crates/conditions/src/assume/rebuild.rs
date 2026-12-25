@@ -116,6 +116,11 @@ impl<'k> Rebuild<'k> {
                         r => r?,
                     };
                     result.push(part);
+                    // Only the following operands depend on this truth value.
+                    // Deciding each final suffix re-walks an implication chain.
+                    if i + 1 == arguments.len() {
+                        break;
+                    }
                     let truth = verin_core_functions::decide(ctx, part)?;
                     if truth == stop {
                         result.extend_from_slice(&arguments[i + 1..]);

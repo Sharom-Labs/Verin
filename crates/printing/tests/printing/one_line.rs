@@ -246,3 +246,21 @@ fn wide_decimal_chunks_preserve_internal_zeros_and_sign() {
         Ok(())
     });
 }
+
+#[test]
+fn printing_shared_occurrences_observes_the_time_budget() {
+    with_ctx(|ctx| {
+        let mut e = symbol(ctx, "x");
+        for _ in 0..10 {
+            e = call(ctx, BuiltinFunction::Tuple, &[e, e]);
+        }
+        let mut out = String::new();
+        let error = ctx
+            .with_time_budget(std::time::Duration::ZERO, |ctx| {
+                verin_printing::write_text(ctx, e, verin_printing::Form::OneLine, &mut out)
+            })
+            .unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::Interrupted { .. }));
+        Ok(())
+    });
+}

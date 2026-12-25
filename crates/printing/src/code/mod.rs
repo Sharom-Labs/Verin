@@ -110,6 +110,7 @@ fn operator_parameter(ctx: &Ctx<'_>, body: Expr) -> Result<String, Error> {
 
 impl<'w> Printer<'_, 'w> {
     fn expression(&mut self, e: Expr, required: u8) -> Result<(), Error> {
+        self.scope.visit(self.ctx)?;
         let (e, view) = resolve(self.ctx, e, false)?;
         if self.level(&view)? < required {
             self.out.push('(');

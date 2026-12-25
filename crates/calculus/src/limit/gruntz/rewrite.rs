@@ -22,6 +22,16 @@ impl Gruntz<'_, '_> {
     /// `e` in terms of `ω`, and the expression of `log ω`.
     pub(crate) fn rewrite(&mut self, e: Expr, elements: &[Expr]) -> Result<(Expr, Expr), Stop> {
         let ctx = self.ctx;
+        // Every pair of scales needs a containment comparison, even if
+        // their individual limits were cached. Charge that work before
+        // starting another rewrite (notably for a tower of powers).
+        let pairs = elements
+            .len()
+            .saturating_mul(elements.len().saturating_sub(1));
+        if pairs >= super::BUDGET.saturating_sub(self.spent) as usize {
+            return Err(Stop::Undecided);
+        }
+        self.spent += pairs as u32;
         // Innermost first: by how many other elements each contains.
         let mut ordered = Vec::with_capacity(elements.len());
         if let [only] = elements {

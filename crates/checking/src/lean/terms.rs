@@ -31,6 +31,8 @@ pub(crate) struct Terms<'c, 'w> {
     pub(crate) variables: BTreeMap<String, Expr>,
     names: IdMap<Expr, String>,
     atoms: crate::scalars::AtomTable,
+    nodes: usize,
+    remaining: usize,
 }
 
 impl<'c, 'w> Terms<'c, 'w> {
@@ -40,6 +42,8 @@ impl<'c, 'w> Terms<'c, 'w> {
             variables: BTreeMap::new(),
             names: IdMap::default(),
             atoms: crate::scalars::AtomTable::default(),
+            nodes: 0,
+            remaining: 1_000_000,
         }
     }
 
@@ -108,7 +112,21 @@ impl<'c, 'w> Terms<'c, 'w> {
                 .is_some_and(|name| name.starts_with("verin_unknown_")))
     }
 
+    // Translation materializes owned trees. A domain premise repeats its
+    // operands in full, so a tower of variable powers has quadratic output.
+    fn charge(&mut self, parts: usize) -> Result<(), Error> {
+        self.remaining = self.remaining.checked_sub(parts).ok_or_else(|| {
+            unsupported("the expanded Lean term and domain obligations exceed 1000000 parts")
+        })?;
+        Ok(())
+    }
+
     fn tree(&mut self, expr: Expr) -> Result<model::Expr, Error> {
+        self.charge(1)?;
+        self.nodes += 1;
+        if self.nodes.is_multiple_of(256) {
+            self.ctx.check()?;
+        }
         let kind = match self.ctx.view(expr)? {
             NodeView::Integer(n) => Kind::Literal(self.atoms.intern(expr), n.is_negative()),
             NodeView::Rational(q) => {
@@ -151,11 +169,25 @@ impl<'c, 'w> Terms<'c, 'w> {
         } else if is(BuiltinFunction::Power)
             && let &[base, exponent] = args
         {
-            Kind::Power(Box::new(self.tree(base)?), Box::new(self.tree(exponent)?))
+            let start = self.nodes;
+            let base = Box::new(self.tree(base)?);
+            let after_base = self.nodes;
+            let exponent = Box::new(self.tree(exponent)?);
+            match exponent.kind {
+                Kind::Literal(_, false) => {}
+                Kind::Literal(_, true) => self.charge(after_base - start)?,
+                _ => self.charge(self.nodes - start)?,
+            }
+            Kind::Power(base, exponent)
         } else if let &[arg] = args
             && let Some(fun) = self.function(function)
         {
-            Kind::Apply(fun, Box::new(self.tree(arg)?))
+            let start = self.nodes;
+            let arg = Box::new(self.tree(arg)?);
+            if matches!(fun, Function::Log | Function::Tan) {
+                self.charge(self.nodes - start)?;
+            }
+            Kind::Apply(fun, arg)
         } else {
             let name = self
                 .ctx
