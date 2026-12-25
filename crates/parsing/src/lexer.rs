@@ -57,6 +57,8 @@ impl Lexer<'_> {
     }
 
     fn run(&mut self) -> Result<(), Error> {
+        // Stop before allocating the remaining token stream on giant inputs.
+        let mut open = 0usize;
         loop {
             let mut spaces = 0;
             while self.peek(0).is_some_and(char::is_whitespace) {
@@ -69,6 +71,16 @@ impl Lexer<'_> {
                 return Ok(());
             };
             let kind = self.token(c, start)?;
+            match kind {
+                Kind::Open | Kind::OpenBracket => {
+                    open += 1;
+                    if open > crate::MAX_NESTING {
+                        return Err(crate::too_deep());
+                    }
+                }
+                Kind::Close | Kind::CloseBracket => open = open.saturating_sub(1),
+                _ => {}
+            }
             self.push(kind, start, spaces);
         }
     }

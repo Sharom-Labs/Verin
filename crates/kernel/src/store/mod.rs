@@ -3,6 +3,7 @@
 //! its store; dropping a store returns every byte it accounted for.
 
 mod arena;
+mod depth;
 mod intern;
 mod symbol_index;
 
@@ -34,19 +35,11 @@ pub(crate) struct NodeRecord {
     /// A call whose arguments are all scalars ([`FactBits::SCALAR`](crate::FactBits::SCALAR)):
     /// adding to it need not check them again.
     pub(crate) scalar_arguments: bool,
+    /// Longest path to a leaf. Not part of expression identity.
+    depth: u8,
 }
 
 impl NodeRecord {
-    pub(crate) fn new(node: Node, facts: Facts, hash: u128, scalar_arguments: bool) -> NodeRecord {
-        NodeRecord {
-            node,
-            facts,
-            hash: [hash as u64, (hash >> 64) as u64],
-            settled: AtomicU8::new(UNSETTLED),
-            scalar_arguments,
-        }
-    }
-
     /// The content hash.
     #[inline]
     pub(crate) fn hash(&self) -> u128 {
@@ -311,7 +304,7 @@ impl Store {
                     function,
                     arguments: arguments.into(),
                 };
-                let record = NodeRecord::new(node, facts.clone(), hash, true);
+                let record = self.record(node, facts.clone(), hash, true)?;
                 record.settled.store(QUIET, Ordering::Relaxed);
                 let (index, chunk_bytes) =
                     self.nodes.push(record).map_err(|ArenaFull| full("nodes"))?;

@@ -249,3 +249,26 @@ fn lambdas_number_their_slots_from_one() {
         Ok(())
     });
 }
+
+#[test]
+fn recursive_syntax_is_bounded_even_before_a_node_is_constructed() {
+    with_ctx(|ctx| {
+        for (prefix, atom, suffix) in [
+            ("(", "x", ")"),
+            ("(t ↦ ", "x", ")"),
+            ("x^", "x", ""),
+            ("-", "x", ""),
+            ("√", "x", ""),
+            ("¬", "x < y", ""),
+            ("x < y ⇒ ", "x < y", ""),
+        ] {
+            let text = prefix.repeat(100) + atom + &suffix.repeat(100);
+            let error = parse_error(ctx, &text);
+            assert!(matches!(error.kind, ErrorKind::InvalidArgument { .. }));
+            assert!(error.message.contains("nesting"), "{prefix}: {error}");
+        }
+        // Neither long flat sums nor sequential groups are deep.
+        assert_eq!(parse(ctx, &("(1)+".repeat(100) + "1")), integer(ctx, 101));
+        Ok(())
+    });
+}

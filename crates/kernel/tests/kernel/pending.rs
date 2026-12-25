@@ -211,3 +211,16 @@ fn pending_calls_keep_their_operands_across_growth() {
         Ok(())
     });
 }
+
+#[test]
+fn a_chain_of_deferred_operands_is_bounded_before_forcing() {
+    with_ctx(|ctx| {
+        let result = (0..1000).try_fold(sym(ctx, "x"), |e, _| {
+            ctx.pending(spec(ctx, "test.double", vec![Value::Expr(e)]))
+        });
+        let error = result.unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::InvalidArgument { .. }));
+        assert!(error.message.contains("nesting"));
+        Ok(())
+    });
+}

@@ -16,6 +16,20 @@ use verin_kernel::{Ctx, Error, ErrorKind, Expr, RegistrationError, RegistryBuild
 
 pub use characters::{CHARACTERS, Character, Meaning, Operator, character};
 
+// Bound the recursive descent before any expression exists. An unmatched
+// delimiter can exhaust the stack just as easily as a valid function call.
+const MAX_NESTING: usize = 32;
+
+#[cold]
+fn too_deep() -> Error {
+    Error::new(
+        ErrorKind::InvalidArgument {
+            parameter: "text".into(),
+        },
+        format!("input nesting exceeds {MAX_NESTING} levels; use a shallower expression"),
+    )
+}
+
 /// Operations registered by this area.
 pub const OPERATIONS: &[&str] = &["parse", "characters"];
 

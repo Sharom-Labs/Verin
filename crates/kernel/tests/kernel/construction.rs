@@ -320,3 +320,21 @@ fn rules_that_cite_theorems_are_recorded_as_one_step_per_construction() {
         Ok(())
     });
 }
+
+#[test]
+fn excessive_nesting_leaves_the_workspace_usable() {
+    with_ctx(|ctx| {
+        let x = sym(ctx, "x");
+        // Shared siblings contribute one level, not the sum of the two paths.
+        let mut e = x;
+        for _ in 0..16 {
+            e = ctx.power(e, e)?;
+        }
+        let result = (0..1000).try_fold(e, |body, _| ctx.lambda(1, body));
+        let error = result.unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::InvalidArgument { .. }));
+        assert!(error.message.contains("nesting"));
+        assert_eq!(ctx.apply(ctx.lambda(1, ctx.slot(0)?)?, &[x])?, x);
+        Ok(())
+    });
+}

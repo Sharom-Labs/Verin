@@ -326,3 +326,22 @@ def test_notebook_treats_newlines_and_angle_brackets_in_names_as_math_text():
         r"\mathit{note\mathtt{\backslash n}\mathtt{\backslash n}\lt{}tag\gt{}}",
         "$$",
     ]
+
+
+def test_deep_input_on_a_worker_raises_and_releases_its_workspace():
+    from concurrent.futures import ThreadPoolExecutor
+
+    from verin import Expression, InvalidArgument, Symbol, Workspace, sin
+
+    def exercise():
+        with Workspace():
+            with pytest.raises(InvalidArgument, match="nesting"):
+                Expression.parse("sin(" * 1000 + "x" + ")" * 1000)
+            e = Symbol("x")
+            with pytest.raises(InvalidArgument, match="nesting"):
+                for _ in range(1000):
+                    e = sin(e)
+            assert str(Expression.parse("2 + 3")) == "5"
+
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        worker.submit(exercise).result()

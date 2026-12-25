@@ -1,7 +1,6 @@
 use verin_arithmetic::Integer;
 
 use crate::node::Node;
-use crate::store::NodeRecord;
 use crate::{Ctx, DomainFact, Error, Expr, FactBits, Facts, IdSet, NodeView, StandardDomain};
 
 /// Bits that say what a node contains; they propagate from children to
@@ -68,7 +67,7 @@ impl<'w> Ctx<'w> {
                 }
                 Ok((computed, scalar_arguments))
             })?;
-        let record = NodeRecord::new(node, computed, hash, scalar_arguments);
+        let record = store.record(node, computed, hash, scalar_arguments)?;
         let index = store.insert_node(record)?;
         Ok(self.workspace.handle(index))
     }
