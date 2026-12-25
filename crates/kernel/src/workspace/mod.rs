@@ -76,6 +76,21 @@ impl Workspace {
             .contains(crate::FactBits::HAS_PENDING))
     }
 
+    /// The value and display-only names of an outer binder annotation.
+    /// This reads one node, so equality need not enter an engine stack.
+    #[doc(hidden)]
+    pub fn binder_names(&self, e: Expr) -> Result<Option<(Expr, &[Expr])>, Error> {
+        Ok(match self.record(e)?.node.view() {
+            crate::NodeView::Call {
+                function,
+                arguments: [value, names @ ..],
+            } if self.registry().function(crate::BINDER_NAMES) == Some(function) => {
+                Some((*value, names))
+            }
+            _ => None,
+        })
+    }
+
     /// Attaches the result cache that calls to cacheable operations consult
     /// (implemented by `verin-storage`). Once per workspace: returns the
     /// cache back if one is already attached. Without one, nothing is

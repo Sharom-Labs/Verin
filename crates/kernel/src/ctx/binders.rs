@@ -85,6 +85,12 @@ struct Occurrences {
 }
 
 impl<'w> Ctx<'w> {
+    /// The value and display-only names of an outer binder annotation.
+    #[doc(hidden)]
+    pub fn binder_names(&self, e: Expr) -> Result<Option<(Expr, &'w [Expr])>, Error> {
+        self.workspace.binder_names(e)
+    }
+
     /// How the calls of `function` bind symbols, if they do.
     #[doc(hidden)]
     #[inline]

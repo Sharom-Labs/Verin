@@ -183,9 +183,11 @@ impl Expression {
 impl Expression {
     fn identity(&self, py: Python<'_>) -> PyResult<Expr> {
         let e = self.observed(py)?;
-        engine::run_attached(py, &self.workspace, move |ctx| {
-            Ok(verin::binder::names(ctx, e)?.map_or(e, |(value, _)| value))
-        })
+        self.workspace
+            .read()
+            .binder_names(e)
+            .map(|names| names.map_or(e, |(value, _)| value))
+            .map_err(|error| errors::to_python(py, error))
     }
 
     fn observed(&self, py: Python<'_>) -> PyResult<Expr> {

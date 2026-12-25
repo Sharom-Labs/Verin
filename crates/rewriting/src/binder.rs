@@ -234,11 +234,5 @@ pub fn with_names(ctx: &Ctx<'_>, value: Expr, names: &[Expr]) -> Result<Expr, Er
 }
 
 pub fn names<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<Option<(Expr, &'w [Expr])>, Error> {
-    Ok(match ctx.view(e)? {
-        NodeView::Call {
-            function,
-            arguments: [value, names @ ..],
-        } if ctx.registry().function(NAMES) == Some(function) => Some((*value, names)),
-        _ => None,
-    })
+    ctx.binder_names(e)
 }
