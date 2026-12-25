@@ -9,6 +9,10 @@ use verin_polynomials::PolynomialError;
 pub(crate) fn from_polynomial(error: PolynomialError) -> Error {
     match error {
         PolynomialError::Interrupted(interrupt) => Error::from(interrupt),
+        PolynomialError::Undecided => Error::new(
+            ErrorKind::SolutionNotFound,
+            "the polynomial computation exceeds the supported dense workspace and no sparse result was established",
+        ),
         PolynomialError::ExponentOverflow => Error::new(
             ErrorKind::InvalidArgument {
                 parameter: "expression".into(),

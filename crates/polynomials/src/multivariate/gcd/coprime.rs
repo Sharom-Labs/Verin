@@ -204,6 +204,43 @@ fn sparse_coprime(
         }
         return Ok(value != 0);
     }
+    // Reduce the sparse, high-degree image in the quotient by the
+    // smaller one. Repeated squaring only materializes polynomials of
+    // degree less than twice the divisor degree, regardless of the gaps.
+    if ld.min(rd) <= 256 {
+        let (small, large) = if ld <= rd {
+            (left, right)
+        } else {
+            (right, left)
+        };
+        let mut coefficients = vec![0; ld.min(rd) as usize + 1];
+        for (&d, &c) in small {
+            coefficients[d as usize] = c;
+        }
+        let divisor = ModularPolynomial::new(field, coefficients);
+        let product =
+            |a: &ModularPolynomial, b: &ModularPolynomial| -> Result<_, PolynomialError> {
+                Ok(a.multiply(b, run)?.divide_with_remainder(&divisor, run)?.1)
+            };
+        let mut powers = vec![ModularPolynomial::variable(field)];
+        let mut remainder = ModularPolynomial::zero(field);
+        for (&d, &c) in large {
+            run.check()?;
+            let mut term = ModularPolynomial::constant(field, c);
+            let mut bits = d;
+            while bits != 0 {
+                let i = bits.trailing_zeros() as usize;
+                while powers.len() <= i {
+                    let last = &powers[powers.len() - 1];
+                    powers.push(product(last, last)?);
+                }
+                term = product(&term, &powers[i])?;
+                bits &= bits - 1;
+            }
+            remainder = remainder.add(&term)?;
+        }
+        return Ok(divisor.gcd_only(&remainder, run)?.degree() == Some(0));
+    }
     // Equal degrees: one fraction-free Euclidean step may already leave a
     // nonzero constant. Compare the nonconstant streams without a new map.
     if ld != rd

@@ -59,7 +59,7 @@ pub(super) fn proper(
     if g.expressions.as_slice() != [variable] {
         return Ok(None);
     }
-    let p = rational_dense(&to_polynomial(ctx, &g, numerator)?, 0);
+    let p = rational_dense(&to_polynomial(ctx, &g, numerator)?, 0)?;
     if p.degree().is_some_and(|n| n >= degree) {
         return Ok(None);
     }
@@ -76,7 +76,7 @@ pub(super) fn proper(
         if affine.total_degree() != Some(1) {
             return Ok(None);
         }
-        let linear = rational_dense(&affine, 0);
+        let linear = rational_dense(&affine, 0)?;
         let leading = linear.leading_coefficient();
         roots.push(linear.coefficient(0).negate().divide(&leading, run)?);
         orders.push(order);

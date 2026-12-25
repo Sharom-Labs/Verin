@@ -81,7 +81,7 @@ fn irreducible_pieces(
     let Some(index) = only_variable(&[polynomial]) else {
         return Ok(vec![polynomial.clone()]);
     };
-    let factorization = as_univariate(polynomial, index)
+    let factorization = as_univariate(polynomial, index)?
         .factor(ctx.run())
         .map_err(from_polynomial)?;
     Ok(factorization
@@ -99,7 +99,7 @@ fn nonzero_condition(
 ) -> Result<Expr, Error> {
     let zero = ctx.integer(Integer::ZERO)?;
     if let (Some(index), Some(1)) = (only_variable(&[polynomial]), polynomial.total_degree()) {
-        let dense = as_univariate(polynomial, index);
+        let dense = as_univariate(polynomial, index)?;
         let root = Rational::new(
             dense.coefficient(0).negate(),
             dense.coefficient(1),
