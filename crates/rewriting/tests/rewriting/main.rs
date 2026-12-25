@@ -4,6 +4,7 @@
 mod support;
 
 mod conditions;
+mod instantiation;
 mod matching;
 mod measurement;
 mod operations;

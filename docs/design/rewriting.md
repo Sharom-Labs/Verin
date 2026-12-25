@@ -107,6 +107,12 @@ awaiting approval (marked).
   `Verin.Rules.*` theorem). Its claim is
   `implies(and(rule equations), equal(expression, result))`; the checker never
   raises `ClaimRefuted` for a false user rule.
+- **Bound symbols:** a symbol in a rule is the free one. Under `for_all` or
+  `exists`, a rule neither matches nor renames the bound symbol. A rewrite
+  that would put a symbol under a quantifier that binds it raises
+  `InvalidArgument`, as `substitute` does. What a placeholder matched under a
+  quantifier of the pattern can go under a quantifier over the same symbol
+  in `becomes`.
 - **Public spelling (2026-12-18):** Python uses `Rule(pattern, becomes=…,
   where=…)` and `replace_matching(pattern, becomes=…, where=…)`, or a rule or
   ordered list of rules without `becomes`. The generated Rust option is

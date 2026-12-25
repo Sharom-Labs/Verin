@@ -715,6 +715,16 @@ impl<'w> Ctx<'w> {
     /// lambda substitutes the arguments for its slots; any other head makes
     /// an application node. Guards float up from the head and arguments.
     pub fn apply(&self, head: Expr, arguments: &[Expr]) -> Result<Expr, Error> {
+        self.apply_nested(head, arguments, 0)
+    }
+
+    /// [`apply`](Self::apply) inside `calls` applications in progress.
+    pub(super) fn apply_nested(
+        &self,
+        head: Expr,
+        arguments: &[Expr],
+        calls: u32,
+    ) -> Result<Expr, Error> {
         let mut guards = Handles::with_capacity(0);
         let head = self.strip_guard(head, &mut guards)?;
         if let NodeView::Function(function) = self.view(head)? {
@@ -724,7 +734,9 @@ impl<'w> Ctx<'w> {
         let given = arguments;
         let arguments = self.strip_guards(given, &mut guards)?;
         let result = match self.view(head)? {
-            NodeView::Operator { formula, .. } => self.apply_operator(formula, &arguments)?,
+            NodeView::Operator { formula, .. } => {
+                self.apply_operator(formula, &arguments, calls)?
+            }
             NodeView::Lambda { arity, body } => {
                 if arity as usize != arguments.len() {
                     return Err(Error::new(
@@ -737,7 +749,7 @@ impl<'w> Ctx<'w> {
                         ),
                     ));
                 }
-                self.substitute_slots(body, &arguments)?
+                self.instantiate_nested(body, &arguments, calls)?
             }
             _ => {
                 if guards.is_empty() {
@@ -773,70 +785,6 @@ impl<'w> Ctx<'w> {
             facts.bits.0 |= ctx.contained_bits(node.children())?;
             Ok(facts)
         })
-    }
-
-    /// Replaces `slot(i)` by `arguments[i]` and rebuilds through
-    /// construction. Nested lambdas are left alone: their slots are their
-    /// own. Pending values are left alone too.
-    fn substitute_slots(&self, e: Expr, arguments: &[Expr]) -> Result<Expr, Error> {
-        let substitute_all = |items: &[Expr]| -> Result<(Vec<Expr>, bool), Error> {
-            let mut changed = false;
-            let mut out = Vec::with_capacity(items.len());
-            for &item in items {
-                let new = self.substitute_slots(item, arguments)?;
-                changed |= new != item;
-                out.push(new);
-            }
-            Ok((out, changed))
-        };
-        match self.view(e)? {
-            NodeView::Slot(index) => Ok(arguments.get(index as usize).copied().unwrap_or(e)),
-            NodeView::Call {
-                function,
-                arguments: items,
-            } if function == BuiltinFunction::Piecewise.id() => {
-                self.rebuild_piecewise(e, items, |item, direct| {
-                    if direct {
-                        Ok(None)
-                    } else {
-                        self.substitute_slots(item, arguments).map(Some)
-                    }
-                })
-            }
-            NodeView::Call {
-                function,
-                arguments: items,
-            } => {
-                let (new, changed) = substitute_all(items)?;
-                if changed {
-                    self.construct(function, &new)
-                } else {
-                    Ok(e)
-                }
-            }
-            NodeView::Apply {
-                head,
-                arguments: items,
-            } => {
-                let new_head = self.substitute_slots(head, arguments)?;
-                let (new, changed) = substitute_all(items)?;
-                if changed || new_head != head {
-                    self.apply(new_head, &new)
-                } else {
-                    Ok(e)
-                }
-            }
-            NodeView::Guarded { value, conditions } => {
-                let new_value = self.substitute_slots(value, arguments)?;
-                let (new, changed) = substitute_all(conditions)?;
-                if changed || new_value != value {
-                    self.guarded(new_value, &new)
-                } else {
-                    Ok(e)
-                }
-            }
-            _ => Ok(e),
-        }
     }
 }
 

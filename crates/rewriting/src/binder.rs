@@ -1,19 +1,13 @@
 //! Abstract and instantiate discrete indices using lexical slots. The
 //! domain argument of a nested sum is *outside* its own binder.
 
-use verin_kernel::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, IdMap, NodeView};
+use verin_kernel::{BINDER_NAMES, Ctx, Error, ErrorKind, Expr, IdMap, NodeView, bound_symbols};
 
 /// Abstracts the given symbols into a canonical lexical lambda.
 pub fn abstract_body(ctx: &Ctx<'_>, body: Expr, variables: &[Expr]) -> Result<Expr, Error> {
     let arity =
         u32::try_from(variables.len()).map_err(|_| invalid("variables", "too many indices"))?;
-    let body = walk(
-        ctx,
-        body,
-        Mode::Abstract(variables),
-        0,
-        &mut IdMap::default(),
-    )?;
+    let body = walk(ctx, body, variables, 0, &mut IdMap::default())?;
     ctx.lambda(arity, body)
 }
 
@@ -42,73 +36,24 @@ pub fn slotless_scalar(ctx: &Ctx<'_>, expression: Expr) -> Result<bool, Error> {
     walk(ctx, expression, &mut 32)
 }
 
-/// Specializes a lexical lambda, lifting free slots to avoid capture.
+/// Specializes a lexical lambda. Lifts the values' free slots and refuses
+/// a value a quantifier would capture, as every application does.
 pub fn instantiate(ctx: &Ctx<'_>, lambda: Expr, values: &[Expr]) -> Result<Expr, Error> {
-    instantiate_at(ctx, lambda, values, 0)
-}
-
-fn instantiate_at(ctx: &Ctx<'_>, lambda: Expr, values: &[Expr], calls: u32) -> Result<Expr, Error> {
     let NodeView::Lambda { arity, body } = ctx.view(lambda)? else {
         return Err(invalid("variables", "expected a bound summand or factor"));
     };
     if arity as usize != values.len() {
         return Err(invalid("over", "each point must give one value per index"));
     }
-    walk(
-        ctx,
-        body,
-        Mode::Instantiate(values, calls),
-        0,
-        &mut IdMap::default(),
-    )
+    ctx.instantiate_body(body, values)
 }
 
-/// Apply a lexical head using the same capture-avoiding substitution as
-/// scoped folds. Keep guards on the application, even for unused arguments.
-pub fn apply(ctx: &Ctx<'_>, head: Expr, arguments: &[Expr]) -> Result<Expr, Error> {
-    apply_at(ctx, head, arguments, 0)
-}
-
-fn apply_at(ctx: &Ctx<'_>, head: Expr, arguments: &[Expr], calls: u32) -> Result<Expr, Error> {
-    let (plain, mut guards) = match ctx.view(head)? {
-        NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
-        _ => (head, Vec::new()),
-    };
-    if !matches!(ctx.view(plain)?, NodeView::Lambda { arity, .. } if arity as usize == arguments.len())
-    {
-        return ctx.apply(head, arguments);
-    }
-    // An untyped lambda may call itself forever. Bound the nested reductions
-    // even when no wall-clock budget was supplied.
-    if calls >= 64 {
-        return Err(invalid("arguments", "too many nested lexical calls"));
-    }
-    let args = arguments
-        .iter()
-        .map(|&argument| match ctx.view(argument)? {
-            NodeView::Guarded { value, conditions } => {
-                guards.extend_from_slice(conditions);
-                Ok(value)
-            }
-            _ => Ok(argument),
-        })
-        .collect::<Result<Vec<_>, Error>>()?;
-    let result = instantiate_at(ctx, plain, &args, calls + 1)?;
-    ctx.guarded(result, &guards)
-}
-
-#[derive(Clone, Copy)]
-enum Mode<'a> {
-    Abstract(&'a [Expr]),
-    Instantiate(&'a [Expr], u32),
-    // Insert an expression at greater lexical depth without changing its free slots.
-    Lift(u32),
-}
-
+/// Replaces `variables` by the slots of a lambda put around `e`, which lies
+/// `depth` slots inside it, and moves the free slots of `e` past them.
 fn walk(
     ctx: &Ctx<'_>,
     e: Expr,
-    mode: Mode<'_>,
+    variables: &[Expr],
     depth: u32,
     memo: &mut IdMap<(Expr, u32), Expr>,
 ) -> Result<Expr, Error> {
@@ -122,33 +67,17 @@ fn walk(
         a.checked_add(b)
             .ok_or_else(|| invalid("variables", "too many nested indices"))
     };
-    let result = if let Mode::Abstract(variables) = mode
-        && matches!(ctx.view(e)?, NodeView::Symbol(_))
+    let result = if matches!(ctx.view(e)?, NodeView::Symbol(_))
         && let Some(i) = variables.iter().position(|&v| v == e)
     {
         ctx.slot(plus(depth, i as u32)?)?
-    } else if let Some((value, names)) = names(ctx, e)? {
-        let replacement = walk(ctx, value, mode, depth, memo)?;
-        if matches!(mode, Mode::Abstract(_)) {
-            replacement
-        } else if value == replacement {
-            e
-        } else {
-            with_names(ctx, replacement, names)?
-        }
+    } else if let Some((value, _)) = names(ctx, e)? {
+        walk(ctx, value, variables, depth, memo)?
     } else {
         match ctx.view(e)? {
-            NodeView::Slot(i) if i >= depth => match mode {
-                Mode::Abstract(v) => ctx.slot(plus(i, v.len() as u32)?)?,
-                Mode::Lift(amount) => ctx.slot(plus(i, amount)?)?,
-                Mode::Instantiate(values, _) => match values.get((i - depth) as usize) {
-                    Some(&v) if depth == 0 => v,
-                    Some(&v) => walk(ctx, v, Mode::Lift(depth), 0, &mut IdMap::default())?,
-                    None => ctx.slot(i - values.len() as u32)?,
-                },
-            },
+            NodeView::Slot(i) if i >= depth => ctx.slot(plus(i, variables.len() as u32)?)?,
             NodeView::Lambda { arity, body } => {
-                let updated = walk(ctx, body, mode, plus(depth, arity)?, memo)?;
+                let updated = walk(ctx, body, variables, plus(depth, arity)?, memo)?;
                 if body == updated {
                     e
                 } else {
@@ -160,10 +89,7 @@ fn walk(
                 arguments,
             } => {
                 let mut altered = Vec::with_capacity(arguments.len());
-                if matches!(function, f if f == B::ForAll.id() || f == B::Exists.id())
-                    && let Mode::Abstract(variables) = mode
-                    && let Some((&body, bound)) = arguments.split_last()
-                {
+                if let Some((body, bound)) = bound_symbols(function, arguments) {
                     // Keep the slot numbering of the other indices. A named
                     // quantifier masks the same symbol only in its own body.
                     let hidden = variables
@@ -171,16 +97,10 @@ fn walk(
                         .map(|&v| if bound.contains(&v) { e } else { v })
                         .collect::<Vec<_>>();
                     altered.extend_from_slice(bound);
-                    altered.push(walk(
-                        ctx,
-                        body,
-                        Mode::Abstract(&hidden),
-                        depth,
-                        &mut IdMap::default(),
-                    )?);
+                    altered.push(walk(ctx, body, &hidden, depth, &mut IdMap::default())?);
                 } else {
                     for &part in arguments {
-                        altered.push(walk(ctx, part, mode, depth, memo)?);
+                        altered.push(walk(ctx, part, variables, depth, memo)?);
                     }
                 }
                 if altered == arguments {
@@ -190,26 +110,22 @@ fn walk(
                 }
             }
             NodeView::Apply { head, arguments } => {
-                let new_head = walk(ctx, head, mode, depth, memo)?;
+                let new_head = walk(ctx, head, variables, depth, memo)?;
                 let args = arguments
                     .iter()
-                    .map(|&p| walk(ctx, p, mode, depth, memo))
+                    .map(|&p| walk(ctx, p, variables, depth, memo))
                     .collect::<Result<Vec<_>, _>>()?;
                 if new_head == head && args == arguments {
                     e
                 } else {
-                    let calls = match mode {
-                        Mode::Instantiate(_, calls) => calls,
-                        _ => 0,
-                    };
-                    apply_at(ctx, new_head, &args, calls)?
+                    ctx.apply(new_head, &args)?
                 }
             }
             NodeView::Guarded { value, conditions } => {
-                let out = walk(ctx, value, mode, depth, memo)?;
+                let out = walk(ctx, value, variables, depth, memo)?;
                 let guards = conditions
                     .iter()
-                    .map(|&p| walk(ctx, p, mode, depth, memo))
+                    .map(|&p| walk(ctx, p, variables, depth, memo))
                     .collect::<Result<Vec<_>, _>>()?;
                 if out == value && guards == conditions {
                     e
@@ -217,9 +133,19 @@ fn walk(
                     ctx.guarded(out, &guards)?
                 }
             }
-            NodeView::Pending(_) => walk(ctx, ctx.force(e)?, mode, depth, memo)?,
-            // Operators are closed function values; their formula's slots
-            // belong to the operator and are not summation indices.
+            NodeView::Pending(_) => walk(ctx, ctx.force(e)?, variables, depth, memo)?,
+            // An anonymous operator is its formula. A named one is closed.
+            NodeView::Operator {
+                name: None,
+                formula,
+            } => {
+                let updated = walk(ctx, formula, variables, depth, memo)?;
+                if updated == formula {
+                    e
+                } else {
+                    ctx.restore_operator(None, updated)?
+                }
+            }
             _ => e,
         }
     };
@@ -236,7 +162,7 @@ fn invalid(parameter: &str, message: &str) -> Error {
     )
 }
 
-pub(crate) const NAMES: &str = "binder_names";
+pub(crate) const NAMES: &str = BINDER_NAMES;
 
 /// Register a presentation view, distinct from the canonical lexical value.
 pub fn register_names(

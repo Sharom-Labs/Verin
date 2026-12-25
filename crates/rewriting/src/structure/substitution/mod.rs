@@ -6,10 +6,9 @@
 //! construction, so the cost is one visit per distinct node plus one
 //! construction per changed node.
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, IdSet, NodeView, Truth};
-
-use super::Heads;
-use super::free_symbols::collect;
+use verin_kernel::{
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, IdSet, NodeView, Truth, bound_symbols,
+};
 
 /// `e` with every key of `replacements` replaced by its value, all at once
 /// (`{x: y, y: x}` swaps). Keys are symbols or calls of undefined
@@ -73,7 +72,6 @@ pub fn substitute_exact(
     }
     Rebuild {
         ctx,
-        heads: Heads::of(ctx)?,
         names_head: ctx.registry().function(crate::binder::NAMES),
         memo: map.clone(),
         map,
@@ -92,7 +90,6 @@ fn invalid(message: &str) -> Error {
 
 struct Rebuild<'c, 'w> {
     ctx: &'c Ctx<'w>,
-    heads: Heads,
     names_head: Option<verin_kernel::FunctionId>,
     // Seed the memo with replacements. Keep the original map separately
     // for binders, which start a new memo with only the visible keys.
@@ -124,7 +121,9 @@ impl Rebuild<'_, '_> {
             NodeView::Call {
                 function,
                 arguments,
-            } if self.heads.is_binder(function) => self.binder(e, function, arguments)?,
+            } if bound_symbols(function, arguments).is_some() => {
+                self.binder(e, function, arguments)?
+            }
             NodeView::Call {
                 function,
                 arguments,
@@ -248,12 +247,12 @@ impl Rebuild<'_, '_> {
         arguments: &[Expr],
     ) -> Result<Expr, Error> {
         let ctx = self.ctx;
-        let Some((&body, bound)) = arguments.split_last() else {
+        let Some((body, bound)) = bound_symbols(function, arguments) else {
             return Ok(e);
         };
         let bound: IdSet<Expr> = bound.iter().copied().collect();
         let mut used = IdSet::default();
-        collect(ctx, self.heads, body, &mut used)?;
+        ctx.collect_free_symbols(body, &mut used)?;
         let mut inner = IdMap::default();
         for (&key, &value) in &self.map {
             if bound.contains(&key) {
@@ -261,7 +260,7 @@ impl Rebuild<'_, '_> {
             }
             if may_occur(ctx, key, &used)? {
                 let mut free = IdSet::default();
-                collect(ctx, self.heads, value, &mut free)?;
+                ctx.collect_free_symbols(value, &mut free)?;
                 if free.iter().any(|symbol| bound.contains(symbol)) {
                     return Err(invalid(
                         "a replacement value mentions a symbol that for_all or exists binds where it would be put; rename the bound symbol first",
@@ -272,7 +271,6 @@ impl Rebuild<'_, '_> {
         }
         let mut rebuild = Rebuild {
             ctx,
-            heads: self.heads,
             names_head: self.names_head,
             memo: inner.clone(),
             map: inner,

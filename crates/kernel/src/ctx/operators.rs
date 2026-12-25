@@ -158,7 +158,12 @@ impl Ctx<'_> {
         }
     }
 
-    pub(super) fn apply_operator(&self, formula: Expr, arguments: &[Expr]) -> Result<Expr, Error> {
+    pub(super) fn apply_operator(
+        &self,
+        formula: Expr,
+        arguments: &[Expr],
+        calls: u32,
+    ) -> Result<Expr, Error> {
         let [input] = arguments else {
             return Err(invalid("arguments", "an operator takes one function"));
         };
@@ -171,7 +176,7 @@ impl Ctx<'_> {
         let mut output = *input;
         for &step in self.operator_steps(&formula)? {
             self.check()?;
-            output = self.apply(step, &[output])?;
+            output = self.apply_nested(step, &[output], calls)?;
             if !self.function_like(output)? {
                 return Err(invalid(
                     "f",

@@ -1,6 +1,8 @@
 use super::hashing::internal;
 use crate::node::Node;
-use crate::{Ctx, Error, ErrorKind, Expr, FactBits, NodeView, OperationId, PendingSpec, Value};
+use crate::{
+    Ctx, Error, ErrorKind, Expr, FactBits, IdMap, NodeView, OperationId, PendingSpec, Value,
+};
 
 impl<'w> Ctx<'w> {
     /// Defers a declared operation, using any cheap validation and facts
@@ -331,37 +333,53 @@ impl<'w> Ctx<'w> {
             current = *entry.result.get().unwrap_or(&result);
         }
     }
+
     /// Observes an expression, computing pending values anywhere inside it.
     pub fn force_tree(&self, e: Expr) -> Result<Expr, Error> {
         if self.facts(e)?.bits.0 & FactBits::HAS_PENDING == 0 {
             return Ok(e);
         }
+        self.force_parts(e, &mut IdMap::default())
+    }
+
+    fn force_parts(&self, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Result<Expr, Error> {
+        if self.facts(e)?.bits.0 & FactBits::HAS_PENDING == 0 {
+            return Ok(e);
+        }
+        if let Some(&done) = memo.get(&e) {
+            return Ok(done);
+        }
         self.check()?;
-        let all = |items: &[Expr]| -> Result<Vec<Expr>, Error> {
-            items.iter().map(|&item| self.force_tree(item)).collect()
-        };
-        match self.view(e)? {
+        let result = match self.view(e)? {
             NodeView::Pending(_) => {
                 let result = self.force_until(e, false, true, false)?;
-                self.force_tree(result)
+                self.force_parts(result, memo)?
             }
             NodeView::Call {
                 function,
                 arguments,
-            } => self.construct(function, &all(arguments)?),
+            } => self.construct(function, &self.force_all(arguments, memo)?)?,
             NodeView::Apply { head, arguments } => {
-                let head = self.force_tree(head)?;
-                self.apply(head, &all(arguments)?)
+                let head = self.force_parts(head, memo)?;
+                self.apply(head, &self.force_all(arguments, memo)?)?
             }
             NodeView::Guarded { value, conditions } => {
-                let value = self.force_tree(value)?;
-                self.guarded(value, &all(conditions)?)
+                let value = self.force_parts(value, memo)?;
+                self.guarded(value, &self.force_all(conditions, memo)?)?
             }
             NodeView::Lambda { arity, body } => {
-                let body = self.force_tree(body)?;
-                self.lambda(arity, body)
+                self.lambda(arity, self.force_parts(body, memo)?)?
             }
-            _ => Ok(e),
-        }
+            _ => e,
+        };
+        memo.insert(e, result);
+        Ok(result)
+    }
+
+    fn force_all(&self, items: &[Expr], memo: &mut IdMap<Expr, Expr>) -> Result<Vec<Expr>, Error> {
+        items
+            .iter()
+            .map(|&item| self.force_parts(item, memo))
+            .collect()
     }
 }

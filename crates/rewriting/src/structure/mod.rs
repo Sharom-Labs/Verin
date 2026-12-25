@@ -25,7 +25,7 @@ mod operation_count;
 mod repeated;
 mod substitution;
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView, bound_symbols};
 
 use crate::functions::Functions;
 
@@ -55,12 +55,6 @@ impl Heads {
     /// `tuple` and `matrix`: structure, not computation.
     pub(crate) fn is_container(self, function: FunctionId) -> bool {
         function == BuiltinFunction::Tuple.id() || Some(function) == self.matrix
-    }
-
-    /// `for_all` and `exists`: their arguments but the last are the
-    /// symbols they bind.
-    pub(crate) fn is_binder(self, function: FunctionId) -> bool {
-        function == BuiltinFunction::ForAll.id() || function == BuiltinFunction::Exists.id()
     }
 
     /// Rules and placeholders: bound pattern pieces.
@@ -109,7 +103,7 @@ pub(crate) fn part<'w>(ctx: &Ctx<'w>, heads: Heads, e: Expr) -> Result<Part<'w>,
                     function,
                     arguments,
                 }
-            } else if heads.is_binder(function) || heads.is_pattern(function) {
+            } else if bound_symbols(function, arguments).is_some() || heads.is_pattern(function) {
                 Part::Opaque
             } else {
                 Part::Call {

@@ -25,6 +25,7 @@
 
 mod big_o;
 mod elliptic;
+mod quantifiers;
 
 use std::collections::HashMap;
 
@@ -908,7 +909,7 @@ impl<'w> Parser<'_, 'w, '_> {
                 ) {
                     self.advance();
                     let args = self.list(Kind::Close)?;
-                    value = verin_rewriting::binder::apply(self.ctx, value, &args)?;
+                    value = self.ctx.apply(value, &args)?;
                     continue;
                 }
             }
@@ -1332,6 +1333,11 @@ impl<'w> Parser<'_, 'w, '_> {
                         let result = self.image_arguments();
                         self.nesting -= 1;
                         result?
+                    } else if !self.binders.is_empty()
+                        && decorations.is_empty()
+                        && matches!(name.as_str(), "for_all" | "exists")
+                    {
+                        self.quantifier_arguments()?
                     } else {
                         self.list(Kind::Close)?
                     };

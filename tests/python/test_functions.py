@@ -222,3 +222,33 @@ def test_nullary_table_function():
     assert table() == Integer(13)
     with pytest.raises(InvalidArgument):
         table(1)
+
+
+def test_a_function_that_returns_a_function_applies_twice():
+    subtract = Expression.parse("(x ↦ (y ↦ x - y))")
+    assert subtract(5)(3) == 2
+    x, y = Symbol("x"), Symbol("y")
+    assert subtract(y)(x) == y - x
+
+
+def test_a_parameter_inside_an_integral_or_a_sum():
+    x = Symbol("x")
+    power = Expression.parse("(t ↦ integral((u ↦ u^t), (0, 1)))")
+    assert power(x).free_symbols() == [x]
+    total = Expression.parse("(t ↦ sum((u ↦ u·t), (1, 2)))")
+    assert total(2) == Expression.parse("sum((u ↦ 2·u), (1, 2))") != total(3)
+    # A function put into a sum does not take the sum's index for its own.
+    put, y, n, m = Function("put"), Symbol("y"), Symbol("n"), Symbol("m")
+
+    def twice(value):
+        return (value * y).sum(y, over=(1, n)).sum(x, over=(1, m))
+
+    assert twice(put(x)).substitute({put: total}) == twice(total(x))
+
+
+def test_a_quantifier_in_a_function_does_not_capture_the_argument():
+    k, n = Symbol("k"), Symbol("n")
+    even = Expression.parse("(x ↦ exists(k, x = 2·k))")
+    assert even(n).free_symbols() == [n]
+    with pytest.raises(InvalidArgument, match="rename the bound symbol"):
+        even(k)

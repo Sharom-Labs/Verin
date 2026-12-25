@@ -57,7 +57,9 @@ pub use budget::Budget;
 pub use cache::{Checkpoints, Compute, ResultCache};
 pub use construction::{Construction, RuleOutcome};
 pub use cost::{Cost, CostFunction};
-pub use ctx::{CanonicalPolynomialCalls, ComplexProducts, Ctx, UnitProducts};
+pub use ctx::{
+    BINDER_NAMES, CanonicalPolynomialCalls, ComplexProducts, Ctx, UnitProducts, bound_symbols,
+};
 pub use decorations::{Decorations, Mark};
 pub use error::{Error, ErrorKind, IncompletePart};
 pub use evidence::{

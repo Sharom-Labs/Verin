@@ -56,6 +56,13 @@ result costs one node read (about 100 instructions on `x + y`).
   `FunctionCall`, whose `.function` and `.arguments` give its parts.
   Derivatives are calls of the head `derivative_of(q1, 1)` (also a
   `Function`), printed `q1′(t)`. See [derivatives](derivatives.md).
+- **Application** puts the arguments in wherever a parameter occurs, also in
+  nested lambdas and operator formulas, so `(x ↦ (y ↦ x - y))(5)(3)` is `2`.
+  Every application uses the kernel's one instantiation
+  (`crates/kernel/src/ctx/instantiate.rs`). A nested lambda never captures an
+  argument. An argument that mentions a symbol a `for_all` or `exists` in
+  the function binds raises `InvalidArgument`: rename the bound symbol first.
+  More than 64 applications set off inside one another also raise.
 - `Operator` (approved 2026-12-12, placed under `Function` 2026-12-16):
   `Operator.from_formula([name,] f)`, applied by calling, `A * B` composes,
   `is_linear` computed from the formula, spectral methods only for operators

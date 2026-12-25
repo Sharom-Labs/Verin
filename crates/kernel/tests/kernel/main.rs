@@ -4,6 +4,7 @@
 
 mod support;
 
+mod application;
 mod assumed;
 mod cache;
 mod concurrency;

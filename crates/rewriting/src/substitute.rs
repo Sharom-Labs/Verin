@@ -1,82 +1,123 @@
 //! Rebuilding an expression with its placeholders replaced.
 
-use verin_kernel::{Ctx, Error, Expr, FactBits, IdMap, NodeView};
+use verin_kernel::{Ctx, Error, Expr, FactBits, IdMap, NodeView, bound_symbols};
 
 use crate::functions::Functions;
 
-/// Replaces every placeholder node `p` in `e` by `replace(p)` (or leaves it
-/// when that is `None`), rebuilding through construction bottom up. Only
-/// parts that contain a placeholder are visited.
+/// Where a placeholder stands in the expression being rebuilt.
+#[derive(Default)]
+pub(crate) struct Place {
+    /// How many slots the lambdas around it bind.
+    pub(crate) depth: u32,
+    /// The symbols the quantifiers around it bind, already rebuilt.
+    pub(crate) bound: Vec<Expr>,
+}
+
+type Replace<'a> = &'a mut dyn FnMut(Expr, &Place) -> Result<Option<Expr>, Error>;
+
+/// Replaces every placeholder node `p` in `e` by `replace(p, place)` (or
+/// leaves it when that is `None`), rebuilding through construction bottom
+/// up. Only parts that contain a placeholder are visited.
 pub(crate) fn replace_placeholders(
     ctx: &Ctx<'_>,
     functions: Functions,
     e: Expr,
-    replace: &mut dyn FnMut(Expr) -> Result<Option<Expr>, Error>,
+    replace: Replace<'_>,
 ) -> Result<Expr, Error> {
-    let mut memo = IdMap::default();
-    walk(ctx, functions, e, replace, &mut memo)
+    Rebuild {
+        ctx,
+        functions,
+        replace,
+        place: Place::default(),
+        memo: IdMap::default(),
+    }
+    .walk(e)
 }
 
-fn walk(
-    ctx: &Ctx<'_>,
+struct Rebuild<'a, 'c, 'w> {
+    ctx: &'c Ctx<'w>,
     functions: Functions,
-    e: Expr,
-    replace: &mut dyn FnMut(Expr) -> Result<Option<Expr>, Error>,
-    memo: &mut IdMap<Expr, Expr>,
-) -> Result<Expr, Error> {
-    if !ctx.facts(e)?.bits.contains(FactBits::HAS_PATTERN_VARIABLE) {
-        return Ok(e);
-    }
-    if let Some(&done) = memo.get(&e) {
-        return Ok(done);
-    }
-    let result = match ctx.view(e)? {
-        NodeView::Call {
-            function,
-            arguments,
-        } => {
-            if functions.is_placeholder(function) {
-                replace(e)?.unwrap_or(e)
-            } else {
-                let mut changed = false;
-                let mut new = Vec::with_capacity(arguments.len());
-                for &argument in arguments {
-                    let value = walk(ctx, functions, argument, replace, memo)?;
-                    changed |= value != argument;
-                    extend_argument(ctx, functions, argument, value, &mut new)?;
-                }
-                if changed {
-                    ctx.construct(function, &new)?
+    replace: Replace<'a>,
+    place: Place,
+    /// The parts rebuilt at the current place.
+    memo: IdMap<Expr, Expr>,
+}
+
+impl Rebuild<'_, '_, '_> {
+    fn walk(&mut self, e: Expr) -> Result<Expr, Error> {
+        let ctx = self.ctx;
+        if !ctx.facts(e)?.bits.contains(FactBits::HAS_PATTERN_VARIABLE) {
+            return Ok(e);
+        }
+        if let Some(&done) = self.memo.get(&e) {
+            return Ok(done);
+        }
+        let result = match ctx.view(e)? {
+            NodeView::Call { function, .. } if self.functions.is_placeholder(function) => {
+                (self.replace)(e, &self.place)?.unwrap_or(e)
+            }
+            NodeView::Call {
+                function,
+                arguments,
+            } => {
+                let new = if let Some((body, bound)) = bound_symbols(function, arguments) {
+                    let mut new = self.all(bound)?;
+                    let outer = self.place.bound.len();
+                    self.place.bound.extend_from_slice(&new);
+                    let body = self.inside(body);
+                    self.place.bound.truncate(outer);
+                    new.push(body?);
+                    new
                 } else {
+                    self.all(arguments)?
+                };
+                if new == arguments {
                     e
+                } else {
+                    ctx.construct(function, &new)?
                 }
             }
-        }
-        NodeView::Apply { head, arguments } => {
-            let new_head = walk(ctx, functions, head, replace, memo)?;
-            let mut new = Vec::with_capacity(arguments.len());
-            for &argument in arguments {
-                let value = walk(ctx, functions, argument, replace, memo)?;
-                extend_argument(ctx, functions, argument, value, &mut new)?;
+            NodeView::Apply { head, arguments } => {
+                let head = self.walk(head)?;
+                ctx.apply(head, &self.all(arguments)?)?
             }
-            ctx.apply(new_head, &new)?
-        }
-        NodeView::Guarded { value, conditions } => {
-            let value = walk(ctx, functions, value, replace, memo)?;
-            let mut new = Vec::with_capacity(conditions.len());
-            for &condition in conditions {
-                new.push(walk(ctx, functions, condition, replace, memo)?);
+            NodeView::Guarded { value, conditions } => {
+                let value = self.walk(value)?;
+                let mut new = Vec::with_capacity(conditions.len());
+                for &condition in conditions {
+                    new.push(self.walk(condition)?);
+                }
+                ctx.guarded(value, &new)?
             }
-            ctx.guarded(value, &new)?
+            NodeView::Lambda { arity, body } => {
+                self.place.depth += arity;
+                let body = self.inside(body);
+                self.place.depth -= arity;
+                ctx.lambda(arity, body?)?
+            }
+            _ => e,
+        };
+        self.memo.insert(e, result);
+        Ok(result)
+    }
+
+    /// Rebuilds `body` at the current place, one binder further in than the
+    /// parts remembered so far.
+    fn inside(&mut self, body: Expr) -> Result<Expr, Error> {
+        let outer = std::mem::take(&mut self.memo);
+        let result = self.walk(body);
+        self.memo = outer;
+        result
+    }
+
+    fn all(&mut self, arguments: &[Expr]) -> Result<Vec<Expr>, Error> {
+        let mut new = Vec::with_capacity(arguments.len());
+        for &argument in arguments {
+            let value = self.walk(argument)?;
+            extend_argument(self.ctx, self.functions, argument, value, &mut new)?;
         }
-        NodeView::Lambda { arity, body } => {
-            let body = walk(ctx, functions, body, replace, memo)?;
-            ctx.lambda(arity, body)?
-        }
-        _ => e,
-    };
-    memo.insert(e, result);
-    Ok(result)
+        Ok(new)
+    }
 }
 
 /// Instantiating a sequence replaces it by its bound tuple, then splices
