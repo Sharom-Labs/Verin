@@ -71,6 +71,9 @@ pub(crate) fn check_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<EvidenceL
     let Some(&[header, listed, sets]) = named(ctx, result, "solution")? else {
         return Ok(Unsupported);
     };
+    if !header_matches_forms(ctx, &forms, header)? {
+        return Ok(Unsupported);
+    }
     let mut vars = tuple_items(ctx, unknowns)?;
     let declared = tuple_items(ctx, listed)?;
     let explicit = !vars.is_empty();
@@ -101,7 +104,7 @@ pub(crate) fn check_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<EvidenceL
             None => true,
             Some(domain) => matches!(named(ctx, domain, "Complexes")?, Some([])),
         }
-        && let Some(n) = complete(ctx, *form, *unknown, &roots, header)?
+        && let Some(n) = complete(ctx, *form, *unknown, &roots)?
     {
         return Ok(n);
     }
@@ -172,7 +175,6 @@ fn complete(
     form: Expr,
     x: Expr,
     roots: &[Expr],
-    header: Expr,
 ) -> Result<Option<EvidenceLevel>, Error> {
     if roots.len() > 64 {
         return Ok(None);
@@ -185,9 +187,9 @@ fn complete(
         width: 1,
     }) = solution_trees(ctx, &[x], &args)?
     else {
-        return Ok((matching_header(ctx, form, header)?
-            && indexed_solution(ctx, form, x, roots, true)?)
-        .then_some(EvidenceLevel::VerinProved));
+        return Ok(
+            indexed_solution(ctx, form, x, roots, true)?.then_some(EvidenceLevel::VerinProved)
+        );
     };
     let Some(last) = values.pop() else {
         return Ok(None);
@@ -219,20 +221,33 @@ fn complete(
             ),
         ));
     }
-    // The answer header repeats the input (a bare expression is recorded
-    // as expression = 0). Never prove a set for a different problem.
-    Ok((matching_header(ctx, form, header)? && proved).then_some(EvidenceLevel::VerinProved))
+    Ok(proved.then_some(EvidenceLevel::VerinProved))
 }
 
-fn matching_header(ctx: &Ctx<'_>, form: Expr, header: Expr) -> Result<bool, Error> {
+pub(crate) fn matching_equations(ctx: &Ctx<'_>, input: Expr, header: Expr) -> Result<bool, Error> {
+    let mut forms = Vec::new();
+    Ok(read_forms(ctx, input, &mut forms)?
+        && !forms.is_empty()
+        && header_matches_forms(ctx, &forms, header)?)
+}
+
+// Both replays must check the equations named in the answer. A bare
+// expression may be written as expression = 0 in the solution header.
+fn header_matches_forms(ctx: &Ctx<'_>, forms: &[Expr], header: Expr) -> Result<bool, Error> {
     let fields = tuple_items(ctx, header)?;
-    Ok(match fields.as_slice() {
-        [f] if *f == form => true,
-        [f] => matches!(ctx.view(*f)?, NodeView::Call { function, arguments: &[l,r] }
+    if fields.len() != forms.len() {
+        return Ok(false);
+    }
+    for (&form, field) in forms.iter().zip(fields) {
+        if field != form
+            && !matches!(ctx.view(field)?, NodeView::Call { function, arguments: &[l,r] }
             if function == BuiltinFunction::Equal.id() && l == form
-                && matches!(ctx.view(r)?,NodeView::Integer(z) if z.is_zero())),
-        _ => false,
-    })
+                && matches!(ctx.view(r)?,NodeView::Integer(z) if z.is_zero()))
+        {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 // Use exact isolation of one common defining polynomial. `count` checks

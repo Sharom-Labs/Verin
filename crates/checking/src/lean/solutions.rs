@@ -69,7 +69,7 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<(LeanClaim, Covera
     };
     let NodeView::Call {
         function,
-        arguments: &[_, listed, cases],
+        arguments: &[header, listed, cases],
     } = ctx.view(result)?
     else {
         return Err(unsupported("solution value"));
@@ -91,6 +91,9 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<(LeanClaim, Covera
         locals.push(name);
     }
     let input = ctx.force(input)?;
+    if !crate::checkers::solutions::matching_equations(ctx, input, header)? {
+        return Err(unsupported("solution header does not match its equations"));
+    }
     equation(ctx, &mut terms, input, &mut body)?;
     let lambda = format!("(fun ({} : ℂ) => {})", locals.join(" "), conjunction(&body));
     for &x in listed {
