@@ -462,8 +462,13 @@ fn step_lemma(
             alternatives.push(format!("(apply {theorem} <;> assumption)"));
         }
         alternatives.push(format!("(simp only [{list}] at *; done)"));
-        alternatives.push(format!("(norm_num [{list}, *] at *; done)"));
-        alternatives.push(format!("(simp [{list}, *] at *; done)"));
+        let with_context = if list.is_empty() {
+            "*".to_owned()
+        } else {
+            format!("{list}, *")
+        };
+        alternatives.push(format!("(norm_num [{with_context}] at *; done)"));
+        alternatives.push(format!("(simp [{with_context}] at *; done)"));
         alternatives.push(format!(
             "((try simp only [{POWERS}] at *); {})",
             identity_tactic()
