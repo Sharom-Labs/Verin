@@ -84,7 +84,9 @@ mod native {
             let mut stack = cache
                 .0
                 .take()
-                .or_else(|| SPARE.lock().unwrap().take())
+                // A fork may leave the mutex owned by a thread that
+                // did not survive. An unavailable spare is only a cache miss.
+                .or_else(|| SPARE.try_lock().ok()?.take())
                 .unwrap_or_else(|| DefaultStack::new(ENGINE_STACK).expect("reserve engine stack"));
             let result = run(&mut stack, body);
             if !result.1 {

@@ -58,7 +58,10 @@ enter the engine without overwriting the suspended call. Unwinding propagates
 to the caller and a scope guard restores the previous stack state. `Run`
 continues to check the same cancellation token and budgets. No lock spans
 the call. Mapping a stack on every entry was too expensive; each thread caches
-one shallow mapping. Checkpoints and sampled node reads flag deep calls so
+one shallow mapping. Threads may borrow a spare without waiting on its lock,
+including in a process forked while another thread held the lock. Python
+reinstalls its signal watcher in the child if it owned the wakeup descriptor.
+Checkpoints and sampled node reads flag deep calls so
 that their mappings are released on return, not kept resident. The checks
 near the end of the reserve are a last guard, not a build-dependent input
 limit. Windows on ARM64 lacks `corosensei` support and uses `stacker`'s
