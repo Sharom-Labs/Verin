@@ -173,7 +173,13 @@ pub(crate) fn integrate_at_depth(
         partial_guards: Some(&guards),
     };
     let result = integrator.integrate(value, 0)?;
-    let mut result = integrator.recheck_disequalities(value, result)?;
+    // An explicit Rubi result is tied to the cited rule and its conditions.
+    // Removing a guard would change that theorem's statement.
+    let mut result = if method == Method::Rubi {
+        result
+    } else {
+        integrator.recheck_disequalities(value, result)?
+    };
     if !guards.is_empty() {
         result = ctx.guarded(result, &guards)?;
     }

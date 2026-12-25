@@ -436,8 +436,11 @@ Python bindings. Names are proposals (see [open questions](open-questions.md)).
 
 **Domains.** A real `x` gives `log(|u|)`. A complex `x` gives `log(u)` with the guard its
 derivative carries (`¬(u ∈ NonpositiveReals)`). Every value takes the guards of its
-derivative, so an antiderivative holds exactly where its derivative is the integrand. The
-guard computation is skipped for values without logarithms, non-integer powers, or calls.
+derivative. The default integrator also rechecks temporary nonzero guards on
+the coordinate: it can drop them if the final guarded derivative is exactly
+the integrand. Explicit `method="rubi"` keeps the original rule conditions
+for replay. Derivative guard computation is skipped for values without
+logarithms, non-integer powers, or calls.
 Over ℚ with real `x`, the sign of a quadratic residue polynomial's discriminant chooses
 between logarithms and arctangents. With real parameters it becomes a case split on
 `w² > 0`.

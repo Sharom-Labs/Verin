@@ -1050,11 +1050,10 @@ def test_exact_endpoint_comparisons_do_not_leave_numeric_conditions():
     assert result == 2 * log(Integer(4)) - 6
 
 
-@pytest.mark.parametrize("method", ["auto", "rubi"])
-def test_inverse_sine_antiderivative_has_no_hole_at_zero(method):
+def test_inverse_sine_antiderivative_has_no_hole_at_zero():
     from verin import arcsin
 
-    primitive = arcsin(r).integrate(r, method=method).evaluate()
+    primitive = arcsin(r).integrate(r).evaluate()
     assert primitive.substitute({r: 0}) == 1
     assert primitive.derivative(r).substitute({r: 0}) == 0
 

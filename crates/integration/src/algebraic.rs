@@ -530,16 +530,41 @@ fn solve(
 /// need changes of coordinates, which the algorithms behind Rubi's
 /// residuals do not otherwise try.
 fn again(i: &Integrator<'_, '_>, e: Expr, cases: u32) -> Result<Expr, Error> {
+    let ctx = i.ctx;
     let e = constant_radicands(i, e)?;
-    let value = i.integrate(e, cases)?;
-    if i.method == Method::Algorithms
-        && !is_complete(i.ctx, value)?
-        && let Some(answer) = i.change_coordinates(e, cases)?
-        && is_complete(i.ctx, answer)?
+    let (body, guards) = match ctx.view(e)? {
+        NodeView::Guarded { value, conditions } => (value, conditions),
+        _ => (e, &[][..]),
+    };
+    // A specialized radicand may give a constant radical as a factor.
+    // Keep it outside the search: treating it as a field generator can
+    // introduce a spurious case on that generator being zero.
+    let mut scale = Vec::new();
+    let mut integrand = body;
+    if let NodeView::Call { function, arguments } = ctx.view(body)?
+        && function == B::Multiply.id()
     {
-        return Ok(answer);
+        let mut dep = Dependence::new(i.variable);
+        let mut factors = Vec::new();
+        for &factor in arguments {
+            if dep.mentions(ctx, factor)? {
+                factors.push(factor);
+            } else {
+                scale.push(factor);
+            }
+        }
+        integrand = ctx.construct_builtin(B::Multiply, &factors)?;
     }
-    Ok(value)
+    let mut value = i.integrate(integrand, cases)?;
+    if i.method == Method::Algorithms
+        && !is_complete(ctx, value)?
+        && let Some(answer) = i.change_coordinates(integrand, cases)?
+        && is_complete(ctx, answer)?
+    {
+        value = answer;
+    }
+    scale.push(value);
+    ctx.guarded(ctx.construct_builtin(B::Multiply, &scale)?, guards)
 }
 
 /// `e` with each fractional power of a radicand that reads as a constant
