@@ -267,6 +267,7 @@ def test_the_variable_of_a_limit_is_not_captured():
     scoped = Function("scoped")
     limit = scoped(a * x).limit(x, to=0)
     assert limit.free_symbols() == [a, scoped]
+    assert limit.substitute({x: 3}) == limit
     with pytest.raises(InvalidArgument, match="rename the bound symbol"):
         limit.substitute({scoped: Expression.parse("(t ↦ t + x)")})
     with pytest.raises(InvalidArgument, match="rename the bound symbol"):
@@ -292,3 +293,10 @@ def test_an_integral_that_is_not_computed_has_no_value_at_a_point():
     assert integral.substitute({x: y}) == (a * scoped(y)).integrate(y)
     with pytest.raises(InvalidArgument, match="no value at a point"):
         integral.substitute({x: 3})
+
+
+def test_a_pattern_replacement_does_not_capture_a_quantified_symbol():
+    x, y = Symbol("x"), Symbol("y")
+    predicate = Expression.parse("exists(x, x*y>2)")
+    with pytest.raises(InvalidArgument, match="rename the bound symbol"):
+        predicate.replace_matching(y, becomes=x)
