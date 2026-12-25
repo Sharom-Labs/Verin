@@ -61,28 +61,28 @@ private theorem positivePower (x : ℂ) (q : ℚ) (hq : 0 ≤ q) :
   have h : (0 : ℝ) ≤ q := by exact_mod_cast hq
   simpa using Verin.Rules.nonnegativeDomain x q h
 
-private theorem powerClauses (env : Env) (a b : Expr) (nn : Bool) (l r : Items Ast)
+private theorem powerClauses (env : Env) (a b : Expr) (l r : Items Ast)
     (hl : domains a = .ok l) (hr : domains b = .ok r)
     (el : validExpr env a → Represents env l (sourceDefined env a))
     (er : validExpr env b → Represents env r (sourceDefined env b)) :
-    ∃ cs, domains (.mk (.Power a b) nn) = .ok cs ∧
-      (validExpr env (.mk (.Power a b) nn) → Represents env cs (sourceDefined env (.mk (.Power a b) nn))) := by
+    ∃ cs, domains (.mk (.Power a b)) = .ok cs ∧
+      (validExpr env (.mk (.Power a b)) → Represents env cs (sourceDefined env (.mk (.Power a b)))) := by
   obtain ⟨_, x, _, _, hx, _, ex, _⟩ := selectValue env a
   obtain ⟨_, y, _, _, hy, _, ey, _⟩ := selectValue env b
   obtain ⟨both, hj, ej⟩ := combineClauses env l r
   have pair (ha : validExpr env a) (hb : validExpr env b) := ej _ _ (el ha) (er hb)
   obtain ⟨sym, hs, es⟩ := extend env both (.PowerDefined x y)
-  have symbolic : validExpr env (.mk (.Power a b) nn) →
-      Represents env sym (sourceDefined env (.mk (.Power a b) nn)) := by
+  have symbolic : validExpr env (.mk (.Power a b)) →
+      Represents env sym (sourceDefined env (.mk (.Power a b))) := by
     intro hv
     simp only [validExpr] at hv
-    obtain ⟨u, hu, eu⟩ := ex hv.2.1
-    obtain ⟨v, hv', ev⟩ := ey hv.2.2
+    obtain ⟨u, hu, eu⟩ := ex hv.1
+    obtain ⟨v, hv', ev⟩ := ey hv.2
     rw [sourceDefined, ← and_assoc]
-    refine es _ _ (pair hv.2.1 hv.2.2) ⟨Verin.Rules.PowerDefined u v, by simp [astProp, hu, hv'], ?_⟩
+    refine es _ _ (pair hv.1 hv.2) ⟨Verin.Rules.PowerDefined u v, by simp [astProp, hu, hv'], ?_⟩
     intro h
     rw [eu h.1, ev h.2]
-  rcases b with ⟨k, sign⟩
+  rcases b with ⟨k⟩
   cases k with
   | Literal i neg =>
     cases neg with
@@ -91,10 +91,10 @@ private theorem powerClauses (env : Env) (a b : Expr) (nn : Bool) (l r : Items A
       · rw [domains]; simp [Expr.kind, hl, hr, hj, noClause]
       · intro hv
         rw [validExpr] at hv
-        obtain ⟨ha, hb⟩ := hv.2
+        obtain ⟨ha, hb⟩ := hv
         have h := hb
         simp [validExpr] at h
-        rw [sourceDefined, sourceValue, iff_true_intro (positivePower _ _ h.2), and_true]
+        rw [sourceDefined, sourceValue, iff_true_intro (positivePower _ _ h), and_true]
         exact pair ha hb
     | true =>
       obtain ⟨cs, hcs, ecs⟩ := extend env both (.Nonzero x)
@@ -102,18 +102,18 @@ private theorem powerClauses (env : Env) (a b : Expr) (nn : Bool) (l r : Items A
       · rw [domains]; simp [Expr.kind, hx, hl, hr, hj, hcs]
       · intro hv
         rw [validExpr] at hv
-        obtain ⟨ha, hb⟩ := hv.2
+        obtain ⟨ha, hb⟩ := hv
         have h := hb
         simp [validExpr] at h
         obtain ⟨u, hu, eu⟩ := ex ha
-        rw [sourceDefined, ← and_assoc, sourceValue, negativePower _ _ h.2]
+        rw [sourceDefined, ← and_assoc, sourceValue, negativePower _ _ h]
         exact ecs _ _ (pair ha hb) ⟨u ≠ 0, by simp [astProp, hu], fun d => by rw [eu d.1]⟩
   | _ => exact ⟨sym, by rw [domains]; simp [Expr.kind, hx, hy, hl, hr, hj, hs], symbolic⟩
 
-private theorem callClauses (env : Env) (f : Function) (a : Expr) (nn : Bool) (l : Items Ast)
+private theorem callClauses (env : Env) (f : Function) (a : Expr) (l : Items Ast)
     (hl : domains a = .ok l) (el : validExpr env a → Represents env l (sourceDefined env a)) :
-    ∃ cs, domains (.mk (.Apply f a) nn) = .ok cs ∧
-      (validExpr env (.mk (.Apply f a) nn) → Represents env cs (sourceDefined env (.mk (.Apply f a) nn))) := by
+    ∃ cs, domains (.mk (.Apply f a)) = .ok cs ∧
+      (validExpr env (.mk (.Apply f a)) → Represents env cs (sourceDefined env (.mk (.Apply f a)))) := by
   cases f with
   | Log =>
     obtain ⟨_, x, _, _, hx, _, ex, _⟩ := selectValue env a
@@ -121,31 +121,31 @@ private theorem callClauses (env : Env) (f : Function) (a : Expr) (nn : Bool) (l
     refine ⟨cs, by rw [domains]; simp [Expr.kind, hx, hl, hcs], ?_⟩
     intro hv
     rw [validExpr] at hv
-    obtain ⟨u, hu, eu⟩ := ex hv.2
+    obtain ⟨u, hu, eu⟩ := ex hv
     rw [sourceDefined]
-    exact ecs _ _ (el hv.2) ⟨u ≠ 0, by simp [astProp, hu], fun d => by rw [eu d]⟩
+    exact ecs _ _ (el hv) ⟨u ≠ 0, by simp [astProp, hu], fun d => by rw [eu d]⟩
   | Tan =>
-    obtain ⟨_, x, _, _, hx, _, ex, _⟩ := selectValue env (.mk (.Apply .Cos a) false)
+    obtain ⟨_, x, _, _, hx, _, ex, _⟩ := selectValue env (.mk (.Apply .Cos a))
     rw [value] at hx
     simp only [Expr.kind] at hx
     obtain ⟨cs, hcs, ecs⟩ := extend env l (.Nonzero x)
     refine ⟨cs, by rw [domains]; simp [Expr.kind, hx, hl, hcs], ?_⟩
     intro hv
     rw [validExpr] at hv
-    obtain ⟨u, hu, eu⟩ := ex (by simpa [validExpr] using hv.2)
+    obtain ⟨u, hu, eu⟩ := ex (by simpa [validExpr] using hv)
     simp [sourceDefined, sourceValue, complexFunction] at eu
     rw [sourceDefined]
-    exact ecs _ _ (el hv.2) ⟨u ≠ 0, by simp [astProp, hu], fun d => by rw [eu d]⟩
+    exact ecs _ _ (el hv) ⟨u ≠ 0, by simp [astProp, hu], fun d => by rw [eu d]⟩
   | _ =>
     refine ⟨l, by rw [domains]; simp [Expr.kind, hl, noClause], ?_⟩
     intro hv
     rw [validExpr] at hv
-    simpa [sourceDefined] using el hv.2
+    simpa [sourceDefined] using el hv
 
 mutual
   theorem domainResult (env : Env) (a : Expr) :
       ∃ cs, domains a = .ok cs ∧ (validExpr env a → Represents env cs (sourceDefined env a)) := by
-    rcases a with ⟨kind, nn⟩
+    rcases a with ⟨kind⟩
     cases kind with
     | Literal | Variable =>
       exact ⟨.Empty, by simp [domains], by simp [Represents, astProps, sourceDefined, AllTrue]⟩
@@ -154,14 +154,14 @@ mutual
       refine ⟨cs, by simp [domains, h], ?_⟩
       intro hv
       rw [validExpr] at hv
-      simpa [sourceDefined] using e hv.2
+      simpa [sourceDefined] using e hv
     | Apply f a =>
       obtain ⟨l, hl, el⟩ := domainResult env a
-      exact callClauses env f a nn l hl el
+      exact callClauses env f a l hl el
     | Power a b =>
       obtain ⟨l, hl, el⟩ := domainResult env a
       obtain ⟨r, hr, er⟩ := domainResult env b
-      exact powerClauses env a b nn l r hl hr el er
+      exact powerClauses env a b l r hl hr el er
 
   theorem childResult (env : Env) (args : Items Expr) :
       ∃ cs, children args = .ok cs ∧ (validArgs env args → Represents env cs (argsDefined env args)) := by

@@ -129,18 +129,16 @@ fn printed_ast_round_trips_through_lean() {
 }
 
 #[test]
-fn a_sign_hint_alone_cannot_replace_a_principal_logarithm() {
+fn real_arguments_still_use_the_principal_logarithm() {
     use verin_lean::translation::{Expr, Kind, translate};
     let test = verin_test_support::start();
     // The binder is real but has no sign hypothesis. At -1 the two logs
-    // differ by iπ; an erroneous sign hint cannot justify the replacement.
+    // differ by iπ; the real logarithm cannot replace the principal one.
     let x = Expr {
         kind: Kind::Variable(1, Sort::Real),
-        nonnegative: true,
     };
     let log = Expr {
         kind: Kind::Apply(Function::Log, Box::new(x)),
-        nonnegative: false,
     };
     let result = translate(&log, &Items::Empty).unwrap();
     assert!(matches!(

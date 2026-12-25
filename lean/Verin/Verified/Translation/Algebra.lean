@@ -12,8 +12,8 @@ open Aeneas.Std verin_lean.translation.core
 
 mutual
   inductive Algebraic : Expr → Prop where
-    | literal (id) (neg nn) : Algebraic (.mk (.Literal id neg) nn)
-    | arithmetic (op) (nn) {args} : AlgebraicArgs args → Algebraic (.mk (.Arithmetic op args) nn)
+    | literal (id) (neg) : Algebraic (.mk (.Literal id neg))
+    | arithmetic (op) {args} : AlgebraicArgs args → Algebraic (.mk (.Arithmetic op args))
 
   inductive AlgebraicArgs : Items Expr → Prop where
     | empty : AlgebraicArgs .Empty
@@ -27,10 +27,10 @@ mutual
         astValue env ast = some (.complex (sourceValue env expr)) ∧
         domains expr = .ok .Empty ∧ sourceDefined env expr := by
     cases h with
-    | literal id neg nn =>
+    | literal id neg =>
       exact ⟨.Literal id .Complex, by simp [value], by simp [astValue, sourceValue],
         by simp [domains], by simp [sourceDefined]⟩
-    | arithmetic op nn args =>
+    | arithmetic op args =>
       obtain ⟨ts, ht, he, hd, hs⟩ := algebraArgs env op args
       refine ⟨.Arithmetic op .Complex ts, ?_, ?_, ?_, ?_⟩
       · simp [value, ht]

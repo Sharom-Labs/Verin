@@ -132,10 +132,7 @@ impl<'c, 'w> Terms<'c, 'w> {
             NodeView::Guarded { .. } => return Err(unsupported("a guarded value inside a term")),
             _ => return Err(unsupported("a node other than numbers, symbols, and calls")),
         };
-        Ok(model::Expr {
-            kind,
-            nonnegative: false,
-        })
+        Ok(model::Expr { kind })
     }
 
     fn call_tree(
@@ -167,10 +164,7 @@ impl<'c, 'w> Terms<'c, 'w> {
                 .map_or("an unregistered function", |d| d.name.as_str());
             return Err(unsupported(format!("the function '{name}'")));
         };
-        Ok(model::Expr {
-            kind,
-            nonnegative: false,
-        })
+        Ok(model::Expr { kind })
     }
 
     fn function(&self, id: verin_kernel::FunctionId) -> Option<Function> {

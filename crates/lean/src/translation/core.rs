@@ -66,8 +66,6 @@ pub enum Items<T> {
 #[derive(Debug)]
 pub struct Expr {
     pub kind: Kind,
-    /// A sign hint from the producer, not a hypothesis in the theorem.
-    pub nonnegative: bool,
 }
 
 #[derive(Debug)]
