@@ -163,6 +163,30 @@ pub(crate) fn compile(
     e: Expr,
     variables: &mut [Option<Variable>],
 ) -> Result<Pattern, Error> {
+    // Count occurrences, not handles: compiling a shared pattern expands
+    // each occurrence. Bound allocation and the separate commutative search.
+    let mut remaining = 32_768;
+    compile_part(ctx, functions, e, variables, &mut remaining)
+}
+
+fn compile_part(
+    ctx: &Ctx<'_>,
+    functions: Functions,
+    e: Expr,
+    variables: &mut [Option<Variable>],
+    remaining: &mut usize,
+) -> Result<Pattern, Error> {
+    *remaining = remaining.checked_sub(1).ok_or_else(|| {
+        Error::new(
+            ErrorKind::InvalidArgument {
+                parameter: "pattern".into(),
+            },
+            "pattern exceeds 32768 parts",
+        )
+    })?;
+    if (*remaining).is_multiple_of(256) {
+        ctx.check()?;
+    }
     if !ctx.facts(e)?.bits.contains(FactBits::HAS_PATTERN_VARIABLE) {
         return Ok(Pattern::Literal(e));
     }
@@ -214,7 +238,9 @@ pub(crate) fn compile(
             };
             let mut compiled = Vec::with_capacity(arguments.len());
             for &argument in arguments {
-                compiled.push(compile(ctx, functions, argument, variables)?);
+                compiled.push(compile_part(
+                    ctx, functions, argument, variables, remaining,
+                )?);
             }
             Ok(Pattern::Call {
                 function,
@@ -227,10 +253,12 @@ pub(crate) fn compile(
             })
         }
         NodeView::Apply { head, arguments } => {
-            let head = Box::new(compile(ctx, functions, head, variables)?);
+            let head = Box::new(compile_part(ctx, functions, head, variables, remaining)?);
             let mut compiled = Vec::with_capacity(arguments.len());
             for &argument in arguments {
-                compiled.push(compile(ctx, functions, argument, variables)?);
+                compiled.push(compile_part(
+                    ctx, functions, argument, variables, remaining,
+                )?);
             }
             Ok(Pattern::Apply {
                 head,

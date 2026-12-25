@@ -74,62 +74,7 @@ impl<'c, 'w> Matcher<'c, 'w> {
             Pattern::Call {
                 function,
                 arguments,
-                kind: CallKind::Ordered,
-            } => {
-                if let NodeView::Call {
-                    function: g,
-                    arguments: items,
-                } = self.ctx.view(s)?
-                    && g == *function
-                    && items.len() == arguments.len()
-                    && self.sequence(arguments, items, next)?
-                {
-                    return Ok(true);
-                }
-                self.collapse(p, arguments, s, next)
-            }
-            Pattern::Call {
-                function,
-                arguments,
-                kind: CallKind::SequenceOrdered,
-            } => {
-                if let NodeView::Call {
-                    function: subject_head,
-                    arguments: items,
-                } = self.ctx.view(s)?
-                    && subject_head == *function
-                {
-                    self.sequence(arguments, items, next)
-                } else {
-                    Ok(false)
-                }
-            }
-            Pattern::Call {
-                function,
-                arguments,
-                kind: CallKind::AssociativeOrdered,
-            } => {
-                if let NodeView::Call {
-                    function: head,
-                    arguments: items,
-                } = self.ctx.view(s)?
-                    && head == *function
-                    && self.associative_ordered(*function, arguments, items, &mut |m| {
-                        if m.instantiate(p)? == s {
-                            next(m)
-                        } else {
-                            Ok(false)
-                        }
-                    })?
-                {
-                    return Ok(true);
-                }
-                self.collapse(p, arguments, s, next)
-            }
-            Pattern::Call {
-                function,
-                arguments,
-                kind,
+                kind: kind @ (CallKind::Commutative | CallKind::AssociativeCommutative),
             } => self.commutative(
                 p,
                 *function,
@@ -138,128 +83,14 @@ impl<'c, 'w> Matcher<'c, 'w> {
                 s,
                 next,
             ),
-            Pattern::Apply { head, arguments } => {
-                let NodeView::Apply {
-                    head: subject_head,
-                    arguments: items,
-                } = self.ctx.view(s)?
-                else {
-                    return Ok(false);
-                };
-                if items.len() != arguments.len()
-                    && !arguments.iter().any(|p| self.sequence_minimum(p).is_some())
-                {
-                    return Ok(false);
-                }
-                self.match_one(head, subject_head, &mut |m| {
-                    m.sequence(arguments, items, &mut *next)
-                })
-            }
+            _ => self.ordered(p, s, next),
         }
-    }
-
-    /// Matches patterns and subjects pairwise, left to right.
-    fn sequence(
-        &mut self,
-        patterns: &[Pattern],
-        subjects: &[Expr],
-        next: &mut Next<'_, 'c, 'w>,
-    ) -> Result<bool, Error> {
-        let Some((p, rest)) = patterns.split_first() else {
-            return if subjects.is_empty() {
-                next(self)
-            } else {
-                Ok(false)
-            };
-        };
-        if let Pattern::Variable(index) = p
-            && let Some(minimum) = self.sequence_minimum(p)
-        {
-            let required = rest
-                .iter()
-                .map(|p| self.sequence_minimum(p).map_or(1, usize::from))
-                .sum::<usize>();
-            let Some(maximum) = subjects.len().checked_sub(required) else {
-                return Ok(false);
-            };
-            let minimum = usize::from(minimum);
-            for length in (if rest.is_empty() {
-                minimum.max(maximum)
-            } else {
-                minimum
-            })..=maximum
-            {
-                self.tick()?;
-                let (run, tail) = subjects.split_at(length);
-                let tuple = self.ctx.construct_builtin(BuiltinFunction::Tuple, run)?;
-                if self.bind(*index, tuple, &mut |m| m.sequence(rest, tail, next))? {
-                    return Ok(true);
-                }
-            }
-            return Ok(false);
-        }
-        let Some((&s, subjects)) = subjects.split_first() else {
-            return Ok(false);
-        };
-        self.match_one(p, s, &mut |m| m.sequence(rest, subjects, &mut *next))
     }
 
     fn sequence_minimum(&self, p: &Pattern) -> Option<u8> {
         match p {
             Pattern::Variable(index) => self.variables[*index as usize].minimum,
             _ => None,
-        }
-    }
-
-    /// An ordered call whose arguments are all optional but one also
-    /// matches a subject that is not such a call: the optional arguments
-    /// take their defaults and the one left matches the whole subject
-    /// (`x^n` with `n` defaulting to 1 matches `x`). Kept only when the
-    /// pattern, with those values, builds exactly the subject.
-    fn collapse(
-        &mut self,
-        whole: &Pattern,
-        arguments: &[Pattern],
-        s: Expr,
-        next: &mut Next<'_, 'c, 'w>,
-    ) -> Result<bool, Error> {
-        let variables = self.variables;
-        let mut mandatory = arguments
-            .iter()
-            .enumerate()
-            .filter(|(_, p)| !pattern::optional(p, variables));
-        let (Some((kept, _)), None) = (mandatory.next(), mandatory.next()) else {
-            return Ok(false);
-        };
-        self.defaults(arguments, kept, 0, &mut |m| {
-            m.match_one(&arguments[kept], s, &mut |m| {
-                if m.instantiate(whole)? != s {
-                    return Ok(false);
-                }
-                next(m)
-            })
-        })
-    }
-
-    /// Binds every optional argument but `kept`, from `index` on, to its
-    /// default.
-    fn defaults(
-        &mut self,
-        arguments: &[Pattern],
-        kept: usize,
-        index: usize,
-        next: &mut Next<'_, 'c, 'w>,
-    ) -> Result<bool, Error> {
-        match arguments.get(index) {
-            None => next(self),
-            Some(_) if index == kept => self.defaults(arguments, kept, index + 1, next),
-            Some(Pattern::Variable(variable)) => {
-                let variable = *variable;
-                self.bind_default(variable, &mut |m| {
-                    m.defaults(arguments, kept, index + 1, &mut *next)
-                })
-            }
-            Some(_) => Ok(false),
         }
     }
 

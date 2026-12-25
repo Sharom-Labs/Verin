@@ -147,3 +147,18 @@ fn associative_ordered_matching_binds_contiguous_parts_without_reversing_them() 
         Ok(())
     });
 }
+
+#[test]
+fn wide_ordered_arguments_bind_the_last_placeholder() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
+        let mut items = vec![x; 1_024];
+        items.push(placeholder(ctx, "last"));
+        let pattern = call(ctx, "f", &items);
+        *items.last_mut().unwrap() = y;
+        let subject = call(ctx, "f", &items);
+        assert_eq!(all_matches(ctx, pattern, subject, 2), vec![vec![y]]);
+        Ok(())
+    });
+}
