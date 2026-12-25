@@ -182,9 +182,7 @@ fn a_nonterminating_lexical_call_returns_an_error() {
 
 #[test]
 fn a_recursive_function_is_computed() {
-    // Frames are several times larger without optimization, so the limit on
-    // what one application sets off is lower there.
-    let depth = if cfg!(debug_assertions) { 70 } else { 500 };
+    let depth = 500;
     with_ctx(|ctx| {
         let count = "((r, n) ↦ Piecewise((0, n ≤ 0), otherwise=r(r, n - 1) + 1))";
         let text = format!("{count}({count}, {depth})");
@@ -318,6 +316,33 @@ fn deep_binders_preserve_the_innermost_slot() {
         let printed = line(ctx, e);
         assert_eq!(printed.matches('↦').count(), 10_000);
         assert_eq!(parse(ctx, &printed), e);
+        Ok(())
+    });
+}
+
+#[test]
+fn repeated_conjunctions_have_the_same_arguments_as_a_flat_chain() {
+    with_ctx(|ctx| {
+        let test = parse(ctx, "x < y");
+        let mut conjunction = test;
+        for _ in 1..100 {
+            conjunction = ctx.construct_builtin(BuiltinFunction::And, &[conjunction, test])?;
+        }
+        assert_eq!(conjunction, parse(ctx, &["x < y"; 100].join(" ∧ ")));
+        Ok(())
+    });
+}
+
+#[test]
+#[cfg(not(target_family = "wasm"))]
+fn implication_depth_crosses_a_byte_without_wrapping() {
+    with_ctx(|ctx| {
+        let test = parse(ctx, "x < y");
+        let mut implication = test;
+        for _ in 0..256 {
+            implication = ctx.construct_builtin(BuiltinFunction::Implies, &[test, implication])?;
+        }
+        assert_eq!(implication, parse(ctx, &["x < y"; 257].join(" ⇒ ")));
         Ok(())
     });
 }

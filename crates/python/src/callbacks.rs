@@ -84,12 +84,14 @@ pub(crate) fn function<T>(
     let raised = Raised::current();
     move |ctx, e| {
         let described = Described::of(ctx, e)?;
-        verin::on_host_stack(|| Python::attach(|py| {
-            let answer = described
-                .wrap(py, workspace.clone())
-                .and_then(|e| callable.bind(py).call1((e,)))
-                .and_then(|output| read(ctx, &output));
-            answer.unwrap_or_else(|exception| Err(raised.keep(exception)))
-        }))
+        verin::on_host_stack(|| {
+            Python::attach(|py| {
+                let answer = described
+                    .wrap(py, workspace.clone())
+                    .and_then(|e| callable.bind(py).call1((e,)))
+                    .and_then(|output| read(ctx, &output));
+                answer.unwrap_or_else(|exception| Err(raised.keep(exception)))
+            })
+        })
     }
 }

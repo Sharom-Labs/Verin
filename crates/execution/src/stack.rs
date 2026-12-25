@@ -14,7 +14,10 @@ pub const ENGINE_STACK: usize = 512 * 1024 * 1024;
 #[cfg(not(any(target_family = "wasm", all(windows, target_arch = "aarch64"))))]
 mod native {
     use super::ENGINE_STACK;
-    use corosensei::{CoroutineResult, ScopedCoroutine, Yielder, stack::{DefaultStack, Stack}};
+    use corosensei::{
+        CoroutineResult, ScopedCoroutine, Yielder,
+        stack::{DefaultStack, Stack},
+    };
     use std::{cell::Cell, sync::Mutex};
 
     // Retain at most one shallow mapping when a thread exits. No lock
@@ -23,7 +26,10 @@ mod native {
     struct Cache(Cell<Option<DefaultStack>>);
     impl Drop for Cache {
         fn drop(&mut self) {
-            if let Some(stack) = self.0.take() && let Ok(mut spare) = SPARE.try_lock() && spare.is_none() {
+            if let Some(stack) = self.0.take()
+                && let Ok(mut spare) = SPARE.try_lock()
+                && spare.is_none()
+            {
                 *spare = Some(stack);
             }
         }
@@ -50,10 +56,15 @@ mod native {
     }
 
     #[inline]
-    pub fn sample() {
-        if (256 * 1024..ENGINE_STACK).contains(&distance()) {
+    pub fn sample() -> bool {
+        let used = distance();
+        if (256 * 1024..ENGINE_STACK).contains(&used) {
             DEEP.set(true);
+            // Emergency margin for unwinding and paths that compose several
+            // individually bounded recursions. Not the logical depth limit.
+            return used >= ENGINE_STACK - 32 * 1024 * 1024;
         }
+        false
     }
 
     pub fn host<R>(body: impl FnOnce() -> R + Send) -> R {
@@ -66,12 +77,19 @@ mod native {
 
     #[inline]
     pub fn enter<R>(body: impl FnOnce() -> R) -> R {
-        if distance() < ENGINE_STACK { return body(); }
+        if distance() < ENGINE_STACK {
+            return body();
+        }
         CACHE.with(|cache| {
-            let mut stack = cache.0.take().or_else(|| SPARE.lock().unwrap().take())
+            let mut stack = cache
+                .0
+                .take()
+                .or_else(|| SPARE.lock().unwrap().take())
                 .unwrap_or_else(|| DefaultStack::new(ENGINE_STACK).expect("reserve engine stack"));
             let result = run(&mut stack, body);
-            if !result.1 { cache.0.set(Some(stack)); }
+            if !result.1 {
+                cache.0.set(Some(stack));
+            }
             result.0
         })
     }
@@ -106,10 +124,14 @@ mod native {
         #[cfg(windows)]
         stacker::maybe_grow(super::ENGINE_STACK, super::ENGINE_STACK + 1024 * 1024, body)
     }
-    pub fn host<R>(body: impl FnOnce() -> R + Send) -> R { body() }
-    pub fn sample() {}
+    pub fn host<R>(body: impl FnOnce() -> R + Send) -> R {
+        body()
+    }
+    pub fn sample() -> bool {
+        false
+    }
 }
 
-pub use native::{enter as on_engine_stack, host as on_host_stack, sample as sample_stack};
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub use native::measure as measure_stack;
+pub use native::{enter as on_engine_stack, host as on_host_stack, sample as sample_stack};

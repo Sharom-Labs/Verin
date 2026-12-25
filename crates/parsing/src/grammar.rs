@@ -153,6 +153,9 @@ impl<'w> Parser<'_, 'w, '_> {
         if levels > crate::MAX_NESTING + 1 - self.depth {
             return Err(crate::too_deep());
         }
+        if (self.depth + levels) / 128 != self.depth / 128 {
+            self.ctx.check()?;
+        }
         self.depth += levels;
         let result = read(self);
         self.depth -= levels;

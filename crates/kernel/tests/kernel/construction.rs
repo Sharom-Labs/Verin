@@ -332,8 +332,10 @@ fn excessive_nesting_leaves_the_workspace_usable() {
         for _ in 0..16 {
             e = ctx.power(e, e)?;
         }
-        let result = (0..=usize::from(verin_kernel::MAX_EXPRESSION_DEPTH)).try_fold(e, |body, _| ctx.lambda(1, body));
-        let error = result.unwrap_err();
+        for _ in 16..MAX_EXPRESSION_DEPTH {
+            e = ctx.lambda(1, e)?;
+        }
+        let error = ctx.lambda(1, e).unwrap_err();
         assert!(matches!(error.kind, ErrorKind::InvalidArgument { .. }));
         assert!(error.message.contains("nesting"));
         assert_eq!(ctx.apply(ctx.lambda(1, ctx.slot(0)?)?, &[x])?, x);

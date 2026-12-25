@@ -63,11 +63,10 @@ result costs one node read (about 100 instructions on `x + y`).
   argument. An argument that mentions a symbol the function binds where the
   argument would go raises `InvalidArgument`: rename the bound symbol first.
   An application may set off others inside it, as a recursive function does,
-  at most 2,700 levels deep (one for each expression entered on the way, two
-  for each application), and raises beyond that, since
-  `(f ↦ f(f))(f ↦ f(f))` never ends. The limit fits the 2 MB stack of a
-  worker thread by measurement; a build without optimization, whose frames
-  are larger, stops at 400.
+  at most 20,480 levels deep (one for each expression entered on the way,
+  two for each application). `(f ↦ f(f))(f ↦ f(f))` never ends, even though
+  its expression stays small. [Expression depth](expression-depth.md)
+  explains the shared stack budget and the fixed-stack WebAssembly exception.
 - **Symbols bound by name.** Lambdas, and sums, products, and definite
   integrals over them, bind slots. These calls bind a symbol by its name,
   and their registration says so (`FunctionProperties::binds_symbols`):

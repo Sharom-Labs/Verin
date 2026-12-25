@@ -90,7 +90,7 @@ impl Reason {
             InterruptKind::MemoryLimit { .. } | InterruptKind::EngineMemoryLimit { .. } => {
                 Self::Memory
             }
-            InterruptKind::Cancelled => return None,
+            InterruptKind::StackLimit | InterruptKind::Cancelled => return None,
         })
     }
 
