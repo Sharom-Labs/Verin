@@ -3,6 +3,7 @@
 //! columns are free variables. Never divide by a speculative pivot.
 use super::{Reduced, Row};
 use crate::build;
+use verin_algebra::zero::{Zero, classify, normalize};
 use verin_kernel::{Ctx, Error, NodeView, Truth};
 
 pub(super) fn reduce(ctx: &Ctx<'_>, rows: &[Row], n: usize) -> Result<Option<Reduced>, Error> {
@@ -29,16 +30,19 @@ pub(super) fn reduce(ctx: &Ctx<'_>, rows: &[Row], n: usize) -> Result<Option<Red
         }
         let mut found = None;
         let mut undecided = false;
-        for (i, row) in a.iter().enumerate().skip(k) {
-            if row[col] == zero {
-                continue;
-            }
-            match build::decide(ctx, build::not_equal(ctx, row[col], zero)?)? {
+        for (i, row) in a.iter_mut().enumerate().skip(k) {
+            row[col] = normalize(ctx, row[col])?;
+            let decided = match classify(ctx, row[col])? {
+                Zero::No => Truth::True,
+                Zero::Yes => Truth::False,
+                Zero::Symbolic => build::decide(ctx, build::not_equal(ctx, row[col], zero)?)?,
+            };
+            match decided {
                 Truth::True => {
                     found = Some(i);
                     break;
                 }
-                Truth::False => {}
+                Truth::False => row[col] = zero,
                 _ => undecided = true,
             }
         }
@@ -75,7 +79,13 @@ pub(super) fn reduce(ctx: &Ctx<'_>, rows: &[Row], n: usize) -> Result<Option<Red
         }
     }
     for &r in &rhs[pivots.len()..] {
-        match build::decide(ctx, build::equal(ctx, r, zero)?)? {
+        let r = normalize(ctx, r)?;
+        let decided = match classify(ctx, r)? {
+            Zero::Yes => Truth::True,
+            Zero::No => Truth::False,
+            Zero::Symbolic => build::decide(ctx, build::equal(ctx, r, zero)?)?,
+        };
+        match decided {
             Truth::False => return Ok(Some((vec![vec![(n, one)]], vec![]))),
             Truth::True => {}
             _ => return Ok(None),

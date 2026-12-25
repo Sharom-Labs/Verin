@@ -69,9 +69,9 @@ pub(crate) fn read(ctx: &Ctx<'_>, e: Expr, unknowns: &[Expr]) -> Result<Option<P
         };
         return Ok(Some(Polynomial { terms }));
     }
-    // Already a sum of monomials with atomic coefficients (as most input
-    // is): read as it stands, without expanding.
-    if let Some(polynomial) = walk(ctx, e, unknowns, true)? {
+    // Read a sum of monomials as it stands. Its coefficients are free of
+    // the unknowns and may have exact identities in factored form.
+    if let Some(polynomial) = walk(ctx, e, unknowns)? {
         return Ok(Some(polynomial));
     }
     let expanded = build::expand(ctx, e)?;
@@ -81,18 +81,11 @@ pub(crate) fn read(ctx: &Ctx<'_>, e: Expr, unknowns: &[Expr]) -> Result<Option<P
         // reciprocals; let the rational solver retain and check their poles.
         return Ok(None);
     }
-    walk(ctx, expanded, unknowns, false)
+    walk(ctx, expanded, unknowns)
 }
 
-/// The terms of a sum read as monomials; `None` when a factor mentioning
-/// an unknown is not a power of one, or (when `atomic`) a coefficient's
-/// factor is not a number, a symbol, or a power of a symbol.
-fn walk(
-    ctx: &Ctx<'_>,
-    e: Expr,
-    unknowns: &[Expr],
-    atomic: bool,
-) -> Result<Option<Polynomial>, Error> {
+/// `None` when a factor mentioning an unknown is not a power of one.
+fn walk(ctx: &Ctx<'_>, e: Expr, unknowns: &[Expr]) -> Result<Option<Polynomial>, Error> {
     let count = unknowns.len();
     let terms = match builtin_arguments(ctx, e, BuiltinFunction::Add)? {
         Some(terms) => terms.to_vec(),
@@ -126,7 +119,7 @@ fn walk(
                     _ => return Ok(None),
                 }
             }
-            if mentions(ctx, factor, unknowns)? || (atomic && !is_atomic(ctx, factor)?) {
+            if mentions(ctx, factor, unknowns)? {
                 return Ok(None);
             }
             coefficient.push(factor);
@@ -146,28 +139,19 @@ fn walk(
         let coefficient = if parts.len() == 1 {
             parts[0]
         } else {
-            build::expand(ctx, build::add(ctx, &parts)?)?
+            build::add(ctx, &parts)?
         };
         let coefficient = verin_algebra::zero::normalize(ctx, coefficient)?;
+        let coefficient = if parts.len() > 1 && !build::is_zero(ctx, coefficient)? {
+            verin_algebra::zero::normalize(ctx, build::expand(ctx, coefficient)?)?
+        } else {
+            coefficient
+        };
         if !build::is_zero(ctx, coefficient)? {
             polynomial.terms.push((exponents, coefficient));
         }
     }
     Ok(Some(polynomial))
-}
-
-/// A number, a symbol, or a symbol to an integer power.
-fn is_atomic(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
-    Ok(match ctx.view(e)? {
-        NodeView::Integer(_) | NodeView::Rational(_) | NodeView::Symbol(_) => true,
-        _ => match builtin_arguments(ctx, e, BuiltinFunction::Power)? {
-            Some(&[base, exponent]) => {
-                matches!(ctx.view(base)?, NodeView::Symbol(_))
-                    && matches!(ctx.view(exponent)?, NodeView::Integer(_))
-            }
-            _ => false,
-        },
-    })
 }
 
 /// The expression of a polynomial.

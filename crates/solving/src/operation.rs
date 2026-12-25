@@ -462,6 +462,14 @@ impl Solver<'_, '_> {
                 rest.push(form);
                 continue;
             }
+            // A closed residual is either an identity or a contradiction;
+            // it cannot become an exceptional value of a parameter.
+            use verin_algebra::zero::{Zero, classify};
+            match classify(ctx, form)? {
+                Zero::Yes => continue,
+                Zero::No => return value::always(ctx, value::empty_set(ctx)?),
+                Zero::Symbolic => {}
+            }
             let zero = build::integer(ctx, 0)?;
             let condition = build::equal(ctx, form, zero)?;
             match build::decide(ctx, condition)? {

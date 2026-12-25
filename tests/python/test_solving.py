@@ -450,3 +450,18 @@ def test_distinct_introduced_integers_have_distinct_printed_names(render, spelli
     assert m != n
     assert len(set(re.findall(spelling, render(m - n)))) == 2
     assert eval(repr(m - n)) == m - n
+
+
+def test_solve_resolves_a_closed_coefficient_before_expanding_its_powers():
+    zero = Expression.parse("log(35)-log(5)-log(7)")
+    assert ((1 + zero**2) * x - 2).solve(x).solution == 2
+    assert (zero**2 * x + 1).solve(x).solution_set == FiniteSet()
+    assert not (zero**2).solve(x).is_finite
+
+
+def test_solve_rejects_an_undecided_closed_residual_instead_of_returning_cases():
+    from verin import PrecisionNotReached
+
+    residual = Expression.parse("log(2^4096)-4096*log(2)")
+    with pytest.raises(PrecisionNotReached, match="closed constant is zero"):
+        residual.solve(x)
