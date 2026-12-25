@@ -437,7 +437,6 @@ def test_exponential_solver_does_not_treat_nonpositive_bases_as_root_free():
 
 @pytest.mark.parametrize(("render", "spelling"), [
     (str, r"_(\d+)"),
-    (repr, r"_(\d+)"),
     (lambda e: e.to_latex(), r"\\_(\d+)"),
 ])
 def test_distinct_introduced_integers_have_distinct_printed_names(render, spelling):
@@ -450,3 +449,4 @@ def test_distinct_introduced_integers_have_distinct_printed_names(render, spelli
     [n] = sin(y).equal_to(0).solve(y).introduced_symbols
     assert m != n
     assert len(set(re.findall(spelling, render(m - n)))) == 2
+    assert eval(repr(m - n)) == m - n

@@ -132,14 +132,17 @@ pub(crate) fn mentions(ctx: &Ctx<'_>, e: Expr, target: Expr) -> Result<bool, Err
 /// denominator's zeros are already excluded by the guards that produced
 /// it, and nonzero numbers never vanish.
 pub(crate) fn nonzero_condition(ctx: &Ctx<'_>, value: Expr) -> Result<Option<Expr>, Error> {
-    let numerator = numerator(ctx, value)?;
-    if !has_symbols(ctx, numerator)?
-        && ctx
-            .facts(numerator)?
-            .bits
-            .contains(verin_kernel::FactBits::NONZERO)
-    {
-        return Ok(None);
+    use verin_algebra::zero::{Zero, classify};
+    let numerator = verin_algebra::zero::normalize(ctx, numerator(ctx, value)?)?;
+    match classify(ctx, numerator)? {
+        Zero::No => return Ok(None),
+        Zero::Yes => {
+            return Err(Error::new(
+                ErrorKind::PrecisionNotReached,
+                "a proposed elimination divisor is zero",
+            ));
+        }
+        Zero::Symbolic => {}
     }
     let condition =
         ctx.construct_builtin(BuiltinFunction::NotEqual, &[numerator, integer(ctx, 0)?])?;

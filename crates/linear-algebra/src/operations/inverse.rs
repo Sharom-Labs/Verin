@@ -10,7 +10,7 @@ use verin_kernel::{
     StaticNotations, Truth, Value,
 };
 
-use super::{from_rational, matrix_argument, not_square, rational_matrix};
+use super::{elimination_argument, from_rational, not_square, rational_matrix};
 use crate::exact;
 use crate::matrix::{Dense, build, read_dense, split_guards, with_guards};
 use crate::symbolic::berkowitz::{
@@ -166,10 +166,15 @@ fn triangular_invertibility(
 /// The determinant may vanish only after using a relation between the
 /// entry-domain generators, which polynomial elimination treats as independent.
 pub(crate) fn determinant_is_zero(ctx: &Ctx<'_>, determinant: Expr) -> Result<bool, Error> {
-    let bits = ctx.facts(determinant)?.bits;
-    Ok(bits.contains(FactBits::ZERO)
-        || (!bits.contains(FactBits::NONZERO)
-            && verin_algebraic_numbers::proves_zero(ctx, determinant)?))
+    use verin_algebra::zero::{Zero, classify};
+    match classify(ctx, determinant)? {
+        Zero::Yes => Ok(true),
+        Zero::No => Ok(false),
+        Zero::Symbolic => {
+            let reduced = verin_algebra::zero::normalize(ctx, determinant)?;
+            Ok(reduced != determinant && classify(ctx, reduced)? == Zero::Yes)
+        }
+    }
 }
 
 /// Decide nonzeroness on the input domain, not on any extra domain used
@@ -183,11 +188,11 @@ pub(crate) fn determinant_nonzero(
     if required.iter().any(|condition| !guards.contains(condition)) {
         return Ok(Truth::Unknown);
     }
-    if determinant_is_zero(ctx, determinant)? {
-        return Ok(Truth::False);
-    }
-    if ctx.facts(determinant)?.bits.contains(FactBits::NONZERO) {
-        return Ok(Truth::True);
+    use verin_algebra::zero::{Zero, classify};
+    match classify(ctx, determinant)? {
+        Zero::Yes => return Ok(Truth::False),
+        Zero::No => return Ok(Truth::True),
+        Zero::Symbolic => {}
     }
     let zero = integer(ctx, 0)?;
     let relation = ctx.construct_builtin(BuiltinFunction::NotEqual, &[determinant, zero])?;
@@ -230,7 +235,7 @@ pub(crate) fn inverse_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Va
         return Ok(Value::Expr(v));
     }
 
-    let (dense, mut guards) = matrix_argument(ctx, "inverse", arguments, 0)?;
+    let (dense, mut guards) = elimination_argument(ctx, "inverse", arguments, 0)?;
     if !dense.is_square() {
         return Err(not_square("inverse", &dense));
     }

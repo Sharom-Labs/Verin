@@ -17,6 +17,8 @@ mod guards;
 mod operations;
 mod ring;
 mod scoped;
+#[doc(hidden)]
+pub mod zero;
 
 #[doc(hidden)]
 pub use scoped::ring_equality;

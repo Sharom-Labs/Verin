@@ -36,7 +36,17 @@ pub(crate) fn gcd_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value,
     let (left, mut guards) = split_guards(ctx, *left)?;
     let (right, right_guards) = split_guards(ctx, *right)?;
     guards.extend(right_guards);
-    let (result, payload) = polynomial_gcd(ctx, left, right)?;
+    let normalized_left = crate::zero::normalize(ctx, left)?;
+    let normalized_right = crate::zero::normalize(ctx, right)?;
+    if left != normalized_left || right != normalized_right {
+        guards.extend(verin_core_functions::generator_guards(
+            ctx,
+            &[left, right],
+            &[normalized_left, normalized_right],
+        )?);
+    }
+    let (result, payload) = polynomial_gcd(ctx, normalized_left, normalized_right)?;
+    let payload = payload.filter(|_| left == normalized_left && right == normalized_right);
     let output = with_guards(ctx, result, &guards)?;
     if let Some(payload) = payload {
         crate::certificates::record(ctx, "gcd", &[left, right], output, "gcd_cofactors", payload)?;

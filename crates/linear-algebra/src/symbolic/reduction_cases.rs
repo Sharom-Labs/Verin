@@ -2,7 +2,7 @@
 //! nonzero (generic) branch first; a zero branch does not divide by its pivot.
 
 use verin_kernel::{
-    BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, FactBits, IdMap, NodeView, Rational, Value,
+    BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, IdMap, NodeView, Rational, Value,
 };
 
 use super::elimination::SymbolicReduction;
@@ -351,18 +351,17 @@ impl ReductionCases {
                 for row in at..self.rows {
                     let index = row * n + col;
                     let entry = branch.entries[index];
-                    let facts = ctx.facts(entry)?.bits;
-                    if entry == zero
-                        || facts.contains(FactBits::ZERO)
-                        || (!facts.contains(FactBits::NONZERO)
-                            && crate::operations::inverse::determinant_is_zero(ctx, entry)?)
-                    {
-                        branch.entries[index] = zero;
-                        continue;
-                    }
-                    if facts.contains(FactBits::NONZERO) {
-                        proved = Some(row);
-                        break;
+                    use verin_algebra::zero::{Zero, classify};
+                    match classify(ctx, entry)? {
+                        Zero::Yes => {
+                            branch.entries[index] = zero;
+                            continue;
+                        }
+                        Zero::No => {
+                            proved = Some(row);
+                            break;
+                        }
+                        Zero::Symbolic => {}
                     }
                     let eq = ctx.construct_builtin(F::Equal, &[entry, zero])?;
                     let Some(observed) = under(ctx, eq, given)? else {

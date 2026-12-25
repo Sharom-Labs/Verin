@@ -4,7 +4,7 @@ use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, Value};
 
 use super::parameter_cases::{construct, defer, join};
 use super::reduction::{Reduced, reduce};
-use super::{expression, invalid, matrix_argument, rational_matrix};
+use super::{elimination_argument, expression, invalid, rational_matrix};
 use crate::matrix::{Dense, read_dense, split_guards, with_guards};
 use crate::symbolic::reduction_cases::{conjunction, reduce_cases};
 
@@ -85,7 +85,7 @@ impl Space {
                 .collect::<Result<Vec<_>, Error>>()?;
             return self.result(ctx, source, &basis, &guards).map(Value::Expr);
         }
-        let (dense, guards) = matrix_argument(ctx, name, args, 0)?;
+        let (dense, guards) = elimination_argument(ctx, name, args, 0)?;
         let exact_rational = rational_matrix(ctx, &dense)?.is_some();
         let fraction_free = if exact_rational && matches!(self, Self::Row) {
             crate::domain::echelon::echelon(ctx, &dense)?
@@ -124,7 +124,7 @@ impl Space {
 
     fn cases(self, ctx: &Ctx<'_>, args: &[Value], take: usize) -> Result<Expr, Error> {
         let source = expression(self.name(), args, 0)?;
-        let (dense, guards) = matrix_argument(ctx, self.name(), args, 0)?;
+        let (dense, guards) = elimination_argument(ctx, self.name(), args, 0)?;
         let cases = reduce_cases(ctx, &dense, &guards, take)?;
         let values = cases
             .into_iter()

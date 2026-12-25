@@ -17,6 +17,7 @@ mod closed;
 mod closed_numeric;
 mod compare;
 mod components;
+mod constant_zero;
 pub use closed_numeric::{ClosedEvaluation, ClosedRefinement, RealComponent, evaluate_closed};
 pub use quadrature::{integrate_improper_real, integrate_real};
 pub mod derivatives;
@@ -136,6 +137,12 @@ const CHECKS: Checks = Checks {
 };
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    let key = builder.property_key(verin_algebra::zero::CLOSED_ZERO);
+    builder.function_property(
+        BuiltinFunction::Add.id(),
+        key,
+        verin_kernel::PropertyValue::Native(constant_zero::check),
+    )?;
     for checks in ALL {
         for &(operation, _, checker) in checks.operations {
             if let Some(checker) = checker {

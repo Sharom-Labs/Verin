@@ -7,7 +7,7 @@
 use verin_kernel::{Ctx, Error, Expr, Value};
 
 use super::reduction::reduce;
-use super::{expression, matrix_argument};
+use super::{elimination_argument, expression};
 use crate::matrix::{Dense, build, with_guards};
 
 /// An echelon form of a matrix with its row-equivalence guards.
@@ -35,7 +35,7 @@ fn form(ctx: &Ctx<'_>, dense: &Dense) -> Result<Form, Error> {
 }
 
 pub(crate) fn echelon_form_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    let (dense, mut guards) = matrix_argument(ctx, "echelon_form", arguments, 0)?;
+    let (dense, mut guards) = elimination_argument(ctx, "echelon_form", arguments, 0)?;
     let form = form(ctx, &dense)?;
     guards.extend(form.guards);
     let result = build(ctx, dense.rows, dense.columns, &form.entries)?;

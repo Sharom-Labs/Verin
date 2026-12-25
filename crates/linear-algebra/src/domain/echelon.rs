@@ -48,10 +48,11 @@ pub(crate) fn echelon(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Echelon>, E
     }
     let mut guards = Vec::new();
     for pivot in &elimination.pivot_values {
-        guards.extend(nonzero_condition(
-            ctx,
-            domain.expression(ctx, pivot, &Integer::ONE)?,
-        )?);
+        let pivot = domain.expression(ctx, pivot, &Integer::ONE)?;
+        if crate::operations::inverse::determinant_is_zero(ctx, pivot)? {
+            return Ok(None);
+        }
+        guards.extend(nonzero_condition(ctx, pivot)?);
     }
     Ok(Some(Echelon {
         entries: written,

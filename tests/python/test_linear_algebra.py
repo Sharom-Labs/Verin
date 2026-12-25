@@ -1300,3 +1300,51 @@ def test_matrix_cases_keep_domains_of_erased_entries(operation):
     case = result.generic
     assert case.condition.substitute({x: 1}).always() is True
     assert case.condition.substitute({x: 0}).always() is False
+
+
+@pytest.mark.parametrize("power", range(1, 7))
+@pytest.mark.parametrize("family", ["radical", "trigonometric", "logarithmic"])
+def test_hidden_zero_coefficients_match_literal_zero_in_elimination(power, family):
+    import random
+    import verin as v
+
+    rng = random.Random(5141 + power)
+    a, b = rng.randint(2, 8), rng.choice((2, 3, 5, 6, 7, 10, 11))
+    trig = rng.choice(("cos(pi/5)-(1+sqrt(5))/4", "sin(pi/5)-cos(3*pi/10)",
+                       "tan(pi/6)-sqrt(3)/3"))
+    source = {
+        "radical": f"sqrt({a*a+b}+{2*a}*sqrt({b}))-({a}+sqrt({b}))",
+        "trigonometric": f"{a}*({trig})",
+        "logarithmic": f"log({a*b})-log({a})-log({b})",
+    }[family]
+    zero = v.Expression.parse(source)
+    x = v.Symbol("hidden_zero_parameter")
+    target = v.Matrix([[0, 3], [0, 6]])
+    matrix = v.Matrix([[zero**power, 3], [x * zero**power + zero**max(1, power - 1), 6]])
+    right = v.Matrix([[1], [2]])
+    assert matrix.pivot_columns() == target.pivot_columns() == [1]
+    assert matrix.row_reduce().matrix == target.row_reduce().matrix
+    assert matrix.echelon_form() == target.echelon_form()
+    assert matrix.rank() == target.rank() == 1
+    assert matrix.null_space().basis == target.null_space().basis
+    assert matrix.det().evaluate() == target.det().evaluate() == 0
+    solution = matrix.linear_solve(right)
+    assert solution[1, 0] == v.Rational(1, 3)
+    (parameter,) = solution.free_symbols()
+    assert solution[0, 0] == parameter
+    assert solution.substitute({parameter: 5}) == v.Matrix([[5], [v.Rational(1, 3)]])
+
+
+@pytest.mark.parametrize("operation", [
+    "pivot_columns", "row_reduce", "echelon_form", "rank", "null_space", "det",
+])
+def test_an_undecided_closed_pivot_is_not_a_parameter_case(operation):
+    import verin as v
+
+    # Beyond the bounded exact logarithm proof, and its enclosure meets zero.
+    unknown = v.Expression.parse("log(2^4096)-4096*log(2)")
+    matrix = v.Matrix([[unknown]])
+    with pytest.raises(v.PrecisionNotReached, match="closed constant is zero"):
+        result = getattr(matrix, operation)()
+        if operation == "det":
+            result.evaluate()

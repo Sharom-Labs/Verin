@@ -89,6 +89,31 @@ pub(crate) fn matrix_argument(
     Ok((read_dense(ctx, operation, value)?, guards))
 }
 
+/// Read an elimination operand before choosing a coefficient ring. A
+/// formal generator for an already-zero constant is not an indeterminate.
+pub(crate) fn elimination_argument(
+    ctx: &Ctx<'_>,
+    operation: &str,
+    arguments: &[Value],
+    index: usize,
+) -> Result<(Dense, Vec<Expr>), Error> {
+    let (mut dense, mut guards) = matrix_argument(ctx, operation, arguments, index)?;
+    for entry in &mut dense.entries {
+        let value = verin_algebra::zero::normalize(ctx, *entry)?;
+        if value != *entry {
+            guards.extend(verin_core_functions::generator_guards(
+                ctx,
+                &[*entry],
+                &[value],
+            )?);
+            let (bare, extra) = split_guards(ctx, value)?;
+            guards.extend(extra);
+            *entry = bare;
+        }
+    }
+    Ok((dense, guards))
+}
+
 /// Preserve domains of entries erased by a strict matrix computation.
 pub(crate) fn keep_entry_domains(
     ctx: &Ctx<'_>,

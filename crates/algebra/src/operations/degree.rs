@@ -52,6 +52,16 @@ pub(crate) fn degree_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
     if let Some(d) = crate::scoped::degree(ctx, value, &variable_expressions)? {
         return Ok(d);
     }
+    // Preserve factored closed coefficients (e.g. a powered log identity)
+    // before formal expansion, without rewriting requested opaque variables.
+    let value = if variable_expressions
+        .iter()
+        .all(|&v| matches!(ctx.view(v), Ok(NodeView::Symbol(_))))
+    {
+        crate::zero::normalize(ctx, value)?
+    } else {
+        value
+    };
     let mut generators = Generators::of(ctx, &[value], Mode::NumericRoots)?;
     let indices = match variable_indices(ctx, &generators, &variable_expressions)? {
         Some(indices) => indices,
@@ -121,21 +131,14 @@ fn semantic_degree(
             .map(|&i| u64::from(m.exponents()[i]))
             .sum::<u64>()
     };
-    let formal = p.terms().iter().map(|(m, _)| degree(m)).max();
-    let Some(simplify) = ctx.operation("simplify") else {
-        return Ok(formal);
-    };
-    let checkers = ctx.registry().checkers(simplify);
-    if checkers.is_empty()
-        || !generators.expressions.iter().enumerate().any(|(i, &e)| {
-            !indices.contains(&i)
-                && matches!(
-                    ctx.view(e),
-                    Ok(NodeView::Call { .. } | NodeView::Apply { .. })
-                )
-        })
-    {
-        return Ok(formal);
+    if !generators.expressions.iter().enumerate().any(|(i, &e)| {
+        !indices.contains(&i)
+            && matches!(
+                ctx.view(e),
+                Ok(NodeView::Call { .. } | NodeView::Apply { .. })
+            )
+    }) {
+        return Ok(p.terms().iter().map(|(m, _)| degree(m)).max());
     }
     type Terms = Vec<(Monomial, Rational)>;
     let mut coefficients = BTreeMap::<(u64, Vec<u32>), Terms>::new();
@@ -151,36 +154,41 @@ fn semantic_degree(
             .or_default()
             .push((Monomial::new(rest), value.clone()));
     }
-    let zero = Value::Expr(ctx.integer(Integer::ZERO)?);
     for ((degree, _), terms) in coefficients.into_iter().rev() {
-        // A single monomial with nonzero numeric coefficient is unchanged
-        // by the zero-sum proofs. Bound the cost of proposing identities.
-        if !(2..=32).contains(&terms.len()) {
-            return Ok(Some(degree));
-        }
+        let term_count = terms.len();
         let coefficient = Polynomial::new(generators.count(), p.order(), terms, ctx.run())
             .map_err(crate::error::from_polynomial)?;
-        let value = to_expression(ctx, generators, &coefficient)?;
-        let input = [Value::Expr(value)];
-        let output = ctx.call(simplify, &input)?;
-        if output != zero {
-            return Ok(Some(degree));
+        let value = crate::zero::normalize(ctx, to_expression(ctx, generators, &coefficient)?)?;
+        match crate::zero::classify(ctx, value)? {
+            crate::zero::Zero::Yes => continue,
+            crate::zero::Zero::No => return Ok(Some(degree)),
+            crate::zero::Zero::Symbolic => {}
         }
-        let mut proved = false;
-        for checker in checkers {
-            match checker(ctx, &input, &zero) {
-                Ok(level) if level <= EvidenceLevel::VerinProved => proved = true,
-                Ok(_)
-                | Err(Error {
-                    kind: ErrorKind::ClaimRefuted { .. },
-                    ..
-                }) => {}
-                Err(error) => return Err(error),
+        // Preserve exact symbolic identities too (e.g. sin²(x)+cos²(x)).
+        if (2..=32).contains(&term_count)
+            && let Some(simplify) = ctx.operation("simplify")
+        {
+            let zero = Value::Expr(ctx.integer(Integer::ZERO)?);
+            let input = [Value::Expr(value)];
+            if ctx.call(simplify, &input)? == zero {
+                let mut proved = false;
+                for checker in ctx.registry().checkers(simplify) {
+                    match checker(ctx, &input, &zero) {
+                        Ok(level) if level <= EvidenceLevel::VerinProved => proved = true,
+                        Ok(_)
+                        | Err(Error {
+                            kind: ErrorKind::ClaimRefuted { .. },
+                            ..
+                        }) => {}
+                        Err(error) => return Err(error),
+                    }
+                }
+                if proved {
+                    continue;
+                }
             }
         }
-        if !proved {
-            return Ok(Some(degree));
-        }
+        return Ok(Some(degree));
     }
     Ok(None)
 }

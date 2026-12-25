@@ -35,7 +35,7 @@ use verin_kernel::{Ctx, Error, Expr, RegistrationError, RegistryBuilder, Value};
 #[doc(hidden)]
 pub fn guarded_row_reduce(ctx: &Ctx<'_>, matrix: Expr) -> Result<Expr, Error> {
     let (dense, mut guards) =
-        operations::matrix_argument(ctx, "row_reduce", &[Value::Expr(matrix)], 0)?;
+        operations::elimination_argument(ctx, "row_reduce", &[Value::Expr(matrix)], 0)?;
     let reduced = operations::reduction::reduce(ctx, &dense, false)?;
     guards.extend_from_slice(reduced.guards());
     matrix::with_guards(ctx, reduced.reduced(ctx)?, &guards)

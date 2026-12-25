@@ -56,11 +56,6 @@ impl Ring<'_, '_> {
         if self.is_zero(determinant)? {
             return Ok(Truth::False);
         }
-        let status =
-            crate::operations::inverse::determinant_nonzero(self.ctx, determinant, guards)?;
-        if status == Truth::False {
-            return Ok(status);
-        }
         match self.coeff {
             Some(CoefficientDomain::Standard(StandardDomain::INTEGERS)) => {
                 // Over Integers, a nonzero determinant is not enough.
@@ -70,7 +65,10 @@ impl Ring<'_, '_> {
                     _ => Truth::Unknown,
                 })
             }
-            Some(_) => Ok(status), // the other supported coefficient domains are fields
+            // The other supported coefficient domains are fields.
+            Some(_) => {
+                crate::operations::inverse::determinant_nonzero(self.ctx, determinant, guards)
+            }
             None if determinant == self.one || determinant == self.neg(self.one)? => {
                 Ok(Truth::True)
             }

@@ -5,7 +5,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Value};
 
-use super::{matrix_argument, not_square, rational_expression, rational_matrix};
+use super::{elimination_argument, not_square, rational_expression, rational_matrix};
 use crate::exact;
 use crate::matrix::{Dense, split_guards, with_guards};
 use crate::symbolic::berkowitz::{characteristic_coefficients, determinant_from};
@@ -15,7 +15,7 @@ pub(crate) fn determinant_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resul
         return Ok(Value::Expr(v));
     }
 
-    let (dense, mut guards) = matrix_argument(ctx, "determinant", arguments, 0)?;
+    let (dense, mut guards) = elimination_argument(ctx, "determinant", arguments, 0)?;
     if !dense.is_square() {
         return Err(not_square("determinant", &dense));
     }

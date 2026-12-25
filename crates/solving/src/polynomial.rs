@@ -62,7 +62,7 @@ impl Polynomial {
 pub(crate) fn read(ctx: &Ctx<'_>, e: Expr, unknowns: &[Expr]) -> Result<Option<Polynomial>, Error> {
     let count = unknowns.len();
     if !mentions(ctx, e, unknowns)? {
-        let terms = if build::is_zero(ctx, e)? {
+        let terms = if verin_algebra::zero::classify(ctx, e)? == verin_algebra::zero::Zero::Yes {
             Vec::new()
         } else {
             vec![(vec![0; count], e)]
@@ -148,6 +148,7 @@ fn walk(
         } else {
             build::expand(ctx, build::add(ctx, &parts)?)?
         };
+        let coefficient = verin_algebra::zero::normalize(ctx, coefficient)?;
         if !build::is_zero(ctx, coefficient)? {
             polynomial.terms.push((exponents, coefficient));
         }

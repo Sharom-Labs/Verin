@@ -14,7 +14,7 @@
 use verin_kernel::{Ctx, Error, ErrorKind, Expr, Value};
 
 use super::reduction::{Reduced, reduce};
-use super::{from_rational, matrix_argument, rational_matrix};
+use super::{elimination_argument, from_rational, rational_matrix};
 use crate::domain::compute::Square;
 use crate::matrix::{Dense, build, read_dense, split_guards, with_guards};
 use crate::symbolic::berkowitz::{
@@ -26,8 +26,8 @@ pub(crate) fn linear_solve_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
     if let Some(v) = crate::deferred::shortcut(ctx, "linear_solve", arguments)? {
         return Ok(Value::Expr(v));
     }
-    let (matrix, mut guards) = matrix_argument(ctx, "linear_solve", arguments, 0)?;
-    let (right, right_guards) = matrix_argument(ctx, "linear_solve", arguments, 1)?;
+    let (matrix, mut guards) = elimination_argument(ctx, "linear_solve", arguments, 0)?;
+    let (right, right_guards) = elimination_argument(ctx, "linear_solve", arguments, 1)?;
     guards.extend(right_guards);
     if matrix.rows != right.rows {
         return Err(Error::new(

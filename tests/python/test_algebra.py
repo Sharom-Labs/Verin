@@ -264,9 +264,19 @@ def test_ring_evaluation_cannot_leave_a_guard_on_an_evaluated_coordinate():
 @pytest.mark.parametrize("coefficient", [
     "sqrt(5+2*sqrt(6))-sqrt(2)-sqrt(3)",
     "sin(degree_phase)^2+cos(degree_phase)^2-1",
+    "(sqrt(9+4*sqrt(5))-(2+sqrt(5)))^6",
+    "(log(35)-log(5)-log(7))^5",
 ])
 def test_degree_ignores_provably_zero_leading_coefficients(coefficient):
     x = Symbol("degree_variable")
     c = Expression.parse(coefficient)
     for exponent in (2, 5):
         assert (c * x**exponent + x).degree(x) == 1
+
+
+def test_gcd_discards_a_power_of_a_closed_zero_coefficient():
+    x = Symbol("gcd_closed_zero_coefficient")
+    zero = Expression.parse("sqrt(9+4*sqrt(5))-(2+sqrt(5))")
+    from verin import gcd
+
+    assert gcd(zero**4 * x**3 + x, x**2) == x

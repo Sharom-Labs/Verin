@@ -778,15 +778,12 @@ fn solve_guards(ctx: &Ctx<'_>, determinant: Expr, lowest_terms: bool) -> Result<
     if lowest_terms {
         return Ok(nonzero_condition(ctx, determinant)?.into_iter().collect());
     }
-    if ctx
-        .facts(determinant)?
-        .bits
-        .contains(verin_kernel::FactBits::NONZERO)
-    {
-        return Ok(Vec::new());
+    use verin_algebra::zero::{Zero, classify};
+    match classify(ctx, determinant)? {
+        Zero::No => return Ok(Vec::new()),
+        Zero::Yes => return Err(singular()),
+        Zero::Symbolic => {}
     }
-    // A cleared determinant can have opaque generators but no symbols.
-    // In that case the absence of symbols is not proof of nonzeroness.
     let zero = ctx.integer(Integer::ZERO)?;
     Ok(vec![ctx.construct_builtin(
         verin_kernel::BuiltinFunction::NotEqual,

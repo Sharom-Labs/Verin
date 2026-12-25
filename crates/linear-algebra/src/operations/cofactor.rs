@@ -10,13 +10,13 @@
 use verin_kernel::{Ctx, Error, Expr, Value};
 
 use super::determinant::determinant_of;
-use super::{expression, invalid, matrix_argument, not_square, size};
+use super::{elimination_argument, expression, invalid, not_square, size};
 use crate::matrix::{Dense, build, with_guards};
 use crate::symbolic::berkowitz::{cayley_hamilton_cofactor, characteristic_coefficients};
 use crate::symbolic::{expand, integer, negate};
 
 pub(crate) fn cofactor_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    let (dense, mut guards) = matrix_argument(ctx, "cofactor", arguments, 0)?;
+    let (dense, mut guards) = elimination_argument(ctx, "cofactor", arguments, 0)?;
     if !dense.is_square() {
         return Err(not_square("cofactor", &dense));
     }
@@ -80,7 +80,7 @@ fn adjugate_or_cofactors(
     operation: &str,
     transposed: bool,
 ) -> Result<Value, Error> {
-    let (dense, mut guards) = matrix_argument(ctx, operation, arguments, 0)?;
+    let (dense, mut guards) = elimination_argument(ctx, operation, arguments, 0)?;
     if !dense.is_square() {
         return Err(not_square(operation, &dense));
     }

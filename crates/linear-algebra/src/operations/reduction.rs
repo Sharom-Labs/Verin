@@ -5,7 +5,8 @@
 use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, Value};
 
 use super::{
-    expression, from_rational, integer_value, matrix_argument, rational_expression, rational_matrix,
+    elimination_argument, expression, from_rational, integer_value, rational_expression,
+    rational_matrix,
 };
 use crate::exact::modular::{ModularMatrix, reduce as modular_reduce};
 use crate::exact::rational::{
@@ -174,7 +175,7 @@ pub(crate) fn row_reduce_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result
     {
         return Ok(Value::Expr(result));
     }
-    let (dense, guards) = matrix_argument(ctx, "row_reduce", arguments, 0)?;
+    let (dense, guards) = elimination_argument(ctx, "row_reduce", arguments, 0)?;
     let reduced = if let Some(a) = rational_matrix(ctx, &dense)? {
         reduce_rational(ctx, &a, ctx.recording())?
     } else if let Some(reduction) = crate::domain::compute::gaussian_row_reduce(ctx, &dense)? {
@@ -212,7 +213,7 @@ pub(crate) fn row_reduction_cases(
     arguments: &[Value],
     take: usize,
 ) -> Result<Expr, Error> {
-    let (dense, mut guards) = matrix_argument(ctx, "row_reduce", arguments, 0)?;
+    let (dense, mut guards) = elimination_argument(ctx, "row_reduce", arguments, 0)?;
     super::keep_entry_domains(ctx, &dense, &[], &mut guards)?;
     let cases = reduce_cases(ctx, &dense, &guards, take)?;
     let mut results = Vec::with_capacity(cases.len());
@@ -229,7 +230,7 @@ pub(crate) fn row_reduction_cases(
 }
 
 pub(crate) fn pivot_columns_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    let (dense, _) = matrix_argument(ctx, "pivot_columns", arguments, 0)?;
+    let (dense, _) = elimination_argument(ctx, "pivot_columns", arguments, 0)?;
     let reduced = reduce(ctx, &dense, false)?;
     Ok(Value::List(
         reduced
@@ -260,7 +261,7 @@ pub(crate) fn rank_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value
     if let Some(Value::Integer(rank)) = crate::matrix::strict::dispatch(ctx, "rank", arguments)? {
         return Ok(Value::Expr(ctx.integer(rank)?));
     }
-    let (dense, mut guards) = matrix_argument(ctx, "rank", arguments, 0)?;
+    let (dense, mut guards) = elimination_argument(ctx, "rank", arguments, 0)?;
     let full = dense.rows.min(dense.columns);
     if let Some(matrix) = rational_matrix(ctx, &dense)? {
         let rank = if full >= crate::exact::rational::MULTIMODULAR_RANK_MINIMUM_SIZE {
@@ -318,7 +319,7 @@ pub(crate) fn null_space_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result
             .collect::<Result<Vec<_>, Error>>()?;
         return Ok(Value::Expr(subspace(ctx, matrix, &vectors, &guards)?));
     }
-    let (dense, guards) = matrix_argument(ctx, "null_space", arguments, 0)?;
+    let (dense, guards) = elimination_argument(ctx, "null_space", arguments, 0)?;
     let reduced = if let Some(a) = rational_matrix(ctx, &dense)? {
         Some(reduce_rational(ctx, &a, false)?)
     } else {
@@ -353,7 +354,7 @@ pub(crate) fn null_space_cases(
 ) -> Result<Expr, Error> {
     use super::parameter_cases::{join, subspace};
     let matrix = expression("null_space", arguments, 0)?;
-    let (dense, mut guards) = matrix_argument(ctx, "null_space", arguments, 0)?;
+    let (dense, mut guards) = elimination_argument(ctx, "null_space", arguments, 0)?;
     super::keep_entry_domains(ctx, &dense, &[], &mut guards)?;
     let cases = reduce_cases(ctx, &dense, &guards, take)?;
     let mut spaces = Vec::with_capacity(cases.len());

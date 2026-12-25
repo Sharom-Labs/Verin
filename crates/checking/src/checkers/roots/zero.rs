@@ -83,6 +83,12 @@ pub(crate) fn proves(ctx: &Ctx<'_>, input: Expr) -> Result<bool, Error> {
     if !scan(ctx, input, 1, &mut 32, &mut interesting)? || !interesting {
         return Ok(false);
     }
+    select_zero(ctx, input)
+}
+
+/// Find the exact zero root of a relation, independently of the shape of
+/// the expression. Bound the quotient separately from the small checker.
+pub(in crate::checkers) fn select_zero(ctx: &Ctx<'_>, input: Expr) -> Result<bool, Error> {
     let bits = 48;
     let Some(z) = enclosure(ctx, input, bits)? else {
         return Ok(false);
