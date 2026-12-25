@@ -376,13 +376,9 @@ impl ReductionCases {
                             tests.push(eq);
                             if !consistent(ctx, zero, &tests)? {
                                 Some(false)
-                            } else if {
-                                *tests.last_mut().expect("appended test") = neq;
-                                !consistent(ctx, zero, &tests)?
-                            } {
-                                Some(true)
                             } else {
-                                None
+                                *tests.last_mut().expect("appended test") = neq;
+                                (!consistent(ctx, zero, &tests)?).then_some(true)
                             }
                         }
                         None => None,

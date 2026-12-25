@@ -279,7 +279,7 @@ pub(super) fn finish_shortcut(
     input: IntegerPolynomial,
     answer: binomial::Outcome,
     run: &Run,
-    mut progress: Option<&mut super::Progress<'_>>,
+    progress: Option<&mut super::Progress<'_>>,
 ) -> Result<Vec<Piece>, PolynomialError> {
     let pieces = match answer {
         binomial::Outcome::Complete(pieces) => pieces,
@@ -299,7 +299,7 @@ pub(super) fn finish_shortcut(
             pieces
         }
     };
-    if let Some(report) = progress.as_deref_mut() {
+    if let Some(report) = progress {
         let mut rest = input;
         for (factor, _) in &pieces[..pieces.len() - 1] {
             rest = rest.divide_exact(factor, run)?;
