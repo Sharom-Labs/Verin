@@ -184,6 +184,7 @@ inductive verin_execution.interrupt.InterruptKind where
   Std.U64 →
   Std.U64 →
   verin_execution.interrupt.InterruptKind
+| StackLimit : verin_execution.interrupt.InterruptKind
 | Cancelled : verin_execution.interrupt.InterruptKind
 
 /-- [verin_execution::interrupt::Interrupt]
