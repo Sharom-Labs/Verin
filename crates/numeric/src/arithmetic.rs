@@ -20,12 +20,23 @@ pub enum Arithmetic {
 /// division into symbolic operations. Rounding those intermediate operations
 /// would not in general give the correctly rounded difference or quotient.
 #[doc(hidden)]
+#[inline]
 pub fn binary(
     ctx: &Ctx<'_>,
     operation: Arithmetic,
     a: Expr,
     b: Expr,
 ) -> Result<Option<Expr>, Error> {
+    use verin_kernel::NodeKind::{Call, Integer, Rational};
+    // An unrounded scalar or a symbolic operand never needs dyadic decoding.
+    let left = ctx.node_kind(a)?;
+    let right = ctx.node_kind(b)?;
+    if !matches!(left, Call(_) | Integer | Rational)
+        || !matches!(right, Call(_) | Integer | Rational)
+        || (!matches!(left, Call(_)) && !matches!(right, Call(_)))
+    {
+        return Ok(None);
+    }
     apply(ctx, operation, &[a, b])
 }
 

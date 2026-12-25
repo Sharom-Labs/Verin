@@ -12,8 +12,7 @@ use pyo3::exceptions::PyAttributeError;
 use pyo3::prelude::*;
 use pyo3::types::PyString;
 use verin::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, Integer, NodeKind, PrintingOperations,
-    ToTextForm, ToTextOptions,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, Integer, NodeKind, ToTextForm,
 };
 
 use crate::conversion;
@@ -86,16 +85,18 @@ fn apply_arithmetic(
     ctx: &Ctx<'_>,
     a: Expr,
     b: Expr,
+    right_literal: bool,
 ) -> Result<(Expr, NodeKind), Error> {
     /// Subtraction is adding the product with -1; division is multiplying
     /// by the power -1.
     use BuiltinFunction::{Add, Multiply, Power};
     // Shape and pending are carried by the same facts. Check both before
     // following the matrix and forcing paths, which must keep their order.
-    let left = ctx.facts(a)?;
+    // These fixed Python operators run at an unassumed API boundary.
+    let left = ctx.stored_facts(a)?;
     let right_pending;
     if left.domain.shape.is_some() || {
-        let right = ctx.facts(b)?;
+        let right = ctx.stored_facts(b)?;
         right_pending = right.bits.0 & FactBits::HAS_PENDING != 0;
         right.domain.shape.is_some()
     } {
@@ -118,10 +119,20 @@ fn apply_arithmetic(
     if let Some(value) = verin::rounded_binary(ctx, operation, a, b)? {
         return Ok((value, ctx.node_kind(value)?));
     }
+    let commutative = |function| {
+        // Small literal coefficients often occur on the right in Python.
+        // The constructor puts scalar numbers first. Offer that order to
+        // its settled-call lookup before doing full construction again.
+        if right_literal && ctx.compare(a, b).is_gt() {
+            build(ctx, function, b, a)
+        } else {
+            build(ctx, function, a, b)
+        }
+    };
     match operation {
-        verin::Arithmetic::Add => build(ctx, Add, a, b),
+        verin::Arithmetic::Add => commutative(Add),
         verin::Arithmetic::Subtract => build(ctx, Add, a, ctx.multiply(minus_one(ctx)?, b)?),
-        verin::Arithmetic::Multiply => build(ctx, Multiply, a, b),
+        verin::Arithmetic::Multiply => commutative(Multiply),
         verin::Arithmetic::Divide => build(ctx, Multiply, a, ctx.power(b, minus_one(ctx)?)?),
         verin::Arithmetic::Power => build(ctx, Power, a, b),
     }
@@ -140,13 +151,15 @@ impl Expression {
         };
         let own = self.handle;
         engine::run_constructed_attached(py, &self.workspace, move |ctx| {
-            let other = other.resolve(ctx)?;
+            let right_literal =
+                !reflected && matches!(other, conversion::Operand::Integer(_)) && !ctx.recording();
+            let other = other.resolve_for_arithmetic(ctx)?;
             let (a, b) = if reflected {
                 (other, own)
             } else {
                 (own, other)
             };
-            apply_arithmetic(operation, ctx, a, b)
+            apply_arithmetic(operation, ctx, a, b, right_literal)
         })
     }
 
@@ -169,13 +182,7 @@ impl Expression {
     fn text(&self, py: Python<'_>, form: Option<ToTextForm>) -> PyResult<String> {
         let e = self.observed(py)?;
         engine::run(py, &self.workspace, move |ctx| {
-            ctx.to_text(
-                e,
-                ToTextOptions {
-                    form,
-                    ..Default::default()
-                },
-            )
+            verin::format_expression(ctx, e, form)
         })
     }
 }
@@ -327,7 +334,7 @@ impl Expression {
     fn __neg__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let e = self.handle;
         engine::run_constructed_attached(py, &self.workspace, move |ctx| {
-            apply_arithmetic(verin::Arithmetic::Multiply, ctx, minus_one(ctx)?, e)
+            apply_arithmetic(verin::Arithmetic::Multiply, ctx, minus_one(ctx)?, e, false)
         })
     }
 

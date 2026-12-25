@@ -157,9 +157,9 @@ impl<'w> Ctx<'w> {
     }
 
     /// The construction itself, after the settled-call lookup, with the
-    /// result's kind when it is known without reading the node. Inlined
-    /// into both callers: a call boundary here costs every construction.
-    #[inline(always)]
+    /// result's kind when it is known without reading the node. Keep the
+    /// full construction frame out of the settled-call lookup.
+    #[inline(never)]
     fn construct_in_full(
         &self,
         function: FunctionId,

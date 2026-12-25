@@ -61,6 +61,18 @@ impl Operand {
             Operand::Integer(value) => ctx.integer(value),
         }
     }
+
+    /// Arithmetic validates both local handles when it reads their facts.
+    #[inline]
+    pub(crate) fn resolve_for_arithmetic(self, ctx: &Ctx<'_>) -> Result<Expr, Error> {
+        match self {
+            Operand::Expression(Handle {
+                handle,
+                foreign: None,
+            }) => Ok(handle),
+            other => other.resolve(ctx),
+        }
+    }
 }
 
 /// `None` when the object is not an operand, so the operator returns
@@ -335,12 +347,6 @@ type Converter = fn(&Bound<'_, PyAny>) -> PyResult<Option<Argument>>;
 /// Tried in order; the first that recognizes the object converts it. `bool`
 /// comes before `int`, because `bool` is a subclass of `int` in Python.
 const CONVERTERS: &[(&str, Converter)] = &[
-    ("Expression", |o| {
-        Ok(o.cast::<Expression>().ok().map(|e| {
-            let e = e.get();
-            Argument::Expression(e.handle, e.workspace.clone())
-        }))
-    }),
     ("bool", |o| {
         Ok(o.cast::<PyBool>()
             .ok()
@@ -585,7 +591,29 @@ pub(crate) fn pairs<T>(items: Vec<T>) -> impl Iterator<Item = (T, T)> {
     std::iter::from_fn(move || Some((iter.next()?, iter.next().expect("dictionary value"))))
 }
 
+#[inline]
 pub(crate) fn argument(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
+    if let Some(argument) = immediate_argument(object) {
+        return Ok(argument);
+    }
+    container_or_scalar_argument(object)
+}
+
+// Expression operands and omitted options are the usual binding inputs.
+// Check them before dispatching to the container/foreign-value converter.
+#[inline]
+fn immediate_argument(object: &Bound<'_, PyAny>) -> Option<Argument> {
+    if object.is_none() {
+        return Some(Argument::Ready(Value::Nothing));
+    }
+    object.cast::<Expression>().ok().map(|e| {
+        let e = e.get();
+        Argument::Expression(e.handle, e.workspace.clone())
+    })
+}
+
+#[inline(never)]
+fn container_or_scalar_argument(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
     if object.is_instance_of::<PyList>()
         || object.is_instance_of::<PyTuple>()
         || object.is_instance_of::<PyDict>()
@@ -599,13 +627,17 @@ pub(crate) fn argument(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
             _ => Argument::List(items),
         });
     }
-    argument_leaf(object)
+    scalar_argument(object)
 }
 
 fn argument_leaf(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
-    if object.is_none() {
-        return Ok(Argument::Ready(Value::Nothing));
+    match immediate_argument(object) {
+        Some(argument) => Ok(argument),
+        None => scalar_argument(object),
     }
+}
+
+fn scalar_argument(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
     for (_, converter) in CONVERTERS {
         if let Some(argument) = converter(object)? {
             return Ok(argument);
@@ -615,9 +647,8 @@ fn argument_leaf(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
     if let Some(argument) = fraction(object)? {
         return Ok(argument);
     }
-    let accepted: Vec<&str> = CONVERTERS
-        .iter()
-        .map(|(name, _)| *name)
+    let accepted: Vec<&str> = std::iter::once("Expression")
+        .chain(CONVERTERS.iter().map(|(name, _)| *name))
         .chain(["list or tuple", "dict", "None", "Fraction"])
         .collect();
     Err(PyTypeError::new_err(format!(

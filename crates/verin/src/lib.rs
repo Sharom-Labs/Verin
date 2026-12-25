@@ -35,6 +35,48 @@ pub use verin_numeric::{
 #[doc(hidden)]
 pub use verin_rewriting::binder;
 
+/// Format in the standard registry without staging a generic operation.
+#[doc(hidden)]
+pub fn format_expression(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    form: Option<ToTextForm>,
+) -> Result<String, Error> {
+    if ctx.recording() {
+        return ctx.to_text(
+            e,
+            ToTextOptions {
+                form,
+                ..Default::default()
+            },
+        );
+    }
+    use verin_printing::Form;
+    let mut out = String::new();
+    let printed = ctx.check().map_err(Error::from).and_then(|()| {
+        let style = match form {
+            None => Form::OneLine,
+            Some(ToTextForm::Code) => Form::Code,
+            Some(ToTextForm::Pretty) => Form::Pretty,
+            Some(ToTextForm::PrettyAscii) => Form::PrettyAscii,
+            Some(ToTextForm::Latex) => Form::Latex,
+        };
+        verin_printing::write_text(ctx, e, style, &mut out)
+    });
+    match printed {
+        Ok(()) => Ok(out),
+        Err(error) => {
+            let args = [
+                Value::Expr(e),
+                form.map_or(Value::Nothing, |f| Value::Text(f.name().into())),
+            ];
+            capture_interrupt(ctx, "to_text", &args, Err(error))?
+                .into_typed(ctx, CallResultKind::Other)?;
+            unreachable!("an interrupted text operation cannot produce a value");
+        }
+    }
+}
+
 /// Shared operator dispatch for shaped values in C and Python. Inspect shape
 /// before forcing either operand: a pending inverse can then turn into a solve.
 #[doc(hidden)]

@@ -1,14 +1,39 @@
 //! The one generic entry point the generated Python layer calls.
 
-use std::sync::OnceLock;
+use std::collections::HashMap;
+use std::sync::{LazyLock, OnceLock};
 
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyModule, PyString, PyTuple};
-use verin::{CallBudget, OperationId, ParameterType, PendingClass, Value};
+use verin::{CallBudget, OperationId, OperationSignature, ParameterType, PendingClass, Value};
 
 use crate::classes::Described;
 use crate::conversion::{self, Argument, IntegerAs, Output};
 use crate::{engine, expression::Expression, workspaces};
+
+// The standard registry and the operation schemas are process-wide and
+// immutable. Resolve the declared operation and its parameter types with
+// one lookup on both eager and deferred binding paths.
+#[derive(Clone, Copy)]
+struct DeclaredOperation {
+    id: OperationId,
+    signature: &'static OperationSignature,
+}
+
+fn declaration(name: &str) -> Option<DeclaredOperation> {
+    static DECLARATIONS: LazyLock<HashMap<&'static str, DeclaredOperation>> = LazyLock::new(|| {
+        let registry = verin::registry();
+        verin::declared_operations()
+            .into_iter()
+            .filter_map(|name| {
+                let signature = verin::operation_signature(name)?;
+                let id = registry.operation(name)?;
+                Some((name, DeclaredOperation { id, signature }))
+            })
+            .collect()
+    });
+    DECLARATIONS.get(name).copied()
+}
 
 /// `_verin.call(name, *arguments)`: calls a declared operation by exact
 /// name. Arguments arrive in declaration order (the generated layer fills in
@@ -66,10 +91,15 @@ struct UnaryOperation {
 
 impl UnaryOperation {
     fn resolve(name: &str) -> Option<Self> {
+        if let Some(operation) = declaration(name) {
+            return Some(Self {
+                id: operation.id,
+                class: operation.signature.pending_class,
+            });
+        }
         Some(Self {
             id: verin::registry().operation(name)?,
-            class: verin::operation_signature(name)
-                .map_or(PendingClass::Expression, |s| s.pending_class),
+            class: PendingClass::Expression,
         })
     }
 }
@@ -222,10 +252,11 @@ fn invoke(
     defer: bool,
     budget: verin::CallBudget,
 ) -> PyResult<Py<PyAny>> {
-    let signature = verin::operation_signature(name);
+    let declaration = declaration(name);
+    let signature = declaration.map(|operation| operation.signature);
     let declared = signature.map_or(&[][..], |signature| signature.parameters);
     let count = arguments.len();
-    let arguments = Arguments::build(
+    let mut arguments = Arguments::build(
         count,
         arguments
             .iter()
@@ -239,11 +270,13 @@ fn invoke(
         None => workspaces::current(py)?,
     };
     // Resolved before the engine call, so the name is not copied.
-    let operation = verin::registry().operation(name);
+    let operation = declaration
+        .map(|operation| operation.id)
+        .or_else(|| verin::registry().operation(name));
     let unknown = operation.is_none().then(|| name.to_owned());
-    let home = workspace.clone();
-    let result = engine::run(py, &workspace, move |ctx| {
-        let values = arguments.try_map(
+    let home = &workspace;
+    let result = engine::run(py, home, |ctx| {
+        arguments.with_values(
             |index, argument| {
                 let integer = match declared.get(index) {
                     Some(kind) if argument.has_integer() && takes_integer_values(*kind) => {
@@ -251,33 +284,32 @@ fn invoke(
                     }
                     _ => IntegerAs::Expression,
                 };
-                argument.into_value(ctx, &home, integer)
+                argument.into_value(ctx, home, integer)
             },
-            || Value::Nothing,
-        )?;
-        let value =
-            match (operation, unknown) {
-                (Some(operation), _) if defer => verin::Value::Expr(
-                    verin::defer_borrowed_operation(ctx, operation, values.as_slice(), budget)?,
-                ),
-                (Some(operation), _) => {
-                    match verin::run_declared_operation(ctx, operation, values.as_slice(), budget)?
-                    {
-                        verin::CallOutcome::Value(value) => value,
-                        verin::CallOutcome::Incomplete(part)
-                            if signature.is_some_and(|signature| {
-                                signature.result == verin::CallResultKind::Truth
-                            }) =>
-                        {
-                            verin::Value::Truth(verin::Truth::UnknownWith(part))
+            |values| {
+                let value = match operation {
+                    Some(operation) if defer => verin::Value::Expr(
+                        verin::defer_borrowed_operation(ctx, operation, values, budget)?,
+                    ),
+                    Some(operation) => {
+                        match verin::run_declared_operation(ctx, operation, values, budget)? {
+                            verin::CallOutcome::Value(value) => value,
+                            verin::CallOutcome::Incomplete(part)
+                                if signature.is_some_and(|signature| {
+                                    signature.result == verin::CallResultKind::Truth
+                                }) =>
+                            {
+                                verin::Value::Truth(verin::Truth::UnknownWith(part))
+                            }
+                            verin::CallOutcome::Incomplete(part) => verin::Value::Expr(part),
                         }
-                        verin::CallOutcome::Incomplete(part) => verin::Value::Expr(part),
                     }
-                }
-                // Raises with "did you mean" suggestions.
-                (None, name) => ctx.call_named(&name.unwrap_or_default(), values.as_slice())?,
-            };
-        Output::of(ctx, value)
+                    // Raises with "did you mean" suggestions.
+                    None => ctx.call_named(&unknown.unwrap_or_default(), values)?,
+                };
+                Output::of(ctx, value)
+            },
+        )
     })?;
     result.into_python(py, &workspace)
 }
@@ -363,29 +395,38 @@ impl<T> Arguments<T> {
             Ok(Self::Long(iter.collect::<Result<_, _>>()?))
         }
     }
+}
 
-    fn try_map<U, E>(
-        self,
-        mut f: impl FnMut(usize, T) -> Result<U, E>,
-        empty: impl Fn() -> U,
-    ) -> Result<Arguments<U>, E> {
+impl Arguments<Argument> {
+    // Keep the Python staging array on its original stack. Build the final
+    // values directly at the point of use instead of moving both arrays
+    // through the coroutine and generic iterator machinery.
+    fn with_values<R>(
+        &mut self,
+        mut convert: impl FnMut(usize, Argument) -> Result<Value, verin::Error>,
+        call: impl FnOnce(&[Value]) -> Result<R, verin::Error>,
+    ) -> Result<R, verin::Error> {
         match self {
-            Self::Short { values, length } => Arguments::build(
-                length,
-                values
+            Self::Short { values, length } => {
+                let mut converted = [Value::Nothing, Value::Nothing, Value::Nothing];
+                for (i, (argument, result)) in
+                    values[..*length].iter_mut().zip(&mut converted).enumerate()
+                {
+                    *result = convert(
+                        i,
+                        std::mem::replace(argument, Argument::Ready(Value::Nothing)),
+                    )?;
+                }
+                call(&converted[..*length])
+            }
+            Self::Long(values) => {
+                let converted = std::mem::take(values)
                     .into_iter()
-                    .take(length)
                     .enumerate()
-                    .map(|(i, v)| f(i, v)),
-                empty,
-            ),
-            Self::Long(values) => Ok(Arguments::Long(
-                values
-                    .into_iter()
-                    .enumerate()
-                    .map(|(i, v)| f(i, v))
-                    .collect::<Result<_, _>>()?,
-            )),
+                    .map(|(i, v)| convert(i, v))
+                    .collect::<Result<Vec<_>, _>>()?;
+                call(&converted)
+            }
         }
     }
 }
