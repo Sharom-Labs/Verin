@@ -40,33 +40,35 @@ fn verdict(row: &[&'static str]) -> (Verdict, String) {
             ..Default::default()
         };
         let got = ctx.force(ctx.limit(parse(ctx, expression), x, options)?)?;
-        // At a value of `s` that the conditions exclude, the answer makes no
-        // claim; it must make one somewhere.
-        let mut verdict = Verdict::Undecided;
+        let mut verdict = Verdict::Right;
         for case in answer.split("; ") {
             let case = match case.strip_prefix("s=") {
                 Some(case) => {
                     let (value, answer) = case.split_once(": ").expect("s=value: answer");
-                    match at(ctx, got, s, parse(ctx, value)) {
+                    let (value, excluded) = match value.strip_suffix('?') {
+                        Some(value) => (value, true),
+                        None => (value, false),
+                    };
+                    let verdict = match at(ctx, got, s, parse(ctx, value)) {
                         Ok(got) => compare(ctx, got, answer),
                         // The answer says it is undefined there.
                         Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => {
                             if answer == "undefined" {
                                 Verdict::Right
                             } else {
-                                Verdict::Undecided
+                                Verdict::Wrong
                             }
                         }
                         Err(error) => return Err(error),
+                    };
+                    match verdict {
+                        Verdict::Undecided if excluded => Verdict::Right,
+                        verdict => verdict,
                     }
                 }
                 None => compare(ctx, got, case),
             };
-            verdict = match (verdict, case) {
-                (Verdict::Wrong, _) | (_, Verdict::Wrong) => Verdict::Wrong,
-                (Verdict::Right, _) | (_, Verdict::Right) => Verdict::Right,
-                _ => Verdict::Undecided,
-            };
+            verdict = verdict.max(case);
         }
         Ok((verdict, text(ctx, got)))
     })

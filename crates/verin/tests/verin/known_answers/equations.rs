@@ -64,23 +64,32 @@ fn verdict(row: &[&'static str]) -> (Verdict, String) {
             SolveOptions::default(),
         )?)?;
         let got = text(ctx, solution);
-        let solution = match ctx.view(solution)? {
-            NodeView::Guarded { value, .. } => value,
-            _ => solution,
+        let (solution, conditions) = match ctx.view(solution)? {
+            NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
+            _ => (solution, Vec::new()),
         };
         let NodeView::Call { arguments, .. } = ctx.view(solution)? else {
             panic!("not a solution: {got}");
         };
-        let mut set = arguments[2];
+        let mut set = guarded(ctx, arguments[2], &conditions)?;
         if !parameter.is_empty() {
             let (symbol, value) = parameter.split_once(" = ").expect("name = value");
             set = at(ctx, set, parse(ctx, symbol), parse(ctx, value))?;
+        }
+        // Every condition must hold: each row has an answer.
+        let (set, conditions) = conditions_of(ctx, set)?;
+        let mut verdict = Verdict::Right;
+        for condition in conditions {
+            verdict = verdict.max(match truth(ctx, condition)? {
+                Some(true) => Verdict::Right,
+                Some(false) => Verdict::Wrong,
+                None => Verdict::Undecided,
+            });
         }
         let (complete, members) = match members.split_once(' ') {
             Some((kind, members)) => (kind == "only", points(ctx, members)),
             None => (members == "only", Vec::new()),
         };
-        let mut verdict = Verdict::Right;
         for (points, wanted) in [(&members, true), (&points(ctx, others), false)] {
             for point in points {
                 verdict = verdict.max(match contains(ctx, set, point)? {
@@ -107,6 +116,32 @@ fn verdict(row: &[&'static str]) -> (Verdict, String) {
     })
 }
 
+/// `value` under `conditions` too.
+fn guarded(ctx: &Ctx<'_>, value: Expr, conditions: &[Expr]) -> Result<Expr, Error> {
+    if conditions.is_empty() {
+        return Ok(value);
+    }
+    ctx.guarded(value, conditions)
+}
+
+/// The value without its conditions, and those.
+fn conditions_of(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Vec<Expr>), Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
+        _ => (e, Vec::new()),
+    })
+}
+
+/// Whether a condition without free symbols holds, where that is decided.
+fn truth(ctx: &Ctx<'_>, condition: Expr) -> Result<Option<bool>, Error> {
+    let condition = ctx.force(condition)?;
+    Ok(match head(ctx, condition)?.0.as_str() {
+        "True" | "true" => Some(true),
+        "False" | "false" => Some(false),
+        _ => None,
+    })
+}
+
 fn head(ctx: &Ctx<'_>, set: Expr) -> Result<(String, Vec<Expr>), Error> {
     Ok(match ctx.view(set)? {
         NodeView::Call {
@@ -114,7 +149,6 @@ fn head(ctx: &Ctx<'_>, set: Expr) -> Result<(String, Vec<Expr>), Error> {
             arguments,
         } => (function_name(ctx, function), arguments.to_vec()),
         NodeView::Function(function) => (function_name(ctx, function), Vec::new()),
-        NodeView::Guarded { value, .. } => head(ctx, value)?,
         _ => (String::new(), Vec::new()),
     })
 }
