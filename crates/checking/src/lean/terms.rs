@@ -12,8 +12,7 @@ use verin_lean::translation::{
 use std::collections::BTreeMap;
 
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, IdMap, Mark, NodeView, StandardDomain,
-    SymbolId,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, Mark, NodeView, StandardDomain, SymbolId,
 };
 
 pub(crate) fn unsupported(what: impl Into<String>) -> Error {
@@ -110,8 +109,6 @@ impl<'c, 'w> Terms<'c, 'w> {
     }
 
     fn tree(&mut self, expr: Expr) -> Result<model::Expr, Error> {
-        let bits = self.ctx.stored_facts(expr)?.bits;
-        let nonnegative = bits.contains(FactBits::NONNEGATIVE) || bits.contains(FactBits::POSITIVE);
         let kind = match self.ctx.view(expr)? {
             NodeView::Integer(n) => Kind::Literal(self.atoms.intern(expr), n.is_negative()),
             NodeView::Rational(q) => {
@@ -135,7 +132,10 @@ impl<'c, 'w> Terms<'c, 'w> {
             NodeView::Guarded { .. } => return Err(unsupported("a guarded value inside a term")),
             _ => return Err(unsupported("a node other than numbers, symbols, and calls")),
         };
-        Ok(model::Expr { kind, nonnegative })
+        Ok(model::Expr {
+            kind,
+            nonnegative: false,
+        })
     }
 
     fn call_tree(
@@ -167,8 +167,6 @@ impl<'c, 'w> Terms<'c, 'w> {
                 .map_or("an unregistered function", |d| d.name.as_str());
             return Err(unsupported(format!("the function '{name}'")));
         };
-        // A raw step call has no stored facts. Only its children can be
-        // arguments of log in this tree, and they keep their stored facts.
         Ok(model::Expr {
             kind,
             nonnegative: false,
@@ -365,10 +363,44 @@ impl<'c, 'w> Terms<'c, 'w> {
         Ok(rest)
     }
 
+    // ComplexOrder makes incomparable values compare false. That would
+    // select an else branch even though Verin has not decided the test.
+    // Check nested tests too, before either the total or partial reader.
+    fn check_branch_order(&self, test: Expr) -> Result<(), Error> {
+        use BuiltinFunction as B;
+        let NodeView::Call {
+            function,
+            arguments,
+        } = self.ctx.view(test)?
+        else {
+            return Ok(());
+        };
+        if [B::Less, B::LessOrEqual, B::Greater, B::GreaterOrEqual]
+            .iter()
+            .any(|b| b.id() == function)
+        {
+            for &argument in arguments {
+                let domain = &self.ctx.stored_facts(argument)?.domain;
+                if domain.shape.is_some() || !domain.standard.contains(StandardDomain::REALS) {
+                    return Err(unsupported("a piecewise order test needs real operands"));
+                }
+            }
+        } else if [B::And, B::Or, B::Not, B::Implies]
+            .iter()
+            .any(|b| b.id() == function)
+        {
+            for &part in arguments {
+                self.check_branch_order(part)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Ordinary guards must be total in the Lean translator. A piecewise
     /// comparison may instead be partial: keep its operands' domains apart
     /// from the proposition tested, so undefined never means false.
     fn branch_condition(&mut self, condition: Expr) -> Result<(String, Vec<String>, bool), Error> {
+        self.check_branch_order(condition)?;
         match self.condition(condition) {
             Ok(test) => return Ok((test, Vec::new(), false)),
             Err(error) if matches!(error.kind, ErrorKind::InvalidArgument { .. }) => {}
