@@ -470,7 +470,7 @@ fn an_undecidable_complex_order_cannot_choose_a_piecewise_arm_in_lean() {
         let truth = ctx.construct_builtin(B::True, &[])?;
         for operand in [z, ctx.power(z, int(ctx, -1))?] {
             let test = relation(ctx, B::Less, operand, zero);
-            let negated = ctx.claim_call(B::Not, &[test])?;
+            let negated = ctx.construct_builtin(B::Not, &[test])?;
             let guarded = ctx.guarded(one, &[negated])?;
             let claim = ctx.claim_call(B::Equal, &[guarded, one])?;
             assert!(lean_claim(ctx, &rewrite_chain(ctx, claim, &[])?).is_err());

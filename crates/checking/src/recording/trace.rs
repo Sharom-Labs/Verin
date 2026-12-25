@@ -181,7 +181,14 @@ fn inputs_match(
     };
     let prefix = match (operation, inputs) {
         ("integrate", [_, _, Value::Text(_)] | [_, _, Value::Text(_), Value::Nothing]) => 2,
-        ("solve", [_, Value::List(_), Value::Text(_)]) => 2,
+        (
+            "solve",
+            [
+                _,
+                Value::List(_),
+                Value::Text(_) | Value::List(_) | Value::Nothing,
+            ],
+        ) => 2,
         (
             "solve",
             [
