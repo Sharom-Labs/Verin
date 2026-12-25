@@ -1,7 +1,9 @@
 use crate::handles::Handles;
 use crate::node::Node;
 use crate::workspace::guard_memo::GuardMemo;
-use crate::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Facts, GuardRewriteHead};
+use crate::{
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, Facts, GuardRewriteHead, NodeView, Rational,
+};
 
 impl<'w> Ctx<'w> {
     #[cold]
@@ -60,8 +62,9 @@ impl<'w> Ctx<'w> {
     ///
     /// The result is never a guarded value inside a guarded value: guards
     /// on `value` and on the conditions themselves merge into one set,
-    /// sorted canonically and deduplicated. The constant `True` is dropped;
-    /// the constant `False` raises `Undefined`.
+    /// sorted canonically and deduplicated. True constant conditions,
+    /// including exact numeric comparisons, are dropped; false ones raise
+    /// `Undefined`.
     pub fn guarded(&self, value: Expr, conditions: &[Expr]) -> Result<Expr, Error> {
         Ok(self.guarded_marked(value, conditions)?.0)
     }
@@ -159,7 +162,7 @@ impl<'w> Ctx<'w> {
             .collect()
     }
 
-    /// `Some` for the nullary built-ins `True` and `False`.
+    /// Decide only literal truth values and comparisons of exact numbers.
     fn constant_truth(&self, e: Expr) -> Result<Option<bool>, Error> {
         Ok(match &self.record_of(e)?.node {
             Node::Call {
@@ -172,6 +175,45 @@ impl<'w> Ctx<'w> {
                     Some(false)
                 } else {
                     None
+                }
+            }
+            Node::Call {
+                function,
+                arguments,
+            } if arguments.len() == 2 => {
+                use BuiltinFunction as B;
+                let f = *function;
+                if ![
+                    B::Equal,
+                    B::NotEqual,
+                    B::Less,
+                    B::LessOrEqual,
+                    B::Greater,
+                    B::GreaterOrEqual,
+                ]
+                .iter()
+                .any(|b| b.id() == f)
+                {
+                    return Ok(None);
+                }
+                let literal = |e| {
+                    Ok::<_, Error>(match self.view(e)? {
+                        NodeView::Integer(n) => Some(Rational::from_integer(n.clone())),
+                        NodeView::Rational(q) => Some(q.clone()),
+                        _ => None,
+                    })
+                };
+                let (Some(a), Some(b)) = (literal(arguments[0])?, literal(arguments[1])?) else {
+                    return Ok(None);
+                };
+                let order = a.cmp(&b);
+                match f {
+                    f if f == B::Equal.id() => Some(order.is_eq()),
+                    f if f == B::NotEqual.id() => Some(!order.is_eq()),
+                    f if f == B::Less.id() => Some(order.is_lt()),
+                    f if f == B::LessOrEqual.id() => Some(!order.is_gt()),
+                    f if f == B::Greater.id() => Some(order.is_gt()),
+                    _ => Some(!order.is_lt()),
                 }
             }
             _ => None,

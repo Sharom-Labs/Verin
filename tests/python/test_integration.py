@@ -55,6 +55,16 @@ def test_unevaluated_integral_keeps_the_integrand_and_differential_in_pretty():
     assert e.to_latex() == r"\int \left(x + 1\right)^{2}\,\mathrm{d}x"
 
 
+def test_unevaluated_definite_integral_labels_bounds_and_differential():
+    y = Symbol("y")
+    value = (x**x).integrate(x, over=(0, y))
+    pretty = value.to_text("pretty")
+    assert "∫" in pretty and "dx" in pretty
+    assert pretty.index("y") < pretty.index("∫") < pretty.rindex("0")
+    latex = value.to_latex()
+    assert r"\int_{0}^{y}" in latex and r"\mathrm{d}x" in latex
+
+
 @pytest.mark.parametrize("arg, rate", [
     ("x*exp(x)", "1+1/x"),
     ("(x+1)*exp(x^2)", "2*x+1/(x+1)"),
@@ -1023,3 +1033,37 @@ def test_osr_inverse_hyperbolic_move_keeps_both_real_sides():
     derivative = primitive.derivative(r)
     for point in (-3, -1):
         assert derivative.substitute({r: point}).equal_to(Expression.parse("1")).always()
+
+
+@pytest.mark.parametrize("endpoints, answer", [((0, 1), -1), ((1, 0), 1)])
+def test_numeric_integral_encloses_the_exact_value_when_quadrature_declines(endpoints, answer):
+    from verin import Integer, log
+
+    integral = log(r).integrate(r, over=endpoints)
+    assert Integer(answer).element_of(integral.numeric(digits=10).enclosure).always()
+
+
+def test_exact_endpoint_comparisons_do_not_leave_numeric_conditions():
+    from verin import Integer, log
+
+    result = log(r**2).integrate(r, over=(-1, 2)).evaluate()
+    assert result == 2 * log(Integer(4)) - 6
+
+
+@pytest.mark.parametrize("method", ["auto", "rubi"])
+def test_inverse_sine_antiderivative_has_no_hole_at_zero(method):
+    from verin import arcsin
+
+    primitive = arcsin(r).integrate(r, method=method).evaluate()
+    assert primitive.substitute({r: 0}) == 1
+    assert primitive.derivative(r).substitute({r: 0}) == 0
+
+
+def test_pullback_antiderivative_has_no_hole_at_zero():
+    from verin import Undefined, exp
+
+    a = Symbol("a")
+    primitive = (x * exp(a * x**2)).integrate(x).evaluate()
+    assert primitive.substitute({x: 0, a: 2}) == Expression.parse("1/4")
+    with pytest.raises(Undefined):
+        primitive.substitute({x: 0, a: 0})

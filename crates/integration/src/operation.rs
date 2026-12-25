@@ -1,7 +1,7 @@
 //! The `integrate` operation: methods in order, the unevaluated integral
 //! when none succeeds, and the guards an antiderivative needs.
 
-use verin_kernel::{Ctx, Error, Expr, Integer, NodeView, StandardDomain, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, StandardDomain, Value};
 
 use crate::build::{self, Builder};
 use crate::dependence::Dependence;
@@ -172,7 +172,8 @@ pub(crate) fn integrate_at_depth(
         citations: Default::default(),
         partial_guards: Some(&guards),
     };
-    let mut result = integrator.integrate(value, 0)?;
+    let result = integrator.integrate(value, 0)?;
+    let mut result = integrator.recheck_disequalities(value, result)?;
     if !guards.is_empty() {
         result = ctx.guarded(result, &guards)?;
     }
@@ -939,6 +940,52 @@ impl Integrator<'_, '_> {
             Err(error) if matches!(error.kind, ErrorKind::ClaimRefuted { .. }) => Ok(false),
             Err(error) => Err(error),
         }
+    }
+
+    /// A change of variables or a residual integration can leave holes
+    /// where a temporary divisor vanished. Remove a disequality involving
+    /// the variable only when the guarded derivative of the final formula
+    /// itself gives back the input exactly. Keep parameter restrictions,
+    /// branch inequalities, and every condition the derivative still needs.
+    fn recheck_disequalities(&self, input: Expr, result: Expr) -> Result<Expr, Error> {
+        let ctx = self.ctx;
+        let NodeView::Guarded { value, conditions } = ctx.view(result)? else {
+            return Ok(result);
+        };
+        let mut dep = Dependence::new(self.variable);
+        let mut needed = Vec::new();
+        for &condition in conditions {
+            if matches!(ctx.view(condition)?, NodeView::Call { function, .. }
+                if function == BuiltinFunction::NotEqual.id())
+                && dep.mentions(ctx, condition)?
+            {
+                continue;
+            }
+            needed.push(condition);
+        }
+        if needed.len() == conditions.len() || !verin_rewriting::is_complete(ctx, value)? {
+            return Ok(result);
+        }
+        let derivative = ctx.call_named(
+            "derivative",
+            &[
+                Value::Expr(value),
+                Value::Expr(self.variable),
+                Value::Integer(Integer::ONE),
+            ],
+        )?;
+        let Value::Expr(derivative) = derivative else {
+            return Ok(result);
+        };
+        let (differentiated, required) = match ctx.view(derivative)? {
+            NodeView::Guarded { value, conditions } => (value, conditions),
+            _ => (derivative, &[][..]),
+        };
+        if differentiated != input {
+            return Ok(result);
+        }
+        needed.extend_from_slice(required);
+        ctx.guarded(value, &needed)
     }
 
     /// `value` with every guard its derivative needs (branch cuts, roots'

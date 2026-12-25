@@ -3,10 +3,16 @@
 //! `I**2 = -1`, `√2**2 = 2`, and so on.
 //! The zero polynomial has no degree (`Undefined`).
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeKind, Value};
+use std::collections::BTreeMap;
+
+use verin_kernel::{
+    BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, Integer, NodeKind, NodeView,
+    Rational, Value,
+};
+use verin_polynomials::{Monomial, MultivariateRationalPolynomial as Polynomial};
 
 use super::split_guards;
-use crate::convert::{Generators, Mode, to_polynomial};
+use crate::convert::{Generators, Mode, to_expression, to_polynomial};
 use crate::error::invalid_arguments;
 use crate::ring::{numeric_roots, reduce_roots};
 
@@ -75,22 +81,14 @@ pub(crate) fn degree_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
     // Numeric roots (`I`, `√2`) by their relations, so a coefficient such
     // as `(1 + √2)**2 - 3 - 2*√2` is zero, not `t**2 - 2`.
     let polynomial = reduce_roots(ctx, to_polynomial(ctx, &generators, value)?, &roots)?;
-    if polynomial.is_zero() {
-        return Err(Error::new(
-            ErrorKind::Undefined { condition: None },
-            "the zero polynomial has no degree",
-        ));
-    }
-    let mut degree: u64 = 0;
-    for (monomial, _) in polynomial.terms() {
-        let exponents = monomial.exponents();
-        let term: u64 = indices
-            .iter()
-            .map(|&index| u64::from(exponents[index]))
-            .sum();
-        degree = degree.max(term);
-    }
-    let degree = Integer::from_u64(degree);
+    let degree = Integer::from_u64(
+        semantic_degree(ctx, &generators, &polynomial, &indices)?.ok_or_else(|| {
+            Error::new(
+                ErrorKind::Undefined { condition: None },
+                "the zero polynomial has no degree",
+            )
+        })?,
+    );
     if ctx.recording() {
         let listed = ctx.claim_call(BuiltinFunction::Tuple, &variable_expressions)?;
         let value = ctx.integer(degree.clone())?;
@@ -106,6 +104,85 @@ pub(crate) fn degree_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
         )?;
     }
     Ok(Value::Integer(degree))
+}
+
+/// The generator ring overestimates the degree if related atoms cancel in
+/// a leading coefficient. Group terms by the selected powers and discard
+/// such a coefficient only with an exact, domain-preserving zero proof.
+fn semantic_degree(
+    ctx: &Ctx<'_>,
+    generators: &Generators,
+    p: &Polynomial,
+    indices: &[usize],
+) -> Result<Option<u64>, Error> {
+    let degree = |m: &Monomial| {
+        indices
+            .iter()
+            .map(|&i| u64::from(m.exponents()[i]))
+            .sum::<u64>()
+    };
+    let formal = p.terms().iter().map(|(m, _)| degree(m)).max();
+    let Some(simplify) = ctx.operation("simplify") else {
+        return Ok(formal);
+    };
+    let checkers = ctx.registry().checkers(simplify);
+    if checkers.is_empty()
+        || !generators.expressions.iter().enumerate().any(|(i, &e)| {
+            !indices.contains(&i)
+                && matches!(
+                    ctx.view(e),
+                    Ok(NodeView::Call { .. } | NodeView::Apply { .. })
+                )
+        })
+    {
+        return Ok(formal);
+    }
+    type Terms = Vec<(Monomial, Rational)>;
+    let mut coefficients = BTreeMap::<(u64, Vec<u32>), Terms>::new();
+    for (m, value) in p.terms() {
+        ctx.check()?;
+        let mut rest = m.exponents().to_vec();
+        let powers = indices
+            .iter()
+            .map(|&i| std::mem::take(&mut rest[i]))
+            .collect();
+        coefficients
+            .entry((degree(m), powers))
+            .or_default()
+            .push((Monomial::new(rest), value.clone()));
+    }
+    let zero = Value::Expr(ctx.integer(Integer::ZERO)?);
+    for ((degree, _), terms) in coefficients.into_iter().rev() {
+        // A single monomial with nonzero numeric coefficient is unchanged
+        // by the zero-sum proofs. Bound the cost of proposing identities.
+        if !(2..=32).contains(&terms.len()) {
+            return Ok(Some(degree));
+        }
+        let coefficient = Polynomial::new(generators.count(), p.order(), terms, ctx.run())
+            .map_err(crate::error::from_polynomial)?;
+        let value = to_expression(ctx, generators, &coefficient)?;
+        let input = [Value::Expr(value)];
+        let output = ctx.call(simplify, &input)?;
+        if output != zero {
+            return Ok(Some(degree));
+        }
+        let mut proved = false;
+        for checker in checkers {
+            match checker(ctx, &input, &zero) {
+                Ok(level) if level <= EvidenceLevel::VerinProved => proved = true,
+                Ok(_)
+                | Err(Error {
+                    kind: ErrorKind::ClaimRefuted { .. },
+                    ..
+                }) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        if !proved {
+            return Ok(Some(degree));
+        }
+    }
+    Ok(None)
 }
 
 /// The generator index of each variable that occurs; symbols that do not

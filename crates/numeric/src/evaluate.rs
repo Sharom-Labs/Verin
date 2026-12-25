@@ -15,7 +15,7 @@ pub(crate) enum Bounds {
 pub(crate) fn bound_prepared(
     ctx: &Ctx<'_>,
     source: Expr,
-    precision: precision::Precision,
+    precision: &precision::Precision,
     compact: bool,
 ) -> Result<Bounds, Error> {
     let component = |part| match part {

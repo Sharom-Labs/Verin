@@ -259,3 +259,14 @@ def test_ring_evaluation_cannot_leave_a_guard_on_an_evaluated_coordinate():
 
     external = Symbol("x").not_equal_to(0)
     assert (x + y).assume(external)({x: 0, y: 4}) == Integer(4).assume(external)
+
+
+@pytest.mark.parametrize("coefficient", [
+    "sqrt(5+2*sqrt(6))-sqrt(2)-sqrt(3)",
+    "sin(degree_phase)^2+cos(degree_phase)^2-1",
+])
+def test_degree_ignores_provably_zero_leading_coefficients(coefficient):
+    x = Symbol("degree_variable")
+    c = Expression.parse(coefficient)
+    for exponent in (2, 5):
+        assert (c * x**exponent + x).degree(x) == 1

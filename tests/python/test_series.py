@@ -20,6 +20,13 @@ def test_series_expansion_keeps_terms_through_up_to():
     assert s.coefficient_of(x**2) == s.coefficient_of(power=x**2) == Rational(1, 2)
 
 
+
+def test_latex_series_shows_terms_and_error_order():
+    s = Expression.parse("sin(x)").series_expansion(x, up_to=3)
+    latex = s.to_latex()
+    assert r"O\left(x^{4}\right)" in latex
+    assert r"x - \frac{x^{3}}{6}" in latex
+
 def test_an_expansion_without_an_order_raises():
     with pytest.raises(InvalidArgument):
         Expression.parse("sin(x)").series_expansion(x)

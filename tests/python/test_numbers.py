@@ -241,6 +241,28 @@ def test_exact_gaussian_value_has_a_point_rectangle(real, imaginary):
     assert names["result"] == rectangle
 
 
+@pytest.mark.parametrize("text", ["z**4+4*z**2+2", "z**4+6*z**2+1"])
+def test_numeric_proves_the_axis_of_an_isolated_imaginary_root(text):
+    from verin import Expression, Interval, Symbol
+
+    root = Expression.parse(text).all_roots(Symbol("z"))[0]
+    assert root.numeric(digits=12).enclosure.real == Interval(0, 0)
+
+
+@pytest.mark.parametrize("text, imaginary", [
+    ("log(1+I)+log(1-I)", False),
+    ("(-1)**(1/4)+(-1)**(3/4)", True),
+])
+def test_numeric_reflection_pairs_establish_zero_components(text, imaginary):
+    from verin import ComplexInterval, Expression, Interval
+
+    box = Expression.parse(text).numeric(digits=12).enclosure
+    if imaginary:
+        assert box.real == Interval(0, 0)
+    else:
+        assert isinstance(box, Interval) and not isinstance(box, ComplexInterval)
+
+
 @pytest.mark.parametrize("n,gap", [(3000, 1), (1_000_000, 3), (10**22, 8)])
 def test_ratios_of_compact_factorials_cancel_without_expanding(n, gap):
     from math import prod

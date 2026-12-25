@@ -31,6 +31,12 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
     let source = ctx.facts(base)?;
     let index = ctx.facts(exponent)?;
     if !facts::eligible(&source) || !facts::eligible(&index) {
+        if scalar_notation(ctx, &base_view, &source)
+            && matches!(ctx.view(exponent)?, NodeView::Integer(one) if *one == Integer::ONE)
+        {
+            construction.cite("Verin.Rules.exponentOne");
+            return Ok(RuleOutcome::Replace(base));
+        }
         if let Some(result) = crate::rounded::arithmetic(ctx, "power", construction.arguments())? {
             return Ok(RuleOutcome::Replace(result));
         }
@@ -163,6 +169,27 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
 
 /// Whether the nullary `function` is `E` (its owner sets
 /// [`EXPONENTIAL_BASE`](crate::EXPONENTIAL_BASE)).
+/// A numerical head is scalar even when its facts cannot establish a
+/// finite value at symbolic arguments. This exception does not treat a
+/// set such as `Reals` (whose first Cartesian power is a vector domain)
+/// or a container as a scalar.
+fn scalar_notation(ctx: &Ctx<'_>, base: &NodeView<'_>, source: &verin_kernel::Facts) -> bool {
+    let NodeView::Call { function, .. } = base else {
+        return false;
+    };
+    source.domain.shape.is_none()
+        && !source
+            .bits
+            .contains(FactBits::HAS_HOLD | FactBits::HAS_PENDING | FactBits::HAS_PATTERN_VARIABLE)
+        && (crate::factorial::is_factorial(ctx, *function)
+            || ctx
+                .registry()
+                .property_key("point_enclosure")
+                .is_some_and(|key| {
+                    matches!(ctx.property(*function, key), Some(PropertyValue::Native(_)))
+                }))
+}
+
 fn exponential_base(ctx: &Ctx<'_>, function: FunctionId) -> bool {
     ctx.registry()
         .property_key(crate::EXPONENTIAL_BASE)

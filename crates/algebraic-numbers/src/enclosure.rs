@@ -40,13 +40,27 @@ pub(crate) fn enclosure(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Err
                 .polynomial
                 .refine_complex_root(&area, precision + 1, run)
                 .map_err(polynomial_error)?;
-            encode(
-                ctx,
-                &refined.real_lower,
-                &refined.real_upper,
-                precision,
-                &mut out,
-            )?;
+            // For an even real polynomial the reflection across the
+            // imaginary axis is another root. If its refined box lies in
+            // the original one-root box, uniqueness fixes the root under
+            // that reflection; the real part is exactly zero.
+            let on_axis = refined.real_lower.signum() <= 0
+                && refined.real_upper.signum() >= 0
+                && area.real_lower < refined.real_upper.negate()
+                && refined.real_lower.negate() < area.real_upper
+                && parts
+                    .polynomial
+                    .coefficients()
+                    .iter()
+                    .skip(1)
+                    .step_by(2)
+                    .all(Integer::is_zero);
+            let (lower, upper) = if on_axis {
+                (&Rational::ZERO, &Rational::ZERO)
+            } else {
+                (&refined.real_lower, &refined.real_upper)
+            };
+            encode(ctx, lower, upper, precision, &mut out)?;
             encode(
                 ctx,
                 &refined.imaginary_lower,

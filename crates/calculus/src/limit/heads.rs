@@ -39,7 +39,20 @@ fn plain(
 }
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    let limit = plain(builder, LIMIT, None)?;
+    let limit = builder.function(FunctionDescriptor {
+        name: LIMIT.into(),
+        decorations: Decorations::default(),
+        arity: None,
+        properties: FunctionProperties {
+            // A guard on the expression being limited may mention the
+            // local approach variable.
+            // Do not move it outside the held limit.
+            keeps_argument_guards: true,
+            ..Default::default()
+        },
+        construct: None,
+        facts: None,
+    })?;
     let key = builder.property_key(UNEVALUATED_OPERATION);
     builder.function_property(limit, key, PropertyValue::Flag(true))?;
     let no_limit = builder.function(FunctionDescriptor {

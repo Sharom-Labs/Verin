@@ -143,7 +143,7 @@ fn approximation_rule(construction: &mut Construction<'_, '_>) -> Result<RuleOut
     // from parsing or storage must pass the same independent evaluation.
     let compact = matches!(ctx.view(*interval)?, NodeView::Integer(_));
     let prepared = crate::evaluate::numeric_source(ctx, *source)?;
-    if enclosure_for(ctx, prepared, precision, compact)? != *interval {
+    if enclosure_for(ctx, prepared, &precision, compact)? != *interval {
         return Err(invalid("approximation", "invalid stored enclosure"));
     }
     Ok(RuleOutcome::Keep)
@@ -184,11 +184,29 @@ pub(crate) fn approximation(
     source: Expr,
     precision: precision::Precision,
 ) -> Result<Expr, Error> {
-    let source = crate::evaluate::numeric_source(ctx, source)?;
+    let original = source;
+    let mut source = crate::evaluate::numeric_source(ctx, original)?;
     let request = precision
         .digits()
         .map_or(precision.bits as i64, |digits| -i64::from(digits));
-    let interval = enclosure_for(ctx, source, precision, true)?;
+    let interval = match enclosure_for(ctx, source, &precision, true) {
+        Err(error)
+            if matches!(error.kind, ErrorKind::PrecisionNotReached)
+                && verin_integration::pending_integral(ctx, original)?.is_some() =>
+        {
+            // A finite exact value can be known even when the integrand
+            // has an endpoint singularity that quadrature cannot enclose.
+            let evaluated = ctx.force_tree(original)?;
+            if evaluated == source || !verin_rewriting::is_complete(ctx, evaluated)? {
+                return Err(error);
+            }
+            // Store what was actually enclosed so ordinary replay checks
+            // it through the same path without a stale pending integral.
+            source = evaluated;
+            enclosure_for(ctx, source, &precision, true)?
+        }
+        result => result?,
+    };
     construct_checked(
         ctx,
         [source, ctx.integer(Integer::from_i64(request))?, interval],
@@ -261,7 +279,7 @@ fn closed_interval(
 fn enclosure_for(
     ctx: &Ctx<'_>,
     source: Expr,
-    precision: precision::Precision,
+    precision: &precision::Precision,
     compact: bool,
 ) -> Result<Expr, Error> {
     use crate::evaluate::Bounds;

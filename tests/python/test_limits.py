@@ -118,3 +118,13 @@ def test_invalid_input_raises():
         x.limit(x, to=0, side="up")
     with pytest.raises(InvalidArgument):
         x.limit(x, to=infinity, side="left")
+
+
+
+def test_an_uncomputed_limit_keeps_the_body_guard_inside_the_limit():
+    from verin import sin
+
+    h, a = Symbol("guarded_limit_h", domain=Reals), Symbol("guarded_limit_a")
+    result = (a * sin(1 / h)).limit(h, to=0)
+    assert not result.is_complete()
+    assert str(result).startswith("limit(") and str(result).endswith(")")

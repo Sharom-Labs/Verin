@@ -30,6 +30,23 @@ Other proposals are listed in [open questions](open-questions.md#limits-2026-12-
 - Eager with a lazy form, cacheable (declared in
   `crates/declarations/src/areas/calculus.rs`).
 
+### Open question: sides at the edge of a restricted domain
+
+A real variable may be known to be positive, yet `side="both"` still asks
+for a two-sided real limit. At a boundary this can make the branch analysis
+use an approach that contradicts the facts about the variable. For instance,
+`abs(p)/p` and `1/p` do not currently use a consistent
+interpretation of `side="left"` for positive `p` at `0`.
+
+Recommendation: interpret limits relative to the declared domain. For a
+finite real point, `"both"` should use each side that accumulates at the
+point and compare them only when both exist. An explicit side with no
+points arbitrarily close should be invalid input, not a proved `NoLimit`.
+The operation and its checker need the same rule, including what to do if
+admissibility cannot be decided for a symbolic domain or approach point.
+This changes the existing two-sided contract and needs a decision before
+implementation.
+
 ## Outcomes
 
 | Outcome | Value | Example |

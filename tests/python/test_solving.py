@@ -44,6 +44,16 @@ def test_introduced_symbols_range_over_a_family():
     assert str(sol.general_solution) == f"{n}·π"
 
 
+
+def test_distinct_introduced_symbols_have_distinct_printed_suffixes():
+    import re
+    from verin import sin, cos
+
+    parametric_zero = sin(y).equal_to(0).solve(y).general_solution
+    solution = (cos(x) - parametric_zero).equal_to(0).solve(x)
+    for text in (str(solution), solution.solution_set.to_latex()):
+        assert len(set(re.findall(r"_(\d+)", text))) == 2
+
 def test_cases_cover_every_parameter_value():
     sol = (a * x - 1).solve(x)
     first, second = sol.cases
