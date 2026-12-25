@@ -267,17 +267,20 @@ fn at_positive_infinity(
     if let Some(answer) = special_functions::at_top(&mut method, f)? {
         return Ok(answer);
     }
+    let answer = |outcome, mut cites: Vec<&'static str>| {
+        cites.push("Verin.Rules.limitGruntz");
+        Ok(Answer {
+            outcome,
+            conditions: Vec::new(),
+            cites,
+        })
+    };
     match method.limit(f) {
-        Ok(outcome) => {
-            let mut cites = method.cites;
-            cites.push("Verin.Rules.limitGruntz");
-            Ok(Answer {
-                outcome,
-                conditions: Vec::new(),
-                cites,
-            })
-        }
+        Ok(outcome) => answer(outcome, method.cites),
         Err(Stop::Undecided) => {
+            if let Some((outcome, cites)) = by_growth(ctx, f, y, omega)? {
+                return answer(outcome, cites);
+            }
             // A bounded-factor proof is a fallback, not a scan of every
             // product the ordinary methods can already decide. Use a new
             // scale search so the failed search cannot exhaust its budget.
@@ -299,6 +302,34 @@ fn at_positive_infinity(
         }
         Err(stop) => Err(stop),
     }
+}
+
+/// The limit of `f` with its hyperbolic functions written as exponentials,
+/// or of an exp-log function asymptotically equivalent to it: for functions
+/// that grow or decay as exponentials without being written as one.
+fn by_growth(
+    ctx: &Ctx<'_>,
+    f: Expr,
+    y: Expr,
+    omega: Expr,
+) -> Result<Option<(Outcome, Vec<&'static str>)>, Stop> {
+    let mut method = gruntz::Gruntz::new(ctx, y, omega)?;
+    if !method.mentions_named(f)? {
+        return Ok(None);
+    }
+    let written = method.hyperbolic_as_exponentials(f)?;
+    if written != f
+        && let Some(outcome) = soften(method.limit(written))?
+    {
+        return Ok(Some((outcome, method.cites)));
+    }
+    if let Some(equivalent) = soften(method.equivalent(written))?.flatten()
+        && equivalent != written
+        && let Some(outcome) = soften(method.limit(equivalent))?
+    {
+        return Ok(Some((outcome, method.cites)));
+    }
+    Ok(None)
 }
 
 /// `sin(u)` or `cos(u)` with `u → ±∞` along the reals takes every value in

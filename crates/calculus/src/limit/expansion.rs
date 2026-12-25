@@ -10,6 +10,7 @@
 //! | none through `t⁰` (remainder `O(t^r)`, `r > 0`) | `0` |
 //! | `e > 0` | `0` (`t^e·(log t)^k → 0`) |
 //! | `e = 0`, no `log t` | `c` |
+//! | `e ≤ 0`, `c` still mentions `log t` (in a denominator) | not read here |
 //! | `e < 0`, or `e = 0` with `log t` | the modulus tends to `∞`, in the direction of the top coefficient |
 //!
 //! On a one-sided path (`t > 0`, `log t → -∞`) the direction is
@@ -51,6 +52,10 @@ pub(crate) fn from_expansion(
     let zero = || ctx.integer(verin_kernel::Integer::ZERO);
     if term.numerator > 0 {
         return Ok(Some((Outcome::Value(zero()?), found.guards)));
+    }
+    if term.varies {
+        // `log(x + 1)/log(x)`: the coefficient is a limit of its own.
+        return Ok(None);
     }
     let (top_power, top) = *term
         .by_log_power
@@ -133,7 +138,7 @@ pub(super) fn positive_power(ctx: &Ctx<'_>, e: Expr, place: Place) -> Result<Opt
         }
     }
     let &(log_power, coefficient) = term.by_log_power.last().expect("nonzero leading term");
-    if (term.numerator == 0 && log_power == 0) || !is_real(ctx, coefficient)? {
+    if term.varies || (term.numerator == 0 && log_power == 0) || !is_real(ctx, coefficient)? {
         return Ok(None);
     }
     let sign = constant_sign(ctx, coefficient)?;

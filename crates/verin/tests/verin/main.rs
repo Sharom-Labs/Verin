@@ -4,6 +4,7 @@
 
 mod evaluation;
 mod extended_domains;
+mod limits;
 mod numbers;
 mod printing;
 

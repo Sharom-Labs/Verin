@@ -19,7 +19,9 @@
 //! Every recursion is bounded ([`DEPTH`], [`BUDGET`]); running out is
 //! "undecided", never an answer.
 
+mod equivalent;
 mod generalized;
+mod growth;
 mod mrv;
 mod rewrite;
 mod sign;
@@ -42,7 +44,13 @@ pub(crate) enum Lead {
     /// `f = O(ω^r)` for some `r > 0`, nothing more known.
     Vanishes,
     /// `c·ω^e` with `c` free of `ω`; only the sign of `e` matters.
-    Term { coefficient: Expr, numerator: i64 },
+    Term {
+        coefficient: Expr,
+        numerator: i64,
+        /// Whether `c` may be far smaller than its class allows, so that
+        /// `c·ω^e` need not be the leading term ([`mrv::Mrv::may_vanish`]).
+        may_vanish: bool,
+    },
 }
 
 pub(crate) struct Gruntz<'c, 'w> {
@@ -145,6 +153,9 @@ impl<'c, 'w> Gruntz<'c, 'w> {
         if let Some(result) = super::special_functions::error_function_tail(self, e)? {
             return Ok(result);
         }
+        if let Some(result) = super::special_functions::integral_tail(self, e)? {
+            return Ok(result);
+        }
         // Resolve real outer heads before putting their entire nest into
         // MRV classes. In particular exp(exp(...)) only needs the limit
         // of each successive argument once, with no change of scale.
@@ -177,12 +188,15 @@ impl<'c, 'w> Gruntz<'c, 'w> {
             Lead::Term {
                 coefficient,
                 numerator,
-                ..
+                may_vanish,
             } => {
                 if numerator > 0 {
                     return Ok(Outcome::Value(self.ctx.integer(Integer::ZERO)?));
                 }
                 if numerator < 0 {
+                    if may_vanish && self.mrv(coefficient)?.may_vanish {
+                        return Err(Stop::Undecided);
+                    }
                     let sign = self.sign(coefficient)?;
                     if sign == 0 {
                         return Err(Stop::Undecided);
@@ -204,13 +218,14 @@ impl<'c, 'w> Gruntz<'c, 'w> {
                 return Ok(Lead::Term {
                     coefficient: e,
                     numerator: 0,
+                    may_vanish: false,
                 });
             }
             if omega_set.has_variable {
                 e = self.move_up(e)?;
                 continue;
             }
-            return self.lead_in_omega(e, &omega_set.elements);
+            return self.lead_in_omega(e, &omega_set);
         }
         Err(Stop::Undecided)
     }
@@ -227,8 +242,9 @@ impl<'c, 'w> Gruntz<'c, 'w> {
         )?)
     }
 
-    fn lead_in_omega(&mut self, e: Expr, elements: &[Expr]) -> Result<Lead, Stop> {
-        let (f, log_omega) = self.rewrite(e, elements)?;
+    fn lead_in_omega(&mut self, e: Expr, set: &mrv::Mrv) -> Result<Lead, Stop> {
+        let may_vanish = set.may_vanish;
+        let (f, log_omega) = self.rewrite(e, &set.elements)?;
         let place = crate::series::point::Place {
             variable: self.omega,
             point: crate::series::point::Point::Finite(self.ctx.integer(Integer::ZERO)?),
@@ -249,26 +265,29 @@ impl<'c, 'w> Gruntz<'c, 'w> {
                     Ok(Lead::Term {
                         coefficient: term.coefficient,
                         numerator: i64::from(sign),
+                        may_vanish,
                     })
                 }
                 None => Err(Stop::Undecided),
             };
         };
         // `u ≠ 0` holds near `+∞` for an exp-log `u` not identically zero.
-        let mut guards = Vec::new();
+        // `¬(w ∈ NonpositiveReals)` holds for a `w` eventually positive.
         for &guard in &found.guards {
-            if !super::operation::is_nonzero_guard(self.ctx, guard)? {
-                guards.push(guard);
+            if super::operation::is_nonzero_guard(self.ctx, guard)? {
+                continue;
             }
-        }
-        if !guards.is_empty() {
-            return Err(Stop::Undecided);
+            match crate::series::branches::off_cut_value(self.ctx, guard)? {
+                Some(w) if self.sign(w)? == 1 => {}
+                _ => return Err(Stop::Undecided),
+            }
         }
         for cite in found.cites {
             self.cite(cite);
         }
         let term = match found.leading {
             Leading::Vanishes => return Ok(Lead::Vanishes),
+            Leading::Term(term) if term.varies => return Err(Stop::Undecided),
             Leading::Term(term) => term,
         };
         // c = Σ c_k·(log ω)^k with log ω = G.
@@ -293,6 +312,7 @@ impl<'c, 'w> Gruntz<'c, 'w> {
         Ok(Lead::Term {
             coefficient,
             numerator: term.numerator,
+            may_vanish,
         })
     }
 }

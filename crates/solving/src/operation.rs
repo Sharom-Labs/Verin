@@ -246,11 +246,23 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Er
             Err(error)
                 if ordinary
                     && selection.automatic
-                    && input.local.is_empty()
                     && matches!(error.kind, verin_kernel::ErrorKind::NotPolynomial) =>
             {
                 solver.definedness.take();
-                crate::piecewise::solve(&solver, &input, &unknowns)?.ok_or(error)?
+                let by_arms = if input.local.is_empty() {
+                    crate::piecewise::solve(&solver, &input, &unknowns)?
+                } else {
+                    None
+                };
+                match by_arms {
+                    Some(cases) => cases,
+                    // A part polynomial algebra can't read (`Γ(x)`, with its
+                    // poles) is a region no method handles.
+                    None => value::always(
+                        ctx,
+                        crate::function::unsolved(ctx, &input.equations, &unknowns)?,
+                    )?,
+                }
             }
             Err(error) => return Err(error),
         }
@@ -548,6 +560,22 @@ impl Solver<'_, '_> {
         self.solve_polynomials(forms, &polynomials, unknowns, depth)
     }
 
+    /// Equations that are not all polynomial. The methods there solve over
+    /// the reals or the complex numbers; an unknown declared in another set
+    /// keeps the solutions in it.
+    fn solve_other(
+        &self,
+        forms: &[Expr],
+        unknowns: &[Expr],
+        depth: u32,
+    ) -> Result<Vec<Case>, Error> {
+        let cases = self.solve_by_method(forms, unknowns, depth)?;
+        if domain::all_standard(self.ctx, unknowns)? {
+            return Ok(cases);
+        }
+        domain::restrict(self, cases, forms, unknowns)
+    }
+
     /// `forms` with denominators free of the unknowns cleared: `d ≠ 0` is
     /// where the equation is defined (recorded beside the answer), and
     /// there `n/d = 0` is `n = 0`.
@@ -683,9 +711,9 @@ impl Solver<'_, '_> {
         self.unsolved(forms, unknowns)
     }
 
-    /// Equations that are not all polynomial: rational functions, and one
-    /// equation in one unknown through inverse functions.
-    fn solve_other(
+    /// Rational functions, and one equation in one unknown through inverse
+    /// functions.
+    fn solve_by_method(
         &self,
         forms: &[Expr],
         unknowns: &[Expr],

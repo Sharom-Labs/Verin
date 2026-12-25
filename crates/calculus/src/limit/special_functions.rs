@@ -116,19 +116,7 @@ pub(super) fn at_top(method: &mut Gruntz<'_, '_>, e: Expr) -> Result<Option<Answ
         return Ok(None);
     };
     let named = NamedFunctions::default().of(ctx, function);
-    if let &[x] = arguments
-        && let Some(
-            head @ (Named::SineIntegral
-            | Named::CosineIntegral
-            | Named::FresnelSine
-            | Named::FresnelCosine
-            | Named::HyperbolicSineIntegral
-            | Named::HyperbolicCosineIntegral
-            | Named::ExponentialIntegral
-            | Named::LogarithmicIntegral),
-        ) = named
-        && let Some(outcome) = integral_real_tail(method, head, x)?
-    {
+    if let Some(outcome) = integral_tail(method, e)? {
         return Ok(Some(Answer {
             outcome,
             conditions: Vec::new(),
@@ -256,6 +244,31 @@ pub(super) fn at_top(method: &mut Gruntz<'_, '_>, e: Expr) -> Result<Option<Answ
         conditions,
         cites,
     }))
+}
+
+/// The sine, cosine, exponential, logarithmic, and Fresnel integrals at a
+/// real infinity.
+pub(super) fn integral_tail(method: &mut Gruntz<'_, '_>, e: Expr) -> Result<Option<Outcome>, Stop> {
+    let NodeView::Call {
+        function,
+        arguments: &[x],
+    } = method.ctx.view(e)?
+    else {
+        return Ok(None);
+    };
+    match NamedFunctions::default().of(method.ctx, function) {
+        Some(
+            head @ (Named::SineIntegral
+            | Named::CosineIntegral
+            | Named::FresnelSine
+            | Named::FresnelCosine
+            | Named::HyperbolicSineIntegral
+            | Named::HyperbolicCosineIntegral
+            | Named::ExponentialIntegral
+            | Named::LogarithmicIntegral),
+        ) => integral_real_tail(method, head, x),
+        _ => Ok(None),
+    }
 }
 
 fn integral_real_tail(

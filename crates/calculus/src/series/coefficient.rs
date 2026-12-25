@@ -233,6 +233,18 @@ impl<'c, 'w> Arithmetic<'c, 'w> {
         })
     }
 
+    /// Whether `c` is negative: by value, or by its facts.
+    pub(crate) fn is_negative(&self, c: &Coefficient) -> Result<bool, Error> {
+        Ok(match c {
+            Coefficient::Rational(q) => q.signum() < 0,
+            Coefficient::Symbolic(_) => self
+                .ctx
+                .facts(self.to_expr(c)?)?
+                .bits
+                .contains(FactBits::NEGATIVE),
+        })
+    }
+
     /// Whether `c` is a negative or zero rational: certainly on the cut.
     pub(crate) fn is_on_cut(&self, c: &Coefficient) -> bool {
         matches!(c, Coefficient::Rational(q) if q.signum() <= 0)

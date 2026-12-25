@@ -102,6 +102,9 @@ Cheapest first (`limit/mod.rs`):
    an expansion with no nonzero coefficient through `t⁰` and a remainder
    not beyond it is retried. Rational and algebraic functions, poles,
    branch points (Puiseux), and log-series at finite points and at `±∞`.
+   With `log t` in a denominator (`log(x + 1)/log(x)`) the leading
+   coefficient still varies: for `e > 0` the limit is `0`, otherwise the
+   next method decides.
 3. **Gruntz's algorithm** (`limit/gruntz/`) for exp-log functions at `+∞`:
    one-sided limits at `a` become `x = a ± 1/y`, `-∞` becomes `x = -y`,
    with `y` a fresh positive real symbol; powers whose exponent mentions
@@ -110,7 +113,9 @@ Cheapest first (`limit/mod.rs`):
    (`rewrite.rs`), and the leading term in `ω` from the series engine with
    `log ω` replaced by its value `G` (so `log ω` is an ordinary coefficient
    and `exp(c·log ω + …)` expands), and the eventual sign (`sign.rs`).
-   Details below.
+   Where that is undecided, hyperbolic functions are written with
+   exponentials, then special functions are replaced by exp-log asymptotic
+   equivalents (`equivalent.rs`). Details below.
 4. **Two sides** (`two_sided` in `limit/mod.rs`): the two-sided expansion
    first; otherwise the one-sided limits. A real variable: equal sides are
    the limit, provably different ones are `no_limit(…,
@@ -132,6 +137,30 @@ Cheapest first (`limit/mod.rs`):
   again (an infinite recursion SymPy avoids by declaring the exponential
   faster without comparing, which is wrong for `exp(√log y)`). Other
   comparisons are `lim log f/log g` by recursion.
+- **Which functions may be compared.** A call varies no faster than its
+  arguments only where that is known (`growth.rs`); `sinh(y)` and `Γ(y)`
+  vary faster, and leaving that out gave `sinh(x)·exp(-x) → 0`. Sums,
+  products, constant powers, `log`, `sqrt`, and `|u|` are tame. So is a
+  function from the named list at finite limits of its arguments, where its
+  singularities are poles, algebraic, or logarithmic. At `±∞` the list is
+  the inverse trigonometric and hyperbolic functions, `log_gamma`,
+  `polygamma`, `logarithmic_integral`, and `lambert_w` on the principal
+  branch. Every other call leaves the limit undecided.
+- **Functions without a lower bound.** `sin(y)` has zeros arbitrarily far
+  out and `erfc(y)` decays faster than `exp(-y)`. They are bounded, so
+  `exp(-y)·sin(y) → 0`; but they may not stand in a denominator or a
+  logarithm unless the whole base stays away from zero, and the sign of a
+  leading coefficient holding one is not read. `exp(-y)/sin(y)` and
+  `exp(y)·J₀(y)` stay undecided.
+- **Equivalents.** `f ~ g` (`f/g → 1`) keeps products, quotients, and
+  constant powers, and a sum whose dominant terms do not cancel. The table
+  in `equivalent.rs` has the leading terms of `Γ`, `log_gamma`, polygamma,
+  `Γ(s, ·)`, `erfi`, `erfc`, `Ei`, `Shi`, `Chi`, `li`, `Ai`, `Bi`, `I_ν`,
+  `K_ν`, and `W₀` at real infinity (`Γ(x)·exp(-x) → ∞`,
+  `I₀(x)·exp(-x) → 0`). Cancellation below the leading term is undecided.
+- **Tails.** `sine_integral` and the other integral functions with a finite
+  value at infinity are read by that value inside a larger expression too
+  (`exp(-x)/sine_integral(x) → 0`).
 - **Rewrite.** The element of Ω containing no other element gives
   `G = ±(its argument)` with `G → -∞`; each element `exp(h)` becomes
   `exp(h - c·G)·ω^c`, `c = lim h/G`, innermost first; the result must not

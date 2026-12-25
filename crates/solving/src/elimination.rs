@@ -47,7 +47,9 @@ pub(crate) fn solve(
             set,
         });
     }
-    Ok(Some(cases))
+    // The remaining unknowns follow their domains; the eliminated one was
+    // computed without looking at its own.
+    crate::domain::restrict(solver, cases, forms, unknowns).map(Some)
 }
 
 /// An equation linear in an unknown with a rational coefficient, that

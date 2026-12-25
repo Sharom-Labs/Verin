@@ -3,7 +3,10 @@
 
 mod cases;
 mod certificates;
+mod cut_sides;
+mod growth;
 mod gruntz;
+mod logarithms;
 mod nonexistence;
 mod properties;
 mod unevaluated;
@@ -47,4 +50,17 @@ pub fn one_sided(input: &str, to: &str, side: LimitSide) -> String {
 /// The limit along a real `x`.
 pub fn real_limit(input: &str, to: &str, side: LimitSide) -> String {
     limit_declared(&[("x", "Reals")], input, to, side)
+}
+
+/// Checks a table of `(input, to, side, answer)` along a real `x`, listing
+/// every row that differs.
+pub fn wrong(rows: &[(&str, &str, LimitSide, &str)]) {
+    let mut differences = String::new();
+    for &(input, to, side, answer) in rows {
+        let got = real_limit(input, to, side);
+        if got != answer {
+            differences.push_str(&format!("{input} at {to}: {got}, not {answer}\n"));
+        }
+    }
+    assert!(differences.is_empty(), "{differences}");
 }

@@ -132,7 +132,8 @@ unsolved. A substitution that makes an equation undefined gives an empty case.
 
 ### Domains
 
-Solutions follow each unknown's declared domain (default `Complexes`). A real unknown gets
+Solutions follow each unknown's declared domain (default `Complexes`), whichever method
+finds them: polynomials, elimination, or inverse functions. A real unknown gets
 the real roots of a rational polynomial directly, the quadratic formula's discriminant
 cases (`> 0`, `= 0`, `< 0`) for real coefficients, and `log` only for a positive value.
 Other domains keep the members the facts decide; one undecided member splits the case into

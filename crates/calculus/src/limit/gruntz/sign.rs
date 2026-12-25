@@ -1,7 +1,7 @@
 //! The eventual sign of an exp-log function as `y → +∞`: `1`, `-1`, or `0`
 //! (identically zero). Products multiply signs; `exp` of a real argument,
-//! `y`, and positive bases to real powers are positive; `log(u)` has the
-//! sign of `u - 1`; anything else has the sign of its leading coefficient
+//! `y`, and positive bases to real powers are positive; `log(u)` of an
+//! eventually positive `u` has the sign of `u - 1`; anything else has the sign of its leading coefficient
 //! in the most rapidly varying scale.
 
 use verin_kernel::{BuiltinFunction, Expr, Integer, NodeView};
@@ -73,14 +73,22 @@ impl Gruntz<'_, '_> {
                     return Ok(1);
                 }
             }
-            if is(BuiltinFunction::Log) {
+            // log(u) of a negative u is not real: its leading term decides.
+            if is(BuiltinFunction::Log) && self.sign(arguments[0])? == 1 {
                 let minus_one = ctx.integer(Integer::from_i64(-1))?;
                 let shifted = ctx.add(arguments[0], minus_one)?;
                 return self.sign(shifted);
             }
         }
         match self.lead(e)? {
-            Lead::Term { coefficient, .. } => {
+            Lead::Term {
+                coefficient,
+                may_vanish,
+                ..
+            } => {
+                if may_vanish && self.mrv(coefficient)?.may_vanish {
+                    return Err(Stop::Undecided);
+                }
                 let sign = self.sign(coefficient)?;
                 if sign == 0 {
                     // A coefficient zero in disguise: the term is not the

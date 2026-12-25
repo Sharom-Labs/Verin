@@ -24,7 +24,7 @@ mod bessel_composed_origin;
 mod bessel_log;
 mod bessel_regular;
 mod beta;
-mod branches;
+pub(crate) mod branches;
 mod coefficient;
 mod elliptic;
 mod expand;

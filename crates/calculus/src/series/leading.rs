@@ -25,6 +25,10 @@ pub(crate) struct LeadingTerm {
     pub(crate) denominator: i64,
     /// The nonzero coefficients of `(log t)^k`, by ascending `k`.
     pub(crate) by_log_power: Vec<(u32, Expr)>,
+    /// Whether a coefficient still mentions the variable (`1/log t`): then
+    /// it varies like a rational function of `log t`, more slowly than any
+    /// power of `t`, but it is no constant.
+    pub(crate) varies: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -86,10 +90,15 @@ pub(crate) fn leading_term_beyond(
             } else {
                 split_by_log(&expander, c, place.log_basis(ctx)?)?
             };
+            let mut varies = false;
+            for &(_, c) in &by_log_power {
+                varies |= expander.mentions(c)?;
+            }
             Some(Leading::Term(LeadingTerm {
                 numerator: series.start,
                 denominator: series.denominator,
                 by_log_power,
+                varies,
             }))
         } else if series.is_zero_exactly()
             || (series.order > 0 && !(probe && padding < PROBE_LIMIT))

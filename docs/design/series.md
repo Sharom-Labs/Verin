@@ -158,13 +158,18 @@ carry the cut as a guard; [derivatives](derivatives.md#branch-cuts-as-built-2026
 - **Off a branch point** (`u → c₀ ≠ 0`), `log u` and `u^p` (`p` not an
   integer) expand around the principal value at `c₀`. No condition when `c₀`
   is positive (value or facts), or when the path is real (one-sided, or a
-  real variable) and every coefficient is real (the path stays on the real
-  line, where the principal branch is continuous). A number `c₀` on the cut
+  real variable) and the expression is real on it: by its facts, or because
+  the series is exact with real coefficients (the path stays on the real
+  line, where the principal branch is continuous). Real coefficients of a
+  truncated series are no proof: `-1 - i·t³` starts as `-1`. On a one-sided
+  path with `c₀` on the cut, the first coefficient that is not real gives the
+  side: above, the principal value; below, `log(c₀) - 2πi` and
+  `c₀^p·exp(-2πi·p)`. A number `c₀` on the cut
   otherwise raises `InvalidArgument` naming `side` (no expansion holds on both
   sides of the cut). A symbolic `c₀` gets the guard `¬(c₀ ∈ NonpositiveReals)`:
   `log(a + x)` is `log(a) + x/a + O(x²)  (¬(a ∈ NonpositiveReals))`. The
   inverse functions check their cut expression `w` (`1 - u²`, `1 + u²`,
-  `u - 1`) the same way.
+  `u - 1`) the same way, without choosing a side off the real line.
 - **At a branch point** (`u = t^v·W`, `v ≠ 0`): one-sided, `t^v > 0`, so
   `(t^v·W)^p = t^(vp)·W^p` and `log(t^v·W) = v·log t + log W` hold exactly.
   Two-sided they hold near the point only for `v = 1`, integer exponents, and

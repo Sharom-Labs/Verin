@@ -64,6 +64,31 @@ pub(crate) fn admits(ctx: &Ctx<'_>, value: Expr, unknown: Expr) -> Result<Truth,
     build::decide(ctx, condition)
 }
 
+/// Decides a membership condition: from facts, or for a set of real numbers
+/// of one sign by enclosing the value (`log(1/2) ∈ PositiveReals`).
+fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
+    let known = build::decide(ctx, condition)?;
+    if matches!(known, Truth::True | Truth::False) {
+        return Ok(known);
+    }
+    let Some(&[value, set]) = build::builtin_arguments(ctx, condition, BuiltinFunction::Element)?
+    else {
+        return Ok(known);
+    };
+    for (name, order) in [
+        ("PositiveReals", BuiltinFunction::Greater),
+        ("NonnegativeReals", BuiltinFunction::GreaterOrEqual),
+        ("NegativeReals", BuiltinFunction::Less),
+        ("NonpositiveReals", BuiltinFunction::LessOrEqual),
+    ] {
+        if build::is_call(ctx, set, name)? {
+            let zero = build::integer(ctx, 0)?;
+            return build::decide_real_order(ctx, ctx.construct_builtin(order, &[value, zero])?);
+        }
+    }
+    Ok(known)
+}
+
 /// `cases` with every solution outside the unknowns' domains removed.
 /// A finite set of one solution whose membership is not decided splits
 /// into the case where it is a member and the case where it is not; a
@@ -89,13 +114,19 @@ pub(crate) fn restrict(
         let mut sets = Vec::new();
         let mut undecided = Vec::new();
         let mut unsolved = false;
+        // What the case already assumes was split on before.
+        let assumed = match build::builtin_arguments(ctx, case.condition, BuiltinFunction::And)? {
+            Some(parts) => parts.to_vec(),
+            None => vec![case.condition],
+        };
         for part in value::union_parts(ctx, case.set)? {
             if let Some(candidates) = value::finite_members(ctx, part)? {
                 for member in candidates {
                     match member_condition(ctx, member, unknowns)? {
-                        Some(condition) => match build::decide(ctx, condition)? {
+                        Some(condition) => match decide(ctx, condition)? {
                             Truth::True => members.push(member),
                             Truth::False => {}
+                            _ if assumed.contains(&condition) => members.push(member),
                             Truth::Unknown | Truth::UnknownWith(_) => {
                                 undecided.push((member, condition))
                             }
