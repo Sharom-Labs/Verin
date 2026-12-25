@@ -4,10 +4,11 @@
 
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Rational, Value};
 
-use super::coefficient::Arithmetic;
+use super::coefficient::{Arithmetic, Coefficient};
 use super::infinite;
 use super::node::{self, Stored};
 use super::point::{Place, Point, Side};
+use super::requirements::{stated, with_unstated};
 use super::truncated::Series;
 
 pub(super) const MAX_ORDER: i64 = 100_000;
@@ -195,7 +196,9 @@ pub(crate) fn without_big_o_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Res
 /// `big_o(series)`: the remainder alone, as a series with no known terms
 /// (it prints `O(x⁶)`).
 pub(crate) fn big_o_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    let (stored, _) = stored(ctx, one_series(arguments, "big_o")?)?;
+    let (stored, guards) = stored(ctx, one_series(arguments, "big_o")?)?;
+    let conditions = stated(ctx, stored.place, &stored.series)?;
+    let guards = with_unstated(ctx, guards, conditions, &[])?;
     let series = Series {
         denominator: stored.series.denominator,
         start: stored.series.order,
@@ -204,7 +207,7 @@ pub(crate) fn big_o_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
         logs: stored.series.logs,
         coefficient_logs: 0,
     };
-    Ok(Value::Expr(node::build(ctx, &stored.place, &series)?))
+    super::build(ctx, &stored.place, &series, &guards).map(Value::Expr)
 }
 
 /// `up_to(series)`: the inclusive cutoff, the remainder's exponent less
@@ -312,18 +315,21 @@ pub(super) fn coefficient(
         if numerator * q >= i128::from(s.order) * denominator {
             return Err(beyond());
         }
-        return crate::derivative::guard(ctx, ctx.integer(Integer::ZERO)?, guards);
+        let conditions = stated(ctx, stored.place, s)?;
+        let guards = with_unstated(ctx, guards.to_vec(), conditions, &[])?;
+        return crate::derivative::guard(ctx, ctx.integer(Integer::ZERO)?, &guards);
     }
     let units = numerator * q / denominator;
     if units >= i128::from(s.order) {
         return Err(beyond());
     }
-    let arithmetic = Arithmetic::new(ctx);
     let c = match i64::try_from(units) {
-        Ok(units) => arithmetic.to_expr(&s.at(units))?,
-        Err(_) => ctx.integer(Integer::ZERO)?, // below every stored term
+        Ok(units) => s.at(units),
+        Err(_) => Coefficient::zero(), // below every stored term
     };
-    crate::derivative::guard(ctx, c, guards)
+    let conditions = stated(ctx, stored.place, s)?;
+    let guards = with_unstated(ctx, guards.to_vec(), conditions, std::slice::from_ref(&c))?;
+    crate::derivative::guard(ctx, Arithmetic::new(ctx).to_expr(&c)?, &guards)
 }
 
 fn beyond() -> Error {

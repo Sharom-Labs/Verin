@@ -44,9 +44,8 @@ impl Gruntz<'_, '_> {
         let (function, arguments) = match ctx.view(f)? {
             NodeView::Guarded { value, conditions } => {
                 for &condition in conditions {
-                    if !crate::limit::operation::is_nonzero_guard(ctx, condition)? {
-                        return Ok(None);
-                    }
+                    let condition = self.without_omega(condition, log_omega)?;
+                    self.accept(condition)?;
                 }
                 return self.generalized(value, log_omega);
             }
@@ -84,9 +83,11 @@ impl Gruntz<'_, '_> {
             let Some(inner) = self.generalized(base, log_omega)? else {
                 return Ok(None);
             };
-            let integer = matches!(ctx.view(power)?, NodeView::Integer(_));
-            if !integer && self.sign(inner.coefficient)? != 1 {
-                return Ok(None);
+            match ctx.view(power)? {
+                NodeView::Integer(n) if n.signum() >= 0 => {}
+                NodeView::Integer(_) => self.eventually_nonzero(inner.coefficient)?,
+                _ if self.sign(inner.coefficient)? == 1 => {}
+                _ => return Ok(None),
             }
             return Ok(Some(Asymptotic {
                 coefficient: ctx.power(inner.coefficient, power)?,
@@ -206,7 +207,7 @@ impl Gruntz<'_, '_> {
     }
 
     /// Whether `e` mentions `ω`.
-    fn contains_omega(&self, e: Expr) -> Result<bool, Stop> {
+    pub(super) fn contains_omega(&self, e: Expr) -> Result<bool, Stop> {
         let mut seen = verin_kernel::IdSet::default();
         let mut stack = vec![e];
         while let Some(node) = stack.pop() {

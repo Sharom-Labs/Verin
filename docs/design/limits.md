@@ -73,6 +73,17 @@ which limit results have evidence; the value class does not promote it.
 `no_limit(...)` has no facts, so arithmetic keeps it as built
 (`no_limit(...) + 1` stays a sum), as the unevaluated integral does.
 
+**What an infinity means for complex values.** `∞` says that the modulus
+tends to infinity and the direction `f/|f|` to `1`; `-∞` the same with `-1`.
+The imaginary part may diverge too: `log(x)·exp(-x)` at `-∞` is
+`(log|x| + πⅈ)·exp(|x|)`, whose limit is `∞`. For real values this is the
+usual meaning. `complex_infinity` claims only that the modulus tends to
+infinity: `exp(x + 4ⅈ)` has the direction `exp(4ⅈ)`. It is also the answer
+where the direction is not known to be real, so it does not contradict `±∞`
+from the other side: `exp(z + 1/x) + exp(-1/x)` at `0` is undecided (for
+`z = 0` the limit is `∞`), and `no_limit` needs a direction that is proved
+not to be real, by an enclosure of its imaginary part.
+
 ## Methods
 
 Cheapest first (`limit/mod.rs`):
@@ -102,6 +113,9 @@ Cheapest first (`limit/mod.rs`):
    an expansion with no nonzero coefficient through `t⁰` and a remainder
    not beyond it is retried. Rational and algebraic functions, poles,
    branch points (Puiseux), and log-series at finite points and at `±∞`.
+   With `log t` in a denominator (`log(x + 1)/log(x)`) the leading
+   coefficient still varies: for `e > 0` the limit is `0`, otherwise the
+   next method decides.
 3. **Gruntz's algorithm** (`limit/gruntz/`) for exp-log functions at `+∞`:
    one-sided limits at `a` become `x = a ± 1/y`, `-∞` becomes `x = -y`,
    with `y` a fresh positive real symbol; powers whose exponent mentions
@@ -110,7 +124,9 @@ Cheapest first (`limit/mod.rs`):
    (`rewrite.rs`), and the leading term in `ω` from the series engine with
    `log ω` replaced by its value `G` (so `log ω` is an ordinary coefficient
    and `exp(c·log ω + …)` expands), and the eventual sign (`sign.rs`).
-   Details below.
+   Where that is undecided, hyperbolic functions are written with
+   exponentials, then special functions are replaced by exp-log asymptotic
+   equivalents (`equivalent.rs`). Details below.
 4. **Two sides** (`two_sided` in `limit/mod.rs`): the two-sided expansion
    first; otherwise the one-sided limits. A real variable: equal sides are
    the limit, provably different ones are `no_limit(…,
@@ -132,13 +148,49 @@ Cheapest first (`limit/mod.rs`):
   again (an infinite recursion SymPy avoids by declaring the exponential
   faster without comparing, which is wrong for `exp(√log y)`). Other
   comparisons are `lim log f/log g` by recursion.
+- **Which functions may be compared.** A call varies no faster than its
+  arguments only where that is known (`growth.rs`); `sinh(y)` and `Γ(y)`
+  vary faster, and leaving that out gave `sinh(x)·exp(-x) → 0`. Sums,
+  products, constant powers, `log`, `sqrt`, and `|u|` are tame. So is a
+  function from the named list at finite limits of its arguments, where its
+  singularities are poles, algebraic, or logarithmic. At `±∞` the list is
+  the inverse trigonometric and hyperbolic functions, `log_gamma`,
+  `polygamma`, `logarithmic_integral`, and `lambert_w` on the principal
+  branch. Every other call leaves the limit undecided.
+- **Functions without a lower bound.** `sin(y)` has zeros arbitrarily far
+  out and `erfc(y)` decays faster than `exp(-y)`. They are bounded, so
+  `exp(-y)·sin(y) → 0`; but they may not stand in a denominator or a
+  logarithm unless the whole base stays away from zero, and the sign of a
+  leading coefficient holding one is not read. `exp(-y)/sin(y)` and
+  `exp(y)·J₀(y)` stay undecided.
+- **Equivalents.** `f ~ g` (`f/g → 1`) keeps products, quotients, and
+  constant powers, and a sum whose dominant terms do not cancel. The table
+  in `equivalent.rs` has the leading terms of `Γ`, `log_gamma`, polygamma,
+  `Γ(s, ·)`, `erfi`, `erfc`, `Ei`, `Shi`, `Chi`, `li`, `Ai`, `Bi`, `I_ν`,
+  `K_ν`, and `W₀` at real infinity (`Γ(x)·exp(-x) → ∞`,
+  `I₀(x)·exp(-x) → 0`). Cancellation below the leading term is undecided.
+- **Tails.** `sine_integral` and the other integral functions with a finite
+  value at infinity are read by that value inside a larger expression too
+  (`exp(-x)/sine_integral(x) → 0`).
+- **Exact forms** (`forms.rs`), tried before the equivalents: hyperbolic
+  functions as exponentials, `arctan u = ±π/2 - arctan(1/u)` for
+  `u → ±∞`, the logarithmic forms of `arsinh`, `arcosh`, and `artanh`, and
+  values of `Γ` and `log_gamma` whose arguments differ by integers, by the
+  recurrence (`Γ(x + 1)/Γ(x) - x → 0`).
+- **A real exponent.** `ω = exp(G)` is a positive real, and `log ω = G`,
+  only for a real `G`, so `G` must be known to be real on a tail
+  (`real.rs`). A constant added to it is split off:
+  `exp(y + 4ⅈ) = exp(4ⅈ)·ω⁻¹`. Any other exponent (`y + ⅈ·log(y)`) leaves
+  the limit undecided.
 - **Rewrite.** The element of Ω containing no other element gives
   `G = ±(its argument)` with `G → -∞`; each element `exp(h)` becomes
   `exp(h - c·G)·ω^c`, `c = lim h/G`, innermost first; the result must not
   contain an element of Ω any more.
-- **Guards.** `u ≠ 0` guards (from cancellation at construction) hold near
-  `+∞` for an exp-log `u` that is not identically zero (Hardy field), so
-  they are accepted; any other guard makes the step undecided.
+- **Guards.** `u ≠ 0` (from cancellation at construction, and for every
+  coefficient a series divides by) holds near `+∞` where the leading
+  coefficient of `u` is nonzero, down to a constant (`real.rs`). A constant
+  with a parameter in it becomes a condition of the answer. Any other guard
+  that mentions `y` makes the step undecided.
 - **Bounds.** Nesting depth 40, 4,000 limit computations per call, 8 moves
   up, probes up to `t⁶⁴` for a leading term; running out is undecided,
   never an answer. A leading coefficient that is zero in disguise (sign `0`)
@@ -176,6 +228,16 @@ branch). Complex parameters are not split (the answer would need
 `real_part(a)` cases and directed infinities): those limits stay
 unevaluated. Signs of constants come from exact values and facts, then
 from guaranteed enclosures (above): `exp(x·(log(2) − 1))` tends to `0`.
+
+Where a method divides by a coefficient with a parameter in it, or takes a
+root of one, the answer holds only where that coefficient is not zero, and
+says so, also when the answer is `0`: `1/(s·x + 1)` at `∞` is
+`Piecewise((0, s ≠ 0), otherwise=limit(…))`. The series engine records these
+coefficients (`series/requirements.rs`), and `limit/conditions.rs` drops the
+conditions that are known or that the value states by being undefined there
+(`1/s`). A coefficient that can't be told from zero at sample values of the
+parameters (`sin(s)² + cos(s)² - 1`) leaves the limit undecided: the
+condition would exclude everything.
 
 ## Certification
 
