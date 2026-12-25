@@ -469,21 +469,10 @@ fn check_row_reduce(
     let (Some(Value::Expr(matrix)), Value::Expr(answer)) = (inputs.first(), output) else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    let (answer, guards): (Expr, &[Expr]) = match ctx.view(*answer)? {
-        NodeView::Guarded { value, conditions } => (value, conditions),
-        _ => (*answer, &[]),
-    };
-    let NodeView::Call {
-        function,
-        arguments: [result, _],
-    } = ctx.view(answer)?
-    else {
+    let Some((result, pivots)) = checked_row_reduction_fields(ctx, *answer)? else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    if Some(function) != ctx.registry().function("row_reduction") {
-        return Ok(EvidenceLevel::Unsupported);
-    }
-    let (matrix, result) = (*matrix, ctx.guarded(*result, guards)?);
+    let matrix = *matrix;
     run_check(
         ctx,
         "row_reduce",
@@ -494,9 +483,51 @@ fn check_row_reduce(
             let run = evaluator.ctx.run();
             let a = take!(input_at(evaluator, matrix));
             let r = take!(output_at(evaluator, result));
-            Ok(holds(row_reduce(&a, run)?.reduced == r))
+            let observed = row_reduce(&a, run)?;
+            Ok(holds(observed.reduced == r && observed.pivots == pivots))
         },
     )
+}
+
+fn checked_row_reduction_fields(
+    ctx: &Ctx<'_>,
+    answer: Expr,
+) -> Result<Option<(Expr, Vec<usize>)>, Error> {
+    let (answer, guards): (Expr, &[Expr]) = match ctx.view(answer)? {
+        NodeView::Guarded { value, conditions } => (value, conditions),
+        _ => (answer, &[]),
+    };
+    let NodeView::Call {
+        function,
+        arguments: [result, pivots],
+    } = ctx.view(answer)?
+    else {
+        return Ok(None);
+    };
+    if Some(function) != ctx.registry().function("row_reduction") {
+        return Ok(None);
+    }
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(*pivots)?
+    else {
+        return Ok(None);
+    };
+    if function != BuiltinFunction::Tuple.id() {
+        return Ok(None);
+    }
+    let mut claimed = Vec::with_capacity(arguments.len());
+    for &p in arguments {
+        let NodeView::Integer(p) = ctx.view(p)? else {
+            return Ok(None);
+        };
+        let Some(p) = p.to_i64().and_then(|p| usize::try_from(p).ok()) else {
+            return Ok(None);
+        };
+        claimed.push(p);
+    }
+    Ok(Some((ctx.guarded(*result, guards)?, claimed)))
 }
 
 /// An integer answer must hold at every point where both sides are defined.
@@ -566,7 +597,7 @@ fn check_null_space(
     };
     let NodeView::Call {
         function,
-        arguments: [basis, _],
+        arguments: [basis, source],
     } = ctx.view(space)?
     else {
         return Ok(EvidenceLevel::Unsupported);
@@ -584,16 +615,18 @@ fn check_null_space(
     if function != BuiltinFunction::Tuple.id() {
         return Ok(EvidenceLevel::Unsupported);
     }
-    check_kernel_basis(ctx, *matrix, arguments, guards)
+    check_kernel_basis(ctx, *matrix, Some(*source), arguments, guards)
 }
 
 fn check_kernel_basis(
     ctx: &Ctx<'_>,
     matrix: Expr,
+    source: Option<Expr>,
     vectors: &[Expr],
     guards: &[Expr],
 ) -> Result<EvidenceLevel, Error> {
     let mut roots = vec![matrix];
+    roots.extend(source.filter(|&source| source != matrix));
     roots.extend_from_slice(vectors);
     roots.extend_from_slice(guards);
     let null_claim = || ctx.claim_call(BuiltinFunction::Tuple, &roots);
@@ -603,6 +636,12 @@ fn check_kernel_basis(
             return Ok(Verdict::Skip);
         }
         let a = take!(input_at(evaluator, matrix));
+        if let Some(source) = source.filter(|&source| source != matrix) {
+            let space = take!(output_at(evaluator, source));
+            if space.columns != a.columns {
+                return Ok(Verdict::Fails);
+            }
+        }
         let mut columns = Vec::with_capacity(vectors.len());
         for &vector in vectors {
             let v = take!(basis_vector_at(evaluator, vector, false));
@@ -694,7 +733,7 @@ fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evidenc
             check_transform(ctx, *matrix, *reduced, *transform)
         }
         ("kernel_vectors", [matrix, vectors @ ..]) => {
-            check_kernel_basis(ctx, *matrix, vectors, &[])
+            check_kernel_basis(ctx, *matrix, None, vectors, &[])
         }
         ("characteristic_polynomial", [matrix, variable, polynomial]) => {
             check_characteristic_polynomial(
@@ -728,8 +767,14 @@ fn check_transform(
     transform: Expr,
 ) -> Result<EvidenceLevel, Error> {
     let roots = [matrix, reduced, transform];
+    let (reduced, pivots) = match checked_row_reduction_fields(ctx, reduced)? {
+        Some((entries, pivots)) => (entries, Some(pivots)),
+        // Older certificates prove only the reduced matrix, not a pivot list.
+        None => (reduced, None),
+    };
+    let evaluation_roots = [matrix, reduced, transform];
     let transform_claim = || ctx.claim_call(BuiltinFunction::Tuple, &roots);
-    let outcome = check_at_points(ctx, &roots, |evaluator| {
+    let outcome = check_at_points(ctx, &evaluation_roots, |evaluator| {
         let run = evaluator.ctx.run();
         let a = take!(input_at(evaluator, matrix));
         let r = take!(output_at(evaluator, reduced));
@@ -738,8 +783,12 @@ fn check_transform(
             return Ok(Verdict::Fails);
         }
         let invertible = !row_reduce(&t, run)?.determinant.is_zero();
-        let echelon = row_reduce(&r, run)?.reduced == r;
-        Ok(holds(invertible && echelon && t.solves(&a, &r, run)?))
+        let observed = row_reduce(&r, run)?;
+        let correct = observed.reduced == r
+            && pivots
+                .as_ref()
+                .is_none_or(|claimed| *claimed == observed.pivots);
+        Ok(holds(invertible && correct && t.solves(&a, &r, run)?))
     })?;
     super::finish(ctx, outcome, &roots, transform_claim, "a row reduction")
 }

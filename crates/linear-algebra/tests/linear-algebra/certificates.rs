@@ -354,3 +354,50 @@ fn singleton_cofactor_uses_the_empty_determinant() {
         Ok(())
     });
 }
+
+#[test]
+fn matrix_checkers_reject_incorrect_metadata_even_when_the_entries_are_right() {
+    let is_refuted = |result| {
+        matches!(
+            result,
+            Err(Error {
+                kind: ErrorKind::ClaimRefuted { .. },
+                ..
+            })
+        )
+    };
+    with_ctx(|ctx| {
+        let input = integers(ctx, &[&[0, 1]]);
+        let numeric = |n| ctx.integer(Integer::from_i64(n));
+        let tuple = |entries: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, entries);
+        let reduction = ctx.registry().function("row_reduction").unwrap();
+        let answer = |pivot| ctx.construct(reduction, &[input, tuple(&[numeric(pivot)?])?]);
+        assert_eq!(
+            check(ctx, "row_reduce", &[expr(input)], &expr(answer(1)?))?,
+            EvidenceLevel::VerinProved
+        );
+        assert!(is_refuted(check(
+            ctx,
+            "row_reduce",
+            &[expr(input)],
+            &expr(answer(0)?)
+        )));
+
+        let zero = integers(ctx, &[&[1]]);
+        let vector = ctx.vector(&[numeric(1)?, numeric(0)?], Default::default())?;
+        let basis = tuple(&[vector])?;
+        let subspace = ctx.registry().function("subspace").unwrap();
+        let candidate = |matrix| ctx.construct(subspace, &[basis, matrix]);
+        assert_eq!(
+            check(ctx, "null_space", &[expr(input)], &expr(candidate(input)?))?,
+            EvidenceLevel::VerinProved
+        );
+        assert!(is_refuted(check(
+            ctx,
+            "null_space",
+            &[expr(input)],
+            &expr(candidate(zero)?)
+        )));
+        Ok(())
+    });
+}

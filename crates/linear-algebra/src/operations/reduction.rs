@@ -183,7 +183,8 @@ pub(crate) fn row_reduce_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result
         return super::parameter_cases::defer(ctx, "row_reduce", arguments).map(Value::Expr);
     };
     let result = reduced.reduced(ctx)?;
-    let output = Value::Expr(row_reduction(ctx, result, reduced.pivots(), &guards)?);
+    let answer = row_reduction(ctx, result, reduced.pivots(), &guards)?;
+    let output = Value::Expr(answer);
     let matrix = expression("row_reduce", arguments, 0)?;
     crate::certificates::record(
         ctx,
@@ -192,7 +193,7 @@ pub(crate) fn row_reduce_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result
         &output,
         "row_reduction",
         || {
-            let mut payload = vec![matrix, result];
+            let mut payload = vec![matrix, answer];
             if let Reduced::Exact(Reduction {
                 transform: Some(transform),
                 ..

@@ -272,7 +272,9 @@ fn simplify_identity_header_cannot_lower_a_result_guard_to_a_premise() {
 #[test]
 fn a_rewrite_step_cannot_assume_its_output_guard() {
     with_ctx(|ctx| {
-        let x = int(ctx, 2);
+        // Use a nonconstant guard: the constructor rejects a literal false
+        // condition before a certificate can be checked.
+        let x = symbol(ctx, "x");
         let guard = relation(ctx, BuiltinFunction::Less, x, int(ctx, 1));
         let output = ctx.guarded(x, &[guard])?;
         let step = step(

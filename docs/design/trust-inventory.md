@@ -11,7 +11,7 @@ Run `git grep -nE 'VerinProved|LeanCertified' -- 'crates/*/src/*.rs'` and
 `git grep -nE 'checker_if_registered|\.checker\(' -- 'crates/*/src/*.rs'`.
 Follow `crates/checking/src/checkers/mod.rs::ALL` through both fields of
 `Checks`, plus the separate `rewrite_chain` branch and `units/src/certify.rs`.
-The tables cover 46 operations and 37 kinds. Trace `check_at_points` and `check_property` **back to their closures**;
+The tables cover 46 operations and 40 kinds. Trace `check_at_points` and `check_property` **back to their closures**;
 searching for a level in an operation's own file misses almost all matrices.
 Check producer `certificates.rs` files against `certificate/claims.rs`,
 `recording/trace.rs::certificate` and `claim_is_bound`. Finally follow
@@ -31,6 +31,13 @@ inputs in the indicated fragment; a refutation is not a fallback. A named
 boundary below is part of **each** row using it, including certificate rows.
 No surviving C route relies on an extracted but unproved decision kernel.
 This does not mean all adapters are proved.
+
+The `gosper_sum`, `wz_sum`, and `creative_telescoping` certificate kinds
+replay the recorded rational identity and endpoint checks in `discrete.rs`
+without rerunning the search. The producer and replay share the reading of
+the claim and the checks. Successful replay is **I** rather than independent
+exact proof (**C**); a failed replay still refutes the certificate. The sum
+and product declarations do not advertise a verified checker.
 
 ## Shared code and adapter obligations
 

@@ -281,7 +281,7 @@ def test_gosper_certifies_symbolic_finite_factorial_sum():
         answer = term.sum(k, (0, n)).evaluate()
         certificate, level = cfg.recording.certify(answer)
     assert certificate.kind == "gosper_sum"
-    assert level == "verin_proved"
+    assert level == "inconclusive"
     assert answer.substitute({n: 7}).evaluate() == Integer(sum(j * factorial(j) for j in range(8)))
 
 
@@ -294,7 +294,7 @@ def test_gosper_certifies_infinite_factorial_telescope():
         answer = term.sum(k, (4, infinity)).evaluate()
         certificate, level = cfg.recording.certify(answer)
     assert answer == Rational(1, 24)
-    assert certificate.kind == "gosper_sum" and level == "verin_proved"
+    assert certificate.kind == "gosper_sum" and level == "inconclusive"
 
 
 @pytest.mark.parametrize(("shift", "extra"), [(0, 0), (2, 3)])
@@ -314,7 +314,7 @@ def test_binomial_convolution_has_a_replayable_wz_certificate(shift, extra):
     with settings(recording=True) as cfg:
         answer = term.sum(k, (0, n)).evaluate()
         certificate, level = cfg.recording.certify(answer)
-    assert certificate.kind == "wz_sum" and level == "verin_proved"
+    assert certificate.kind == "wz_sum" and level == "inconclusive"
     expected = sum(comb(7, j) * comb(7 + extra, j + shift) for j in range(8))
     assert answer.substitute({n: 7}).evaluate() == Integer(expected)
 
@@ -386,7 +386,7 @@ def test_creative_telescoping_certifies_closed_factorial_sums(summand, top, alte
     with settings(recording=True) as cfg:
         answer = term.sum(k, (0, top * n)).evaluate()
         cert, level = cfg.recording.certify(answer)
-    assert cert.kind == "creative_telescoping" and level == "verin_proved"
+    assert cert.kind == "creative_telescoping" and level == "inconclusive"
     for j in (0, 1, 3):
         prefix = sum(
             (-1)**i * comb(top*j, i)**3 if alternate else 2**i * comb(j, i)
@@ -410,7 +410,7 @@ def test_creative_telescoping_records_a_recurrence_without_claiming_a_closed_for
         answer = term.sum(k, (0, n)).evaluate()
         certificate, level = cfg.recording.certify(answer)
     assert not answer.is_complete()
-    assert certificate.kind == "creative_telescoping" and level == "verin_proved"
+    assert certificate.kind == "creative_telescoping" and level == "inconclusive"
     coefficients = certificate.payload[3].arguments
 
     def direct(m):
@@ -433,7 +433,7 @@ def test_gamma_ratio_closure_checks_a_singular_initial_step_separately():
     with settings(recording=True) as cfg:
         answer = summand.sum(k, (0, n)).evaluate()
         certificate, evidence = cfg.recording.certify(answer)
-    assert certificate.kind == 'creative_telescoping' and evidence == 'verin_proved'
+    assert certificate.kind == 'creative_telescoping' and evidence == 'inconclusive'
     leading = certificate.payload[3].arguments[-1]
     assert leading.substitute({n: 0}).evaluate() == Integer(0)
     # Although S(0) = 0, S(1) = 3. The recurrence cannot propagate the
@@ -450,7 +450,7 @@ def _certified_telescoping_sum(term, n, k):
         answer = term.sum(k, (0, n)).evaluate()
         certificate, evidence = cfg.recording.certify(answer)
     assert answer.is_complete()
-    assert certificate.kind == "creative_telescoping" and evidence == "verin_proved"
+    assert certificate.kind == "creative_telescoping" and evidence == "inconclusive"
     return answer
 
 
@@ -532,3 +532,15 @@ def test_saalschuetz_certifies_a_balanced_gamma_sum_with_independent_parameters(
         )
         actual = answer.substitute({n: N, a: A, b: B, h: H}).evaluate()
         assert actual == Rational(expected.numerator, expected.denominator)
+
+
+@pytest.mark.parametrize("operation,glyph,command", [("sum", "∑", r"\sum"), ("product", "∏", r"\prod")])
+def test_pretty_and_latex_print_inclusive_bounds(operation, glyph, command):
+    from verin import Symbol
+
+    x, k, n = map(Symbol, ("x", "k", "n"))
+    fold = getattr(x**k, operation)(k, (1, n))
+    pretty = fold.to_text("pretty")
+    assert "k = 1" in pretty and "n" in pretty and glyph in pretty
+    assert command + "_{k=1}^{n}" in fold.to_latex()
+    assert r"\in" not in fold.to_latex()

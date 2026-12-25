@@ -1,5 +1,6 @@
 //! Replay hypergeometric certificates by checking the recorded rational
-//! shift identity and its endpoint claims. The witness search does not run.
+//! shift identity and its endpoint claims. The witness search does not run,
+//! but the producer and replay share the interpretation of the claim.
 
 use verin_kernel::{Certificate, Ctx, Error, EvidenceLevel};
 
@@ -30,7 +31,8 @@ fn creative(ctx: &Ctx<'_>, c: &Certificate) -> Result<EvidenceLevel, Error> {
 fn check(ctx: &Ctx<'_>, kind: &str, certificate: &Certificate) -> Result<EvidenceLevel, Error> {
     Ok(
         if verin_discrete::replay_sum_certificate(ctx, kind, &certificate.payload)? {
-            EvidenceLevel::VerinProved
+            // A successful shared replay is not an independent proof.
+            EvidenceLevel::Inconclusive
         } else {
             EvidenceLevel::Failed
         },

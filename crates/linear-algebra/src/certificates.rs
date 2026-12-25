@@ -6,9 +6,9 @@
 //! - `determinant`: `[matrix, determinant]`;
 //! - `inverse`: `[matrix, inverse]`;
 //! - `linear_solution`: `[matrix, right_side, solution]`;
-//! - `row_reduction`: `[matrix, reduced, transform]` with
-//!   `transform · matrix = reduced` (numbers-only matrices) or
-//!   `[matrix, reduced]`;
+//! - `row_reduction`: `[matrix, answer, transform]` with
+//!   `transform · matrix = answer.matrix` (numbers-only matrices) or
+//!   `[matrix, answer]`, with the pivot list included in `answer`;
 //! - `kernel_vectors`: `[matrix, vector...]`;
 //! - `characteristic_polynomial`: `[matrix, variable, polynomial]`.
 

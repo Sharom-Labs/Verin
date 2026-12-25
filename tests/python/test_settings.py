@@ -390,3 +390,19 @@ def test_factor_continues_each_exact_decomposition(text, earned, residual, guard
     rebuilt = eval(repr(stopped), {"Expression": Expression, "x": Expression.parse("x"), "y": Expression.parse("y")})
     with settings(time_limit=1):
         assert rebuilt.evaluate() == expected
+
+
+@pytest.mark.parametrize("operation", ["explicit domain", "modulus", "definite integral"])
+def test_certifying_a_valid_call_without_a_claim_reports_insufficient_evidence(operation):
+    from verin import InsufficientEvidence, Reals, Symbol, settings
+
+    x = Symbol("unsupported_certificate_argument")
+    with settings(recording=True) as cfg:
+        if operation == "explicit domain":
+            result = (x**2).equal_to(1).solve(x, domain=Reals)
+        elif operation == "modulus":
+            result = (x**2).equal_to(1).solve(x, modulus=7)
+        else:
+            result = (x**2).integrate(x, over=(0, 1)).evaluate()
+        with pytest.raises(InsufficientEvidence, match="unsupported"):
+            cfg.recording.certify(result)

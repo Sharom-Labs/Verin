@@ -413,7 +413,13 @@ impl Recording {
                 return Ok(certificate.clone());
             }
         }
-        let claim = rewrite?;
+        let claim = rewrite.map_err(|error| match error.kind {
+            ErrorKind::InvalidArgument { ref parameter } if parameter == "operation" => Error::new(
+                ErrorKind::InsufficientEvidence,
+                format!("certification is unsupported for this call of '{operation}'"),
+            ),
+            _ => error,
+        })?;
         let constructions: Vec<ConstructionStep> = trace_before(ctx, &steps, index, result)?
             .into_iter()
             .filter_map(|step| match step {
