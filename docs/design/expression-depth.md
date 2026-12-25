@@ -101,15 +101,16 @@ example `nesting` runs one case in isolation; for example:
 cargo run -p verin-session --example nesting -- print function 10000 worker
 ```
 
-The largest estimates were 12,608 bytes per edge in debug and 5,910 in
-release. Twice 20,480 × 12,608 bytes is 492.5 MiB. Reserve 512 MiB of
+The largest estimates were 12,630 bytes per edge in debug and 5,910 in
+release. Twice 20,480 × 12,630 bytes is 493.4 MiB. Reserve 512 MiB of
 virtual address space, demand paged. The test requires that factor of two
 for **each** measured shape. This covers the outer walk, dynamic chain and
 last body of an application too: the recursive application estimate of
 4.4 KB per level plus two measured body walks is below this budget.
 
-The columns below give maxima across the six shapes and results at 10,000
-layers. In order: `x + sin(e)`, `x * sin(e)`, `x^e`, `sin(e)`, a lambda,
+The columns below give maxima across the six shapes in both the isolated
+probe and the test harness, and results at 10,000 layers. In order:
+`x + sin(e)`, `x * sin(e)`, `x^e`, `sin(e)`, a lambda,
 and an implication. `+` means the operation returned, not that an arbitrary
 symbolic problem was solved completely. `–` means a mathematical or output
 restriction described below, **not** a depth error. Both builds gave the
@@ -117,30 +118,30 @@ same results on the main thread and a worker.
 
 | Operation | Debug B/edge | Release B/edge | 10,000 layers |
 |---|---:|---:|:---:|
-| `parse` | 5,803 | 3,926 | `++++++` |
-| `rust` | 22 | 43 | `++++++` |
-| `print` | 2,294 | 1,366 | `++++++` |
-| `latex` | 2,838 | 1,472 | `++++++` |
-| `code` | 2,539 | 1,771 | `++++++` |
-| `pretty` | 4,118 | 3,542 | `++++++` |
-| `compare` | 171 | 192 | `++++++` |
-| `hash` | 22 | 43 | `++++++` |
-| `free` | 22 | 43 | `++++++` |
-| `substitute` | 10,454 | 662 | `++++++` |
-| `apply` | 1,131 | 1,024 | `++++++` |
-| `differentiate` | 10,176 | 1,195 | `++++––` |
-| `expand` | 10,688 | 1,750 | `++++––` |
-| `factor` | 64 | 43 | `++++––` |
-| `simplify` | 5,035 | 555 | `++++++` |
-| `evaluate` | 5,014 | 5,910 | `––––––` |
-| `save` | 6,955 | 704 | `++++++` |
-| `load` | 6,955 | 704 | `++++++` |
-| `lean` | 2,070 | 1,088 | `++–+––` |
-| `count` | 1,174 | 214 | `++++++` |
-| `assume` | 8,427 | 747 | `++++++` |
-| `replace` | 6,699 | 939 | `++++++` |
-| `series` | 12,587 | 2,667 | `++–+––` |
-| `limit` | 12,608 | 2,688 | `++++++` |
+| `parse` | 5,824 | 3,926 | `++++++` |
+| `rust` | 43 | 43 | `++++++` |
+| `print` | 2,304 | 1,366 | `++++++` |
+| `latex` | 2,859 | 1,472 | `++++++` |
+| `code` | 2,560 | 1,771 | `++++++` |
+| `pretty` | 4,139 | 3,542 | `++++++` |
+| `compare` | 192 | 192 | `++++++` |
+| `hash` | 43 | 43 | `++++++` |
+| `free` | 43 | 43 | `++++++` |
+| `substitute` | 10,475 | 662 | `++++++` |
+| `apply` | 1,152 | 1,024 | `++++++` |
+| `differentiate` | 10,198 | 1,195 | `++++––` |
+| `expand` | 10,710 | 1,750 | `++++––` |
+| `factor` | 86 | 43 | `++++––` |
+| `simplify` | 5,056 | 555 | `++++++` |
+| `evaluate` | 5,035 | 5,910 | `––––––` |
+| `save` | 6,976 | 704 | `++++++` |
+| `load` | 6,976 | 704 | `++++++` |
+| `lean` | 2,091 | 1,088 | `++–+––` |
+| `count` | 1,195 | 214 | `++++++` |
+| `assume` | 8,470 | 747 | `++++++` |
+| `replace` | 6,720 | 939 | `++++++` |
+| `series` | 12,608 | 2,667 | `++–+––` |
+| `limit` | 12,630 | 2,688 | `++++++` |
 | `solve` | 12,267 | 1,835 | `+++++–` |
 
 The expressions contain free symbols, so guaranteed numeric evaluation
