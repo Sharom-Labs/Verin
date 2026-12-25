@@ -161,7 +161,7 @@ impl<'w> Printer<'_, 'w> {
         match view {
             NodeView::Integer(value) => write_integer(self.out, value, false),
             NodeView::Rational(value) => write_fraction(self.out, value, false),
-            NodeView::Symbol(id) => name::write_symbol(self.ctx, id, &self.scope, self.out)?,
+            NodeView::Symbol(id) => name::write_symbol(self.ctx, id, self.scope, self.out)?,
             NodeView::Function(id) => name::write_function(self.ctx, id, self.out)?,
             NodeView::Slot(index) => {
                 if (index as usize) < self.slots.len() {
