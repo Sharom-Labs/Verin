@@ -264,3 +264,20 @@ fn printing_shared_occurrences_observes_the_time_budget() {
         Ok(())
     });
 }
+
+#[test]
+fn printing_a_wide_lambda_checks_the_budget_while_naming_parameters() {
+    with_ctx(|ctx| {
+        // The body is a leaf, so a node-visit counter cannot account for
+        // the work of allocating and printing all the parameter names.
+        let lambda = ctx.lambda(4096, symbol(ctx, "x"))?;
+        let mut output = String::new();
+        let error = ctx
+            .with_time_budget(std::time::Duration::ZERO, |ctx| {
+                verin_printing::write_text(ctx, lambda, verin_printing::Form::OneLine, &mut output)
+            })
+            .unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::Interrupted { .. }));
+        Ok(())
+    });
+}

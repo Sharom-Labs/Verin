@@ -224,7 +224,10 @@ impl<'w> Scope<'w> {
                 introduced.iter().map(|&(_, local)| local).collect();
             let mut allocated = std::collections::HashMap::new();
             let mut next = 0;
-            for (id, local) in introduced {
+            for (index, (id, local)) in introduced.into_iter().enumerate() {
+                if (index + 1).is_multiple_of(256) {
+                    ctx.check()?;
+                }
                 if allocated.contains_key(&id) {
                     continue;
                 }
@@ -233,6 +236,9 @@ impl<'w> Scope<'w> {
                 } else {
                     while reserved.contains(&next) || !used.insert(next) {
                         next += 1;
+                        if next.is_multiple_of(256) {
+                            ctx.check()?;
+                        }
                     }
                     next
                 };
@@ -271,6 +277,9 @@ impl<'w> Scope<'w> {
         let names = names.as_mut().expect("names collected");
         let end = enclosing.len() + arity as usize;
         while names.available.len() < end {
+            if names.next != 0 && names.next.is_multiple_of(256) {
+                ctx.check()?;
+            }
             let candidate = match names.next {
                 i @ 0..=3 => ["t", "u", "v", "w"][i].to_owned(),
                 i => format!("t{}", i - 3),
@@ -282,7 +291,16 @@ impl<'w> Scope<'w> {
                 names.available.push(candidate);
             }
         }
-        Ok(names.available[enclosing.len()..end].to_vec())
+        let available = &names.available[enclosing.len()..end];
+        if available.len() < 256 {
+            return Ok(available.to_vec());
+        }
+        let mut result = Vec::new();
+        for chunk in available.chunks(256) {
+            ctx.check()?;
+            result.extend_from_slice(chunk);
+        }
+        Ok(result)
     }
 }
 
