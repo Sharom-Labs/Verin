@@ -358,7 +358,15 @@ pub(super) fn claim(
     for i in (0..steps.len()).rev() {
         step_proof(&mut terms, &mut proof, i, &steps)?;
     }
-    pieces::finish(&mut terms, &mut proof, f, result, &steps)?;
+    let all = guards.all();
+    let mut conclusion = derivative(&integrand, &primitive, T);
+    let prove_region = all != guards.explicit;
+    if prove_region {
+        // State the full neighborhood, not just a pointwise sign: the
+        // derivative is of the real interpretation throughout this region.
+        conclusion = format!("{} ∧ {conclusion}", region(T, &all));
+    }
+    pieces::finish(&mut terms, &mut proof, f, result, &steps, prove_region)?;
     let parameters = terms
         .parameters
         .iter()
@@ -375,13 +383,11 @@ pub(super) fn claim(
     let make_claim = |guards: &[String]| LeanClaim {
         imports: vec![IMPORT.into()],
         statement: format!(
-            "{parameters}({T} : ℝ) (verin_region : {}) : {}",
-            region(T, guards),
-            derivative(&integrand, &primitive, T)
+            "{parameters}({T} : ℝ) (verin_region : {}) : {conclusion}",
+            region(T, guards)
         ),
         proof: proof.clone(),
     };
-    let all = guards.all();
     let whole = make_claim(&guards.explicit);
     // A whole proof must derive the real branch conditions; the fallback
     // states them explicitly and never upgrades the original certificate.

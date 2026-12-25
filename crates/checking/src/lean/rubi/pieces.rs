@@ -140,8 +140,17 @@ pub(super) fn finish(
     f: Expr,
     value: Expr,
     steps: &[Step<'_>],
+    prove_region: bool,
 ) -> Result<(), Error> {
-    plan(terms, out, f, value, steps, "  ", (false, 0))
+    plan(
+        terms,
+        out,
+        f,
+        value,
+        steps,
+        "  ",
+        Goal::Whole { prove_region },
+    )
 }
 
 pub(super) fn prove_residual(
@@ -152,7 +161,21 @@ pub(super) fn prove_residual(
     steps: &[Step<'_>],
     offset: usize,
 ) -> Result<(), Error> {
-    plan(terms, out, f, value, steps, "      ", (true, offset))
+    plan(
+        terms,
+        out,
+        f,
+        value,
+        steps,
+        "      ",
+        Goal::Residual { offset },
+    )
+}
+
+#[derive(Clone, Copy)]
+enum Goal {
+    Whole { prove_region: bool },
+    Residual { offset: usize },
 }
 
 fn plan(
@@ -162,7 +185,7 @@ fn plan(
     value: Expr,
     steps: &[Step<'_>],
     indent: &str,
-    (residual, offset): (bool, usize),
+    goal: Goal,
 ) -> Result<(), Error> {
     let mut plan = Finish {
         terms,
@@ -170,8 +193,7 @@ fn plan(
         f,
         steps,
         remaining: 31,
-        residual,
-        offset,
+        goal,
     };
     plan.prove(value, indent, false)
 }
@@ -182,8 +204,7 @@ struct Finish<'a, 'b, 'c, 'w> {
     f: Expr,
     steps: &'b [Step<'b>],
     remaining: usize,
-    residual: bool,
-    offset: usize,
+    goal: Goal,
 }
 
 impl Finish<'_, '_, '_, '_> {
@@ -205,14 +226,25 @@ impl Finish<'_, '_, '_, '_> {
             }
             return Ok(());
         }
-        if !self.residual {
+        if let Goal::Whole { prove_region } = self.goal {
             let mut guards = Domain::default();
             self.terms.value(self.f, super::V, &mut guards)?;
             self.terms.value(value, super::V, &mut guards)?;
             if guards.all() != guards.explicit {
                 writeln!(self.out, "{indent}have verin_region : {} := by verin_osr_region verin_region\n{indent}have verin_point := Filter.Eventually.self_of_nhds verin_region", super::region(T, &guards.all())).unwrap();
             }
+            if prove_region {
+                writeln!(
+                    self.out,
+                    "{indent}refine ⟨by verin_osr_region verin_region, ?_⟩"
+                )
+                .unwrap();
+            }
         }
+        let offset = match self.goal {
+            Goal::Whole { .. } => 0,
+            Goal::Residual { offset } => offset,
+        };
         let raw = if branch {
             // The specialized integrand may have different syntax; Lean
             // checks that it agrees with the original under this case test.
@@ -225,12 +257,12 @@ impl Finish<'_, '_, '_, '_> {
             {
                 format!(
                     "verin_d{} {T} (by verin_osr_region verin_region)",
-                    self.offset + i
+                    offset + i
                 )
             } else {
                 residual::differentiate(self.terms, value)?
             }
-        } else if self.residual {
+        } else if matches!(self.goal, Goal::Residual { .. }) {
             residual::differentiate(self.terms, value)?
         } else {
             compose(self.terms, self.f, self.steps)?
