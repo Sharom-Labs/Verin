@@ -243,6 +243,9 @@ impl<'c, 'w> Terms<'c, 'w> {
         .into_iter()
         .find_map(|(b, rel)| is(b).then_some(rel))
         .ok_or_else(|| unsupported("an unknown relation"))?;
+        if !matches!(rel, Relation::Equal | Relation::NotEqual) {
+            self.require_ordered(arguments)?;
+        }
         Ok(Condition::Compare(rel, self.tree(left)?, self.tree(right)?))
     }
 
@@ -363,34 +366,13 @@ impl<'c, 'w> Terms<'c, 'w> {
         Ok(rest)
     }
 
-    // ComplexOrder makes incomparable values compare false. That would
-    // select an else branch even though Verin has not decided the test.
-    // Check nested tests too, before either the total or partial reader.
-    fn check_branch_order(&self, test: Expr) -> Result<(), Error> {
-        use BuiltinFunction as B;
-        let NodeView::Call {
-            function,
-            arguments,
-        } = self.ctx.view(test)?
-        else {
-            return Ok(());
-        };
-        if [B::Less, B::LessOrEqual, B::Greater, B::GreaterOrEqual]
-            .iter()
-            .any(|b| b.id() == function)
-        {
-            for &argument in arguments {
-                let domain = &self.ctx.stored_facts(argument)?.domain;
-                if domain.shape.is_some() || !domain.standard.contains(StandardDomain::REALS) {
-                    return Err(unsupported("a piecewise order test needs real operands"));
-                }
-            }
-        } else if [B::And, B::Or, B::Not, B::Implies]
-            .iter()
-            .any(|b| b.id() == function)
-        {
-            for &part in arguments {
-                self.check_branch_order(part)?;
+    // ComplexOrder makes incomparable values compare false. Negation or
+    // an else arm would turn that lack of a decision into a positive claim.
+    fn require_ordered(&self, arguments: &[Expr]) -> Result<(), Error> {
+        for &argument in arguments {
+            let domain = &self.ctx.stored_facts(argument)?.domain;
+            if domain.shape.is_some() || !domain.standard.contains(StandardDomain::REALS) {
+                return Err(unsupported("an order test needs real operands"));
             }
         }
         Ok(())
@@ -400,7 +382,6 @@ impl<'c, 'w> Terms<'c, 'w> {
     /// comparison may instead be partial: keep its operands' domains apart
     /// from the proposition tested, so undefined never means false.
     fn branch_condition(&mut self, condition: Expr) -> Result<(String, Vec<String>, bool), Error> {
-        self.check_branch_order(condition)?;
         match self.condition(condition) {
             Ok(test) => return Ok((test, Vec::new(), false)),
             Err(error) if matches!(error.kind, ErrorKind::InvalidArgument { .. }) => {}
@@ -425,6 +406,9 @@ impl<'c, 'w> Terms<'c, 'w> {
         .into_iter()
         .find_map(|(b, rel)| (function == b.id()).then_some(rel))
         .ok_or_else(partial_guard)?;
+        if function != B::Equal.id() && function != B::NotEqual.id() {
+            self.require_ordered(&[left, right])?;
+        }
         let mut left = self.side(left)?;
         let right = self.side(right)?;
         for condition in right.defined {
