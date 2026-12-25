@@ -11,7 +11,7 @@ use crate::matrix::{Dense, read_dense, with_guards};
 use crate::operations::{parameter_cases, reduction::Reduced};
 use crate::symbolic::{
     expand, integer, is_zero,
-    reduction_cases::{ReductionCases, conjunction, under},
+    reduction_cases::{ReductionCases, consistent},
     subtract,
 };
 
@@ -262,7 +262,7 @@ pub(super) fn roots(ctx: &Ctx<'_>, dense: &Dense) -> Result<Vec<Expr>, Error> {
 fn possible(ctx: &Ctx<'_>, guards: &[Expr], claim: Expr) -> Result<bool, Error> {
     let mut terms = guards.to_vec();
     terms.push(claim);
-    Ok(under(ctx, integer(ctx, 0)?, conjunction(ctx, &terms)?)?.is_some())
+    consistent(ctx, integer(ctx, 0)?, &terms)
 }
 
 fn shifted_cases(

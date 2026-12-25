@@ -1,10 +1,12 @@
 //! Case-complete Gauss–Jordan elimination. The work stack follows the
 //! nonzero (generic) branch first; a zero branch does not divide by its pivot.
 
-use verin_kernel::{BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, FactBits, NodeView, Value};
+use verin_kernel::{
+    BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, FactBits, IdMap, NodeView, Rational, Value,
+};
 
 use super::elimination::SymbolicReduction;
-use super::{cancel, divide, integer, subtract};
+use super::{cancel, divide, expand, integer, subtract};
 use crate::matrix::{Dense, split_guards};
 
 pub(crate) fn conjunction(ctx: &Ctx<'_>, guards: &[Expr]) -> Result<Expr, Error> {
@@ -47,6 +49,119 @@ pub(crate) fn under(ctx: &Ctx<'_>, e: Expr, premises: Expr) -> Result<Option<Exp
         Err(e) if matches!(e.kind, ErrorKind::Undefined { .. }) => Ok(None),
         Err(e) => Err(e),
     }
+}
+
+/// Detect opposite zero tests after removing nonzero rational factors,
+/// including tests written with the two operands exchanged. Keep the
+/// original conditions for display and for the general assumptions engine.
+pub(crate) fn consistent(ctx: &Ctx<'_>, zero: Expr, guards: &[Expr]) -> Result<bool, Error> {
+    if guards.len() < 2 {
+        return Ok(under(ctx, zero, conjunction(ctx, guards)?)?.is_some());
+    }
+    let mut relations = IdMap::default();
+    for &guard in guards {
+        ctx.check()?;
+        let NodeView::Call {
+            function,
+            arguments: &[a, b],
+        } = ctx.view(guard)?
+        else {
+            continue;
+        };
+        let equal = function == F::Equal.id();
+        if !equal && function != F::NotEqual.id() {
+            continue;
+        }
+        if ctx.may_be_infinite(a)? || ctx.may_be_infinite(b)? {
+            continue;
+        }
+        let difference = if b == zero { a } else { subtract(ctx, a, b)? };
+        let difference = expand(ctx, difference)?;
+        if difference == zero {
+            if !equal {
+                return Ok(false);
+            }
+            continue;
+        }
+        let key = zero_test_key(ctx, difference)?;
+        if relations.insert(key, equal) == Some(!equal) {
+            return Ok(false);
+        }
+    }
+    Ok(under(ctx, zero, conjunction(ctx, guards)?)?.is_some())
+}
+
+// Write a sum up to a nonzero rational multiple. Use the same anchor term
+// for -f as for f. Opaque factors, including any reciprocals, stay intact.
+fn zero_test_key(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    let split = |term| -> Result<(Expr, Rational), Error> {
+        if let Some(q) = rational(ctx, term)? {
+            return Ok((integer(ctx, 1)?, q));
+        }
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(term)?
+        else {
+            return Ok((term, Rational::ONE));
+        };
+        if function != F::Multiply.id() {
+            return Ok((term, Rational::ONE));
+        }
+        let mut scale = Rational::ONE;
+        let mut factors = Vec::new();
+        for &factor in arguments {
+            if let Some(q) = rational(ctx, factor)? {
+                scale = scale.multiply(&q, ctx.run())?;
+            } else {
+                factors.push(factor);
+            }
+        }
+        let key = match factors.as_slice() {
+            [] => integer(ctx, 1)?,
+            [only] => *only,
+            _ => ctx.construct_builtin(F::Multiply, &factors)?,
+        };
+        Ok((key, scale))
+    };
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(e)?
+    else {
+        return split(e).map(|(key, _)| key);
+    };
+    if function != F::Add.id() {
+        return split(e).map(|(key, _)| key);
+    }
+    let terms = arguments
+        .iter()
+        .copied()
+        .map(split)
+        .collect::<Result<Vec<_>, _>>()?;
+    let Some((_, scale)) = terms.iter().min_by(|a, b| ctx.compare(a.0, b.0)) else {
+        return Ok(e);
+    };
+    if scale.is_zero() {
+        return Ok(e);
+    }
+    let scale = scale.reciprocal()?;
+    let mut normalized = Vec::with_capacity(terms.len());
+    for (key, coefficient) in terms {
+        ctx.check()?;
+        let q =
+            crate::operations::rational_expression(ctx, &coefficient.multiply(&scale, ctx.run())?)?;
+        normalized.push(ctx.multiply(key, q)?);
+    }
+    ctx.construct_builtin(F::Add, &normalized)
+}
+
+fn rational(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Rational>, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Integer(n) => Some(Rational::from_integer(n.clone())),
+        NodeView::Rational(q) => Some(q.clone()),
+        _ => None,
+    })
 }
 
 #[derive(Clone)]
@@ -150,12 +265,15 @@ impl ReductionCases {
                     let decision = match boolean(ctx, observed)? {
                         known @ Some(_) => known,
                         None if !branch.guards.is_empty() => {
-                            let neq = ctx.construct_builtin(F::Not, &[eq])?;
-                            let including = conjunction(ctx, &[given, eq])?;
-                            if under(ctx, zero, including)?.is_none() {
+                            let neq = ctx.construct_builtin(F::NotEqual, &[entry, zero])?;
+                            let mut tests = branch.guards.clone();
+                            tests.push(eq);
+                            if !consistent(ctx, zero, &tests)? {
                                 Some(false)
-                            } else if under(ctx, zero, conjunction(ctx, &[given, neq])?)?.is_none()
-                            {
+                            } else if {
+                                *tests.last_mut().expect("appended test") = neq;
+                                !consistent(ctx, zero, &tests)?
+                            } {
                                 Some(true)
                             } else {
                                 None
@@ -225,9 +343,7 @@ impl ReductionCases {
                 branch.pivots.push(col);
                 branch.column += 1;
             }
-            if !branch.guards.is_empty()
-                && under(ctx, zero, conjunction(ctx, &branch.guards)?)?.is_none()
-            {
+            if !branch.guards.is_empty() && !consistent(ctx, zero, &branch.guards)? {
                 continue;
             }
             return Ok(Some(branch.reduction(self.rows, self.columns)));

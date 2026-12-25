@@ -22,6 +22,10 @@ use crate::symbolic::{cancel, divide, integer, is_zero, negate, nonzero_conditio
 
 const IS_INVERTIBLE: &str = "is_invertible";
 
+/// The expression fallback may expand non-polynomial entries and invoke
+/// an expensive gcd. Even an unlimited enclosing run gets a bounded attempt.
+pub(crate) const SYMBOLIC_BUDGET: std::time::Duration = std::time::Duration::from_secs(2);
+
 static ROWS: [StaticNotation; 1] = [StaticNotation::operation(IS_INVERTIBLE, is_invertible, 0)];
 pub(crate) const NOTATIONS: StaticNotations = StaticNotations::new(&ROWS);
 
@@ -267,6 +271,11 @@ pub(crate) fn inverse_of(ctx: &Ctx<'_>, dense: &Dense) -> Result<(Expr, Vec<Expr
     if let Some((entries, guards)) = crate::domain::compute::inverse(ctx, dense)? {
         return Ok((build(ctx, n, n, &entries)?, guards));
     }
+    ctx.with_time_budget(SYMBOLIC_BUDGET, |ctx| expression_inverse(ctx, dense))
+}
+
+fn expression_inverse(ctx: &Ctx<'_>, dense: &Dense) -> Result<(Expr, Vec<Expr>), Error> {
+    let n = dense.rows;
     let coefficients = characteristic_coefficients(ctx, n, &dense.entries)?;
     let determinant = determinant_from(ctx, n, &coefficients)?;
     if determinant_is_zero(ctx, determinant)? {
@@ -278,6 +287,7 @@ pub(crate) fn inverse_of(ctx: &Ctx<'_>, dense: &Dense) -> Result<(Expr, Vec<Expr
     let mut entries = Vec::with_capacity(n * n);
     let mut guards: Vec<_> = nonzero_condition(ctx, determinant)?.into_iter().collect();
     for &entry in &cofactor {
+        ctx.check()?;
         let (value, conditions) = cancel(ctx, divide(ctx, entry, scale)?)?;
         guards.extend(conditions);
         entries.push(value);

@@ -265,3 +265,29 @@ fn irreducible_quadratic_reuses_exclusion_of_its_modular_singletons() {
     let factors = [(polynomial(&[286, -1, 1]), 1), (polynomial(&companion), 1)];
     super::assert_reference_factorization(integer(1), &factors);
 }
+
+#[test]
+#[ignore = "slow: tests distinct irreducible factors of products through degree 1500"]
+fn seeded_high_degree_products_reconstruct_their_factors() {
+    let run = run();
+    let mut rng = Generator::new(0xb762_5ad1);
+    for max_degree in [521, 997, 1499] {
+        let degree = max_degree - rng.below(4) as usize;
+        // Eisenstein over Z with randomized low coefficients. Multiply by
+        // an independent random linear factor before asking for the split.
+        let mut coefficients = vec![0; degree + 1];
+        coefficients[0] = -2;
+        for _ in 0..4 {
+            coefficients[1 + rng.below(8) as usize] = 2 * (1 + rng.below(5) as i64);
+        }
+        coefficients[degree] = 1;
+        let large = polynomial(&coefficients);
+        let linear = polynomial(&[-1 - rng.below(5) as i64, 1]);
+        let input = linear.multiply(&large, &run).unwrap();
+        let got = input
+            .factor(&run.within(std::time::Duration::from_secs(12)))
+            .unwrap();
+        assert!(got.check(&input, &run).unwrap());
+        assert_eq!(got.factors, [(linear, 1), (large, 1)]);
+    }
+}

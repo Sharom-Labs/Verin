@@ -110,3 +110,15 @@ fn shifted_nonlinear_cofactors_share_only_their_rational_content() {
         Ok(())
     });
 }
+
+#[test]
+fn algebraic_coefficients_contribute_their_exact_relations() {
+    with_ctx(|ctx| {
+        let quadratic = parse(ctx, "x^2 - 2");
+        let linear = parse(ctx, "x - sqrt(2)");
+        assert_eq!(gcd(ctx, quadratic, linear)?, linear);
+        assert_eq!(gcd(ctx, linear, quadratic)?, linear);
+        assert_eq!(gcd(ctx, parse(ctx, "x^2 - 3"), linear)?, parse(ctx, "1"));
+        Ok(())
+    });
+}

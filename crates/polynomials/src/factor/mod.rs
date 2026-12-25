@@ -1,7 +1,9 @@
 //! Univariate factorization over Z and Q. Search is deterministic but not
 //! trusted by the product checker. See `docs/design/polynomial-factoring.md`.
 mod berlekamp;
+mod binomial;
 mod composition;
+mod eisenstein;
 mod lift;
 mod prime;
 mod recombine;
@@ -14,6 +16,18 @@ use verin_execution::Run;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum IrreducibilityEvidence {
     Linear,
+    /// Eisenstein after substituting x + shift, optionally in the reciprocal polynomial.
+    Eisenstein {
+        prime: u64,
+        shift: u64,
+        reversed: bool,
+    },
+    /// Capelli's irreducibility criterion for a binomial over Q.
+    Binomial,
+    /// The irreducible polynomial for the primitive roots of unity of this order.
+    Cyclotomic {
+        index: usize,
+    },
     /// Degree-preserving irreducible reduction.
     Modular {
         prime: u64,
@@ -163,6 +177,7 @@ impl IntegerPolynomial {
     ) -> Result<IntegerFactorization, PolynomialError> {
         run.check()?;
         let mut first = None;
+        let mut shortcut = None;
         // Below the small-field GCD's word-accumulation limit, a
         // degree-preserving square-free image can avoid a large-prime GCD.
         // Keep the small-input path for x-divisible inputs, where testing
@@ -175,8 +190,17 @@ impl IntegerPolynomial {
                 content = content.negate();
             }
             let primitive = self.divide_coefficients(&content, run)?;
-            first = prime::early_image(&primitive, run)?;
-            first.as_ref().map(|_| (content, vec![(primitive, 1)]))
+            if primitive.coefficients().len() >= 65 {
+                shortcut = recombine::shortcut(&primitive, run)?;
+            }
+            if shortcut.is_some() {
+                // An Eisenstein polynomial is irreducible; a binomial
+                // with nonzero constant is square-free in characteristic 0.
+                Some((content, vec![(primitive, 1)]))
+            } else {
+                first = prime::early_image(&primitive, run)?;
+                first.as_ref().map(|_| (content, vec![(primitive, 1)]))
+            }
         } else {
             None
         };
@@ -241,7 +265,10 @@ impl IntegerPolynomial {
                     };
                     let callback =
                         progress_checkpoint.then_some(&mut callback as &mut Progress<'_>);
-                    let pieces = recombine::split(layer, first.take(), run, callback)?;
+                    let pieces = match shortcut.take() {
+                        Some(answer) => recombine::finish_shortcut(layer, answer, run, callback)?,
+                        None => recombine::split(layer, first.take(), run, callback)?,
+                    };
                     if let Some(state) = state {
                         // Recombination already reported every factor except
                         // the final quotient (or an irreducible input).

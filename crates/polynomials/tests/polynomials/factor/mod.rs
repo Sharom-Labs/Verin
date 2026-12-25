@@ -127,3 +127,71 @@ fn expired_runs_interrupt_search_and_check() {
         Err(PolynomialError::Interrupted(_))
     ));
 }
+
+#[test]
+#[ignore = "slow: checks exact high-degree factorization with a resource budget"]
+fn high_degree_eisenstein_binomials_factor() {
+    for degree in [999, 1001, 1499] {
+        let mut terms = vec![Integer::ZERO; degree + 1];
+        terms[0] = integer(-2);
+        terms[degree] = Integer::ONE;
+        let input = IntegerPolynomial::new(terms);
+        let actual = input
+            .factor(&run().within(std::time::Duration::from_secs(3)))
+            .unwrap();
+        assert_eq!(actual.content, Integer::ONE);
+        assert_eq!(actual.factors, [(input, 1)]);
+    }
+}
+
+#[test]
+#[ignore = "slow: checks shifted and reciprocal Eisenstein and reducible high-degree binomials"]
+fn shifted_reciprocal_and_reducible_binomials() {
+    use crate::support::Generator;
+
+    let run = run();
+    let mut rng = Generator::new(0x9ac4_1542);
+    let binomial = |constant, degree, leading| {
+        let mut coefficients = vec![Integer::ZERO; degree + 1];
+        coefficients[0] = integer(constant);
+        coefficients[degree] = integer(leading);
+        IntegerPolynomial::new(coefficients)
+    };
+    let shifted = polynomial(&[1, 1])
+        .power(128, &run)
+        .unwrap()
+        .subtract(&polynomial(&[2]));
+    for irreducible in [shifted, binomial(-1, 1001, 2), binomial(-49, 1499, 1)] {
+        let got = irreducible
+            .factor(&run.within(std::time::Duration::from_secs(3)))
+            .unwrap();
+        assert_eq!(got.factors, [(irreducible, 1)]);
+    }
+    for limit in [260, 503, 750] {
+        let n = limit - rng.below(7) as usize;
+        let p = [2, 3, 5, 7][rng.below(4) as usize];
+        let input = binomial(-p * p, 2 * n, 1);
+        let got = input
+            .factor(&run.within(std::time::Duration::from_secs(3)))
+            .unwrap();
+        assert!(got.check(&input, &run).unwrap());
+        assert_eq!(
+            got.factors,
+            [(binomial(-p, n, 1), 1), (binomial(p, n, 1), 1)]
+        );
+    }
+    // Capelli's extra obstruction when 4 divides the degree and q = -4.
+    let input = binomial(4, 1500, 1);
+    let expected = [-2, 2].map(|middle| {
+        let mut coefficients = vec![Integer::ZERO; 751];
+        coefficients[0] = integer(2);
+        coefficients[375] = integer(middle);
+        coefficients[750] = Integer::ONE;
+        (IntegerPolynomial::new(coefficients), 1)
+    });
+    let got = input
+        .factor(&run.within(std::time::Duration::from_secs(3)))
+        .unwrap();
+    assert!(got.check(&input, &run).unwrap());
+    assert_eq!(got.factors, expected);
+}

@@ -6,7 +6,7 @@ mod constant;
 mod lattice;
 mod log_derivative;
 
-use super::{IrreducibilityEvidence, Piece, composition, lift, prime};
+use super::{IrreducibilityEvidence, Piece, binomial, composition, eisenstein, lift, prime};
 use crate::{IntegerPolynomial, ModularPolynomial, PolynomialError};
 use verin_arithmetic::Integer;
 use verin_execution::Run;
@@ -124,6 +124,7 @@ impl Search<'_> {
     fn find(
         &mut self,
         size: usize,
+        remaining: &mut usize,
         run: &Run,
     ) -> Result<Option<IntegerPolynomial>, PolynomialError> {
         let mut indices: Vec<_> = (0..size).collect();
@@ -133,6 +134,7 @@ impl Search<'_> {
             if size * 2 == self.leaves.len() && indices[0] != 0 {
                 return Ok(None);
             }
+            *remaining = remaining.checked_sub(1).ok_or(PolynomialError::Undecided)?;
             if let Some(divisor) = self.extract(&indices, run)? {
                 return Ok(Some(divisor));
             }
@@ -198,6 +200,53 @@ pub(super) fn split(
         return finish_trial(trial, &reduction, run, progress);
     }
     split_with_reduction(input, &reduction, run, progress, false)
+}
+
+pub(super) fn shortcut(
+    input: &IntegerPolynomial,
+    run: &Run,
+) -> Result<Option<binomial::Outcome>, PolynomialError> {
+    if let Some(proof) = eisenstein::certify(input, run)? {
+        return Ok(Some(binomial::Outcome::Complete(vec![(
+            input.clone(),
+            proof,
+        )])));
+    }
+    binomial::analyze(input, run)
+}
+
+pub(super) fn finish_shortcut(
+    input: IntegerPolynomial,
+    answer: binomial::Outcome,
+    run: &Run,
+    mut progress: Option<&mut super::Progress<'_>>,
+) -> Result<Vec<Piece>, PolynomialError> {
+    let pieces = match answer {
+        binomial::Outcome::Complete(pieces) => pieces,
+        binomial::Outcome::Divisor(divisor) => {
+            let quotient = input.divide_exact(&divisor, run)?;
+            let mut pieces = Vec::new();
+            for child in [divisor, quotient] {
+                let result = if child.degree() == Some(1) {
+                    vec![(child, IrreducibilityEvidence::Linear)]
+                } else if let Some(answer) = shortcut(&child, run)? {
+                    finish_shortcut(child, answer, run, None)?
+                } else {
+                    split(child, None, run, None)?
+                };
+                pieces.extend(result);
+            }
+            pieces
+        }
+    };
+    if let Some(report) = progress.as_deref_mut() {
+        let mut rest = input;
+        for (factor, _) in &pieces[..pieces.len() - 1] {
+            rest = rest.divide_exact(factor, run)?;
+            report(factor, &rest)?;
+        }
+    }
+    Ok(pieces)
 }
 
 fn degree_proof(reduction: &prime::Reduction) -> Option<IrreducibilityEvidence> {
@@ -476,6 +525,12 @@ fn split_with_reduction(
         }
         return Ok(pieces);
     }
+    let large = input.degree().is_some_and(|degree| degree > 512);
+    // At high degree a failed trace partition is not a proof. Do not
+    // turn it into an exhaustive 2^r search at full lift precision.
+    if large && factors.len() > 32 {
+        return Err(PolynomialError::Undecided);
+    }
     let filter_bits = if log_derivative::applicable(input.degree().unwrap_or(0), factors.len()) {
         24
     } else {
@@ -517,9 +572,10 @@ fn split_with_reduction(
         }
     }
     let mut size = 1;
+    let mut remaining = if large { 4096 } else { usize::MAX };
     while size <= search.leaves.len() / 2 {
         run.check()?;
-        if let Some(divisor) = search.find(size, run)? {
+        if let Some(divisor) = search.find(size, &mut remaining, run)? {
             if let Some(progress) = progress.as_deref_mut() {
                 progress(&divisor, &search.remaining)?;
             }
@@ -592,6 +648,11 @@ fn finish_child(
     run: &Run,
     progress: Option<&mut super::Progress<'_>>,
 ) -> Result<Vec<Piece>, PolynomialError> {
+    if input.coefficients().len() >= 65
+        && let Some(answer) = shortcut(&input, run)?
+    {
+        return finish_shortcut(input, answer, run, progress);
+    }
     let prime = factors[0].modulus().value();
     let reduction = prime::restrict(
         &input,

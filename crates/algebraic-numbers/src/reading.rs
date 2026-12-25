@@ -33,6 +33,38 @@ pub(crate) fn coefficients(
     Ok(Some(result))
 }
 
+/// Read a two-term polynomial without allocating one coefficient per power.
+pub(crate) fn binomial(
+    ctx: &Ctx<'_>,
+    polynomial: Expr,
+    variable: Expr,
+) -> Result<Option<(usize, Rational)>, Error> {
+    let NodeView::Call {
+        function,
+        arguments: &[first, second],
+    } = ctx.view(polynomial)?
+    else {
+        return Ok(None);
+    };
+    if function != BuiltinFunction::Add.id() {
+        return Ok(None);
+    }
+    let (Some(a), Some(b)) = (
+        monomial(ctx, first, variable)?,
+        monomial(ctx, second, variable)?,
+    ) else {
+        return Ok(None);
+    };
+    let ((constant_degree, constant), (degree, leading)) = if a.0 == 0 { (a, b) } else { (b, a) };
+    if constant_degree != 0 || constant.is_zero() || leading.is_zero() || degree < 65 {
+        return Ok(None);
+    }
+    Ok(Some((
+        degree,
+        constant.negate().divide(&leading, ctx.run())?,
+    )))
+}
+
 /// `(k, c)` for `c · variable^k`, the coefficient possibly a product of
 /// several numbers: construction folds them, but keeps numbers apart when
 /// their product would exceed its exact budget.

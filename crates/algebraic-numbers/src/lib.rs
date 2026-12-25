@@ -84,7 +84,7 @@ pub(crate) fn polynomial_error(error: verin_polynomials::PolynomialError) -> Err
         verin_polynomials::PolynomialError::Interrupted(interrupt) => interrupt.into(),
         verin_polynomials::PolynomialError::Undecided => Error::new(
             ErrorKind::PrecisionNotReached,
-            "the root search could not order two roots within its refinement limit",
+            "the polynomial root search could not decide within its bounds",
         ),
         other => Error::new(ErrorKind::Internal, other.to_string()),
     }

@@ -54,6 +54,21 @@ fn roots(
     let real_only = matches!(selection, Selection::Real);
     let polynomial = expression(arguments, 0, "polynomial")?;
     let variable = expression(arguments, 1, "variable")?;
+    if !ctx.recording()
+        && let Some((degree, q)) = crate::reading::binomial(ctx, polynomial, variable)?
+    {
+        let roots = crate::radicals::Binomial::new(ctx, q, degree)?;
+        let mut values = Vec::new();
+        for index in 0..if real_only {
+            roots.real_count()
+        } else {
+            degree
+        } {
+            ctx.check()?;
+            values.push(Value::Expr(roots.root(ctx, index)?));
+        }
+        return Ok(Value::List(values));
+    }
     let read = polynomial_argument(ctx, polynomial, variable)?;
     // The fast answers below need no isolation; recorded calls still use
     // the full path so their evidence includes the existing isolation boxes.

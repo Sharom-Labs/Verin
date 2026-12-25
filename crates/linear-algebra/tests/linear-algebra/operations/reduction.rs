@@ -195,3 +195,42 @@ fn rational_reduction_preserves_the_kernel_and_earliest_pivots() {
         Ok(())
     });
 }
+
+#[test]
+fn symbolic_reduction_does_not_publish_impossible_pivot_cases() {
+    with_ctx(|ctx| {
+        let a = matrix(ctx, &[&["a", "b"], &["2*a", "2*b"]]);
+        let reduction = ctx.row_reduce(a, Default::default())?;
+        let cases = ctx.matrix_cases(reduction, Default::default())?;
+        // Exactly three feasible alternatives: a != 0; a = 0 and b != 0;
+        // a = b = 0.  Neither 2*a nor 2*b can make an additional pivot.
+        assert_eq!(cases.len(), 3, "{}", text(ctx, reduction));
+        for (condition, pivot) in [
+            ("a = 1", Some(0)),
+            ("a = 0 ∧ b = 2", Some(1)),
+            ("a = 0 ∧ b = 0", None),
+        ] {
+            let case = ctx.matrix_when(reduction, parse(ctx, condition), Default::default())?;
+            assert_eq!(
+                ctx.row_reduction_pivot_columns(case, Default::default())?,
+                pivot.map(Integer::from_i64).into_iter().collect::<Vec<_>>()
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn row_reduction_pivots_agree_with_a_specialized_matrix() {
+    with_ctx(|ctx| {
+        let a = matrix(ctx, &[&["a", "1"], &["1", "a"]]);
+        let specialized = integers(ctx, &[&[1, 1], &[1, 1]]);
+        let reduction = ctx.row_reduce(a, Default::default())?;
+        let case = ctx.matrix_when(reduction, parse(ctx, "a = 1"), Default::default())?;
+        assert_eq!(
+            ctx.row_reduction_pivot_columns(case, Default::default())?,
+            ctx.pivot_columns(specialized, Default::default())?
+        );
+        Ok(())
+    });
+}

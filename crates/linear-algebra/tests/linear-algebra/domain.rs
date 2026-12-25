@@ -381,13 +381,20 @@ fn row_reductions_rebuild_their_matrices() {
                     .map(|row| row.iter().map(|&e| expand(ctx, e).unwrap()).collect())
                     .collect();
                 let m = ctx.matrix(&rows, MatrixOptions::default())?;
-                let reduced = entries(ctx, row_reduce(ctx, m)?)?;
+                let reduction = ctx.row_reduce(m, Default::default())?;
+                let case = ctx.matrix_generic(reduction, Default::default())?;
+                let reduced = entries(ctx, ctx.row_reduction_matrix(case, Default::default())?)?;
                 let pivots: Vec<usize> = ctx
-                    .pivot_columns(m, PivotColumnsOptions::default())?
+                    .row_reduction_pivot_columns(case, Default::default())?
                     .iter()
                     .map(|p| p.to_i64().unwrap() as usize)
                     .collect();
-                assert_eq!(rank(ctx, m)? as usize, pivots.len());
+                let rank = ctx.rank(m, Default::default())?;
+                let generic_rank = ctx.matrix_generic(rank, Default::default())?;
+                assert_eq!(
+                    unguarded(ctx, generic_rank)?,
+                    integer(ctx, pivots.len() as i64)
+                );
                 if symbols && imaginary {
                     // Denominators with `I`: covered through inverses and
                     // solves, which share the elimination.
@@ -404,9 +411,13 @@ fn row_reductions_rebuild_their_matrices() {
                         assert_eq!(residual(ctx, value, rows[i][j])?, "0");
                     }
                 }
-                for vector in null_space(ctx, m)? {
+                let space = ctx.null_space(m, Default::default())?;
+                let generic = ctx.matrix_generic(space, Default::default())?;
+                let basis = ctx.basis(generic, Default::default())?;
+                assert_eq!(basis.len(), width - pivots.len());
+                for vector in basis {
                     let values: Vec<_> = ctx
-                        .vector_components(vector, Default::default())?
+                        .vector_components(unguarded(ctx, vector)?, Default::default())?
                         .into_iter()
                         .map(|entry| vec![entry])
                         .collect();
@@ -452,8 +463,8 @@ fn wide_polynomial_powers_agree_with_matrix_products() {
     });
 }
 
-/// Entries outside the domain (functions, negative powers) take the
-/// expression path, with the same results.
+/// Functions can be polynomial generators; radicals and rational entries
+/// also retain their meaning and domain across matrix operations.
 #[test]
 #[ignore = "slow: about 1 ms in debug builds (budget is 1 ms)"]
 fn calls_are_generators_and_other_entries_use_expressions() {
@@ -467,7 +478,6 @@ fn calls_are_generators_and_other_entries_use_expressions() {
         let results = vec![
             text(ctx, determinant(ctx, root)?),
             text(ctx, determinant(ctx, m)?),
-            text(ctx, inverse(ctx, reciprocal)?),
             text(
                 ctx,
                 ctx.characteristic_polynomial(
@@ -476,7 +486,6 @@ fn calls_are_generators_and_other_entries_use_expressions() {
                     CharacteristicPolynomialOptions::default(),
                 )?,
             ),
-            text(ctx, row_reduce(ctx, reciprocal)?),
         ];
         assert_eq!(
             results,
@@ -484,11 +493,27 @@ fn calls_are_generators_and_other_entries_use_expressions() {
                 // Roots stay on the expression path, where `√t·√t` is `t`.
                 "t - 1",
                 "sin(t)² - 1",
-                "matrix((x, -1), (0, 1/x))  (1 ≠ 0, x ≠ 0)",
                 "u² - 2·u·sin(t) + sin(t)² - 1",
-                "matrix((1, 0), (0, 1))  (1 ≠ 0, x ≠ 0)",
             ]
         );
+        let x = parse(ctx, "x");
+        for (value, expected) in [
+            (
+                inverse(ctx, reciprocal)?,
+                matrix(ctx, &[&["2", "-1"], &["0", "1/2"]]),
+            ),
+            (
+                row_reduce(ctx, reciprocal)?,
+                integers(ctx, &[&[1, 0], &[0, 1]]),
+            ),
+        ] {
+            let at = |point| verin_rewriting::substitute(ctx, value, &[(x, integer(ctx, point))]);
+            assert_eq!(at(2)?, expected);
+            assert!(matches!(
+                at(0).unwrap_err().kind,
+                ErrorKind::Undefined { .. }
+            ));
+        }
         Ok(())
     });
 }

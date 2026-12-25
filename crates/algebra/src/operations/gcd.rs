@@ -9,7 +9,9 @@
 //! With `I` in an argument the gcd is over the Gaussian rationals instead
 //! (see `gaussian_gcd`): `gcd(x**2 + 1, x - I)` is `x - I`.
 //!
-//! Negative powers (rational functions) raise `NotPolynomial`.
+//! With one other numeric radical among the coefficients, univariate
+//! Euclid works over that algebraic coefficient field and is monic.
+//! Negative powers of the variable raise `NotPolynomial`.
 
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Rational, Value};
 
@@ -19,7 +21,9 @@ use crate::convert::{
     to_polynomial,
 };
 use crate::error::{from_polynomial, invalid_arguments};
-use crate::ring::{IntegerPolynomial, bezout, gcd, imaginary_unit, only_variable, to_rational};
+use crate::ring::{
+    IntegerPolynomial, bezout, gcd, imaginary_unit, numeric_roots, only_variable, to_rational,
+};
 
 pub(crate) fn gcd_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let [Value::Expr(left), Value::Expr(right)] = arguments else {
@@ -43,7 +47,25 @@ fn polynomial_gcd(
     right: Expr,
 ) -> Result<(Expr, Option<Vec<Expr>>), Error> {
     let generators = Generators::of(ctx, &[left, right], Mode::Strict)?;
-    if let Some(index) = imaginary_unit(ctx, &generators)? {
+    // A RootOf node is also algebraic, not a free indeterminate. This
+    // path only has the defining relations for rational radicals.
+    if let Some(root) = ctx.registry().function("root") {
+        for &generator in &generators.expressions {
+            if matches!(ctx.view(generator)?, NodeView::Call { function, .. } if function == root) {
+                return Err(super::algebraic_gcd::undecided());
+            }
+        }
+    }
+    let imaginary = imaginary_unit(ctx, &generators)?;
+    let roots = numeric_roots(ctx, &generators)?;
+    if !roots.is_empty() && (roots.len() != 1 || imaginary.is_none()) {
+        let result = ctx.with_time_budget(std::time::Duration::from_secs(2), |ctx| {
+            super::algebraic_gcd::gcd(ctx, &generators, &roots, left, right)
+        })?;
+        // The rational/Cartesian checker cannot replay arithmetic in this field.
+        return Ok((result, None));
+    }
+    if let Some(index) = imaginary {
         return super::gaussian_gcd::gaussian_gcd(ctx, &generators, index, left, right);
     }
     if !ctx.recording()

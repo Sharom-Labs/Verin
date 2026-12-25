@@ -172,20 +172,7 @@ pub(crate) fn row_reduce_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result
     if let Some(Value::Expr(result)) =
         crate::matrix::strict::dispatch(ctx, "row_reduce", arguments)?
     {
-        let Some(Value::List(pivots)) =
-            crate::matrix::strict::dispatch(ctx, "pivot_columns", arguments)?
-        else {
-            return Err(super::invalid(
-                "entry_domain",
-                "the matrix ring did not provide pivot columns",
-            ));
-        };
-        let pivots = pivots
-            .iter()
-            .map(|value| super::size(std::slice::from_ref(value), 0, "pivot"))
-            .collect::<Result<Vec<_>, _>>()?;
-        let (result, guards) = crate::matrix::split_guards(ctx, result)?;
-        return row_reduction(ctx, result, &pivots, &guards).map(Value::Expr);
+        return Ok(Value::Expr(result));
     }
     let (dense, guards) = matrix_argument(ctx, "row_reduce", arguments, 0)?;
     let reduced = if let Some(a) = rational_matrix(ctx, &dense)? {
