@@ -1,19 +1,17 @@
 //! Rule sets: rules compiled for matching, tried in order, behind a
 //! decision tree.
 
+mod bindings;
 mod net;
 pub(crate) mod signature;
 
-use verin_kernel::{
-    Ctx, Error, ErrorKind, Expr, IdSet, NodeView, RuleTheorem, Truth, bound_symbols,
-};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, IdSet, RuleTheorem, Truth};
 
 use crate::conditions::decide;
 use crate::functions::Functions;
 use crate::matching::{Matcher, Pattern, Variable, pattern};
 use crate::rule::{RuleParts, parts};
-use crate::substitute::replace_placeholders;
-use crate::variable;
+use bindings::{Bindings, Scopes};
 use net::Net;
 pub(crate) use signature::Signatures;
 
@@ -28,8 +26,8 @@ pub struct RuleEntry {
 
 struct CompiledRule {
     entry: RuleEntry,
-    /// The pattern as the rule states it, and compiled.
-    source: Expr,
+    /// The symbols the pattern binds around its placeholders.
+    scopes: Scopes,
     pattern: Pattern,
     variables: Vec<Variable>,
     becomes: Expr,
@@ -186,7 +184,8 @@ impl RuleSet {
         bindings: &[Expr],
     ) -> Result<Expr, Error> {
         let parts = parts(ctx, self.functions, self.rules[index].entry.rule)?;
-        instantiate(ctx, self.functions, parts.pattern, parts.pattern, bindings)
+        let scopes = &self.rules[index].scopes;
+        Bindings::new(ctx, self.functions, scopes, bindings).put_in(parts.pattern)
     }
 
     fn try_rule(
@@ -206,20 +205,18 @@ impl RuleSet {
                     Error::new(ErrorKind::Internal, "a placeholder was left unbound")
                 })?);
             }
+            let mut bindings = Bindings::new(ctx, functions, &rule.scopes, &bindings);
+            if !bindings.consistent()? {
+                return Ok(false);
+            }
             if let Some(condition) = rule.condition {
-                let condition = instantiate(ctx, functions, rule.source, condition, &bindings)?;
+                let condition = bindings.put_in(condition)?;
                 if decide(ctx, condition)? != Truth::True {
                     return Ok(false);
                 }
             }
-            output = Some(instantiate(
-                ctx,
-                functions,
-                rule.source,
-                rule.becomes,
-                &bindings,
-            )?);
-            Ok(true)
+            output = bindings.replacement(rule.becomes)?;
+            Ok(output.is_some())
         })?;
         Ok(output)
     }
@@ -235,6 +232,11 @@ fn compile(ctx: &Ctx<'_>, functions: Functions, entry: RuleEntry) -> Result<Comp
     let mut variables = vec![None; arity as usize];
     let source = pattern;
     let pattern = pattern::compile(ctx, functions, source, &mut variables)?;
+    let scopes = if pattern.binds_symbols(ctx) {
+        Scopes::of(ctx, functions, source, arity as usize)?
+    } else {
+        Scopes::default()
+    };
     let variables: Vec<Variable> = variables
         .into_iter()
         .map(|v| {
@@ -250,91 +252,11 @@ fn compile(ctx: &Ctx<'_>, functions: Functions, entry: RuleEntry) -> Result<Comp
     let truth = ctx.construct_builtin(verin_kernel::BuiltinFunction::True, &[])?;
     Ok(CompiledRule {
         entry,
-        source,
+        scopes,
         pattern,
         variables,
         becomes,
         condition: (condition != truth).then_some(condition),
         signature,
     })
-}
-
-/// `e`, a part of a rule with this `pattern`, with each bound placeholder
-/// `#i` replaced by `bindings[i]`, which keeps its meaning under the
-/// binders of `e`: free slots are lifted, and a quantifier that would
-/// capture a symbol of the binding raises.
-pub(crate) fn instantiate(
-    ctx: &Ctx<'_>,
-    functions: Functions,
-    pattern: Expr,
-    e: Expr,
-    bindings: &[Expr],
-) -> Result<Expr, Error> {
-    replace_placeholders(ctx, functions, e, &mut |p, place| {
-        let Some(index) = variable::read(ctx, functions, p).and_then(|p| p.slot(ctx)) else {
-            return Ok(None);
-        };
-        let Some(&binding) = bindings.get(index as usize) else {
-            return Ok(None);
-        };
-        if !place.bound.is_empty() {
-            let mut free = IdSet::default();
-            ctx.collect_free_symbols(binding, &mut free)?;
-            for symbol in place.bound.iter().filter(|symbol| free.contains(symbol)) {
-                if !binds_around(ctx, functions, pattern, p, *symbol, bindings)? {
-                    return Err(Error::new(
-                        ErrorKind::InvalidArgument {
-                            parameter: "rules".into(),
-                        },
-                        "a rule would put a part that mentions a symbol under a for_all or exists that binds it; rename the bound symbol first",
-                    ));
-                }
-            }
-        }
-        ctx.lift_slots(binding, place.depth).map(Some)
-    })
-}
-
-/// Whether the pattern itself binds `symbol` around every occurrence of
-/// `placeholder`. What it matched there is about the bound symbol, so the
-/// rule may put it under a quantifier over the same symbol again.
-fn binds_around(
-    ctx: &Ctx<'_>,
-    functions: Functions,
-    pattern: Expr,
-    placeholder: Expr,
-    symbol: Expr,
-    bindings: &[Expr],
-) -> Result<bool, Error> {
-    let mut stack = vec![pattern];
-    while let Some(e) = stack.pop() {
-        if e == placeholder {
-            return Ok(false);
-        }
-        match ctx.view(e)? {
-            NodeView::Call {
-                function,
-                arguments,
-            } => {
-                let binds = bound_symbols(function, arguments).is_some_and(|(_, bound)| {
-                    bound.iter().any(|&bound| {
-                        let slot = variable::read(ctx, functions, bound).and_then(|p| p.slot(ctx));
-                        match slot {
-                            Some(index) => bindings.get(index as usize) == Some(&symbol),
-                            None => bound == symbol,
-                        }
-                    })
-                });
-                if !binds {
-                    stack.extend_from_slice(arguments);
-                }
-            }
-            NodeView::Apply { head, arguments } => {
-                stack.push(head);
-                stack.extend_from_slice(arguments);
-            }
-            _ => {}
-        }
-    }
-    Ok(true)
 }

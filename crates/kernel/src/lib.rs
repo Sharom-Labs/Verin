@@ -58,7 +58,8 @@ pub use cache::{Checkpoints, Compute, ResultCache};
 pub use construction::{Construction, RuleOutcome};
 pub use cost::{Cost, CostFunction};
 pub use ctx::{
-    BINDER_NAMES, CanonicalPolynomialCalls, ComplexProducts, Ctx, UnitProducts, bound_symbols,
+    ArgumentScope, BINDER_NAMES, CanonicalPolynomialCalls, ComplexProducts, Ctx, SymbolScope,
+    UnitProducts,
 };
 pub use decorations::{Decorations, Mark};
 pub use error::{Error, ErrorKind, IncompletePart};
@@ -72,7 +73,7 @@ pub use facts::{
 };
 pub use function::{
     BuiltinFunction, Commutativity, ConstructRule, FactsRule, FunctionDescriptor, FunctionId,
-    FunctionProperties, Identity,
+    FunctionProperties, Identity, SymbolBinding,
 };
 pub use handle::{Expr, WorkspaceId};
 pub use id_map::{IdHash, IdHasher, IdMap, IdSet};

@@ -1,13 +1,18 @@
 //! Abstract and instantiate discrete indices using lexical slots. The
 //! domain argument of a nested sum is *outside* its own binder.
 
-use verin_kernel::{BINDER_NAMES, Ctx, Error, ErrorKind, Expr, IdMap, NodeView, bound_symbols};
+use verin_kernel::{ArgumentScope, BINDER_NAMES, Ctx, Error, ErrorKind, Expr, IdMap, NodeView};
 
 /// Abstracts the given symbols into a canonical lexical lambda.
 pub fn abstract_body(ctx: &Ctx<'_>, body: Expr, variables: &[Expr]) -> Result<Expr, Error> {
     let arity =
         u32::try_from(variables.len()).map_err(|_| invalid("variables", "too many indices"))?;
-    let body = walk(ctx, body, variables, 0, &mut IdMap::default())?;
+    let mut abstraction = Abstraction {
+        ctx,
+        scopes: vec![variables.iter().copied().map(Some).collect()],
+        memo: IdMap::default(),
+    };
+    let body = abstraction.walk(body, 0, 0)?;
     ctx.lambda(arity, body)
 }
 
@@ -37,7 +42,8 @@ pub fn slotless_scalar(ctx: &Ctx<'_>, expression: Expr) -> Result<bool, Error> {
 }
 
 /// Specializes a lexical lambda. Lifts the values' free slots and refuses
-/// a value a quantifier would capture, as every application does.
+/// a value that a call binding symbols would capture, as every application
+/// does.
 pub fn instantiate(ctx: &Ctx<'_>, lambda: Expr, values: &[Expr]) -> Result<Expr, Error> {
     let NodeView::Lambda { arity, body } = ctx.view(lambda)? else {
         return Err(invalid("variables", "expected a bound summand or factor"));
@@ -48,109 +54,130 @@ pub fn instantiate(ctx: &Ctx<'_>, lambda: Expr, values: &[Expr]) -> Result<Expr,
     ctx.instantiate_body(body, values)
 }
 
-/// Replaces `variables` by the slots of a lambda put around `e`, which lies
-/// `depth` slots inside it, and moves the free slots of `e` past them.
-fn walk(
-    ctx: &Ctx<'_>,
-    e: Expr,
-    variables: &[Expr],
-    depth: u32,
-    memo: &mut IdMap<(Expr, u32), Expr>,
-) -> Result<Expr, Error> {
-    if let Some(&done) = memo.get(&(e, depth)) {
-        return Ok(done);
-    }
-    if memo.len().is_multiple_of(256) {
-        ctx.check()?;
-    }
-    let plus = |a: u32, b: u32| {
-        a.checked_add(b)
-            .ok_or_else(|| invalid("variables", "too many nested indices"))
-    };
-    let result = if matches!(ctx.view(e)?, NodeView::Symbol(_))
-        && let Some(i) = variables.iter().position(|&v| v == e)
-    {
-        ctx.slot(plus(depth, i as u32)?)?
-    } else if let Some((value, _)) = names(ctx, e)? {
-        walk(ctx, value, variables, depth, memo)?
-    } else {
-        match ctx.view(e)? {
-            NodeView::Slot(i) if i >= depth => ctx.slot(plus(i, variables.len() as u32)?)?,
+/// Replaces variables by the slots of a lambda put around the expression,
+/// and moves its free slots past them.
+struct Abstraction<'c, 'w> {
+    ctx: &'c Ctx<'w>,
+    /// The variables as each scope met so far sees them: `None` where a
+    /// call binds the same symbol. The numbering of the others stays.
+    scopes: Vec<Vec<Option<Expr>>>,
+    memo: IdMap<(Expr, u32, u32), Expr>,
+}
+
+impl Abstraction<'_, '_> {
+    /// `depth` counts the slots bound between the lambda and `e`.
+    fn walk(&mut self, e: Expr, scope: usize, depth: u32) -> Result<Expr, Error> {
+        let ctx = self.ctx;
+        let key = (e, scope as u32, depth);
+        if let Some(&done) = self.memo.get(&key) {
+            return Ok(done);
+        }
+        if self.memo.len().is_multiple_of(256) {
+            ctx.check()?;
+        }
+        let plus = |a: u32, b: u32| {
+            a.checked_add(b)
+                .ok_or_else(|| invalid("variables", "too many nested indices"))
+        };
+        let result = match ctx.view(e)? {
+            NodeView::Symbol(_) => match self.scopes[scope].iter().position(|&v| v == Some(e)) {
+                Some(index) => ctx.slot(plus(depth, index as u32)?)?,
+                None => e,
+            },
+            NodeView::Slot(slot) if slot >= depth => {
+                ctx.slot(plus(slot, self.scopes[scope].len() as u32)?)?
+            }
             NodeView::Lambda { arity, body } => {
-                let updated = walk(ctx, body, variables, plus(depth, arity)?, memo)?;
-                if body == updated {
+                let new = self.walk(body, scope, plus(depth, arity)?)?;
+                if new == body {
                     e
                 } else {
-                    ctx.lambda(arity, updated)?
+                    ctx.lambda(arity, new)?
                 }
             }
             NodeView::Call {
                 function,
                 arguments,
             } => {
-                let mut altered = Vec::with_capacity(arguments.len());
-                if let Some((body, bound)) = bound_symbols(function, arguments) {
-                    // Keep the slot numbering of the other indices. A named
-                    // quantifier masks the same symbol only in its own body.
-                    let hidden = variables
-                        .iter()
-                        .map(|&v| if bound.contains(&v) { e } else { v })
-                        .collect::<Vec<_>>();
-                    altered.extend_from_slice(bound);
-                    altered.push(walk(ctx, body, &hidden, depth, &mut IdMap::default())?);
+                if let Some((value, _)) = names(ctx, e)? {
+                    self.walk(value, scope, depth)?
                 } else {
-                    for &part in arguments {
-                        altered.push(walk(ctx, part, variables, depth, memo)?);
+                    let mut new = Vec::with_capacity(arguments.len());
+                    let binds = ctx.symbol_scope(function, arguments)?;
+                    let inner = match binds {
+                        Some(binds) if !binds.depends_on_bound() => {
+                            self.enter(scope, binds.bound())
+                        }
+                        _ => scope,
+                    };
+                    for (index, &argument) in arguments.iter().enumerate() {
+                        let outside = binds
+                            .is_some_and(|binds| binds.argument(index) == ArgumentScope::Outside);
+                        let scope = if outside { scope } else { inner };
+                        new.push(self.walk(argument, scope, depth)?);
                     }
-                }
-                if altered == arguments {
-                    e
-                } else {
-                    ctx.construct(function, &altered)?
+                    if new == arguments {
+                        e
+                    } else {
+                        ctx.construct(function, &new)?
+                    }
                 }
             }
             NodeView::Apply { head, arguments } => {
-                let new_head = walk(ctx, head, variables, depth, memo)?;
-                let args = arguments
-                    .iter()
-                    .map(|&p| walk(ctx, p, variables, depth, memo))
-                    .collect::<Result<Vec<_>, _>>()?;
-                if new_head == head && args == arguments {
+                let new_head = self.walk(head, scope, depth)?;
+                let new = self.all(arguments, scope, depth)?;
+                if new_head == head && new == arguments {
                     e
                 } else {
-                    ctx.apply(new_head, &args)?
+                    ctx.apply(new_head, &new)?
                 }
             }
             NodeView::Guarded { value, conditions } => {
-                let out = walk(ctx, value, variables, depth, memo)?;
-                let guards = conditions
-                    .iter()
-                    .map(|&p| walk(ctx, p, variables, depth, memo))
-                    .collect::<Result<Vec<_>, _>>()?;
-                if out == value && guards == conditions {
+                let new_value = self.walk(value, scope, depth)?;
+                let new = self.all(conditions, scope, depth)?;
+                if new_value == value && new == conditions {
                     e
                 } else {
-                    ctx.guarded(out, &guards)?
+                    ctx.guarded(new_value, &new)?
                 }
             }
-            NodeView::Pending(_) => walk(ctx, ctx.force(e)?, variables, depth, memo)?,
-            // An anonymous operator is its formula. A named one is closed.
-            NodeView::Operator {
-                name: None,
-                formula,
-            } => {
-                let updated = walk(ctx, formula, variables, depth, memo)?;
-                if updated == formula {
+            NodeView::Pending(_) => self.walk(ctx.force(e)?, scope, depth)?,
+            // An operator is its formula; one that depends on a variable is
+            // another operator, without the name.
+            NodeView::Operator { formula, .. } => {
+                let new = self.walk(formula, scope, depth)?;
+                if new == formula {
                     e
                 } else {
-                    ctx.restore_operator(None, updated)?
+                    ctx.restore_operator(None, new)?
                 }
             }
             _ => e,
+        };
+        self.memo.insert(key, result);
+        Ok(result)
+    }
+
+    fn all(&mut self, parts: &[Expr], scope: usize, depth: u32) -> Result<Vec<Expr>, Error> {
+        parts
+            .iter()
+            .map(|&part| self.walk(part, scope, depth))
+            .collect()
+    }
+
+    /// The scope inside a call that binds the symbols `bound`.
+    fn enter(&mut self, scope: usize, bound: &[Expr]) -> usize {
+        let visible = |v: &Option<Expr>| v.filter(|v| !bound.contains(v));
+        if self.scopes[scope].iter().all(|v| visible(v) == *v) {
+            return scope;
         }
-    };
-    memo.insert((e, depth), result);
-    Ok(result)
+        let inner: Vec<_> = self.scopes[scope].iter().map(visible).collect();
+        if let Some(known) = self.scopes.iter().position(|known| *known == inner) {
+            return known;
+        }
+        self.scopes.push(inner);
+        self.scopes.len() - 1
+    }
 }
 
 fn invalid(parameter: &str, message: &str) -> Error {

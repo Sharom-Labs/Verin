@@ -107,6 +107,7 @@ fn a_shared_body_is_rebuilt_once_and_endless_application_stops() {
         let itself = ctx.lambda(1, ctx.apply(slot(ctx, 0), &[slot(ctx, 0)])?)?;
         let error = ctx.apply(itself, &[itself]).unwrap_err();
         assert!(matches!(error.kind, ErrorKind::InvalidArgument { .. }));
+        assert!(error.message.contains("levels deep"));
         Ok(())
     });
 }

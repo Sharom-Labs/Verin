@@ -1,23 +1,35 @@
 //! Rebuilding an expression with its placeholders replaced.
 
-use verin_kernel::{Ctx, Error, Expr, FactBits, IdMap, NodeView, bound_symbols};
+use verin_kernel::{ArgumentScope, Ctx, Error, Expr, FactBits, IdMap, NodeView, SymbolScope};
 
 use crate::functions::Functions;
 
 /// Where a placeholder stands in the expression being rebuilt.
-#[derive(Default)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub(crate) struct Place {
     /// How many slots the lambdas around it bind.
     pub(crate) depth: u32,
-    /// The symbols the quantifiers around it bind, already rebuilt.
-    pub(crate) bound: Vec<Expr>,
+    /// The symbols the calls around it bind.
+    pub(crate) bound: Vec<Bound>,
+    /// It stands where a call names the symbols it binds.
+    pub(crate) names: bool,
+}
+
+/// A symbol bound around a placeholder, already rebuilt.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Bound {
+    pub(crate) symbol: Expr,
+    /// The expression names the symbol itself. Otherwise a placeholder
+    /// stands there: what it matched was chosen as the bound symbol.
+    pub(crate) literal: bool,
 }
 
 type Replace<'a> = &'a mut dyn FnMut(Expr, &Place) -> Result<Option<Expr>, Error>;
 
 /// Replaces every placeholder node `p` in `e` by `replace(p, place)` (or
 /// leaves it when that is `None`), rebuilding through construction bottom
-/// up. Only parts that contain a placeholder are visited.
+/// up. Only parts that contain a placeholder are visited, each once for
+/// every distinct place it stands in.
 pub(crate) fn replace_placeholders(
     ctx: &Ctx<'_>,
     functions: Functions,
@@ -28,48 +40,51 @@ pub(crate) fn replace_placeholders(
         ctx,
         functions,
         replace,
-        place: Place::default(),
+        outside: Place::default(),
+        inside: Vec::new(),
         memo: IdMap::default(),
     }
-    .walk(e)
+    .walk(e, 0)
 }
 
 struct Rebuild<'a, 'c, 'w> {
     ctx: &'c Ctx<'w>,
     functions: Functions,
     replace: Replace<'a>,
-    place: Place,
-    /// The parts rebuilt at the current place.
-    memo: IdMap<Expr, Expr>,
+    outside: Place,
+    /// The places under binders met so far, numbered from 1.
+    inside: Vec<Place>,
+    /// The parts rebuilt, by place.
+    memo: IdMap<(Expr, u32), Expr>,
 }
 
 impl Rebuild<'_, '_, '_> {
-    fn walk(&mut self, e: Expr) -> Result<Expr, Error> {
+    fn walk(&mut self, e: Expr, place: u32) -> Result<Expr, Error> {
         let ctx = self.ctx;
         if !ctx.facts(e)?.bits.contains(FactBits::HAS_PATTERN_VARIABLE) {
             return Ok(e);
         }
-        if let Some(&done) = self.memo.get(&e) {
+        if let Some(&done) = self.memo.get(&(e, place)) {
             return Ok(done);
+        }
+        if self.memo.len().is_multiple_of(256) {
+            ctx.check()?;
         }
         let result = match ctx.view(e)? {
             NodeView::Call { function, .. } if self.functions.is_placeholder(function) => {
-                (self.replace)(e, &self.place)?.unwrap_or(e)
+                let place = match place {
+                    0 => &self.outside,
+                    _ => &self.inside[place as usize - 1],
+                };
+                (self.replace)(e, place)?.unwrap_or(e)
             }
             NodeView::Call {
                 function,
                 arguments,
             } => {
-                let new = if let Some((body, bound)) = bound_symbols(function, arguments) {
-                    let mut new = self.all(bound)?;
-                    let outer = self.place.bound.len();
-                    self.place.bound.extend_from_slice(&new);
-                    let body = self.inside(body);
-                    self.place.bound.truncate(outer);
-                    new.push(body?);
-                    new
-                } else {
-                    self.all(arguments)?
+                let new = match ctx.symbol_scope(function, arguments)? {
+                    Some(scope) => self.scoped(scope, arguments, place)?,
+                    None => self.all(arguments, place)?,
                 };
                 if new == arguments {
                     e
@@ -78,42 +93,88 @@ impl Rebuild<'_, '_, '_> {
                 }
             }
             NodeView::Apply { head, arguments } => {
-                let head = self.walk(head)?;
-                ctx.apply(head, &self.all(arguments)?)?
+                let head = self.walk(head, place)?;
+                ctx.apply(head, &self.all(arguments, place)?)?
             }
             NodeView::Guarded { value, conditions } => {
-                let value = self.walk(value)?;
+                let value = self.walk(value, place)?;
                 let mut new = Vec::with_capacity(conditions.len());
                 for &condition in conditions {
-                    new.push(self.walk(condition)?);
+                    new.push(self.walk(condition, place)?);
                 }
                 ctx.guarded(value, &new)?
             }
             NodeView::Lambda { arity, body } => {
-                self.place.depth += arity;
-                let body = self.inside(body);
-                self.place.depth -= arity;
-                ctx.lambda(arity, body?)?
+                let mut inner = self.at(place).clone();
+                inner.depth += arity;
+                let inner = self.place(inner);
+                ctx.lambda(arity, self.walk(body, inner)?)?
             }
             _ => e,
         };
-        self.memo.insert(e, result);
+        self.memo.insert((e, place), result);
         Ok(result)
     }
 
-    /// Rebuilds `body` at the current place, one binder further in than the
-    /// parts remembered so far.
-    fn inside(&mut self, body: Expr) -> Result<Expr, Error> {
-        let outer = std::mem::take(&mut self.memo);
-        let result = self.walk(body);
-        self.memo = outer;
-        result
+    fn at(&self, place: u32) -> &Place {
+        match place {
+            0 => &self.outside,
+            _ => &self.inside[place as usize - 1],
+        }
     }
 
-    fn all(&mut self, arguments: &[Expr]) -> Result<Vec<Expr>, Error> {
+    /// The number of a place, new or met before.
+    fn place(&mut self, place: Place) -> u32 {
+        let known = self.inside.iter().position(|known| *known == place);
+        let index = known.unwrap_or_else(|| {
+            self.inside.push(place);
+            self.inside.len() - 1
+        });
+        index as u32 + 1
+    }
+
+    /// The arguments of a call that binds symbols.
+    fn scoped(
+        &mut self,
+        scope: SymbolScope<'_>,
+        arguments: &[Expr],
+        place: u32,
+    ) -> Result<Vec<Expr>, Error> {
+        let naming = self.place(Place {
+            names: true,
+            ..self.at(place).clone()
+        });
+        let mut inner = self.at(place).clone();
+        for &entry in scope.bound() {
+            let new = self.walk(entry, naming)?;
+            let mut symbols = Vec::new();
+            extend_argument(self.ctx, self.functions, entry, new, &mut symbols)?;
+            for symbol in symbols {
+                if matches!(self.ctx.view(symbol)?, NodeView::Symbol(_)) {
+                    inner.bound.retain(|bound| bound.symbol != symbol);
+                    let literal = symbol == entry;
+                    inner.bound.push(Bound { symbol, literal });
+                }
+            }
+        }
+        let inner = self.place(inner);
+        let mut new = Vec::with_capacity(arguments.len());
+        for (index, &argument) in arguments.iter().enumerate() {
+            let place = match scope.argument(index) {
+                ArgumentScope::Names => naming,
+                ArgumentScope::Inside => inner,
+                ArgumentScope::Outside => place,
+            };
+            let value = self.walk(argument, place)?;
+            extend_argument(self.ctx, self.functions, argument, value, &mut new)?;
+        }
+        Ok(new)
+    }
+
+    fn all(&mut self, arguments: &[Expr], place: u32) -> Result<Vec<Expr>, Error> {
         let mut new = Vec::with_capacity(arguments.len());
         for &argument in arguments {
-            let value = self.walk(argument)?;
+            let value = self.walk(argument, place)?;
             extend_argument(self.ctx, self.functions, argument, value, &mut new)?;
         }
         Ok(new)

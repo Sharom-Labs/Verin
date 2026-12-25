@@ -17,7 +17,7 @@
 use verin_kernel::{
     BuiltinFunction as F, Construction, Ctx, Decorations, Error, ErrorKind, Expr,
     FunctionDescriptor, FunctionProperties, NodeView, RegistrationError, RegistryBuilder,
-    RuleOutcome,
+    RuleOutcome, SymbolBinding,
 };
 
 pub const FINITE_SET: &str = "FiniteSet";
@@ -47,6 +47,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         arity: None,
         properties: FunctionProperties {
             keeps_argument_guards: true,
+            binds_symbols: Some(SymbolBinding::AfterElement),
             ..FunctionProperties::default()
         },
         construct: Some(image_set),

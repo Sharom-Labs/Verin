@@ -15,8 +15,8 @@
 //!
 //! Lambdas, rules, placeholders, and pending values are entered only where
 //! an operation says so: their insides are bound (slots, placeholders) or
-//! not computed yet. The binders `for_all` and `exists` bind the symbols
-//! listed before their body.
+//! not computed yet. Some calls bind symbols in their arguments, such as
+//! `for_all(x, …)` and `limit(e, x, to)` (see `SymbolBinding`).
 
 mod complete;
 mod description;
@@ -25,7 +25,7 @@ mod operation_count;
 mod repeated;
 mod substitution;
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView, bound_symbols};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView};
 
 use crate::functions::Functions;
 
@@ -103,7 +103,8 @@ pub(crate) fn part<'w>(ctx: &Ctx<'w>, heads: Heads, e: Expr) -> Result<Part<'w>,
                     function,
                     arguments,
                 }
-            } else if bound_symbols(function, arguments).is_some() || heads.is_pattern(function) {
+            } else if ctx.symbol_scope(function, arguments)?.is_some() || heads.is_pattern(function)
+            {
                 Part::Opaque
             } else {
                 Part::Call {

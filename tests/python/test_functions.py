@@ -252,3 +252,43 @@ def test_a_quantifier_in_a_function_does_not_capture_the_argument():
     assert even(n).free_symbols() == [n]
     with pytest.raises(InvalidArgument, match="rename the bound symbol"):
         even(k)
+
+
+def test_a_function_calls_itself():
+    count = Expression.parse("((r, n) ↦ Piecewise((0, n ≤ 0), otherwise=r(r, n - 1) + 1))")
+    assert count(count, 70) == 70
+    twice = Expression.parse("(f ↦ f(f))")
+    with pytest.raises(InvalidArgument, match="levels deep"):
+        twice(twice)
+
+
+def test_the_variable_of_a_limit_is_not_captured():
+    x, a = Symbol("x"), Symbol("a")
+    scoped = Function("scoped")
+    limit = scoped(a * x).limit(x, to=0)
+    assert limit.free_symbols() == [a, scoped]
+    with pytest.raises(InvalidArgument, match="rename the bound symbol"):
+        limit.substitute({scoped: Expression.parse("(t ↦ t + x)")})
+    with pytest.raises(InvalidArgument, match="rename the bound symbol"):
+        limit.substitute({a: x})
+    assert limit.sum(x, over=(1, 2)) == limit + limit
+    assert limit.sum(a, over=(1, 2)) == sum(scoped(n * x).limit(x, to=0) for n in (1, 2))
+
+
+def test_the_unknown_of_an_unsolved_equation_is_not_captured():
+    x, a = Symbol("x"), Symbol("a")
+    scoped = Function("scoped")
+    unsolved = Expression.parse("(a ↦ solve((x^5 + a*x + scoped(x) = 0,), (x,)))")
+    assert unsolved(a).free_symbols() == [a, scoped]
+    assert unsolved(a).substitute({x: 3}) == unsolved(a)
+    with pytest.raises(InvalidArgument, match="rename the bound symbol"):
+        unsolved(x)
+
+
+def test_an_integral_that_is_not_computed_has_no_value_at_a_point():
+    x, y, a = Symbol("x"), Symbol("y"), Symbol("a")
+    scoped = Function("scoped")
+    integral = (a * scoped(x)).integrate(x)
+    assert integral.substitute({x: y}) == (a * scoped(y)).integrate(y)
+    with pytest.raises(InvalidArgument, match="no value at a point"):
+        integral.substitute({x: 3})

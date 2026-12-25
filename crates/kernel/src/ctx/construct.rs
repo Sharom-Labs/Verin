@@ -718,12 +718,13 @@ impl<'w> Ctx<'w> {
         self.apply_nested(head, arguments, 0)
     }
 
-    /// [`apply`](Self::apply) inside `calls` applications in progress.
+    /// [`apply`](Self::apply) set off `outer` levels deep inside another
+    /// application, or by none where that is 0.
     pub(super) fn apply_nested(
         &self,
         head: Expr,
         arguments: &[Expr],
-        calls: u32,
+        outer: u32,
     ) -> Result<Expr, Error> {
         let mut guards = Handles::with_capacity(0);
         let head = self.strip_guard(head, &mut guards)?;
@@ -735,7 +736,7 @@ impl<'w> Ctx<'w> {
         let arguments = self.strip_guards(given, &mut guards)?;
         let result = match self.view(head)? {
             NodeView::Operator { formula, .. } => {
-                self.apply_operator(formula, &arguments, calls)?
+                self.apply_operator(formula, &arguments, outer)?
             }
             NodeView::Lambda { arity, body } => {
                 if arity as usize != arguments.len() {
@@ -749,7 +750,7 @@ impl<'w> Ctx<'w> {
                         ),
                     ));
                 }
-                self.instantiate_nested(body, &arguments, calls)?
+                self.instantiate_nested(body, &arguments, outer)?
             }
             _ => {
                 if guards.is_empty() {

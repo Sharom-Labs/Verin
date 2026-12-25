@@ -106,6 +106,7 @@ fn extended() -> Arc<Registry> {
         identity: Some(Identity::Integer(0)),
         holds_arguments: true,
         keeps_argument_guards: false,
+        ..FunctionProperties::default()
     };
     b.builtin_function(BuiltinFunction::Tuple, descriptor("tuple", holds, None))
         .unwrap();

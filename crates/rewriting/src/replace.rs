@@ -1,8 +1,8 @@
 //! `replace_matching`: applying a rule set throughout an expression.
 
 use verin_kernel::{
-    Ctx, Error, ErrorKind, Expr, IdMap, IdSet, NodeView, OperationId, Step, SymbolOptions, Value,
-    bound_symbols,
+    ArgumentScope, BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, IdSet, NodeView,
+    OperationId, Step, SymbolOptions, SymbolScope, Value,
 };
 
 use crate::functions::Functions;
@@ -82,7 +82,7 @@ struct Pass<'r, 'c, 'w> {
     memo: IdMap<Expr, Expr>,
     signatures: Signatures,
     candidates: Vec<u32>,
-    /// The symbols the rules mention, once a quantifier has been met.
+    /// The symbols the rules mention, once a call that binds symbols has been met.
     mentioned: Option<IdSet<Expr>>,
     /// How many bound symbols were renamed, to name the next one.
     renamed: u32,
@@ -164,14 +164,20 @@ impl Pass<'_, '_, '_> {
                 if function == self.functions.rule || function == self.functions.pattern_variable {
                     return Ok(e);
                 }
-                if let Some((body, bound)) = bound_symbols(function, arguments) {
-                    let rewritten = self.under_quantifier(body, bound)?;
-                    if rewritten == body {
-                        return Ok(e);
+                if let Some(scope) = self.ctx.symbol_scope(function, arguments)? {
+                    let mut new = Vec::with_capacity(arguments.len());
+                    for (index, &argument) in arguments.iter().enumerate() {
+                        new.push(match scope.argument(index) {
+                            ArgumentScope::Names => self.names(argument, scope)?,
+                            ArgumentScope::Inside => self.inside(argument, scope)?,
+                            ArgumentScope::Outside => self.rewrite(argument)?,
+                        });
                     }
-                    let mut new = bound.to_vec();
-                    new.push(rewritten);
-                    return self.ctx.construct(function, &new);
+                    return if new == arguments {
+                        Ok(e)
+                    } else {
+                        self.ctx.construct(function, &new)
+                    };
                 }
                 let mut changed = false;
                 let mut new = Vec::with_capacity(arguments.len());
@@ -205,11 +211,40 @@ impl Pass<'_, '_, '_> {
         }
     }
 
-    /// Rewrites the body of a quantifier. A symbol in a rule is the free
-    /// one, so where a rule mentions a bound symbol the bound one takes
-    /// another name meanwhile: the rule neither matches it nor is captured.
-    fn under_quantifier(&mut self, body: Expr, bound: &[Expr]) -> Result<Expr, Error> {
+    /// Rewrites what stands in the place of bound symbols: a symbol is a
+    /// name and stays, anything else (`f(t)` as an unknown) is a part.
+    fn names(&mut self, e: Expr, scope: SymbolScope<'_>) -> Result<Expr, Error> {
         let ctx = self.ctx;
+        match ctx.view(e)? {
+            NodeView::Symbol(_) => Ok(e),
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Tuple.id() => {
+                let mut new = Vec::with_capacity(arguments.len());
+                for &entry in arguments {
+                    new.push(match ctx.view(entry)? {
+                        NodeView::Symbol(_) => entry,
+                        _ => self.inside(entry, scope)?,
+                    });
+                }
+                if new == arguments {
+                    Ok(e)
+                } else {
+                    ctx.construct(function, &new)
+                }
+            }
+            _ => self.inside(e, scope),
+        }
+    }
+
+    /// Rewrites an argument that symbols are bound in. A symbol in a rule
+    /// is the free one, so where a rule mentions a bound symbol the bound
+    /// one takes another name meanwhile: the rule neither matches it nor is
+    /// captured.
+    fn inside(&mut self, body: Expr, scope: SymbolScope<'_>) -> Result<Expr, Error> {
+        let ctx = self.ctx;
+        let bound = scope.bound();
         let mentioned = match self.mentioned.take() {
             Some(mentioned) => mentioned,
             None => self.rules.free_symbols(ctx)?,
@@ -252,7 +287,7 @@ impl Pass<'_, '_, '_> {
                 ErrorKind::InvalidArgument {
                     parameter: "rules".into(),
                 },
-                "a rule would put a symbol under a for_all or exists that binds it; rename the bound symbol first",
+                "a rule would put a symbol where a call such as for_all or limit binds it; rename the bound symbol first",
             ));
         }
         substitute(ctx, rewritten, &back)

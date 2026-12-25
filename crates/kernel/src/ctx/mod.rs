@@ -1,6 +1,6 @@
 mod assumed;
 mod binders;
-pub use binders::{BINDER_NAMES, bound_symbols};
+pub use binders::{ArgumentScope, BINDER_NAMES, SymbolScope};
 mod construct;
 pub use construct::CanonicalPolynomialCalls;
 mod dispatch;
