@@ -186,7 +186,7 @@ impl<'c, 'w> Terms<'c, 'w> {
         })
     }
 
-    fn condition_tree(&mut self, expr: Expr) -> Result<Condition, Error> {
+    fn condition_tree(&mut self, expr: Expr, direct_guard: bool) -> Result<Condition, Error> {
         use BuiltinFunction as B;
         let NodeView::Call {
             function,
@@ -211,13 +211,13 @@ impl<'c, 'w> Terms<'c, 'w> {
         if let Some(op) = connective {
             return Ok(Condition::Connect(
                 op,
-                items(arguments, &mut |e| self.condition_tree(e))?,
+                items(arguments, &mut |e| self.condition_tree(e, false))?,
             ));
         }
         if is(B::Not)
             && let &[e] = arguments
         {
-            return Ok(Condition::Not(Box::new(self.condition_tree(e)?)));
+            return Ok(Condition::Not(Box::new(self.condition_tree(e, false)?)));
         }
         let &[left, right] = arguments else {
             return Err(unsupported("a condition with an unexpected shape"));
@@ -237,7 +237,12 @@ impl<'c, 'w> Terms<'c, 'w> {
         .into_iter()
         .find_map(|(b, rel)| is(b).then_some(rel))
         .ok_or_else(|| unsupported("an unknown relation"))?;
-        if !matches!(rel, Relation::Equal | Relation::NotEqual) {
+        // Complex.lt_def and le_def require equal imaginary parts. Thus a
+        // direct guard against a rational bound already requires a real
+        // value. This does not hold for its negation or an else branch.
+        if !matches!(rel, Relation::Equal | Relation::NotEqual)
+            && !(direct_guard && (self.literal_bound(left)? || self.literal_bound(right)?))
+        {
             self.require_ordered(arguments)?;
         }
         Ok(Condition::Compare(rel, self.tree(left)?, self.tree(right)?))
@@ -284,7 +289,18 @@ impl<'c, 'w> Terms<'c, 'w> {
     }
 
     pub(crate) fn condition(&mut self, expr: Expr) -> Result<String, Error> {
-        let tree = self.condition_tree(expr)?;
+        self.render_condition(expr, true)
+    }
+
+    fn literal_bound(&self, e: Expr) -> Result<bool, Error> {
+        Ok(matches!(
+            self.ctx.view(e)?,
+            NodeView::Integer(_) | NodeView::Rational(_)
+        ))
+    }
+
+    fn render_condition(&mut self, expr: Expr, direct_guard: bool) -> Result<String, Error> {
+        let tree = self.condition_tree(expr, direct_guard)?;
         self.render(&model::condition(&tree).ok_or_else(partial_guard)?)
     }
 
@@ -305,7 +321,7 @@ impl<'c, 'w> Terms<'c, 'w> {
             }
             return Ok(side);
         }
-        let guards = items(guards, &mut |e| self.condition_tree(e))?;
+        let guards = items(guards, &mut |e| self.condition_tree(e, true))?;
         let tree = self.tree(value)?;
         self.render_side(
             model::translate(&tree, &guards).ok_or_else(partial_guard)?,
@@ -376,7 +392,7 @@ impl<'c, 'w> Terms<'c, 'w> {
     /// comparison may instead be partial: keep its operands' domains apart
     /// from the proposition tested, so undefined never means false.
     fn branch_condition(&mut self, condition: Expr) -> Result<(String, Vec<String>, bool), Error> {
-        match self.condition(condition) {
+        match self.render_condition(condition, false) {
             Ok(test) => return Ok((test, Vec::new(), false)),
             Err(error) if matches!(error.kind, ErrorKind::InvalidArgument { .. }) => {}
             Err(error) => return Err(error),
