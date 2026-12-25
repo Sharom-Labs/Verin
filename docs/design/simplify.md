@@ -265,7 +265,10 @@ custom names cannot collide. Names are tried in lexical order, rules within
 one set in caller order. Custom methods run on parts after the built-in
 strategy and are never admitted to an equality class. A sweep must not
 raise the whole cost; an equal-cost custom rewrite may be kept but does not
-start a new sweep. Callbacks are eager, not memoized or deferred.
+start a new sweep. Callbacks are eager, not memoized or deferred. An
+exception raised by a Python callback, also by a callable `cost=`, stops the
+simplification and comes through unchanged; a Ctrl-C there raises
+`Cancelled` as anywhere else.
 
 A result that uses an unchecked custom method is conditional on its
 correctness. The existing report names those assumptions and cannot return

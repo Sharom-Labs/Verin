@@ -26,6 +26,26 @@ pub(crate) enum Pattern {
     },
 }
 
+impl Pattern {
+    /// Whether some call in the pattern binds symbols around placeholders.
+    pub(crate) fn binds_symbols(&self, ctx: &Ctx<'_>) -> bool {
+        match self {
+            Pattern::Literal(_) | Pattern::Variable(_) => false,
+            Pattern::Call {
+                function,
+                arguments,
+                ..
+            } => {
+                ctx.symbol_binding(*function).is_some()
+                    || arguments.iter().any(|part| part.binds_symbols(ctx))
+            }
+            Pattern::Apply { head, arguments } => {
+                head.binds_symbols(ctx) || arguments.iter().any(|part| part.binds_symbols(ctx))
+            }
+        }
+    }
+}
+
 /// How a call's arguments are matched.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CallKind {

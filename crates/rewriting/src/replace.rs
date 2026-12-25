@@ -1,9 +1,13 @@
 //! `replace_matching`: applying a rule set throughout an expression.
 
-use verin_kernel::{Ctx, Error, ErrorKind, Expr, IdMap, NodeView, OperationId, Step, Value};
+use verin_kernel::{
+    ArgumentScope, BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, IdSet, NodeView,
+    OperationId, Step, SymbolOptions, SymbolScope, Value,
+};
 
 use crate::functions::Functions;
 use crate::rule_set::{RuleSet, Signatures};
+use crate::structure::substitute;
 
 /// Where rewriting looks first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,6 +58,8 @@ pub fn replace_matching(
         memo: IdMap::default(),
         signatures: Signatures::default(),
         candidates: Vec::new(),
+        mentioned: None,
+        renamed: 0,
     };
     let mut current = e;
     loop {
@@ -76,6 +82,10 @@ struct Pass<'r, 'c, 'w> {
     memo: IdMap<Expr, Expr>,
     signatures: Signatures,
     candidates: Vec<u32>,
+    /// The symbols the rules mention, once a call that binds symbols has been met.
+    mentioned: Option<IdSet<Expr>>,
+    /// How many bound symbols were renamed, to name the next one.
+    renamed: u32,
 }
 
 impl Pass<'_, '_, '_> {
@@ -154,6 +164,21 @@ impl Pass<'_, '_, '_> {
                 if function == self.functions.rule || function == self.functions.pattern_variable {
                     return Ok(e);
                 }
+                if let Some(scope) = self.ctx.symbol_scope(function, arguments)? {
+                    let mut new = Vec::with_capacity(arguments.len());
+                    for (index, &argument) in arguments.iter().enumerate() {
+                        new.push(match scope.argument(index) {
+                            ArgumentScope::Names => self.names(argument, scope)?,
+                            ArgumentScope::Inside => self.inside(argument, scope)?,
+                            ArgumentScope::Outside => self.rewrite(argument)?,
+                        });
+                    }
+                    return if new == arguments {
+                        Ok(e)
+                    } else {
+                        self.ctx.construct(function, &new)
+                    };
+                }
                 let mut changed = false;
                 let mut new = Vec::with_capacity(arguments.len());
                 for &argument in arguments {
@@ -184,5 +209,87 @@ impl Pass<'_, '_, '_> {
             }
             _ => Ok(e),
         }
+    }
+
+    /// Rewrites what stands in the place of bound symbols: a symbol is a
+    /// name and stays, anything else (`f(t)` as an unknown) is a part.
+    fn names(&mut self, e: Expr, scope: SymbolScope<'_>) -> Result<Expr, Error> {
+        let ctx = self.ctx;
+        match ctx.view(e)? {
+            NodeView::Symbol(_) => Ok(e),
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Tuple.id() => {
+                let mut new = Vec::with_capacity(arguments.len());
+                for &entry in arguments {
+                    new.push(match ctx.view(entry)? {
+                        NodeView::Symbol(_) => entry,
+                        _ => self.inside(entry, scope)?,
+                    });
+                }
+                if new == arguments {
+                    Ok(e)
+                } else {
+                    ctx.construct(function, &new)
+                }
+            }
+            _ => self.inside(e, scope),
+        }
+    }
+
+    /// Rewrites an argument that symbols are bound in. A symbol in a rule
+    /// is the free one, so where a rule mentions a bound symbol the bound
+    /// one takes another name meanwhile: the rule neither matches it nor is
+    /// captured.
+    fn inside(&mut self, body: Expr, scope: SymbolScope<'_>) -> Result<Expr, Error> {
+        let ctx = self.ctx;
+        let bound = scope.bound();
+        let mentioned = match self.mentioned.take() {
+            Some(mentioned) => mentioned,
+            None => self.rules.free_symbols(ctx)?,
+        };
+        let clashing: Vec<Expr> = bound
+            .iter()
+            .copied()
+            .filter(|symbol| mentioned.contains(symbol))
+            .collect();
+        self.mentioned = Some(mentioned);
+        if clashing.is_empty() {
+            return self.rewrite(body);
+        }
+        let mut there = Vec::with_capacity(clashing.len());
+        let mut back = Vec::with_capacity(clashing.len());
+        for symbol in clashing {
+            let NodeView::Symbol(id) = ctx.view(symbol)? else {
+                continue;
+            };
+            let definition = ctx.symbol_definition(id)?;
+            let options = SymbolOptions {
+                decorations: definition.decorations.clone(),
+                domain: definition.domain,
+            };
+            // Counted from the top, away from the numbers of `as_equation`.
+            let fresh = ctx.fresh_symbol(u32::MAX - self.renamed, options)?;
+            self.renamed += 1;
+            there.push((symbol, fresh));
+            back.push((fresh, symbol));
+        }
+        let renamed = substitute(ctx, body, &there)?;
+        let rewritten = self.rewrite(renamed)?;
+        if rewritten == renamed {
+            return Ok(body);
+        }
+        let mut free = IdSet::default();
+        ctx.collect_free_symbols(rewritten, &mut free)?;
+        if there.iter().any(|(symbol, _)| free.contains(symbol)) {
+            return Err(Error::new(
+                ErrorKind::InvalidArgument {
+                    parameter: "rules".into(),
+                },
+                "a rule would put a symbol where a call such as for_all or limit binds it; rename the bound symbol first",
+            ));
+        }
+        substitute(ctx, rewritten, &back)
     }
 }

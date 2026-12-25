@@ -9,6 +9,7 @@
 //! the settings in effect, releases the GIL, and maps errors, panics, and
 //! Ctrl-C to the Python exception hierarchy.
 
+mod callbacks;
 mod classes;
 mod computation;
 mod condition;

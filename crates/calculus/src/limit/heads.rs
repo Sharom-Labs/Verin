@@ -11,7 +11,7 @@
 
 use verin_kernel::{
     Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor, FunctionId, FunctionProperties,
-    Integer, NodeView, PropertyValue, RegistrationError, RegistryBuilder, Value,
+    Integer, NodeView, PropertyValue, RegistrationError, RegistryBuilder, SymbolBinding, Value,
 };
 use verin_rewriting::UNEVALUATED_OPERATION;
 
@@ -27,19 +27,25 @@ fn plain(
     builder: &mut RegistryBuilder,
     name: &str,
     arity: Option<u32>,
+    binds_symbols: Option<SymbolBinding>,
 ) -> Result<FunctionId, RegistrationError> {
     builder.function(FunctionDescriptor {
         name: name.into(),
         decorations: Decorations::default(),
         arity,
-        properties: FunctionProperties::default(),
+        properties: FunctionProperties {
+            binds_symbols,
+            ..FunctionProperties::default()
+        },
         construct: None,
         facts: None,
     })
 }
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    let limit = plain(builder, LIMIT, None)?;
+    // The variable is bound in the expression, not in the point.
+    let binding = |fewest, most| Some(SymbolBinding::Second { fewest, most });
+    let limit = plain(builder, LIMIT, None, binding(3, 4))?;
     let key = builder.property_key(UNEVALUATED_OPERATION);
     builder.function_property(limit, key, PropertyValue::Flag(true))?;
     let no_limit = builder.function(FunctionDescriptor {
@@ -48,6 +54,8 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         arity: None,
         properties: FunctionProperties {
             holds_arguments: true,
+            // `no_limit(problem, evidence)` has no variable of its own.
+            binds_symbols: binding(4, 5),
             ..Default::default()
         },
         construct: Some(|call| {
@@ -69,8 +77,8 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     })?;
     let complete = builder.property_key(verin_rewriting::COMPLETE_OUTCOME);
     builder.function_property(no_limit, complete, PropertyValue::Flag(true))?;
-    plain(builder, ONE_SIDED_LIMITS, Some(2))?;
-    plain(builder, OSCILLATION_BOUNDS, Some(2))?;
+    plain(builder, ONE_SIDED_LIMITS, Some(2), None)?;
+    plain(builder, OSCILLATION_BOUNDS, Some(2), None)?;
     builder.operation("no_limit.left", |ctx, args| side_evidence(ctx, args, 0))?;
     builder.operation("no_limit.right", |ctx, args| side_evidence(ctx, args, 1))?;
     builder.operation("no_limit.bounds", |ctx, args| {

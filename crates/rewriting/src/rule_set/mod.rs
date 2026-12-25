@@ -1,17 +1,17 @@
 //! Rule sets: rules compiled for matching, tried in order, behind a
 //! decision tree.
 
+mod bindings;
 mod net;
 pub(crate) mod signature;
 
-use verin_kernel::{Ctx, Error, ErrorKind, Expr, RuleTheorem, Truth};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, IdSet, RuleTheorem, Truth};
 
 use crate::conditions::decide;
 use crate::functions::Functions;
 use crate::matching::{Matcher, Pattern, Variable, pattern};
 use crate::rule::{RuleParts, parts};
-use crate::substitute::replace_placeholders;
-use crate::variable;
+use bindings::{Bindings, Scopes};
 use net::Net;
 pub(crate) use signature::Signatures;
 
@@ -26,6 +26,8 @@ pub struct RuleEntry {
 
 struct CompiledRule {
     entry: RuleEntry,
+    /// The symbols the pattern binds around its placeholders.
+    scopes: Scopes,
     pattern: Pattern,
     variables: Vec<Variable>,
     becomes: Expr,
@@ -53,6 +55,15 @@ pub struct Rewrite {
 }
 
 impl RuleSet {
+    /// The symbols the rules mention outside their own binders.
+    pub(crate) fn free_symbols(&self, ctx: &Ctx<'_>) -> Result<IdSet<Expr>, Error> {
+        let mut found = IdSet::default();
+        for rule in &self.rules {
+            ctx.collect_free_symbols(rule.entry.rule, &mut found)?;
+        }
+        Ok(found)
+    }
+
     /// Compiles `entries`, keeping their order.
     pub fn new(ctx: &Ctx<'_>, entries: &[RuleEntry]) -> Result<RuleSet, Error> {
         let functions = Functions::of(ctx)?;
@@ -173,7 +184,8 @@ impl RuleSet {
         bindings: &[Expr],
     ) -> Result<Expr, Error> {
         let parts = parts(ctx, self.functions, self.rules[index].entry.rule)?;
-        instantiate(ctx, self.functions, parts.pattern, bindings)
+        let scopes = &self.rules[index].scopes;
+        Bindings::new(ctx, self.functions, scopes, bindings).put_in(parts.pattern)
     }
 
     fn try_rule(
@@ -193,14 +205,18 @@ impl RuleSet {
                     Error::new(ErrorKind::Internal, "a placeholder was left unbound")
                 })?);
             }
+            let mut bindings = Bindings::new(ctx, functions, &rule.scopes, &bindings);
+            if !bindings.consistent()? {
+                return Ok(false);
+            }
             if let Some(condition) = rule.condition {
-                let condition = instantiate(ctx, functions, condition, &bindings)?;
+                let condition = bindings.put_in(condition)?;
                 if decide(ctx, condition)? != Truth::True {
                     return Ok(false);
                 }
             }
-            output = Some(instantiate(ctx, functions, rule.becomes, &bindings)?);
-            Ok(true)
+            output = bindings.replacement(rule.becomes)?;
+            Ok(output.is_some())
         })?;
         Ok(output)
     }
@@ -214,7 +230,13 @@ fn compile(ctx: &Ctx<'_>, functions: Functions, entry: RuleEntry) -> Result<Comp
         condition,
     } = parts(ctx, functions, entry.rule)?;
     let mut variables = vec![None; arity as usize];
-    let pattern = pattern::compile(ctx, functions, pattern, &mut variables)?;
+    let source = pattern;
+    let pattern = pattern::compile(ctx, functions, source, &mut variables)?;
+    let scopes = if pattern.binds_symbols(ctx) {
+        Scopes::of(ctx, functions, source, arity as usize)?
+    } else {
+        Scopes::default()
+    };
     let variables: Vec<Variable> = variables
         .into_iter()
         .map(|v| {
@@ -230,24 +252,11 @@ fn compile(ctx: &Ctx<'_>, functions: Functions, entry: RuleEntry) -> Result<Comp
     let truth = ctx.construct_builtin(verin_kernel::BuiltinFunction::True, &[])?;
     Ok(CompiledRule {
         entry,
+        scopes,
         pattern,
         variables,
         becomes,
         condition: (condition != truth).then_some(condition),
         signature,
-    })
-}
-
-/// `e` with each bound placeholder `#i` replaced by `bindings[i]`.
-pub(crate) fn instantiate(
-    ctx: &Ctx<'_>,
-    functions: Functions,
-    e: Expr,
-    bindings: &[Expr],
-) -> Result<Expr, Error> {
-    replace_placeholders(ctx, functions, e, &mut |p| {
-        Ok(variable::read(ctx, functions, p)
-            .and_then(|p| p.slot(ctx))
-            .and_then(|index| bindings.get(index as usize).copied()))
     })
 }

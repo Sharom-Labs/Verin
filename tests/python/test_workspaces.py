@@ -4,6 +4,7 @@ import pytest
 
 from verin import (
     Condition,
+    Expression,
     PositiveReals,
     Rational,
     Symbol,
@@ -78,3 +79,16 @@ def test_restart_rejects_old_values_and_pending_computations(tmp_path):
     with pytest.raises(StaleExpression):
         x + old_integer
     assert str(x + 1) == "x + 1"
+
+
+def test_a_value_with_shared_parts_moves_to_another_workspace():
+    def tower():
+        value = Expression.parse("(t ↦ t)")
+        for _ in range(60):
+            value = Expression.parse("((f, g) ↦ (f, g))")(value, value)
+        return value
+
+    # Written out it has 2^60 parts.
+    outside = tower()
+    with Workspace():
+        assert Expression.parse("(f ↦ f)")(outside) == tower()

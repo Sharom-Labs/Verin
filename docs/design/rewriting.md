@@ -107,6 +107,18 @@ awaiting approval (marked).
   `Verin.Rules.*` theorem). Its claim is
   `implies(and(rule equations), equal(expression, result))`; the checker never
   raises `ClaimRefuted` for a false user rule.
+- **Bound symbols:** a symbol in a rule is the free one. Where a call binds a
+  symbol (`for_all`, `limit`, and the others in
+  [expressions and types](expressions-and-types.md)), a rule neither matches
+  nor renames it. A rewrite that would put a symbol where a call binds it
+  raises `InvalidArgument`, as `substitute` does.
+- **Placeholders and scopes:** what a placeholder matched where the pattern
+  binds `x` is about that `x`. It can go where `becomes` binds the same
+  symbol again; a rule that would let it out does not apply, so
+  `for_all(n, a > 0)` → `a > 0` rewrites only where `a` does not depend on
+  `n`. A placeholder that matched one thing about a bound and a free `x` does
+  not match either. A `where` condition may talk about the bound symbol. A
+  rule may bind a symbol it matched: `h(n)` → `for_all(n, f(n) > 0)`.
 - **Public spelling (2026-12-18):** Python uses `Rule(pattern, becomes=…,
   where=…)` and `replace_matching(pattern, becomes=…, where=…)`, or a rule or
   ordered list of rules without `becomes`. The generated Rust option is
@@ -136,8 +148,9 @@ cost follows the number of distinct nodes, never the size written out.
 - **`free_symbols()`**: the symbols an expression depends on, once each, in
   canonical order. It includes the head of an undefined function's call (`q`
   in `q(t)`, and in `q′(t)`), guard conditions, lambda bodies, and rule
-  contents. `for_all`
-  and `exists` bind their symbols, and pending values are forced.
+  contents.
+  Symbols that a call binds (`for_all(x, …)`, `limit(e, x, to)`) are not free,
+  and pending values are forced.
 - **`operation_count(unique=False)`**: a sum of `n` terms or a product of
   `n` factors counts `n - 1`, and every other call (powers included) and
   every application of an undefined function counts 1 (a derivative head
@@ -155,8 +168,9 @@ cost follows the number of distinct nodes, never the size written out.
   `{q′(t): u(t), q(t): x}` together to replace both). The
   result is rebuilt through construction, so it simplifies, and it can raise
   `Undefined` (`1/x` at `x = 0`). Any other key raises `InvalidArgument`
-  pointing to `substitute_exact`. Symbols bound by `for_all`/`exists` are not
-  replaced, and a value that would be captured by a binder raises
+  pointing to `substitute_exact`. Where a call binds a symbol, that symbol
+  and calls that mention it are not replaced (a bound `x` makes `q(x)`
+  another one than outside), and a value that would be captured raises
   `InvalidArgument`.
 - **`substitute_exact(replacements)`**: replaces nodes literally (`hold(x)`,
   `x + y` as a whole node, never part of `x + y + z`). A key given twice raises

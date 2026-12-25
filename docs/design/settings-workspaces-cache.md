@@ -68,6 +68,7 @@ works inside `with Workspace():`; symbols from another workspace raise `Workspac
 Ctrl-C: a watcher thread reads Python's signal wakeup descriptor and cancels the main
 thread's released engine call, which raises `Cancelled` (also a `KeyboardInterrupt`);
 Python's own handler still runs. Operator fast paths keep the GIL and see Ctrl-C on return.
+A call made by a callback belongs to the call that runs the callback: Ctrl-C stops both.
 
 ## The disk cache
 

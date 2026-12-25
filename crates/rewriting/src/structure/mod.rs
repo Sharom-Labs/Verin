@@ -15,8 +15,8 @@
 //!
 //! Lambdas, rules, placeholders, and pending values are entered only where
 //! an operation says so: their insides are bound (slots, placeholders) or
-//! not computed yet. The binders `for_all` and `exists` bind the symbols
-//! listed before their body.
+//! not computed yet. Some calls bind symbols in their arguments, such as
+//! `for_all(x, …)` and `limit(e, x, to)` (see `SymbolBinding`).
 
 mod complete;
 mod description;
@@ -55,12 +55,6 @@ impl Heads {
     /// `tuple` and `matrix`: structure, not computation.
     pub(crate) fn is_container(self, function: FunctionId) -> bool {
         function == BuiltinFunction::Tuple.id() || Some(function) == self.matrix
-    }
-
-    /// `for_all` and `exists`: their arguments but the last are the
-    /// symbols they bind.
-    pub(crate) fn is_binder(self, function: FunctionId) -> bool {
-        function == BuiltinFunction::ForAll.id() || function == BuiltinFunction::Exists.id()
     }
 
     /// Rules and placeholders: bound pattern pieces.
@@ -109,7 +103,8 @@ pub(crate) fn part<'w>(ctx: &Ctx<'w>, heads: Heads, e: Expr) -> Result<Part<'w>,
                     function,
                     arguments,
                 }
-            } else if heads.is_binder(function) || heads.is_pattern(function) {
+            } else if ctx.symbol_scope(function, arguments)?.is_some() || heads.is_pattern(function)
+            {
                 Part::Opaque
             } else {
                 Part::Call {

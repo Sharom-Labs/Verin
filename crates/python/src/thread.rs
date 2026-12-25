@@ -8,6 +8,7 @@ use std::sync::{Arc, Weak};
 use pyo3::{Py, PyAny};
 use verin::{Run, Settings};
 
+use crate::callbacks::Raised;
 use crate::workspaces::Workspace;
 
 /// The last run built on a thread and what it was built from.
@@ -22,6 +23,11 @@ pub(crate) struct CachedRun {
 pub(crate) struct ThreadState {
     /// Python's main thread: the one Ctrl-C interrupts.
     pub(crate) main: Cell<bool>,
+    /// How many released engine calls of the main thread are in progress: a
+    /// callback runs inside one and may start another.
+    pub(crate) released: Cell<u32>,
+    /// Where the callbacks of the engine call in progress keep an exception.
+    pub(crate) raised: Cell<Option<Raised>>,
     /// One-shot sender used by the Python signal tests.
     pub(crate) test_interrupt: Cell<Option<Py<PyAny>>>,
     /// Inside an engine call, where a panic becomes `InternalError`.
@@ -38,6 +44,8 @@ thread_local! {
     pub(crate) static STATE: ThreadState = const {
         ThreadState {
             main: Cell::new(false),
+            released: Cell::new(0),
+            raised: Cell::new(None),
             test_interrupt: Cell::new(None),
             inside_engine: Cell::new(false),
             panic_message: RefCell::new(None),

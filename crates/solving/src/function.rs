@@ -12,7 +12,7 @@
 
 use verin_kernel::{
     Ctx, Decorations, Error, Expr, FunctionDescriptor, FunctionProperties, PropertyValue,
-    RegistrationError, RegistryBuilder,
+    RegistrationError, RegistryBuilder, SymbolBinding,
 };
 use verin_rewriting::UNEVALUATED_OPERATION;
 
@@ -28,6 +28,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         arity: Some(3),
         properties: FunctionProperties {
             keeps_argument_guards: true,
+            binds_symbols: Some(SymbolBinding::SecondTuple),
             ..FunctionProperties::default()
         },
         construct: None,
@@ -37,7 +38,10 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         name: UNSOLVED.into(),
         decorations: Decorations::default(),
         arity: Some(2),
-        properties: FunctionProperties::default(),
+        properties: FunctionProperties {
+            binds_symbols: Some(SymbolBinding::SecondTuple),
+            ..FunctionProperties::default()
+        },
         construct: None,
         facts: None,
     })?;

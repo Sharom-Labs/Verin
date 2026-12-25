@@ -75,6 +75,7 @@ pub fn builder() -> RegistryBuilder {
         identity: Some(Identity::Integer(identity)),
         holds_arguments: false,
         keeps_argument_guards: false,
+        ..FunctionProperties::default()
     };
     b.builtin_function(BuiltinFunction::Add, descriptor("add", ac(0), None))
         .unwrap();
