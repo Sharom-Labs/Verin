@@ -19,6 +19,8 @@ fn build_registry() -> Arc<Registry> {
     verin_printing::register(&mut builder).unwrap();
     verin_parsing::register(&mut builder).unwrap();
     verin_algebra::register(&mut builder).unwrap();
+    // Algebra dispatches exact closed-coefficient decisions to this service.
+    verin_checking::register(&mut builder).unwrap();
     let mut operations = verin_printing::OPERATIONS.to_vec();
     operations.extend_from_slice(verin_parsing::OPERATIONS);
     operations.extend_from_slice(verin_algebra::OPERATIONS);

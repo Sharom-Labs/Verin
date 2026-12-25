@@ -70,12 +70,47 @@ pub fn classify(ctx: &Ctx<'_>, e: Expr) -> Result<Zero, Error> {
 /// of symbolic entries. Only arithmetic is rebuilt; opaque heads are tested
 /// as a whole and guarded nodes are never stripped.
 pub fn normalize(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    if elementary_polynomial(ctx, e, &mut 32)? {
+        return Ok(e);
+    }
     Reducer {
         ctx,
         memo: IdMap::default(),
     }
     .walk(e)
     .map(|(e, _)| e)
+}
+
+// Common small polynomial inputs do not need a memo or coefficient
+// regrouping. Bound work even when a shared DAG appears in several factors.
+fn elementary_polynomial(ctx: &Ctx<'_>, e: Expr, left: &mut u8) -> Result<bool, Error> {
+    if *left == 0 {
+        return Ok(false);
+    }
+    *left -= 1;
+    Ok(match ctx.view(e)? {
+        NodeView::Integer(_) | NodeView::Rational(_) | NodeView::Symbol(_) | NodeView::Slot(_) => {
+            true
+        }
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == B::Add.id() || function == B::Multiply.id() => {
+            for &arg in arguments {
+                if !elementary_polynomial(ctx, arg, left)? {
+                    return Ok(false);
+                }
+            }
+            true
+        }
+        NodeView::Call {
+            function,
+            arguments: [base, power],
+        } if function == B::Power.id() && matches!(ctx.view(*power)?, NodeView::Integer(_)) => {
+            elementary_polynomial(ctx, *base, left)?
+        }
+        _ => false,
+    })
 }
 
 struct Reducer<'c, 'w> {
